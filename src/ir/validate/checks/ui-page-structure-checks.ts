@@ -32,6 +32,7 @@ import type {
   PageIR,
   PayloadIR,
   StmtIR,
+  StoreIR,
   TypeIR,
 } from "../../types/loom-ir.js";
 import { allHostBodies } from "../../util/bodies.js";
@@ -1182,7 +1183,7 @@ function formSpelling(
  *  (`SalesApi.listOrders(…)`, `SalesApi.getOrderById(id: id)`), in a read
  *  primitive's `of:`, an action, or any other expression. */
 export function checkPageApiShaped(
-  host: PageIR | ComponentIR,
+  host: PageIR | ComponentIR | StoreIR,
   where: string,
   names: AggregateShapedNames,
   diags: LoomDiagnostic[],
@@ -1235,7 +1236,7 @@ export function checkPageApiShaped(
       source: where,
     });
   };
-  const roots = walkerRenderedExprs(host);
+  const roots = "lifetime" in host ? [] : walkerRenderedExprs(host);
   if ("requires" in host && host.requires) roots.push(host.requires);
   for (const root of roots) walkExprDeep(root, visit);
   for (const stmt of actionStmts(host.actions)) walkStmtExprsDeep(stmt, visit);

@@ -43,15 +43,14 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     const page = files.get("web/src/pages/order-admin.tsx")!;
     expect(page).toContain('import { useDeleteOrder } from "../api/order";');
     // DestroyForm reads the route id, so the shell imports + types useParams.
-    expect(page).toContain('import { useParams, useNavigate } from "react-router";');
+    expect(page).toContain('import { useParams } from "react-router";');
     expect(page).toContain("const { id } = useParams<{ id: string }>();");
     expect(page).toContain("const deleteOrder = useDeleteOrder();");
     // This page authors NO strings of its own, so the ui is not i18n-enabled —
     // and a FORM primitive must not flip it on (`FORM_CHROME`).  The prompt and
     // label therefore render as plain literals, byte-identical to pre-i18n.
     expect(page).toContain(
-      'if (window.confirm("Delete this order?")) ' +
-        'void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }, showRefusalToast);',
+      'if (window.confirm("Delete this order?")) deleteOrder.click({ id: id ?? "" }, undefined, () => { navigate("/orders"); });',
     );
     expect(page).toContain(">Delete Order</Button>");
     expect(page).toContain('data-testid="orders-destroy"');

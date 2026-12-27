@@ -1,6 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
-import { useNavigate, Link as RouterLink } from "react-router";
+import { Link as RouterLink } from "react-router";
+import { useNavigate } from "../../lib/page-per-path";
 import { t } from "../../i18n";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,6 @@ export default function CustomerList() {
       <div className="flex flex-row flex-wrap items-center justify-between gap-4" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
         <h2 className="text-2xl font-semibold tracking-tight">{t("Customers.Customer.name.other", "Customers")}</h2>
         <Button onClick={() => navigate("/customers/new")} data-testid="customers-list-create">{t("WebApp.page.List.button.cq54sn", "New customer")}</Button>
-    
       </div>
       <>
         { customers.isLoading && (

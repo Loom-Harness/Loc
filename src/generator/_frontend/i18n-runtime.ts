@@ -131,6 +131,10 @@ export function renderTranslatedCatalogs(
   packChrome: Record<string, string> = {},
   sourceLocale: string = DEFAULT_SOURCE_LOCALE,
   scope?: FormSentenceScope,
+  /** The contexts this app calls: a refusal carries its rule's key as `code`, and
+   *  the client localizes from it, so their rule texts ship too.  The English
+   *  comes with the refusal, so the source catalog lists none of them. */
+  rulesOf: readonly string[] = [],
 ): Map<string, string> {
   const out = emissionSink("generator/_frontend/i18n-runtime");
   if (!translations || translations.size === 0) return out;
@@ -144,6 +148,11 @@ export function renderTranslatedCatalogs(
     for (const key of keys) {
       const value = source[key];
       if (value !== undefined) scoped[key] = value;
+    }
+    for (const key of Object.keys(source).sort()) {
+      if (key.includes(".rule.") && rulesOf.some((ctx) => key.startsWith(`${ctx}.`))) {
+        scoped[key] = source[key]!;
+      }
     }
     // A translator may write an optional per-aggregate problem sentence the
     // source never derives; it ships wherever its generic sentence does.

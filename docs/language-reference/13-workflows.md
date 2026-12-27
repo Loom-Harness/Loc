@@ -862,7 +862,7 @@ Both body forms ship: `= expr` and `{ return … }` emit the same helper on all 
 `on(param: Event) [by <expr>] { body }` reacts to a fact dispatched from outside the workflow. In a stateful workflow every `on` entry names its key with `by`, even where the event has a field named like the correlation field (`loom.correlation-uninferrable`), and the expression yields the correlation field's id type (`loom.correlation-type-mismatch`). A stateless workflow's `on` entries take no `by`. A reaction never `send`s a start command: it `emit`s an event that the other workflow's `create(e: …) by …` takes (`loom.workflow-send-placement`). A `channel` is **not** required: an `on(e: E)` is itself the subscription, and an in-process handler in the same deployable as the emitter is dispatched whether or not a channel carries the event (**D-PROJECTION-IMPLICIT-SUB**). A `channel` is what makes delivery cross-deployable, and its required `retention:` decides durability: an event carried only by `retention: ephemeral` channels has at-most-once listeners, this one included, and a `work` or `log` channel keeps them durable — so a saga's bus is `work`.
 
 ```ddd
-channel sagaBus { carries: [OrderPlaced, PaymentReceived, Settled]  retention: work }
+channel sagaBus { carries: [OrderPlaced, PaymentReceived, Settled]  delivery: queue  retention: work }
 
 workflow fulfillment {
   orderId: Order id
@@ -880,8 +880,8 @@ A consumer (`on`, or an event-triggered `create`) of an event that **more than o
 A listener of an event that **only** `ephemeral` channels carry runs at most once, and is warned about (`loom.listener-at-most-once`). Remove the channel if nothing needs it, or add a `retention: work` channel that carries the event.
 
 ```ddd
-channel a { carries: [OrderPlaced]  retention: work }
-channel b { carries: [OrderPlaced]  retention: work }
+channel a { carries: [OrderPlaced]  delivery: queue  retention: work }
+channel b { carries: [OrderPlaced]  delivery: queue  retention: work }
 // warning loom.reactor-channel-ambiguous on a workflow that consumes OrderPlaced
 ```
 
@@ -1483,6 +1483,6 @@ A typed call (`resource … { kind: api, use: <Api> }`) is tried again on a netw
 
 ## Reaching a workflow from elsewhere
 
-- **From a page.** A page drives a workflow through `WorkflowForm` / an `action` body ([UI primitives](16-ui-walker-primitives.md)); a `match await` on an *aggregate instance* operation needs the page's route `:id` to identify the record — a paramless page is `loom.instance-effect-needs-route-id`.
+- **From a page.** A page starts a workflow through a `WorkflowForm` ([UI primitives](16-ui-walker-primitives.md)) or from an action, `match await <Api>.start<Workflow>(…) { … }` ([Actions](../actions.md#match-await--awaiting-a-remote-command)), whose success arm is the declared result of its `create`, or `Ok`. A `match await` on an *aggregate instance* operation needs the page's route `:id` to identify the record — a paramless page is `loom.instance-effect-needs-route-id`.
 - **From a projection.** A `projection` is the passive read-half — state fields plus pure `on(e: Event)` folds over foreign events, `keyed by` an explicit column, with no command side. It can fold the events a workflow emits; see [Repositories, queries & projections](10-repositories-and-queries.md#projection--the-read-model).
 - **From another deployable.** Events leave the process over a `channel` (and its `channelSource` binding). Within ONE deployable no channel is needed — the `on(e: E)` subscribes in-process on its own (**D-PROJECTION-IMPLICIT-SUB**) — [APIs, storage, resources & channels](14-apis-storage-resources-channels.md#channel--channelsource).

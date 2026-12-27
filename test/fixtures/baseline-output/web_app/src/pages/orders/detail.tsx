@@ -1,6 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
-import { useParams, useNavigate, Link as RouterLink } from "react-router";
+import { useParams, Link as RouterLink } from "react-router";
+import { useNavigate } from "../../lib/page-per-path";
 import { ApiError } from "../../api/client";
 import { AddLineRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineFormState, useAddLine, useConfirmOrder, useUpdateOrder } from "../../api/order";
 import { useProductOptions } from "../../api/product";
@@ -10,7 +11,6 @@ import { FormFailure } from "../../lib/form-failure";
 import { DateTimeValue, IdValue, KeyValueRow } from "../../lib/format";
 import { ReadFailure } from "../../lib/read-failure";
 import { RefLabel } from "../../lib/ref-label";
-import { showRefusalToast } from "../../lib/refusal-toast";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -27,23 +27,20 @@ import { useForm } from "react-hook-form";
 import { toast as sonnerToast } from "sonner";
 import { useOrderById } from "../../api/order";
 import { useDeleteOrder } from "../../api/order";
-function AddLineDialog({ mutation }: { mutation: ReturnType<typeof useAddLine> }) {
-  const [open, setOpen] = useState(false);
+function AddLineDialog({ mutation, id }: { mutation: ReturnType<typeof useAddLine>; id: string }) {
+  // What the open dialog sends; there is none while it is closed.
+  const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
   const products = useProductOptions();
   const form = useForm<AddLineFormState, unknown, AddLineRequest>({
     resolver: zodResolver(AddLineRequest),
     defaultValues: { productId: "", qty: 0 },
   });
+  const setOpen = (opening: boolean) => {
+    if (opening) form.reset({ productId: "", qty: 0 });
+    setDraft(opening ? mutation.begin({ id }) : undefined);
+  };
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(opening) => {
-        if (opening) {
-          form.reset({ productId: "", qty: 0 });
-        }
-        setOpen(opening);
-      }}
-    >
+    <Dialog open={draft !== undefined} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="default" data-testid="orders-op-addLine">{t("Orders.Order.op.addLine", "Add Line")}</Button>
       </DialogTrigger>
@@ -54,8 +51,9 @@ function AddLineDialog({ mutation }: { mutation: ReturnType<typeof useAddLine> }
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(async (values) => {
+              if (!draft) throw new Error("a closed dialog has nothing to send");
               try {
-                await mutation.mutateAsync(values);
+                await draft.send(values);
                 sonnerToast.success(t("chrome.operationDone", "Done"));
                 setOpen(false);
               } catch (e) {
@@ -116,7 +114,7 @@ function AddLineDialog({ mutation }: { mutation: ReturnType<typeof useAddLine> }
               <FormFailure error={form.formState.errors.root?.submit} testid="orders-op-addLine-error" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("chrome.cancel", "Cancel")}</Button>
-                <Button type="submit" disabled={mutation.isPending} data-testid="orders-op-addLine-submit">{t("Orders.Order.op.addLine", "Add Line")}</Button>
+                <Button type="submit" disabled={mutation.isPending || form.formState.isSubmitting} data-testid="orders-op-addLine-submit">{t("Orders.Order.op.addLine", "Add Line")}</Button>
               </div>
             </div>
           </form>
@@ -125,22 +123,19 @@ function AddLineDialog({ mutation }: { mutation: ReturnType<typeof useAddLine> }
     </Dialog>
   );
 }
-function ConfirmOrderDialog({ mutation }: { mutation: ReturnType<typeof useConfirmOrder> }) {
-  const [open, setOpen] = useState(false);
+function ConfirmOrderDialog({ mutation, id }: { mutation: ReturnType<typeof useConfirmOrder>; id: string }) {
+  // What the open dialog sends; there is none while it is closed.
+  const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
   const form = useForm<ConfirmOrderRequest>({
     resolver: zodResolver(ConfirmOrderRequest),
     defaultValues: {  },
   });
+  const setOpen = (opening: boolean) => {
+    if (opening) form.reset({  });
+    setDraft(opening ? mutation.begin({ id }) : undefined);
+  };
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(opening) => {
-        if (opening) {
-          form.reset({  });
-        }
-        setOpen(opening);
-      }}
-    >
+    <Dialog open={draft !== undefined} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="secondary" data-testid="orders-op-confirm">{t("Orders.Order.op.confirm", "Confirm")}</Button>
       </DialogTrigger>
@@ -151,8 +146,9 @@ function ConfirmOrderDialog({ mutation }: { mutation: ReturnType<typeof useConfi
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(async (values) => {
+              if (!draft) throw new Error("a closed dialog has nothing to send");
               try {
-                await mutation.mutateAsync(values);
+                await draft.send(values);
                 sonnerToast.success(t("chrome.operationDone", "Done"));
                 setOpen(false);
               } catch (e) {
@@ -165,7 +161,7 @@ function ConfirmOrderDialog({ mutation }: { mutation: ReturnType<typeof useConfi
               <FormFailure error={form.formState.errors.root?.submit} testid="orders-op-confirm-error" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("chrome.cancel", "Cancel")}</Button>
-                <Button type="submit" disabled={mutation.isPending} data-testid="orders-op-confirm-submit">{t("Orders.Order.op.confirm", "Confirm")}</Button>
+                <Button type="submit" disabled={mutation.isPending || form.formState.isSubmitting} data-testid="orders-op-confirm-submit">{t("Orders.Order.op.confirm", "Confirm")}</Button>
               </div>
             </div>
           </form>
@@ -174,26 +170,19 @@ function ConfirmOrderDialog({ mutation }: { mutation: ReturnType<typeof useConfi
     </Dialog>
   );
 }
-function UpdateOrderDialog({ mutation, record }: { mutation: ReturnType<typeof useUpdateOrder>; record: OrderResponse }) {
-  const [open, setOpen] = useState(false);
-  // The version the form was filled from.  The page may load a newer one while
-  // the dialog is open.
-  const [filledFrom, setFilledFrom] = useState(record.rowVersion);
+function UpdateOrderDialog({ mutation, id, record }: { mutation: ReturnType<typeof useUpdateOrder>; id: string; record: OrderResponse }) {
+  // What the open dialog sends; there is none while it is closed.
+  const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
   const form = useForm<UpdateOrderRequest>({
     resolver: zodResolver(UpdateOrderRequest),
     defaultValues: { customerId: record.customerId, status: record.status, placedAt: record.placedAt },
   });
+  const setOpen = (opening: boolean) => {
+    if (opening) form.reset({ customerId: record.customerId, status: record.status, placedAt: record.placedAt });
+    setDraft(opening ? mutation.begin({ id, version: record.rowVersion }) : undefined);
+  };
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(opening) => {
-        if (opening) {
-          form.reset({ customerId: record.customerId, status: record.status, placedAt: record.placedAt });
-          setFilledFrom(record.rowVersion);
-        }
-        setOpen(opening);
-      }}
-    >
+    <Dialog open={draft !== undefined} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="secondary" data-testid="orders-op-update">{t("Orders.Order.op.update", "Update")}</Button>
       </DialogTrigger>
@@ -204,9 +193,9 @@ function UpdateOrderDialog({ mutation, record }: { mutation: ReturnType<typeof u
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(async (values) => {
+              if (!draft) throw new Error("a closed dialog has nothing to send");
               try {
-                if (record.rowVersion !== filledFrom) throw new ApiError(409, "Conflict");
-                await mutation.mutateAsync(values);
+                await draft.send(values);
                 sonnerToast.success(t("chrome.operationDone", "Done"));
                 setOpen(false);
               } catch (e) {
@@ -269,7 +258,7 @@ function UpdateOrderDialog({ mutation, record }: { mutation: ReturnType<typeof u
               <FormFailure error={form.formState.errors.root?.submit} testid="orders-op-update-error" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("chrome.cancel", "Cancel")}</Button>
-                <Button type="submit" disabled={mutation.isPending} data-testid="orders-op-update-submit">{t("Orders.Order.op.update", "Update")}</Button>
+                <Button type="submit" disabled={mutation.isPending || form.formState.isSubmitting} data-testid="orders-op-update-submit">{t("Orders.Order.op.update", "Update")}</Button>
               </div>
             </div>
           </form>
@@ -284,9 +273,9 @@ export default function OrderDetail() {
   const navigate = useNavigate();
   const order = useOrderById(id);
   const deleteOrder = useDeleteOrder();
-  const addLine = useAddLine(id ?? "");
-  const confirm = useConfirmOrder(id ?? "");
-  const update = useUpdateOrder(id ?? "");
+  const addLine = useAddLine();
+  const confirm = useConfirmOrder();
+  const update = useUpdateOrder();
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="orders-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
@@ -342,15 +331,14 @@ export default function OrderDetail() {
               </div></CardContent>
             </Card>
             <div className="flex flex-row items-center gap-2">
-              <AddLineDialog mutation={ addLine } />
+              <AddLineDialog mutation={ addLine } id={ id ?? "" } />
     
-              <ConfirmOrderDialog mutation={ confirm } />
+              <ConfirmOrderDialog mutation={ confirm } id={ id ?? "" } />
     
-              <UpdateOrderDialog mutation={ update } record={ order.data! } />
+              <UpdateOrderDialog mutation={ update } id={ id ?? "" } record={ order.data! } />
     
             </div>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }, showRefusalToast); }} disabled={deleteOrder.isPending} aria-busy={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
-    
+            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) deleteOrder.click({ id: id ?? "" }, undefined, () => { navigate("/orders"); }); }} disabled={deleteOrder.isPending} aria-busy={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
           </div>
         ) }
       </>

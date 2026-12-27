@@ -52,14 +52,23 @@ import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
 import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
-import { storeHookName, storeMemberLocal } from "../../_walker/js-target-helpers.js";
+import {
+  storeActionHookName,
+  storeAwaitingAction,
+  storeHookName,
+  storeMemberLocal,
+} from "../../_walker/js-target-helpers.js";
 import {
   addImportToMap,
   I18N_MODULE,
   needsPackChromeT,
   takeDecimalImport,
 } from "../../_walker/render-primitive.js";
-import { collectStoreReads, storeReservedNames } from "../../_walker/shared/store-reads.js";
+import {
+  collectStoreReads,
+  innerNames,
+  storeReservedNames,
+} from "../../_walker/shared/store-reads.js";
 import type { DataBinding } from "../../_walker/target.js";
 import {
   awaitingActions,
@@ -123,9 +132,13 @@ function aggregateParamTypes(
 function renderActionMutations(
   actionMutations: readonly ActionMutationState[],
   srcImportPrefix: string,
+  /** The file's data bindings: a hook one of them imports is not imported again. */
+  dataBindings: ReadonlyMap<string, DataBinding>,
 ): { imports: string; decls: string } {
   const importsByModule = new Map<string, Set<string>>();
+  const imported = new Set([...dataBindings.values()].map((b) => `${b.importFrom}#${b.hookName}`));
   for (const m of actionMutations) {
+    if (imported.has(`../api/${m.aggCamel}#${m.hookName}`)) continue;
     const mod = `${srcImportPrefix}api/${m.aggCamel}`;
     (importsByModule.get(mod) ?? importsByModule.set(mod, new Set()).get(mod)!).add(m.hookName);
   }
@@ -156,7 +169,7 @@ function renderActionMutations(
 /** A page module, with the names the model shares with the shell kept apart
  *  (`./shadowing.ts`). */
 export function renderCustomLayoutPage(...args: Parameters<typeof renderPageModule>): string {
-  const [name, body, , params = [], state = [], , userComponents = new Map()] = args;
+  const [name, body, pack, params = [], state = [], , userComponents = new Map()] = args;
   const [derived = [], actions = [], externComponents = new Set<string>()] = [
     args[14],
     args[17],
@@ -171,12 +184,12 @@ export function renderCustomLayoutPage(...args: Parameters<typeof renderPageModu
     next[19] = aliasedExterns(externComponents, aliases);
     out = importAliased(renderPageModule(...next), aliases);
   }
-  return unshadowShell(out, name, modelNames(params, state, derived, actions));
+  return unshadowShell(out, name, modelNames(params, state, derived, actions, body, pack));
 }
 
 /** The component twin of `renderCustomLayoutPage`. */
 export function renderUserComponentFile(...args: Parameters<typeof renderComponentModule>): string {
-  const [name, params, state, body, , userComponents] = args;
+  const [name, params, state, body, pack, userComponents] = args;
   const [derived = [], actions = [], externComponents = new Set<string>()] = [
     args[12],
     args[14],
@@ -191,7 +204,7 @@ export function renderUserComponentFile(...args: Parameters<typeof renderCompone
     next[16] = aliasedExterns(externComponents, aliases);
     out = importAliased(renderComponentModule(...next), aliases);
   }
-  return unshadowShell(out, name, modelNames(params, state, derived, actions));
+  return unshadowShell(out, name, modelNames(params, state, derived, actions, body, pack));
 }
 
 function modelNames(
@@ -199,9 +212,14 @@ function modelNames(
   state: readonly StateFieldIR[],
   derived: readonly DerivedIR[],
   actions: readonly ActionIR[],
+  body: ExprIR,
+  pack: LoadedPack,
 ): ModelNames {
+  const inner = isBuiltinFrozenPack(pack.manifest.name)
+    ? []
+    : innerNames([body, ...derived.map((d) => d.expr)], actions);
   return {
-    values: new Set([...params, ...state, ...derived].map((n) => n.name)),
+    values: new Set([...[...params, ...state, ...derived].map((n) => n.name), ...inner]),
     actions: new Set(actions.map((a) => a.name)),
   };
 }
@@ -353,7 +371,7 @@ function renderPageModule(
     i18nPrefix,
     navGates,
     storeReserved,
-    awaitingActions(actions),
+    awaitingActions(actions, (store, action) => storeMemberLocal(store, action, storeReserved)),
   );
   // Page-derived bindings → hoisted `useMemo` computeds, in declaration
   // order (a derived may reference state, params, and EARLIER derived).
@@ -668,7 +686,7 @@ function renderPageModule(
   // emit functions (no textual merge needed; renderImportLines
   // dedupes by module).  Only page-scope decls + module-scope
   // helpers concatenate here.
-  const actionWiring = renderActionMutations(actionMutations, srcImportPrefix);
+  const actionWiring = renderActionMutations(actionMutations, srcImportPrefix, dataBindings);
   const hasParams = params.length > 0;
   // The magic route `id` (`byId(id)`) binds from `useParams` too, even when
   // the page declares no params — synthesize an `id: string` route param.
@@ -676,13 +694,18 @@ function renderPageModule(
   const needsUseParams = hasParams || effectiveUsesRouteId;
   const routerSpecifiers: string[] = [];
   if (needsUseParams) routerSpecifiers.push("useParams");
-  if (usesNavigate || usesNavigateForActions || form.usesNavigate)
-    routerSpecifiers.push("useNavigate");
+  const navigates = usesNavigate || usesNavigateForActions || form.usesNavigate;
+  // A live page's `navigate` ends with the user's visit of the page.
+  const visitNavigate = navigates && !isBuiltinFrozenPack(pack.manifest.name);
+  if (navigates && !visitNavigate) routerSpecifiers.push("useNavigate");
   if (usesRouterLink) routerSpecifiers.push("Link as RouterLink");
   const reactRouterImport =
     routerSpecifiers.length > 0
       ? `import { ${routerSpecifiers.join(", ")} } from "${ROUTER_PACKAGE}";\n`
       : "";
+  const visitImport = visitNavigate
+    ? `import { useNavigate } from "${srcImportPrefix}lib/page-per-path";\n`
+    : "";
   // Emit the `useState` hook + per-field declaration
   // when any state ref or `:=` mutation surfaced during the walk.
   // Pages that DECLARE state but never reference it from the body
@@ -798,7 +821,7 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
     srcImportPrefix,
   );
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${withoutRepeatedNames(packImports, apiHookImports, cells?.imports(srcImportPrefix) ?? "", actionWiring.imports)}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${routeImport}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${visitImport}${withoutRepeatedNames(packImports, apiHookImports, cells?.imports(srcImportPrefix) ?? "", actionWiring.imports)}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${routeImport}${belowImports}`;
 }
 
 /** The page file's decimal.js import.
@@ -875,6 +898,14 @@ function renderPageGate(
   };
 }
 
+/** The names a file imports from a store's module: the store's hook, and the
+ *  hook of each action that awaits. */
+export function storeImports(storeName: string, members: ReadonlySet<string>): string[] {
+  const actions = [...members].flatMap((m) => storeAwaitingAction(m) ?? []);
+  const reads = actions.length < members.size ? [storeHookName(storeName)] : [];
+  return [...reads, ...actions.map((a) => storeActionHookName(storeName, a))].sort();
+}
+
 /** Wire the stores a page/component body references (named-actions-and-
  *  stores.md §3, Stage 5).  For each used store, emit one hook import
  *  (`import { useCart } from "<prefix>stores/cart"`) and one selector binding
@@ -896,9 +927,15 @@ export function renderStoreWiring(
   for (const storeName of [...usedStores.keys()].sort()) {
     const hook = storeHookName(storeName);
     importLines.push(
-      `import { ${hook} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
+      `import { ${storeImports(storeName, usedStores.get(storeName)!).join(", ")} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
     );
     for (const member of [...usedStores.get(storeName)!].sort()) {
+      const hooked = storeAwaitingAction(member);
+      if (hooked !== undefined) {
+        const local = storeMemberLocal(storeName, hooked, reserved);
+        declLines.push(`  const ${local} = ${storeActionHookName(storeName, hooked)}();`);
+        continue;
+      }
       const local = storeMemberLocal(storeName, member, reserved);
       declLines.push(`  const ${local} = ${hook}((s) => s.${member});`);
     }
@@ -1242,7 +1279,7 @@ function renderComponentModule(
     i18nPrefix,
     navGates,
     storeReserved,
-    awaitingActions(actions),
+    awaitingActions(actions, (store, action) => storeMemberLocal(store, action, storeReserved)),
   );
   // Component-derived bindings → hoisted `useMemo` computeds (same as the
   // page shell). Body refs resolve to the bare const via `derivedNames`.
@@ -1372,7 +1409,7 @@ function renderComponentModule(
   const compUsesState = usesState || usesStateForDerived || usesStateForActions;
   // Components live at `src/components/<Name>.tsx` (one hop to `src/`),
   // so api imports for Action mutation hooks resolve via `../api/<agg>`.
-  const actionWiring = renderActionMutations(actionMutations, "../");
+  const actionWiring = renderActionMutations(actionMutations, "../", dataBindings);
   // Api-read hoisting — the component twin of the page shell's block above.
   // A read in a component body (`QueryView { of: Sales.Order.all }`) records
   // the same `DataBinding`, so it gets the same `use<Op><Agg>()` import + the
@@ -1432,13 +1469,16 @@ function renderComponentModule(
   // Components don't have routes — useNavigate/Link still legal in
   // a component subtree (e.g. Button(to:) inside).
   const routerSpecifiers: string[] = [];
-  if (usesNavigate || usesNavigateForActions || form.usesNavigate)
-    routerSpecifiers.push("useNavigate");
+  const navigates = usesNavigate || usesNavigateForActions || form.usesNavigate;
+  // A live page's `navigate` ends with the user's visit of the page.
+  const visitNavigate = navigates && !isBuiltinFrozenPack(pack.manifest.name);
+  if (navigates && !visitNavigate) routerSpecifiers.push("useNavigate");
   if (usesRouterLink) routerSpecifiers.push("Link as RouterLink");
   const reactRouterImport =
     routerSpecifiers.length > 0
       ? `import { ${routerSpecifiers.join(", ")} } from "${ROUTER_PACKAGE}";\n`
       : "";
+  const visitImport = visitNavigate ? `import { useNavigate } from "../lib/page-per-path";\n` : "";
   const reactSpecifiers: string[] = [];
   if (usesFragment) reactSpecifiers.push("Fragment");
   if (compUsesState || clock.decl) reactSpecifiers.push("useState");
@@ -1615,7 +1655,7 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
     isBuiltinFrozenPack(pack.manifest.name) ? imports : importsSaidIn(belowImports, imports),
   );
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${withoutRepeatedNames(packImports, apiHookImports, dtoImportLines, actionWiring.imports)}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${visitImport}${withoutRepeatedNames(packImports, apiHookImports, dtoImportLines, actionWiring.imports)}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
 }
 
 /** An optional parameter that holds a value, as opposed to markup or a callback,

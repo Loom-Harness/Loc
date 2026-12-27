@@ -264,6 +264,8 @@ A component with no `body:` (and no `extern from "…"`) is rejected by `loom.co
 
 A `state { … }` block declares reactive local fields (`name: Type = init`); `derived name: Type = Expr` is a computed read; writes use `:=`. Each lowers to the framework's native reactivity primitive — and that mapping **is** the cross-framework divergence.
 
+A page's state belongs to its path. When a parameter of the path changes (`/orders/1` to `/orders/2`), React with the `shadcn` pack opens the page anew: `state` is back at its initial values, forms are empty and dialogs are closed, so nothing typed for one record is saved on another. A changed query string keeps the state, and a [`store`](#store--shared-client-state-with-a-lifetime) outlives both. A `component` starts anew the same way when it is given another record: another value of an `X id` parameter, or an aggregate with another id. No other argument restarts it, since a text argument can change with every keystroke, where a path cannot. So a component told its record by a text key (`code: string`) keeps what was typed when that key changes: pass it the id.
+
 ```ddd
 page Counter {
   route: "/counter"
@@ -328,7 +330,7 @@ A few shapes render on some frontends only; `loom.ui-body-feature-unsupported` r
 
 ### Effect markers and `match await`
 
-A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <Api>.<operation>(…) { … }`, discriminating the operation's result union. On React with the shadcn pack the call names the api's operation; the other frontends spell it `<Api>.<Agg>.<op>(…)`.
+A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <Api>.<operation>(…) { … }`, whose arms name what comes back. It sends any write an api routes: a create (`Order id o => …`), an operation, a `commandHandler`, a workflow start, or a write that answers nothing (`Ok => …`); [Actions](../actions.md#match-await--awaiting-a-remote-command) lists what each success arm binds. On React with the shadcn pack the call names the api's operation; the other frontends spell it `<Api>.<Agg>.<op>(…)`.
 
 ```ddd
 page OrderDetail(id: Order id) {
@@ -370,6 +372,8 @@ The gates around this shape:
 | Code | Rejects |
 |---|---|
 | `loom.missing-effect-marker` | a remote mutating command called with no `match await` |
+| `loom.async-effect-subject-unsupported` | `match await` on a read, a plain value or an unknown name: there is nothing to send |
+| `loom.match-unknown-variant` | an arm that names something the route does not answer |
 | `loom.effect-in-lambda` | an effect (`#effect`) or remote mutation (`#remote-mutation`) inside a render-tree lambda |
 | `loom.match-await-arg-mismatch` / `loom.match-await-arg-type` | awaited call whose arguments don't match the operation signature |
 | `loom.instance-effect-needs-route-id` | an instance-op `match await` on a page whose route declares no `:id` |
@@ -424,6 +428,8 @@ class CartNotifier extends Notifier<CartState> {
 ```
 ::: end
 
+On React with `auth: ui`, a `persist: local` or `persist: session` store belongs to the signed-in user: the storage key ends in that user, so the next one to sign in on the browser starts from the declared defaults. The kept copy stays in the browser's storage, where whoever sits at it can read it with the browser's own tools, so keep nothing confidential there.
+
 A page consuming it subscribes per field, and a bare `onClick: Cart.clear` resolves to the store action:
 
 ```tsx
@@ -443,6 +449,7 @@ The store gates:
 | `loom.store-current-user-unbound` | a store action reads `currentUser` on a react, vue, svelte, angular or flutter frontend — a store holds no session; the page passes the value as a parameter |
 | `loom.store-action-view-effect` | a view-scoped effect (`navigate`, `signOut`, …) inside a store action — a store has no router |
 | `loom.store-action-cycle` | store actions that call each other cyclically |
+| `loom.ui-body-feature-unsupported` / `loom.target-frozen-unsupported` | `match await` in a store action on a frozen frontend; React with the shadcn pack runs it |
 | `loom.store-lifetime-liveview-invalid` | any `persist:` tier but `memory` on `phoenixLiveView` (a server-side per-process struct has no browser storage) |
 | `loom.store-cross-store-on-liveview-invalid` | a LiveView store action calling a *different* store's action |
 | `loom.store-lifetime-target-unsupported` | a persisted field whose type the Feliz (`#field`) or Flutter (`#flutter-field`) codec cannot round-trip |

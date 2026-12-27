@@ -207,6 +207,7 @@ const PROBES: readonly Probe[] = [
   },
   {
     id: "store-await",
+    api: true,
     host: {
       store: "match await A.reserveOrder(id: id) { Order o => { m := 1 } else => { m := 2 } }",
     },
@@ -255,15 +256,9 @@ const PROBES: readonly Probe[] = [
   },
 ];
 
-const STORE_AWAIT = "awaits a mutation the store never declares, outside an async function";
-
 /** Why a refused feature cell must stay refused even though the emitter does
  *  not crash on it — the silent half of the table.  Keyed `<frontend> × <probe>`. */
 const REFUSAL_REASON: Readonly<Record<string, string>> = {
-  "react × store-await": STORE_AWAIT,
-  "vue × store-await": STORE_AWAIT,
-  "svelte × store-await": STORE_AWAIT,
-  "angular × store-await": STORE_AWAIT,
   "react × regex-match": "emits `s.matches(…)` — no such method on a JS string (TS2339)",
   "vue × regex-match": "emits `s.value.matches(…)` — no such method on a JS string",
   "svelte × regex-match": "emits `s.matches(…)` — no such method on a JS string",
@@ -360,7 +355,7 @@ async function generateOutcome(src: string): Promise<"renders" | `crash: ${strin
 }
 
 /** Cells where one frontend departs from the probe's default expectation:
- *  `renders` or the refusing code.
+ *  `renders` or the refusing code (`a+b` when two gates each refuse the cell).
  *  LiveView's HEEx renderer binds `this` to the page's `@record` assign, so
  *  `loom.ui-this-unbound` exempts it; a LiveView store is a pure per-process
  *  module with no socket, so a `match await` there is refused as a statement.
@@ -369,7 +364,7 @@ const TARGET_OVERRIDES: Readonly<Record<string, string>> = {
   "phoenixLiveView × this-page": "renders",
   "phoenixLiveView × this-body": "renders",
   "phoenixLiveView × this-store": "renders",
-  "phoenixLiveView × store-await": "loom.ui-body-statement-kind",
+  "phoenixLiveView × store-await": "loom.target-frozen-unsupported+loom.ui-body-statement-kind",
 };
 
 function expectedCode(p: Probe, fw: Frontend): string | undefined {

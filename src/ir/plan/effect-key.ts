@@ -28,7 +28,7 @@
 // The callee:
 //
 //   * a backend deployable with a database keeps the key store
-//     (`keepsIdempotencyStore`; a frozen one only when another deployable
+//     (`keepsIdempotencyStore`; a frozen one has the table only when another deployable
 //     calls it): one `_idempotency_key` row per key, scoped by the caller's
 //     principal, holding a hash of the request and the first answer
 //     (`IDEMPOTENCY_COLUMNS`).  Another caller presenting the key answers 403;
@@ -184,23 +184,39 @@ const MUTATING_METHODS: ReadonlySet<string> = new Set(["POST", "PUT", "PATCH", "
  *  system tables keep the frozen placement) keeps it only when another
  *  deployable calls its api through a `resource … kind: api` binding. */
 export function keepsIdempotencyStore(deployable: DeployableIR, sys: SystemIR): boolean {
-  if (
-    SYSTEM_TABLE_PLACEMENT[deployable.platform] === "deployableSchema" &&
-    deployable.serves.length > 0 &&
-    deployable.dataSourceNames.length > 0
-  )
-    return true;
+  if (dedupesRequests(deployable)) return true;
   return sys.deployables.some((caller) =>
     apiResourceBindings(caller, sys).some((b) => b.server.name === deployable.name),
   );
 }
 
+/** True when `deployable` answers a repeat of any caller's write from its key
+ *  store, so a client may send one again.  No frozen backend does. */
+export function dedupesRequests(deployable: DeployableIR): boolean {
+  return (
+    SYSTEM_TABLE_PLACEMENT[deployable.platform] === "deployableSchema" &&
+    deployable.serves.length > 0 &&
+    deployable.dataSourceNames.length > 0
+  );
+}
+
 /** The answer to a key reused with a different request. */
 export const IDEMPOTENCY_MISMATCH_STATUS = 422;
-/** The answer while the first request with the key is still running. */
-export const IDEMPOTENCY_IN_FLIGHT_STATUS = 409;
-/** The answer to a key that another caller claimed. */
-export const IDEMPOTENCY_OTHER_CALLER_STATUS = 403;
+/** The answer while the first request with the key is still running.  Its code
+ *  tells a client that repeats a write apart from a refusal of the write itself. */
+export const REQUEST_RUNNING = {
+  status: 409,
+  code: "problem.request-running",
+  detail: `a request with this ${EFFECT_KEY_HEADER} is still running`,
+  text: "This is still being saved. Try again in a moment.",
+} as const;
+/** The answer to a key that another caller claimed, told apart the same way. */
+export const REQUEST_KEY_TAKEN = {
+  status: 403,
+  code: "problem.request-key-taken",
+  detail: `the ${EFFECT_KEY_HEADER} belongs to another caller`,
+  text: "This was first sent by someone else.",
+} as const;
 /** How long a key is kept. */
 export const IDEMPOTENCY_KEY_TTL_HOURS = 24;
 /** How long a claim holds its key without being renewed: past it, a retry takes

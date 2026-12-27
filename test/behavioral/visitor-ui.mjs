@@ -100,10 +100,13 @@ export async function visitorProbe(browser, origin) {
 
   // A submit the proxy answers for a stopped server.
   const noServer = await answers("**/api/tasks", 502);
-  await byId("tasks-new-input-title").fill("Late");
   await byId(`tasks-new-input-owner-option-${owner.id}`).click();
   await byId("tasks-new-input-level").click();
   await page.getByRole("option").first().click();
+  // A rule's text, from the refusal's code.
+  await byId("tasks-new-submit").click();
+  await page.getByText("Der Titel fehlt noch").waitFor({ timeout: 5_000 }).catch(() => why.push("a broken rule is not named in the visitor's language"));
+  await byId("tasks-new-input-title").fill("Late");
   await byId("tasks-new-submit").click();
   await page.getByRole("alert").getByText("Der Server ist nicht erreichbar.").waitFor({ timeout: 5_000 }).catch(() => why.push("a submit to a stopped server does not say that it is unreachable"));
   if (noServer.seen.length !== 1) why.push(`the stopped server was asked ${noServer.seen.length} times, want 1`);

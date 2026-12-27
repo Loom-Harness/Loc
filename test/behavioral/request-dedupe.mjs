@@ -83,7 +83,7 @@ export async function run() {
 
     const stranger = await send("/api/counters", { code: "R1" }, { key: "k1", user: "u2" });
     check("other-caller: another caller presenting the key answers 403 and runs nothing",
-      stranger.status === 403 && (await rows("R1")).length === 1, stranger);
+      stranger.status === 403 && JSON.parse(stranger.body).code === "problem.request-key-taken" && (await rows("R1")).length === 1, stranger);
 
     const demoted = await send("/api/counters", { code: "R1" }, { key: "k1", role: "viewer" });
     check("changed-claims: the same user with another role is refused the stored answer",

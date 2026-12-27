@@ -1,8 +1,9 @@
 // Auto-generated.  Do not edit by hand.
 import { z } from "zod";
 import { formNumber } from "../lib/form-text";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, ifMatch, pathSegment } from "./client";
+import { useQuery } from "@tanstack/react-query";
+import { useWrite } from "../lib/write";
+import { api, pathSegment } from "./client";
 
 export const OrderStatusSchema = z.enum(["Draft", "Confirmed", "Shipped", "Cancelled"]);
 
@@ -99,53 +100,32 @@ export function useOrderById(id: string | undefined) {
 }
 
 export function useCreateOrder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: CreateOrderRequest) => {
-      const response = await api.post(`/orders`, input);
-      return z.object({ id: z.string() }).parse(response);
-    },
-    onSuccess: () => void queryClient.invalidateQueries(),
+  return useWrite(async (_to, input: CreateOrderRequest, headers) => {
+    const response = await api.post(`/orders`, input, headers);
+    return z.object({ id: z.string() }).parse(response);
   });
 }
 
 export function useDeleteOrder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      await api.delete(`/orders/${pathSegment(id)}`);
-    },
-    onSuccess: () => void queryClient.invalidateQueries(),
+  return useWrite(async (to, _input: void, headers) => {
+    await api.delete(`/orders/${pathSegment(to.id)}`, headers);
   });
 }
 
-export function useAddLine(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: AddLineRequest) => {
-      await api.post(`/orders/${pathSegment(id)}/add_line`, input);
-    },
-    onSuccess: () => void queryClient.invalidateQueries(),
+export function useAddLine() {
+  return useWrite(async (to, input: AddLineRequest, headers) => {
+    await api.post(`/orders/${pathSegment(to.id)}/add_line`, input, headers);
   });
 }
 
-export function useConfirmOrder(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: ConfirmOrderRequest) => {
-      await api.post(`/orders/${pathSegment(id)}/confirm`, input);
-    },
-    onSuccess: () => void queryClient.invalidateQueries(),
+export function useConfirmOrder() {
+  return useWrite(async (to, input: ConfirmOrderRequest, headers) => {
+    await api.post(`/orders/${pathSegment(to.id)}/confirm`, input, headers);
   });
 }
 
-export function useUpdateOrder(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: UpdateOrderRequest) => {
-      const loaded = queryClient.getQueryData<OrderResponse>(["orders", id]);
-      await api.post(`/orders/${pathSegment(id)}/update`, input, ifMatch(loaded?.rowVersion));
-    },
-    onSuccess: () => void queryClient.invalidateQueries(),
-  });
+export function useUpdateOrder() {
+  return useWrite(async (to, input: UpdateOrderRequest, headers) => {
+    await api.post(`/orders/${pathSegment(to.id)}/update`, input, headers);
+  }, (to) => ["orders", to.id]);
 }

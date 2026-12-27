@@ -112,9 +112,9 @@ describe("a page write through an api operation", () => {
       WRITE("SalesApi.placeOrder(id: chosen)", "/orders", "  chosen: Order id?"),
     );
     const page = files.get("web/src/pages/order-detail.tsx") ?? "";
-    // Absence: a page with no route id reads no `useParams`, and the hook is bound to the state field.
+    // Absence: a page with no route id reads no `useParams`, and the write names the state field.
     expect(page).not.toContain("useParams");
-    expect(page).toContain("usePlaceOrder(chosen");
+    expect(page).toContain('placeOrder.press({ id: chosen ?? "" })');
   });
 });
 

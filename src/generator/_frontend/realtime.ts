@@ -25,6 +25,7 @@ import type { ExprIR, UiIR, UiNotificationIR } from "../../ir/types/loom-ir.js";
 import type { RealtimeStreamCredential } from "../../ir/util/realtime-rooms.js";
 import { snake } from "../../util/naming.js";
 import { noticeType } from "../../util/read-model-notice.js";
+import { SESSION_USER_PARAM } from "../../util/runtime-wire-names.js";
 import { groupedOperands } from "../_expr/grouping.js";
 import { sourceText } from "../_i18n/source-text.js";
 import type { LoadedPack } from "../_packs/loader.js";
@@ -54,6 +55,9 @@ export function renderRealtimeClient(
    *  replays nothing sent while the stream was down.  Off for a frozen
    *  frontend or design pack. */
   reconnects = false,
+  /** Name the page's user in the stream's address (`react/page-user.ts`), so a
+   *  reconnect under another user's session is refused. */
+  namesUser = false,
 ): string {
   const typeList = eventTypes.map((t) => JSON.stringify(t)).join(", ");
   const withCredentials = credential === "session-cookie";
@@ -61,7 +65,9 @@ export function renderRealtimeClient(
   // it is a no-op same-origin, but emitting it unconditionally would change
   // every `auth: none` fixture's bytes for nothing.
   const sourceArgs = withCredentials
-    ? `\`\${${apiBaseSymbol}}/realtime/events\`, { withCredentials: true }`
+    ? `\`\${${apiBaseSymbol}}/realtime/events${
+        namesUser ? `?${SESSION_USER_PARAM}=\${encodeURIComponent(pageUser() ?? "")}` : ""
+      }\`, { withCredentials: true }`
     : `\`\${${apiBaseSymbol}}/realtime/events\``;
   const credentialNote = withCredentials
     ? `//
@@ -93,7 +99,7 @@ export function renderRealtimeClient(
 // channel arrive as \`{ type, ...fields }\`; the connection auto-reconnects
 // (EventSource semantics).  The authorized read remains the gate — refetch
 // through the API for anything privileged.
-${credentialNote}import { ${apiBaseSymbol} } from "./config";
+${credentialNote}${withCredentials && namesUser ? 'import { pageUser } from "./client";\n' : ""}import { ${apiBaseSymbol} } from "./config";
 
 export type RealtimeEvent = { type: string } & Record<string, unknown>;
 

@@ -88,6 +88,10 @@ export type SubmitFailure = { kind: "fields" } | { kind: "form"; message: string
  *  `ApiError` (`status`, parsed `body`) or an `HttpErrorResponse`
  *  (`status`, parsed `error`). */
 export function classifySubmitFailure(error: unknown): SubmitFailure {
+  const earlier = (error as { name?: unknown; outcome?: unknown } | null | undefined) ?? {};
+  if (earlier.name === "EarlierSave") {
+    return { kind: "form", message: earlier.outcome === "saved" ? t("chrome.earlierSaved", "Your first save went through. What you changed since then is not saved yet.") : t("chrome.earlierUnknown", "This may already have been saved. Check before you save it again.") };
+  }
   const failure = (error && typeof error === "object" ? error : {}) as { status?: unknown; body?: unknown; error?: unknown };
   if (typeof failure.status !== "number" || failure.status === 0) {
     return { kind: "form", message: t("chrome.unreachable", "Could not reach the server. Try again.") };
