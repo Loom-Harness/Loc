@@ -574,7 +574,7 @@ export function cacheEntries(pairs) {
           } catch {
             // left null: the body is not JSON text
           }
-          return { scope, answer: Object.keys(answer).filter((f) => f !== "mark").sort(), bodyFields };
+          return { scope, answer: Object.keys(answer).filter((f) => f !== "mark" && f !== "until").sort(), bodyFields };
         });
       return { entry: key.replace(/[^:]+$/, "<id>"), scopes };
     })

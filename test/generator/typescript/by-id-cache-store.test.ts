@@ -108,6 +108,7 @@ describe("node inMemory by-id cache — the plan's bound", () => {
 /** The redis the module dials, in memory; `down` refuses every command. */
 class FakeRedis {
   static values = new Map<string, string>();
+  static expiry = new Map<string, number>();
   static down = false;
   private answer<T>(value: () => T): Promise<T> {
     return FakeRedis.down
@@ -115,10 +116,19 @@ class FakeRedis {
       : Promise.resolve(value());
   }
   get(key: string) {
-    return this.answer(() => FakeRedis.values.get(key) ?? null);
+    return this.answer(() => this.live(key));
   }
-  set(key: string, value: string) {
-    return this.answer(() => void FakeRedis.values.set(key, value));
+  private live(key: string): string | null {
+    const expired = (FakeRedis.expiry.get(key) ?? 0) <= Date.now();
+    return expired ? null : (FakeRedis.values.get(key) ?? null);
+  }
+  set(key: string, value: string, _ex: "EX", ttlSeconds: number, nx?: "NX") {
+    return this.answer(() => {
+      if (nx && this.live(key) !== null) return null;
+      FakeRedis.values.set(key, value);
+      FakeRedis.expiry.set(key, Date.now() + ttlSeconds * 1000);
+      return "OK";
+    });
   }
   del(key: string) {
     return this.answer(() => void FakeRedis.values.delete(key));
@@ -145,11 +155,77 @@ describe.each([
     expect((await module.read("a", "[]")).answer).toEqual({ wire: { n: "new" }, etag: null });
   });
 
+  it("is not undone by a later answer to another caller", async () => {
+    const { module } = await loadThingCache(src, FakeRedis);
+    const first = await module.read("a", '["b"]');
+    const old = await module.read("a", '["a"]');
+    await module.write("a", '["b"]', first.mark, `{"n":"old"}`, null);
+    await module.evict("a");
+    await module.write("a", '["a"]', old.mark, `{"n":"old"}`, null); // read before the write
+    const after = await module.read("a", '["b"]');
+    await module.write("a", '["b"]', after.mark, `{"n":"new"}`, null);
+    expect((await module.read("a", '["a"]')).answer).toBeUndefined();
+    expect((await module.read("a", '["b"]')).answer).toEqual({ wire: { n: "new" }, etag: null });
+  });
+
   it("leaves the other ids alone", async () => {
     const cache = await loadThingCache(src, FakeRedis);
     await cache.write("b", "[]", `{"n":1}`, null);
     await cache.module.evict("a");
     expect(await cache.read("b", "[]")).toEqual({ wire: { n: 1 }, etag: null });
+  });
+});
+
+describe.each([
+  ["inMemory", SRC],
+  ["redis", SRC.replace("type: inMemory", "type: redis")],
+])("node %s by-id cache: the ttl", (_storage, src) => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 0 });
+    FakeRedis.values.clear();
+    FakeRedis.expiry.clear();
+    FakeRedis.down = false;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("runs for each caller's answer, however often another's is stored beside it", async () => {
+    const cache = await loadThingCache(src, FakeRedis);
+    await cache.write("a", '["a"]', `{"n":0}`, null);
+    for (const at of [20, 40]) {
+      vi.setSystemTime(at * 1000);
+      await cache.write("a", `["${at}"]`, `{"n":${at}}`, null);
+      // Only the first answer has reached its 30 s.
+      expect((await cache.read("a", '["a"]')) !== undefined).toBe(at < 30);
+    }
+    expect(await cache.read("a", '["20"]')).toEqual({ wire: { n: 20 }, etag: null });
+  });
+});
+
+describe("node redis by-id cache: a mark the server dropped", () => {
+  const REDIS = SRC.replace("type: inMemory", "type: redis");
+  const markKey = () => [...FakeRedis.values.keys()].find((k) => k.endsWith(":mark"))!;
+  beforeEach(() => {
+    FakeRedis.values.clear();
+    FakeRedis.expiry.clear();
+    FakeRedis.down = false;
+  });
+
+  it("brings back neither a stored answer nor one that is on its way", async () => {
+    const { module } = await loadThingCache(REDIS, FakeRedis);
+    const before = await module.read("a", '["a"]');
+    await module.write("a", '["b"]', before.mark, `{"n":"old"}`, null);
+    FakeRedis.values.delete(markKey());
+    const after = await module.read("a", '["b"]');
+    expect(after.answer).toBeUndefined();
+    expect(after.mark).toBeDefined();
+    await module.write("a", '["a"]', before.mark, `{"n":"old"}`, null);
+    expect((await module.read("a", '["a"]')).answer).toBeUndefined();
+  });
+
+  it("stores nothing for a read that was not the one to set it", async () => {
+    const { module } = await loadThingCache(REDIS, FakeRedis);
+    const [one, two] = await Promise.all([module.read("a", "[]"), module.read("a", "[]")]);
+    expect([one.mark, two.mark].filter((m) => m !== undefined)).toHaveLength(1);
   });
 });
 
@@ -163,7 +239,7 @@ describe("node redis by-id cache: an answer without a mark", () => {
     );
     await module.write("a", "[]", (await module.read("a", "[]")).mark, `{"n":1}`, null);
     expect((await module.read("a", "[]")).answer).toBeDefined();
-    const [[key, value]] = [...FakeRedis.values] as [[string, string]];
+    const [key, value] = [...FakeRedis.values].find(([k]) => !k.endsWith(":mark"))!;
     FakeRedis.values.set(key, value.replace(/,?"mark":"[^"]*"/, ""));
     expect((await module.read("a", "[]")).answer).toBeUndefined();
   });

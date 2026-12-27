@@ -84,6 +84,40 @@ describe("cache plan", () => {
     ]);
   });
 
+  it("does not cache a read whose scope, mask or derived field reads the clock", async () => {
+    const reasonFor = async (src: string) => {
+      const { uncached } = await plan(src);
+      return uncached.find((u) => u.aggregate === "Plan")?.reason;
+    };
+    const withPlan = (members: string, more = "") =>
+      SRC.replace("{ code: string }", `{ code: string  ends: datetime  ${members} }  ${more}`);
+    expect(await reasonFor(withPlan(""))).toBeUndefined();
+    const clocked = [
+      withPlan("derived over: bool = this.ends < now()"),
+      withPlan("filter this.ends > now()"),
+      withPlan("draft: string mask unless this.ends < now()"),
+      // Reached through a function, a value object and a part.
+      withPlan("function past(): bool = this.ends < now()  derived over: bool = past()"),
+      withPlan("span: Span?", "valueObject Span { to: datetime  derived over: bool = to < now() }"),
+      withPlan(
+        "contains legs: Leg[]  entity Leg { to: datetime  derived over: bool = to < now() }",
+      ),
+    ];
+    for (const src of clocked) expect(await reasonFor(src), src).toBe("reads-the-clock");
+  });
+
+  it("does not cache a read that reaches other rows through a function", async () => {
+    const { uncached } = await plan(
+      SRC.replace(
+        "{ title: string }\n      aggregate Share",
+        "{ title: string  plan: Plan id  function planCode(): string = plan.code  derived label: string = planCode() }\n      aggregate Share",
+      ),
+    );
+    expect(uncached).toContainEqual(
+      expect.objectContaining({ aggregate: "Doc", reason: "scope-reads-other-rows" }),
+    );
+  });
+
   it("does not cache a read an observer records, and still caches its neighbours", async () => {
     const recorded = async (src: string) => {
       const { cached, uncached } = await plan(src);
