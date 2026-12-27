@@ -80,9 +80,7 @@ describe("structural-conflict status — Hono route translation", () => {
     expect(routes).toContain(
       'return problem(409, "Conflict", "A resource with these values already exists.", "problem.unique-conflict");',
     );
-    expect(routes).toContain(
-      'return problem(409, "Disallowed", err.message, "problem.state-gate");',
-    );
+    expect(routes).toContain('return problem(409, "Disallowed", err.message, err.problemCode);');
     // The when-gated operation route declares 409 in OpenAPI (unchanged default).
     expect(await apiRoutes("")).toMatch(/409: \{ description: "Conflict"/);
   });
@@ -95,9 +93,7 @@ describe("structural-conflict status — Hono route translation", () => {
     expect(routes).toContain(
       'return problem(422, "Conflict", "A resource with these values already exists.", "problem.unique-conflict");',
     );
-    expect(routes).toContain(
-      'return problem(423, "Disallowed", err.message, "problem.state-gate");',
-    );
+    expect(routes).toContain('return problem(423, "Disallowed", err.message, err.problemCode);');
     // The `problem` helper's status union widens to exactly the emitted set.
     // Versioning is default-on (M-T3.4), so the update path's ConcurrencyConflict
     // arm keeps 409 in the union (only Uniqueness/Disallowed were overridden).
