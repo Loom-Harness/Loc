@@ -24,7 +24,7 @@ import {
   type SweepHost,
   type SweepRequest,
 } from "./sweep.js";
-import type { SweepFacts } from "./sweep-facts.js";
+import { columnIn, type SweepFacts, type TableFacts } from "./sweep-facts.js";
 
 export interface HttpSweepEnv {
   readonly baseUrl: string;
@@ -95,6 +95,7 @@ export function mergedDocument(
 /** A model table and the route that lists its rows. */
 interface Listed {
   readonly table: string;
+  readonly of: TableFacts;
   readonly path: string;
 }
 
@@ -156,10 +157,10 @@ export function httpSweepHost(env: HttpSweepEnv): SweepHost & {
   /** `POST …/<table>` that answered an id wrote its body into that row. */
   function remember(req: SweepRequest, status: number, answer: string): void {
     if (req.method !== "POST" || status < 200 || status >= 300 || !isObject(req.body)) return;
-    const table = lists.find((l) => l.path === req.path)?.table;
+    const listed = lists.find((l) => l.path === req.path);
     const made = parse(answer);
-    if (!table || !isObject(made) || typeof made.id !== "string") return;
-    written.set(`${table}#${made.id}`, columns(req.body));
+    if (!listed || !isObject(made) || typeof made.id !== "string") return;
+    written.set(`${listed.table}#${made.id}`, columns(listed.of, req.body));
   }
 
   /** The rows one caller is listed. */
@@ -170,7 +171,7 @@ export function httpSweepHost(env: HttpSweepEnv): SweepHost & {
     const out = new Map<string, Row>();
     for (const item of Array.isArray(items) ? items : []) {
       if (!isObject(item)) continue;
-      const row = columns(item);
+      const row = columns(l.of, item);
       const key = row.id ?? Object.values(row).find((v) => typeof v === "string" && UUID.test(v));
       if (typeof key === "string") out.set(key, row);
     }
@@ -278,7 +279,7 @@ function listRoutes(doc: OpenApiDoc, facts: SweepFacts): Listed[] {
     const path =
       gets.find((p) => p.endsWith(end)) ??
       (projection ? gets.find((p) => p.endsWith(`/projections/${snake(projection)}`)) : undefined);
-    return path ? [{ table: t.table, path }] : [];
+    return path ? [{ table: t.table, of: t, path }] : [];
   });
 }
 
@@ -296,8 +297,9 @@ function newestPage(doc: OpenApiDoc, l: Listed): string {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObject = (v: unknown): v is Json =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-const columns = (o: Json): Row =>
-  Object.fromEntries(Object.entries(o).map(([k, v]) => [snake(k), v]));
+/** An answer's item as a row of `t`. */
+const columns = (t: TableFacts, o: Json): Row =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [columnIn(t, k), v]));
 
 function parse(text: string): unknown {
   try {

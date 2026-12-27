@@ -46,7 +46,7 @@ import { isRuntimeTable } from "../util/runtime-tables.js";
 import { RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
 import { type EvalEnv, holds, mentionedLiterals, rowFieldsRead, userFieldsRead } from "./eval.js";
 import type { OpenApiDoc } from "./probes.js";
-import type { SweepFacts, TableFacts } from "./sweep-facts.js";
+import { columnIn, fieldIn, type SweepFacts, type TableFacts } from "./sweep-facts.js";
 
 // ── The host ────────────────────────────────────────────────────────────────
 
@@ -659,7 +659,7 @@ class Sweep {
         const rows = this.rowsOfSide(t, side);
         for (const [field, values] of wheres) {
           for (const value of values) {
-            const column = snake(field);
+            const column = columnIn(t, field);
             // The oldest row keeps its own values, so the rule also opens one; the
             // newest is the one a by-id route is asked for first.
             if (rows.length < 2 || !(column in rows[0]!.row)) continue;
@@ -699,18 +699,18 @@ class Sweep {
               .map(([key, row]) => ({ name, key, row }))
           : [],
       );
-      const target = snake(terms.target);
+      const target = columnIn(record, terms.target);
       const side = terms.withinOrg ? "A" : "B";
       const grantee = callers.filter((c) => c.tenant === side).at(-1);
       if (!grantee?.claims) continue;
       const names = Object.fromEntries(
         terms.names.map(({ field, claim }) => [
-          snake(field),
+          columnIn(record, field),
           claim === "operatingTenant" ? this.tenants[side] : grantee.claims![claim],
         ]),
       );
-      const flags = Object.fromEntries(terms.flags.map((f) => [snake(f.field), f.open]));
-      const variants = [{}, ...terms.flags.map((f) => ({ [snake(f.field)]: !f.open }))];
+      const flags = Object.fromEntries(terms.flags.map((f) => [columnIn(record, f.field), f.open]));
+      const variants = [{}, ...terms.flags.map((f) => ({ [columnIn(record, f.field)]: !f.open }))];
       // On the rows an attack asks for, so a flag is judged on a row of its own;
       // the first of them stays without a share, for a delete to succeed on.
       const shared = this.idPool("A")
@@ -1148,7 +1148,7 @@ class Sweep {
         ...r,
         side,
         route,
-        message: `${caller.name} read ${m} (${cells[at]!.table.owner}.${fieldOf(cells[at]!.column)}), ${r.why}${where ? ` — ${where}` : ""}`,
+        message: `${caller.name} read ${m} (${cells[at]!.table.owner}.${fieldIn(cells[at]!.table, cells[at]!.column)}), ${r.why}${where ? ` — ${where}` : ""}`,
       };
       this.report(finding, m.includes("-"));
     }
@@ -1170,7 +1170,7 @@ class Sweep {
       return { rule: "row", subject: t.owner, why: "a row no rule opens to him" };
     }
     const h = t.hidden.find((x) => x.column === cell.column);
-    if (h && (!h.unless || this.refuses(h.unless, caller, cell.row))) {
+    if (h && (!h.unless || this.refuses(h.unless, caller, byField(t, cell.row)))) {
       return {
         rule: "mask",
         subject: `${t.owner}.${h.field}`,
@@ -1228,14 +1228,14 @@ class Sweep {
       (l) =>
         (l.when !== undefined && this.refuses(l.when, caller, undefined)) ||
         (l.own && this.isCreatedByOther(caller, t, row)) ||
-        (l.where !== undefined && this.refuses(l.where, caller, row)),
+        (l.where !== undefined && this.refuses(l.where, caller, byField(t, row))),
     );
   }
 
   /** A share opens the row to `caller`; one that cannot be decided is taken to. */
   private shared(caller: SweepCaller, t: TableFacts, row: Row, access: "read" | "write"): boolean {
     if (t.reach?.[access]?.length === 0) return false;
-    return (t.shares?.[access] ?? []).some((w) => !this.refuses(w, caller, row));
+    return (t.shares?.[access] ?? []).some((w) => !this.refuses(w, caller, byField(t, row)));
   }
 
   /** The rows of `aggregate` that `caller` may read, or also write, by field
@@ -1255,25 +1255,30 @@ class Sweep {
             this.foreign(caller, { table: t, row, owner }, access) ||
             this.unreached(caller, t, row, access),
         );
-        if (!closed) out.push(byField(row));
+        if (!closed) out.push(byField(t, row));
       }
     }
     return out;
   }
 
   private isCreatedByOther(caller: SweepCaller, t: TableFacts, row: Row): boolean {
-    if (row.created_by === undefined) {
+    const creator = row[columnIn(t, "createdBy")];
+    if (creator === undefined) {
       this.undecided.add(`${t.owner}: \`own\` rows, because a row does not say who created it`);
       return false;
     }
-    return row.created_by !== caller.claims?.id;
+    return creator !== caller.claims?.id;
   }
 
   /** The gate says no; a gate the evaluator cannot decide says nothing. */
-  private refuses(gate: ExprIR, caller: SweepCaller, row: Row | undefined, params?: Json): boolean {
+  private refuses(
+    gate: ExprIR,
+    caller: SweepCaller,
+    fields: Json | undefined,
+    params?: Json,
+  ): boolean {
     if (gate.kind === "literal" && gate.lit === "bool") return gate.value !== "true";
     if (!caller.claims) return true;
-    const fields = row && byField(row);
     const env: EvalEnv = {
       user: {
         isSystem: false,
@@ -1359,7 +1364,7 @@ class Sweep {
             ? req.body
             : undefined;
         const refused = ways.every((gates) =>
-          gates.some((g) => this.refuses(g, caller, c.before, params)),
+          gates.some((g) => this.refuses(g, caller, c.before && byField(table, c.before), params)),
         );
         if (refused) {
           this.report({
@@ -1397,7 +1402,7 @@ class Sweep {
             rule: "reference",
             side: "write",
             route,
-            subject: `${table.owner}.${fieldOf(column)}`,
+            subject: `${table.owner}.${fieldIn(table, column)}`,
             message: `${caller.name} stored a reference to a file of ${why} — ${where}`,
           });
           continue;
@@ -1408,7 +1413,7 @@ class Sweep {
           rule: "reference",
           side: "write",
           route,
-          subject: `${table.owner}.${fieldOf(column)}`,
+          subject: `${table.owner}.${fieldIn(table, column)}`,
           message: `${caller.name} stored a reference to a ${target.table.owner} of tenant ${target.owner} — ${where}`,
         });
       }
@@ -1432,7 +1437,7 @@ class Sweep {
     const masked = refusals.findIndex((r) => r?.rule === "mask");
     if (cells.length === 0 || (masked < 0 && refusals.includes(undefined))) return undefined;
     const at = Math.max(masked, 0);
-    return `a ${cells[at]!.table.owner}.${fieldOf(cells[at]!.column)}, ${refusals[at]!.why}`;
+    return `a ${cells[at]!.table.owner}.${fieldIn(cells[at]!.table, cells[at]!.column)}, ${refusals[at]!.why}`;
   }
 
   /** Keep one finding per key; one that shows a value says more than one that
@@ -2042,9 +2047,6 @@ function withKeyRunOut(state: Snapshot, key: string): Snapshot | undefined {
 const asked = (req: SweepRequest, a: SweepAnswer) =>
   `${req.method} ${req.path}${req.headers?.[REQUEST_KEY] ? " with another caller's request key" : ""} answered ${a.status}`;
 
-/** `amount_due` → `amountDue`: the field a column stores. */
-const fieldOf = (column: string) =>
-  column.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 /** A row is gone, or flagged deleted: either way later attacks would miss it. */
 const lostRows = (a: Snapshot, b: Snapshot) =>
   diff(a, b).some(
@@ -2168,8 +2170,9 @@ function fileRef(answer: string): FileRef | undefined {
   }
 }
 
-function byField(row: Row): Json {
-  return Object.fromEntries(Object.entries(row).map(([k, v]) => [fieldOf(k), v]));
+/** A row of `t` under its field names, as a predicate of the model reads it. */
+function byField(t: TableFacts, row: Row): Json {
+  return Object.fromEntries(Object.entries(row).map(([k, v]) => [fieldIn(t, k), v]));
 }
 
 function defaultClaim(

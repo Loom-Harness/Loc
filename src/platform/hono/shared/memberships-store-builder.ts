@@ -27,9 +27,9 @@ import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
 import { seatFills } from "../../../ir/plan/test-members.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
+import { columnNamed } from "../../../ir/util/column-name.js";
 import { revokedSinceInviteSql } from "../../../ir/util/membership-aggregate.js";
 import { lines } from "../../../util/code-builder.js";
-import { snake } from "../../../util/naming.js";
 
 export interface MembershipsStoreOptions {
   readonly sys: SystemIR;
@@ -136,7 +136,7 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
 function renderSeatMember(o: MembershipsStoreOptions): string[] {
   const { plan, usingMikro } = o;
   const table = membershipTable(o.sys, plan);
-  const q = (field: string): string => `"${snake(field)}"`;
+  const q = (field: string): string => `"${columnNamed(plan.aggregate.fields, field)}"`;
   const seat = seatFills(plan);
   const fills = "fills" in seat ? seat.fills : [];
   const inserted: [string, string][] = [

@@ -16,6 +16,7 @@ import type {
   EnrichedBoundedContextIR,
   ExprIR,
 } from "../../../ir/types/loom-ir.js";
+import { columnOf } from "../../../ir/util/column-name.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
 import {
   idColumnVsOperatingTenant,
@@ -103,6 +104,13 @@ function thisFieldColumn(e: ExprIR): string | null {
   return null;
 }
 
+/** The SQL column of what {@link thisFieldColumn} names, for a raw fragment. */
+function thisColumnSql(e: ExprIR): string | null {
+  const name = thisFieldColumn(e);
+  const type = e.kind === "member" ? e.memberType : e.kind === "ref" ? e.type : undefined;
+  return name !== null && type ? mikroIdent(columnOf({ name, type })) : null;
+}
+
 // ---------------------------------------------------------------------------
 // Queryable scalar intrinsics (`this.name.trim()`, `this.path.startsWith(p)`).
 //
@@ -185,8 +193,8 @@ interface MikroRawFragment {
 
 function mikroColumnSql(e: ExprIR, params: string[], acc: string): string | null {
   const inner = e.kind === "paren" ? e.inner : e;
-  const col = thisFieldColumn(inner);
-  if (col !== null) return mikroIdent(snake(col));
+  const col = thisColumnSql(inner);
+  if (col !== null) return col;
   if (inner.kind === "method-call" && inner.receiverType.kind === "primitive") {
     const sig = intrinsicFor(inner.receiverType.name, inner.member);
     const render = MIKRO_INTRINSIC_SQL[intrinsicKey(inner.receiverType.name, inner.member)];
@@ -841,11 +849,13 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
  *  row, `<row>.<col>` / `<row>.<vo>.<sub>` on a quantified one. */
 function rawColumnSql(e: ExprIR, sc: ExistsSqlScope): string | null {
   const x = e.kind === "paren" ? e.inner : e;
-  const outerCol = thisFieldColumn(x);
-  if (outerCol !== null) return `${sc.outer}.${mikroIdent(snake(outerCol))}`;
+  const outerCol = thisColumnSql(x);
+  if (outerCol !== null) return `${sc.outer}.${outerCol}`;
   if (x.kind === "member" && x.receiver.kind === "ref" && x.receiver.refKind === "row") {
     const alias = sc.rows.get(x.receiver.name);
-    return alias ? `${alias}.${mikroIdent(snake(x.member))}` : null;
+    return alias
+      ? `${alias}.${mikroIdent(columnOf({ name: x.member, type: x.memberType }))}`
+      : null;
   }
   if (
     x.kind === "member" &&
@@ -854,7 +864,9 @@ function rawColumnSql(e: ExprIR, sc: ExistsSqlScope): string | null {
     x.receiver.receiver.refKind === "row"
   ) {
     const alias = sc.rows.get(x.receiver.receiver.name);
-    return alias ? `${alias}.${mikroIdent(snake(`${x.receiver.member}_${x.member}`))}` : null;
+    return alias
+      ? `${alias}.${mikroIdent(columnOf({ name: `${x.receiver.member}_${x.member}`, type: x.memberType }))}`
+      : null;
   }
   return null;
 }

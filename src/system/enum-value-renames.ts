@@ -10,8 +10,8 @@ import type {
   TypeIR,
 } from "../ir/types/loom-ir.js";
 import type { ColumnShape, SchemaSnapshot } from "../ir/types/migrations-ir.js";
+import { columnOf, valueColumn } from "../ir/util/column-name.js";
 import { valueObjectPool } from "../ir/util/reachable-types.js";
-import { snake } from "../util/naming.js";
 
 // ---------------------------------------------------------------------------
 // Enum VALUE renames (`migration "…" { Status.Draft -> Pending }`).
@@ -135,7 +135,7 @@ export function enumJsonPlaces(
         for (const c of agg.contains) {
           const part = agg.parts.find((p) => p.name === c.partName);
           if (part && reaches(part.fields)) {
-            out.push(`  - ${table}.${snake(c.name)} (embedded ${part.name})`);
+            out.push(`  - ${table}.${valueColumn(c.name)} (embedded ${part.name})`);
           }
         }
         for (const f of agg.fields) {
@@ -143,7 +143,7 @@ export function enumJsonPlaces(
           // A single value object is leaf columns; only a list of them is JSON.
           if (base.kind !== "array" || base.element.kind !== "valueobject") continue;
           if (typeReaches(base, enumName, vos, new Set())) {
-            out.push(`  - ${table}.${snake(f.name)} (value objects ${base.element.name})`);
+            out.push(`  - ${table}.${columnOf(f)} (value objects ${base.element.name})`);
           }
         }
       }

@@ -103,6 +103,13 @@ import type {
   StoredTypeShape,
   TableShape,
 } from "../ir/types/migrations-ir.js";
+import {
+  columnNamed,
+  columnOf,
+  leafColumn,
+  ownerKeyColumn,
+  valueColumn,
+} from "../ir/util/column-name.js";
 import { directParentOf } from "../ir/util/containment-parent.js";
 import { contextDatabase, databasesOf } from "../ir/util/databases.js";
 import { onStoringEntities } from "../ir/util/index-column.js";
@@ -160,6 +167,7 @@ import {
   workflowStateTableName,
 } from "../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
+import { fieldTableName } from "../util/storage-names.js";
 import { callerCopyRenames } from "./caller-copy-renames.js";
 import { systemForSchema } from "./deployable-view.js";
 import {
@@ -436,10 +444,14 @@ export function schemaFromModule(
     // on its EXPLICITLY-named entity's table (an aggregate root or a contained
     // part).  A spec whose entity isn't one of this aggregate's tables belongs
     // to a sibling aggregate — skipped here, applied on its own iteration.
-    applyManualIndexes(produced, [
-      ...onStoringEntities(manualIndexesOf(agg, ctxFor(agg)), ctxFor(agg).aggregates),
-      ...builtinIndexesOf(agg),
-    ]);
+    applyManualIndexes(
+      produced,
+      [
+        ...onStoringEntities(manualIndexesOf(agg, ctxFor(agg)), ctxFor(agg).aggregates),
+        ...builtinIndexesOf(agg),
+      ],
+      pool,
+    );
     tables.push(...produced);
   }
   // Persisted workflow-correlation state tables (workflow-and-applier.md A2-S2):
@@ -661,7 +673,7 @@ function withLineageColumns(agg: AggregateIR, table: TableShape): TableShape {
   for (const f of agg.fields) {
     if (!f.provenanced) continue;
     table.columns.push({
-      name: `${snake(f.name)}_provenance`,
+      name: `${valueColumn(f.name)}_provenance`,
       type: { kind: "json" },
       nullable: true,
       lineageOf: f.name,
@@ -973,11 +985,11 @@ function workflowStateTableShape(
   const columns: ColumnShape[] = [];
   for (const f of wf.stateFields ?? []) {
     if (f.name === corr) {
-      columns.push({ name: snake(f.name), type: idColumnType(), nullable: false });
+      columns.push({ name: columnOf(f), type: idColumnType(), nullable: false });
       continue;
     }
     if (isReferenceCollection(f.type)) {
-      columns.push({ name: snake(f.name), type: { kind: "json" }, nullable: !!f.optional });
+      columns.push({ name: columnOf(f), type: { kind: "json" }, nullable: !!f.optional });
       continue;
     }
     for (const mapped of columnsForField(f, voLookup, wf.name)) {
@@ -986,6 +998,7 @@ function workflowStateTableShape(
   }
   // The instance's tenant leads its key.  A row the column is added under takes
   // the unknown-tenant marker, which no read admits.
+  const key = columnNamed(wf.stateFields ?? [], corr);
   const scope = workflowInstanceRowScope(wf);
   if (scope) {
     columns.push({
@@ -999,7 +1012,7 @@ function workflowStateTableShape(
     name: tableName,
     ownerModule,
     columns,
-    primaryKey: scope ? [scope.column, snake(corr)] : [snake(corr)],
+    primaryKey: scope ? [scope.column, key] : [key],
     ...(scope ? { rekeyable: true as const } : {}),
     foreignKeys: [],
     indexes: [],
@@ -1021,7 +1034,7 @@ function projectionTableShape(
   const columns: ColumnShape[] = [];
   for (const f of proj.stateFields) {
     if (f.name === corr) {
-      columns.push({ name: snake(f.name), type: idColumnType(), nullable: false });
+      columns.push({ name: columnOf(f), type: idColumnType(), nullable: false });
       continue;
     }
     // Non-key columns are NULLABLE: a fold upserts only the fields an event
@@ -1029,7 +1042,7 @@ function projectionTableShape(
     // (a projection is derived + eventually consistent — the fold must not
     // require all columns on the first event for a key).
     if (isReferenceCollection(f.type)) {
-      columns.push({ name: snake(f.name), type: { kind: "json" }, nullable: true });
+      columns.push({ name: columnOf(f), type: { kind: "json" }, nullable: true });
       continue;
     }
     for (const mapped of columnsForField({ ...f, optional: true }, voLookup, proj.name)) {
@@ -1050,7 +1063,7 @@ function projectionTableShape(
     name: tableName,
     ownerModule,
     columns,
-    primaryKey: [...tenantKey, snake(corr)],
+    primaryKey: [...tenantKey, columnNamed(proj.stateFields, corr)],
     foreignKeys: [],
     indexes: [],
   };
@@ -1169,7 +1182,7 @@ function embeddedTableForAggregate(
   const indexes: IndexShape[] = [];
   for (const f of agg.fields) {
     if (isReferenceCollection(f.type)) {
-      columns.push({ name: snake(f.name), type: { kind: "json" }, nullable: !!f.optional });
+      columns.push({ name: columnOf(f), type: { kind: "json" }, nullable: !!f.optional });
       continue;
     }
     // The shape has no child tables, so a value-object list stays on the row.
@@ -1196,7 +1209,7 @@ function embeddedTableForAggregate(
     // Nullable: an empty `embeds_many` on Ecto inserts
     // NULL (an empty embed is "no change", so it isn't written), which Ecto then
     // loads back as `[]` — so the column must tolerate NULL.
-    columns.push({ name: snake(c.name), type: { kind: "json" }, nullable: true });
+    columns.push({ name: valueColumn(c.name), type: { kind: "json" }, nullable: true });
   }
   // The root row carries the capability columns exactly as the relational
   // root does — `versioned`'s `DEFAULT 1` included.
@@ -2248,8 +2261,12 @@ function projectionFillSteps(
       const source = sourceCtx.aggregates.find((a) => a.name === fill.source)!;
       const table = (schema: string | undefined, name: string) =>
         schema ? `${qIdent(schema)}.${qIdent(name)}` : qIdent(name);
-      const sql = (e: ExprIR) => renderSqlScalarExpr(e, { columnFor: (n) => snake(n) });
-      const columns = [...fill.columns.map((c) => snake(c.field)), ...fill.tenantColumns];
+      const sql = (e: ExprIR) =>
+        renderSqlScalarExpr(e, { columnFor: (n) => columnNamed(source.fields, n) });
+      const columns = [
+        ...fill.columns.map((c) => columnNamed(proj.stateFields, c.field)),
+        ...fill.tenantColumns,
+      ];
       const values = [...fill.columns.map((c) => sql(c.value)), ...fill.tenantColumns.map(qIdent)];
       out.push({
         op: "sqlExec",
@@ -2277,7 +2294,6 @@ function projectionColumnSteps(
 ): MigrationStep[] {
   const table = (schema: string | undefined, name: string) =>
     schema ? `${qIdent(schema)}.${qIdent(name)}` : qIdent(name);
-  const sql = (e: ExprIR) => renderSqlScalarExpr(e, { columnFor: (n) => snake(n) });
   const voLookup: VoLookup = new Map(
     module.contexts.flatMap((c) => valueObjectPool(c).map((v) => [v.name, v.fields] as const)),
   );
@@ -2304,7 +2320,7 @@ function projectionColumnSteps(
       for (const field of proj.stateFields) {
         if (field.name === proj.correlationField) continue;
         const columns = isReferenceCollection(field.type)
-          ? [snake(field.name)]
+          ? [columnOf(field)]
           : columnsForField({ ...field, optional: true }, voLookup, proj.name).map(
               (m) => m.column.name,
             );
@@ -2314,12 +2330,14 @@ function projectionColumnSteps(
         if (computed && fill) {
           const sourceCtx = fill.sourceCtx;
           const source = sourceCtx.aggregates.find((a) => a.name === fill.source)!;
+          const sql = (e: ExprIR) =>
+            renderSqlScalarExpr(e, { columnFor: (n) => columnNamed(source.fields, n) });
           const from = table(
             schemaOf(source, sourceCtx),
             aggregateTableName(source, sourceCtx.aggregates),
           );
           const match = [
-            `(${sql(key.value)}) = ${target}.${qIdent(snake(key.field))}`,
+            `(${sql(key.value)}) = ${target}.${qIdent(columnNamed(proj.stateFields, key.field))}`,
             ...(fill.filter ? [`(${sql(fill.filter)})`] : []),
             ...fill.tenantColumns.map((c) => `"__src".${qIdent(c)} = ${target}.${qIdent(c)}`),
           ].join(" AND ");
@@ -2375,7 +2393,7 @@ function projectionColumnSteps(
 /** The SQL a new row's start of one field is, per column; `undefined` when
  *  the default has no SQL form. */
 function startValues(seed: FoldRowSeed, columns: readonly ColumnShape[]): string[] | undefined {
-  const sql = (e: ExprIR) => renderSqlScalarExpr(e, { columnFor: (n) => snake(n) });
+  const sql = (e: ExprIR) => renderSqlScalarExpr(e, { columnFor: () => undefined });
   if (seed.kind === "zero") {
     const zero = { int: "0", decimal: "0", money: "0", bool: "false", string: "''" } as const;
     return columns.map((c) =>
@@ -4092,7 +4110,7 @@ function buildMigrationsIn(
         for (const agg of ctx.aggregates) {
           if (aggregateTableName(agg, ctx.aggregates) !== table) continue;
           if (schemaOf(agg, ctx) !== schema) continue;
-          const field = agg.fields.find((f) => snake(f.name) === column);
+          const field = agg.fields.find((f) => columnOf(f) === column);
           if (field) return `${agg.name}.${field.name}`;
         }
       }
@@ -4943,6 +4961,11 @@ function resolveRenames(
     if (!ctx) continue; // aggregate's context is in another module
     const agg = ctx.aggregates.find((a) => a.name === ri.aggregate);
     if (!agg) continue;
+    // Either name is a field of the model: the new one, or, in a step a later one
+    // has undone, the old.  Of a field that is gone only its name is left.
+    const field = agg.fields.find((f) => f.name === ri.to || f.name === ri.from);
+    const column = (name: string) =>
+      field ? columnOf({ name, type: field.type }) : valueColumn(name);
     out.push({
       // A TPH concrete owns NO table of its own — its columns live on the TPH
       // root's shared table.  Route through `tableOwnerName` (as resolveBackfills
@@ -4952,8 +4975,8 @@ function resolveRenames(
       // declared rename would silently degrade to a drop+add (data loss).
       table: aggregateTableName(agg, ctx.aggregates),
       schema: schemaOf(agg, ctx),
-      from: snake(ri.from),
-      to: snake(ri.to),
+      from: column(ri.from),
+      to: column(ri.to),
       fromField: ri.from,
       toField: ri.to,
     });
@@ -5010,7 +5033,7 @@ function partRenamePlan(
       to: partTableName(part),
       schema,
     });
-    const ownerKey = { from: `${oldStem}_id`, to: `${newStem}_id` };
+    const ownerKey = { from: ownerKeyColumn(ri.from), to: ownerKeyColumn(ri.to) };
     for (const vc of valueCollectionsFor(part)) {
       if (!vc.childTable.startsWith(`${newStem}_`)) continue;
       tableRenames.push({
@@ -5143,7 +5166,7 @@ function resolveBackfills(
     const columnFor = (name: string): string | undefined => {
       readsColumn = true;
       const sibling = agg.fields.find((f) => f.name === name);
-      return sibling && isScalar(sibling.type) ? snake(name) : undefined;
+      return sibling && isScalar(sibling.type) ? columnOf(sibling) : undefined;
     };
     let valueSql: string;
     try {
@@ -5163,7 +5186,7 @@ function resolveBackfills(
       out.push({
         table: aggregateTableName(target, ctx.aggregates),
         schema: schemaOf(target, ctx),
-        column: snake(bi.field),
+        column: columnOf(field),
         valueSql,
         ...(constant ? { constant: true } : {}),
       });
@@ -5406,7 +5429,12 @@ function resolveTableRenames(
           push(vc.childTable, vc.childTable, schema, move);
       }
       if (renamed) {
-        columnRenames.push({ table, schema, from: `${oldStem}_id`, to: `${newStem}_id` });
+        columnRenames.push({
+          table,
+          schema,
+          from: ownerKeyColumn(ri.from),
+          to: ownerKeyColumn(ri.to),
+        });
       }
     }
 
@@ -5450,13 +5478,13 @@ function resolveTableRenames(
           // (`target_id`) embeds no stem, so there's nothing to cascade.
           if (assoc.ownerAgg === ri.to) continue;
           const newStem = snake(ri.to);
-          if (assoc.targetFk !== `${newStem}_id`) continue;
+          if (assoc.targetFk !== ownerKeyColumn(ri.to)) continue;
           const oldStem = snake(ri.from);
           if (oldStem === newStem) continue;
           columnRenames.push({
             table: assoc.joinTable,
             schema: schemaOf(agg, ctx),
-            from: `${oldStem}_id`,
+            from: ownerKeyColumn(ri.from),
             to: assoc.targetFk,
           });
         }
@@ -5568,18 +5596,35 @@ function collectAggregatePairs(module: EnrichedSubdomainIR): AggCtxPair[] {
  *  in `util/naming.ts` so the Ecto changeset shares it; re-exported here. */
 export { uniqueIndexName };
 
+/** The fields stored in the table of `entity`: an aggregate's (with those of
+ *  the subtypes its table holds) or a contained part's. */
+function storedFieldsOf(entity: string, pool: readonly AggregateIR[]): readonly FieldIR[] {
+  return [
+    ...pool.filter((a) => tableOwnerName(a, pool) === entity || a.name === entity),
+    ...pool.flatMap((a) => a.parts).filter((p) => p.name === entity),
+  ].flatMap((d) => d.fields);
+}
+
 /** Attach each manual `index: [...]` spec to its EXPLICITLY-named entity's
  *  table (uniqueness-and-indexes.md §3.2) — the entity resolves to
  *  `plural(snake(entity))`, matching an aggregate root or a contained-part
  *  table among the ones this aggregate produced.  A spec whose entity isn't in
  *  `tables` is skipped (a sibling aggregate owns it).  Non-unique, named
  *  `<table>_<cols>_idx`; deduped against an existing index of the same name. */
-function applyManualIndexes(tables: readonly TableShape[], specs: readonly ManualIndexIR[]): void {
+function applyManualIndexes(
+  tables: readonly TableShape[],
+  specs: readonly ManualIndexIR[],
+  pool: readonly AggregateIR[],
+): void {
   for (const spec of specs) {
     const target = tableNameFor(spec.entity);
     const table = tables.find((t) => t.name === target);
     if (!table) continue;
-    const columns = spec.columns.map((c) => snake(c));
+    const fields = storedFieldsOf(spec.entity, pool);
+    // A pinned baseline may be a source phase ⑦ refuses: an index over a field
+    // that is gone names no column, so its database never had it.
+    if (!spec.columns.every((c) => c === "id" || fields.some((f) => f.name === c))) continue;
+    const columns = spec.columns.map((c) => columnNamed(fields, c));
     const name = `${table.name}_${columns.join("_")}_idx`;
     if (table.indexes.some((i) => i.name === name)) continue;
     table.indexes.push({ name, table: table.name, columns, unique: false });
@@ -5706,19 +5751,20 @@ function isSoftDeletable(agg: AggregateIR): boolean {
 function uniqueIndexesFor(agg: AggregateIR, tableName: string): IndexShape[] {
   const softDeletable = isSoftDeletable(agg);
   const member = agg.activeUniqueKey;
+  const columnsOf = (fields: readonly string[]) => fields.map((c) => columnNamed(agg.fields, c));
   const active: IndexShape[] = member
     ? [
         {
-          name: uniqueIndexName(tableName, member.fields.map(snake)),
+          name: uniqueIndexName(tableName, columnsOf(member.fields)),
           table: tableName,
-          columns: member.fields.map(snake),
+          columns: columnsOf(member.fields),
           unique: true,
           predicate: softDeletable ? `is_deleted = false AND ${member.where}` : member.where,
         },
       ]
     : [];
   const declared = (agg.uniqueKeys ?? []).map((uk) => {
-    const columns = uniqueKeyFields(agg, uk).map((c) => snake(c));
+    const columns = columnsOf(uniqueKeyFields(agg, uk));
     return {
       name: uniqueIndexName(tableName, columns),
       table: tableName,
@@ -5964,7 +6010,7 @@ function tableForPart(
   const dp = directParentOf(parent, part.name);
   const fkOwnerName = dp?.nested ? dp.name : ownerName;
   const parentTable = tableNameFor(fkOwnerName);
-  const parentFk = `${snake(fkOwnerName)}_id`;
+  const parentFk = ownerKeyColumn(fkOwnerName);
   const columns: ColumnShape[] = [
     { name: "id", type: idColumnType(), nullable: false },
     { name: parentFk, type: idColumnType(), nullable: false },
@@ -6069,7 +6115,7 @@ function valueObjectChildColumns(
   voLookup: VoLookup,
 ): ColumnShape[] {
   return voFields.flatMap((vf): ColumnShape[] => {
-    const name = prefix ? `${prefix}_${snake(vf.name)}` : snake(vf.name);
+    const name = leafColumn(prefix, vf);
     const base = vf.type.kind === "optional" ? vf.type.inner : vf.type;
     const optional = vf.optional || vf.type.kind === "optional";
     if (base.kind === "valueobject") {
@@ -6164,7 +6210,7 @@ function columnsForField(f: FieldIR, voLookup: VoLookup, ownerName: string): Map
   if (base.kind === "valueobject") {
     const voFields = voLookup.get(base.name);
     if (voFields) {
-      return flattenValueObject(snake(f.name), voFields, optional, snake(f.name), voLookup);
+      return flattenValueObject(columnOf(f), voFields, optional, columnOf(f), voLookup);
     }
   }
   // Value-object *array* (`charges: Money[]`): a parent stand-in column
@@ -6175,10 +6221,10 @@ function columnsForField(f: FieldIR, voLookup: VoLookup, ownerName: string): Map
     return [
       {
         column: {
-          name: snake(f.name),
+          name: columnOf(f),
           type: { kind: "array", inner: { kind: "json" } },
           nullable: optional,
-          valueArrayChildTable: `${snake(ownerName)}_${snake(f.name)}`,
+          valueArrayChildTable: fieldTableName(ownerName, f.name),
         },
       },
     ];
@@ -6194,7 +6240,7 @@ function flattenValueObject(
   voLookup: VoLookup,
 ): MappedColumn[] {
   return voFields.flatMap((vf): MappedColumn[] => {
-    const name = `${prefix}_${snake(vf.name)}`;
+    const name = leafColumn(prefix, vf);
     const vfOptional = optional || vf.optional || vf.type.kind === "optional";
     const vfBase = vf.type.kind === "optional" ? vf.type.inner : vf.type;
     if (vfBase.kind === "valueobject") {
@@ -6216,12 +6262,6 @@ function flattenValueObject(
       },
     ];
   });
-}
-
-/** `<prefix>_<leaf>`, or the bare leaf at the root of an unprefixed flatten
- *  (the value-collection child table starts at `""`). */
-function joinColumnPath(prefix: string, leaf: string): string {
-  return prefix ? `${prefix}_${leaf}` : leaf;
 }
 
 /** `(a IS NULL AND b IS NULL AND o IS NULL) OR (a IS NOT NULL AND b IS NOT
@@ -6281,7 +6321,7 @@ function valueObjectChecks(
   const required: string[] = [];
   const all: string[] = [];
   for (const vf of voFields) {
-    const name = joinColumnPath(prefix, snake(vf.name));
+    const name = leafColumn(prefix, vf);
     const vfOptional = vf.optional || vf.type.kind === "optional";
     const base = vf.type.kind === "optional" ? vf.type.inner : vf.type;
     const inner = base.kind === "valueobject" ? voLookup.get(base.name) : undefined;
@@ -6363,7 +6403,7 @@ function checksForFields(
     if (base.kind !== "valueobject") continue;
     const voFields = voLookup.get(base.name);
     if (!voFields) continue;
-    valueObjectChecks(table, snake(f.name), voFields, voLookup, optional, out);
+    valueObjectChecks(table, columnOf(f), voFields, voLookup, optional, out);
   }
   return out;
 }
@@ -6410,7 +6450,7 @@ function enumChecksForFields(
   for (const f of fields) {
     if (isReferenceCollection(f.type) || isValueCollectionType(f.type)) continue;
     const base = f.type.kind === "optional" ? f.type.inner : f.type;
-    const column = joinColumnPath(prefix, snake(f.name));
+    const column = leafColumn(prefix, f);
     if (base.kind === "valueobject") {
       const voFields = voLookup.get(base.name);
       if (voFields) out.push(...enumChecksForFields(table, voFields, voLookup, enumLookup, column));
@@ -6495,7 +6535,7 @@ function mapField(f: FieldIR): MappedColumn {
   const enumOf = enumStoredBy(f.type);
   return {
     column: {
-      name: snake(f.name),
+      name: columnOf(f),
       type,
       nullable: f.optional,
       ...(addColumnDefault !== undefined ? { addColumnDefault, default: addColumnDefault } : {}),
