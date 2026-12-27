@@ -14,7 +14,7 @@ export async function signOutProbe(page, origin) {
     try {
       await fn();
     } catch (err) {
-      why.push(`${label}: ${String(err?.message ?? err).split("\n")[0]}`);
+      why.push(`${label}: ${String(err?.message ?? err).split("\n").slice(0, 4).join(" ")}`);
     }
   };
   const ME = /\/auth\/me(?:\?.*)?$/;
@@ -100,6 +100,34 @@ export async function signOutProbe(page, origin) {
     await tab.waitForTimeout(5500);
     await tab.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
     await tab.getByRole("button", { name: "Sign in", exact: true }).waitFor({ timeout: 10000 });
+  });
+  // One browser, two people: a tab left open must not go on as the first one.
+  const logIn = async (p, user) => {
+    await p.goto(loginUrl);
+    await p.locator("#username").fill(user);
+    await p.locator("#password").fill(user);
+    await p.locator("#kc-login").click();
+    await p.waitForURL((u) => u.origin === new URL(origin).origin, { timeout: 30000 });
+  };
+  await check("a tab starts over when another tab signs in as someone else", async () => {
+    await logIn(page, "demo");
+    await tab.goto(`${origin}/`);
+    const who = tab.getByTestId("who");
+    await who.waitFor({ timeout: 30000 });
+    const first = await who.innerText();
+    await signOutButton.click();
+    await tab.getByRole("button", { name: "Sign in", exact: true }).waitFor({ timeout: 10000 });
+    await logIn(page, "demo");
+    await tab.goto(`${origin}/`);
+    await who.waitFor({ timeout: 30000 });
+    await logIn(page, "clerk");
+    await page.getByTestId("who").waitFor({ timeout: 30000 });
+    for (let i = 0; i < 40; i++) {
+      const now = await who.innerText({ timeout: 1000 }).catch(() => first);
+      if (now !== first) return;
+      await tab.waitForTimeout(250);
+    }
+    throw new Error("the first tab still shows the first user");
   });
   return why;
 }

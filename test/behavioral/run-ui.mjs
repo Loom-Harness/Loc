@@ -647,7 +647,7 @@ async function runCase(c) {
     if (c.textProbe === "upload-time") process.env.UPLOADS_DIR = join(workDir, "uploads");
     if (c.textProbe === "react-compile") process.env.TASK_FILES_DIR = join(workDir, "uploads");
     if (c.oidcLogin) {
-      issuer = await startLoginIssuer();
+      issuer = await startLoginIssuer({ roles: c.loginAs });
       port = await freePort();
       Object.assign(process.env, issuer.env, {
         OIDC_REDIRECT_URI: `http://127.0.0.1:${port}/api/auth/callback`,

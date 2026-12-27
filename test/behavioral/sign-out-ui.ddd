@@ -33,6 +33,7 @@ system SignOutUi {
     }
     page Home { route: "/" title: "Home" body: Stack {
       Text { "signed-in-home" },
+      Text { currentUser.id, testid: "who" },
       QueryView { of: SalesApi.listCustomers(), data: rows => For { rows, c => Text { c.name } } }
     } }
   }

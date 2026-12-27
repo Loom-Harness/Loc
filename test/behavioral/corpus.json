@@ -146,6 +146,7 @@
       "api": false,
       "unit": false,
       "ui": true,
+      "loginAs": ["clerk"],
       "textProbe": "sign-out",
       "oidcLogin": true
     },

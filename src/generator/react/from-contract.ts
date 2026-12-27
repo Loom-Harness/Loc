@@ -469,7 +469,7 @@ export function generateReactFromContract(
   );
   if (authUi) {
     out.set("src/auth/session.ts", AUTH_SESSION_TS);
-    out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled, orgSwitch !== undefined));
+    out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled, orgSwitch !== undefined, livePack));
   }
   // Realtime SSE client (channels.md Part I): when the targeted backend
   // exposes the realtime wire (any `delivery: broadcast` channel; Hono is

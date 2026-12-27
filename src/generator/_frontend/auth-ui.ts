@@ -89,8 +89,37 @@ export async function fetchSession(): Promise<SessionUser | null> {
 }
 `;
 
+/** The guard's effect that keeps a tab from showing one user's page over another
+ *  user's session: every tab of the browser shares the session cookie. */
+const FOLLOW_OTHER_TABS = `
+  // Every tab shares the session cookie.  A tab tells the others once it knows who
+  // is signed in, and one that shows someone else's page starts over: what it
+  // shows and what is typed into it belong to the user before.
+  useEffect(() => {
+    if (state.kind === "loading" || typeof BroadcastChannel === "undefined") return;
+    const shown = JSON.stringify(state.kind === "authed" ? state.user : null);
+    const tabs = new BroadcastChannel("session");
+    tabs.onmessage = () => {
+      fetchSession()
+        .then((user) => {
+          if (JSON.stringify(user) !== shown) window.location.reload();
+        })
+        // The next read of the page finds out.
+        .catch(() => {});
+    };
+    tabs.postMessage("settled");
+    return () => tabs.close();
+  }, [state]);
+`;
+
 /** `src/auth/AuthGate.tsx` — the route guard + session context. */
-export function authGateTsx(i18n = false, tenantSwitch = false): string {
+export function authGateTsx(
+  i18n = false,
+  tenantSwitch = false,
+  /** A tab reloads once another tab of the browser is signed in as someone else.
+   *  A frozen pack keeps the guard it was frozen with. */
+  followsOtherTabs = false,
+): string {
   const text = sessionTexts(i18n, (call) => `{${call}}`);
   const failed = i18n ? `{${sessionT("signInFailed")}}` : authGateMessage("signInFailed");
   return `// Auto-generated.
@@ -156,7 +185,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       active = false;
     };
   }, []);
-
+${followsOtherTabs ? FOLLOW_OTHER_TABS : ""}
   if (state.kind === "loading") {
     return <div style={centered}>${text.loading}</div>;
   }
