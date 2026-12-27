@@ -82,6 +82,8 @@ import { runListenerOnlyChecks } from "./listener-only.mjs";
 import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
 import { runFileAccessChecks } from "./file-access.mjs";
+import { reportChecks } from "./mikro-app.mjs";
+import { runPartOrderChecks } from "./part-order.mjs";
 import { runFileLinkChecks } from "./file-link.mjs";
 import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
@@ -1031,6 +1033,14 @@ if (runsCheck("request-dedupe")) {
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The part-order checks (part-order.mjs): a part list reads back in the order
+// its parts were added, a few hundred times over and with its rows moved about,
+// which one `test e2e` block cannot do.
+if (runsCheck("part-order")) {
+  process.stdout.write("\n▶ part-order\n");
+  if (!reportChecks(await runPartOrderChecks())) deliveryFailed = 1;
 }
 
 // The file-access checks (file-access.mjs): who is answered an uploaded file,
