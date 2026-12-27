@@ -294,15 +294,29 @@
       "seq": 18,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 19,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 20,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 404,
@@ -319,7 +333,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -328,7 +342,21 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/access_records",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/access_records",
+        "instance": "/api/access_records",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
       "method": "GET",
       "path": "/api/access_records",
       "status": 403,
@@ -342,7 +370,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 24,
       "method": "GET",
       "path": "/api/access_records",
       "status": 200,
@@ -355,7 +383,21 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/access?reason=audit",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/access",
+        "instance": "/api/access",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
       "method": "GET",
       "path": "/api/access?reason=audit",
       "status": 403,
@@ -369,7 +411,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 27,
       "method": "GET",
       "path": "/api/access?reason=audit",
       "status": 200,

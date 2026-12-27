@@ -18,7 +18,7 @@
       "status": 200,
       "body": {
         "createdAt": "<timestamp>",
-        "createdBy": "admin",
+        "createdBy": "<uuid>",
         "id": "<volatile:key>",
         "ownerRole": "agent",
         "rowVersion": 1,
@@ -39,7 +39,7 @@
       "status": 200,
       "body": {
         "createdAt": "<timestamp>",
-        "createdBy": "admin",
+        "createdBy": "<uuid>",
         "id": "<volatile:key>",
         "ownerRole": "agent",
         "rowVersion": 2,
@@ -55,7 +55,7 @@
         "items": [
           {
             "createdAt": "<timestamp>",
-            "createdBy": "admin",
+            "createdBy": "<uuid>",
             "id": "<volatile:key>",
             "ownerRole": "agent",
             "rowVersion": 2,
@@ -109,11 +109,11 @@
       "body": {
         "body": "first",
         "createdAt": "<timestamp>",
-        "createdBy": "admin",
+        "createdBy": "<uuid>",
         "id": "<volatile:key>",
         "rowVersion": 1,
         "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
+        "updatedBy": "<uuid>"
       }
     },
     {
@@ -131,11 +131,11 @@
       "body": {
         "body": "second",
         "createdAt": "<timestamp>",
-        "createdBy": "admin",
+        "createdBy": "<uuid>",
         "id": "<volatile:key>",
         "rowVersion": 2,
         "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
+        "updatedBy": "<uuid>"
       }
     },
     {
@@ -148,11 +148,11 @@
           {
             "body": "second",
             "createdAt": "<timestamp>",
-            "createdBy": "admin",
+            "createdBy": "<uuid>",
             "id": "<volatile:key>",
             "rowVersion": 2,
             "updatedAt": "<timestamp>",
-            "updatedBy": "admin"
+            "updatedBy": "<uuid>"
           }
         ],
         "page": 1,
@@ -231,14 +231,28 @@
       "seq": 17,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 18,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 19,
       "method": "POST",
       "path": "/api/tickets/{id}/update",
       "status": 404,

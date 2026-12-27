@@ -40,6 +40,7 @@ import {
   copiesHomeTenant,
   copiesOperatingTenant,
   principalCopy,
+  systemSlots,
 } from "../../../ir/plan/principal-copy.js";
 import {
   type ServicePrincipalPlan,
@@ -133,7 +134,7 @@ export function emitAuthFiles(
   /** Also write `platform/auth/callers.ts`, for a project whose entries hand their
    *  body a `work`. */
   callers = false,
-  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  /** A rule may refuse with `params` inside a block of another tenant or of a service principal. */
   refusesInBlocks = false,
 ): void {
   if (!sys.user) return;
@@ -553,7 +554,8 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
   // The system principal's two built-in slots (ruling D1): OPTIONAL, so a
   // request principal is built and serialized exactly as before (`/auth/me`
   // is unchanged) — only `systemPrincipal()` (auth/middleware.ts) sets them.
-  const systemSlots = [
+  const slots = systemSlots(user);
+  const systemSlotLines = [
     "  /** `currentUser.isSystem` — true only on the system principal an event",
     "   *  reactor runs as; absent (false) on every request principal. */",
     "  readonly isSystem?: boolean;",
@@ -562,16 +564,16 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
     "  readonly causedBy?: string | null;",
     "  /** The copy of the originating user on the system principal: what a",
     "   *  `with currentUser = cause` delivery re-checks a registry rule with. */",
-    "  readonly causeCopy?: Readonly<Record<string, unknown>> | null;",
+    `  readonly ${slots.causeCopy}?: Readonly<Record<string, unknown>> | null;`,
     "  /** On the system principal of a delivery between two orgs: the tenant it",
     "   *  was sent from.  Null within one tenant. */",
-    "  readonly sentFrom?: string | null;",
+    `  readonly ${slots.sentFrom}?: string | null;`,
   ];
   const userDecl = [
     "/** Who a body runs for.  Nothing in it can be changed. */",
     "export interface User {",
     ...kept,
-    ...systemSlots,
+    ...systemSlotLines,
     ...(tenantContext
       ? [
           "  /** The request's OPERATING org (`currentTenant`) — the",
@@ -687,7 +689,7 @@ function renderMiddleware(
   asksRegistry: boolean,
   linkPaths: readonly string[],
   membershipFeed: readonly string[],
-  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  /** A rule may refuse with `params` inside a block of another tenant or of a service principal. */
   refusesInBlocks: boolean,
   /** `callers.ts` shares the role tables and helpers. */
   shared = false,
@@ -702,7 +704,7 @@ function renderMiddleware(
     closedOrgless === undefined
       ? []
       : [
-          `  if (!routes.some((r) => ORGLESS_ENTRY_ROUTES.has(routeKey(r.method, r.path))) && (await orgIsClosed(${org}))) {`,
+          `  if (!ORGLESS_ENTRY_ROUTES.has(route) && (await orgIsClosed(${org}))) {`,
           `    return orgClosedForbidden(c, ${org});`,
           "  }",
         ];
@@ -1044,17 +1046,13 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
     // The miss path binds the caller's pending invites first, and so does the
     // own-memberships feed: a verified e-mail claims the invited rows addressed
     // to it, one per tenant where the caller is not already active.
-    const feed = matchedRoutes(c).some(
-      (r) => r.method !== "ALL" && MEMBERSHIP_FEED_ROUTES.has(routeKey(r.method, r.path)),
-    );
+    const feed = MEMBERSHIP_FEED_ROUTES.has(answeringRoute(c) ?? "");
     if ((role === null || feed) && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
       await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
       if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
     }
     if (role === null) {
-      const exempt = matchedRoutes(c).some(
-        (r) => r.method !== "ALL" && MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(routeKey(r.method, r.path)),
-      );
+      const exempt = MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(answeringRoute(c) ?? "");
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
     const member = ${grants?.source === "membership" ? "withRole(user, role)" : "{ ...user, role } as User"};
@@ -1100,6 +1098,15 @@ export function routeKey(method: string, path: string): string {
   return \`\${method.toUpperCase()} \${path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}\`;
 }
 
+/** The key of the route that answers the request, or undefined when none does:
+ *  the first the router matched, which is the one the dispatcher runs (middleware
+ *  registers under \`ALL\`).  Another route whose pattern also fits the path
+ *  (\`/api/orders/:id\` beside \`/api/orders/export\`) says nothing about it. */
+function answeringRoute(c: Context): string | undefined {
+  const first = matchedRoutes(c).find((r) => r.method !== "ALL");
+  return first === undefined ? undefined : routeKey(first.method, first.path);
+}
+
 ${tenantContextSeam}${asksRegistry ? renderTenantStateSeam() : ""}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
 ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
 /** Decodes the request's JWT into a User and binds it twice: to the ambient
@@ -1129,20 +1136,15 @@ export const authMiddleware = createMiddleware<{
   // the raw pathname is how the client spelled it.  An anonymous route admits
   // only its canonical spelling — an encoded spelling of one is gated like
   // any other route.
-  // The routes that answer this request, read off the router's own match (the
-  // one the dispatcher runs; middleware registers under \`ALL\`).  Routing comes
-  // before authentication (RFC 9110 §15.5.2, §15.5.4): a path nothing serves
-  // falls through to the 404 handler, and a wrong verb to the 405 one, rather
-  // than being challenged.
-  const routes = matchedRoutes(c).filter((r) => r.method !== "ALL");
-  if (
-    c.req.path === new URL(c.req.url).pathname &&
-    routes.some((r) => ANONYMOUS_ROUTES.has(routeKey(r.method, r.path)))
-  ) {
+  // Routing comes before authentication (RFC 9110 §15.5.2, §15.5.4): a path
+  // nothing serves falls through to the 404 handler, and a wrong verb to the 405
+  // one, rather than being challenged.
+  const route = answeringRoute(c);
+  if (c.req.path === new URL(c.req.url).pathname && ANONYMOUS_ROUTES.has(route ?? "")) {
     await next();
     return;
   }
-  if (routes.length === 0) {
+  if (route === undefined) {
     await next();
     return;
   }
@@ -1327,6 +1329,7 @@ function renderSystemPrincipal(
   refusesInBlocks: boolean,
   shared: boolean,
 ): string {
+  const slots = systemSlots(user);
   const tenantContext = plan.gate;
   const idField = actorIdField(user);
   const entries = user.fields.map((f) => {
@@ -1334,7 +1337,7 @@ function renderSystemPrincipal(
       f.name === tenantClaim
         ? `(origin?.tenant ?? "") as unknown as UserClaims["${f.name}"]`
         : systemValueFor(f);
-    return `    ${snakeToCamel(f.name)}: ${v},`;
+    return `    ${f.name}: ${v},`;
   });
   const tenantSlots = [...(tenantContext ? ['    operatingTenant: origin?.tenant ?? "",'] : [])];
   // The event's tenant is the OPERATING tenant of the raising request: a reactor
@@ -1394,8 +1397,8 @@ function renderSystemPrincipal(
     `    tenant: ${tenantOf},`,
     `    causedBy: ${causedByOf},`,
     "    actor: principalCopy(user as unknown as Record<string, unknown>),",
-    "    cause: user.isSystem ? (user.causeCopy ?? null) : principalCopy(user as unknown as Record<string, unknown>),",
-    "    ...(user.isSystem && user.sentFrom != null ? { sentFrom: user.sentFrom } : {}),",
+    `    cause: user.isSystem ? (user.${slots.causeCopy} ?? null) : principalCopy(user as unknown as Record<string, unknown>),`,
+    `    ...(user.isSystem && user.${slots.sentFrom} != null ? { sentFrom: user.${slots.sentFrom} } : {}),`,
     "  };",
     "}",
     "",
@@ -1411,8 +1414,8 @@ function renderSystemPrincipal(
     ...tenantSlots,
     "    isSystem: true,",
     "    causedBy: origin?.causedBy ?? null,",
-    "    causeCopy: origin?.cause ?? null,",
-    "    sentFrom: origin?.sentFrom ?? null,",
+    `    ${slots.causeCopy}: origin?.cause ?? null,`,
+    `    ${slots.sentFrom}: origin?.sentFrom ?? null,`,
     "  };",
     "}",
     "",
@@ -1427,18 +1430,19 @@ function renderSystemPrincipal(
     "/** Run `fn` in a fresh ambient frame whose principal is the system",
     " *  principal of `origin`.  The outbox relay and the channel consumer open",
     " *  one per delivered event, so the reactor (and every ambient-principal",
-    " *  reader under it) sees the triggering event's tenant.  No origin ⇒ `fn`",
-    " *  runs as before: no frame, tenant-less, fail-closed. */",
+    " *  reader under it) sees the triggering event's tenant.  No origin (the",
+    " *  event was raised by a request with no principal) is a system principal",
+    " *  with no tenant: a listener always has one, and it matches no",
+    " *  tenant-owned row. */",
     "export function runAsEventOrigin<T>(",
     "  origin: EventOrigin | null | undefined,",
     "  fn: () => Promise<T>,",
     "): Promise<T> {",
-    "  if (origin == null) return fn();",
     "  return requestContextStore.run(",
     "    {",
     "      correlationId: randomUUID(),",
-    "      currentUser: systemPrincipalFor(origin),",
-    "      actorId: origin.causedBy,",
+    "      currentUser: systemPrincipalFor(origin ?? null),",
+    "      actorId: origin?.causedBy ?? null,",
     '      locale: "en",',
     "      startedAt: Date.now(),",
     "      scopeId: randomUUID(),",
@@ -1520,7 +1524,7 @@ function renderSystemPrincipal(
       ? `    next = systemPrincipalFor({ tenant: target, ...${copyFn("enteringCause")}(before, before?.tenant ?? null, target) });`
       : "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
     "  } else {",
-    `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
+    `    next = { ...user${tenantClaim ? `, ${tenantClaim}: target as unknown as UserClaims["${tenantClaim}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
     ...(idField
       ? [
           principals.list.length > 0
@@ -1566,6 +1570,7 @@ function renderSystemPrincipal(
       grants,
       principals,
       plan.registry ? { tenantClaim } : undefined,
+      refusesInBlocks,
       shared,
     ),
     ...(crossOrg ? renderCrossOrgEmit(closable) : []),
@@ -1603,7 +1608,7 @@ function callersPlan(
 ): CallersPlan {
   const user = sys.user!;
   const claim = sys.tenancy?.claimField;
-  const member = claim === undefined ? undefined : snakeToCamel(claim);
+  const member = claim;
   const id = actorIdField(user);
   const named = (name: string) => user.fields.some((f) => f.name === name);
   return {
@@ -1612,7 +1617,7 @@ function callersPlan(
       ...(member ? [{ name: member, cast: ` as unknown as UserClaims["${member}"]` }] : []),
       ...(plan.gate ? [{ name: "operatingTenant", cast: "" }] : []),
     ],
-    idField: id === null ? null : snakeToCamel(id),
+    idField: id === null ? null : id,
     membership: membershipRole(sys) !== undefined,
     grants: effectivePermissions(sys)?.source,
     closable,
@@ -1622,6 +1627,7 @@ function callersPlan(
     keepsHome: copiesHomeTenant(principalCopy(sys)),
     entersTenants: copiesOperatingTenant(principalCopy(sys)),
     registry: plan.registry !== undefined,
+    slots: systemSlots(user),
     refusesInBlocks,
     causeMembers: ([PRINCIPAL_ROLE, "permissions"] as const).filter(named),
   };
@@ -1638,7 +1644,7 @@ function systemValueFor(f: FieldIR): string {
   // An id claim is a branded string: the empty id, cast to the claim's own
   // type — `middleware.ts` has no `Ids` import, and the dev stub's zero GUID
   // would be a real-looking id rather than "no claim".
-  if (t.kind === "id") return `"" as UserClaims["${snakeToCamel(f.name)}"]`;
+  if (t.kind === "id") return `"" as UserClaims["${f.name}"]`;
   if (t.kind === "enum") return noEnumClaim(f);
   return stubValueForType(t);
 }
@@ -2366,7 +2372,7 @@ ${meRoute}
  *  user verifier so a generated app boots without the caller having to wire
  *  a JWT decoder. */
 function renderStubUserLiteral(userShape: UserIR): string {
-  const entries = userShape.fields.map((f) => `  ${snakeToCamel(f.name)}: ${stubValueFor(f)}`);
+  const entries = userShape.fields.map((f) => `  ${f.name}: ${stubValueFor(f)}`);
   return `{\n${entries.join(",\n")},\n}`;
 }
 
@@ -2374,7 +2380,7 @@ function renderStubUserLiteral(userShape: UserIR): string {
  *  so the null is cast to the claim's own type.  A gate comparing the claim to
  *  an enum value never matches it. */
 function noEnumClaim(f: FieldIR): string {
-  return `null as unknown as UserClaims["${snakeToCamel(f.name)}"]`;
+  return `null as unknown as UserClaims["${f.name}"]`;
 }
 
 function stubValueFor(f: FieldIR): string {
@@ -2418,10 +2424,6 @@ function stubValueForType(t: TypeIR): string {
   }
 }
 
-function snakeToCamel(name: string): string {
-  return name.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
-}
-
 /** The service principals the middleware module carries, and whether a body
  *  runs a `with currentUser = …` frame. */
 interface PrincipalsSeam {
@@ -2445,6 +2447,8 @@ function renderRunAsPrincipal(
   /** Present when this deployable hosts the registry: a cause with no live
    *  membership is re-checked against its read rules. */
   registry: { tenantClaim: string | undefined } | undefined,
+  /** A rule may refuse with `params` inside a block of another tenant or of a service principal. */
+  refusesInBlocks: boolean,
   shared: boolean,
 ): string[] {
   if (!principals.used && principals.list.length === 0) return [];
@@ -2457,7 +2461,7 @@ function renderRunAsPrincipal(
   const permsField = user.fields.find((f) => f.name === "permissions");
   const hasRole = user.fields.some((f) => f.name === PRINCIPAL_ROLE);
   const own = [
-    ...(idField ? [idField === "id" ? "id" : `${snakeToCamel(idField)}: id`] : []),
+    ...(idField ? [idField === "id" ? "id" : `${idField}: id`] : []),
     ...(hasRole || grants !== undefined ? ["role"] : []),
   ];
   const fields = ["...systemPrincipalFor(origin)", "isSystem: false", ...own].join(", ");
@@ -2535,9 +2539,13 @@ function renderRunAsPrincipal(
     '    spanId: "",',
     "    log: baseLogger,",
     "  };",
-    "  // A refusal in the block is answered to the caller, not to the principal it runs as.",
-    "  const answersTo = ctx?.answersTo ?? { user: ctx?.currentUser };",
-    "  return requestContextStore.run({ ...frame, currentUser: next, answersTo, actorId: id }, () => fn(next));",
+    ...(refusesInBlocks
+      ? [
+          "  // What a rule read as a service principal stays in the block, whoever the answer goes to.",
+          `  const body = async (): Promise<T> => { try { return await fn(next); } catch (err) { throw principal === "cause" ? err : ${T.withoutParams}(err); } };`,
+        ]
+      : ["  const body = (): Promise<T> => fn(next);"]),
+    "  return requestContextStore.run({ ...frame, currentUser: next, actorId: id }, body);",
     "}",
     ...(recheck ? renderCauseRecheck(user, registry) : []),
   ];
@@ -2556,7 +2564,7 @@ function renderCauseRecheck(
   const idField = actorIdField(user) ?? undefined;
   const slot = (claim: string | undefined, from: string): string[] =>
     claim && user.fields.some((f) => f.name === claim)
-      ? [`  (home as unknown as Record<string, unknown>)["${snakeToCamel(claim)}"] = ${from};`]
+      ? [`  (home as unknown as Record<string, unknown>)["${claim}"] = ${from};`]
       : [];
   return [
     "",
@@ -2577,7 +2585,7 @@ function renderCauseRecheck(
     ...(registry
       ? [
           "  if (copy === null || orgRegistry === null || homeTenant === org) return refuse();",
-          "  const home: User = { ...systemPrincipalFor(null), isSystem: false, causeCopy: null };",
+          `  const home: User = { ...systemPrincipalFor(null), isSystem: false, ${systemSlots(user).causeCopy}: null };`,
           ...slot(idField, "copy.id"),
           ...slot(registry.tenantClaim, "homeTenant"),
           ...slot(PRINCIPAL_ROLE, "copy.role ?? null"),

@@ -44,7 +44,7 @@
         "detail": "One or more fields are invalid.",
         "errors": [
           {
-            "code": "Sales.Order.rule.riskFlagCannotNegative",
+            "code": "Sales.Order.flag.rule.riskFlagCannotNegative",
             "message": "A risk flag cannot be negative",
             "params": {
               "score": -1

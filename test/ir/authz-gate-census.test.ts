@@ -2,7 +2,7 @@
 // caller that must be REFUSED, or a reasoned pin.
 //
 // Slice 1 (#2515) gave the behavioural tier a SECOND identity
-// (`DEV_CLAIMS_UNAUTHORIZED` / `oidc.unauthorizedToken`), because until then the
+// (`UNAUTHORIZED_CLAIMS` / `oidc.unauthorizedToken`), because until then the
 // tier held exactly one, and the only authorization statement one identity can
 // make is "the satisfying principal gets through" — which a `requires` emitted
 // as a NO-OP passes identically.  That is not hypothetical: #2446 shipped a
@@ -53,8 +53,8 @@
 //
 // ── HOW REFUSAL IS PROVEN ───────────────────────────────────────────────────
 // By an `AUTHZ_LADDERS` entry (`test/behavioral/cases.mjs`) whose `gated` probe
-// addresses the surface's own route and whose `unauthorized` / `anonymous` arm
-// expects a REFUSAL status.  Not by a string in a `.ddd`, and not by this file
+// addresses the surface's own route and whose `unauthorized` arm expects a
+// REFUSAL status (an anonymous 401 proves sign-in, not the gate).  Not by a string in a `.ddd`, and not by this file
 // re-deciding what "denied" means: the ladder is what the five behavioural legs
 // actually DRIVE, so a refusal on record here is a refusal five booted backends
 // answer.  Everything else is an explicit pin with a reason
@@ -482,7 +482,9 @@ function refusedRoutes(spec: LadderSpec | undefined): Set<string> {
   for (const s of ladderSurfaces(spec)) {
     if (s.absentRoute) continue;
     const route = `${s.method.toUpperCase()} ${probePath(s.path)}`;
-    if (isRefusal(s.arms.unauthorized) || isRefusal(s.arms.anonymous)) out.add(route);
+    // A signed-in caller's refusal: an anonymous 401 only shows that the route
+    // needs sign-in, not that its gate runs.
+    if (isRefusal(s.arms.unauthorized) || s.arms.authorized === 403) out.add(route);
     if (isRefusal(s.arms.otherTenant)) out.add(`tenant:${route}`);
   }
   return out;
@@ -516,7 +518,7 @@ function censusFailures(
         `that must be REFUSED. An authz gate driven only from the allowed side cannot be ` +
         `told apart from an absent one. Remedy: add a \`gated\` probe for ${s.method} ` +
         `${s.path} to the fixture's \`authzLadder\` (test/fixtures/corpus/` +
-        `${c.key.replace(/^[a-z/]*\//, "")}.corpus.json) whose \`unauthorized\` (or \`anonymous\`) arm expects ` +
+        `${c.key.replace(/^[a-z/]*\//, "")}.corpus.json) whose \`unauthorized\` arm expects ` +
         `401/403/404, or pin it with a reason in ${pinHome(c.key)}.`,
     );
   }
@@ -880,7 +882,7 @@ describe("authz gate census — mutation proof", () => {
     ).toBe(1);
     expect(named[0]).toContain("gates: requires");
     expect(named[0]).toContain("has NO caller that must be REFUSED");
-    expect(named[0]).toContain("whose `unauthorized` (or `anonymous`) arm expects 401/403/404");
+    expect(named[0]).toContain("whose `unauthorized` arm expects 401/403/404");
     expect(named[0]).toContain("or pin it with a reason in AUTHZ_GATE_PINS");
   });
 

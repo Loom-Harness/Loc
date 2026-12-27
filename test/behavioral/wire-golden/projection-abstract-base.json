@@ -489,27 +489,24 @@
       "seq": 32,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 33,
-      "method": "POST",
-      "path": "/api/flats/{id}/soft_delete",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Flat {id} not found",
-        "instance": "/api/flats/{id}/soft_delete",
-        "params": {
-          "type": "Estate.Flat"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -549,10 +546,18 @@
     {
       "seq": 36,
       "method": "POST",
-      "path": "/api/shops",
-      "status": 201,
+      "path": "/api/flats/{id}/soft_delete",
+      "status": 404,
       "body": {
-        "id": "<volatile:key>"
+        "code": "problem.not-found",
+        "detail": "Flat {id} not found",
+        "instance": "/api/flats/{id}/soft_delete",
+        "params": {
+          "type": "Estate.Flat"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     },
     {
@@ -566,44 +571,25 @@
     },
     {
       "seq": 38,
-      "method": "GET",
-      "path": "/api/projections/all_units",
-      "status": 200,
+      "method": "POST",
+      "path": "/api/shops",
+      "status": 201,
       "body": {
-        "items": [
-          {
-            "code": "S-1",
-            "rent": 1500,
-            "unit": "<uuid>"
-          },
-          {
-            "code": "LADDER-0",
-            "rent": 10,
-            "unit": "<uuid>"
-          },
-          {
-            "code": "LADDER-li",
-            "rent": 10,
-            "unit": "<uuid>"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 3,
-        "totalPages": 1
+        "id": "<volatile:key>"
       }
     },
     {
       "seq": 39,
       "method": "GET",
       "path": "/api/projections/all_units",
-      "status": 200,
+      "status": 401,
       "body": {
-        "items": [],
-        "page": 1,
-        "pageSize": 20,
-        "total": 0,
-        "totalPages": 0
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/projections/all_units",
+        "instance": "/api/projections/all_units",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
@@ -637,47 +623,8 @@
     },
     {
       "seq": 41,
-      "method": "POST",
-      "path": "/api/shops",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 42,
       "method": "GET",
-      "path": "/api/projections/dear_units?min=0",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "owner": "Ann",
-            "unit": "<uuid>"
-          },
-          {
-            "owner": null,
-            "unit": "<uuid>"
-          },
-          {
-            "owner": null,
-            "unit": "<uuid>"
-          },
-          {
-            "owner": null,
-            "unit": "<uuid>"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 4,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 43,
-      "method": "GET",
-      "path": "/api/projections/dear_units?min=0",
+      "path": "/api/projections/all_units",
       "status": 200,
       "body": {
         "items": [],
@@ -685,12 +632,64 @@
         "pageSize": 20,
         "total": 0,
         "totalPages": 0
+      }
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/projections/all_units",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "S-1",
+            "rent": 1500,
+            "unit": "<uuid>"
+          },
+          {
+            "code": "LADDER-0",
+            "rent": 10,
+            "unit": "<uuid>"
+          },
+          {
+            "code": "LADDER-li",
+            "rent": 10,
+            "unit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/shops",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
       }
     },
     {
       "seq": 44,
       "method": "GET",
       "path": "/api/projections/dear_units?min=0",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/projections/dear_units",
+        "instance": "/api/projections/dear_units",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/projections/dear_units?min=0",
       "status": 200,
       "body": {
         "items": [
@@ -718,7 +717,50 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/projections/dear_units?min=0",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/projections/dear_units?min=0",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "owner": "Ann",
+            "unit": "<uuid>"
+          },
+          {
+            "owner": null,
+            "unit": "<uuid>"
+          },
+          {
+            "owner": null,
+            "unit": "<uuid>"
+          },
+          {
+            "owner": null,
+            "unit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 48,
       "method": "POST",
       "path": "/api/shops",
       "status": 201,
@@ -727,7 +769,21 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/projections/short_units",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/projections/short_units",
+        "instance": "/api/projections/short_units",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
       "method": "GET",
       "path": "/api/projections/short_units",
       "status": 200,
@@ -776,7 +832,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 51,
       "method": "GET",
       "path": "/api/projections/short_units",
       "status": 200,
@@ -789,7 +845,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 52,
       "method": "GET",
       "path": "/api/projections/short_units",
       "status": 200,
@@ -835,45 +891,6 @@
         "pageSize": 20,
         "total": 5,
         "totalPages": 1
-      }
-    },
-    {
-      "seq": 49,
-      "method": "POST",
-      "path": "/api/shops",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 50,
-      "method": "GET",
-      "path": "/api/projections/unit_totals",
-      "status": 200,
-      "body": {
-        "total": 1550,
-        "units": 6
-      }
-    },
-    {
-      "seq": 51,
-      "method": "GET",
-      "path": "/api/projections/unit_totals",
-      "status": 200,
-      "body": {
-        "total": 0,
-        "units": 0
-      }
-    },
-    {
-      "seq": 52,
-      "method": "GET",
-      "path": "/api/projections/unit_totals",
-      "status": 200,
-      "body": {
-        "total": 1550,
-        "units": 6
       }
     },
     {
@@ -888,6 +905,73 @@
     {
       "seq": 54,
       "method": "GET",
+      "path": "/api/projections/unit_totals",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/projections/unit_totals",
+        "instance": "/api/projections/unit_totals",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "GET",
+      "path": "/api/projections/unit_totals",
+      "status": 200,
+      "body": {
+        "total": 1550,
+        "units": 6
+      }
+    },
+    {
+      "seq": 56,
+      "method": "GET",
+      "path": "/api/projections/unit_totals",
+      "status": 200,
+      "body": {
+        "total": 0,
+        "units": 0
+      }
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/projections/unit_totals",
+      "status": 200,
+      "body": {
+        "total": 1550,
+        "units": 6
+      }
+    },
+    {
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/shops",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 59,
+      "method": "GET",
+      "path": "/api/projections/units_by_code",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/projections/units_by_code",
+        "instance": "/api/projections/units_by_code",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "GET",
       "path": "/api/projections/units_by_code",
       "status": 200,
       "body": {
@@ -928,7 +1012,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 61,
       "method": "GET",
       "path": "/api/projections/units_by_code",
       "status": 200,
@@ -941,7 +1025,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 62,
       "method": "GET",
       "path": "/api/projections/units_by_code",
       "status": 200,
@@ -983,7 +1067,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 63,
       "method": "POST",
       "path": "/api/dispatchers",
       "status": 201,
@@ -992,7 +1076,21 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 64,
+      "method": "GET",
+      "path": "/api/projections/all_crew",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/projections/all_crew",
+        "instance": "/api/projections/all_crew",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 65,
       "method": "GET",
       "path": "/api/projections/all_crew",
       "status": 200,
@@ -1012,7 +1110,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 66,
       "method": "GET",
       "path": "/api/projections/all_crew",
       "status": 200,
@@ -1025,7 +1123,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 67,
       "method": "GET",
       "path": "/api/projections/all_crew",
       "status": 200,

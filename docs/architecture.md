@@ -354,7 +354,9 @@ binds the apis to itself.
 
 ### Gateway deployables (`platform: gateway`)
 
-```ddd
+The gateway comes after version 1, which refuses it (`loom.gateway-after-v1`).
+
+```text
 deployable site {
   platform: gateway
   port: 8080

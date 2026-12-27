@@ -38,7 +38,7 @@
         "method": "GET",
         "path": "/api/employees/{id}/history",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -51,7 +51,7 @@
           "amount": 5
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
@@ -62,7 +62,7 @@
         "path": "/api/employees/{id}/promote",
         "body": {},
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
@@ -101,7 +101,7 @@
         "method": "GET",
         "path": "/api/payslips/00000000-0000-0000-0000-000000000000/history",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
@@ -125,11 +125,10 @@
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   },
   "behavioural": {
     "xfail": {

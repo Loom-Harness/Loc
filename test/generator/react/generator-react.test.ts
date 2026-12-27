@@ -486,7 +486,7 @@ describe("react generator", () => {
 
     it("validator rejects unknown theme property names", async () => {
       const services = createDddServices(NodeFileSystem);
-      const { parseHelper } = await import("langium/test");
+      const { parseHelper } = await import("../../_helpers/versioned.js");
       const helper = parseHelper(services.Ddd);
       const doc = await helper(
         `
@@ -507,7 +507,7 @@ describe("react generator", () => {
 
     it("validator rejects duplicate theme property names", async () => {
       const services = createDddServices(NodeFileSystem);
-      const { parseHelper } = await import("langium/test");
+      const { parseHelper } = await import("../../_helpers/versioned.js");
       const helper = parseHelper(services.Ddd);
       const doc = await helper(
         `
@@ -526,7 +526,7 @@ describe("react generator", () => {
 
     it("validator rejects non-hex color values", async () => {
       const services = createDddServices(NodeFileSystem);
-      const { parseHelper } = await import("langium/test");
+      const { parseHelper } = await import("../../_helpers/versioned.js");
       const helper = parseHelper(services.Ddd);
       const doc = await helper(
         `
@@ -544,7 +544,7 @@ describe("react generator", () => {
 
     it("validator rejects radius values outside the enum", async () => {
       const services = createDddServices(NodeFileSystem);
-      const { parseHelper } = await import("langium/test");
+      const { parseHelper } = await import("../../_helpers/versioned.js");
       const helper = parseHelper(services.Ddd);
       const doc = await helper(
         `
@@ -564,7 +564,7 @@ describe("react generator", () => {
 
     it("validator rejects more than one theme block per system", async () => {
       const services = createDddServices(NodeFileSystem);
-      const { parseHelper } = await import("langium/test");
+      const { parseHelper } = await import("../../_helpers/versioned.js");
       const helper = parseHelper(services.Ddd);
       const doc = await helper(
         `
@@ -682,7 +682,7 @@ describe("react generator", () => {
     });
 
     it("validator rejects ui.workflows.<unknown>", async () => {
-      const { parseHelper } = await import("langium/test");
+      const { parseHelper } = await import("../../_helpers/versioned.js");
       const { lowerModel } = await import("../../../src/ir/lower/lower.js");
       const { enrichLoomModel } = await import("../../../src/ir/enrich/enrichments.js");
       const { validateLoomModel } = await import("../../../src/ir/validate/validate.js");

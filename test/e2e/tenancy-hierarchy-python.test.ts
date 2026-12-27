@@ -10,6 +10,7 @@ import {
   freePort,
   startPostgres,
   waitForReady,
+  writeSignedInModel,
 } from "./support/tenancy-isolation-harness.js";
 
 // ---------------------------------------------------------------------------
@@ -53,7 +54,10 @@ describe.skipIf(!ENABLED)(
           "utf8",
         );
         const dddPath = path.join(outDir, "tenancy-hierarchy-python.ddd");
-        fs.writeFileSync(dddPath, fixture.replace("__PLATFORM__", platformSource("python")));
+        await writeSignedInModel(
+          dddPath,
+          fixture.replace("__PLATFORM__", platformSource("python")),
+        );
         execSync(
           `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
           {

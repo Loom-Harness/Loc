@@ -35,6 +35,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -48,7 +49,7 @@ function parse(file: string): { stdout: string; stderr: string; status: number }
 function write(source: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-summary-"));
   const file = path.join(dir, "main.ddd");
-  fs.writeFileSync(file, source);
+  fs.writeFileSync(file, asRoot(source));
   return file;
 }
 

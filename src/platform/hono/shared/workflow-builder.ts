@@ -119,6 +119,7 @@ export {
   readScopeOf,
   renderExprWithParams,
   repoHandles,
+  startKeys,
 } from "./workflow/shared.js";
 export { carriedLetLines, honoWorkflowStmtTarget } from "./workflow/statements.js";
 

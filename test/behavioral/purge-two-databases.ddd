@@ -2,6 +2,7 @@
 // (ops-jobs.mjs): the registry and its invoices in one, the ledger in the other.
 system PurgeTwo {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Billing has handlers {

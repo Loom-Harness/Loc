@@ -1,3 +1,6 @@
+// A gateway deployable is refused in version 1 (`loom.gateway-after-v1`).  The rules
+// of its shape and its emitters stay for the version that admits it.
+//
 // The gateway deployable's shape: `gathers:` and `apps { … }` belong on a
 // gateway and only there, a gateway carries no clause that hosts domain code or
 // a ui, each gathered part sits under a well-formed path of its own, and each
@@ -9,7 +12,8 @@ import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { factsFor, gatewayPlatformNames } from "../../platform/metadata.js";
 import { API_BASE_PATH, GATEWAY_BASE_PATH } from "../../util/api-base.js";
-import type { Deployable, GatheredPart } from "../generated/ast.js";
+import { type Deployable, type GatheredPart, isBuilderCall, type Model } from "../generated/ast.js";
+import { modelContents } from "./model-contents.js";
 
 /** True when the deployable's platform gathers web deployables. */
 export function isGatewayPlatform(platform: string | undefined): boolean {
@@ -78,6 +82,11 @@ export function checkGatewayDeployable(d: Deployable, accept: ValidationAcceptor
     }
     return;
   }
+  accept("error", diagMessage("loom.gateway-after-v1", { name: d.name }), {
+    node: d,
+    property: "platform",
+    code: "loom.gateway-after-v1",
+  });
   if (d.gathers.length === 0) {
     accept("error", diagMessage("loom.gateway-gathers-missing", { name: d.name }), {
       node: d,
@@ -201,4 +210,15 @@ function checkGatheredPath(d: Deployable, part: GatheredPart, accept: Validation
       { node: part, property: "path", code: "loom.gateway-path-invalid" },
     );
   }
+}
+
+/** `Apps {}` lists the apps of a gateway, so it is refused with it. */
+export function checkAppsPrimitive(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model))
+    if (isBuilderCall(node) && node.type === "Apps")
+      accept("error", diagMessage("loom.gateway-after-v1#apps", {}), {
+        node,
+        property: "type",
+        code: "loom.gateway-after-v1",
+      });
 }

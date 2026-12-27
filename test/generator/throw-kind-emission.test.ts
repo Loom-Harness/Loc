@@ -220,7 +220,7 @@ describe("toThrow(<kind>) — the emitted unit assertion pins the rung on all fi
 const BARE_PINS: Record<string, { must: string[]; mustNot: string[] }> = {
   node: {
     must: [
-      'import {\n  DisallowedError,\n  DomainError,\n  ForbiddenError,\n} from "../kernel/errors";',
+      'import {\n  DisallowedError,\n  DomainError,\n  ForbiddenError,\n  InvariantError,\n} from "../kernel/errors";',
       'function expectDomainRejection(call: () => unknown, kind?: "precondition" | "invariant"): void {',
       "if (kind === undefined && (err instanceof DisallowedError || err instanceof DomainError || err instanceof ForbiddenError)) return;",
       // A non-domain error is rethrown, so it FAILS the test with its own stack.

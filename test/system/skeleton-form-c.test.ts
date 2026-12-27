@@ -20,6 +20,7 @@ import {
   ShellSchemaError,
   zodOf,
 } from "../../src/platform/hono/shared/skeleton-shell/zod-schema.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -97,7 +98,7 @@ describe("skeleton form C", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "form-c-"));
     try {
       const model = path.join(dir, "model.ddd");
-      fs.writeFileSync(model, SOURCE);
+      fs.writeFileSync(model, asRoot(SOURCE));
       const out = path.join(dir, "out");
       const run = () =>
         execFileSync(

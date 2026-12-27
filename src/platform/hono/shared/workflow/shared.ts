@@ -10,7 +10,9 @@ import { rowsOf, type TsRenderContext } from "../../../../generator/typescript/r
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import type { ListenerOrderKey } from "../../../../ir/plan/delivery.js";
+import { apiCallSteps } from "../../../../ir/plan/effect-key.js";
 import {
+  bodyPorts,
   reposNeeded,
   sendsIn,
   serviceOpReadRepos,
@@ -20,7 +22,7 @@ import {
 import { queryMethodName } from "../../../../ir/plan/query-method.js";
 import { INSTANCE_NO_TENANT, workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
 import { namesBound } from "../../../../ir/plan/workflow-names.js";
-import type { StartAnswer } from "../../../../ir/plan/workflow-start.js";
+import type { StartAnswer, WorkflowStart } from "../../../../ir/plan/workflow-start.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -31,7 +33,7 @@ import type {
 import { writeScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { noticeType } from "../../../../util/read-model-notice.js";
 import { raiseCollected, WORK } from "../body-frame.js";
-import type { SendRendering, SentRecord } from "../workflow-send-builder.js";
+import { crossesDatabase, type SendRendering, type SentRecord } from "../workflow-send-builder.js";
 
 /** A log line through the request's store, its accessor imported by use. */
 export const storeLog = (event: LogEventKey, fields: string): string =>
@@ -68,6 +70,24 @@ export interface StartDispatch {
    *  absent when its parameters are the record's fields. */
   readonly whole?: string;
   readonly answer: StartAnswer;
+}
+
+/** Whether the start's body keys an outside effect, itself or through a start
+ *  it sends; `database` is the one the start runs on. */
+export function startKeys(
+  start: WorkflowStart,
+  database: string | undefined,
+  records: ReadonlyMap<string, SentRecord>,
+): boolean {
+  const { statements } = start.body;
+  return (
+    apiCallSteps(statements).length > 0 ||
+    bodyPorts(statements).some((p) => p.kind === "effect") ||
+    sendsIn(statements).some((s) => {
+      const sent = records.get(`${s.context}.${s.record}`);
+      return sent?.keyed === true || crossesDatabase(sent, database);
+    })
+  );
 }
 
 /** The drizzle const of the transactional outbox (`schema.<const>`). */

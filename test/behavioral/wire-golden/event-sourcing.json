@@ -40,26 +40,16 @@
       "seq": 4,
       "method": "POST",
       "path": "/api/accounts/{id}/deposit",
-      "status": 422,
+      "status": 500,
       "body": {
-        "code": "Accounts.Account.rule.balanceCapExceeded",
-        "detail": "Balance cap exceeded",
-        "errors": [
-          {
-            "code": "Accounts.Account.rule.balanceCapExceeded",
-            "message": "Balance cap exceeded",
-            "params": {
-              "balance": 5070
-            },
-            "pointer": "/balance"
-          }
-        ],
+        "code": "problem.internal",
+        "detail": "internal",
         "instance": "/api/accounts/{id}/deposit",
         "params": {
-          "balance": 5070
+          "requestId": "<volatile:key>"
         },
-        "status": 422,
-        "title": "Unprocessable Entity",
+        "status": 500,
+        "title": "Internal Server Error",
         "type": "about:blank"
       }
     },

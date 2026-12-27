@@ -17,6 +17,7 @@
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { authModule, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
+import type { SystemSlots } from "../../../ir/plan/principal-copy.js";
 import { wireStatus } from "../../../ir/util/wire-policy.js";
 import { lines } from "../../../util/code-builder.js";
 
@@ -116,7 +117,9 @@ export interface CallersPlan {
   readonly entersTenants: boolean;
   /** This deployable hosts the registry whose read rules admit a caller. */
   readonly registry: boolean;
-  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  /** The principal's own names for the system principal's members. */
+  readonly slots: SystemSlots;
+  /** A rule may refuse with `params` inside a block of another tenant or of a service principal. */
   readonly refusesInBlocks: boolean;
   /** The members the registry's read rules may ask a cause for, beyond its id
    *  and home tenant. */
@@ -232,8 +235,8 @@ export function renderCallers(plan: CallersPlan): string {
     "    tenant,",
     "    causedBy: actorOf(caller),",
     "    actor: copy,",
-    "    cause: user.isSystem ? (user.causeCopy ?? null) : copy,",
-    "    ...(user.isSystem && user.sentFrom != null ? { sentFrom: user.sentFrom } : {}),",
+    `    cause: user.isSystem ? (user.${plan.slots.causeCopy} ?? null) : copy,`,
+    `    ...(user.isSystem && user.${plan.slots.sentFrom} != null ? { sentFrom: user.${plan.slots.sentFrom} } : {}),`,
     "  };",
     "}",
     "",
@@ -424,7 +427,7 @@ function renderInTenant(plan: CallersPlan): string[] {
           "    next = reactionScope(systemPrincipalFor({ tenant: target, ...kept }), target, entry.site, enteredFrom);",
         ]
       : [
-          '    const cause = caller.kind === "anonymous" ? null : (caller.user.causeCopy ?? null);',
+          `    const cause = caller.kind === "anonymous" ? null : (caller.user.${plan.slots.causeCopy} ?? null);`,
           "    next = reactionScope(systemPrincipalFor({ tenant: target, causedBy, cause }), target, entry.site, enteredFrom);",
         ]),
     "  } else {",
@@ -532,7 +535,14 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     '    { event: "principal-override", principal: principal === "cause" ? "cause" : `service:${principal.service}`, site: entry.site, causedBy: origin?.causedBy ?? null },',
     '    "principal override",',
     "  );",
-    "  return logFrame(id, () => body(work.as(principalScope(user, tenant, enteredFrom))));",
+    "  const next = work.as(principalScope(user, tenant, enteredFrom));",
+    ...(plan.refusesInBlocks
+      ? [
+          "  // What a rule read as a service principal stays in the block, whoever the answer goes to.",
+          `  const inside = async (): Promise<T> => { try { return await body(next); } catch (err) { throw principal === "cause" ? err : ${T.withoutParams}(err); } };`,
+        ]
+      : ["  const inside = (): Promise<T> => body(next);"]),
+    "  return logFrame(id, inside);",
     "}",
     ...(asksCause ? renderCauseAdmitted(plan) : []),
   ];
@@ -565,7 +575,7 @@ function renderCauseAdmitted(plan: CallersPlan): string[] {
           "    const user = {",
           "    ...systemPrincipalFor(null),",
           "    isSystem: false,",
-          "    causeCopy: null,",
+          `    ${plan.slots.causeCopy}: null,`,
           ...home,
           "    } as unknown as User;",
           '    const home = principalScope(user, homeTenant === "" ? null : homeTenant);',

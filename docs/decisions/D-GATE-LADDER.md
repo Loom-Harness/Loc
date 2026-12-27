@@ -8,7 +8,8 @@
 authn (401) → request shape (422) → a `requires` that reads no row (403) →
 load through the read scope (404) → a `requires` that reads the row, and the
 write scope (403 / 404) → version `If-Match` (409) → `when` (409) →
-preconditions and invariants (409 / 422). `src/ir/plan/gate-ladder.ts` encodes
+preconditions and invariants (422, or 500 for an invariant an operation body
+breaks, RS-15). `src/ir/plan/gate-ladder.ts` encodes
 it; every backend renders the checks it lists in that order.
 `GET /{id}/can_<op>` runs the same ladder without a body: the by-id read gate
 refuses (403) and a row outside the read scope is 404, as `GET /{id}` answers;

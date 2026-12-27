@@ -87,7 +87,7 @@ export function renderDatabasesModule(
     "export class OpenHandles {",
     "  readonly of: ReadonlyMap<string, unknown>;",
     "  constructor(of: Iterable<readonly [string, unknown]>) {",
-    "    this.of = new Map(of);",
+    "    this.of = new Map<string, unknown>(of);",
     "  }",
     "}",
     "",

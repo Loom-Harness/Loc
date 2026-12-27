@@ -766,22 +766,24 @@
             {
               "aggregate": "Order",
               "rule": "lines.count > 0",
-              "code": "Orders.Order.rule.confirmedOrderMustHaveLines"
+              "code": "Orders.Order.rule.confirmedOrderMustHaveLines",
+              "brokenByBody": 500
             },
             {
               "aggregate": "Order",
               "rule": "customerId check customerId.trim().length > 0",
-              "code": "Orders.Order.rule.customerIdIsRequired"
+              "code": "Orders.Order.rule.customerIdIsRequired",
+              "brokenByBody": 500
             }
           ],
           "preconditions": [
             {
               "rule": "isMutable()",
-              "code": "Orders.Order.rule.linesCanOnlyBeAddedToDraftOrders"
+              "code": "Orders.Order.addLine.rule.linesCanOnlyBeAddedToDraftOrders"
             },
             {
               "rule": "qty > 0",
-              "code": "Orders.Order.rule.quantityMustBePositive"
+              "code": "Orders.Order.addLine.rule.quantityMustBePositive"
             }
           ],
           "references": [
@@ -856,22 +858,24 @@
             {
               "aggregate": "Order",
               "rule": "lines.count > 0",
-              "code": "Orders.Order.rule.confirmedOrderMustHaveLines"
+              "code": "Orders.Order.rule.confirmedOrderMustHaveLines",
+              "brokenByBody": 500
             },
             {
               "aggregate": "Order",
               "rule": "customerId check customerId.trim().length > 0",
-              "code": "Orders.Order.rule.customerIdIsRequired"
+              "code": "Orders.Order.rule.customerIdIsRequired",
+              "brokenByBody": 500
             }
           ],
           "preconditions": [
             {
               "rule": "isMutable()",
-              "code": "Orders.Order.rule.onlyDraftOrdersCanBeConfirmed"
+              "code": "Orders.Order.confirm.rule.onlyDraftOrdersCanBeConfirmed"
             },
             {
               "rule": "lines.count > 0",
-              "code": "Orders.Order.rule.orderMustHaveAtLeastOneLine"
+              "code": "Orders.Order.confirm.rule.orderMustHaveAtLeastOneLine"
             }
           ],
           "references": [
@@ -1475,12 +1479,14 @@
             {
               "aggregate": "Order",
               "rule": "lines.count > 0",
-              "code": "Orders.Order.rule.confirmedOrderMustHaveLines"
+              "code": "Orders.Order.rule.confirmedOrderMustHaveLines",
+              "brokenByBody": 500
             },
             {
               "aggregate": "Order",
               "rule": "customerId check customerId.trim().length > 0",
-              "code": "Orders.Order.rule.customerIdIsRequired"
+              "code": "Orders.Order.rule.customerIdIsRequired",
+              "brokenByBody": 500
             }
           ],
           "references": [
