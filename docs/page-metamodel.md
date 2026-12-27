@@ -968,8 +968,10 @@ The trigger stays disabled until the probe answers `allowed`.
 
 - `loom.api-call-unrouted-probe`: the api routes no probe for that write (a write with no `when`).
 - `loom.api-call-unknown-operation`: the api routes no operation of that name.
-- `loom.api-call-argument`: an argument is positional, names no parameter, or a required parameter is
-  missing.
+- `loom.api-call-argument`: an argument is positional, names no parameter, a required parameter is
+  missing, or a read or a probe takes a value of the row a `data:` or a `For` binds. A page starts
+  its calls when it opens, before it has the row, so such a call goes in a component that takes the
+  value as a parameter: `For { each: rows, r => Quote { sku: r.sku } }`.
 - `loom.api-call-unmatched`: a write is called anywhere but as the subject of `match await` — as a
   statement, bound to a `let`, passed as an argument or read in the body.  Nothing would send it.
 - `loom.api-use-not-a-call`: a `use` handle names something other than a call on an api operation.
