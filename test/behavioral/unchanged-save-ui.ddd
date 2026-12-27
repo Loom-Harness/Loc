@@ -1,0 +1,58 @@
+// An update form that is opened and saved without a change leaves the record as
+// it is, whatever its field types.  `unchanged-save-ui.mjs` opens the form on
+// records at the edges of every type, in two browser zones and locales.
+system UnchangedSave {
+  subdomain Core {
+    context Things has handlers {
+      enum Size { Small, Big }
+      valueObject Price { amount: money  currency: string }
+      valueObject Slot { from: datetime  day: date?  rate: decimal  n: int?  ok: bool?  size: Size? }
+      aggregate Thing has crud {
+        title: string
+        day: date
+        at: datetime
+        amount: money
+        rate: decimal
+        big: long
+        n: int
+        flag: bool
+        size: Size
+        data: json
+        price: Price
+        slot: Slot
+        noteO: string?
+        dayO: date?
+        atO: datetime?
+        amountO: money?
+        rateO: decimal?
+        bigO: long?
+        nO: int?
+        flagO: bool?
+        sizeO: Size?
+        dataO: json?
+        priceO: Price?
+        linkO: guid?
+        otherO: Thing id?
+        texts: string[]
+        ints: int[]
+        rates: decimal[]
+        days: date[]
+        sizes: Size[]
+        prices: Price[]
+        slots: Slot[]
+        textsO: string[]?
+        sizesO: Size[]?
+        pricesO: Price[]?
+        derived display: string = title
+      }
+    }
+  }
+  api ThingsApi has routes(of: Core)
+  ui WebApp has pages(of: [ThingsApi]), home { }
+  storage primary { type: postgres }
+  resource thingState { for: Things, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Things], dataSources: [thingState], serves: ThingsApi, port: 3000 }
+  deployable web { platform: web, targets: api, ui: WebApp { ThingsApi: api }, port: 3001, design: shadcn }
+}
+
+language Domain { term Thing { plural: Things } }

@@ -221,7 +221,10 @@ export function formSeedTs(
       seedCtx.recordVar !== undefined && f.prefill.from === "record"
         ? recordSeedTs(f, seedCtx.recordVar, ctx, payloadFields, seedCtx.instants, blankFiles)
         : null;
-    const seed = fromRecord ?? (f.default ? renderDefaultSeed(f.default, seedCtx) : null);
+    const seed =
+      fromRecord ??
+      (f.default ? renderDefaultSeed(f.default, seedCtx) : null) ??
+      (blankFiles && f.optional && isJsonType(f.type) ? "null" : null);
     return `${f.name}: ${seed ?? zeroSeedTs(f) ?? (parsedTextBlank(f) ? '""' : initialValueTs(f.type, ctx, false, payloadFields, false, blankFiles))}`;
   });
   return `{ ${entries.join(", ")} }`;
@@ -268,7 +271,7 @@ function recordSeedTs(
   ctx: AnyTypeScope,
   payloadFields?: PayloadFieldsOf,
   instants = false,
-  /** An unset `bool?` stays unset: the reference frontend. */
+  /** An unset `bool?`, list or `json?` stays unset: the reference frontend. */
   keepsUnset = false,
 ): string {
   const carrier = f.prefill.from === "record" && f.prefill.carrier ? ".value" : "";
@@ -287,6 +290,13 @@ function recordSeedTs(
   // A collection or an object is copied: the record is the read cache's value,
   // which the form must neither mutate nor be refused by (a reactive form's
   // add-row pushes onto the array it was seeded with).
+  if (keepsUnset && f.optional) {
+    if (isJsonType(f.type)) return `${read} ?? null`;
+    if (f.kind === "objectArray") return `${read}?.map((__r) => ({ ...__r })) ?? null`;
+    if (f.kind === "scalarArray" || f.kind === "enumArray" || f.kind === "refArray") {
+      return `${read} ? [...${read}] : null`;
+    }
+  }
   const rows = f.optional ? `(${read} ?? [])` : read;
   if (f.kind === "objectArray") return `${rows}.map((__r) => ({ ...__r }))`;
   if (f.kind === "scalarArray" || f.kind === "enumArray" || f.kind === "refArray") {
@@ -298,6 +308,12 @@ function recordSeedTs(
   if (textLike) return `${read} ?? ""`;
   if (keepsUnset && f.kind === "bool") return `${read} ?? null`;
   return `${read} ?? ${initialValueTs(f.type, ctx, false, payloadFields)}`;
+}
+
+/** Is the field a `json` or `json?` cell? */
+export function isJsonType(t: TypeIR): boolean {
+  const inner = unwrapOpt(t);
+  return inner.kind === "primitive" && inner.name === "json";
 }
 
 export function initialValueTs(

@@ -16,6 +16,7 @@ import { humanize } from "../../util/naming.js";
 import {
   idTargetHookVar,
   initialValueTs,
+  isJsonType,
   type PickerTarget,
   UNCHOSEN,
   unwrapOpt,
@@ -196,7 +197,10 @@ function arrayStubVM(_f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
 /** The JSX-family (React / Vue / Svelte) arm per form field kind.  Each arm
  *  picks the pack's `field-input-*` template and assembles its view-model. */
 export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
-  string: (_f, c) => ({ ...base(c), template: "field-input-string" }),
+  string: (f, c) =>
+    c.live && isJsonType(f.type)
+      ? { ...base(c), template: "field-input-json", ...clearableOf(f) }
+      : { ...base(c), template: "field-input-string" },
   int: (_f, c) => ({ ...base(c), template: "field-input-int" }),
   decimal: (_f, c) => ({ ...base(c), template: "field-input-decimal" }),
   money: (_f, c) => ({ ...base(c), template: "field-input-money" }),
@@ -328,6 +332,7 @@ function defaultRowValue(f: FormFieldVM, live: boolean): string {
   if (f.template === "field-input-array") return "[]";
   if (f.template === "field-input-money") return '"0"';
   if (f.template === "field-input-bool") return "false";
+  if (f.template === "field-input-json" && f.clearable) return "null";
   // An enum row starts on its first value, the option its select shows.
   if (f.template === "field-input-enum-select" && f.enumValuesJson) {
     if (live) return UNCHOSEN;

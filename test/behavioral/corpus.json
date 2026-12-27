@@ -159,6 +159,14 @@
       "textProbe": "upload-time"
     },
     {
+      "name": "unchanged-save-ui",
+      "ddd": "test/behavioral/unchanged-save-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "unchanged-save"
+    },
+    {
       "name": "reopened-dialog-ui",
       "ddd": "test/behavioral/reopened-dialog-ui.ddd",
       "api": false,
