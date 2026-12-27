@@ -49,7 +49,7 @@ describe("operation / workflow requires gate — AST validation", () => {
   it("accepts a boolean operation gate referencing currentUser + params + this", async () => {
     const { errors } = await parseString(
       wrap(
-        "operation reassign(to: string) requires currentUser.role == admin && to != subject { open := false }",
+        "operation reassign(to: string) requires currentUser.role == admin and to != subject { open := false }",
       ),
     );
     expect(errors).toEqual([]);

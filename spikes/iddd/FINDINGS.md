@@ -115,7 +115,7 @@ Non-FITS guards:
 | Self-registration by invitation (`IdentityApplicationService.registerUser`) | `workflow registerUser` | MISSING | Only into the caller's own tenant. Anonymous registration is refused: `loom.anonymous-route-tenant-data` ("An anonymous caller has no tenant…") |
 | `User` + `Person` + `ContactInformation` + `Enablement` (`identity/*.java`) | `User is tenantOwned` + kernel VOs | FITS | Person merged into User |
 | Passwords, `AuthenticationService`, `PasswordService`, encryption | none: OIDC | Wire | Not functionality Loom should own (target-language: "The identity provider's job", not planned) |
-| Group add/remove user/group + events, internal-group event suppression (`Group.java`) | operations + `if !isInternalGroup { emit }` | FITS | |
+| Group add/remove user/group + events, internal-group event suppression (`Group.java`) | operations + `if not isInternalGroup { emit }` | FITS | |
 | Nested-group recursion check (`GroupMemberService`) | `commandHandler AddGroupToGroup extern`, `AssignGroupToRole extern` | EXTERN | Recursive traversal over repository reads isn't expressible |
 | `IsUserInRole` / `isGroupMember` queries (`AuthorizationService`, `GroupMemberService`) | `queryHandler … extern` | EXTERN | Same reason |
 | Role owns an internal Group (`Role.java`) | members held directly on Role | WORKAROUND | Aggregate-in-aggregate flattened; group nesting via extern |
@@ -262,7 +262,7 @@ The current `model.ddd` (the translation is preserved in `translation/model.ddd`
    - **Why:** upstream authorizes nothing in agilepm/collaboration, and Loom's default-deny refuses to compile without a decision: 110 `loom.default-deny-ungated` errors on the first try.
    - **Result:** one policy block per context (3–10 lines) gates every operation of its aggregates; per-operation `requires` would have been ~80 lines.
    - **What felt wrong:**
-     - The write gate also runs inside reactors, so each gate needs `currentUser.isSystem ||` (P6).
+     - The write gate also runs inside reactors, so each gate needs `currentUser.isSystem or` (P6).
      - Event-sourced creates can't be gated at all (P5), so ES operations carry per-operation `requires`.
      - Dead-letter admin routes need their own `read/write DeadLetter` rules in each context that produces events.
 2. **Channels.**

@@ -12,7 +12,7 @@ system ReadAuditCache {
       aggregate Contract is readAudited { title: string  create(title: string) { title := title } }
       aggregate Product { title: string  create(title: string) { title := title } }
 
-      criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
+      criterion ReadsOf(row: string) of AuditEntry = targetId == row and kind != change
       query Trail { row: string }
       queryHandler Trail(q: Trail): AuditEntryResponse paged {
         let r = AuditEntries.all(ReadsOf(q.row))

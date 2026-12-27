@@ -520,7 +520,7 @@ export function pageCells(): Cell[] {
      ${at(`state { n: int = 0  setT: int = 0  s: string = ""  lit: bool = false  pw: string = ""  memo: string = ""  open: bool = false }
        derived setPw: int = n + 1
        action setN(v: int) { n := v }
-       action setLit() { lit := !lit  setT := setT + 1  open := true }
+       action setLit() { lit := not lit  setT := setT + 1  open := true }
        action keep(setMemo: string) { memo := setMemo }
        action all() { setN(setPw)  keep("x") }
        body: Stack { NumberField { "N", bind: n }, Field { "S", bind: s }, Toggle { "On", bind: lit }, PasswordField { "Pw", bind: pw }, MultilineField { "M", bind: memo }, Button { "a", onClick: setLit }, Button { "b", onClick: all }, Pick { setM: 3 }, Modal { open: open, title: "x", Text { "in" } } }`)}`,

@@ -56,8 +56,8 @@ const SOURCE = `system Undo {
           open := false
           emit Shipped { order: this.id }
         }
-        operation reopen() requires currentUser.role == lead && open == false { open := true }
-        operation settle() requires !exists Hold as h where h.order == this.id { open := false }
+        operation reopen() requires currentUser.role == lead and open == false { open := true }
+        operation settle() requires not exists Hold as h where h.order == this.id { open := false }
         destroy requires currentUser.role == lead { }
       }
       aggregate Hold has crud { order: Order id }

@@ -1188,7 +1188,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
 describe("dapper capability filters", () => {
   it("ANDs a non-principal filter into every read", async () => {
     const { files, errors } = await emit(
-      sys("dapper", "archived: bool\n        filter !this.archived"),
+      sys("dapper", "archived: bool\n        filter not this.archived"),
     );
     expect(errors).toEqual([]);
     const repo = inlineDapperScope(dotnetFile(files, "Repositories/OrderRepository.cs")!, {

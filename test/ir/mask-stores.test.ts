@@ -190,7 +190,7 @@ describe("a value whose mask follows it is admitted", () => {
     [
       "a field with that mask and more",
       "",
-      `sick: int ${MASK} && currentUser.role == staff  operation go() { sick := pay }`,
+      `sick: int ${MASK} and currentUser.role == staff  operation go() { sick := pay }`,
     ],
     ["an unmasked value", flow(`${LOAD} n.amend(e.rate)`), ""],
     ["the caller's own input", "", "operation go(v: int) { rate := v }"],

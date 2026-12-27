@@ -78,7 +78,7 @@ aggregate Order {
   code: string
   carrier: string?
   create(code: string) requires currentUser.role == agent { }
-  operation ship(carrier: string) requires currentUser.role == agent && code != "hold" {
+  operation ship(carrier: string) requires currentUser.role == agent and code != "hold" {
     this.carrier := carrier
   }
 }

@@ -360,7 +360,7 @@ describe("field mask — provenance sink", () => {
 
   it("admits a target that carries the source's predicate", async () => {
     expect(await leaks(model(hr, "cost := salary * months"))).toBe(false);
-    expect(await leaks(model(`${hr} && currentUser.id == "u"`, "cost := salary * months"))).toBe(
+    expect(await leaks(model(`${hr} and currentUser.id == "u"`, "cost := salary * months"))).toBe(
       false,
     );
   });

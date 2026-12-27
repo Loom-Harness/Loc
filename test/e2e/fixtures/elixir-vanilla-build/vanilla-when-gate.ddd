@@ -10,7 +10,7 @@ system WhenShop {
       aggregate Order is optimisticallyConcurrent {
         code: string
         status: OrderStatus
-        operation cancel() when this.status != Shipped && this.status != Cancelled {
+        operation cancel() when this.status != Shipped and this.status != Cancelled {
           status := Cancelled
         }
       }

@@ -47,7 +47,7 @@ system S {
         }
       }
       criterion OrgWithId(i: Org id) of Org = this.id == i
-      policy { write Org requires currentUser.isSystem || currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.isSystem or currentUser.tenantId == "root" }
       seed default { Org { name: "Root" } }
     }
   }

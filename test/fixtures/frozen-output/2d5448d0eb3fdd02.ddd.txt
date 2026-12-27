@@ -8,7 +8,7 @@
           quantity: int
           price: decimal
           invariant sku.matches("^[A-Z0-9-]+$")
-          invariant name.length >= 2 && name.length <= 120
+          invariant name.length >= 2 and name.length <= 120
           invariant quantity >= 1
           invariant price > 0.5
           invariant price < 9.5

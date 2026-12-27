@@ -259,7 +259,7 @@ values for every wire field, and reading them is a grant of its own:
 
 ```ddd
 policy {
-  read Order       requires currentUser.role == clerk || currentUser.role == auditor
+  read Order       requires currentUser.role == clerk or currentUser.role == auditor
   read AuditEntry  requires currentUser.role == auditor
 }
 ```

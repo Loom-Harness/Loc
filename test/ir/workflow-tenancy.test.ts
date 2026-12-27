@@ -91,7 +91,7 @@ describe("workflow instance row scope", () => {
     ["two permissions", `${OPS} || ${OPS}`, true],
     ["no gate", undefined, false],
     ["a role", "currentUser.role == admin", false],
-    ["a permission or a role", `${OPS} || currentUser.role == admin`, false],
+    ["a permission or a role", `${OPS} or currentUser.role == admin`, false],
     ["the caller's org claim", `currentUser.tenantId == "acme"`, false],
     ["the current tenant", `currentTenant == "acme"`, false],
     ["the absence of a permission", `!${OPS}`, false],

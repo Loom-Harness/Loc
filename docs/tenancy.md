@@ -1499,7 +1499,7 @@ subdomain Ops {
 ```
 
 - **A tenant grantee must be a partner.** The share's `create` requires
-  `granteeKind != ShareGranteeKind.Org || exists Partner as l where l.other == tenant`:
+  `granteeKind != ShareGranteeKind.Org or exists Partner as l where l.other == tenant`:
   the sharer's tenant holds a partner row naming the grantee, or the share is
   refused (403).
 - **A tenant share counts only while the tenants are partners.** `DocGranteeIsMe`
@@ -1653,12 +1653,12 @@ context Catalog has handlers {
 
   policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
   policy SharedWithMe(p: Product): bool =
-    exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId && GranteeIsMe(s)
+    exists CategoryShare as s where s.category == p.category and s.tenantId == p.tenantId and GranteeIsMe(s)
 
   policy {
     allow read on CategoryShare as s where GranteeIsMe(s)
-    allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
-    allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
+    allow on Category as c where exists CategoryShare as s where s.category == c.id and s.tenantId == c.tenantId and s.grantee == currentUser.tenantId
+    allow write on Category as c where exists CategoryShare as s where s.category == c.id and s.tenantId == c.tenantId and s.grantee == currentUser.tenantId and s.write
     allow on Product as p where SharedWithMe(p)   // products follow their category
     allow local on Note when currentUser.role == manager
     allow own on Note when currentUser.role == clerk
@@ -1999,7 +1999,7 @@ nothing is declared, and the author writes only its read gate.
 aggregate Org is optimisticallyConcurrent, has crud { name: string }
 policy {
   allow on Org when currentUser.role == support
-  read AccessRecord requires currentUser.role == admin || currentUser.role == support
+  read AccessRecord requires currentUser.role == admin or currentUser.role == support
 }
 query Accesses { }
 queryHandler Accesses(q: Accesses): AccessRecordResponse paged {

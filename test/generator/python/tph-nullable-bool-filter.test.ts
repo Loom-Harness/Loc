@@ -36,13 +36,13 @@ system S {
       // (1) negated:  the softDeletable shape.
       aggregate Negated extends ThingBase is optimisticallyConcurrent, has crud {
         archived: bool = false
-        filter !this.archived
+        filter not this.archived
       }
       // (2) an && operand, beside a comparison that is already a predicate.
       aggregate Conjoined extends ThingBase is optimisticallyConcurrent, has crud {
         live: bool = false
         rank: int = 0
-        filter this.live && this.rank > 0
+        filter this.live and this.rank > 0
       }
       // (3) the bare top-level filter, which lands straight in .where(...).
       aggregate Bare extends ThingBase is optimisticallyConcurrent, has crud {
@@ -53,7 +53,7 @@ system S {
       // is NOT NULL, so nothing about its emission may change.
       aggregate Flat is optimisticallyConcurrent, has crud {
         archived: bool = false
-        filter !this.archived
+        filter not this.archived
       }
     }
   }

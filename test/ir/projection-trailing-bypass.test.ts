@@ -105,7 +105,7 @@ describe("a projection's `ignoring` after a `where` ending in a postfix chain", 
 
   it.each([
     ["inside parentheses", "where (o.status == OrderStatus.Confirmed ignoring softDeletable)"],
-    ["before the end of the slot", `where o.box.open ignoring softDeletable && o.code == "x"`],
+    ["before the end of the slot", `where o.box.open ignoring softDeletable and o.code == "x"`],
     [
       "beside a clause the slot already has",
       "where o.box.open ignoring softDeletable ignoring tenantOwned",

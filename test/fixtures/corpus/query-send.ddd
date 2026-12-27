@@ -34,7 +34,7 @@ system QuerySend {
       workflow Restock {
         create(product: Catalog.Product id, ref: string) {
           let p = send Catalog.ProductRow { product: product }
-          if p.listed != null && p.listed < now() {
+          if p.listed != null and p.listed < now() {
             send StockOrder { product: product, ref: ref, note: p.name }
           }
         }

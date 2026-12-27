@@ -781,7 +781,7 @@ Split the problem by where the rule lives:
       PasswordField { "Hint",    bind: hint },
       PasswordField { "Confirm", bind: confirmHint,
                       error: hintsMatch ? "" : "The two must match" },
-      Button { "Save", disabled: !hintsMatch, onClick: save }  // confirmHint never sent
+      Button { "Save", disabled: not hintsMatch, onClick: save }  // confirmHint never sent
     }
   }
   ```
@@ -957,7 +957,7 @@ A write that carries a `when` has a permission probe. `can SalesApi.shipOrder(id
 trigger gates on it explicitly:
 
 ```ddd
-Button { "Ship", onClick: ship, disabled: !(can SalesApi.shipOrder(id: order.id)) }
+Button { "Ship", onClick: ship, disabled: not (can SalesApi.shipOrder(id: order.id)) }
 ```
 
 ```tsx
@@ -1509,7 +1509,7 @@ page PlaceOrderWizard {
     step == 0 => Stack {
       Field         { "Customer", bind: customerName },
       MultilineField { "Note",    bind: note },
-      Button { "Continue", onClick: toReview, disabled: !canContinue }
+      Button { "Continue", onClick: toReview, disabled: not canContinue }
     }
     step == 1 => Stack {
       KeyValueRow { "Customer", customerName },

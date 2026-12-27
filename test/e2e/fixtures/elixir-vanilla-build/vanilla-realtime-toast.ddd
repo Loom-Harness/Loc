@@ -10,13 +10,13 @@
 //
 // It pins three shapes in one `handle_info` clause:
 //   `toast(e.at)`                        — depth 1, a bare `to_string(e.at)`
-//   `toast("Order " + e.order.id)`       — depth 2, the `&&` nil guard
+//   `toast("Order " + e.order.id)`       — depth 2, the `and` nil guard
 //   `refetch(Order)`                     — the binding is also captured, so the
 //                                          `%…{} = e` head is exercised
 //
 // The depth-2 arm is the reason for the guard: a struct has no `Access`
 // implementation, so `get_in` is unavailable and `nil.id` RAISES.  The emitter
-// renders `to_string(e.order && e.order.id)`, which short-circuits to `nil`,
+// renders `to_string(e.order and e.order.id)`, which short-circuits to `nil`,
 // and `to_string(nil)` is `""` — the same empty string the JS, Feliz and
 // Flutter renderers produce for a chain through a null link.
 system VanillaRealtimeToast {

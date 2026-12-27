@@ -54,7 +54,7 @@ system StorefrontPhoenix {
         function isMutable(): bool = status == Open
 
         invariant balanceCannotBeNegative: balance.amount >= 0
-        invariant closedAtCannotPrecedeOpenedAt: closedAt == null || closedAt >= openedAt
+        invariant closedAtCannotPrecedeOpenedAt: closedAt == null or closedAt >= openedAt
 
         operation topUp(amount: Money) {
           precondition walletMustBeOpenToTopUp: isMutable()
@@ -119,7 +119,7 @@ system StorefrontPhoenix {
 
       criterion CustomersByEmail(email: string) of Customer = this.email == email
       criterion WalletsByOwner(owner: Customer id) of Wallet = this.ownerId == owner
-      criterion WalletsOpenByOwner(owner: Customer id) of Wallet = this.ownerId == owner && this.status == Open
+      criterion WalletsOpenByOwner(owner: Customer id) of Wallet = this.ownerId == owner and this.status == Open
 
       // A `transactional` workflow lowers to a `Repo.transaction`, so a
       // failing precondition rolls both the order creation and the

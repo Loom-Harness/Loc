@@ -35,7 +35,7 @@ system Helpdesk {
 
       policy IsAgent(): bool = currentUser.role == agent
       policy CanClose(prio: int): bool =
-        currentUser.permissions.contains(permissions.ticketsClose) && prio < 10
+        currentUser.permissions.contains(permissions.ticketsClose) and prio < 10
 
       aggregate Ticket is tenantOwned, optimisticallyConcurrent has crud {
         subject: string
@@ -45,7 +45,7 @@ system Helpdesk {
         assignee: string
         priority: int
 
-        operation close() requires IsAgent() || CanClose(priority) {
+        operation close() requires IsAgent() or CanClose(priority) {
           precondition status != Closed
           status := Closed
         }
@@ -363,7 +363,7 @@ system Acme {
     permissions { ordersRead, ordersCancel }
     context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { code: string }
-      policy { read Order requires currentUser.role == clerk || currentUser.role == admin }
+      policy { read Order requires currentUser.role == clerk or currentUser.role == admin }
     }
   }
 }
@@ -391,7 +391,7 @@ A name that no catalogue holds is `loom.role-unknown` / `loom.permission-unknown
 It is admissible in five positions, all of them **declaration headers** (a body `requires` is `loom.requires-in-body`, except after a binding in a handler or workflow body):
 
 ```ddd
-operation close() requires IsAgent() || CanClose(priority) { … }   // header (post-load: sees `this` + params)
+operation close() requires IsAgent() or CanClose(priority) { … }   // header (post-load: sees `this` + params)
 operation reassign(to: string) requires currentUser.permissions.contains(permissions.ticketsReassign) { … }
 policy { read Ticket requires currentUser.role == agent }      // every read of Ticket (see below)
 projection Backlog requires (currentUser.role == agent) { … }
@@ -502,9 +502,9 @@ An anonymous caller has no tenant, so in a tenant system such a route may not re
 
 ```ddd
 policy IsAgent(): bool = currentUser.role == agent
-policy CanClose(prio: int): bool = currentUser.permissions.contains(permissions.ticketsClose) && prio < 10
+policy CanClose(prio: int): bool = currentUser.permissions.contains(permissions.ticketsClose) and prio < 10
 
-operation close() requires IsAgent() || CanClose(priority) { … }
+operation close() requires IsAgent() or CanClose(priority) { … }
 ```
 
 A policy function is **context-local**: calling one from another bounded context — bare (`IsAdmin()`), qualified with its context (`Orders.IsAdmin()`), referenced without parentheses (`requires IsAdmin`), or through a top-level function whose body calls it (the function is inlined where it is called) — is `loom.policy-out-of-scope` ("policy X is declared in context A; policies are context-local — redeclare it in B"), whichever file declares the policy. Sharing a policy across contexts (a subdomain- or system-level policy) is not supported yet.
@@ -606,11 +606,11 @@ policy { write Org requires currentUser.role == owner }
 ```ddd
 policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
 policy SharedWithMe(p: Product): bool =
-  exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId && GranteeIsMe(s)
+  exists CategoryShare as s where s.category == p.category and s.tenantId == p.tenantId and GranteeIsMe(s)
 
 policy {
   allow read on CategoryShare as s where GranteeIsMe(s)
-  allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
+  allow write on Category as c where exists CategoryShare as s where s.category == c.id and s.tenantId == c.tenantId and s.grantee == currentUser.tenantId and s.write
   allow on Product as p where SharedWithMe(p)
   allow local on Note when currentUser.role == manager
   allow own on Note when currentUser.role == clerk
@@ -650,12 +650,12 @@ Worked example and the node output: [`../tenancy.md`](../tenancy.md#the-policy--
 
 `has sharing` on a `tenantOwned` aggregate X lets its rows be shared with people of their tenant. `sharing` ([capability vs macro](../capabilities.md#relationship-to-macros)) writes `is shareable` on X and emits ordinary declarations beside X, into its context (`unfold` ejects them as editable source, and an authored declaration of the same name wins). It applies only as `aggregate X has sharing`, and every name it emits carries X, so two shareable aggregates in one context never collide:
 
-- `aggregate XShare is tenantOwned` — the target (`x: X id`), the grantee (`user: <user id type>`), `write: bool`, `revoked: bool`, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> && x.tenantId == currentTenant` — the sharer may write the row, in its own tenant;
+- `aggregate XShare is tenantOwned` — the target (`x: X id`), the grantee (`user: <user id type>`), `write: bool`, `revoked: bool`, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> and x.tenantId == currentTenant` — the sharer may write the row, in its own tenant;
 - `policy XGranteeIsMe(s: XShare)` — the share is live, names `currentUser.id`, and sits in the operating tenant (`s.tenantId == currentTenant`);
 - `policy XSharedWithMe(x: X)` — X has such a share **in X's own tenant**;
 - `policy XSharing` — a grantee reads the shares addressed to it, reads X where `XSharedWithMe`, and writes X where a share with `write` is addressed to it.
 
-A share row belongs to the sharer's tenant; it counts only when it sits in the shared row's own tenant, so a share another tenant writes opens nothing. A plain share stays in the row's tenant: a share naming a person of another tenant opens nothing while that person operates in their own tenant. With a `tenantMembership` aggregate H in the system, a person grantee must be an active member of the sharing tenant: XShare's `create` adds `requires exists H as m where m.user == user && m.status == HStatus.active` (403), read through the tenant floor, so it is the sharer's tenant's membership row (`granteeKind != ShareGranteeKind.User || …` under `tenants: linked`). A grant opens the row, not its fields: `mask unless` still redacts by the grantee's own principal. A `softDeletable` row's shares open nothing once it is deleted: the `!isDeleted` filter ANDs onto the whole read scope, shares included. A query-time projection reads each source under that source's full row scope (floor, reach, shares and `deny`); one served off the aggregate's host is `loom.share-host-bypass`.
+A share row belongs to the sharer's tenant; it counts only when it sits in the shared row's own tenant, so a share another tenant writes opens nothing. A plain share stays in the row's tenant: a share naming a person of another tenant opens nothing while that person operates in their own tenant. With a `tenantMembership` aggregate H in the system, a person grantee must be an active member of the sharing tenant: XShare's `create` adds `requires exists H as m where m.user == user and m.status == HStatus.active` (403), read through the tenant floor, so it is the sharer's tenant's membership row (`granteeKind != ShareGranteeKind.User || …` under `tenants: linked`). A grant opens the row, not its fields: `mask unless` still redacts by the grantee's own principal. A `softDeletable` row's shares open nothing once it is deleted: the `!isDeleted` filter ANDs onto the whole read scope, shares included. A query-time projection reads each source under that source's full row scope (floor, reach, shares and `deny`); one served off the aggregate's host is `loom.share-host-bypass`.
 
 `allow share on X [when <caller-only expr>]` decides who may create or revoke a share: XShare's `create` and `revoke` carry it as a leading `requires` (403). With no rule nobody may share. The unfold's own `requires exists X for write …` follows it (403): the row must be in the caller's operating tenant and inside X's write scope, so a colleague an `allow write own` rule keeps off the row may not share it. The share surface is XShare's own derived routes: `POST /api/<x>_shares`, `GET /api/<x>_shares` (the caller's tenant's shares and the ones addressed to it), `POST /api/<x>_shares/{id}/revoke`.
 
@@ -675,7 +675,7 @@ if (!(((await new CategoryRepository(work).findWritableByIdAndTenantId(Ids.Categ
 ```
 ::: end
 
-`sharing(partners: P)` limits tenant grantees to partners of the sharer's tenant, where `P` is the aggregate the tenancy block's `partnership using` entry binds ([partnership](#partnership-between-tenants--partnership-using)). Its share names a grantee by kind (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Org, User }`, `tenant: <Registry> id?`, `user: <user id type>?`, with two grantee invariants); a person share still counts only in the sharer's tenant. The share's `create` adds `requires granteeKind != ShareGranteeKind.Org || exists P as l where l.other == tenant` (403). `XGranteeIsMe`'s tenant arm adds `exists P as l where l.other == s.tenantId`, so a tenant share counts only while the reader's tenant holds a partner row naming the sharer's tenant. After an unlink the row closes and the share row stays; a re-link opens it again. A row's `tenantId` compares with a `<Registry> id` as text, as `currentTenant` does.
+`sharing(partners: P)` limits tenant grantees to partners of the sharer's tenant, where `P` is the aggregate the tenancy block's `partnership using` entry binds ([partnership](#partnership-between-tenants--partnership-using)). Its share names a grantee by kind (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Org, User }`, `tenant: <Registry> id?`, `user: <user id type>?`, with two grantee invariants); a person share still counts only in the sharer's tenant. The share's `create` adds `requires granteeKind != ShareGranteeKind.Org or exists P as l where l.other == tenant` (403). `XGranteeIsMe`'s tenant arm adds `exists P as l where l.other == s.tenantId`, so a tenant share counts only while the reader's tenant holds a partner row naming the sharer's tenant. After an unlink the row closes and the share row stays; a re-link opens it again. A row's `tenantId` compares with a `<Registry> id` as text, as `currentTenant` does.
 
 | Situation | Diagnostic |
 | --- | --- |
@@ -698,7 +698,7 @@ With the entry, the registry's context also gets `published event <Registry>Foun
 
 Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii) of this` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `invitedAt: datetime? managed = now()`, `status: HStatus managed = invited`, and:
 
-- `create(email, role)` — the invite. Gated by `currentUser.isSystem || currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses (422, naming the field) a missing or blank value, or one without the shape of an e-mail address (the founding write, run as the system principal, takes the registry's `owner` as written), and, where the system has a `roles { }` catalogue, a role outside it, answers 409 when the tenant already holds an active row for the address or a pending one that has not expired (compared case-insensitively; expired, revoked, left and erased rows do not block; the answer says which, and that an open invite is revoked first), writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
+- `create(email, role)` — the invite. Gated by `currentUser.isSystem or currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses (422, naming the field) a missing or blank value, or one without the shape of an e-mail address (the founding write, run as the system principal, takes the registry's `owner` as written), and, where the system has a `roles { }` catalogue, a role outside it, answers 409 when the tenant already holds an active row for the address or a pending one that has not expired (compared case-insensitively; expired, revoked, left and erased rows do not block; the answer says which, and that an open invite is revoked first), writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
 - `operation changeRole(role)` and `operation revoke()` (status `revoked`) — the same gate, on an invited or active row; `changeRole` also refuses a role outside the catalogue (422 on `role`). `remove` is the aggregate's delete verb (`H.remove(h)`), so the operation is `revoke`.
 - `operation leave()` — the member's own act, the last owner's included.
 - `operation erase()` — blanks `name` and `email`, status `erased`. The invite's gate, which the system principal of the erase-everywhere workflow passes. A person erases their own memberships by creating an `HErasure`.
@@ -727,7 +727,7 @@ Beside H: `enum HStatus { invited active left revoked erased }`, `published even
 ```ddd
 aggregate Member is tenantOwned { }
 // `isSystem`: the erase-everywhere fan-out loads each row as the system principal
-policy { read Org requires !currentUser.isSystem  read Member requires currentUser.isSystem || currentUser.permissions.contains(membersManage) }
+policy { read Org requires not currentUser.isSystem  read Member requires currentUser.isSystem or currentUser.permissions.contains(membersManage) }
 // unfold, among the rest:
 //   operation erase() requires currentUser.isSystem || currentUser.permissions.contains(M) { … }
 //   projection MyOrg requires !currentUser.isSystem { … }
@@ -752,7 +752,7 @@ The two workflows' instance reads are closed because an instance is started by a
 ```ddd
 aggregate Member is tenantOwned {
   create(email: string?, role: string)
-    requires currentUser.isSystem || currentUser.permissions.contains(membersManage) && (role != owner || currentUser.role == owner) {
+    requires currentUser.isSystem or currentUser.permissions.contains(membersManage) and (role != owner or currentUser.role == owner) {
       precondition email != null
       email := email
       role := role
@@ -1065,11 +1065,11 @@ An event reactor — a workflow's event-triggered `create(e) by …` starter or 
 | the tenancy claim | the triggering event's tenant — the raising request's in-process; across the outbox relay or a broker, the **event origin** `{tenant, causedBy}` the outbox row / envelope carried (`tenantid` / `causedby`, [`channels.md` § Event origin](../channels.md#event-origin--the-reactors-tenant-across-the-outbox-and-the-broker)) |
 | `causedBy` | the originating user's id, kept across hops within one tenant (`causedby`) and dropped on a delivery between tenants — audit and logs only, not a language member, no gate can read it |
 
-A gate admits it only through `currentUser.isSystem`: every claim the gate reads is absent, so a negated claim test (`!currentUser.permissions.contains(…)`) refuses it too (plan fact `systemAdmits`). A gate that should admit a reactor says so:
+A gate admits it only through `currentUser.isSystem`: every claim the gate reads is absent, so a negated claim test (`not currentUser.permissions.contains(…)`) refuses it too (plan fact `systemAdmits`). A gate that should admit a reactor says so:
 
 ```ddd
 aggregate Order is optimisticallyConcurrent {
-  operation finish() requires currentUser.isSystem || currentUser.permissions.contains(permissions.close) {
+  operation finish() requires currentUser.isSystem or currentUser.permissions.contains(permissions.close) {
     done := true
   }
 }

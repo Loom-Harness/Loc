@@ -77,7 +77,7 @@ system R {
         allow on Org when currentUser.role == auditor
         allow local on Note when currentUser.role == manager
         allow own on Note when currentUser.role == clerk
-        allow on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
+        allow on Doc as d where exists DocShare as s where s.doc == d.id and s.tenantId == d.tenantId and s.grantee == currentUser.tenantId
         allow local on Task as t when currentUser.role == lead where t.done
         deny write on Memo
       }
@@ -123,7 +123,7 @@ describe("rowScope — the parts of the law", () => {
     expect(write.shares).toEqual([]);
     expect(read.reachArms).toEqual([{ level: "local", when: [], fallback: true }]);
     expect(show(composeRowScope(read)!)).toBe(
-      "(this.tenantId == currentUser.operatingTenant) || (<exists>)",
+      "(this.tenantId == currentUser.operatingTenant) or (<exists>)",
     );
     // No write share: the write scope is the floor alone.
     expect(show(composeRowScope(write)!)).toBe("this.tenantId == currentUser.operatingTenant");
@@ -136,7 +136,7 @@ describe("rowScope — the parts of the law", () => {
     expect(s.reachArms.map((a) => a.rows && show(a.rows))).toEqual(["(this.done)"]);
     expect(isPolicyShaped(s)).toBe(true);
     expect(show(composeRowScope(s)!)).toBe(
-      '(currentUser.role == "lead") && ((this.tenantId == currentUser.operatingTenant) && (this.done))',
+      '(currentUser.role == "lead") and ((this.tenantId == currentUser.operatingTenant) and (this.done))',
     );
   });
 
@@ -166,7 +166,7 @@ describe("rowScope — the parts of the law", () => {
     ]);
     expect(isPolicyShaped(read)).toBe(true);
     expect(show(composeRowScope(read)!)).toBe(
-      '(this.id == currentUser.operatingTenant) || (currentUser.role == "auditor")',
+      '(this.id == currentUser.operatingTenant) or (currentUser.role == "auditor")',
     );
     // The system principal's reach is the floor alone, rung or not.
     expect(show(composeRowScope(read, { principal: "system" })!)).toBe(
@@ -205,19 +205,19 @@ describe("authzTruth — an absent claim is unknown", () => {
 
   it("admits only on a definitely-true answer", () => {
     expect(show(authzTruth(roleIs, "admit"))).toBe(
-      '(currentUser.role != null) && (currentUser.role == "clerk")',
+      '(currentUser.role != null) and (currentUser.role == "clerk")',
     );
   });
 
   it("lets a deny remove unless the answer is definitely false", () => {
     expect(show(authzTruth(roleIs, "deny"))).toBe(
-      '!((currentUser.role != null) && (currentUser.role != "clerk"))',
+      'not ((currentUser.role != null) and (currentUser.role != "clerk"))',
     );
   });
 
   it("swaps the questions under `!`", () => {
     expect(show(authzTruth(not(roleIs), "admit"))).toBe(
-      '(currentUser.role != null) && (currentUser.role != "clerk")',
+      '(currentUser.role != null) and (currentUser.role != "clerk")',
     );
   });
 
@@ -231,7 +231,7 @@ describe("authzTruth — an absent claim is unknown", () => {
   it("guards each atom of a disjunction by the claims it reads", () => {
     const e = bin("||", roleIs, bin("==", claim("dept"), str("ops")));
     expect(show(authzTruth(e, "admit"))).toBe(
-      '((currentUser.role != null) && (currentUser.role == "clerk")) || ((currentUser.dept != null) && (currentUser.dept == "ops"))',
+      '((currentUser.role != null) and (currentUser.role == "clerk")) or ((currentUser.dept != null) and (currentUser.dept == "ops"))',
     );
   });
 

@@ -15,7 +15,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const SRC = `
   context Sales {
     aggregate Customer { active: bool  region: string  name: string }
-    criterion CustomersActiveInRegion(r: string) of Customer = ActiveCustomer && InRegion(r)
+    criterion CustomersActiveInRegion(r: string) of Customer = ActiveCustomer and InRegion(r)
     criterion ActiveCustomer of Customer = active == true
     criterion InRegion(rgn: string) of Customer = region == rgn
     retrieval ByRegion(rgn: string) of Customer { where InRegion(rgn) sort: [name asc] }

@@ -154,7 +154,7 @@ export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
     breaks: "a membership write no longer asks for the manage permission",
     // Named on the invite: the one member the gate can seat is the founder, whom
     // the founder rule already keeps this caller from changing.
-    rule: "requires: Member create requires currentUser.isSystem || currentUser.permissions.contains(membersManage) && (currentUser.isSystem || currentUser.role == admin || (role != admin))",
+    rule: "requires: Member create requires currentUser.isSystem or currentUser.permissions.contains(membersManage) and (currentUser.isSystem or currentUser.role == admin or (role != admin))",
     edits: [
       {
         file: "people/member.gates.ts",

@@ -22,7 +22,7 @@ system RouteReadUiSystem {
       aggregate Ticket is changeAudited, optimisticallyConcurrent, has crud {
         title: string
         closed: bool managed = false
-        operation close() when !closed {
+        operation close() when not closed {
           closed := true
         }
       }

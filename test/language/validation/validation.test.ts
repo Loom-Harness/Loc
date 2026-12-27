@@ -1540,7 +1540,7 @@ language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLi
           customerId: string
           status: OrderStatus
         }
-        criterion OrdersActiveForCustomer(c: string) of Order = this.customerId == c && this.status == Open
+        criterion OrdersActiveForCustomer(c: string) of Order = this.customerId == c and this.status == Open
       }
     
 language Domain { term Order { plural: Orders } }

@@ -57,7 +57,7 @@ system Crit {
       aggregate Order {
         code: string
         archived: bool
-        filter !this.archived
+        filter not this.archived
       }
     }
   }
@@ -93,8 +93,8 @@ const embeddedFilterDdd = (platform: string): string =>
   filterDdd(platform)
     .replace("use: primary }", "use: primary, shape: { Order: embedded } }")
     .replace(
-      "        filter !this.archived",
-      "        filter !this.archived\n        contains lines: Line[]\n        entity Line { sku: string }",
+      "        filter not this.archived",
+      "        filter not this.archived\n        contains lines: Line[]\n        entity Line { sku: string }",
     );
 
 const provenanceDdd = (platform: string): string => `

@@ -858,7 +858,7 @@ system S {
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
   ui Web { page Overview { route: "/overview"
     state { blocked: bool = true }
-    action go() { blocked := !(can NotesApi.createNote(id: "x")) }
+    action go() { blocked := not (can NotesApi.createNote(id: "x")) }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
 }
@@ -3330,7 +3330,7 @@ system S {
   // The expression type-checker's own refusals: the two operator arms, the
   // three `string(x)` / `decimal(x)` conversion arms, and the six leaf checks
   // on a property / invariant / derived / default.
-  "loom.operator-non-bool-operands": orderTypes("derived bad: bool = total && name"),
+  "loom.operator-non-bool-operands": orderTypes("derived bad: bool = total and name"),
   "loom.operator-operand-mismatch": orderTypes("derived bad: string = total + flag"),
   // Two `CreateForm`s on ONE page, over DIFFERENT aggregates.  React/Svelte
   // emit the pack's bare `create` / `form` / `register` / `handleSubmit` twice
@@ -3632,7 +3632,7 @@ system S {
       aggregate Doc is tenantOwned has crud { title: string }
       aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string }
       policy {
-        allow on Doc as d where exists DocShare as s where s.doc == d.id && s.grantee == currentUser.tenantId
+        allow on Doc as d where exists DocShare as s where s.doc == d.id and s.grantee == currentUser.tenantId
       }
       policy { write Org requires currentUser.role == admin }
     }
@@ -3789,7 +3789,7 @@ system S {
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned has crud { title: string }
-      policy { allow local on Doc when currentUser.role == a && 1 > 0 }
+      policy { allow local on Doc when currentUser.role == a and 1 > 0 }
       policy { write Org requires currentUser.role == admin }
     }
   }
@@ -4888,7 +4888,7 @@ system S {
   "loom.save-precondition-token-ambiguous": repoOnly(`    aggregate Order has crud {
       a: int token = 1
       b: int token = 1
-      precondition onUpdate persisted.a == a && persisted.b == b
+      precondition onUpdate persisted.a == a and persisted.b == b
     }`),
   // `else` naming an error nothing declares.
   "loom.save-precondition-unknown-error": repoOnly(`    aggregate Order has crud {
@@ -5060,7 +5060,7 @@ system S {
       aggregate Doc is tenantOwned has crud { title: string }
       aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string }
       policy {
-        allow write on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
+        allow write on Doc as d where exists DocShare as s where s.doc == d.id and s.tenantId == d.tenantId and s.grantee == currentUser.tenantId
       }
       policy { write Org requires currentUser.role == admin }
     }
@@ -6848,7 +6848,7 @@ system S {
     workflow W {
       create(tid: Thing id) {
         let t = Thing.get(tid)
-        precondition t.name == "" || t.name == Other.get(t.otherId).label
+        precondition t.name == "" or t.name == Other.get(t.otherId).label
       }
     }`),
   "loom.workflow-mutation-result-unmatched": repoOnly(`    error Held { reason: string }
@@ -6956,7 +6956,7 @@ system S {
   // nothing, which is what makes the fixture's single diagnostic meaningful.
   "loom.workflow-run-unknown-retrieval":
     repoOnly(`    aggregate Order has crud { code: string  archived: bool }
-    criterion Active of Order = !this.archived
+    criterion Active of Order = not this.archived
     retrieval ActiveOrders() of Order { where Active  sort: [code asc] }
     workflow W {
       create(n: string) { let batch = Order.all(Nope()) }

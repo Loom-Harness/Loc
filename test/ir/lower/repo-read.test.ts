@@ -55,7 +55,7 @@ system S {
   subdomain Sub {
     context C {
       aggregate Order has crud { code: string  archived: bool }
-      criterion Active of Order = !this.archived
+      criterion Active of Order = not this.archived
       retrieval ActiveOrders() of Order { where Active  sort: [code asc] }
 ${extraMembers}
       domainService Probe {
@@ -169,7 +169,7 @@ describe("classifyRepoArg — a criterion vs a retrieval vs an id", () => {
     // criterion and a retrieval reads as the retrieval.
     const { expr, names } = await exprOf(
       `Order.all(Dual)`,
-      `      criterion Dual of Order = !this.archived
+      `      criterion Dual of Order = not this.archived
       retrieval Dual() of Order { where Active  sort: [code asc] }`,
     );
     expect(classifyRepoArg(argOf(expr), names)).toBe("retrieval");

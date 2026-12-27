@@ -160,7 +160,7 @@ system ReadAuditSys {
         return rows
       }
 
-      criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
+      criterion ReadsOf(row: string) of AuditEntry = targetId == row and kind != change
       query Trail { row: string }
       queryHandler Trail(q: Trail): AuditEntryResponse paged {
         let r = AuditEntries.all(ReadsOf(q.row))
@@ -374,7 +374,7 @@ system ReadAuditSys {
 
     // The history shows the values as recorded, to whoever may read the trail.
     expect(CareApi.getVisitHistory(id: v.id).items.count).toBe(2)
-    let seen = CareApi.trail(row: v.id).items.where(e => e.kind == disclosure && e.action == "GetVisitHistory")
+    let seen = CareApi.trail(row: v.id).items.where(e => e.kind == disclosure and e.action == "GetVisitHistory")
     expect(seen.count).toBe(2)
     expect(seen.map(e => e.subjectId).distinct.count).toBe(2)
   }

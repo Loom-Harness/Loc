@@ -75,7 +75,7 @@ system BankingSystem {
 
         invariant balanceCannotBeNegative: balance.amount >= 0
         invariant everyTransactionAmountMustBePositive: transactions.all(t => t.amount.amount > 0)
-        invariant closedAtCannotPrecedeOpenedAt: closedAt == null || closedAt >= openedAt
+        invariant closedAtCannotPrecedeOpenedAt: closedAt == null or closedAt >= openedAt
 
         operation deposit(amount: Money) {
           precondition accountMustBeOpenToDeposit: isMutable()
@@ -149,7 +149,7 @@ system BankingSystem {
       criterion CustomersByEmail(email: string) of Customer = this.email == email
 
       criterion AccountsByHolder(holder: Customer id) of Account = this.holder == holder
-      criterion AccountsOpenByHolder(holder: Customer id) of Account = this.holder == holder && this.status == Open
+      criterion AccountsOpenByHolder(holder: Customer id) of Account = this.holder == holder and this.status == Open
 
       // Workflow: atomically move funds between two accounts.
       // `transactional` keeps the withdraw + deposit in one DB

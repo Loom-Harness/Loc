@@ -795,7 +795,7 @@ aggregate Order is optimisticallyConcurrent {
   derived city:    string = shipTo.city                                // loom.nullable-receiver
   derived safe:    string = notes != null ? notes.trim() : ""          // OK — the ternary narrows
   derived size:    int    = this.notes != null ? this.notes.length : 0 // OK
-  invariant notes == null || notes.length <= 200                      // OK — the rule skips an absent value
+  invariant notes == null or notes.length <= 200                      // OK — the rule skips an absent value
 }
 ```
 

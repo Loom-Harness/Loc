@@ -21,7 +21,7 @@ system WhenSys {
           status := "Cancelled"
         }
 
-        function canCancel(): bool = status != "Cancelled" && status != "Shipped"
+        function canCancel(): bool = status != "Cancelled" and status != "Shipped"
       }
     }
   }

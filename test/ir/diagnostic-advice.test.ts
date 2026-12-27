@@ -75,13 +75,13 @@ describe("a read condition that cannot run in the database", () => {
   it("blames the part rows, and the advised `exists` validates", async () => {
     const d = await only(parts);
     expect(d.message).toContain("over the 'Line' part rows");
-    expect(d.message).toContain("'exists Line as x where x.<ownerId> == this.id && …'");
+    expect(d.message).toContain("'exists Line as x where x.<ownerId> == this.id and …'");
     expect(
       await diagnose(`
     context Ops {
       aggregate Order { ref: string }
       aggregate Line { order: Order id  sku: string }
-      criterion HasLine(s: string) of Order = exists Line as l where l.order == this.id && l.sku == s
+      criterion HasLine(s: string) of Order = exists Line as l where l.order == this.id and l.sku == s
       query Q { s: string }
       queryHandler Q(q: Q): Order paged { let r = Order.all(HasLine(q.s))  return r }
     }`),

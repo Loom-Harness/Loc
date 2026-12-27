@@ -12,7 +12,7 @@ system DocumentFilter {
         label: string
         isDeleted: bool
         // soft-delete capability — every read hides a deleted cart.
-        filter !this.isDeleted
+        filter not this.isDeleted
         operation softDelete() { isDeleted := true }
       }
       criterion CartsFirst(l: string) of Cart = label == l
@@ -22,7 +22,7 @@ system DocumentFilter {
         label: string
         archived: bool
         // soft-delete on a root scalar column — AND-ed into the SQL where.
-        filter !this.archived
+        filter not this.archived
         contains items: WishItem[]
         operation archive() { archived := true }
         entity WishItem { sku: string }

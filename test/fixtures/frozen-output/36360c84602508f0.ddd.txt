@@ -9,7 +9,7 @@ system CanPermissionQuery {
         code: string
         carrier: string immutable = ""
         shipped: bool immutable = false
-        operation ship(c: string) requires c != code when !shipped {
+        operation ship(c: string) requires c != code when not shipped {
           carrier := c
           shipped := true
         }

@@ -25,7 +25,7 @@ system Sharing {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-tenant create.
-      policy { write Org requires currentUser.role == admin || currentUser.role == manager }
+      policy { write Org requires currentUser.role == admin or currentUser.role == manager }
     }
     context Catalog has handlers, multitenancy {
       aggregate Category is timestamped, attributed, softDeletable, optimisticallyConcurrent has sharing, softDelete, crud {

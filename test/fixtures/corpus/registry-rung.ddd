@@ -32,10 +32,10 @@ system RegistryRung {
       }
 
       policy {
-        allow on Org when currentUser.role == support || currentUser.permissions.contains(tenantsRead)
+        allow on Org when currentUser.role == support or currentUser.permissions.contains(tenantsRead)
         allow write on Org when currentUser.role == support
         // A new tenant is founded by an admin; support may rename one.
-        write Org requires currentUser.role == admin || currentUser.role == support
+        write Org requires currentUser.role == admin or currentUser.role == support
         // The access records are read by the auditing agent only.
         read AccessRecord requires currentUser.role == agent
       }

@@ -85,7 +85,7 @@ system Shop {
           emit OrderSubmitted { order: id, summary: `{lines.count} lines for {buyer}` }
         }
 
-        operation cancel() requires buyer == currentUser.id || IsAdmin() when status != Cancelled {
+        operation cancel() requires buyer == currentUser.id or IsAdmin() when status != Cancelled {
           status := Cancelled
         }
       }

@@ -53,7 +53,7 @@ describe("policy scope composition", () => {
   it("ORs a row rule into the tenantOwned slot and gives the aggregate a write scope", async () => {
     const plain = await doc("");
     const ruled = await doc(
-      "allow on Doc as d where exists Tag as t where t.doc == d.id && t.tenantId == d.tenantId && t.grantee == currentUser.tenantId",
+      "allow on Doc as d where exists Tag as t where t.doc == d.id and t.tenantId == d.tenantId and t.grantee == currentUser.tenantId",
     );
     const slot = loweredAggregate(ruled).contextFilterOrigins.indexOf("tenantOwned");
     expect(slot).toBe(loweredAggregate(plain).contextFilterOrigins.indexOf("tenantOwned"));
@@ -83,10 +83,10 @@ describe("policy scope composition", () => {
 
   it("reads a bool claim that stands by itself as the comparison it means", async () => {
     const written = await doc(
-      "allow own on Doc when !currentUser.isSystem && currentUser.isSystem",
+      "allow own on Doc when not currentUser.isSystem and currentUser.isSystem",
     );
     const spelled = await doc(
-      "allow own on Doc when !(currentUser.isSystem == true) && (currentUser.isSystem == true)",
+      "allow own on Doc when not (currentUser.isSystem == true) and (currentUser.isSystem == true)",
     );
     expect(kinds(loweredAggregate(written).contextFilters[0])).toEqual(
       kinds(loweredAggregate(spelled).contextFilters[0]),

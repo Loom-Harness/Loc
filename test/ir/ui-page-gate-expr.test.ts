@@ -145,7 +145,7 @@ describe("page `requires` gate — refused at phase ⑦, not crashed at phase �
 
   it("control: a ternary, `!` and parens stay in the subset", async () => {
     const codes = await errorCodes(
-      sys(`!(currentUser.role == "x" ? true : currentUser.role == "y")`, "react"),
+      sys(`not (currentUser.role == "x" ? true : currentUser.role == "y")`, "react"),
     );
     expect(codes).not.toContain(CODE);
   });

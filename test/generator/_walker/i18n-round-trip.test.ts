@@ -1016,12 +1016,12 @@ const backendSystem = (platform: string): string =>
           name: string
           qty: int
           retired: bool
-          invariant ${RULES.invariant}: name.length >= 2 && name.length <= 120
+          invariant ${RULES.invariant}: name.length >= 2 and name.length <= 120
           invariant qty >= 0
           create(name: string, sku: string, qty: int, retired: bool) { }
           operation restock(amount: int) {
             precondition ${RULES.paramPre}: amount >= 1
-            precondition ${RULES.statePre}: !retired
+            precondition ${RULES.statePre}: not retired
             qty := qty + amount
           }
         }

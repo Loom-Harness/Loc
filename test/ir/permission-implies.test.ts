@@ -21,7 +21,7 @@ system P {
         amt: int
         cap: int
         operation viewIt() requires currentUser.permissions.contains(permissions.read) { status := "x" }
-        operation guarded() requires currentUser.permissions.contains(permissions.read) && amt <= cap { status := "x" }
+        operation guarded() requires currentUser.permissions.contains(permissions.read) and amt <= cap { status := "x" }
       }
     }
   }

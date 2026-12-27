@@ -26,7 +26,7 @@ system Library {
       aggregate Task has crud {
         title: string
         done: bool
-        operation complete() when !done { done := true }
+        operation complete() when not done { done := true }
         operation rename(t: string) { title := t }
       }
     }
@@ -79,7 +79,7 @@ system Library {
       aggregate Task has crud {
         title: string
         done: bool
-        operation complete() when !done { done := true }
+        operation complete() when not done { done := true }
         operation archive() { done := true }
       }
     }

@@ -15,7 +15,7 @@ const SRC = `
     enum OrderStatus { Draft, Shipped, Cancelled }
     aggregate Order {
       status: OrderStatus
-      operation cancel() when this.status != Shipped && this.status != Cancelled {
+      operation cancel() when this.status != Shipped and this.status != Cancelled {
         status := Cancelled
       }
     }

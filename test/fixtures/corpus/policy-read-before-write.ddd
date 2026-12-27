@@ -34,7 +34,7 @@ system PolicyReadBeforeWrite {
       aggregate Item is optimisticallyConcurrent has crud {
         name: string
         hits: int
-        operation bump() requires currentUser.role == agent || currentUser.role == clerk {
+        operation bump() requires currentUser.role == agent or currentUser.role == clerk {
           hits := hits + 1
         }
       }
@@ -52,7 +52,7 @@ system PolicyReadBeforeWrite {
         hits: int
         // The `can` query reads `isSystem` after the read gate has ruled the
         // system principal out.
-        operation bump() requires currentUser.role == agent || currentUser.role == clerk || currentUser.isSystem when hits < 100 {
+        operation bump() requires currentUser.role == agent or currentUser.role == clerk or currentUser.isSystem when hits < 100 {
           hits := hits + 1
         }
       }

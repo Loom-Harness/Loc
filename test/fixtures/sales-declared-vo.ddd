@@ -121,7 +121,7 @@ context Sales has handlers {
   criterion OrdersByCustomer(customerId: Customer id) of Order = this.customerId == customerId
   // Explicit predicate over the aggregate root — `this` refers to the
   // root, parameters are bare identifiers.
-  criterion OrdersActiveForCustomer(forCustomer: Customer id) of Order = this.customerId == forCustomer && this.status == Draft
+  criterion OrdersActiveForCustomer(forCustomer: Customer id) of Order = this.customerId == forCustomer and this.status == Draft
 
   // Context-level orchestration: validate the customer exists, build a
   // fresh draft order from the request, persist it.  Non-transactional

@@ -74,7 +74,7 @@ const READ_PATHS: readonly { readonly what: string; readonly body: string }[] = 
     what: "a retrieval whose where is a COMPOSED principal predicate",
     body: `      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
       criterion Big() of WorkOrder = this.amount > 100
-      retrieval MyBigOrders() of WorkOrder { where Mine() && Big() }
+      retrieval MyBigOrders() of WorkOrder { where Mine() and Big() }
      `,
   },
   {

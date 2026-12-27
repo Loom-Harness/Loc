@@ -123,7 +123,7 @@ system TenantBlockEntry {
     let org = CoreApi.found(name: "Initech", text: "first")
     expect(CoreApi.fileIn(org: org, text: "second")).toBe(1)
     // Neither note is the founder's to see.
-    expect(CoreApi.listNotes().items.where(n => n.text == "first" || n.text == "second").count).toBe(0)
+    expect(CoreApi.listNotes().items.where(n => n.text == "first" or n.text == "second").count).toBe(0)
   }
 
   test e2e "a tenant the body has just removed is not, and stays" against d {

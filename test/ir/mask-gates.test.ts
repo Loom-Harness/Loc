@@ -324,7 +324,7 @@ describe("mask write gate", () => {
 const RICH = "criterion Rich(m: int) of P = this.pay > m";
 const NAMED = 'criterion Named() of P = this.name != ""';
 const SERVICE = `${RICH}  domainService Look { operation any(m: int): bool { return P.find(Rich(m)) != null } }`;
-const BY_PAY = "criterion Held(m: int) of Q = exists P as p where p.id == this.boss && p.pay > m";
+const BY_PAY = "criterion Held(m: int) of Q = exists P as p where p.id == this.boss and p.pay > m";
 
 /** Whether handler `H` leads with a mask gate. */
 async function gated(shape: Shape): Promise<boolean> {
@@ -340,7 +340,7 @@ describe("mask read gate", () => {
     ],
     [
       "a criterion inside another",
-      `${RICH}  criterion Both(m: int) of P = Rich(m) && this.name != ""
+      `${RICH}  criterion Both(m: int) of P = Rich(m) and this.name != ""
        query H { m: int }
        queryHandler H(q: H): P[] { let r = P.all(Both(q.m))  return r }`,
     ],
@@ -384,7 +384,7 @@ describe("mask read gate", () => {
     [
       "an `exists` that reads no masked field",
       `aggregate Q has crud { name: string  boss: P id }
-       criterion Held() of Q = exists P as p where p.id == this.boss && p.name != ""
+       criterion Held() of Q = exists P as p where p.id == this.boss and p.name != ""
        query H { }
        queryHandler H(q: H): Q[] { let r = Q.all(Held())  return r }`,
     ],
@@ -394,7 +394,7 @@ describe("mask read gate", () => {
 
   it("an `exists` over another context's aggregate is gated too", async () => {
     const ctx = `aggregate Q has crud { name: string }
-      criterion Held(m: int) of Q = exists Far as f where f.name == this.name && f.pay > m
+      criterion Held(m: int) of Q = exists Far as f where f.name == this.name and f.pay > m
       query H { m: int }
       queryHandler H(q: H): Q[] { let r = Q.all(Held(q.m))  return r }`;
     const beside = `context D has handlers {
@@ -419,14 +419,14 @@ const HELD = "exists P as p where p.pay == guess";
 describe("mask gate on a lookup", () => {
   it.each([
     ["an operation's `requires`", `operation set(guess: int) requires ${HELD} { key := guess }`],
-    ["a negated one", `operation set(guess: int) requires !(${HELD}) { key := guess }`],
+    ["a negated one", `operation set(guess: int) requires not (${HELD}) { key := guess }`],
     [
       "an operation's `when`",
       "operation set() when exists P as p where p.pay == this.key { key := 0 }",
     ],
     [
       "one nested in another",
-      `operation set(guess: int) requires exists Q as q where exists P as p where p.name == q.label && p.pay == guess { key := 0 }`,
+      `operation set(guess: int) requires exists Q as q where exists P as p where p.name == q.label and p.pay == guess { key := 0 }`,
     ],
   ])("%s that compares a masked field is gated", async (_, member) => {
     expect(await lookupGated(member, "set")).toBe(true);
@@ -452,7 +452,7 @@ describe("mask gate on a lookup", () => {
     ],
     [
       "one led by the author's own gate",
-      `operation set(guess: int) requires currentUser.role == hr && ${HELD} { key := guess }`,
+      `operation set(guess: int) requires currentUser.role == hr and ${HELD} { key := guess }`,
     ],
   ])("%s is not", async (_, member) => {
     expect(await lookupGated(member, "set")).toBe(false);
@@ -473,7 +473,7 @@ describe("two aggregates of one name", () => {
 
   it("gates a read by the one its `exists` reads", async () => {
     const ctx = `aggregate Q has crud { name: string }
-      criterion Held(m: int) of Q = exists Far as f where f.name == this.name && f.pay == m
+      criterion Held(m: int) of Q = exists Far as f where f.name == this.name and f.pay == m
       query H { m: int }
       queryHandler H(q: H): Q[] { let r = Q.all(Held(q.m))  return r }`;
     expect(await gated({ ctx, beside })).toBe(true);

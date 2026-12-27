@@ -166,7 +166,7 @@ describe("validator — invalid logical operands", () => {
         aggregate Foo {
           n:    int
           flag: bool
-          derived bad: bool = n && flag
+          derived bad: bool = n and flag
         }
       }
     `);
@@ -179,7 +179,7 @@ describe("validator — invalid logical operands", () => {
         aggregate Foo {
           a: bool
           b: bool
-          derived both: bool = a && b
+          derived both: bool = a and b
         }
       }
     `);

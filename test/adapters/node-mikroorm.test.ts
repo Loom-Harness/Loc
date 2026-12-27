@@ -203,7 +203,7 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
         active:   bool
       }
       retrieval BulkOrders(min: int) of Order {
-        where this.status == Status.Confirmed && this.quantity >= min
+        where this.status == Status.Confirmed and this.quantity >= min
         sort: [placedAt desc]
       }
     }
@@ -241,7 +241,7 @@ language Domain { term Order { plural: Orders } }
     // FilterQuery subset — it lowers to `{ active: true }` (drizzle's `col =
     // true` analogue), so the retrieval is accepted and emits a real run method.
     const src = RETRIEVAL_SRC.replace(
-      "where this.status == Status.Confirmed && this.quantity >= min",
+      "where this.status == Status.Confirmed and this.quantity >= min",
       "where this.active",
     ).replace("BulkOrders(min: int)", "Active()");
     const { files, errors } = await emit(src);
@@ -272,17 +272,17 @@ describe("mikroorm — widened find predicates (bare boolean / unary NOT)", () =
       queryHandler GetOrdersLive(q: GetOrdersLive): Order {
         if let x = Order.find(OrdersLive) { return x } else { notFound "not_found" }
       }
-      criterion OrdersInactive of Order = !this.active
+      criterion OrdersInactive of Order = not this.active
       query GetOrdersInactive { }
       queryHandler GetOrdersInactive(q: GetOrdersInactive): Order {
         if let x = Order.find(OrdersInactive) { return x } else { notFound "not_found" }
       }
-      criterion OrdersLiveOrArchived of Order = this.active || this.archived
+      criterion OrdersLiveOrArchived of Order = this.active or this.archived
       query GetOrdersLiveOrArchived { }
       queryHandler GetOrdersLiveOrArchived(q: GetOrdersLiveOrArchived): Order {
         if let x = Order.find(OrdersLiveOrArchived) { return x } else { notFound "not_found" }
       }
-      criterion OrdersComplex of Order = this.active && !this.archived
+      criterion OrdersComplex of Order = this.active and not this.archived
       query GetOrdersComplex { }
       queryHandler GetOrdersComplex(q: GetOrdersComplex): Order {
         if let x = Order.find(OrdersComplex) { return x } else { notFound "not_found" }
@@ -328,7 +328,7 @@ describe("mikroorm — `filter` capability predicates", () => {
         status: Status
         deleted: bool
         filter this.status == Status.Active
-        filter !this.deleted
+        filter not this.deleted
       }
       criterion OrdersByCustomer(customer: string) of Order = this.customer == customer
       query GetOrdersByCustomer { customer: string }
