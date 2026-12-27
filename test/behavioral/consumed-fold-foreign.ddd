@@ -11,6 +11,8 @@ system ConsumedForeignSys {
       published event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
     }
+  }
+  subdomain Reporting {
     context Reports has handlers {
       projection OrderBoard keyed by order {
         order: Orders.Order id
@@ -20,6 +22,7 @@ system ConsumedForeignSys {
     }
   }
   api OrdersApi has routes(of: Sales)
+  api ReportsApi has routes(of: Reporting)
   storage pg { type: postgres }
   storage rabbit { type: rabbitmq }
   resource ordersState { for: Orders, kind: state, use: pg }
@@ -38,7 +41,7 @@ system ConsumedForeignSys {
     contexts: [Reports]
     dataSources: [reportsState]
     channels: [lifecycleBus]
-    serves: OrdersApi
+    serves: ReportsApi
     port: 4001
   }
 }
