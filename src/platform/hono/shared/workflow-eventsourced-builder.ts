@@ -15,6 +15,7 @@ import {
   rowToEventFn,
 } from "../../../generator/typescript/repository-eventsourced-builder.js";
 import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
+import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
 import {
   eventSourcedWorkflows,
   foldedEventNames,
@@ -192,9 +193,9 @@ export function emitWorkflowFoldHelpers(
   const mikro = opts.usingMikro === true;
   const eventRow = ref(tsNamed(barrel("entities"), eventRowClassOf(owner)));
   const dbT = mikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TS.schema}>`;
-  // The instance rows' scope: the column each stored event carries the
-  // starting tenant in, and each instance read filters on.
-  const rowScope = workflowInstanceRowScope(wf);
+  // The column each stored event carries the starting tenant in, and each instance
+  // read filters on.  The log names it, for a tenant-owned aggregate's stream too.
+  const rowScope = workflowInstanceRowScope(wf) && eventLogTenantMetadata(ctx)[0];
   // The log is keyed by (stream type, stream id, version), so two tenants' streams
   // of one correlation key differ in the stream id.  A stream written before
   // the column existed keeps the bare key and no tenant.
