@@ -70,6 +70,17 @@ ${stores.map((s) => `import { ${storeHookName(s.name)} } from "../stores/${fileO
 
 /** Open the copies of the kept stores that belong to \`user\`. */
 export function openOwnStores(user: string): void {
+  // A copy that names no user belongs to nobody.
+  try {
+${stores
+  .map(
+    (s) =>
+      `    ${s.lifetime === "persistLocal" ? "localStorage" : "sessionStorage"}.removeItem(${JSON.stringify(storeStorageKey(namespace, s.name))});`,
+  )
+  .join("\n")}
+  } catch {
+    // The browser refuses storage, so nothing was kept.
+  }
 ${stores
   .map((s) => {
     const hook = storeHookName(s.name);

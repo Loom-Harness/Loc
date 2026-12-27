@@ -79,6 +79,28 @@ export async function reopenedDialogProbe(browser, origin) {
   );
   await dismiss("addLine");
 
+  // The server saves the update and its answer is lost.  The page loads the new
+  // version when the tab comes back; pressing Update again repeats the same save.
+  await open("update");
+  await input("update", "number").fill("LOST");
+  let answers = 0;
+  await page.route(`**/api/invoices/${id}/update`, async (route) => {
+    if (answers++ > 0) return route.continue();
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  await page.getByTestId("invoices-op-update-submit").click();
+  await page.getByTestId("invoices-op-update-error").waitFor({ timeout: 10_000 });
+  const stored = await read();
+  expect("the number the server saved", stored.number, "LOST");
+  await page.waitForTimeout(5_500);
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await page.getByTestId("invoices-detail-number").getByText("LOST").waitFor();
+  await save("update").catch(() => why.push("repeating a save whose answer was lost is refused"));
+  expect("the version after the repeat", (await read()).rowVersion, stored.rowVersion);
+  await page.unroute(`**/api/invoices/${id}/update`);
+  await dismiss("update");
+
   // Someone else saves while the dialog is open, and the page loads their
   // version when the tab comes back.  The form was filled from the older one.
   await open("update");

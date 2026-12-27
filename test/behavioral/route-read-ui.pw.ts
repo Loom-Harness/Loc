@@ -92,6 +92,29 @@ test("pressing Create again after a lost answer saves the record once", async ({
   expect(items.filter((t: { title: string }) => t.title === title)).toHaveLength(1);
 });
 
+test("the same write asked for on another visit is a new one", async ({ page }) => {
+  const title = `Again ${Date.now()}`;
+  let lost = 0;
+  await page.route("**/api/tickets", async (route) => {
+    if (route.request().method() !== "POST" || lost > 0) return route.continue();
+    lost = (await route.fetch()).status();
+    await route.abort("connectionreset");
+  });
+  await page.goto("/tickets");
+  const create = async () => {
+    await page.getByTestId("tickets-list-create").click();
+    await page.getByTestId("tickets-new-input-title").fill(title);
+    await page.getByTestId("tickets-new-submit").click();
+  };
+  await create();
+  await expect(page.getByTestId("tickets-new-error")).toBeVisible();
+  await page.goBack();
+  await create();
+  await expect(page).not.toHaveURL(/\/tickets\/new$/);
+  const { items } = await (await page.request.get("/api/tickets?pageSize=100")).json();
+  expect(items.filter((t: { title: string }) => t.title === title)).toHaveLength(2);
+});
+
 test("a slow save leaves the user on the page they moved on to", async ({ page }) => {
   let answer = () => {};
   const held = new Promise<void>((resolve) => {

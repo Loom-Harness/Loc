@@ -505,6 +505,7 @@ export function generateReactFromContract(
         "API_BASE_URL",
         host.realtime.credential,
         livePack && listens,
+        livePack && authUi,
       ),
     );
   }

@@ -32,6 +32,10 @@ export const RUNTIME_HEADERS = {
   sessionUser: "x-session-user",
 } as const;
 
+/** The query parameter an event stream names its page's user in: a browser opens
+ *  one without headers (`RUNTIME_HEADERS.sessionUser` elsewhere). */
+export const SESSION_USER_PARAM = "sessionUser";
+
 /** Headers a route's binding block may not name, on the request or the reply
  *  side: the runtime reads or writes them itself (credentials, the tenant switch,
  *  request dedupe, tracing, framing), so a record field bound to one would

@@ -31,8 +31,7 @@ function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if recordVar}}, record
           <form
             onSubmit={form.handleSubmit(async (values) => {
               try {
-{{#if versioned}}                if (record.rowVersion !== filledFrom) throw new ApiError(409, "Conflict");
-{{/if}}                {{#if onResultReadsResponse}}const result = {{/if}}await mutation.mutateAsync(values);
+                {{#if onResultReadsResponse}}const result = {{/if}}await mutation.mutateAsync({{#if versioned}}{ ...values, "if-match": filledFrom }{{else}}values{{/if}});
                 {{#if onResultSuccessJs}}{{{onResultSuccessJs}}}{{else}}sonnerToast.success({{{successMessage}}});
                 setOpen(false);{{/if}}
               } catch (e) {

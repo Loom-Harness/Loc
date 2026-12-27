@@ -161,6 +161,21 @@ export async function orgSwitchProbe(open, origin) {
     if ((await page.getByTestId("org-switch").count()) !== 0) fail("bob: a switcher is shown for one tenant");
   });
 
+  // The page names whose session it was opened in, the home tenant included: the
+  // same person signed in to another organization is somebody else to it.
+  await session("ann moved", principal("ann", "globex"), async (moved) => {
+    const at = await open(principal("ann", "acme"));
+    const opened = await at.request.get(`${origin}/api/auth/me`);
+    const user = opened.headers()["x-session-user"];
+    const notes = (page) =>
+      page.request.get(`${origin}/api/notes`, { headers: { "x-session-user": user } });
+    const own = (await notes(at)).status();
+    if (own !== 200) fail(`ann: her own page is answered ${own}`);
+    const other = await notes(moved);
+    if (other.status() !== 401) fail(`ann: a page of her old organization is answered ${other.status()}`);
+    await at.context().close();
+  });
+
   return why;
 }
 

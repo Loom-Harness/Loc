@@ -14,7 +14,8 @@ const attemptKey = (): string =>
     : \`\${Date.now().toString(36)}-\${Math.random().toString(36).slice(2, 10)}\`;
 
 // The keys of the writes that got no answer, by what they ask.  The user is told
-// to try again, and the server may have done the write already.
+// to try again, and the server may have done the write already.  Asked again on
+// another visit, the same write is a new one.
 const unanswered = new Map<string, string>();
 
 /** Did the server leave open whether the write was done?  No answer, a gateway's
@@ -27,7 +28,8 @@ const leftOpen = (err: unknown): boolean =>
 /** Send a write under a key.  The next press of the same write repeats the key of
  *  one that got no answer, and the server answers with what it stored. */
 async function submit(path: string, init: RequestInit & { method: string }): Promise<unknown> {
-  const what = \`\${init.method} \${path} \${String(init.body ?? "")}\`;
+  const visit = (window.history.state as { key?: string } | null)?.key ?? "";
+  const what = \`\${visit} \${init.method} \${path} \${String(init.body ?? "")}\`;
   const key = unanswered.get(what) ?? attemptKey();
   unanswered.delete(what);
   try {

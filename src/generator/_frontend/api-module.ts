@@ -509,13 +509,18 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
       // caller that does not hold the id where the hook is hoisted (an action's parameter).
       const hookId = perCall ? "vars.id" : ID;
       const fnId = perCall ? "id" : ID;
+      // A form names the version it was filled from: the page may have loaded a
+      // newer one since, and the server is to judge the save against the form's.
+      const namesVersion = !perCall && options.refreshesAll === true && sendsIfMatch(op.name);
       lines.push(`export function use${op.baseName}${perCall ? "At()" : `(${idParam})`} {`);
       lines.push(`  const queryClient = useQueryClient();`);
       lines.push(`  return useMutation({`);
       lines.push(
         perCall
           ? `    mutationFn: async ({ id, input }: { id: string; input: ${op.baseName}Request }) => {`
-          : `    mutationFn: async (input: ${op.baseName}Request) => {`,
+          : namesVersion
+            ? `    mutationFn: async ({ "if-match": filledFrom, ...input }: ${op.baseName}Request & { "if-match"?: number }) => {`
+            : `    mutationFn: async (input: ${op.baseName}Request) => {`,
       );
       // F-023 — the optimistic-concurrency precondition.  The version comes from
       // the by-id query cache, which is the row the user is LOOKING AT: the same
@@ -523,7 +528,9 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
       // the key this hook already invalidates on success.  A cold cache (the form
       // was reached without reading the record) yields `undefined` → no header →
       // the previous behaviour, rather than a guess.
-      const occArg = sendsIfMatch(op.name) ? `, ifMatch(loaded?.${ROW_VERSION_FIELD})` : "";
+      const occArg = sendsIfMatch(op.name)
+        ? `, ifMatch(${namesVersion ? "filledFrom ?? " : ""}loaded?.${ROW_VERSION_FIELD})`
+        : "";
       if (occArg) {
         lines.push(
           `      const loaded = queryClient.getQueryData<${agg.name}Response>(["${tag}", ${fnId}]);`,

@@ -1,7 +1,6 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
 import { useParams, useNavigate, Link as RouterLink } from "react-router";
-import { ApiError } from "../../api/client";
 import { CustomerResponse, UpdateCustomerRequest, type UpdateCustomerFormState, useUpdateCustomer } from "../../api/customer";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
@@ -51,8 +50,7 @@ function UpdateCustomerDialog({ mutation, record }: { mutation: ReturnType<typeo
           <form
             onSubmit={form.handleSubmit(async (values) => {
               try {
-                if (record.rowVersion !== filledFrom) throw new ApiError(409, "Conflict");
-                await mutation.mutateAsync(values);
+                await mutation.mutateAsync({ ...values, "if-match": filledFrom });
                 sonnerToast.success(t("chrome.operationDone", "Done"));
                 setOpen(false);
               } catch (e) {
