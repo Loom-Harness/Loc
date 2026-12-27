@@ -50,11 +50,11 @@ const FIXTURE = "test/behavioral/form-spec-ui.ddd";
 const TARGETS: Record<string, Target> = {
   react: {
     design: "shadcn",
-    // The clock in the input's format, or the session read bound at the seed
+    // The clock (the instant for a datetime, a day for a date), or the session read bound at the seed
     // (`client-prefill.ts`).
     seeds: (field, source) =>
       new RegExp(
-        `\\b${field}: ${source === "clock" ? "new Date\\(Date\\.now\\(\\)" : "\\(\\(\\(currentUser: Record<string, any>\\) =>"}`,
+        `\\b${field}: ${source === "clock" ? "(`\\$\\{)?new Date\\(" : "\\(\\(\\(currentUser: Record<string, any>\\) =>"}`,
       ),
     leg: {
       file: "test/behavioral/run-ui.mjs",

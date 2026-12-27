@@ -73,6 +73,9 @@ export const INVITE_TTL_DAYS = 14;
  *  person's membership rows in every tenant. */
 export const membershipEraseWorkflow = (host: string): string => `${host}EraseEverywhere`;
 
+/** The workflow that erases one of those rows inside its own tenant. */
+export const membershipEraseInTenantWorkflow = (host: string): string => `${host}EraseInTenant`;
+
 /** The query handler `tenantMembership` emits: the caller's own active
  *  memberships in every tenant, the tenant switcher's "your tenants" source. */
 export const MEMBERSHIP_FEED_HANDLER = "MyMemberships";

@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.page-navigate-unknown": "15-ui-pages-structure.md#state--derived--action",
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.action-sign-out": "../actions.md#signout",
   "loom.action-out-of-position": "15-ui-pages-structure.md#state--derived--action",

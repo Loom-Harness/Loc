@@ -141,3 +141,62 @@ test("a read written straight into rows shows its rows, a match in a cell its el
   await expect(cells("seat-grid", "Loge-far")).toHaveText(["Loge-far", "back", "6"]);
   await expect(page.getByTestId("seat-list")).toContainText("Loge-far");
 });
+
+test("a page shows what an api read answers, through a handle or straight from the call", async ({
+  page,
+}) => {
+  const id = await seat(page, "Stalls-one", 41);
+  await seat(page, "Stalls-two", 41);
+  await seat(page, "Circle", 42);
+  // The server's answer is held back, so the page is first drawn without it.
+  let release = () => {};
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route(`**/api/seats/${id}`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/seat-facts/${id}`);
+  await expect(page.getByTestId("facts-waited")).toHaveText("loading");
+  await expect(page.getByTestId("facts-count")).toHaveText("2");
+  // The same read with another argument shows its own answer.
+  await expect(page.getByTestId("facts-other-count")).toHaveText("1");
+  await expect(page.getByTestId("facts-both")).toHaveText("1 of 2");
+  await expect(page.getByTestId("facts-name")).toHaveCount(0);
+  release();
+  await expect(page.getByTestId("facts-name")).toHaveText("Stalls-one");
+  await expect(page.getByTestId("facts-waited")).toHaveText("Stalls-one");
+  await expect(page.getByTestId("facts-place")).toHaveText("back");
+  await page.getByTestId("facts-pick").click();
+  await expect(page.getByTestId("facts-picked")).toHaveText("Stalls-one");
+});
+
+test("a failed read behind a handle shows its message in the page's place", async ({ page }) => {
+  await page.route("**/api/seats/*", (route) =>
+    route.fulfill({ status: 404, json: { title: "Not Found", status: 404 } }),
+  );
+  await page.goto("/seat-facts/00000000-0000-4000-8000-000000000001");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByTestId("facts-count")).toHaveCount(0);
+});
+
+test("a list read through a handle shows its rows, its total and its empty text", async ({
+  page,
+}) => {
+  await seat(page, "Gallery", 9);
+  const total = (await (await page.request.get("/api/seats")).json()).total as number;
+  await page.goto("/seat-handle");
+  await expect(page.getByTestId("handle-list")).toContainText("Gallery");
+  await expect(page.getByTestId("handle-total")).toHaveText(`${total} seats`);
+  await expect(
+    page.getByTestId("handle-table").locator("tbody tr").filter({ hasText: "Gallery" }),
+  ).toHaveCount(1);
+
+  await page.route("**/api/seats?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 50, total: 0, totalPages: 0 } }),
+  );
+  await page.goto("/seat-handle");
+  await expect(page.getByTestId("handle-list")).toHaveText("no seats");
+  await expect(page.getByTestId("handle-table").locator("th").first()).toHaveText("Name");
+});

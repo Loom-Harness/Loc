@@ -1,8 +1,4 @@
-import {
-  AUDIT_ENTRIES,
-  AUDIT_ENTRY_AGGREGATE,
-  AUDIT_ENTRY_RESPONSE,
-} from "../../../util/builtin-type-names.js";
+import { AUDIT_ENTRY_AGGREGATE, AUDIT_ENTRY_RESPONSE } from "../../../util/builtin-type-names.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
 import type { Aggregate, BoundedContext, Expression } from "../../api/index.js";
 import {
@@ -40,7 +36,7 @@ import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
  *     targetType == "Order" and targetId == row and kind != change
  *   query ListOrderDisclosuresQuery { row: string }
  *   queryHandler ListOrderDisclosures(query: ListOrderDisclosuresQuery): AuditEntryResponse paged {
- *     let result = AuditEntries.all(DisclosuresOfOrder(query.row))
+ *     let result = AuditEntry.all(DisclosuresOfOrder(query.row))
  *     return result
  *   }
  *
@@ -88,7 +84,7 @@ export default defineMacro({
         [
           letStmt(
             "result",
-            memberAccess(nameRef(AUDIT_ENTRIES), repoOpVerb("select-many"), {
+            memberAccess(nameRef(AUDIT_ENTRY_AGGREGATE), repoOpVerb("select-many"), {
               call: true,
               args: [
                 callExpr(criterionName, [

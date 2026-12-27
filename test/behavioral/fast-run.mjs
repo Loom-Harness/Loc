@@ -109,6 +109,19 @@ export async function closeFastHost() {
   await host?.close();
 }
 
+/** The emission with its first test held open for `ms`: no test can finish before a
+ *  limit well below that, however late the limit's timer fires. */
+function heldOpen(emission, ms) {
+  const first = '  it("a negative total is refused", () => {\n';
+  const files = new Map(emission.files);
+  const held = [...files].filter(([, content]) => content.includes(first));
+  if (held.length !== 1) throw new Error(`fast-run: ${held.length} suites hold the test to keep open`);
+  const [path, content] = held[0];
+  const waits = `${first.replace("() =>", "async () =>")}    await new Promise((done) => setTimeout(done, ${ms}));\n`;
+  files.set(path, content.replace(first, waits));
+  return { ...emission, files };
+}
+
 /** The run-level check: a model with failing tests, which no corpus case is.
  *  `runCase` is run.mjs's normal run. */
 export async function runFastRunChecks(runCase) {
@@ -127,7 +140,8 @@ export async function runFastRunChecks(runCase) {
 
   // A run that is cut off passes nothing it did not finish.
   const hurried = createFastHost({ timeoutMs: 1 });
-  const cut = await hurried.run(loaded);
+  const emission = generateSystemsFromLoom(loaded.loom, { unrecordedChanges: "render-chain" });
+  const cut = await hurried.run({ ...loaded, emission: heldOpen(emission, 30_000) });
   await hurried.close();
 
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

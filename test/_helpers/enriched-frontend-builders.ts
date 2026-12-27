@@ -20,6 +20,7 @@ import type {
   FrontendRecord,
 } from "../../src/generator/_frontend/aggregate-model.js";
 import type { ClientFind } from "../../src/generator/_frontend/contract.js";
+import { workflowLanding } from "../../src/generator/_frontend/workflow-landing.js";
 import type { WorkflowPageObjectResolver } from "../../src/generator/_frontend/workflow-page-object.js";
 import { collectUsedTypes } from "../../src/generator/_frontend/zod-schemas.js";
 import { createRequestFields } from "../../src/ir/plan/create-request.js";
@@ -38,6 +39,7 @@ import { isPermissionQueryOp, operationFormParams } from "../../src/ir/util/op-g
 import type { PageNameCtx } from "../../src/ir/util/page-kind.js";
 import { collectReachableTypes, valueObjectPool } from "../../src/ir/util/reachable-types.js";
 import { requestNamesForContexts } from "../../src/ir/util/request-names.js";
+import { workflowResultSegment } from "../../src/ir/util/workflow-command-route.js";
 import { snake, upperFirst } from "../../src/util/naming.js";
 
 const field = (f: {
@@ -184,6 +186,16 @@ export function workflowPageObjectsOf(
       }
     }
     if (!bc || !wf) return undefined;
-    return { name: wf.name, params: wf.params, scope: bc, requestBase: names.workflow(wf.name) };
+    const resultSegment = workflowResultSegment(wf);
+    return {
+      landing: workflowLanding(
+        { name: wf.name, ...(resultSegment ? { resultSegment } : {}) },
+        undefined,
+      ),
+      name: wf.name,
+      params: wf.params,
+      scope: bc,
+      requestBase: names.workflow(wf.name),
+    };
   };
 }

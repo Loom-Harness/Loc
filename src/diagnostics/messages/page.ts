@@ -27,6 +27,10 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  // src/ir/validate/checks/ui-unresolved-ref-checks.ts
+  "loom.page-navigate-unknown": (p: { name: unknown; path: unknown; suggestion?: unknown }) =>
+    `\`navigate(${p.name})\` names no page of this ui, and no page is served at \`${p.path}\`.` +
+    `${didYouMean(p.suggestion)} Name a page, or write the path as a string.`,
   "loom.page-metadata-misplaced": (p: {
     ui: unknown;
     page: unknown;

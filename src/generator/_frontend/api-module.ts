@@ -59,6 +59,11 @@ import {
 // validated data — no `as never` casts.
 // ---------------------------------------------------------------------------
 
+/** A write marks every cached read stale and refetches the ones on the page.  The
+ *  promise is not returned: the write is done, and the page need not wait for
+ *  the reads (a deleted record's own read answers 404). */
+export const REFRESH_ALL = `    onSuccess: () => void queryClient.invalidateQueries(),`;
+
 /** Per-framework knobs for the shared api-module emitter. */
 export interface ApiModuleOptions {
   /** TanStack Query package the hooks import from —
@@ -81,6 +86,13 @@ export interface ApiModuleOptions {
   /** The writes a page calls on a record it names at call time (`<Aggregate>.<operation>`):
    *  each also gets `use<Op><Agg>At()`. */
   perCallOps?: ReadonlySet<string>;
+  /** An update's rules skip a masked field the form leaves out.  A frozen target
+   *  judges them against the missing value, which refuses the form. */
+  rulesSkipLeftOut?: boolean;
+  /** A write refreshes every cached read, since what it changes is not only its
+   *  own record: a handler saves other aggregates, and projections fold its
+   *  events.  A frozen target refreshes the aggregate's own reads. */
+  refreshesAll?: boolean;
 }
 
 /** One field of a create request: its wire type, and the default the server
@@ -256,6 +268,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         // `.ddd` text is not part of the contract.
         (op.invariants ?? []).map((inv) => ({ ...inv, source: "" })),
         new Set(body.map((p) => p.name)),
+        options.rulesSkipLeftOut ? optional : undefined,
       ),
     );
     lines.push(`export type ${base}Request = z.infer<typeof ${base}Request>;`);
@@ -377,6 +390,9 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // ---------------------------------------------------------------------
   const tag = routeSegmentFor(agg.name);
   const aggKey = `["${tag}"]`;
+  const onWritten = options.refreshesAll
+    ? REFRESH_ALL
+    : `    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`;
   const detailKey = `["${tag}", id]`;
 
   // use<Agg>List — paged-by-default (M-T2.6): the implicit `all` returns the
@@ -456,7 +472,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     lines.push(`      const response = await api.post(\`/${tag}\`, input);`);
     lines.push(`      return z.object({ id: z.string() }).parse(response);`);
     lines.push(`    },`);
-    lines.push(`    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`);
+    lines.push(onWritten);
     lines.push(`  });`);
     lines.push(`}`);
     lines.push("");
@@ -474,7 +490,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     lines.push(`    mutationFn: async (id: string) => {`);
     lines.push(`      await api.delete(\`/${tag}/\${pathSegment(id)}\`);`);
     lines.push(`    },`);
-    lines.push(`    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`);
+    lines.push(onWritten);
     lines.push(`  });`);
     lines.push(`}`);
     lines.push("");
@@ -526,10 +542,14 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         );
       }
       lines.push(`    },`);
-      lines.push(perCall ? `    onSuccess: (_data, vars) => {` : `    onSuccess: () => {`);
-      lines.push(`      queryClient.invalidateQueries({ queryKey: ["${tag}", ${hookId}] });`);
-      lines.push(`      queryClient.invalidateQueries({ queryKey: ${aggKey} });`);
-      lines.push(`    },`);
+      if (options.refreshesAll) {
+        lines.push(REFRESH_ALL);
+      } else {
+        lines.push(perCall ? `    onSuccess: (_data, vars) => {` : `    onSuccess: () => {`);
+        lines.push(`      queryClient.invalidateQueries({ queryKey: ["${tag}", ${hookId}] });`);
+        lines.push(`      queryClient.invalidateQueries({ queryKey: ${aggKey} });`);
+        lines.push(`    },`);
+      }
       lines.push(`  });`);
       lines.push(`}`);
       lines.push("");
