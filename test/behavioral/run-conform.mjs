@@ -32,6 +32,7 @@ const OUT = (p) => import(new URL(`../../out/${p}`, import.meta.url).href);
 const { parseProject } = await OUT("cli/project.js");
 const { conform } = await OUT("cli/conform/index.js");
 const { findingKey } = await OUT("conformance/sweep.js");
+const { SERVED_DOCUMENT_NOTE } = await OUT("conformance/gate.js");
 const { serviceSlug } = await OUT("util/service-slug.js");
 const { setDeclaredPlurals } = await OUT("util/naming.js");
 
@@ -142,13 +143,15 @@ const listed = JSON.parse(readFileSync(join(HERE, "known-leaks.json"), "utf8"));
 const isListed = (app, f) => [...listed.leaks, ...listed.declared].some((l) => l.app === app && l.finding === findingKey(f));
 
 /** What fails, by the name the list knows it under: a probe by its rule and
- *  entry, a contract violation by its operation, a finding by its key. */
+ *  entry, a contract violation by its operation, a finding by its key.  A note on
+ *  the served document counts here: this server's document is the compiler's. */
 function failuresOf(app, r) {
   return [
     ...r.results
       .filter((x) => x.verdict !== "pass" && x.tier !== "convention")
       .map((x) => ({ key: `${x.rule.statement} @ ${x.entry}`, say: x.failures.map((f) => f.message).join(" | ") })),
     ...r.wire.map((w) => ({ key: `wire: ${w.operation} ${w.message}`, say: `probe ${w.probe}` })),
+    ...r.conventions.filter((c) => c.startsWith(SERVED_DOCUMENT_NOTE)).map((c) => ({ key: c, say: "the served OpenAPI document falls short of the reference" })),
     ...(r.sweep?.findings ?? []).filter((f) => !isListed(app, f)).map((f) => ({ key: `sweep: ${findingKey(f)}`, say: f.message })),
   ];
 }

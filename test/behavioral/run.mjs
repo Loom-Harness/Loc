@@ -240,7 +240,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, cal
 ${recorderPreamble()}
 ${MIGRATOR_IMPORT}
 ${SCHEMA_AGREEMENT_IMPORT}
-import { servedDocumentGaps } from ${J(join(HERE, "served-document.mjs"))};
+import { servedDocumentGaps } from ${J(join(REPO, "src/conformance/served-document.ts"))};
 import { loadApiTests } from ${J(join(REPO, "web/src/testing/run-api-tests.ts"))};
 import { createHarness, runTests } from ${J(join(REPO, "web/src/testing/harness.ts"))};
 import { computeVerification } from ${J(join(REPO, "src/verify/verification.ts"))};
