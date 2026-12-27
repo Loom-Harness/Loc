@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // The node backend's importable symbols, as `ref()` markers.  Interpolate one
-// — `new ${T.PgBoss}(…)` — and the module's finalizer (`TsOutputMap` →
+// — `new ${T.Redis}(…)` — and the module's finalizer (`TsOutputMap` →
 // `finalizeTsModule`) spells it and derives its import.  A project module is
 // named from the project root (`~/domain/ids`); the finalizer makes the
 // specifier relative to the importing file.  `TT` holds the same symbols for
@@ -25,11 +25,10 @@ import {
 } from "./layout.js";
 
 const TS_SYM = {
-  PgBoss: tsNamed("pg-boss", "PgBoss"),
   startRelayLoop: tsNamed(outboxModule("relay-loop"), "startRelayLoop"),
   backoffMs: tsNamed(outboxModule("relay-loop"), "backoffMs"),
-  CronBoss: tsNamed(schedulerModule("cron-boss"), "CronBoss"),
-  createInProcessCronBoss: tsNamed(schedulerModule("cron-boss"), "createInProcessCronBoss"),
+  createCronTick: tsNamed(schedulerModule("cron-tick"), "createCronTick"),
+  scheduledAtOrBefore: tsNamed(schedulerModule("cron-tick"), "scheduledAtOrBefore"),
   installTestClock: tsNamed(NODE_MODULES.testClock, "installTestClock"),
   advanceTestClock: tsNamed(NODE_MODULES.testClock, "advanceTestClock"),
   resetTestClock: tsNamed(NODE_MODULES.testClock, "resetTestClock"),
@@ -38,7 +37,6 @@ const TS_SYM = {
   failSends: tsNamed(NODE_MODULES.testFaults, "failSends"),
   clearSendFaults: tsNamed(NODE_MODULES.testFaults, "clearSendFaults"),
   createIntervalTick: tsNamed(schedulerModule("interval-tick"), "createIntervalTick"),
-  CronExpressionParser: tsNamed("cron-parser", "CronExpressionParser"),
   Ids: tsNamespace(barrel("ids"), "Ids"),
   AuditEntry: tsNamed(NODE_MODULES.entityHistory, "AuditEntry"),
   AuditEntryResponse: tsNamed(NODE_MODULES.entityHistory, "AuditEntryResponse"),
@@ -75,7 +73,6 @@ const TS_SYM = {
   migrate: tsNamed(NODE_MODULES.migrate, "migrate"),
   asMigrator: tsNamed(NODE_MODULES.migrate, "asMigrator"),
   requireRuntimeRole: tsNamed(NODE_MODULES.migrate, "requireRuntimeRole"),
-  grantRuntimeSchema: tsNamed(NODE_MODULES.migrate, "grantRuntimeSchema"),
   schemaGaps: tsNamed(NODE_MODULES.migrate, "schemaGaps"),
   runSeeds: tsNamed(NODE_MODULES.seed, "runSeeds"),
   eq: tsNamed("drizzle-orm", "eq"),

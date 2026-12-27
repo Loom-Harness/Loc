@@ -198,11 +198,11 @@ function renderTestMemberRoute(
  *  registers neither, so it has no way to move time. */
 function renderTestClockRoute(
   usingMikro: boolean,
-  timerTables: readonly string[],
+  timerResets: readonly string[],
   noMigrator: boolean,
 ): string[] {
-  const clear = timerTables.map((t) => {
-    const statement = JSON.stringify(`delete from ${t}`);
+  const clear = timerResets.map((sql) => {
+    const statement = JSON.stringify(sql);
     return usingMikro
       ? `        await db.getConnection().execute(${statement});`
       : noMigrator
@@ -287,7 +287,7 @@ function renderTestResetRoute(
   /** The project ships no migrator module (it owns no migrations): the reset
    *  runs on the handle it was given. */
   noMigrator = false,
-  testClock?: { timerTables: readonly string[] },
+  testClock?: { timerResets: readonly string[] },
   testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
   testMembers?: { database: string | undefined },
 ): string[] {
@@ -383,7 +383,7 @@ function renderTestResetRoute(
         : ["      return targets;", noMigrator ? "      })();" : "      });"]),
     `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "resetWire"))}(targets.length), 200);`,
     "    });",
-    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables, noMigrator) : []),
+    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerResets, noMigrator) : []),
     ...(testDelivery?.settle
       ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
       : []),
@@ -426,7 +426,7 @@ export function renderHttpIndex(
     opensWork?: boolean;
     /** The model's tests move time (`advance`): the test-clock hook is
      *  registered beside the reset, under the same opt-in. */
-    testClock?: { timerTables: readonly string[] };
+    testClock?: { timerResets: readonly string[] };
     /** The model's tests settle or fail a send: those hooks, under the reset's
      *  opt-in.  \`outbox\` is false on a deployable with no durable delivery. */
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };

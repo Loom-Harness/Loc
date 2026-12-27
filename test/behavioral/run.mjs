@@ -88,6 +88,7 @@ import { runFileAccessChecks } from "./file-access.mjs";
 import { runFileLinkChecks } from "./file-link.mjs";
 import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
+import { runCronTickChecks } from "./cron-tick.mjs";
 import { closeFastHost, compareFastRun, comparesFast, FAST_CASES, runFastRunChecks } from "./fast-run.mjs";
 import { checkDealer, coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
@@ -492,9 +493,7 @@ async function runCase(c) {
         /export function createChannelTransports\b/.test(readFileSync(channelsPath, "utf8")) &&
         existsSync(bootPath)) ||
       relayBoot;
-    // A model whose tests move time runs its timers: they start in `bootApp`,
-    // with the in-process `cron:` loop (pg-boss needs a Postgres connection of
-    // its own, which PGlite cannot give it).
+    // A model whose tests move time runs its timers: they start in `bootApp`.
     const clockBoot = existsSync(join(deplDir, "platform", "test-clock.ts")) && existsSync(bootPath);
     // The operating-tenant switch gate reads the registry and writes the access
     // record through what `bootApp` binds (`registerOrgRegistry`,
@@ -708,6 +707,17 @@ if (runsCheck("consumed-fold")) {
 if (runsCheck("eventlog-destroy")) {
   process.stdout.write("\n▶ eventlog-destroy\n");
   const checks = await runEventlogDestroyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A `cron:` tick is claimed once per scheduled time, with its delivery rows (cron-tick.mjs).
+if (runsCheck("cron-tick")) {
+  process.stdout.write("\n▶ cron-tick\n");
+  const checks = await runCronTickChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

@@ -1,0 +1,26 @@
+// Runtime fixture for cron-tick.mjs: a `cron:` tick on a durable channel.
+system CronTick {
+  user { id: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Chores {
+    context Chores has handlers {
+      aggregate Run has crud { scheduled: datetime }
+      event Swept { at: datetime }
+      channel Sweeps { carries: Swept  delivery: queue  retention: log }
+      command Note { scheduled: datetime }
+      commandHandler DoNote(cmd: Note) { let r = Run.create(scheduled: cmd.scheduled) }
+      workflow sweeping {
+        on(e: Swept) { send Note { scheduled: e.at } }
+      }
+    }
+  }
+  api ChoresApi has routes(of: Chores)
+  storage pg { type: postgres }
+  resource choresState { for: Chores, kind: state, use: pg }
+  timerSource hourly { for: Swept, cron: "0 * * * *" }
+  deployable d { platform: node contexts: [Chores] dataSources: [choresState] serves: ChoresApi auth: required port: 4000 }
+}
+
+language Domain {
+  term Run { plural: Runs }
+}

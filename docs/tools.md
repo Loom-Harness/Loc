@@ -1387,7 +1387,7 @@ first test**.  It truncates every application table **of every tenant**
 and re-applies any declared `seed` data, restoring the
 just-migrated-and-seeded state, not an empty database, so fixtures that
 assume seeded rows still find them.  The migration ledger, the timer
-watermark and the pg-boss job store are preserved.  Cost is one loopback
+marks are preserved.  Cost is one loopback
 round trip (median 6 ms against a local Postgres).
 
 **It is opt-in on both ends, with a shared secret** — it is an "erase the

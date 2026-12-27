@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt, databasesOfDeployable } from "./emitted-schema.mjs";
 import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
-import { NO_CRON, cases, generateHere } from "./generated-app.mjs";
+import { cases, generateHere } from "./generated-app.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -81,7 +81,7 @@ async function conformCase(c) {
       const bundle = join(work, `${d.name}.mjs`);
       const entry = join(work, `${d.name}.entry.mts`);
       writeFileSync(entry, entrySource(join(gen, serviceSlug(d.name))));
-      await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "error", plugins: [NO_CRON] });
+      await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "error" });
       fakes.backendStarting();
       const port = await freePort();
       const app = `${c.name}/${d.name}`;
