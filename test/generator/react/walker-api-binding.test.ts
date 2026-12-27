@@ -118,7 +118,7 @@ language Domain { term Customer { plural: Customers } }
     const content = files.get("web/src/pages/detail.tsx")!;
     // The magic `id` binds from useParams.
     expect(content).not.toContain("unsupported expr: id");
-    expect(content).toMatch(/const \{ id \} = useParams<\{ id: string \}>\(\);/);
+    expect(content).toMatch(/const \{ id = "" \} = useParams<\{ id: string \}>\(\);/);
     expect(content).toMatch(/const customer = useCustomerById\(id\);/);
   });
 

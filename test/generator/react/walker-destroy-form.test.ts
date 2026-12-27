@@ -39,7 +39,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     expect(page).toContain('import { useDeleteOrder } from "../api/order";');
     // DestroyForm reads the route id, so the shell imports + types useParams.
     expect(page).toContain('import { useParams, useNavigate } from "react-router";');
-    expect(page).toContain("const { id } = useParams<{ id: string }>();");
+    expect(page).toContain('const { id = "" } = useParams<{ id: string }>();');
     expect(page).toContain("const deleteOrder = useDeleteOrder();");
     // This page authors NO strings of its own, so the ui is not i18n-enabled —
     // and a FORM primitive must not flip it on (`FORM_CHROME`).  The prompt and

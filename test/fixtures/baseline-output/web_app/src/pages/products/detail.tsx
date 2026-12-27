@@ -129,7 +129,7 @@ function UpdateProductDialog({ mutation, record }: { mutation: ReturnType<typeof
 }
 
 export default function ProductDetail() {
-  const { id } = useParams<{ id: string }>();
+  const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const product = useProductById(id);
   const deleteProduct = useDeleteProduct();

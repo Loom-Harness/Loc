@@ -2,6 +2,7 @@
 // built app (`state-now-ui.mjs`, `textProbe: "state-now"`): the value the state
 // has at that moment, in pages, components and stores.
 valueObject Place { row: string  number: int }
+valueObject Trip { from: Place  stops: int }
 system StateNowUi {
   subdomain Core {
     context Desk has handlers {
@@ -20,12 +21,14 @@ system StateNowUi {
 
   ui WebApp has pages(of: [DeskApi]) {
     store Till {
-      state { sum: int = 1, before: int = 0, log: string[] = [], cash: money = 1 }
+      state { sum: int = 1, before: int = 0, log: string[] = [], cash: money = 1,
+        trip: Trip = Trip { from: Place { row: "A", number: 1 }, stops: 1 } }
       action twice() { sum += 10  sum += 1 }
       action copy() { sum += 1  let held = sum  before := held  sum := sum * 2 }
       action both() { twice()  before := sum }
       action note(line: string) { log += line  log += `after {line}` }
       action pay() { cash += 2  cash := cash + 3 }
+      action move() { trip.from.row := "B"  trip.from.number += 1  trip.stops += 2  trip.stops += 3 }
       action take(id: Seat id) {
         sum += 1
         match await DeskApi.takeSeat(id: id) {
@@ -79,6 +82,8 @@ system StateNowUi {
         sent := typed
       }
       action move() { place.row := "B"  place.number += 1  place.number += 1 }
+      action pick(s: Seat id) { from := string(s) }
+      action own() { let mine = id  pick(mine)  sent := string(id) }
       action till() { Till.twice()  copy := Till.sum }
       body: Stack {
         Button { "Plus", onClick: plus, testid: "plus" },
@@ -92,6 +97,8 @@ system StateNowUi {
         Button { "Bump", onClick: bump, testid: "bump" },
         Button { "Till", onClick: till, testid: "till" },
         Button { "Move", onClick: move, testid: "move" },
+        Button { "Pick", onClick: pick(id), testid: "pick" },
+        Button { "Own", onClick: own, testid: "own" },
         Field { "Typed", bind: typed, testid: "typed" },
         Text { string(ran), testid: "ran" },
         Text { string(copy), testid: "copy" },
@@ -111,6 +118,8 @@ system StateNowUi {
         Button { "Both", onClick: Till.both, testid: "both" },
         Button { "Note", onClick: Till.note("a"), testid: "note" },
         Button { "Pay", onClick: Till.pay, testid: "pay" },
+        Button { "Move", onClick: Till.move, testid: "move" },
+        Button { "Take this", onClick: Till.take(id), testid: "take-this" },
         QueryView {
           of: DeskApi.getSeatById(id: id),
           single: true,
@@ -125,6 +134,7 @@ system StateNowUi {
         Text { string(Till.before), testid: "before" },
         Text { Till.log.join(","), testid: "log" },
         Text { string(Till.cash), testid: "cash" },
+        Text { `{Till.trip.from.row}{string(Till.trip.from.number)} {string(Till.trip.stops)}`, testid: "trip" },
         Text { string(Audit.seen), testid: "seen" }
       }
     }

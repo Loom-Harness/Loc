@@ -27,6 +27,15 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  // ----------------------------------------------------------------------
+  // src/ir/validate/checks/absent-state-write-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.action-absent-state-write#initial": (p: { path: unknown; state: unknown }) =>
+    `'${p.path}' is written, but state '${p.state}' has no initial value, so the other fields ` +
+    `may not exist yet. Give '${p.state}' an initial value, or assign the whole value.`,
+  "loom.action-absent-state-write#optional": (p: { path: unknown; state: unknown }) =>
+    `'${p.path}' is written, but state '${p.state}' is optional, so the other fields may not ` +
+    `exist. Assign the whole value, or make '${p.state}' required and give it an initial value.`,
   "loom.page-unlinked": (p: { page: unknown; route: unknown }) =>
     `Page '${p.page}' (${p.route}) is unlinked: no menu entry or link points to it. ` +
     'It still builds; link it from the frame\'s `nav:` (`NavLink { Page() }`, for a page without parameters) or from a page (`Anchor { "Open", to: Page(…) }`), or reach it by URL on purpose.',

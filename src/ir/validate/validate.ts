@@ -3,6 +3,7 @@ import { liveHostedContexts, withReadsBeforeWrites } from "../enrich/builtin-hos
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
+import { validateAbsentStateWrites } from "./checks/absent-state-write-checks.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
 import { validateAnonymousPrincipalReads } from "./checks/anonymous-principal-checks.js";
 import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
@@ -717,6 +718,7 @@ function validateLoomModelIn(
   // archetype slot.  IR-level so it covers every frontend at once.
   validateUiPageIdentity(loom, diags);
   validateStores(loom, diags);
+  validateAbsentStateWrites(loom, diags);
   // `if` STATEMENT placement (M-FT.11): the four spine backends render it; an
   // elixir-hosted context and every ui body are refused here rather than
   // silently dropped by an emitter.

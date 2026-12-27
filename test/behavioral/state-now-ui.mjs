@@ -49,6 +49,8 @@ export async function stateNowProbe(page, origin) {
   await press("now", ["list"], { lines: "x,y" });
   await press("now", ["pay"], { cash: "6" });
   await press("now", ["move"], { place: "B3" });
+  await press("now", ["pick"], { from: id });
+  await press("now", ["own"], { from: id, sent: id });
   await press("now", ["till"], { copy: "12" });
   await press("now", ["step"], { steps: "2 4" });
   await press("now", ["plus", "done", "plus"], { ran: "23" });
@@ -85,6 +87,8 @@ export async function stateNowProbe(page, origin) {
   await press("shared", ["audit-bump"], { sum: "12", seen: "12" });
   // The seat is taken by now, so `else` runs.
   await press("shared", ["take"], { before: "103", sum: "206" });
+  await press("shared", ["take-this"], { before: "103", sum: "206" });
+  await press("shared", ["move"], { trip: "B2 6" });
   await press("shared", ["begin"], { before: "107", sum: "214" });
   return why;
 }

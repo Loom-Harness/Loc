@@ -52,10 +52,10 @@ async function page(framework: string, state: string, handler: string): Promise<
 describe("collection state mutation — append / remove (DEBT-10)", () => {
   it("React: += appends immutably, -= removes by value", async () => {
     expect(await page("react", `tags: string[]`, `tags += "x"`)).toContain(
-      'setTags([...tags, "x"]);',
+      'setTags((tags) => [...tags, "x"]);',
     );
     expect(await page("react", `tags: string[]`, `tags -= "x"`)).toContain(
-      'setTags(tags.filter((value) => value !== "x"));',
+      'setTags((tags) => tags.filter((value) => value !== "x"));',
     );
   });
 
@@ -82,7 +82,7 @@ describe("collection state mutation — append / remove (DEBT-10)", () => {
   });
 
   it("scalar += stays arithmetic on every frontend (not append)", async () => {
-    expect(await page("react", `n: int = 0`, `n += 1`)).toContain("setN(n + 1);");
+    expect(await page("react", `n: int = 0`, `n += 1`)).toContain("setN((n) => n + 1);");
     expect(await page("vue", `n: int = 0`, `n += 1`)).toContain("n.value = n.value + 1;");
     expect(await page("svelte", `n: int = 0`, `n += 1`)).toContain("n = n + 1;");
   });
@@ -93,7 +93,7 @@ describe("nested state mutation — immutable spread vs in-place (DEBT-10)", () 
 
   it("React spreads the state root + setter (immutable)", async () => {
     expect(await page("react", ADDR, `addr.zip := "90210"`)).toContain(
-      'setAddr({ ...addr, zip: "90210" });',
+      'setAddr((addr) => ({ ...addr, zip: "90210" }));',
     );
   });
 

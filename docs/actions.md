@@ -33,6 +33,21 @@ accessor). This keeps one effect-handler form across the language and, for the
 [MVU/Elmish study](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/fable-elmish-frontend.md), keeps the `Model → Html`
 view pure so `Msg`/`update` project straight off the action list.
 
+### Writing one field of a state
+
+`place.row := "B"` keeps the other fields of `place`, so `place` must hold a value.
+A state of a value object or a record without an initial value may hold none, and so
+may an optional one: `loom.action-absent-state-write` refuses the write there.
+
+```ddd
+state { place: Place = Place { row: "A", number: 1 } }   // a store's state too
+action move() { place.row := "B" }
+```
+
+```tsx
+const move = () => { setPlace((place) => ({ ...place, row: "B" })); };
+```
+
 ### An action reads the value a state has at that moment
 
 The statements of an action run in order, and each reads what the ones before it

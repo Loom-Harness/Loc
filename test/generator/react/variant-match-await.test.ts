@@ -86,7 +86,7 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
     // The page imports ApiError + the union response type, and binds the route id.
     expect(tsx).toContain('import { ApiError } from "../api/client";');
     expect(tsx).toContain('import { PlaceOrderResponse } from "../api/order";');
-    expect(tsx).toContain("const { id } = useParams");
+    expect(tsx).toContain('const { id = "" } = useParams');
   });
 
   it("mutation hook returns the parsed union; the api module emits the discriminated DTO", async () => {

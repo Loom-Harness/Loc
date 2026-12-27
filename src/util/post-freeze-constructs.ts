@@ -56,6 +56,9 @@ const SORTED = [
    *  binding, the calls on it and their effect key render on the live
    *  targets only (`src/ir/plan/ports.ts`). */
   "decl:port@context",
+  /** A value object as the initial value of a store field
+   *  (`place: Place = Place { … }`, `src/ir/util/store-init.ts`). */
+  "default:storeValueObject@ui",
   /** A default on a stored event's field: a logged payload lacking the field
    *  reads it on replay (`src/ir/plan/stored-events.ts`). */
   "default:storedEvent@replay",
