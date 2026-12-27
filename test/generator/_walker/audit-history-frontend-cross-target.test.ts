@@ -201,6 +201,7 @@ describe("non-audited aggregate — nothing new reaches its frontend", () => {
       // The live-read wiring of the paged history route.
       "web/src/main.tsx",
       "web/src/pages/orders/detail.tsx",
+      // The history section's page number is a state its buttons count from.
       "web/src/platform/use-cell.ts",
     ]);
   });
