@@ -37,12 +37,16 @@ jobs:
     timeout-minutes: 3
     outputs:
       skip: ${{ steps.decide.outputs.skip }}
+    # A step that dies leaves `skip` empty, so the gates run; without
+    # `continue-on-error` its red check would eject the queue entry as well.
     steps:
       - uses: actions/checkout@v6
+        continue-on-error: true
         with:
           sparse-checkout: scripts/queue-same-tree.mjs
           sparse-checkout-cone-mode: false
       - id: decide
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
           WORKFLOW: ${{ inputs.workflow }}

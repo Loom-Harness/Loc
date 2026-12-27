@@ -108,5 +108,7 @@ it("the decider's answer is what its script wrote, or nothing", () => {
   const yml = read(DECIDER);
   expect(yml).toContain("value: ${{ jobs.decide.outputs.skip }}");
   expect(yml).toContain("skip: ${{ steps.decide.outputs.skip }}");
-  expect(yml).not.toContain("continue-on-error");
+  // Both steps may fail without failing the job; nothing else may.
+  expect(yml.match(/^ {8}continue-on-error: true$/gm)).toHaveLength(2);
+  expect(yml.match(/^\s*continue-on-error:/gm)).toHaveLength(2);
 });
