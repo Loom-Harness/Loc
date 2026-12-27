@@ -498,25 +498,32 @@ describe("masked projection columns from event fields", () => {
     expect(await filled(LOG, body)).toEqual([expected]);
   });
 
-  it("is refused where the event is declared in another context", async () => {
-    const source = `subdomain Core { context Src has handlers {
-        published event Moved { who: Acct id, pay: int }
-        aggregate Acct persistedAs: eventLog {
+  const CHANNEL = "channel Moves { carries: Moved  delivery: broadcast  retention: ephemeral }";
+  const LOGGED = `aggregate Acct persistedAs: eventLog {
           n: int
           create open() { emit Moved { who: id, pay: 1 } }
           apply(e: Moved) { n := 1 }
-        }
+        }`;
+  const STORED = `aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }`;
+  it.each([
+    ["an event log folds it", LOGGED, ""],
+    ["an event log folds it and the browser stream carries it", LOGGED, CHANNEL],
+    ["the browser stream carries it", STORED, CHANNEL],
+  ])("is refused for another context's event where %s", async (_, aggregate, channel) => {
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr }
+      user { id: guid  role: string }
+      subdomain Core { context Src has handlers {
+        published event Moved { who: Acct id, pay: int }
+        ${aggregate}
+        ${channel}
       } context Views has handlers {
         projection View keyed by who {
           who: Src.Acct id
           pay: int mask unless currentUser.role == hr
           on(e: Src.Moved) by e.who { pay := e.pay }
         }
-      } }`;
-    const { model: ast, errors } = await parseString(`system S {
-      roles { hr }
-      user { id: guid  role: string }
-      ${source}
+      } }
     }`);
     expect(errors).toEqual([]);
     const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
