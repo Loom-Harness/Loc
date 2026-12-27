@@ -182,6 +182,11 @@ class Work<out Caller> extends Handed<Caller> {
     return work.#unit.entry.id;
   }
 
+  /** What the body that holds `work` shares with nobody it calls. */
+  static body(work: Work<unknown>): object {
+    return work.#unit;
+  }
+
   /** `work` on a unit of its own, and `turn`, which puts the transaction of another in
    *  the place of that unit: whoever holds the first then works in the second. */
   static turning<Caller>(work: Work<Caller>): {
@@ -427,6 +432,10 @@ export function own<Caller>(work: Handed<Caller>): Work<Caller> {
  *  reaction or one run of a timer, whatever its transaction, database or caller. */
 export const entryOf = (work: Handed<unknown>): object => Work.entry(own(work), "a row was used after the work it was loaded or made in ended");
 
+/** The body `work` was handed to: the same object for every `work` it makes for another
+ *  caller, one of its own for a handler, which opens a transaction. */
+export const bodyOf = (work: Handed<unknown>): object => Work.body(own(work));
+
 /** Refuses an event raised after `work` ended: nobody would hear it. */
 export const mayRaiseOn = (work: Handed<unknown>): void => void Work.entry(own(work), "an event was raised after the work of its handler ended");
 
@@ -543,7 +552,7 @@ interface Several {
 }
 
 /** Code without an entry stands in this one. */
-const NO_ENTRY = {};
+export const NO_ENTRY = {};
 
 class Unbounded<out Caller> extends Work<Caller> {
   readonly #caller: () => Caller;

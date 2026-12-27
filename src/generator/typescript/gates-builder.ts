@@ -41,6 +41,7 @@ import type {
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { disallowedDetail } from "../../ir/util/denial-detail.js";
+import { errorTags } from "../../ir/util/entry-result.js";
 import { existsReadsIn } from "../../ir/util/in-app-exists.js";
 import { isMergePatchUpdate, provenancedPatchFields } from "../../ir/util/merge-patch.js";
 import {
@@ -353,6 +354,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       );
     }
     const pauses = pausesBeforeAct(op);
+    const errors = errorTags(op.returnType);
     const run = [
       ...admits(own.run),
       ...(patch
@@ -382,7 +384,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         ...(carried.length > 0
           ? [`{ ${carried.map((n) => `${n}: patch.${N.field(n)} !== undefined`).join(", ")} }`]
           : []),
-      ].join(", ")}));`,
+      ].join(", ")})${errors.length > 0 ? `, ${JSON.stringify(errors)}` : ""});`,
       op.returnType
         ? `return { row: ${row} as unknown as ${acted}, result };`
         : `return ${row} as unknown as ${acted};`,

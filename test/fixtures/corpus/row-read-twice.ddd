@@ -1,0 +1,420 @@
+// A row a body reads twice is one copy: what each read's variable changes adds up,
+// and is stored once.  With two copies the second save would undo the first, or be a
+// version conflict with the request's own write.
+//
+// Every shape a row is stored in has its handlers, because each has a store of its own
+// that reads the row back.
+system RowReadTwice {
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+      // The tenants the callers and the blocks name.
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Stock has handlers {
+      error Overfull { n: int }
+      aggregate Bin is tenantOwned {
+        label: string
+        n: int = 0
+        contains marks: BinMark[]
+        entity BinMark { at: int }
+        create(label: string) { label := label }
+        operation bump() { n := n + 1  marks += BinMark { at: n } }
+        operation next(): int { n := n + 1  return n }
+        operation fill(): int or Overfull {
+          n := n + 10
+          marks += BinMark { at: n }
+          if n > 5 { fail Overfull { n: n } }
+          return n
+        }
+        destroy { }
+        operation rename(label: string) { label := label }
+      }
+      criterion BinLabelled(l: string) of Bin = this.label == l
+
+      aggregate Rack is tenantOwned, optimisticallyConcurrent {
+        label: string
+        n: int = 0
+        contains marks: RackMark[]
+        entity RackMark { at: int }
+        create(label: string) { label := label }
+        operation bump() { n := n + 1  marks += RackMark { at: n } }
+        operation next(): int { n := n + 1  return n }
+        operation rename(label: string) { label := label }
+      }
+      criterion RackLabelled(l: string) of Rack = this.label == l
+
+      aggregate Sheet is tenantOwned {
+        label: string
+        n: int = 0
+        contains marks: SheetMark[]
+        entity SheetMark { at: int }
+        create(label: string) { label := label }
+        operation bump() { n := n + 1  marks += SheetMark { at: n } }
+        operation next(): int { n := n + 1  return n }
+        operation rename(label: string) { label := label }
+      }
+      criterion SheetLabelled(l: string) of Sheet = this.label == l
+
+      aggregate Crate is tenantOwned {
+        label: string
+        n: int = 0
+        contains marks: CrateMark[]
+        entity CrateMark { at: int }
+        create(label: string) { label := label }
+        operation bump() { n := n + 1  marks += CrateMark { at: n } }
+        operation next(): int { n := n + 1  return n }
+        operation rename(label: string) { label := label }
+      }
+      criterion CrateLabelled(l: string) of Crate = this.label == l
+
+      command TwiceBin { bin: Bin id }
+      commandHandler TwiceBin(cmd: TwiceBin): int {
+        let first = Bin.get(cmd.bin)
+        let second = Bin.get(cmd.bin)
+        first.bump()
+        second.bump()
+        return first.n
+      }
+      command ListedBin { bin: Bin id  l: string }
+      commandHandler ListedBin(cmd: ListedBin): int {
+        let one = Bin.get(cmd.bin)
+        one.bump()
+        let all = Bin.all(BinLabelled(cmd.l), page: { offset: 0, limit: 100 })
+        for each in all { each.bump() }
+        return one.n
+      }
+      command FoundBin { l: string }
+      commandHandler FoundBin(cmd: FoundBin): int {
+        let one = Bin.find(BinLabelled(cmd.l))
+        if let row = one {
+          let was = row.next()
+          let again = Bin.get(row.id)
+          again.rename(`{was}`)
+        }
+        return 1
+      }
+      command TwiceRack { rack: Rack id }
+      commandHandler TwiceRack(cmd: TwiceRack): int {
+        let first = Rack.get(cmd.rack)
+        let second = Rack.get(cmd.rack)
+        first.bump()
+        second.bump()
+        return first.n
+      }
+      command ListedRack { rack: Rack id  l: string }
+      commandHandler ListedRack(cmd: ListedRack): int {
+        let one = Rack.get(cmd.rack)
+        one.bump()
+        let all = Rack.all(RackLabelled(cmd.l), page: { offset: 0, limit: 100 })
+        for each in all { each.bump() }
+        return one.n
+      }
+      command FoundRack { l: string }
+      commandHandler FoundRack(cmd: FoundRack): int {
+        let one = Rack.find(RackLabelled(cmd.l))
+        if let row = one {
+          let was = row.next()
+          let again = Rack.get(row.id)
+          again.rename(`{was}`)
+        }
+        return 1
+      }
+      command TwiceSheet { sheet: Sheet id }
+      commandHandler TwiceSheet(cmd: TwiceSheet): int {
+        let first = Sheet.get(cmd.sheet)
+        let second = Sheet.get(cmd.sheet)
+        first.bump()
+        second.bump()
+        return first.n
+      }
+      command ListedSheet { sheet: Sheet id  l: string }
+      commandHandler ListedSheet(cmd: ListedSheet): int {
+        let one = Sheet.get(cmd.sheet)
+        one.bump()
+        let all = Sheet.all(SheetLabelled(cmd.l), page: { offset: 0, limit: 100 })
+        for each in all { each.bump() }
+        return one.n
+      }
+      command FoundSheet { l: string }
+      commandHandler FoundSheet(cmd: FoundSheet): int {
+        let one = Sheet.find(SheetLabelled(cmd.l))
+        if let row = one {
+          let was = row.next()
+          let again = Sheet.get(row.id)
+          again.rename(`{was}`)
+        }
+        return 1
+      }
+      command TwiceCrate { crate: Crate id }
+      commandHandler TwiceCrate(cmd: TwiceCrate): int {
+        let first = Crate.get(cmd.crate)
+        let second = Crate.get(cmd.crate)
+        first.bump()
+        second.bump()
+        return first.n
+      }
+      command ListedCrate { crate: Crate id  l: string }
+      commandHandler ListedCrate(cmd: ListedCrate): int {
+        let one = Crate.get(cmd.crate)
+        one.bump()
+        let all = Crate.all(CrateLabelled(cmd.l), page: { offset: 0, limit: 100 })
+        for each in all { each.bump() }
+        return one.n
+      }
+      command FoundCrate { l: string }
+      commandHandler FoundCrate(cmd: FoundCrate): int {
+        let one = Crate.find(CrateLabelled(cmd.l))
+        if let row = one {
+          let was = row.next()
+          let again = Crate.get(row.id)
+          again.rename(`{was}`)
+        }
+        return 1
+      }
+
+      // The caller's own row, and the same row read again under the block's tenant.
+      command InBlock { bin: Bin id  org: string }
+      commandHandler InBlock(cmd: InBlock): int {
+        let outside = Bin.get(cmd.bin)
+        outside.bump()
+        with currentTenant = cmd.org {
+          let inside = Bin.get(cmd.bin)
+          inside.bump()
+        }
+        return outside.n
+      }
+      // An operation that answers its error leaves no trace, on the row another read
+      // changed before and on the one read after.
+      command FillRefused { bin: Bin id }
+      commandHandler FillRefused(cmd: FillRefused): int {
+        let before = Bin.get(cmd.bin)
+        before.bump()
+        let tried = Bin.get(cmd.bin)
+        let r = tried.fill()
+        match r {
+          int n => { return n }
+          Overfull e => {
+            let after = Bin.get(cmd.bin)
+            after.rename("full")
+            return 0
+          }
+        }
+      }
+      // Read, sent to a handler that changes it, and read again: the second read has what
+      // the handler stored, and the first stays as it was read.
+      command RaiseBin { bin: Bin id }
+      commandHandler RaiseBin(cmd: RaiseBin) { let bin = Bin.get(cmd.bin)  bin.bump() }
+      command Around { bin: Bin id }
+      workflow Watching {
+        create(cmd: Around): string {
+          let before = Bin.get(cmd.bin)
+          send RaiseBin { bin: cmd.bin }
+          let after = Bin.get(cmd.bin)
+          return `{before.n} {after.n}`
+        }
+      }
+      // A removed row is not found again.
+      command RemovedThenRead { bin: Bin id }
+      commandHandler RemovedThenRead(cmd: RemovedThenRead): int {
+        let one = Bin.get(cmd.bin)
+        Bin.remove(one)
+        let again = Bin.get(cmd.bin)
+        return again.n
+      }
+
+      // Everybody in the tenant reads a memo and only its author writes it.  The act asks
+      // that rule for its own caller, whichever read made the copy.
+      aggregate Memo is tenantOwned, attributed {
+        n: int = 0
+        create() { }
+        operation bump() { n := n + 1 }
+      }
+      criterion MemosFrom(n: int) of Memo = this.n >= n
+      policy { allow write own on Memo }
+      command TwiceMemo { memo: Memo id }
+      commandHandler TwiceMemo(cmd: TwiceMemo): int {
+        let found = Memo.find(MemosFrom(0))
+        let read = Memo.get(cmd.memo)
+        precondition found != null
+        read.bump()
+        return read.n
+      }
+    }
+    context Ledger has handlers {
+      event Opened { account: Account id, owner: string }
+      event Deposited { account: Account id, amount: int }
+      aggregate Account persistedAs: eventLog {
+        owner: string
+        n: int
+        create open(owner: string) { emit Opened { account: id, owner: owner } }
+        operation deposit() { emit Deposited { account: id, amount: 1 } }
+        apply(e: Opened) { owner := e.owner  n := 0 }
+        apply(e: Deposited) { n := n + e.amount }
+      }
+      command TwiceAccount { account: Account id }
+      commandHandler TwiceAccount(cmd: TwiceAccount): int {
+        let first = Account.get(cmd.account)
+        let second = Account.get(cmd.account)
+        first.deposit()
+        second.deposit()
+        return first.n
+      }
+    }
+  }
+
+  api StockApi has routes(of: Core) {
+    httpStatus Overfull -> 409
+    route POST "/twice_bin" send Stock.TwiceBin
+    route POST "/listed_bin" send Stock.ListedBin
+    route POST "/found_bin" send Stock.FoundBin
+    route POST "/twice_rack" send Stock.TwiceRack
+    route POST "/listed_rack" send Stock.ListedRack
+    route POST "/found_rack" send Stock.FoundRack
+    route POST "/twice_sheet" send Stock.TwiceSheet
+    route POST "/listed_sheet" send Stock.ListedSheet
+    route POST "/found_sheet" send Stock.FoundSheet
+    route POST "/twice_crate" send Stock.TwiceCrate
+    route POST "/listed_crate" send Stock.ListedCrate
+    route POST "/found_crate" send Stock.FoundCrate
+    route POST "/raise_bin" send Stock.RaiseBin
+    route POST "/around" send Stock.Around
+    route POST "/removed_then_read" send Stock.RemovedThenRead
+    route POST "/twice_memo" send Stock.TwiceMemo
+    route POST "/in_block" send Stock.InBlock
+    route POST "/fill_refused" send Stock.FillRefused
+    route POST "/twice_account" send Ledger.TwiceAccount
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource stockState { for: Stock, kind: state, use: primary, shape: { Sheet: document, Crate: embedded } }
+  resource ledgerLog { for: Ledger, kind: eventLog, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Stock, Ledger]
+    dataSources: [directoryState, stockState, ledgerLog]
+    serves: StockApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "two reads of one bin are one copy" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let row = StockApi.createBin(label: "x")
+    expect(StockApi.twiceBin(bin: row.id)).toBe(2)
+    expect(StockApi.getBinById(id: row.id).n).toBe(2)
+    expect(StockApi.getBinById(id: row.id).marks.length).toBe(2)
+    // Read alone, changed, and met again in a list.
+    expect(StockApi.listedBin(bin: row.id, l: "x")).toBe(4)
+    expect(StockApi.getBinById(id: row.id).n).toBe(4)
+    // Changed, and read again by its id: the label holds what the first change made.
+    StockApi.foundBin(l: "x")
+    expect(StockApi.getBinById(id: row.id).n).toBe(5)
+    expect(StockApi.getBinById(id: row.id).label).toBe("5")
+  }
+
+  test e2e "two reads of one rack are one copy" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let row = StockApi.createRack(label: "x")
+    expect(StockApi.twiceRack(rack: row.id)).toBe(2)
+    expect(StockApi.getRackById(id: row.id).n).toBe(2)
+    expect(StockApi.getRackById(id: row.id).marks.length).toBe(2)
+    // Read alone, changed, and met again in a list.
+    expect(StockApi.listedRack(rack: row.id, l: "x")).toBe(4)
+    expect(StockApi.getRackById(id: row.id).n).toBe(4)
+    // Changed, and read again by its id: the label holds what the first change made.
+    StockApi.foundRack(l: "x")
+    expect(StockApi.getRackById(id: row.id).n).toBe(5)
+    expect(StockApi.getRackById(id: row.id).label).toBe("5")
+  }
+
+  test e2e "two reads of one sheet are one copy" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let row = StockApi.createSheet(label: "x")
+    expect(StockApi.twiceSheet(sheet: row.id)).toBe(2)
+    expect(StockApi.getSheetById(id: row.id).n).toBe(2)
+    expect(StockApi.getSheetById(id: row.id).marks.length).toBe(2)
+    // Read alone, changed, and met again in a list.
+    expect(StockApi.listedSheet(sheet: row.id, l: "x")).toBe(4)
+    expect(StockApi.getSheetById(id: row.id).n).toBe(4)
+    // Changed, and read again by its id: the label holds what the first change made.
+    StockApi.foundSheet(l: "x")
+    expect(StockApi.getSheetById(id: row.id).n).toBe(5)
+    expect(StockApi.getSheetById(id: row.id).label).toBe("5")
+  }
+
+  test e2e "two reads of one crate are one copy" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let row = StockApi.createCrate(label: "x")
+    expect(StockApi.twiceCrate(crate: row.id)).toBe(2)
+    expect(StockApi.getCrateById(id: row.id).n).toBe(2)
+    expect(StockApi.getCrateById(id: row.id).marks.length).toBe(2)
+    // Read alone, changed, and met again in a list.
+    expect(StockApi.listedCrate(crate: row.id, l: "x")).toBe(4)
+    expect(StockApi.getCrateById(id: row.id).n).toBe(4)
+    // Changed, and read again by its id: the label holds what the first change made.
+    StockApi.foundCrate(l: "x")
+    expect(StockApi.getCrateById(id: row.id).n).toBe(5)
+    expect(StockApi.getCrateById(id: row.id).label).toBe("5")
+  }
+
+  test e2e "a row read again in a tenant block is the same copy" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let row = StockApi.createBin(label: "x")
+    expect(StockApi.inBlock(bin: row.id, org: "00000000-0000-4000-8000-0000000000a1")).toBe(2)
+    expect(StockApi.getBinById(id: row.id).n).toBe(2)
+    // Another tenant's block finds no such row, and nothing is stored.
+    expect(StockApi.inBlock(bin: row.id, org: "00000000-0000-4000-8000-0000000000b2")).toThrow(404)
+    expect(StockApi.getBinById(id: row.id).n).toBe(2)
+  }
+
+  test e2e "an operation that answered its error left no trace on the one copy" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let row = StockApi.createBin(label: "x")
+    expect(StockApi.fillRefused(bin: row.id)).toBe(0)
+    expect(StockApi.getBinById(id: row.id).n).toBe(1)
+    expect(StockApi.getBinById(id: row.id).marks.length).toBe(1)
+    expect(StockApi.getBinById(id: row.id).label).toBe("full")
+  }
+
+  test e2e "a sent command, a removal and a write rule between two reads" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let row = StockApi.createBin(label: "x")
+    expect(StockApi.around(bin: row.id)).toBe("0 1")
+    expect(StockApi.removedThenRead(bin: row.id)).toThrow(404)
+    expect(StockApi.getBinById(id: row.id).n).toBe(1)
+
+    let memo = StockApi.createMemo()
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(StockApi.getMemoById(id: memo.id).n).toBe(0)
+    expect(StockApi.twiceMemo(memo: memo.id)).toThrow(404)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(StockApi.getMemoById(id: memo.id).n).toBe(0)
+    expect(StockApi.twiceMemo(memo: memo.id)).toBe(1)
+  }
+
+  test e2e "two reads of one event stream append to it in turn" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let row = StockApi.openAccount(owner: "ann")
+    expect(StockApi.twiceAccount(account: row.id)).toBe(2)
+    expect(StockApi.getAccountById(id: row.id).n).toBe(2)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Bin { plural: Bins }
+  term Rack { plural: Racks }
+  term Sheet { plural: Sheets }
+  term Crate { plural: Crates }
+  term Account { plural: Accounts }
+  term Memo { plural: Memos }
+  term Watching { plural: Watchings }
+}

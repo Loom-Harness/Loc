@@ -1,12 +1,11 @@
-// shape: two `getById` loads of ONE row inside a command handler are two independent
-// handles over an aggregate with a contained collection — each handle carries
-// its own child graph and the version it read (M-T6.90).
+// shape: two `getById` loads of ONE row inside a command handler, over an
+// aggregate with a contained collection.  On node both answer one copy (RS-41),
+// with one child graph and one version: a child INSERT and a child DELETE
+// through either variable persist exactly once, and where both change the
+// children, both changes are stored.
 //
-// This pins the half that a containment makes risky on .NET EF: the second handle no longer shares EF's identity map
-// with the first (it is loaded into a forked change tracker), so its owned
-// `lines` graph has to persist a child INSERT and a child DELETE exactly as the
-// primary context would — no duplicate rows, no orphaned ones — and two handles
-// that both touch the children still conflict (409) and persist neither change.
+// On the frozen backends the two loads are two handles, each with the version
+// it read, so a handler that changes both answers 409 and stores neither.
 system WorkflowTwoHandlesContainment {
   subdomain Shop {
     context Carts has handlers {
@@ -19,8 +18,7 @@ system WorkflowTwoHandlesContainment {
         operation drop(sku: string) { lines -= lines.where(l => l.sku == sku).first() }
       }
 
-      // Only the SECOND handle is touched: its save carries the version it
-      // read, so it commits — and its child insert must land exactly once.
+      // Only the SECOND variable is changed: its child insert lands exactly once.
       command AddViaSecond { c: Cart id  sku: string }
       commandHandler AddViaSecond(cmd: AddViaSecond) {
         let first = Cart.get(cmd.c)
@@ -36,8 +34,7 @@ system WorkflowTwoHandlesContainment {
         second.drop(cmd.sku)
       }
 
-      // Both handles add a child: the second save is stale (409) and the
-      // handler persists neither line.
+      // Both add a child: one save stores both lines.
       command AddTwice { c: Cart id }
       commandHandler AddTwice(cmd: AddTwice) {
         let first = Cart.get(cmd.c)
@@ -64,25 +61,25 @@ system WorkflowTwoHandlesContainment {
     port: 4000
   }
 
-  test e2e "two handles on one row keep their own child graph and version" against d {
+  test e2e "two loads of one row share its child graph and version" against d {
     let c = CartsApi.createCart(name: "c")
     CartsApi.addLine(id: c.id, sku: "S1", qty: 2)
 
-    // A child insert through the second handle lands once.
+    // A child insert through the second variable lands once.
     CartsApi.addViaSecond(c: c.id, sku: "S2")
     let added = CartsApi.getCartById(id: c.id)
     expect(added.lines.length).toBe(2)
 
-    // A child delete through the second handle removes exactly one row.
+    // A child delete through the second variable removes exactly one row.
     CartsApi.dropViaSecond(c: c.id, sku: "S1")
     let dropped = CartsApi.getCartById(id: c.id)
     expect(dropped.lines.length).toBe(1)
     expect(dropped.lines.first().sku).toBe("S2")
 
-    // Two handles both adding: stale second save → 409, neither line persists.
-    expect(CartsApi.addTwice(c: c.id)).toThrow(409)
+    // Both adding: both lines are stored.
+    CartsApi.addTwice(c: c.id)
     let after = CartsApi.getCartById(id: c.id)
-    expect(after.lines.length).toBe(1)
+    expect(after.lines.length).toBe(3)
 
     // The rest of the crud surface, so every derived route has a caller.
     CartsApi.dropCart(id: c.id, sku: "S2")

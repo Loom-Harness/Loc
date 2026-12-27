@@ -94,8 +94,16 @@ function entryResultArm(t: TypeIR): EntryResultArm {
 
 /** True when `owner`'s declared result is a union with an `error` variant. */
 function declaresEntryFailure(owner: EntryOwner): boolean {
-  const t = owner.returnType;
-  return t?.kind === "union" && t.variants.some((v) => entryResultArm(v).kind === "error");
+  return errorTags(owner.returnType).length > 0;
+}
+
+/** The tags of the `error` variants among the results `t` declares. */
+export function errorTags(t: TypeIR | undefined): string[] {
+  if (t?.kind !== "union") return [];
+  return t.variants
+    .map((v) => entryResultArm(v))
+    .filter((arm) => arm.kind === "error")
+    .map((arm) => arm.tag);
 }
 
 /** True when a routed `commandHandler` / `queryHandler` of `ctx` answers an

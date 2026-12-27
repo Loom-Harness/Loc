@@ -229,6 +229,29 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
         answers.every((s) => s >= 400 && s < 500) && before === after, { answers });
     }
 
+    // The same on a row that is stored already, whose other keys are kept.
+    const held = await upload(ann);
+    for (const [shape, path, first, act_, body] of [
+      ["table", "/api/rels", { title: "h", many: [], atts: [], main: held }, "update", (f) => ({ title: "h", many: [], atts: [], main: f })],
+      ["table's part", "/api/rels", { title: "h", many: [], atts: [] }, "add_page", (f) => ({ scan: f, att: { note: "n", file: spare } })],
+      ["document", "/api/docs", { title: "h", body: held }, "put_body", (f) => ({ file: f })],
+      ["embedded", "/api/embs", { title: "h", body: held }, "update", (f) => ({ title: "h", body: f })],
+      ["event", "/api/leds", { title: "h", proof: held }, "swap", (f) => ({ other: f })],
+    ]) {
+      const at = path + "/" + (await create(ann, path, first));
+      const before = J(await told(at, (r) => r));
+      const answers = [];
+      for (const f of [await upload(gus), await upload(bo)]) answers.push((await send(ann, "POST", at + "/" + act_, body(f))).status);
+      check("attach: an update of a " + shape + " row takes no key from another tenant or another uploader",
+        answers.every((s) => s >= 400 && s < 500) && before === J(await told(at, (r) => r)), { answers });
+    }
+    // A key the row holds where the caller may not see it is not theirs to show elsewhere.
+    const sealed = await upload(ann);
+    const hides = "/api/docs/" + (await create(ann, "/api/docs", { title: "s", sealed }));
+    const moved = await send({ ...ann, id: "una", cleared: false }, "POST", hides + "/put_body", { file: sealed });
+    check("attach: a key the row hides from the writer is not taken into another field",
+      moved.status >= 400 && moved.status < 500 && !(await told(hides, (r) => r.body)), { moved });
+
     const nobodys = { ...spare, key: spare.key.slice(0, -1) + (spare.key.endsWith("0") ? "1" : "0") };
     for (const [by, path] of [
       ["a workflow", "/api/workflows/keep"],

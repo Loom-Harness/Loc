@@ -1689,11 +1689,11 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
   {
     id: "RS-41",
     title:
-      "A save is checked against the version its handle was loaded at — a `shape: document` row and a `persistedAs: eventLog` stream included",
+      "A save is checked against the version its copy was loaded at — a `shape: document` row and a `persistedAs: eventLog` stream included — and a body holds one copy of a row",
     trigger:
-      "`workflow-two-handles-document-eventlog.ddd`: two `getById` loads of one document row (and of one event stream) inside a `transactional` workflow, both changed",
+      "`workflow-two-handles-document-eventlog.ddd`: two `getById` loads of one document row (and of one event stream) inside one handler, both changed",
     observable:
-      "the second save answers the RS-40 409 and the workflow persists neither change; a document upsert is guarded on the handle's loaded `version`, an event append writes the versions after the one the handle folded (so a stream another append moved past rejects it on the `(stream_type, stream_id, version)` key); one handle changed twice, or only the second handle changed, is not a conflict.",
+      "both loads answer one copy: the changes made through both variables are stored by one save, and a `precondition` judges the row with the changes made before it; a document upsert is guarded on the copy's loaded `version`, an event append writes the versions after the one the copy folded (so a stream another append moved past rejects it on the `(stream_type, stream_id, version)` key); a row somebody else changed since it was loaded answers the RS-40 409.",
     // THE RULING (M-T6.98): EXPECTED-VERSION appends.  Every event store read
     // `max(version)` at append time, so two loads of one stream both appended
     // and a `precondition` decided on a stale fold was kept; the key only caught
@@ -1706,16 +1706,20 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     // NOT yet proven on elixir: its store refuses both writes, but the
     // workflows controller has no `{:error, :conflict}` arm (M-T6.92, #3247)
     // and it persists each op call, bumping `version` per op (M-T6.99).
-    conforms: ["node", "dotnet", "java", "python"],
-    targets: ["elixir"],
+    //
+    // The frozen backends check the version too, but two loads are two handles
+    // there, so a handler that changes both answers 409 and stores neither.
+    conforms: ["node"],
+    targets: ["elixir", "dotnet", "java", "python"],
     provenance: [
-      "M-T6.95 + M-T6.98, #3285",
+      "M-T6.95 + M-T6.98, #3285; one copy per body, #8862",
       "the witness is test/fixtures/corpus/workflow-two-handles-document-eventlog.ddd, whose golden is test/behavioral/wire-golden/workflow-two-handles-document-eventlog.json",
     ],
     observedBy: ["wire"],
     gates: [
       "test/fixtures/corpus/workflow-two-handles-document-eventlog.ddd",
       "test/fixtures/corpus/workflow-two-handles-containment.ddd",
+      "test/fixtures/corpus/row-read-twice.ddd",
     ],
     tier: "behavioral",
   },

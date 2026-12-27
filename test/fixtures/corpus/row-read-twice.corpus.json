@@ -1,0 +1,14 @@
+{
+  "title": "A row a handler reads twice is one copy: by id, through a list, under `if let`, and in a tenant block, in every storage shape",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse the `with` block with `loom.target-frozen-unsupported`",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

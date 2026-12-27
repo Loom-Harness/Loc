@@ -5,6 +5,7 @@
 import { type FilePath, filePaths, raisedFilePaths } from "../../ir/plan/file-columns.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { openAside } from "./open-repository.js";
 import { T } from "./ts-symbols.js";
 
 /** The paths as the wire spells them. */
@@ -38,6 +39,6 @@ export function attachCheckLines(
     raised.length === 0
       ? ""
       : `, ${JSON.stringify(Object.fromEntries(raised.map(([event, p]) => [event, memberNames(p)])))}`;
-  const admit = `${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), this.#work${sent})`;
+  const admit = `${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => ${openAside(`${agg.name}Repository`, "this.#work")}.findById(aggregate.id), this.#work${sent})`;
   return [`    await ${admit};`];
 }
