@@ -2614,6 +2614,7 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
     case "return":
     case "emit":
     case "append":
+    case "for-each":
     case "if":
       return unsupportedPageStmt(
         `statement '${stmt.kind}'`,

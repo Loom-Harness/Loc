@@ -178,6 +178,8 @@ function markableExprsOf(s: StmtIR): ExprIR[] {
       // the shape legal on all five backends and the mark list was not widened
       // with it, so a breakpoint on an `if` condition resolved to nothing.
       return [s.cond];
+    case "for-each":
+      return [s.iterable];
     case "variant-match":
       // The subject.  The arm bodies are statements of their own, as for `if`.
       return [s.subject];
@@ -370,6 +372,13 @@ function tsStmtTarget(
       if (elseSrc === undefined) return head;
       return `${head} else {\n${indentNested(elseSrc, "  ")}\n${INDENT}}`;
     },
+
+    forEach: (s, _ix, body) =>
+      [
+        `${INDENT}for (const ${escapeTsIdent(s.var)} of ${rx(s.iterable)}) {`,
+        ...(body ? [indentNested(body, "  ")] : []),
+        `${INDENT}}`,
+      ].join("\n"),
 
     // `switch (<subject>.type) { case "<Tag>": { const b = <subject>; … break; } … }`
     // — the union's `type` discriminator narrows the subject in each case, so

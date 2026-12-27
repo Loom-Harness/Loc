@@ -12,19 +12,14 @@
 //     no statement form of it: a fold is a straight-line state transition and
 //     a function computes a value, so there the value form (`let x = match r
 //     { … }`) is the one that fits.
-//   - `for v in xs { … }` (`ForStmt`) and `if let v = src { … }`
-//     (`IfLetStmt`) are lowered only by `lowerWorkflowStatement`
-//     (`src/ir/lower/lower-workflow.ts`).  The DOMAIN statement lowerer
-//     (`lower-stmt.ts`) has no arm for either, so both would fall through to
-//     its fallback and emit `this.<unknown>()` / `self._<unknown>()` /
-//     `_ = <unknown>(record)` — output that compiles on no backend.
+//   - `if let v = src { … }` (`IfLetStmt`) is lowered only by
+//     `lowerWorkflowStatement` (`src/ir/lower/lower-workflow.ts`).
+//   - `for v in xs { … }` (`ForStmt`) is lowered there over the rows of a read,
+//     and by the domain lowerer (`lower-stmt.ts`) in an aggregate operation or
+//     its `apply`, over a list the body holds.  No other body takes one.
 //
 // Phase ④, not phase ⑦, because this is where the construct is still VISIBLE.
-// `for` / `if let` have no IR node at all outside a workflow — the lowering
-// has already replaced them with the `<unknown>` call sentinel by the time an
-// IR check leaf could look — so an IR-level gate could only pattern-match on
-// the sentinel, which is a proxy for the defect rather than the defect.  The
-// AST knows the construct and its exact span, and containment alone decides
+// The AST knows the construct and its exact span, and containment alone decides
 // the answer, so the check needs nothing the IR would add.
 //
 // The rulings (D-FOR-IN-DOMAIN, amended by D-FAILURE-MODEL):
@@ -37,10 +32,10 @@
 //     of a repository read; a domain body reaches its own state through
 //     `this`, and cross-aggregate reads from inside an aggregate are already
 //     refused (`loom.infra-call-from-aggregate`).
-//   - `for` outside a workflow — an honest GAP (the decision record names its
-//     successor).  Nothing about a loop is workflow-specific; only the
-//     per-iteration save the workflow lowering owns is.  The message says so,
-//     so the refusal does not read as a design rule it is not.
+//   - `for` in an aggregate operation or `apply` walks a list the body holds; a
+//     loop over the rows of a read stays in a workflow or handler, which saves
+//     each row.  A projection fold, a workflow's `apply`, a `function`, a
+//     lifecycle body and a domain service take none.
 //
 // The zone is decided by CONTAINMENT and nothing else, which is why this is a
 // single `streamAllContents` pass rather than a hook per body owner.
@@ -62,13 +57,15 @@
 //     statement after it can never run; Java rejects the emitted throw-then-
 //     statement outright, and on the other four backends it is dead code.
 
-import type { AstNode, ValidationAcceptor } from "langium";
+import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { REMOVED_ORG_CONTEXT_PROVIDER } from "../../util/principal.js";
 import { projectSystemMembers } from "../composed-roots.js";
 import {
   type Expression,
+  type ForStmt,
   isActionDecl,
+  isAggregate,
   isApply,
   isAwaitExpr,
   isCallSuffix,
@@ -100,6 +97,8 @@ import {
   isWorkflowCreateDecl,
   type Model,
 } from "../generated/ast.js";
+import { typeToString } from "../type-system.js";
+import { typingFor } from "../typing/shared.js";
 import { modelContents } from "./model-contents.js";
 
 /** Which lowerer owns the body a statement sits in.
@@ -328,9 +327,12 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
       });
       continue;
     }
-    // `for … in …` — workflow / handler bodies only, a gap (D-FOR-IN-DOMAIN).
     if (isForStmt(node)) {
       if (zoneOf(node) === "workflow") continue;
+      if (walksHeldList(node)) {
+        checkWalkedList(node, accept);
+        continue;
+      }
       accept("error", diagMessage("loom.for-placement", { owner: describeOwner(node) }), {
         node,
         property: "var",
@@ -338,6 +340,28 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
       });
     }
   }
+}
+
+/** Whether the loop stands in a body that walks a list it holds: an aggregate's
+ *  operation, or its fold of an event. */
+export function walksHeldList(loop: ForStmt): boolean {
+  if (inAggregateOperation(loop)) return true;
+  const fold = AstUtils.getContainerOfType(loop, isApply);
+  return fold !== undefined && isAggregate(fold.$container);
+}
+
+/** Such a loop walks a list value. */
+function checkWalkedList(loop: ForStmt, accept: ValidationAcceptor): void {
+  const type = typingFor(loop).synthAt(loop.iterable);
+  if (!type || type.kind === "array" || type.kind === "unknown") return;
+  accept(
+    "error",
+    diagMessage("loom.for-not-list", {
+      list: loop.iterable.$cstNode?.text ?? "",
+      type: typeToString(type),
+    }),
+    { node: loop, property: "iterable", code: "loom.for-not-list" },
+  );
 }
 
 /** True when the nearest body owning `node` is an aggregate `operation`. */

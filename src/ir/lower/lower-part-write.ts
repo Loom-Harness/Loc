@@ -2,8 +2,8 @@
 //
 // A part is reached by reference: through the containments of `this`
 // (`bill.city`), or through a local that holds one part of a list, bound by
-// `lines.get(id)`.  The lowered target names the containments from the
-// aggregate down either way, and carries the reference to render.
+// `lines.get(id)` or by a loop over the list.  The lowered target names the
+// containments from the aggregate down either way, and carries the reference to render.
 
 import type { LValue } from "../../language/generated/ast.js";
 import { PART_GET } from "../../util/collection-ops.js";
@@ -36,6 +36,16 @@ export function partReferencePath(e: ExprIR, env: Env): readonly string[] | unde
     return e.isCollectionOp && e.member === PART_GET ? containmentPath(e.receiver, env) : undefined;
   const type = e.kind === "ref" ? e.type : e.kind === "member" ? e.memberType : undefined;
   return partName(type) ? containmentPath(e, env) : undefined;
+}
+
+/** Where the parts a loop over `e` walks are contained, when `e` reads a
+ *  containment itself: its variable refers to each part in turn. */
+export function walkedPartPath(
+  e: ExprIR,
+  element: TypeIR,
+  env: Env,
+): readonly string[] | undefined {
+  return partName(element) ? containmentPath(e, env) : undefined;
 }
 
 /** The target of `<lv> := …` / `+=` / `-=`. */

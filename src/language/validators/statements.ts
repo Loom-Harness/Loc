@@ -250,16 +250,16 @@ export function checkStatement(
     block(stmt.elseBody);
     return env;
   }
-  if (isForStmt(stmt)) {
-    block(stmt.body);
-    return env;
-  }
   /** `env` with `name`, as the typing pass bound it at the head of `stmts`. */
   const bound = (name: string | undefined, stmts: readonly Statement[], origin: AstNode): Env => {
     const first = stmts[0];
     const b = name && first ? typingFor(first).bindingAt(first, name) : undefined;
     return b ? makeEnv(env, new Map([[name!, { type: b.ty, origin }]])) : env;
   };
+  if (isForStmt(stmt)) {
+    block(stmt.body, bound(stmt.var, stmt.body, stmt));
+    return env;
+  }
   if (isMatchStmt(stmt)) {
     for (const arm of stmt.varArms) block(arm.body, bound(arm.binding, arm.body, arm));
     block(stmt.elseBody);
@@ -403,11 +403,13 @@ function checkAssignThroughLocal(
   if (!bound) return false;
   const what = isLetStmt(bound.origin)
     ? "`let` binding"
-    : isVariantStmtArm(bound.origin)
-      ? "`match` binding"
-      : isParameter(bound.origin)
-        ? "parameter"
-        : undefined;
+    : isForStmt(bound.origin)
+      ? "loop variable"
+      : isVariantStmtArm(bound.origin)
+        ? "`match` binding"
+        : isParameter(bound.origin)
+          ? "parameter"
+          : undefined;
   if (what === undefined) return false;
   if (lv.tail.length === 0) {
     accept("error", diagMessage("loom.assign-to-local", { name: lv.head, what }), {

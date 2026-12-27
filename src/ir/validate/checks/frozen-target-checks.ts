@@ -88,6 +88,7 @@ import type {
   DeclaredSystemIR,
   DeployableIR,
   ExprIR,
+  StmtIR,
   SystemIR,
   TypeIR,
   UiIR,
@@ -183,6 +184,16 @@ const isNewMemberName = (name: string): boolean =>
  *  always could. */
 const isNewOperationName = (name: string): boolean =>
   isNewMemberName(name) || CONTRACT_VERBS.has(name);
+
+/** Whether a body holds a `for`. */
+function loops(stmts: readonly StmtIR[]): boolean {
+  let found = false;
+  for (const s of stmts)
+    walkStmtsDeep(s, (n) => {
+      found ||= n.kind === "for-each";
+    });
+  return found;
+}
 
 function keywordNamedMembers(ctx: BoundedContextIR): ConstructUse[] {
   const uses: ConstructUse[] = [];
@@ -1426,6 +1437,24 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         }
       });
       return [...uses.values()];
+    },
+  },
+  "stmt:for@body": {
+    label: "`for` over a held list",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "stmts" || !b.aggregate || b.alias || !loops(b.stmts)) return;
+        uses.push({
+          what:
+            b.kind === "applier"
+              ? `'apply(${b.decl.event})' of '${b.aggregate.name}'`
+              : `operation '${b.aggregate.name}.${b.member}'`,
+          source: `${ctx.name}/${b.aggregate.name}`,
+          origin: "origin" in b.decl ? b.decl.origin : undefined,
+        });
+      });
+      return uses;
     },
   },
   "stmt:ignoring@create": {

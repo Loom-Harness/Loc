@@ -221,7 +221,7 @@ const ALLOWANCE: Record<string, AllowanceEntry> = {
   ...ALLOWANCE_IN_SIDECARS,
 };
 /** The legacy file's key count: it may only fall. */
-const LEGACY_MAX_KEYS = 159;
+const LEGACY_MAX_KEYS = 157;
 
 /** `{"n": 3, "why": "…"}` — one entry on one line, spaced like the files. */
 function entryText(v: unknown): string {

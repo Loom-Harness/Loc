@@ -21,6 +21,7 @@ import {
   isBoundedContext,
   isEmitStmt,
   isEventDecl,
+  isForStmt,
   isIfStmt,
   isLetStmt,
   isMatchExpr,
@@ -56,7 +57,7 @@ import {
   provSiteFor,
   retargetCallArgs,
 } from "./lower-expr.js";
-import { assignTarget, partReferencePath } from "./lower-part-write.js";
+import { assignTarget, partReferencePath, walkedPartPath } from "./lower-part-write.js";
 import {
   cstText,
   type Env,
@@ -196,6 +197,24 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
     return {
       stmt: { kind: "let", name: stmt.name, expr, type: t },
       envAfter: next,
+    };
+  }
+  if (isForStmt(stmt)) {
+    const iterable = lowerExpr(stmt.iterable, env);
+    const list = passType(stmt.iterable, env);
+    // `loom.for-not-list` refuses anything else.
+    const elementType = list.kind === "array" ? list.element : list;
+    const partPath = walkedPartPath(iterable, elementType, env);
+    const row = withLocal(env, stmt.var, "let", elementType, partPath ? { partPath } : undefined);
+    return {
+      stmt: {
+        kind: "for-each",
+        var: stmt.var,
+        iterable,
+        elementType,
+        body: lowerStatements(stmt.body, row),
+      },
+      envAfter: env,
     };
   }
   if (isMatchStmt(stmt)) {

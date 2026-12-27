@@ -2464,10 +2464,20 @@ system P {
 }`,
   "loom.flutter-deployable-missing-ui": spaMissingUi("flutter"),
 
+  "loom.for-changes-list": repoOnly(`    aggregate Order has crud {
+      notes: string[]
+      operation touch() { for n in notes { notes += n } }
+    }
+   `),
+  "loom.for-not-list": repoOnly(`    aggregate Order has crud {
+      code: string
+      operation touch() { for n in code { code := "x" } }
+    }
+   `),
   "loom.for-placement": repoOnly(`    aggregate Order has crud {
       code: string
       notes: string[]
-      operation touch() { for n in notes { code := n } }
+      function last(of: string[]): string { for n in of { return n } return "" }
     }
    `),
   // Another context listening to an event its context keeps internal.

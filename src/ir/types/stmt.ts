@@ -133,6 +133,20 @@ export type StmtIR = (
       thenBody: StmtIR[];
     } & ElseBranch<StmtIR>)
   /**
+   * `for <var> in <list> { … }` in an operation or `apply` body.  `iterable` is a list the
+   * body holds: a contained list, a list field, a parameter, or a list made
+   * from one; never a read (a workflow or handler loop, `WorkflowStmtIR`).
+   * The variable is a `let` in the body, and refers to the part itself when
+   * `iterable` is a contained list.
+   */
+  | {
+      kind: "for-each";
+      var: string;
+      iterable: ExprIR;
+      elementType: TypeIR;
+      body: StmtIR[];
+    }
+  /**
    * `return <expr>` — an operation's designed-in outcome
    * (exception-less.md).  `value` produces the operation's declared
    * `or`-union return; the route translator maps an `error`-variant result

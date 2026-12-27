@@ -243,6 +243,7 @@ import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
 import { validateValueObjectAccess } from "./checks/value-object-access-checks.js";
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
+import { validateWalkedLists } from "./checks/walked-list-checks.js";
 import { validateWithOrg } from "./checks/with-tenant-checks.js";
 import { validateWorkflowChanges } from "./checks/workflow-changes-checks.js";
 import {
@@ -580,6 +581,7 @@ function validateLoomModelIn(
     validateAggregateConstructible(c, diags);
     validateWorkflowUnusedParams(c, diags);
     validateUnusedLets(c, diags);
+    validateWalkedLists(c, diags);
     validateLostPartWrites(c, diags);
     validateWorkflows(
       c,

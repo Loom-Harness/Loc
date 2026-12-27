@@ -49,6 +49,7 @@ const FOLD_STATEMENT_DISPOSITION = {
   return: "reject",
   "variant-match": "reject",
   if: "reject",
+  "for-each": "reject",
 } satisfies Record<StmtIR["kind"], "emit" | "reject">;
 
 /** A system whose fold body carries `body`, plus a channel.  The channel is no

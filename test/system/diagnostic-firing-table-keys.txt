@@ -167,6 +167,8 @@ loom.field-mask-unsupported
 loom.flutter-action-body-unsupported
 loom.flutter-async-effect-unsupported
 loom.flutter-deployable-missing-ui
+loom.for-changes-list
+loom.for-not-list
 loom.for-placement
 loom.foreign-internal-declaration
 loom.foreign-name-unqualified

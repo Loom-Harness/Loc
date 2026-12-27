@@ -1,0 +1,3 @@
+{
+  "test/playground/system-builder/stmt-rows.test.ts#3b5506da1b :: nobody-knows": {"n": 6, "why": "names the editor's test model never declares; those of a `for` over its undeclared `lines` count since the loop is lowered"}
+}
