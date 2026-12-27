@@ -220,6 +220,23 @@ export function validateHostedTableCollisions(
           const first = byTable.get(key);
           if (!first) byTable.set(key, { ctx: ctx.name, owned });
           if (!first || first.ctx === ctx.name) continue;
+          const source = `${ctx.name}/${owned.declaredName}`;
+          if (ctx.aggregates.some((a) => a.builtin && a.name === owned.declaredName)) {
+            diags.push({
+              severity: "error",
+              code: "loom.audit-store-persistence-unsupported",
+              message: diagMessage("loom.audit-store-persistence-unsupported", {
+                deployable: dep.name,
+                persistence: dep.persistence,
+                name: owned.declaredName,
+                first: first.ctx,
+                second: ctx.name,
+                table: owned.table,
+              }),
+              source,
+            });
+            continue;
+          }
           diags.push({
             severity: "error",
             code: "loom.persisted-table-collision",
@@ -230,7 +247,7 @@ export function validateHostedTableCollisions(
               second: `${owned.owner} of context '${ctx.name}'`,
               table: owned.table,
             }),
-            source: `${ctx.name}/${owned.declaredName}`,
+            source,
             origin: owned.origin,
           });
         }

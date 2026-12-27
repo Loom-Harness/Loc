@@ -539,7 +539,22 @@ export function pageCells(): Cell[] {
       },
     ),
   );
-  return [...slots, ...actions, ...props, setters, ...routed];
+  // The built-in records of two contexts, each read through its own operation.
+  const kept = (a: string): string =>
+    `event ${a}Done { row: ${a} id } channel ${a}Bus { carries: ${a}Done delivery: queue retention: work } aggregate ${a} is optimisticallyConcurrent, changeAudited has crud { name: string operation go() { emit ${a}Done { row: id } } } policy { read AuditEntry requires true read DeadLetter requires true }`;
+  const table = (read: string, column: string): string =>
+    `QueryView { of: A.${read}(page: n), paged: true, data: rows => Table { rows: rows.items, page: n, serverPaged: true, totalPages: rows.totalPages, Column { "x", e => e.${column} } } }`;
+  const held: Cell = {
+    id: "page/builtinsOfTwoContexts",
+    source: system({
+      ui: true,
+      body: kept("H"),
+      other: kept("K"),
+      plurals: { H: "Hs", K: "Ks" },
+      pages: `page P { route: "/p" state { n: int = 1 } body: Stack { ${[table("listCAuditEntries", "action"), table("listC2AuditEntries", "action"), table("listCDeadLetters", "type"), table("listC2DeadLetters", "type")].join(", ")} } }`,
+    }),
+  };
+  return [...slots, ...actions, ...props, setters, ...routed, held];
 }
 
 export const storageCells = (): Cell[] => typed("storage", STORAGE);

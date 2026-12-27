@@ -74,6 +74,8 @@ const TS_SYM = {
   actAsUser: tsNamed(authModule("middleware"), "actAsUser"),
   migrate: tsNamed(NODE_MODULES.migrate, "migrate"),
   asMigrator: tsNamed(NODE_MODULES.migrate, "asMigrator"),
+  requireRuntimeRole: tsNamed(NODE_MODULES.migrate, "requireRuntimeRole"),
+  grantRuntimeSchema: tsNamed(NODE_MODULES.migrate, "grantRuntimeSchema"),
   schemaGaps: tsNamed(NODE_MODULES.migrate, "schemaGaps"),
   runSeeds: tsNamed(NODE_MODULES.seed, "runSeeds"),
   eq: tsNamed("drizzle-orm", "eq"),
