@@ -22,7 +22,6 @@ import { existsReadGates, exposedLookups, readGatesOf } from "../enrich/mask-gat
 import type {
   ApplyIR,
   BoundedContextIR,
-  EventIR,
   ExprIR,
   FieldIR,
   LoomModel,
@@ -34,6 +33,7 @@ import { loweredProjectionOn } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
 import { durableEventTypes, realtimeEventTypes } from "../util/channels.js";
+import { eventsNamed } from "../util/events-named.js";
 import { fieldMask } from "../util/mask-of.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
@@ -419,18 +419,6 @@ function answeredEvents(
   return out;
 }
 
-/** The declarations of the event `name` that a fold in `ctx` may mean: its own,
- *  else every other context's, since a fold names an event without its
- *  context. */
-function eventsNamed(
-  name: string,
-  ctx: BoundedContextIR,
-  contexts: readonly BoundedContextIR[],
-): EventIR[] {
-  const own = ctx.events.filter((e) => e.name === name);
-  return own.length > 0 ? own : contexts.flatMap((c) => c.events.filter((e) => e.name === name));
-}
-
 /** Something whose fields only folds of events write. */
 interface Folded {
   name: string;
@@ -493,7 +481,7 @@ function foldsInto(
       const hides = fieldMask(target);
       for (const [key] of from) {
         const [event = "", eventField = ""] = key.slice(STREAM.length).split(".");
-        const sources = eventsNamed(event, ctx, contexts).map((e) =>
+        const sources = eventsNamed(ctx, event).map((e) =>
           e.fields.find((f) => f.name === eventField),
         );
         // A route answers whoever the event field's mask admits, so it must
@@ -514,7 +502,7 @@ function foldsInto(
       // Every field has an entry: one that is missing would read as the whole
       // event.
       const arrives = new Map<string, Label>(
-        eventsNamed(fold.event, ctx, contexts)
+        eventsNamed(ctx, fold.event)
           .flatMap((e) => e.fields)
           .map((f) => {
             const read =

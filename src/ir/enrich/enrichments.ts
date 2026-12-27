@@ -393,10 +393,14 @@ function enrichSystem(
   const systemEnums = dedupeEnumsByName(
     subdomains.flatMap((m) => m.contexts.flatMap((c) => c.enums)),
   );
+  const everyContext = subdomains.flatMap((m) => m.contexts);
   const subdomainsWithSiblings: EnrichedSubdomainIR[] = subdomains.map((m) => ({
     ...m,
     contexts: m.contexts.map((c) =>
-      withSiblingEnums(withSiblingValueObjects(c, systemValueObjects), systemEnums),
+      withSiblingEvents(
+        withSiblingEnums(withSiblingValueObjects(c, systemValueObjects), systemEnums),
+        everyContext,
+      ),
     ),
   }));
   // Derive the registry's self-scope filter from the tenancy.  See `applyRegistrySelfScope` below.
@@ -903,7 +907,9 @@ function attachSiblingValueObjects(
 ): EnrichedBoundedContextIR[] {
   const pool = dedupeValueObjectsByName(contexts.flatMap((c) => c.valueObjects));
   const enumPoolAll = dedupeEnumsByName(contexts.flatMap((c) => c.enums));
-  return contexts.map((c) => withSiblingEnums(withSiblingValueObjects(c, pool), enumPoolAll));
+  return contexts.map((c) =>
+    withSiblingEvents(withSiblingEnums(withSiblingValueObjects(c, pool), enumPoolAll), contexts),
+  );
 }
 
 /** First-declaration-wins de-dup of a VO list by name — the same rule the
@@ -933,6 +939,18 @@ function withSiblingValueObjects(
   const siblings = systemValueObjects.filter((v) => !own.has(v.name));
   const { siblingValueObjects: _previous, ...rest } = ctx;
   return siblings.length > 0 ? { ...rest, siblingValueObjects: siblings } : rest;
+}
+
+/** Attach the events of the other contexts of the same system.  All of them,
+ *  same names included: a reader joins what each declaration says
+ *  (`eventsNamed`). */
+function withSiblingEvents(
+  ctx: EnrichedBoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): EnrichedBoundedContextIR {
+  const siblings = contexts.filter((c) => c.name !== ctx.name).flatMap((c) => c.events);
+  const { siblingEvents: _previous, ...rest } = ctx;
+  return siblings.length > 0 ? { ...rest, siblingEvents: siblings } : rest;
 }
 
 /** First-declaration-wins de-dup of an enum list by name — the enum twin of

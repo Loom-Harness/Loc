@@ -108,6 +108,7 @@ export function validateMaskSinks(
     ...ctx.valueObjects,
     ...ctx.aggregates.flatMap((a) => [a, ...a.parts]),
     ...ctx.events,
+    ...(ctx.siblingEvents ?? []),
     ...ctx.projections.map((p) => ({ fields: p.stateFields })),
     ...ctx.workflows.map((w) => ({ fields: w.stateFields ?? [] })),
   ].some((h) => h.fields.some((f) => fieldMask(f) || f.access === "secret"));

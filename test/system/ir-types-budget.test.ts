@@ -66,7 +66,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `has multitenancy`, or names none), and a context's own `readObservers`
   // (absent when it declares none).  `derivedSurface.writtenRoutes` is absent on
   // a frozen backend's view, which derives every route.
-  "context.ts": 31,
+  // The sibling events, absent on a single-context model like the other sibling
+  // pools.
+  "context.ts": 32,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
