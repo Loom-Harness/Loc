@@ -23,7 +23,7 @@ system Helpdesk {
       clientId: env("OIDC_CLIENT_ID")
     }
     sessions: cookie
-    claims: { role: "realm_access.roles" }
+    claims: { role: "access.role" }
   }
   subdomain Support {
     permissions { close }
@@ -81,7 +81,7 @@ system Helpdesk {
   // generated OIDC verifier validates a real bearer JWT against the issuer's
   // JWKS.  The behavioural harness stands up an in-process mock issuer
   // (test/behavioral/oidc-mock.mjs) in place of Keycloak and forwards a signed
-  // token via E2E_BEARER_TOKEN whose `realm_access.roles == "agent"` satisfies
+  // token via E2E_BEARER_TOKEN whose `access.role == "agent"` satisfies
   // `requires currentUser.role == agent`.  The real JWT path runs end to end:
   // discovery → JWKS → signature/issuer verify → claim projection → guard.  A
   // backend whose verifier rejects the valid token, or mis-maps the role claim,

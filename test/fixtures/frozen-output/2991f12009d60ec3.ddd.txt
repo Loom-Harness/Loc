@@ -7,7 +7,7 @@ system Helpdesk {
     provider: keycloak
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
     sessions: cookie
-    claims: { role: "realm_access.roles" }
+    claims: { role: "access.role" }
   }
   subdomain Support {
     context Tickets has handlers {
