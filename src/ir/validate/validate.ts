@@ -56,6 +56,7 @@ import {
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
+import { validateLateWidenedReads } from "./checks/late-widened-read-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
 import {
   validateBrokerEventMasks,
@@ -606,6 +607,8 @@ function validateLoomModelIn(
     // `ignoring tenantOwned` widens a read; it admits no write outside a
     // tenant block.
     validateCrossTenantWrites(c, diags);
+    // Such a read sees committed rows only, so it comes before the first write.
+    validateLateWidenedReads(c, host, diags);
     validateCurrentUserScope(c, diags);
     validateFieldDefaults(c, diags);
     validateContainmentCycles(c, diags);
