@@ -47,7 +47,7 @@ import {
 import {
   checkChartArgs,
   checkControlledModalOpForm,
-  checkDataGridSelection,
+  checkDataGrid,
   checkFixedSlotArity,
   checkFrontendCollectionOps,
   checkOperationFormShape,
@@ -382,7 +382,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           diags,
         );
         checkSubPrimitivePlacement(page, pageWhere(page), diags);
-        checkDataGridSelection(page.body, page.state, pageWhere(page), diags);
+        checkDataGrid(page.body, page.state, pageWhere(page), diags);
         // The `of:` receiver must be an API HANDLE — the walker's Pattern H
         // (`<apiHandle>.<Projection>`) is the only shape that hoists the
         // projection hook, so the gate accepts exactly what resolves.
@@ -509,7 +509,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
         if (onReferencePair) checkPrimitiveNeeds(comp, `component '${comp.name}'`, diags);
         checkSubPrimitivePlacement(comp, `component '${comp.name}'`, diags);
-        checkDataGridSelection(comp.body, comp.state, `component '${comp.name}'`, diags);
+        checkDataGrid(comp.body, comp.state, `component '${comp.name}'`, diags);
         checkChartArgs(
           comp.body,
           apiParamNames,

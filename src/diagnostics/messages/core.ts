@@ -240,6 +240,9 @@ export const messages = {
     `'${p.record}' as its wire record, which carries fields only — no frontend can call ` +
     `'${p.member}()' on it.  Expose the value as a \`derived\` field (derived fields ship on ` +
     `the wire), or compute it in the ui from the record's fields.`,
+  "loom.unknown-member#not-answered": (p: { member: unknown; response: unknown }) =>
+    `'${p.member}' is not in '${p.response}', so the api never sends it and a ui cannot read it.  ` +
+    `Read a field the response carries, or answer the value from a query handler.`,
   "loom.unknown-method": (p: {
     member: unknown;
     shape: unknown;
@@ -539,6 +542,9 @@ export const messages = {
   // below.  Say the order (`src/language/parse-errors.ts`).
   "loom.parse-error#bare-condition": (p: { keyword: unknown }) =>
     `The condition of '${p.keyword}' ends at the first \`{\`, which opens the body, so it cannot hold a bare \`a ? b : c\`, \`match { … }\`, lambda or \`Name { … }\`. Put that part in parentheses, as in \`${p.keyword} (a ? b : c) { … }\`.`,
+  "loom.parse-error#sort-text":
+    `'sort:' takes the fields of a repository read ('Order.all(Open, sort: [code desc])'), not a text. ` +
+    `A call on an api sorts its page with 'sortKey:' (the field's name) and 'sortDir:' ("asc" or "desc").`,
   "loom.parse-error#declared-find":
     "There is no `find` declaration. Name the condition with `criterion <Name>(…) of <Aggregate> = …` " +
     "and read through the aggregate in a body: `<Aggregate>.find(<Name>(…))` for one row, " +

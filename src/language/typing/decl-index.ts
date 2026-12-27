@@ -77,6 +77,7 @@ import {
   isSubdomain,
   isSystem,
   isTestE2E,
+  isUi,
   isUserBlock,
   isValueObject,
   isWorkflow,
@@ -113,6 +114,14 @@ export interface DeclKinds {
   function: FunctionDecl;
 }
 export type DeclKind = keyof DeclKinds;
+
+/** Whether `node` stands in a `test e2e` or a ui, which are in no context and read
+ *  what several of them answer. */
+const readsAnyContext = (node: AstNode): boolean =>
+  AstUtils.getContainerOfType(
+    node,
+    (n): n is AstNode => isTestE2E(n) || isUi(n) || isComponent(n),
+  ) !== undefined;
 
 const GUARDS: { [K in DeclKind]: (n: AstNode) => n is DeclKinds[K] } = {
   aggregate: isAggregate,
@@ -379,7 +388,7 @@ export class DeclIndex {
     const builtins = builtinEnumsDeclaring(name, from).filter(isEnumDecl);
     const declared = [this, this.composedIndex].flatMap((i) => i?.enumValueOwners.get(name) ?? []);
     const owners = [...declared, ...builtins];
-    if (owners.length === 0 && from && AstUtils.getContainerOfType(from, isTestE2E))
+    if (owners.length === 0 && from && readsAnyContext(from))
       return this.usedBuiltinEnums().filter((e) => e.values.some((v) => v.name === name));
     if (owners.length <= 1 || !from) return owners;
     const ctx = AstUtils.getContainerOfType(from, isBoundedContext);
@@ -392,8 +401,7 @@ export class DeclIndex {
     return ambient.length > 0 ? ambient : owners;
   }
 
-  /** The built-in enums the model's contexts use.  A `test e2e` body stands in
-   *  no context and calls several, so it reads them all. */
+  /** The built-in enums the model's contexts use. */
   private usedBuiltinEnums(): readonly EnumDecl[] {
     this.builtinEnums ??= builtinsUsedIn(this.contexts).filter(isEnumDecl);
     return this.builtinEnums;

@@ -22,7 +22,7 @@
 import type { AggregateIR, BoundedContextIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { aggregatesHaveUniqueKeys } from "../util/aggregate-flags.js";
 import { type AnnouncingSave, announcementPlan } from "./after-save.js";
-import { parentFirstSaves } from "./workflow-parent-saves.js";
+import { LIVE_SAVES, parentFirstSaves } from "./workflow-parent-saves.js";
 import { nestedSaveScopes, type SaveEntry } from "./workflow-saves.js";
 
 type Create = Extract<WorkflowStmtIR, { kind: "factory-let" }>;
@@ -67,7 +67,7 @@ export function writesTogether(
 ): boolean {
   return (ctx.commandHandlers ?? []).some((h) => {
     if (h.extern) return false;
-    const plan = announcementPlan(h.statements, h.savesAtExit);
+    const plan = announcementPlan(h.statements, h.savesAtExit, LIVE_SAVES);
     const together = (
       saves: readonly SaveEntry[],
       siteOf: (save: SaveEntry) => AnnouncingSave | undefined,
@@ -81,10 +81,10 @@ export function writesTogether(
       );
     };
     const inList = (list: readonly WorkflowStmtIR[], saves: readonly SaveEntry[]): boolean => {
-      const { before, remaining } = parentFirstSaves(list, saves);
+      const { before, remaining } = parentFirstSaves(list, saves, LIVE_SAVES);
       return (
         together(remaining, (s) => plan.atEnd(list, s.name)) ||
-        [...before.values()].some((early) => together(early, plan.early)) ||
+        [...before].some(([at, early]) => together(early, (s) => plan.early(list[at]!, s.name))) ||
         list.some((st) => nestedSaveScopes(st).some((scope) => inList(scope.body, scope.saves)))
       );
     };

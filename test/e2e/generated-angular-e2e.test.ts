@@ -79,7 +79,7 @@ const SOURCE = `
             Toolbar { Heading { "Orders", level: 1 }, Button { "Load", onClick: load } },
             Table {
               Column { "Code", c => c },
-              rows: codes, keyExpr: "idx",
+              rows: codes, key: c => c,
               page: pageNum, pageSize: 2, testid: "orders-list"
             }
           }
