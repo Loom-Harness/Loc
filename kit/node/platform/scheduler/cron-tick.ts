@@ -19,13 +19,29 @@ export function scheduledAtOrBefore(cron: string, nowMs: number): Date {
     .toDate();
 }
 
+/** How far ahead of this clock a mark may lie before the timer reports it. */
+const AHEAD_MS = 60_000;
+
+export interface CronTick {
+  /** One poll.  It returns at once while an earlier one is still running, so a
+   *  listener that outlasts the schedule queues nothing: the next poll after it
+   *  claims the latest scheduled time only. */
+  (nowMs?: number): Promise<void>;
+  /** Poll at `nowMs` after any running poll has finished (the test clock). */
+  advance(nowMs: number): Promise<void>;
+  /** Wait for the running poll; no later poll does anything. */
+  stop(): Promise<void>;
+}
+
 export function createCronTick<E>(
   name: string,
   cron: string,
   claim: (at: Date) => Promise<E[] | undefined>,
   dispatch: (event: E) => Promise<unknown>,
-): (nowMs?: number) => Promise<void> {
+  lastFired: () => Promise<Date | undefined>,
+): CronTick {
   let settled = 0;
+  let stopped = false;
   let running: Promise<void> | undefined;
   const failed = (err: unknown): void => {
     baseLogger.error({
@@ -33,6 +49,15 @@ export function createCronTick<E>(
       timer: name,
       error: err instanceof Error ? err.message : String(err),
     });
+  };
+  // A mark in the future silences every replica until its time comes: it was
+  // written by a replica whose clock ran ahead, so say so.
+  const refused = async (nowMs: number): Promise<void> => {
+    baseLogger.debug({ event: "timer_lock_contended", timer: name });
+    const mark = await lastFired();
+    if (mark !== undefined && mark.getTime() > nowMs + AHEAD_MS) {
+      failed(`the last-fired mark ${mark.toISOString()} is ahead of this clock`);
+    }
   };
   const run = async (nowMs: number): Promise<void> => {
     const at = scheduledAtOrBefore(cron, nowMs);
@@ -42,13 +67,10 @@ export function createCronTick<E>(
     let pending: E[] | undefined;
     try {
       pending = await claim(at);
+      settled = at.getTime();
+      if (pending === undefined) return await refused(nowMs);
     } catch (err) {
       failed(err);
-      return;
-    }
-    settled = at.getTime();
-    if (pending === undefined) {
-      baseLogger.debug({ event: "timer_lock_contended", timer: name });
       return;
     }
     if (nowMs - at.getTime() >= LATE_MS) {
@@ -61,12 +83,21 @@ export function createCronTick<E>(
       failed(err);
     }
   };
-  return async (nowMs = Date.now()) => {
-    // A caller that arrives during a poll waits for it, then reads its own time.
-    while (running) await running;
+  const poll = async (nowMs = Date.now()): Promise<void> => {
+    if (stopped || running) return;
     running = run(nowMs).finally(() => {
       running = undefined;
     });
     await running;
   };
+  return Object.assign(poll, {
+    async advance(nowMs: number): Promise<void> {
+      while (running) await running;
+      await poll(nowMs);
+    },
+    async stop(): Promise<void> {
+      stopped = true;
+      await running;
+    },
+  });
 }

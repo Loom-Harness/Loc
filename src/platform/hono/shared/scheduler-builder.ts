@@ -170,6 +170,15 @@ export function renderTimerStore(
             ? `      await conn.execute(${JSON.stringify(`${claimAt("?", "?")} DO NOTHING`)}, [timer, at]);`
             : `      await conn.execute(${T.sql}\`${claimAt("${timer}", "${at}")} DO NOTHING\`);`,
           "    },",
+          "    /** `timer`'s mark: the latest scheduled time a replica claimed. */",
+          "    async lastFired(timer: string): Promise<Date | undefined> {",
+          usingMikro
+            ? `      const seen = (await conn.execute(${JSON.stringify(`SELECT last_fired_at FROM ${runs} WHERE timer = ?`)}, [timer])) as unknown[];`
+            : `      const seen = (await conn.execute(${T.sql}\`SELECT last_fired_at FROM ${runs} WHERE timer = \${timer}\`)).rows as unknown[];`,
+          "      // The driver returns timestamptz as a string — coerce.",
+          "      const raw = (seen[0] as { last_fired_at: string | Date } | undefined)?.last_fired_at;",
+          "      return raw != null ? new Date(raw) : undefined;",
+          "    },",
           "    /** Claim the scheduled time `at` of `timer`, and run `record` in the same",
           "     *  transaction.  Answers undefined to every caller but the first. */",
           "    async tick<T>(timer: string, at: Date, record: (tx: unknown) => Promise<T>): Promise<T | undefined> {",
@@ -237,14 +246,19 @@ function cronBlock(
         `        );`,
         `      },`,
         `      (event) => events.dispatch(event),`,
+        `      () => rows.lastFired(${queue}),`,
         `    );`,
-        `    await tick();`,
+        // Not awaited: a listener must not hold up the start of the app.
+        `    void tick();`,
         `    const handle = setInterval(() => void tick(), ${CRON_POLL_MS});`,
-        `    disposers.push(() => clearInterval(handle));`,
+        `    disposers.push(async () => {`,
+        `      clearInterval(handle);`,
+        `      await tick.stop();`,
+        `    });`,
         ...(testClock
           ? [
               `    // An advance of the test clock is time the timer slept through.`,
-              `    disposers.push(${T.onClockAdvance}((_from, to) => tick(to)));`,
+              `    disposers.push(${T.onClockAdvance}((_from, to) => tick.advance(to)));`,
             ]
           : []),
         `  }`,

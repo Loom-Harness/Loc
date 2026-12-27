@@ -1,6 +1,7 @@
 // The node kit's scheduler pieces (`kit/node/platform/scheduler`), run as the
 // real source a deployable with timers ships.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { baseLogger } from "~/platform/obs/log";
 import { createCronTick, scheduledAtOrBefore } from "~/platform/scheduler/cron-tick";
 import { createIntervalTick } from "~/platform/scheduler/interval-tick";
 
@@ -71,7 +72,9 @@ describe("node kit: cron tick", () => {
   it("raises one tick per scheduled time across two replicas", async () => {
     const claim = marks();
     const dispatch = vi.fn().mockResolvedValue(undefined);
-    const replicas = [1, 2].map(() => createCronTick("t", "* * * * *", claim, dispatch));
+    const replicas = [1, 2].map(() =>
+      createCronTick("t", "* * * * *", claim, dispatch, async () => undefined),
+    );
     for (const second of ["00", "30"]) {
       for (const tick of replicas) await tick(at(`2026-01-01T00:01:${second}Z`));
     }
@@ -80,7 +83,7 @@ describe("node kit: cron tick", () => {
 
   it("raises one tick, for the latest time, after downtime", async () => {
     const dispatch = vi.fn().mockResolvedValue(undefined);
-    const tick = createCronTick("t", "0 * * * *", marks(), dispatch);
+    const tick = createCronTick("t", "0 * * * *", marks(), dispatch, async () => undefined);
     await tick(at("2026-01-01T05:30:00Z"));
     expect(dispatch.mock.calls).toEqual([["2026-01-01T05:00:00.000Z"]]);
   });
@@ -91,7 +94,7 @@ describe("node kit: cron tick", () => {
       .mockRejectedValueOnce(new Error("database down"))
       .mockResolvedValue(["tick"]);
     const dispatch = vi.fn().mockRejectedValue(new Error("boom"));
-    const tick = createCronTick("t", "0 * * * *", claim, dispatch);
+    const tick = createCronTick("t", "0 * * * *", claim, dispatch, async () => undefined);
     const now = at("2026-01-01T05:00:01Z");
     await tick(now);
     await tick(now);
@@ -102,9 +105,40 @@ describe("node kit: cron tick", () => {
 
   it("asks for an earlier time after the clock was put back", async () => {
     const claim = vi.fn(async () => undefined);
-    const tick = createCronTick("t", "0 * * * *", claim, vi.fn());
+    const tick = createCronTick("t", "0 * * * *", claim, vi.fn(), async () => undefined);
     await tick(at("2026-02-01T00:00:00Z"));
     await tick(at("2026-01-01T00:00:00Z"));
     expect(claim).toHaveBeenCalledTimes(2);
+  });
+
+  it("queues no poll behind a slow listener, and raises nothing after stop", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const dispatch = vi.fn(async (_event: string) => gate);
+    const tick = createCronTick("t", "* * * * *", marks(), dispatch, async () => undefined);
+    const first = tick(at("2026-01-01T00:01:00Z"));
+    // Returns while the first is still running.
+    await tick(at("2026-01-01T00:02:00Z"));
+    await tick(at("2026-01-01T00:03:00Z"));
+    const stopped = tick.stop();
+    release();
+    await Promise.all([first, stopped]);
+    await tick(at("2026-01-01T00:04:00Z"));
+    expect(dispatch.mock.calls).toEqual([["2026-01-01T00:01:00.000Z"]]);
+  });
+
+  it("reports a mark that lies ahead of the clock", async () => {
+    const error = vi.spyOn(baseLogger, "error");
+    const tick = createCronTick(
+      "t",
+      "0 * * * *",
+      async () => undefined,
+      vi.fn(),
+      async () => new Date("2026-01-04T00:00:00Z"),
+    );
+    await tick(at("2026-01-01T00:00:00Z"));
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "timer_emit_failed", timer: "t" }),
+    );
   });
 });
