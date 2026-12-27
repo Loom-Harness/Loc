@@ -2587,7 +2587,7 @@ function amounts(body: Json, types: ReadonlyMap<string, TypeIR>): Json {
 }
 
 const onWire = (v: unknown, t: TypeIR | undefined): unknown =>
-  isMoney(t) && typeof v === "number" ? String(v) : v;
+  isMoney(t) && !isNumberSized(sizeOf(t)) && typeof v === "number" ? String(v) : v;
 
 function nonNull(doc: OpenApiDoc, raw: unknown): Json | undefined {
   const s = resolveSchema(doc, raw);
