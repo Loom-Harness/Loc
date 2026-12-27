@@ -274,7 +274,8 @@ export interface HistoryPageSpelling {
 
 /** How a module that reads history rows spells what the read names. */
 export interface HistoryReadSpelling {
-  readonly schema: string;
+  /** The context's audit table, as the module names it. */
+  readonly table: string;
   readonly and: string;
   readonly eq: string;
   readonly db: string;
@@ -288,9 +289,8 @@ export interface HistoryReadSpelling {
  *  is drizzle's. */
 function historyScope(
   agg: EnrichedAggregateIR,
-  { schema, and, eq, id }: HistoryReadSpelling,
+  { table, and, eq, id }: HistoryReadSpelling,
 ): { table: string; where: string } {
-  const table = `${schema}.auditEntries`;
   return {
     table,
     where: `${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${JSON.stringify(agg.name)}), ${eq}(${table}.targetId, ${id}))`,

@@ -5,6 +5,7 @@ import type { MigrationStep, MigrationsIR } from "../../../ir/types/migrations-i
 import type { SystemIR } from "../../../ir/types/system.js";
 import { splitTransactionalSteps } from "../../../ir/util/migration-steps.js";
 import { refusesAlways } from "../../../ir/util/save-preconditions.js";
+import { builtinDescriptor } from "../../../util/builtin-aggregates.js";
 import { contentHash } from "../../../util/content-hash.js";
 import { snake } from "../../../util/naming.js";
 import {
@@ -192,26 +193,33 @@ function renderRuntimeGrants(
   sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
   tables: SystemTables,
 ): string {
-  const schemaOf = new Map<string, string>();
-  for (const h of chains) {
-    for (const m of h.migrations) {
-      for (const t of m.next.tables) schemaOf.set(t.name, t.schema ?? "public");
-    }
-  }
-  const rows: { schema: string; table: string; revoke: string[] }[] = [];
-  for (const sd of sys?.subdomains ?? []) {
-    for (const ctx of sd.contexts) {
-      for (const agg of ctx.aggregates) {
-        const revoke = [
-          ...(refusesAlways(agg, "update") ? ["UPDATE"] : []),
-          ...(refusesAlways(agg, "delete") ? ["DELETE"] : []),
-        ];
-        const table = aggregateTableName(agg, ctx.aggregates);
-        const schema = schemaOf.get(table);
-        if (revoke.length === 0 || schema === undefined) continue;
-        if (!rows.some((r) => r.schema === schema && r.table === table)) {
-          rows.push({ schema, table, revoke });
-        }
+  const rows: { schema: string; table: string; revoke: string[]; columns?: string[] }[] = [];
+  const contexts = (sys?.subdomains ?? []).flatMap((sd) => sd.contexts);
+  for (const chain of chains) {
+    // The deployable's own chain holds no aggregate.  A context's tables are its
+    // chain's, as the last generation leaves them: another context may keep a
+    // table of the same name.
+    const ctx = chain.kind === "context" && contexts.find((c) => c.name === chain.name);
+    if (!ctx) continue;
+    const stored = chain.migrations.at(-1)?.next.tables ?? [];
+    for (const agg of ctx.aggregates) {
+      const moved = agg.builtin ? builtinDescriptor(agg.name).movedFields : undefined;
+      const revoke = [
+        ...(moved || refusesAlways(agg, "update") ? ["UPDATE"] : []),
+        ...(moved || refusesAlways(agg, "delete") ? ["DELETE"] : []),
+      ];
+      const table = stored.find((t) => t.name === aggregateTableName(agg, ctx.aggregates));
+      if (
+        revoke.length > 0 &&
+        table &&
+        !rows.some((r) => r.table === table.name && r.schema === (table.schema ?? "public"))
+      ) {
+        rows.push({
+          schema: table.schema ?? "public",
+          table: table.name,
+          revoke,
+          ...(moved ? { columns: moved.map(snake) } : {}),
+        });
       }
     }
   }
@@ -412,18 +420,67 @@ async function migrateChain(db: NodePgDatabase<any>, root: string, chain: string
 }
 
 // Two roles per database: the MIGRATOR owns the schema and runs DDL (and the
-// first-boot seed's marker table); the RUNTIME role (RUNTIME_DB_ROLE) owns
-// nothing, so a REVOKE on it binds.  With MIGRATOR_DATABASE_URL unset there
-// is one role and nothing here changes.
+// first-boot seed's marker table); the RUNTIME role owns nothing, so a REVOKE
+// on it binds.  It is the role DATABASE_URL signs in as, unless RUNTIME_DB_ROLE
+// names another.  With MIGRATOR_DATABASE_URL unset there is one role and
+// nothing is granted.
 const q = (id: string): string => \`"\${id.replace(/"/g, '""')}"\`;
 
-async function grantRuntimeRole(db: NodePgDatabase<any>, root: string, chains: Chain[]): Promise<void> {
-  const role = process.env.RUNTIME_DB_ROLE;
-  if (!role) return;
-  const manifest = JSON.parse(readFileSync(join(root, ${JSON.stringify(RUNTIME_GRANTS_MANIFEST)}), "utf8")) as {
-    systemSchema?: string;
-    revoke: { schema: string; table: string; revoke: string[] }[];
-  };
+interface RuntimeGrants {
+  systemSchema?: string;
+  /** \`columns\`: those of the table the role may still update. */
+  revoke: { schema: string; table: string; revoke: string[]; columns?: string[] }[];
+}
+
+const readGrants = (root: string): RuntimeGrants =>
+  JSON.parse(readFileSync(join(root, ${JSON.stringify(RUNTIME_GRANTS_MANIFEST)}), "utf8")) as RuntimeGrants;
+
+const signedInAs = async (db: NodePgDatabase<any>): Promise<string> =>
+  (await db.execute<{ role: string }>(sql\`select current_user as role\`)).rows[0]!.role;
+
+/** Give the runtime role its rights on every table of \`schema\`, those the owner
+ *  creates later included. */
+async function grantSchema(owner: NodePgDatabase<any>, schema: string, role: string): Promise<void> {
+  const [s, r] = [q(schema), q(role)];
+  for (const grant of [
+    \`GRANT USAGE ON SCHEMA \${s} TO \${r}\`,
+    \`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA \${s} TO \${r}\`,
+    \`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA \${s} TO \${r}\`,
+    \`ALTER DEFAULT PRIVILEGES IN SCHEMA \${s} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO \${r}\`,
+    \`ALTER DEFAULT PRIVILEGES IN SCHEMA \${s} GRANT USAGE, SELECT ON SEQUENCES TO \${r}\`,
+  ])
+    await owner.execute(sql.raw(grant));
+}
+
+/** The role to grant on \`owner\`'s database: undefined where the app signs in as the
+ *  owner itself. */
+async function runtimeRole(
+  owner: NodePgDatabase<any>,
+  runtime: NodePgDatabase<any> | undefined,
+): Promise<string | undefined> {
+  const role = process.env.RUNTIME_DB_ROLE || (runtime && (await signedInAs(runtime)));
+  return role && role !== (await signedInAs(owner)) ? role : undefined;
+}
+
+/** The same for a schema another library fills as the owner (pg-boss). */
+export async function grantRuntimeSchema(
+  owner: NodePgDatabase<any>,
+  schema: string,
+  runtime: NodePgDatabase<any>,
+): Promise<void> {
+  const role = await runtimeRole(owner, runtime);
+  if (role !== undefined) await grantSchema(owner, schema, role);
+}
+
+async function grantRuntimeRole(
+  db: NodePgDatabase<any>,
+  root: string,
+  chains: Chain[],
+  runtime: NodePgDatabase<any> | undefined,
+): Promise<void> {
+  const role = await runtimeRole(db, runtime);
+  if (role === undefined) return;
+  const manifest = readGrants(root);
   const schemas = chains.map((c) => c.schema);
   // The system schema holds tables the owner creates at runtime (the timer
   // watermark, the seed marker) even when no chain migrates into it, and the
@@ -432,32 +489,74 @@ async function grantRuntimeRole(db: NodePgDatabase<any>, root: string, chains: C
     await db.execute(sql.raw(\`CREATE SCHEMA IF NOT EXISTS \${q(manifest.systemSchema)}\`));
     schemas.push(manifest.systemSchema);
   }
-  for (const schema of schemas) {
-    await db.execute(sql.raw(\`GRANT USAGE ON SCHEMA \${q(schema)} TO \${q(role)}\`));
-    await db.execute(
-      sql.raw(\`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA \${q(schema)} TO \${q(role)}\`),
+  // Together, so that a running replica never holds a right it is about to lose.
+  await db.transaction(async (tx) => {
+    const owner = tx as unknown as NodePgDatabase<any>;
+    for (const schema of schemas) await grantSchema(owner, schema, role);
+    for (const r of manifest.revoke) {
+      if (!schemas.includes(r.schema)) continue;
+      // Everything, so that a TRUNCATE or TRIGGER right somebody once granted goes too.
+      const table = \`\${q(r.schema)}.\${q(r.table)}\`;
+      const kept = ["SELECT", "INSERT", "UPDATE", "DELETE"].filter((right) => !r.revoke.includes(right));
+      await owner.execute(sql.raw(\`REVOKE ALL ON \${table} FROM \${q(role)}\`));
+      await owner.execute(sql.raw(\`GRANT \${kept.join(", ")} ON \${table} TO \${q(role)}\`));
+      if (r.columns) {
+        await owner.execute(sql.raw(\`GRANT UPDATE (\${r.columns.map(q).join(", ")}) ON \${table} TO \${q(role)}\`));
+      }
+    }
+  });
+}
+
+/** Refuse to start on a \`db\` whose login could change a table the app promises never
+ *  to.  Asked of every role the login can act as, inherited or by \`SET ROLE\`: a
+ *  superuser, the owner of the table or of its schema, and a role with a right that
+ *  changes stored rows or what an insert stores.  \`url\` and \`migratorUrl\` are the
+ *  variables that name the app's login and the owner's. */
+export async function requireRuntimeRole(
+  db: NodePgDatabase<any>,
+  config: { migrationsFolder: string; url?: string; migratorUrl?: string },
+): Promise<void> {
+  const { url = "DATABASE_URL", migratorUrl = "MIGRATOR_DATABASE_URL" } = config;
+  const open: string[] = [];
+  let login = "";
+  for (const { schema, table, revoke, columns = [] } of readGrants(config.migrationsFolder).revoke) {
+    const rights = [...revoke, "TRUNCATE", "TRIGGER"].join(", ");
+    // Before Postgres 16 a role that creates roles can make itself a member of any.
+    const { rows } = await db.execute<{ login: string; open: boolean }>(
+      sql\`select session_user as login, exists (
+                   select from pg_catalog.pg_class c
+                     join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+                     join pg_catalog.pg_roles m on pg_has_role(session_user, m.oid, 'MEMBER')
+                    where n.nspname = \${schema} and c.relname = \${table}
+                      and (m.rolsuper or m.oid in (c.relowner, n.nspowner)
+                           or (m.rolcreaterole and current_setting('server_version_num')::int < 160000)
+                           or has_table_privilege(m.oid, c.oid, \${rights})
+                           or (\${revoke.includes("UPDATE")} and exists (
+                             select from pg_catalog.pg_attribute a
+                              where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+                                and a.attname <> all (string_to_array(\${columns.join(",")}, ','))
+                                and has_column_privilege(m.oid, c.oid, a.attnum, 'UPDATE'))))
+                 ) as open\`,
     );
-    await db.execute(sql.raw(\`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA \${q(schema)} TO \${q(role)}\`));
-    // Tables the owner creates later (the seed marker, the timer watermark) are
-    // covered too.
-    await db.execute(
-      sql.raw(\`ALTER DEFAULT PRIVILEGES IN SCHEMA \${q(schema)} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO \${q(role)}\`),
-    );
-    await db.execute(
-      sql.raw(\`ALTER DEFAULT PRIVILEGES IN SCHEMA \${q(schema)} GRANT USAGE, SELECT ON SEQUENCES TO \${q(role)}\`),
-    );
+    login = rows[0]!.login;
+    if (rows[0]!.open) open.push(\`\${schema}.\${table} (\${revoke.join(", ")})\`);
   }
-  for (const r of manifest.revoke) {
-    await db.execute(sql.raw(\`REVOKE \${r.revoke.join(", ")} ON \${q(r.schema)}.\${q(r.table)} FROM \${q(role)}\`));
-  }
+  if (open.length === 0) return;
+  throw new Error(
+    \`\${url} signs in as "\${login}", which can change what this app never changes: \${open.join(", ")}.  \` +
+      \`Give the app a role of its own: create one that is no superuser, owns no schema or table and is in no group that has rights on them \` +
+      \`(CREATE ROLE app LOGIN PASSWORD '…'), name it in \${url}, and name the owner of the tables in \${migratorUrl}.  \` +
+      \`The owner migrates and gives the other role its rights at every start.\`,
+  );
 }
 
 // Same signature as drizzle-orm's migrate(): any schema the app was built with.
 // \`database\` names the database \`db\` connects to on a deployable with several:
-// only the chains that go in it are applied there.
+// only the chains that go in it are applied there.  \`runtime\` is the app's own
+// connection to the same database, whose role gets its rights on the tables.
 export async function migrate(
   db: NodePgDatabase<any>,
-  config: { migrationsFolder: string; database?: string },
+  config: { migrationsFolder: string; database?: string; runtime?: NodePgDatabase<any> },
 ): Promise<void> {
   const chains = readChains(config.migrationsFolder).filter(
     (c) => config.database === undefined || c.databases === undefined || c.databases.includes(config.database),
@@ -465,7 +564,7 @@ export async function migrate(
   for (const chain of chains) {
     await migrateChain(db, config.migrationsFolder, chain.folder, chain.schema);
   }
-  await grantRuntimeRole(db, config.migrationsFolder, chains);
+  await grantRuntimeRole(db, config.migrationsFolder, chains, config.runtime);
 }
 
 /** Where the database differs from the tables the app was built with: a table
@@ -562,10 +661,16 @@ async function main(): Promise<void> {
     throw new Error("MIGRATOR_DATABASE_URL or DATABASE_URL is required to run migrations.");
   }
   const pool = new pg.Pool({ connectionString: url });
+  // The app's own role gets its rights on the tables.
+  const runtime = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : undefined;
   try {
-    await migrate(drizzle(pool), { migrationsFolder: "./${NODE_FILES.migrations}" });
+    await migrate(drizzle(pool), {
+      migrationsFolder: "./${NODE_FILES.migrations}",
+      runtime: runtime && drizzle(runtime),
+    });
   } finally {
     await pool.end();
+    await runtime?.end();
   }
 }
 
@@ -579,15 +684,15 @@ main().catch((err: unknown) => {
  *  the chains that go in it, as at boot.  The runner is told which database it is
  *  on; left untold it applies every chain to the one it is given.  Every address
  *  is read before the first migration, so a missing one changes nothing. */
-const migrateDatabasesMain = (address: string, migrateOne: string): string => `
+const migrateDatabasesMain = (address: string, migrateOne: string, runtime = false): string => `
 // Standalone migration (npm run db:migrate) of every database.  The server boot
 // path calls the same migrate() from index.ts.
 async function main(): Promise<void> {
   const targets = DATABASES.map((d) => {
 ${address}
-    return { name: d.name, url };
+    return { name: d.name, url${runtime ? ", runtimeUrl: process.env[d.url]" : ""} };
   });
-  for (const { name, url } of targets) {
+  for (const { name, url${runtime ? ", runtimeUrl" : ""} } of targets) {
 ${migrateOne}
   }
 }
@@ -607,11 +712,19 @@ ${migrateDatabasesMain(
   `    const url = process.env[d.migratorUrl] || process.env[d.url];
     if (!url) throw new Error(\`\${d.migratorUrl} or \${d.url} is required to run migrations.\`);`,
   `    const pool = new pg.Pool({ connectionString: url });
+    // The app's own role gets its rights on the tables.
+    const runtime = runtimeUrl ? new pg.Pool({ connectionString: runtimeUrl }) : undefined;
     try {
-      await migrate(drizzle(pool), { migrationsFolder: "./${NODE_FILES.migrations}", database: name });
+      await migrate(drizzle(pool), {
+        migrationsFolder: "./${NODE_FILES.migrations}",
+        database: name,
+        runtime: runtime && drizzle(runtime),
+      });
     } finally {
       await pool.end();
+      await runtime?.end();
     }`,
+  true,
 )}`;
 
 const MIGRATE_MIKRO_DATABASES_CLI_TS = `// Auto-generated.  Do not edit by hand.

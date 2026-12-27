@@ -112,7 +112,6 @@ import {
   checkPrimitiveTargets,
   checkProjectSingletons,
   checkPublished,
-  checkQueueStatsName,
   checkRateLimits,
   checkReadGates,
   checkRecordTypeCalls,
@@ -473,7 +472,6 @@ export class DddValidator {
     guard("removed-scaffold", model, () => checkRemovedScaffold(model, accept));
     guard("value-menus", model, () => checkValueMenus(model, accept));
     guard("binding-layout", model, () => checkBindingLayout(model, accept));
-    guard("queue-stats-name", model, () => checkQueueStatsName(model, accept));
     guard("builtin-aggregate-uses", model, () => checkBuiltinAggregateUses(model, accept));
     // Seed datasets (database-seeding.md): a seed may only populate
     // aggregates of its own context, and a record may not repeat a field.

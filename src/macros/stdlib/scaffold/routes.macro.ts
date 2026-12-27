@@ -28,6 +28,7 @@ import {
   instanceRoutePath,
   listHandlerName,
   listReadTargets,
+  listRoutePath,
   PROJECTION_KEY_PARAM,
   permissionQueryTargets,
   projectionGetHandlerName,
@@ -162,8 +163,8 @@ export default defineMacro({
       // the record its handler takes.
       const reads: { path: string; handler: string }[] = [
         ...[...listReadTargets(ctx), ...unpagedListTargets(ctx)].map(({ agg }) => ({
-          path: collectionPath(agg.name),
-          handler: listHandlerName(agg),
+          path: listRoutePath(agg, ctx),
+          handler: listHandlerName(agg, ctx),
         })),
         ...historyReadTargets(ctx).map(({ agg }) => ({
           path: historyRoutePath(agg.name),
