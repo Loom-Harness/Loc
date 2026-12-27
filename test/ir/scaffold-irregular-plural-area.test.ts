@@ -29,7 +29,7 @@ const DDD = (agg: string, field: string) =>
       }
     }
     api StoreApi has routes(of: Sales)
-    ui App has scaffold(aggregates: [${agg}], api: [StoreApi]) { }
+    ui App has pages(of: [StoreApi]), home { }
     deployable api {
       platform: node
       contexts: [Store]
@@ -38,7 +38,7 @@ const DDD = (agg: string, field: string) =>
     }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: App
       port: 3001

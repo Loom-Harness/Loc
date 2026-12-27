@@ -10,7 +10,7 @@
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     api SalesApi has routes(of: Sales)
-    ui WebApp has scaffold(subdomains: [Sales]) {
+    ui WebApp {
       component StatusPill(label: string) {
         body: Stack { Text { label } }
       }

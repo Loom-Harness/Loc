@@ -739,7 +739,7 @@ export function generateReactFromContract(
     out.set("src/lib/apps.tsx", renderAppsModule(i18nEnabled));
   }
   // Home is synthesised by the scaffold expander whenever the
-  // ui declares `has scaffold(...)`.  Explicit-page-only uis
+  // ui declares `has pages(…)`.  Explicit-page-only uis
   // (no scaffold) produce no Home page and the AppShell preparer
   // skips the `/` route — the user's explicit `/`-routed page (if
   // any) takes its place.
@@ -861,7 +861,10 @@ export function generateReactFromContract(
     out.replace("src/lib/form-text.ts", formTextModuleTs("zod", "digits"));
     out.replace("src/main.tsx", `import "./lib/long";\n${out.get("src/main.tsx")}`);
   }
-  emitShellFiles(pack, out, { brand: brandTokens(host.theme) });
+  emitShellFiles(pack, out, {
+    brand: brandTokens(host.theme),
+    fontFamily: host.theme?.fontFamily,
+  });
   emitShellGlobs(pack, out);
 
   // Value-object `==` in a page body renders `valueEquals(…)`; define it

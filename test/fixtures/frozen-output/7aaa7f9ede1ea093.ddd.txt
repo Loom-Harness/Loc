@@ -20,11 +20,7 @@ system Shop {
   resource st { for: Sales, kind: state, use: pg }
   ui Web {
     framework: phoenixLiveView
-    page Home {
-      route: "/"
-      state { q: string = "" }
-      body: Stack { WorkflowForm { runs: SweepOrders, testid: "sweep" } }
-    }
+    page Home { route: "/" body: Heading { "Web", level: 1 } }
   }
   deployable app {
     platform: elixir

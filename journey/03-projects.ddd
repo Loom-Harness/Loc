@@ -117,7 +117,7 @@ system Todo {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) { }
+  ui WebApp has pages(of: [CoreApi]), home { }
 
   storage primary { type: postgres }
   resource appState { for: Work, kind: state, use: primary,
@@ -137,7 +137,7 @@ system Todo {
     targets: api,
     ui: WebApp { CoreApi: api },
     port: 3001,
-    design: mantine
+    design: shadcn
   }
 }
 

@@ -545,7 +545,7 @@ system DevPlatform {
                     Button { "New project", to: ProjectNew(), testid: "projects-create" }
                 },
                 QueryView {
-                    of: ProjectsApi.Project.all(pageNum, 20, sortKey, sortDir),
+                    of: ProjectsApi.listProjects(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir),
                     paged: true,
                     loading: Skeleton { count: 5 },
                     error: Alert { "Couldn't load projects" },
@@ -581,7 +581,7 @@ system DevPlatform {
                     Text { "New" }
                 },
                 Heading { "Create project", level: 2 },
-                Card { CreateForm { of: Project, testid: "projects-new" } },
+                Card { CreateForm { ProjectsApi.createProject, testid: "projects-new" } },
                 testid: "projects-new-page"
             }
         }
@@ -606,11 +606,11 @@ system DevPlatform {
             title: "Edit build"
             body: Stack {
                 Heading { "Create build", level: 2 },
-                Card { CreateForm { of: Build, testid: "builds-new" } },
+                Card { CreateForm { DeliveryApi.createBuild, testid: "builds-new" } },
                 Heading { "Edit build", level: 2 },
                 Text { id },
                 Modal {
-                    OperationForm { of: Build, op: update, testid: "builds-update" },
+                    OperationForm { DeliveryApi.updateBuild, testid: "builds-update" },
                     title: "Update build",
                     trigger: Button { "Update" }
                 },
@@ -635,7 +635,7 @@ system DevPlatform {
             // remote op (Stage 2) — exercises AwaitExpr + MatchStmt +
             // VariantStmtArm; each arm reduces the outcome to page state.
             action reserveNow() {
-                match await ProjectsApi.Project.reserve() {
+                match await ProjectsApi.reserveProject(id: id) {
                     Project p => { draftName := p.name }
                     else      => { draftName := "unavailable" }
                 }
@@ -646,7 +646,8 @@ system DevPlatform {
                     Group {
                         Avatar { src: "/avatar.png", alt: "Project owner" },
                         Image { "/logo.png", alt: "Acme logo" },
-                        Heading { "Project detail", level: 2 }
+                        Heading { "Project detail", level: 2 },
+                        Anchor { "Kitchen sink", to: Kitchen(id) }
                     },
                     Tabs {
                         Card {
@@ -702,7 +703,7 @@ system DevPlatform {
             route: "/projects/browse"
             title: "Browse projects"
             state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
-            body: Stack { Heading { "Projects", level: 2 }, QueryView { of: ProjectsApi.Project.all(pageNum, 20, sortKey, sortDir), paged: true, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load projects" }, empty: Empty { "No rows." }, data: rows => Paper { Table { Column { "Name", o => Text { o.name }, sortable: true, field: "name" }, Column { "Description", o => Text { o.description } }, Column { "Visibility", o => EnumBadge { o.visibility }, sortable: true, field: "visibility" }, Column { "Active", o => Text { o.active ? "Yes" : "No" } }, Column { "Sequence", o => Text { o.sequence }, sortable: true, field: "sequence" }, Column { "External Id", o => Text { o.externalId } }, Column { "Budget", o => Text { o.budget }, sortable: true, field: "budget" }, Column { "Created At", o => DateDisplay { o.createdAt }, sortable: true, field: "createdAt" }, rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, striped: true, highlight: true, sticky: true, keyExpr: "idx" } } }, testid: "projects-browse" }
+            body: Stack { Heading { "Projects", level: 2 }, QueryView { of: ProjectsApi.listProjects(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir), paged: true, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load projects" }, empty: Empty { "No rows." }, data: rows => Paper { Table { Column { "Name", o => Text { o.name }, sortable: true, field: "name" }, Column { "Description", o => Text { o.description } }, Column { "Visibility", o => EnumBadge { o.visibility }, sortable: true, field: "visibility" }, Column { "Active", o => Text { o.active ? "Yes" : "No" } }, Column { "Sequence", o => Text { o.sequence }, sortable: true, field: "sequence" }, Column { "External Id", o => Text { o.externalId } }, Column { "Budget", o => Text { o.budget }, sortable: true, field: "budget" }, Column { "Created At", o => DateDisplay { o.createdAt }, sortable: true, field: "createdAt" }, rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, striped: true, highlight: true, sticky: true, keyExpr: "idx" } } }, testid: "projects-browse" }
         }
 
         // Build lookup — the way into `BuildDesk`: this ui reads no builds, so
@@ -720,8 +721,8 @@ system DevPlatform {
 
         // Kitchen-sink page — the remaining walker primitives + the page
         // metadata props (description / ogImage / canonical) + Sticky.
-        page Kitchen {
-            route: "/kitchen"
+        page Kitchen(id: Project id) {
+            route: "/kitchen/:id"
             title: "Kitchen sink"
             description: "Every remaining primitive on one page"
             ogImage: "/og-kitchen.png"
@@ -746,15 +747,18 @@ system DevPlatform {
                 },
                 MultilineField { "Notes", bind: notes },
                 SelectField { "Visibility", bind: vis, options: ["Private", "Public"] },
-                DestroyForm { of: Project },
-                WorkflowForm { runs: registerProject },
+                DestroyForm { ProjectsApi.destroyProject },
+                WorkflowForm { ProjectsApi.startRegisterProject },
                 QueryView {
-                    of: ProjectsApi.Project.all,
+                    of: ProjectsApi.getProjectById(id: id),
                     single: true,
                     loading: Skeleton { count: 1 },
                     error: Alert { "err" },
                     empty: Empty { "none" },
-                    data: row => OperationForm { row.rename }
+                    data: row => Stack {
+                        Action { row.archive },
+                        For { each: ["draft", "final"], stage => Badge { stage } }
+                    }
                 }
             }
         }
@@ -811,10 +815,10 @@ system DevPlatform {
     deployable consoleWeb {
         platform: web
         targets: api
-        ui: Console { ProjectsApi: api }
+        ui: Console { ProjectsApi: api, DeliveryApi: api }
         port: 3001
         auth: required
-        design: mantine
+        design: shadcn
     }
 
     // Sugar binding of a no-api-param ui (framework defaults to react on a
@@ -824,7 +828,7 @@ system DevPlatform {
         targets: api
         ui: Ops
         port: 3002
-        design: mantine
+        design: shadcn
     }
 
     // Sugar binding form (UiSugarBinding), no api params on the ui.

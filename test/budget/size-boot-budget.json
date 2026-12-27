@@ -1,28 +1,34 @@
 {
   "policy": {
-    "bundle": { "growTolerance": 0.05, "shrinkTolerance": 0.05 },
-    "boot": { "growTolerance": 0.5, "shrinkTolerance": 0.5 }
+    "bundle": {
+      "growTolerance": 0.05,
+      "shrinkTolerance": 0.05
+    },
+    "boot": {
+      "growTolerance": 0.5,
+      "shrinkTolerance": 0.5
+    }
   },
   "entries": {
     "bundle:react/mantine": {
       "kind": "bundle",
-      "baseline": 370806,
-      "measuredOn": "2026-10-20 nightly (ubuntu-latest, node 22, vite build, gzip -9 js+css); raised from 350025 (+5.9%) for route-level code splitting, which sums per-chunk overhead across the split route chunks"
+      "baseline": 320336,
+      "measuredOn": "2026-12-25 sandbox (vite / ng build, gzip -9 js+css); lowered from 370806 (-13.6%): the model has static pages, a frozen pack renders no api call"
     },
     "bundle:vue/vuetify": {
       "kind": "bundle",
-      "baseline": 304814,
-      "measuredOn": "2026-10-20 nightly (ubuntu-latest, node 22, vite build, gzip -9 js+css); lowered from 382972 (-20.4%) after vuetify components are imported per SFC instead of registering the whole library"
+      "baseline": 222174,
+      "measuredOn": "2026-12-25 sandbox (vite / ng build, gzip -9 js+css); lowered from 304814 (-27.1%): the model has static pages, a frozen pack renders no api call"
     },
     "bundle:svelte/flowbite": {
       "kind": "bundle",
-      "baseline": 339403,
-      "measuredOn": "2026-09-28, wave C3 3f sandbox (node 22.22, vite build, gzip -9 js+css)"
+      "baseline": 286259,
+      "measuredOn": "2026-12-25 sandbox (vite / ng build, gzip -9 js+css); lowered from 339403 (-15.7%): the model has static pages, a frozen pack renders no api call"
     },
     "bundle:angular/primeng": {
       "kind": "bundle",
-      "baseline": 292617,
-      "measuredOn": "2026-09-28, wave C3 3f sandbox (node 24.21 — the Angular CLI refuses 22.22.2 — ng build, gzip -9 js+css)"
+      "baseline": 248782,
+      "measuredOn": "2026-12-25 sandbox (vite / ng build, gzip -9 js+css); lowered from 292617 (-15.0%): the model has static pages, a frozen pack renders no api call"
     },
     "boot:node": {
       "kind": "boot",

@@ -414,9 +414,9 @@ aggregate Order is optimisticallyConcurrent, has crud {
 The scaffolded `unfold`-able page body pairs the value with the disclosure:
 
 ```ddd
-KeyValueRow("Total",
-  Group(Text(data.total.value),
-        ProvenanceInfo(of: data, field: "total", testid: "orders-detail-total-prov")))
+KeyValueRow { "Total",
+  Group { Text { data.total.value },
+        ProvenanceInfo { of: data, field: "total", testid: "orders-detail-total-prov" } } }
 ```
 
 Note `data.total.value` — the figure is the carrier's value half; the

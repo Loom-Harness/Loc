@@ -1,9 +1,9 @@
-// Spike — AST-to-AST scaffold expansion.
+// Spike — AST-to-AST page expansion.
 //
 // Goal: prove that synthesising `Page` AST nodes at
 // `DocumentState.Parsed` makes them visible to Langium's linker /
 // scope provider / IndexManager — so a `[Page:ID]` cross-reference
-// to a scaffold-synthesised name resolves through standard
+// to a macro-synthesised name resolves through standard
 // Langium machinery, no IR-level shim required.
 //
 // What this test proves:
@@ -12,7 +12,7 @@
 //   2. The IndexManager + scope provider see the synthesised
 //      pages (by name, by $type === "Page").
 //   3. Override-by-name (scope-local): an explicit `page List` inside the
-//      scaffold's `area Orders` suppresses the synthesised one of the same name.
+//      macro's `area Orders` suppresses the synthesised one of the same name.
 //   4. Spike-grade — we don't yet construct a real `Body` /
 //      cross-references inside synthesised pages; just `name`
 //      and `$type`.  That's enough for indexing + resolution.
@@ -48,7 +48,7 @@ function uiOf(model: Model, name: string): Ui {
   return ui;
 }
 
-// Pages may be nested in `area { … }` blocks — the scaffold groups an
+// Pages may be nested in `area { … }` blocks — the macro groups an
 // aggregate's List/New/Detail under a per-aggregate `area`, so collect
 // page names recursively.
 function allPageNames(ui: Ui): string[] {
@@ -64,16 +64,17 @@ function allPageNames(ui: Ui): string[] {
   return out;
 }
 
-describe("spike — AST-to-AST scaffold expansion", () => {
-  it("synthesises Page AST nodes for `scaffold aggregates: <Name>`", async () => {
+describe("spike — AST-to-AST page expansion", () => {
+  it("synthesises Page AST nodes for `pages(of: [<Api>])`", async () => {
     const { model } = await parseFresh(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
-        ui WebApp has scaffold(aggregates: [Order]) {
+        api MApi has routes(of: M)
+        ui WebApp has pages(of: [MApi]) {
         }
       }
     `);
@@ -86,26 +87,24 @@ describe("spike — AST-to-AST scaffold expansion", () => {
     expect(pageNames).toContain("Detail");
   });
 
-  it("synthesises pages for `scaffold modules: <Name>` recursively", async () => {
+  it("synthesises pages for every context an api routes, and `home`", async () => {
     const { model } = await parseFresh(`
       system S {
         subdomain M {
-          context A {
+          context A has handlers {
             aggregate Order is optimisticallyConcurrent { x: int }
           }
-          context B {
+          context B has handlers {
             aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
-        ui WebApp has scaffold(subdomains: [M]) {
+        api MApi has routes(of: M)
+        ui WebApp has pages(of: [MApi]), home {
         }
       }
     `);
     const ui = uiOf(model, "WebApp");
     const pageNames = allPageNames(ui).sort();
-    // The full architectural fix synthesises `Home` for any ui
-    // that scaffolds at least one aggregate / workflow —
-    // matches the legacy generator's behaviour.
     // Aggregate pages are role-named (`List`/`New`/`Detail`) and scoped to
     // their per-aggregate area, so the names repeat across Order + Customer.
     expect(pageNames).toEqual(["Detail", "Detail", "Home", "List", "List", "New", "New"]);
@@ -115,7 +114,7 @@ describe("spike — AST-to-AST scaffold expansion", () => {
     const { model } = await parseFresh(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent { x: int }
             command CreateOrder {  }
             commandHandler CreateOrder(cmd: CreateOrder): Order id {
@@ -128,7 +127,8 @@ describe("spike — AST-to-AST scaffold expansion", () => {
     }
           }
         }
-        ui WebApp has scaffold(workflows: [placeOrder]) {
+        api MApi has routes(of: M)
+        ui WebApp has pages(of: [MApi]) {
         }
       }
     `);
@@ -139,15 +139,16 @@ describe("spike — AST-to-AST scaffold expansion", () => {
     expect(pageNames).toContain("PlaceOrderWorkflow");
   });
 
-  it("override-by-name is scope-local: an explicit area page suppresses the scaffolded one", async () => {
+  it("override-by-name is scope-local: an explicit area page suppresses the synthesised one", async () => {
     const { model } = await parseFresh(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
-        ui WebApp has scaffold(aggregates: [Order]) {
+        api MApi has routes(of: M)
+        ui WebApp has pages(of: [MApi]) {
           area Orders {
             page List {
               route: "/custom"
@@ -158,7 +159,7 @@ describe("spike — AST-to-AST scaffold expansion", () => {
       }
     `);
     const ui = uiOf(model, "WebApp");
-    // The scaffold's synthesised `area Orders` merges into the explicit one;
+    // The macro's synthesised `area Orders` merges into the explicit one;
     // exactly ONE page named `List` survives in that area — the explicit one
     // (with the custom route).  The synthesised List is suppressed.
     const lists = allPageNames(ui).filter((n) => n === "List");
@@ -169,8 +170,7 @@ describe("spike — AST-to-AST scaffold expansion", () => {
     const explicitList = (ordersArea?.members ?? []).find(
       (m): m is Page => m.$type === "Page" && m.name === "List",
     );
-    // The explicit page has props (route + body); synthesised pages in this
-    // spike still carry their scaffolded body.
+    // The explicit page has props (route + body).
     expect(explicitList!.props.length).toBeGreaterThan(0);
     const route = explicitList!.props.find((p) => p.$type === "RouteProp") as
       | { value: string }
@@ -193,11 +193,12 @@ describe("spike — AST-to-AST scaffold expansion", () => {
     const { model, errors } = await parseFresh(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
-        ui WebApp has scaffold(aggregates: [Order]) {
+        api MApi has routes(of: M)
+        ui WebApp has pages(of: [MApi]) {
         }
       }
     `);

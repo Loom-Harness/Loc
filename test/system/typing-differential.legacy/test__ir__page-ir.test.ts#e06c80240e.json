@@ -1,5 +1,5 @@
 {
-  "test/ir/page-ir.test.ts#e06c80240e :: ir-differs": 2,
+  "test/ir/page-ir.test.ts#e06c80240e :: ir-differs": 1,
   "test/ir/page-ir.test.ts#e06c80240e :: nobody-knows": 2,
   "test/ir/page-ir.test.ts#e06c80240e :: unknown{unresolved-member}": 1,
   "test/ir/page-ir.test.ts#e06c80240e :: unknown{unresolved-name}": 1
