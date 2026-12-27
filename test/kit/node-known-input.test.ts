@@ -81,5 +81,8 @@ describe("node kit: known input", () => {
     expect((await app.request("/link?tenant=a")).status).toBe(204);
     expect((await app.request("/link?tenant=a&x=1")).status).toBe(422);
     expect((await app.request("/plain?tenant=a")).status).toBe(422);
+    // The two keys Hono's own query reader loses.
+    expect((await app.request("/plain?__proto__=1")).status).toBe(422);
+    expect((await app.request("/plain?=1")).status).toBe(422);
   });
 });

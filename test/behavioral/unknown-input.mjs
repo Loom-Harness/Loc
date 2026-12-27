@@ -64,6 +64,7 @@ export async function run() {
       named.message.startsWith("status is unknown") && named.params.field === "status" && ["page", "pageSize", "sort", "dir"].every((k) => named.params.accepted.includes(k)), named);
     refuses("a declared query refuses one too", await ask("GET", "/search?status=open&txt=a"), ["/txt"]);
     refuses("so does a route that reads no query at all", await ask("GET", "/orders/" + id + "?expand=lines"), ["/expand"]);
+    refuses("a key named __proto__ is refused like any other", await ask("GET", "/orders?__proto__=1"), ["/__proto__"]);
     refuses("so does a write", await ask("POST", "/orders?dryRun=true", order), ["/dryRun"]);
 
     refuses("a create refuses an unknown field", await ask("POST", "/orders", { ...order, colour: "red" }), ["/colour"]);

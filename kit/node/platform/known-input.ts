@@ -116,6 +116,18 @@ function refusedKey(
   };
 }
 
+/** Every key of the query string, a repeated one with the list of its values.
+ *  Hono's `queries()` loses the empty key and `__proto__`. */
+export function sentQuery(url: string): Record<string, string | string[]> {
+  const { searchParams } = new URL(url);
+  return Object.fromEntries(
+    [...new Set(searchParams.keys())].map((k) => {
+      const values = searchParams.getAll(k);
+      return [k, values.length === 1 ? values[0]! : values];
+    }),
+  );
+}
+
 /** What a route reads, as `createRoute` declares it. */
 export interface DeclaredRequest {
   readonly query?: unknown;
@@ -154,9 +166,7 @@ export function refuseUnknown(
       const result = { success: false, data, error: { issues: [...others, ...unknown] } };
       return refuse(result as never, c as never) as Response;
     };
-    const sent = Object.fromEntries(
-      Object.entries(c.req.queries()).map(([k, v]) => [k, v.length === 1 ? v[0] : v]),
-    );
+    const sent = sentQuery(c.req.url);
     const refusedQuery = await answer(query, sent, beside.query);
     if (refusedQuery) return refusedQuery;
     if (json && JSON_TYPE.test(c.req.header("content-type") ?? "")) {

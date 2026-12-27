@@ -2311,7 +2311,8 @@ the conforming backends, and the fix that established it.
   caller may not see: an `internal`, `secret` or `mask unless` field is refused
   as `field.unknown`. So is every field but `id` and `rowVersion` where not all
   callers of the route may read the record: its by-id read has a gate, asks for
-  a sign-in the route does not, or is not served.
+  a sign-in the route does not, or is not served, or a `deny`, a conditional
+  read level or a filter on `currentUser` leaves some callers without a row.
 - **What the runtime reads.** `page`, `pageSize`, `sort` and `dir` are declared
   by the routes that page. The `tenant` query parameter is accepted on the
   link-only `GET` routes that read it, and nowhere else. Headers are not checked.
@@ -2321,7 +2322,9 @@ the conforming backends, and the fix that established it.
   params: { field: "status", accepted: ["page", "pageSize", "sort", "dir"] } }]`.
 - **Not part of the guarantee (named).** A route whose body is a `raw body` or a
   form: a foreign client dictates that format, so what it adds, to the body or
-  the query, is ignored. An operation without parameters reads no body (RS-39).
+  the query, is ignored. A route that takes no body, such as an operation
+  without parameters or a `DELETE`, reads none and accepts any (RS-39); its
+  query is checked.
   An event and a stored row are not requests, so a key that another version of
   the model wrote is still accepted.
 - **Conforms.** node (both persistence adapters). The frozen backends drop the

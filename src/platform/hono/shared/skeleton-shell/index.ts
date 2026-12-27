@@ -506,7 +506,7 @@ import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import { type CurrentUser, verifyToken } from "./auth.js";
-import { type InputSchema, unknownKeys } from "./known-input.js";
+import { type InputSchema, sentQuery, unknownKeys } from "./known-input.js";
 
 /** One operation of the contract (src/contract.ts). */
 export interface Operation {
@@ -640,7 +640,7 @@ export function mount<O extends Operation>(
     if (!params.success) return invalid(c, c.req.param(), params.error.issues);
     const query = op.query.safeParse(c.req.query());
     // What the contract does not declare is refused by name, not dropped.
-    const strayQuery = unknownKeys(op.query as unknown as InputSchema, c.req.query());
+    const strayQuery = unknownKeys(op.query as unknown as InputSchema, sentQuery(c.req.url));
     if (!query.success || strayQuery.length > 0)
       return invalid(c, c.req.query(), query.error?.issues ?? [], strayQuery);
     let input: unknown;
