@@ -1,4 +1,8 @@
-import { DEFAULT_BODY_LIMIT, DEFAULT_UPLOAD_LIMIT } from "../../../ir/plan/body-limit.js";
+import {
+  DEFAULT_BODY_LIMIT,
+  DEFAULT_UPLOAD_LIMIT,
+  LARGEST_UPLOAD_LIMIT,
+} from "../../../ir/plan/body-limit.js";
 import type { PartnerLinkPlan } from "../../../ir/plan/cross-org-emit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
 import {
@@ -919,6 +923,10 @@ export function renderHttpIndex(
       ...(fileUpload
         ? [
             `  const maxUpload = Number(process.env.${RUNTIME_ENV.maxUploadBytes} ?? ${DEFAULT_UPLOAD_LIMIT});`,
+            // `!(… <= …)` also refuses text that is no number, which would lift the limit.
+            `  if (!(maxUpload <= ${LARGEST_UPLOAD_LIMIT})) {`,
+            `    throw new Error(\`${RUNTIME_ENV.maxUploadBytes} must be a number of bytes up to ${LARGEST_UPLOAD_LIMIT}: a file's size is a 32-bit integer. Got "\${process.env.${RUNTIME_ENV.maxUploadBytes}}".\`);`,
+            "  }",
             '  app.use("*", limitBody((path) => (path === "/files" || path === "/api/files" ? maxUpload : maxBody)));',
           ]
         : ['  app.use("*", limitBody(() => maxBody));']),

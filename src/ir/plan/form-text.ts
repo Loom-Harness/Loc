@@ -15,13 +15,17 @@
 //     inside the kind's range; a text that does not is refused in its field
 //     with the kind's code and message, and nothing is sent (P-UI-5);
 //   - an accepted text is sent as typed: a number kind as the number the
-//     digits spell, `money` as the trimmed text itself (its wire is a string).
+//     digits spell, `money` and `long` as the trimmed text itself (their wire is
+//     a string).
 //
 // The grammars and ranges are the wire codec's (`src/ir/util/codec.ts`), so a
 // form refuses exactly the text the server would refuse.  `FORM_TEXT_CASES` is
 // the rule's conformance table: every target's emitted parser is run over it.
+//
+// A frozen frontend refuses a `long` at its wire (`type:long@wire`) and keeps
+// the number rule it was frozen with for `long` (`LongText`).
 
-import { MONEY_WIRE_GRAMMAR, scalarCodec } from "../util/codec.js";
+import { integerWire, longWire, MONEY_WIRE_GRAMMAR } from "../util/codec.js";
 
 /** The field kinds whose input is text but whose wire value is parsed. */
 export const FORM_TEXT_KINDS = ["int", "long", "decimal", "money"] as const;
@@ -47,7 +51,7 @@ export interface FormTextRule {
   /** What a required field sends for a blank text. */
   readonly blankZero: 0 | "0";
   /** Inclusive bounds an integer's value must sit in. */
-  readonly range?: { readonly min: number; readonly max: number };
+  readonly range?: { readonly min: number | bigint; readonly max: number | bigint };
   /** The refusal of a text outside the grammar. */
   readonly refusal: FormTextRefusal;
   /** The refusal of an integer outside its range. */
@@ -58,8 +62,7 @@ export interface FormTextRule {
 const INTEGER_GRAMMAR = "^-?[0-9]+$";
 
 function integerRule(kind: "int" | "long"): FormTextRule {
-  const wire = scalarCodec(kind).wire;
-  if (wire.form !== "integer") throw new Error(`form-text: ${kind} is not an integer codec`);
+  const wire = integerWire(kind);
   return {
     kind,
     grammar: INTEGER_GRAMMAR,
@@ -74,6 +77,27 @@ function integerRule(kind: "int" | "long"): FormTextRule {
     },
   };
 }
+
+/** Digits, sent as they were typed. */
+function longTextRule(): FormTextRule {
+  const wire = longWire();
+  return {
+    ...integerRule("long"),
+    grammar: wire.grammar,
+    wire: "string",
+    blankZero: "0",
+    range: { min: wire.min, max: wire.max },
+    rangeRefusal: {
+      code: "field.integer-range",
+      message: "Must be between {min} and {max}",
+      params: { min: String(wire.min), max: String(wire.max) },
+    },
+  };
+}
+
+/** What a form sends for a `long`: its digits, or, on a frozen frontend, the
+ *  number they spell. */
+export type LongText = "digits" | "number";
 
 const RULES: Readonly<Record<FormTextKind, FormTextRule>> = {
   int: integerRule("int"),
@@ -97,9 +121,11 @@ const RULES: Readonly<Record<FormTextKind, FormTextRule>> = {
   },
 };
 
+const LONG_DIGITS = longTextRule();
+
 /** The rule of one text kind. */
-export function formTextRule(kind: FormTextKind): FormTextRule {
-  return RULES[kind];
+export function formTextRule(kind: FormTextKind, long: LongText = "number"): FormTextRule {
+  return kind === "long" && long === "digits" ? LONG_DIGITS : RULES[kind];
 }
 
 /** The text kind a primitive's form input parses as, or `undefined` for a
@@ -120,12 +146,18 @@ export function parseFormText(
   kind: FormTextKind,
   text: string,
   optional: boolean,
+  long: LongText = "number",
 ): FormTextOutcome {
-  const rule = RULES[kind];
+  const rule = formTextRule(kind, long);
   const t = text.trim();
   if (t === "") return { ok: true, value: optional ? null : rule.blankZero };
   if (!new RegExp(rule.grammar).test(t)) return refused(rule.refusal, t);
-  if (rule.wire === "string") return { ok: true, value: t };
+  if (rule.wire === "string") {
+    const { range } = rule;
+    return range && (BigInt(t) < range.min || BigInt(t) > range.max)
+      ? refused(rule.rangeRefusal ?? rule.refusal, t)
+      : { ok: true, value: t };
+  }
   const n = Number(t);
   if (rule.range && (n < rule.range.min || n > rule.range.max || !Number.isSafeInteger(n))) {
     return refused(rule.rangeRefusal ?? rule.refusal, t);
@@ -164,7 +196,16 @@ export const FORM_TEXT_CASES: readonly FormTextCase[] = (() => {
       "2147483648",
       "-2147483649",
     ],
-    long: ["1234567890123456", "9007199254740992", "abc", "1.5"],
+    long: [
+      "1234567890123456",
+      "9007199254740993",
+      "9223372036854775807",
+      "9223372036854775808",
+      "-9223372036854775808",
+      "-9223372036854775809",
+      "abc",
+      "1.5",
+    ],
     decimal: ["1.25", "-0.5", "3", "abc", "1e5", "NaN", "Infinity", "12,5", ".5", "1."],
     money: ["120.50", "0.0001", "-3", "007", "abc", "12abc", "1.2.3", "12,50", "+1", "1e2"],
   };

@@ -1,6 +1,7 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
 import { gridRouteRead } from "../../ir/plan/grid-read.js";
+import { holdsLong } from "../../ir/plan/long-widening.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { replacesShell } from "../../ir/plan/page-frame.js";
 import { pageAccess, visitorReach } from "../../ir/plan/public-pages.js";
@@ -28,9 +29,10 @@ import {
   projectPackageName,
   systemNamespace,
 } from "../../util/system-namespace.js";
+import { longClaimNames } from "../_expr/js-long.js";
 import { contractAggregate, frontendAggregatesOfContract } from "../_frontend/aggregate-model.js";
 import { buildApiModule } from "../_frontend/api-module.js";
-import { AUTH_SESSION_TS, authGateTsx } from "../_frontend/auth-ui.js";
+import { authGateTsx, authSessionTs } from "../_frontend/auth-ui.js";
 import { HIGHLIGHT_MODULE_VITE_TS } from "../_frontend/code-highlight.js";
 import { valueObjectIndexOfContract } from "../_frontend/component-prop-type.js";
 import {
@@ -53,6 +55,7 @@ import {
 import { LIB_SCHEMAS_PROV_TS, PROV_LINEAGE_SCHEMA_BLOCK } from "../_frontend/lib-schemas.js";
 import { localeDir } from "../_frontend/locale-meta.js";
 import { uiUsesLocaleSwitcher } from "../_frontend/locale-switcher-use.js";
+import { LONG_MODULE_TS } from "../_frontend/long-module.js";
 import { navPageNameFallbacks } from "../_frontend/menu-emitter.js";
 import { MONEY_TEXT_SOURCE } from "../_frontend/money-format.js";
 import { buildPageModuleIndex } from "../_frontend/page-identity.js";
@@ -486,7 +489,7 @@ export function generateReactFromContract(
     `export const DEFAULT_API_BASE = ${JSON.stringify(apiBaseUrl)};\n`,
   );
   if (authUi) {
-    out.set("src/auth/session.ts", AUTH_SESSION_TS);
+    out.set("src/auth/session.ts", authSessionTs(longClaimNames(contract.ui.user?.fields ?? [])));
     out.set(
       "src/auth/AuthGate.tsx",
       reach
@@ -910,6 +913,12 @@ export function generateReactFromContract(
   // dangle apart.
   if ([...out.values()].some((c) => c.includes(REF_LABEL_MARKER))) {
     out.set(REACT_REF_LABEL_PATH, REACT_REF_LABEL);
+  }
+  // A `long` has its JSON form from this module, so the entry loads it first.
+  if (holdsLong(ui) || [...out.values()].some((c) => /"\.[./]*(?:\/lib)?\/long"/.test(c))) {
+    out.set("src/lib/long.ts", LONG_MODULE_TS);
+    out.replace("src/lib/form-text.ts", formTextModuleTs("zod", "digits"));
+    out.replace("src/main.tsx", `import "./lib/long";\n${out.get("src/main.tsx")}`);
   }
   emitShellFiles(pack, out, {
     brand: brandTokens(host.theme),

@@ -1,6 +1,7 @@
 import { audienceUnsetReason } from "../../../generator/_auth/audience.js";
 import { bootRequiredAuthEnv } from "../../../generator/_auth/boot-required.js";
 import { claimShapes, UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
+import { longClaimNames } from "../../../generator/_expr/js-long.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
@@ -1563,8 +1564,9 @@ function systemValueFor(f: FieldIR): string {
   if (t.kind !== "primitive") return "null";
   switch (t.name) {
     case "int":
-    case "long":
       return "0";
+    case "long":
+      return "0n";
     case "decimal":
     case "money":
       return `"0"`;
@@ -1588,6 +1590,9 @@ function systemValueFor(f: FieldIR): string {
 // projects the configured claims onto the typed User shape.  Loom owns no
 // auth runtime beyond "validate a token"; the IdP owns everything else.
 // ---------------------------------------------------------------------------
+
+/** Whether a claim holds a `long`, or a list of them. */
+const isLongClaim = (f: FieldIR): boolean => longClaimNames([f]).length > 0;
 
 function renderOidcVerifier(
   user: UserIR,
@@ -1630,6 +1635,14 @@ function renderOidcVerifier(
       ? renderModuleType({ kind: "optional", inner: f.type })
       : renderModuleType(f.type);
     const raw = `claim(payload, ${JSON.stringify(path)})`;
+    if (isLongClaim(f)) {
+      const read = list
+        ? `(Array.isArray(${raw}) ? (${raw} as unknown[]) : []).map(claimLong).filter((v) => v !== null)`
+        : `claimLong(${raw})`;
+      return optional && list
+        ? `    ${f.name}: (${raw} == null ? null : ${read}) as ${t},`
+        : `    ${f.name}: ${read} as ${t},`;
+    }
     if (format !== null && list) {
       const read = `claimList(${raw}, ${JSON.stringify(format)})`;
       return optional
@@ -1641,6 +1654,24 @@ function renderOidcVerifier(
       ? `    ${f.name}: (${read} ?? null) as ${t},`
       : `    ${f.name}: ${read} as ${t},`;
   });
+  const longs = shapes.some((s) => isLongClaim(s.field));
+  const longHelper = longs
+    ? `
+/** A 64-bit integer claim, from its digits or from a JSON number; null when it
+ *  is absent, malformed or outside int64.  A number past 2^53 has already lost
+ *  its last digits, so it is malformed too. */
+function claimLong(value: unknown): bigint | null {
+  const text = typeof value === "number" && Number.isSafeInteger(value) ? String(value) : value;
+  if (typeof text !== "string" || !/^-?[0-9]+$/.test(text)) return null;
+  const n = BigInt(text);
+  return BigInt.asIntN(64, n) === n ? n : null;
+}
+`
+    : "";
+  const requiredLongs = shapes
+    .filter((s) => !s.optional && !s.list && isLongClaim(s.field))
+    .map((s) => ` || claimLong(claim(payload, ${JSON.stringify(s.path)})) === null`)
+    .join("");
   const requiredClaims = shapes
     .filter((s) => !s.optional && !s.list)
     .map(
@@ -1771,7 +1802,7 @@ function claim(payload: JWTPayload, path: string): unknown {
   }, payload);
 }
 
-${formatHelpers}
+${formatHelpers}${longHelper}
 /** The claim path (and wire format, for an identifier claim) of every REQUIRED
  *  scalar field — a verified token where one is absent or malformed does not
  *  describe a principal, so it is rejected (→ 401). */
@@ -1782,7 +1813,7 @@ const REQUIRED_CLAIMS: ${requiredType} = [${requiredClaims.join(", ")}];
  *  \`undefined\`: gates compare with \`!== null\`, which \`undefined\` would
  *  pass.  The auth middleware derives the request principal from this. */
 function toUser(payload: JWTPayload): UserClaims | null {
-  if (REQUIRED_CLAIMS.some(([path, format]) => ${requiredCheck})) return null;
+  if (REQUIRED_CLAIMS.some(([path, format]) => ${requiredCheck})${requiredLongs}) return null;
   return {
 ${toUserLines.join("\n")}
   };

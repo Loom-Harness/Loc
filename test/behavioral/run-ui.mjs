@@ -246,6 +246,19 @@ const STATIC_TEXT_PROBES = {
   },
 };
 
+/** The probe of a case that declares `"textAfter"`, read once the emitted suite has
+ *  stored its rows.  `long-route`: the page reads a `long` off its address, shows it and
+ *  hands it to a read, which answers the one row past it. */
+const TEXT_PROBES_AFTER = {
+  "long-route": {
+    name: "long route probe: a page keeps the digits of the long in its address",
+    route: "/seen/9007199254740993",
+    done: /Longer/,
+    judge: (text) =>
+      ["from 9007199254740993", "Longer"].filter((t) => !text.includes(t)).map((t) => `missing ${t}`),
+  },
+};
+
 /** `textProbe: "frame"` — the frame's landmarks, active link and not-found
  *  region on the built app (`frame-ui.mjs`). */
 async function frameUiProbe(origin) {
@@ -912,6 +925,17 @@ async function runCase(c) {
         await listRowsProbe(`http://127.0.0.1:${server.port}`, c.listRows).catch((err) => ({
           tier: "ui-probe",
           name: "list rows probe",
+          status: "fail",
+          error: String(err?.message ?? err),
+        })),
+      );
+    }
+    const after = TEXT_PROBES_AFTER[c.textAfter];
+    if (after) {
+      results.push(
+        await staticTextProbe(`http://127.0.0.1:${server.port}`, after).catch((err) => ({
+          tier: "ui-probe",
+          name: after.name,
           status: "fail",
           error: String(err?.message ?? err),
         })),

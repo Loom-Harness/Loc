@@ -39,8 +39,9 @@ const aggs = (...names: string[]): ReadonlyMap<string, AggregateIR> =>
 const noImports = () => new Map<string, string>();
 
 describe("componentPropTsType — scalars", () => {
-  it("maps each numeric primitive to `number`, not `string`", () => {
-    for (const n of ["int", "long", "decimal"] as PrimitiveName[]) {
+  it("maps a `long` to `bigint` and the other numerics to `number`", () => {
+    expect(componentPropTsType(prim("long"), aggs(), noImports())).toBe("bigint");
+    for (const n of ["int", "decimal"] as PrimitiveName[]) {
       expect(componentPropTsType(prim(n), aggs(), noImports())).toBe("number");
     }
   });

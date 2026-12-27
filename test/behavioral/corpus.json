@@ -150,6 +150,14 @@
       "oidcLogin": true
     },
     {
+      "name": "long-ui",
+      "ddd": "test/behavioral/long-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textAfter": "long-route"
+    },
+    {
       "name": "action-ui",
       "ddd": "test/behavioral/action-ui.ddd",
       "api": false,

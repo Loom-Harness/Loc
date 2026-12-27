@@ -868,9 +868,10 @@ function defaultClaim(name: string, t: TypeIR, permissions: readonly string[]): 
   if (info.refKind !== "primitive") return null;
   switch (info.primitive) {
     case "int":
-    case "long":
     case "decimal":
       return 0;
+    case "long":
+      return "0";
     case "bool":
       return true;
     case "datetime":

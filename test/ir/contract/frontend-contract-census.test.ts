@@ -86,7 +86,7 @@ const SHIPPED: Record<string, string[] | null> = {
     "storeAction",
     "style",
   ],
-  "ExprIR.convert": ["from", "target", "value"],
+  "ExprIR.convert": ["from", "optional", "target", "value"],
   "ExprIR.duration": ["amount", "unit"],
   "ExprIR.exists": null,
   "ExprIR.i18nFormat": ["format", "inner"],

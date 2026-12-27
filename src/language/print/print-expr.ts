@@ -6,6 +6,7 @@ import type {
   PostfixSuffix,
 } from "../generated/ast.js";
 import { isCallSuffix, isMemberSuffix } from "../generated/ast.js";
+import { intLiteralValue } from "../int-literal.js";
 
 // ---------------------------------------------------------------------------
 // AST → `.ddd` source printer for expressions.
@@ -146,7 +147,7 @@ export function printExpr(node: Expression): string {
       return `${out}\``;
     }
     case "IntLit":
-      return String(node.value);
+      return String(intLiteralValue(node));
     case "DecLit":
       return node.value;
     // No `MoneyLit` case: `money("10.50")` is a `PrimitiveConversion` over a

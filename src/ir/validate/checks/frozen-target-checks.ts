@@ -57,6 +57,7 @@ import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { ignoresStamps } from "../../plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { linkOnlyRoutes } from "../../plan/link-tenant.js";
+import { type LongUse, longClaimsOf, longUsesOf, longUsesOfUi } from "../../plan/long-surface.js";
 import { projectionRowMasks } from "../../plan/mask-points.js";
 import { contextsOf } from "../../plan/mask-stores.js";
 import { membershipRole } from "../../plan/membership-role.js";
@@ -142,6 +143,12 @@ const hiddenValueObjectFields = (ctx: BoundedContextIR): ConstructUse[] =>
         origin: f.origin,
       })),
   );
+
+const longConstruct = (u: LongUse): ConstructUse => ({
+  what: `'${u.where}'`,
+  source: u.where,
+  ...(u.origin ? { origin: u.origin } : {}),
+});
 
 /** The reads of `ctx` whose condition `matches`. */
 const queryConditions = (
@@ -1662,6 +1669,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           what: `${p.kind} '${ctx.name}.${p.name}'`,
           source: `${ctx.name}/${p.kind}/${p.name}`,
         })),
+  },
+  "type:long@wire": {
+    label: "a `long`, a decimal string on the wire",
+    backend: (ctx) => longUsesOf(ctx).map(longConstruct),
+    // A ui's api client carries every record its host's contexts serve.
+    ui: (ui, sys, d) => {
+      const hosted = new Set(d.contextNames);
+      return [
+        ...longUsesOfUi(ui),
+        ...sys.subdomains
+          .flatMap((s) => s.contexts)
+          .filter((c) => hosted.has(c.name))
+          .flatMap(longUsesOf),
+      ].map(longConstruct);
+    },
+    system: (sys) => longClaimsOf(sys.user).map(longConstruct),
   },
   "type:structuralRecord@body": {
     label: "a record answered where another record with the same fields is named",

@@ -55,7 +55,27 @@ export function forbiddenTexts(
     : { title: authGateMessage("forbiddenTitle"), body: authGateMessage("forbiddenBody") };
 }
 
-/** `src/auth/session.ts` — session probe + sign-in/out redirects. */
+/** `src/auth/session.ts` — session probe + sign-in/out redirects.  The claims
+ *  in `longClaims` arrive as decimal digits and are read into a `bigint`. */
+export function authSessionTs(longClaims: readonly string[]): string {
+  if (longClaims.length === 0) return AUTH_SESSION_TS;
+  return AUTH_SESSION_TS.replace(
+    "/** Probe the current session.",
+    `/** The claims a 64-bit integer travels in, as its decimal digits. */
+const LONG_CLAIMS: readonly string[] = ${JSON.stringify(longClaims)};
+
+function readLongs(me: SessionUser): SessionUser {
+  const read = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(read) : typeof v === "string" ? BigInt(v) : v;
+  return Object.fromEntries(
+    Object.entries(me).map(([k, v]) => [k, LONG_CLAIMS.includes(k) ? read(v) : v]),
+  );
+}
+
+/** Probe the current session.`,
+  ).replace("? (me as SessionUser) : null", "? readLongs(me as SessionUser) : null");
+}
+
 export const AUTH_SESSION_TS = `// Auto-generated.
 import { ApiError, api } from "../api/client";
 import { API_BASE_URL } from "../api/config";

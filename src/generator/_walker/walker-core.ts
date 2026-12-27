@@ -1549,8 +1549,9 @@ function wireTsOfActionParam(action: ActionIR): string | undefined {
     case "guid":
       return "string";
     case "int":
-    case "long":
       return "number";
+    case "long":
+      return "bigint";
     case "bool":
       return "boolean";
     default:
@@ -2126,7 +2127,12 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
       // Implicit-string-concat in page bodies (`"Active: " + count`) injects a
       // `convert` IR node around the non-string operand; the leaf emits the
       // per-language cast (`String(x)` on JS, `string x` on F#).
-      return ctx.target.exprConvert(emitExpr(expr.value, ctx), expr.target, expr.from);
+      return ctx.target.exprConvert(
+        emitExpr(expr.value, ctx),
+        expr.target,
+        expr.from,
+        expr.optional,
+      );
     case "paren":
       // Explicit grouping — `(a + b) * c`.  Every walker target embeds a
       // language that groups with round brackets (JS, F#, Dart), so this needs

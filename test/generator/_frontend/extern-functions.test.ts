@@ -55,7 +55,7 @@ describe("buildExternFunctionSignature — the type table", () => {
 
   it("maps every supported primitive to its TS equivalent", () => {
     expect(roundTrip(prim("int"))).toBe("number");
-    expect(roundTrip(prim("long"))).toBe("number");
+    expect(roundTrip(prim("long"))).toBe("bigint");
     expect(roundTrip(prim("decimal"))).toBe("number");
     expect(roundTrip(prim("bool"))).toBe("boolean");
     expect(roundTrip(prim("string"))).toBe("string");

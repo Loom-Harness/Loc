@@ -7,7 +7,7 @@ system Fixture {
       budget: money
       rate: decimal
       qty: int
-      big: long
+      big: int
       derived roundedAmount: money = amount.round(2)
       derived wholeAmount: money = amount.round()
       derived absQty: int = qty.abs()
@@ -22,7 +22,7 @@ system Fixture {
     criterion InvoicesWholeAbove(q: money) of Invoice = this.amount.round() > q
     criterion InvoicesByAbsQty(n: int) of Invoice = this.qty.abs() > n
     criterion InvoicesCappedAt(q: money) of Invoice = this.amount.min(q) == q
-    criterion InvoicesByMaxBig(l: long) of Invoice = this.big.max(l) == l
+    criterion InvoicesByMaxBig(l: int) of Invoice = this.big.max(l) == l
     criterion InvoicesByRateBand(r: decimal) of Invoice = this.rate.floor() <= r && this.rate.ceil() >= r
   }
 

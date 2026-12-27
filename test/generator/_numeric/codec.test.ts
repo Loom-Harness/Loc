@@ -53,9 +53,9 @@ describe("wireCodecFor — the decision table (RS-12 / RS-24)", () => {
     expect(wireCodecFor("decimal")).toEqual({ wireForm: "number" });
   });
 
-  it("int and long are wire NUMBERs", () => {
+  it("int is a wire NUMBER and long a wire STRING", () => {
     expect(wireCodecFor("int")).toEqual({ wireForm: "number" });
-    expect(wireCodecFor("long")).toEqual({ wireForm: "number" });
+    expect(wireCodecFor("long")).toEqual({ wireForm: "string" });
   });
 
   it("is a total table over every NumericKind (four rows, no more, no fewer)", () => {

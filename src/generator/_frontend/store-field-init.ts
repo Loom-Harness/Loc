@@ -20,6 +20,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import type { ExprIR, StateFieldIR } from "../../ir/types/loom-ir.js";
 import { storeInitNonConstant } from "../../ir/util/store-init.js";
 import { nullishOperand } from "../_expr/coalesce.js";
+import { jsLongConvert, jsLongLiteral } from "../_expr/js-long.js";
 import { defaultInitForJs } from "../_walker/js-target-helpers.js";
 
 /** Render a store-field `= <init>` as JS.  The admitted set is exactly
@@ -39,6 +40,7 @@ function renderStoreInit(e: ExprIR, field: string): string {
       if (e.lit === "string") return JSON.stringify(e.value);
       if (e.lit === "null") return "null";
       if (e.lit === "now") break;
+      if (e.lit === "long") return jsLongLiteral(e.value);
       return e.value;
     case "list":
       return `[${e.elements.map(r).join(", ")}]`;
@@ -60,6 +62,7 @@ function renderStoreInit(e: ExprIR, field: string): string {
       break;
     case "convert":
       if (e.target === "string") return `String(${r(e.value)})`;
+      if (e.target === "long") return jsLongConvert(r(e.value), e) ?? r(e.value);
       break;
     // Not constants: refused by `loom.store-init-not-constant`.
     case "exists":

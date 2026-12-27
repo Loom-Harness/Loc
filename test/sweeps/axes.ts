@@ -547,7 +547,7 @@ export function pageCells(): Cell[] {
        body: Stack { NumberField { "N", bind: n }, Field { "S", bind: s }, Toggle { "On", bind: lit }, PasswordField { "Pw", bind: pw }, MultilineField { "M", bind: memo }, Button { "a", onClick: setLit }, Button { "b", onClick: all }, Pick { setM: 3 }, Modal { open: open, title: "x", Text { "in" } } }`)}`,
   );
   // What a page holds for a slot of a route's URL, a page's own parameter included.
-  const routed = ["int", "decimal", "money", "bool", "string", "guid", "date"].map((type) =>
+  const routed = ["int", "long", "decimal", "money", "bool", "string", "guid", "date"].map((type) =>
     cell(
       `route.${type}`,
       `page Own(k: ${type}) { route: "/own/:k" body: QueryView { of: A.byPath(k: k), data: n => Text { \`{n}\` } } }

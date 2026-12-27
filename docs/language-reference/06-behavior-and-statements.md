@@ -466,7 +466,7 @@ operation addLines(n: int) {
 == node
 ```ts
 const fee = new Decimal("5");
-const count = n;
+const count = BigInt(n);
 ```
 == dotnet
 ```csharp
