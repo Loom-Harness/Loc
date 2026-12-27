@@ -67,6 +67,7 @@ import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
+import { connectionOf, partnerRowsOn, readingBeside } from "./database-handle.js";
 import { MIGRATIONS_DIR } from "./migrations.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
@@ -179,13 +180,12 @@ function renderTestMemberRoute(
   /** The membership's database, on a deployable with several. */
   database: string | undefined,
 ): string[] {
-  const on = database === undefined ? "db" : `${T.databaseHandle}(${JSON.stringify(database)})`;
   const seat = ref(tsNamed(NODE_MODULES.membershipStore, "seatMember"));
   return [
     `    app.post(${JSON.stringify(TEST_MEMBER_PATH)}, async (c) => {`,
     ...testHookGuard(),
     "      const member = (await c.req.json()) as { user: string; tenant: string; role: string; email: string | null };",
-    `      await ${seat}(${on}, ${T.systemScope}("test member"), member.user, member.tenant, member.role, member.email);`,
+    `      await ${seat}(${connectionOf(database)}, ${T.systemScope}("test member"), member.user, member.tenant, member.role, member.email);`,
     `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
     "    });",
   ];
@@ -400,16 +400,12 @@ function renderMembershipRoleLookup(
   database: string | undefined,
 ): string {
   const store = (name: string): string => ref(tsNamed(NODE_MODULES.membershipStore, name));
-  const on =
-    database === undefined
-      ? "(handle ?? db) as typeof db"
-      : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
   return [
     "{",
     usingMikro
-      ? `    roleOf: (userId, org) => ${store("activeRole")}(db, userId, org),`
-      : `    roleOf: (userId, org, handle) => ${store("activeRole")}(${on}, userId, org),`,
-    `    bind: (userId, email, name) => ${store("openMemberships")}(db, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
+      ? `    roleOf: (userId, org) => ${store("activeRole")}(${connectionOf(database)}, userId, org),`
+      : `    roleOf: (userId, org, handle) => ${store("activeRole")}(${readingBeside(database)}, userId, org),`,
+    `    bind: (userId, email, name) => ${store("openMemberships")}(${connectionOf(database)}, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
     "  }",
   ].join("\n");
 }
@@ -491,6 +487,8 @@ export function renderHttpIndex(
     /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
+    /** The partner rows' database, on a deployable with several. */
+    partnerDatabase?: string;
     /** The statement binding the middleware's registry read to this deployable's
      *  db, where a tenant can be closed or a body enters one. */
     bindTenantStates?: string;
@@ -646,7 +644,11 @@ export function renderHttpIndex(
   const isPartner = ref(tsNamed(NODE_MODULES.partnerStore, "isPartner"));
   const partnerMount =
     authRequired && options.partnerLink
-      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${usingMikro ? `(from) => ${isPartner}(db, from)` : `(from, handle) => ${isPartner}((handle ?? db) as typeof db, from)`});`
+      ? [
+          `  ${ref(tsNamed(authModule("middleware"), "bindPartnerRows"))}({`,
+          ...partnerRowsOn(options.partnerDatabase, isPartner, usingMikro).map((m) => `    ${m},`),
+          "  });",
+        ].join("\n")
       : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only
