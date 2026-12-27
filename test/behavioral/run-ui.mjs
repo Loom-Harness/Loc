@@ -45,6 +45,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromiumLaunchOptions, playwrightFallbackArgs } from "./browser-fallback.mjs";
 import { copyLocales, localesBeside } from "./case-source.mjs";
+import { pagePerPathProbe } from "./page-per-path-ui.mjs";
 import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
 import { uploadTimeProbe } from "./upload-time-ui.mjs";
 import {
@@ -453,6 +454,22 @@ async function reopenedDialogUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "page-per-path"`: one route opened on two records, on the pages
+ *  of `page-per-path-ui.ddd`. */
+async function pagePerPathUiProbe(origin) {
+  const name = "page-per-path probe: what was typed for one record stays with it";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await pagePerPathProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 async function staticTextProbe(origin, probe) {
   const { name } = probe;
   execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
@@ -740,6 +757,16 @@ async function runCase(c) {
           await uploadTimeUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "upload-time probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "page-per-path") {
+        results.push(
+          await pagePerPathUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "page-per-path probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
