@@ -1,3 +1,0 @@
-{
-  "test/generator/typescript/create-body-principal.test.ts#b5982e2134 :: unknown{no-rule}": {"n": 1, "why": "the seed row (`Org`): the pass has no rule for a seed row", "issue": "#6425"}
-}

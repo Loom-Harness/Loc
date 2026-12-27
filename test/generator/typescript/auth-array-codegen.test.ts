@@ -20,6 +20,7 @@ const FIXTURE = `
 system AuthArray {
   roles { admin }
   user { id: string role: string permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context C has handlers {
       aggregate Item is optimisticallyConcurrent, has crud {

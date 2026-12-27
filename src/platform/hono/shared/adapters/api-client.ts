@@ -60,7 +60,6 @@ import { responseWireFor, valueObjectWire } from "../../../../ir/util/response-w
 import { escapeTsIdent } from "../../../../util/naming.js";
 import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../../../../util/principal.js";
 import { resourceEnvUrlVar } from "../../../../util/resource-env.js";
-import { RUNTIME_HEADERS } from "../../../../util/runtime-wire-names.js";
 import { JOIN_URL_TS } from "./join-url.js";
 
 /** The aggregate an operation answers with, looked up ACROSS the system — the
@@ -508,8 +507,7 @@ function effectKeyScope(): string[] {
 
 /** The per-request capture of the caller's credential: the bearer token the
  *  auth middleware accepted (an `Authorization` header, or the HttpOnly
- *  `session` cookie the OIDC handshake sets) and, under the dev-stub verifier,
- *  the `x-dev-claims` override, plus the requested operating-tenant switch
+ *  `session` cookie the sign-in sets), plus the requested operating-tenant switch
  *  (and, when the system records access, its reason) so the callee re-runs its
  *  own switch gate.  Read back by every call to a callee that
  *  requires auth. */
@@ -525,8 +523,6 @@ function callerCredentialCapture(forwardsReason: boolean): string[] {
     `  const session = authorization ? null : ${T.sessionToken}(c.req.header("cookie"));`,
     `  if (authorization) headers.authorization = authorization;`,
     "  else if (session) headers.authorization = `Bearer ${session}`;",
-    `  const devClaims = c.req.header("${RUNTIME_HEADERS.devClaims}");`,
-    `  if (devClaims) headers["${RUNTIME_HEADERS.devClaims}"] = devClaims;`,
     `  const tenantContext = c.req.header("${CURRENT_TENANT_HEADER}");`,
     `  if (tenantContext) headers["${CURRENT_TENANT_HEADER}"] = tenantContext;`,
     ...(forwardsReason

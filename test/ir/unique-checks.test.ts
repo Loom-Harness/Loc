@@ -106,6 +106,7 @@ describe("`unique (…) ignoring tenantOwned` on a frozen target", () => {
   const sys = (platform: string) => `
     system Stock {
       user { id: guid  tenantId: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain S {
         tenancy using Org
         context C has handlers {

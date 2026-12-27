@@ -275,8 +275,8 @@ describe("QueryView macro", () => {
     // Presence/absence of the record, never `.length` of it — `.length` of one
     // record is `undefined`, so both collection guards would be false and the
     // page would render blank.
-    expect(tsx).toContain("!order.data &&");
-    expect(tsx).toContain("{ order.data && (");
+    expect(tsx).toMatch(/!order\.data\)+ && \(/);
+    expect(tsx).toContain("{ order.data && ");
     expect(tsx).not.toContain("order.data.length");
     expect(tsx).toContain("{order.data.status}");
   });

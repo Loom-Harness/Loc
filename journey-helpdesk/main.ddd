@@ -26,8 +26,7 @@ system Helpdesk {
     agentId: Agent id?
   }
 
-  // auth { oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") } }
-  // ^ disabled for local dev: with an oidc block there is no dev-stub verifier.
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Support {
     context Ticketing has handlers {

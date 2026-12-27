@@ -2,7 +2,8 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { bearer, startTestIssuer } from "../support/bearer.mjs";
 import {
   freePort,
   generate,
@@ -168,6 +169,13 @@ async function startsAndIsBound(
 describe.skipIf(!ENABLED)(
   "runtime-role gate over the generated node backend (LOOM_RUNTIME_ROLE_E2E=1)",
   () => {
+    // The apps with `auth: required` read their provider from the environment they inherit.
+    let issuer: Awaited<ReturnType<typeof startTestIssuer>>;
+    beforeAll(async () => {
+      issuer = await startTestIssuer();
+    });
+    afterAll(() => issuer?.stop());
+
     it("refuses UPDATE/DELETE on an append-only table as the runtime role; an owner is not bound", async () => {
       await withRuntimeRole(
         corpus("append-only.ddd"),
@@ -273,7 +281,7 @@ describe.skipIf(!ENABLED)(
         const enter = () =>
           fetch(`${base}/api/notes`, {
             headers: {
-              "x-dev-claims": Buffer.from(JSON.stringify(claims)).toString("base64"),
+              authorization: bearer(claims),
               "x-tenant-context": OTHER!,
               "x-access-reason": "ticket 1",
             },

@@ -93,7 +93,7 @@ describe("api clients forward the tenant switch alongside the credential", () =>
         src.replaceAll("__PLATFORM__", platformSource(platform)),
       );
       const carriers = [...files].filter(
-        ([, c]) => c.includes("x-dev-claims") && c.includes(CURRENT_TENANT_HEADER),
+        ([, c]) => /["'`]authorization["'`]/i.test(c) && c.includes(CURRENT_TENANT_HEADER),
       );
       expect(
         carriers.length,

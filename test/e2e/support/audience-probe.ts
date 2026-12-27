@@ -3,15 +3,11 @@ import * as net from "node:net";
 import { expect } from "vitest";
 
 // ---------------------------------------------------------------------------
-// OIDC audience enforcement probe (CR1-b / P0-4), shared by the four native
-// `*-oidc-e2e` legs.
+// OIDC audience enforcement probe, shared by the four native `*-oidc-e2e` legs.
 //
-// WHAT IT PROVES, AND WHY IT NEEDS A SECOND PROCESS.  All five backends resolve
-// the token audience as "the declared `audience:`, overridden by the
-// OIDC_AUDIENCE env var, empty ⇒ skip the `aud` check".  The `.ddd` fixtures
-// these legs generate declare no `audience:`, so their primary backend runs
-// with the check OFF — which is exactly the state every other assertion in
-// those suites needs (the seeded Keycloak token must be accepted).
+// Every backend requires a token's `aud` to carry the audience (OIDC_AUDIENCE,
+// else the declared `audience:`).  The primary backend of these legs expects the
+// audience the realm mints, so it accepts the seeded token.
 //
 // So the audience row cannot be another request against that process: env is
 // fixed at boot.  It boots ONE MORE instance of the SAME built artifact on its
@@ -26,8 +22,7 @@ import { expect } from "vitest";
 // ---------------------------------------------------------------------------
 
 /** An audience no IdP would mint for this stack — the token's `aud` cannot
- *  carry it, so a backend that READS OIDC_AUDIENCE must reject the token, and
- *  one that ignores it (node, before this) accepts it. */
+ *  carry it, so a backend that READS OIDC_AUDIENCE must reject the token. */
 export const WRONG_AUDIENCE = "loom-audience-that-no-token-carries";
 
 export async function freeTcpPort(): Promise<number> {
@@ -92,8 +87,8 @@ export async function expectAudienceEnforced(opts: AudienceProbeOptions): Promis
     expect(ready, `audience-strict backend never became healthy:\n${log}`).toBe(true);
 
     // The SAME token the primary answered 200 for is now rejected, because its
-    // `aud` does not carry OIDC_AUDIENCE.  A backend with no audience wiring
-    // (node, before CR1-b) answers 200 here.
+    // `aud` does not carry OIDC_AUDIENCE.  A backend that skips the check
+    // answers 200 here.
     const res = await fetch(`${base}/api/auth/me`, {
       headers: { authorization: `Bearer ${opts.token}` },
     });

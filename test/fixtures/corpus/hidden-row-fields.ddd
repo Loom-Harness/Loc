@@ -6,6 +6,7 @@
 // workflow's instances.  (`hidden-dead-letter`: the event a dead letter shows.)
 system HiddenRowFields {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Doors has handlers {
       event Coded { door: Door id, name: string, code: string secret, batch: int internal }

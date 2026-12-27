@@ -255,7 +255,7 @@ language Domain { term Customer { plural: Customers } }
 language Domain { term Customer { plural: Customers } }
 `);
     const content = files.get("web/src/pages/big.tsx")!;
-    expect(content).toContain("useListCustomerByOver(100000)");
+    expect(content).toContain('useListCustomerByOver(new Decimal("100000"))');
     expect(files.get("web/src/api/routes.ts")!).toMatch(
       /export function useListCustomerByOver\(amount\?: [^,)]*\bnumber\b/,
     );

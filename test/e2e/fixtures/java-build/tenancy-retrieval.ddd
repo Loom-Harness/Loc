@@ -12,6 +12,7 @@
 // one ambient source — it compiles under `gradle testClasses bootJar`.
 system JavaTenancyRetrieval {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     context Ledger has handlers {
