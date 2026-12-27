@@ -1592,60 +1592,6 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 4000 }
   deployable web { platform: web targets: api ui: App { Api: api } design: mantine port: 3000 }
 }`,
-  "loom.resource-context-unlisted": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st, other] port: 3002  serves: none }",
-    { secondContext: true },
-  ),
-  "loom.resource-duplicate": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st, st2] port: 3002  serves: none }",
-    { duplicateResource: true },
-  ),
-  "loom.resource-multiple-storages": `
-system P {
-  subdomain D {
-    context Orders has handlers {
-      aggregate Order has crud { name: string }
-    }
-    context Billing has handlers {
-      aggregate Invoice has crud { total: int }
-    }
-  }
-  api OrdersApi has routes(of: D)
-  storage pg { type: postgres }
-  storage pg2 { type: postgres }
-  resource st { for: Orders, kind: state, use: pg }
-  resource log { for: Orders, kind: eventLog, use: pg2 }
-  resource st2 { for: Billing, kind: state, use: pg }
-  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, log, st2] serves: OrdersApi port: 3000 }
-}`,
-  "loom.resource-several-databases-unsupported": `
-system P {
-  subdomain D {
-    context Orders has handlers {
-      aggregate Order has crud { name: string }
-      workflow Bill {
-        create(total: int) {
-          send Billing.OpenInvoice { total: total }
-        }
-      }
-    }
-    context Billing has handlers {
-      aggregate Invoice has crud { total: int }
-      published command OpenInvoice { total: int }
-      commandHandler OpenInvoiceHandler(cmd: OpenInvoice): Invoice id {
-        let i = Invoice.create(total: cmd.total)
-        return i.id
-      }
-    }
-  }
-  api OrdersApi has routes(of: D)
-  storage pg { type: postgres }
-  storage pg2 { type: postgres }
-  resource st { for: Orders, kind: state, use: pg }
-  resource st2 { for: Billing, kind: state, use: pg2 }
-  deployable api { platform: node { persistence: mikroorm } contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
-}`,
-
   "loom.default-deny-by-id-ungated": `
 system S {
   roles { admin }
@@ -4560,6 +4506,14 @@ system S {
   // must suit the kind, and a knob must suit the storage.  One fixture per
   // CODE; the `#slug`s are the individual knobs.
   "loom.reserved-type-name": repoOnly(`    valueObject Promise { v: string }`),
+  "loom.resource-context-unlisted": topology(
+    "deployable api2 { platform: node contexts: [Orders] dataSources: [st, other] port: 3002  serves: none }",
+    { secondContext: true },
+  ),
+  "loom.resource-duplicate": topology(
+    "deployable api2 { platform: node contexts: [Orders] dataSources: [st, st2] port: 3002  serves: none }",
+    { duplicateResource: true },
+  ),
   "loom.resource-kind-storage-mismatch": resourced("resource bad { for: C, kind: state, use: kv }"),
   "loom.resource-knob-kind-mismatch": resourced(
     "resource ttlBad { for: C, kind: state, use: pg, ttl: 1m }",
@@ -4606,6 +4560,24 @@ system S {
 }
 }`,
 
+  "loom.resource-multiple-storages": `
+system P {
+  subdomain D {
+    context Orders has handlers {
+      aggregate Order has crud { name: string }
+    }
+    context Billing has handlers {
+      aggregate Invoice has crud { total: int }
+    }
+  }
+  api OrdersApi has routes(of: D)
+  storage pg { type: postgres }
+  storage pg2 { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  resource log { for: Orders, kind: eventLog, use: pg2 }
+  resource st2 { for: Billing, kind: state, use: pg }
+  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, log, st2] serves: OrdersApi port: 3000 }
+}`,
   // A resource handle is ambient over the whole context, but only the
   // application-layer emitters (workflow / command+query handler) have the
   // resource client in scope — a domainService body is rejected too.
@@ -4653,6 +4625,34 @@ system S {
   resource jobs { for: C, kind: queue, use: mq }
   deployable d { platform: node, contexts: [C], dataSources: [st, jobs], serves: A, port: 4000 }
 }`,
+  "loom.resource-several-databases-unsupported": `
+system P {
+  subdomain D {
+    context Orders has handlers {
+      aggregate Order has crud { name: string }
+      workflow Bill {
+        create(total: int) {
+          send Billing.OpenInvoice { total: total }
+        }
+      }
+    }
+    context Billing has handlers {
+      aggregate Invoice has crud { total: int }
+      published command OpenInvoice { total: int }
+      commandHandler OpenInvoiceHandler(cmd: OpenInvoice): Invoice id {
+        let i = Invoice.create(total: cmd.total)
+        return i.id
+      }
+    }
+  }
+  api OrdersApi has routes(of: D)
+  storage pg { type: postgres }
+  storage pg2 { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  resource st2 { for: Billing, kind: state, use: pg2 }
+  deployable api { platform: node { persistence: mikroorm } contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
+}`,
+
   "loom.retrieval-where-column-column":
     repoOnly(`    aggregate Thing has crud { name: string  other: string }
     retrieval Same() of Thing { where name == other }`),
