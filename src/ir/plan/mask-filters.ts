@@ -35,7 +35,7 @@ import {
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
-import { homeOf, type MaskScope, maskScope, scopesOf } from "./mask-scope.js";
+import { homesOf, type MaskScope, maskScope } from "./mask-scope.js";
 
 /** One read whose answer tells what it compared a `secret` with. */
 export interface SecretFilter {
@@ -75,20 +75,25 @@ export function secretFilters(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
 ): SecretFilters {
-  const own = maskScope(ctx);
-  const scopeOf = scopesOf(ctx, contexts);
+  const own = maskScope(ctx, contexts);
   // The hidden fields of the events a stored-event column was found to hold.
   const inStoredEvent = new Set<string>();
   const columnLabel = (owner: string, member: string): Label => {
-    const home = homeOf(owner, ctx, contexts);
-    const agg = home.aggregates.find((a) => a.name === owner);
-    if (!agg || storedEventField(agg) !== member) return scopeOf(owner).memberLabel(owner, member);
-    const vias = home.events.flatMap((e) => {
-      const shown = forApiRead(e.fields).filter((f) => !fieldMask(f));
-      return e.fields.filter((f) => !shown.includes(f)).map((f) => `${e.name}.${f.name}`);
-    });
+    const logs = homesOf(owner, ctx, contexts).filter((home) =>
+      home.aggregates.some((a) => a.name === owner && storedEventField(a) === member),
+    );
+    if (logs.length === 0) return own.memberLabel(owner, member);
+    const vias = logs
+      .flatMap((home) => home.events)
+      .flatMap((e) => {
+        const shown = forApiRead(e.fields).filter((f) => !fieldMask(f));
+        return e.fields.filter((f) => !shown.includes(f)).map((f) => `${e.name}.${f.name}`);
+      });
     for (const via of vias) inStoredEvent.add(via);
-    return new Map(vias.map((via) => [via, NOBODY] as const));
+    return new Map([
+      ...own.memberLabel(owner, member),
+      ...vias.map((via) => [via, NOBODY] as const),
+    ]);
   };
 
   const found = new Map<string, SecretFilter>();
@@ -105,7 +110,7 @@ export function secretFilters(
       },
       functionOf: (o: string | undefined, n: string) => {
         const owner = o ?? over;
-        return owner === undefined ? undefined : scopeOf(owner).functionOf(owner, n);
+        return owner === undefined ? undefined : own.functionOf(owner, n);
       },
     };
     const label = labelOf(e, scope, (x, l) => waived.set(x, [...l.keys()]));
