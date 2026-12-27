@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
+import { asRoot } from "../_helpers/versioned.js";
 import {
   assertExternUserModulesUnchanged,
   seedExternUserModules,
@@ -96,7 +97,7 @@ describe.skipIf(!ENABLED)("generated svelte project builds (svelte-check + vite 
         try {
           const src = source ?? fs.readFileSync(path.join(repoRoot, ddd), "utf-8");
           const dddPath = path.join(work, "main.ddd");
-          fs.writeFileSync(dddPath, injectDesign(src, pack));
+          fs.writeFileSync(dddPath, asRoot(injectDesign(src, pack)));
           const project = path.join(work, "out", "web");
           const userHashes = seedExternUserModules(project, userModules ?? {});
           const run = (cmd: string, cwd: string) => sh(cmd, { cwd, timeout: 600_000 });

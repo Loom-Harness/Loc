@@ -95,6 +95,12 @@ function renderExternHandlerImpl(h: Handler, ctx: EnrichedBoundedContextIR): str
     : "commandHandler";
   const throwMsg = `extern ${kind} '${h.name}' is not implemented — fill in ${externImplFilePath(ctx.name, h.name)}`;
   const contract = contextModules(ctx.name).handlerContract(handlerKebab(h.name));
+  const acting =
+    kind === "commandHandler"
+      ? `
+// A row changes through the functions of its \`<aggregate>.gates.ts\`, which take
+// \`ctx.work\`; \`ctx.repositories\` store what they return.`
+      : "";
   const type = (name: string): string => refType(tsNamed(contract, name));
   return `// This file is yours: it is written only when it is missing, and
 // regeneration never overwrites it, so your implementation survives.
@@ -102,7 +108,7 @@ function renderExternHandlerImpl(h: Handler, ctx: EnrichedBoundedContextIR): str
 // (the one external-service call this handler wraps).  \`ctx\` is what the
 // generated wrapper gives it.  Its types, and the request's and result's, are
 // generated from the model in ./${handlerKebab(h.name)}-handler-contract.ts.
-// Return domain values: the generated route serializes them and applies the masks.
+// Return domain values: the generated route serializes them and applies the masks.${acting}
 ${tsImportSlot(NODE_MODULES.errors)}
 ${tsImportSlot(contract, { order: [hatchCtxName(h), hatchRequestName(h), hatchResultName(h)] })}
 

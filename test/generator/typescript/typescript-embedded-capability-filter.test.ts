@@ -143,12 +143,12 @@ describe("node embedded principal (tenancy) capability filter (DEBT-02 Slice A)"
   });
 
   it("weaves the scope into the synthesized findAll", async () => {
-    expect(await principalRepo()).toContain("where(orderScope({ by: this.work.caller }))");
+    expect(await principalRepo()).toContain("where(orderScope({ by: this.#work.caller }))");
   });
 
   it("ANDs the scope into findById so a guessed cross-tenant id can't leak", async () => {
     expect(await principalRepo()).toContain(
-      "where(and(eq(schema.orders.id, id), orderScope({ by: this.work.caller })))",
+      "where(and(eq(schema.orders.id, id), orderScope({ by: this.#work.caller })))",
     );
   });
 
@@ -156,7 +156,7 @@ describe("node embedded principal (tenancy) capability filter (DEBT-02 Slice A)"
   // query, so the scope ANDs into the criterion's predicate.
   it("ANDs the scope into a criterion read's own predicate", async () => {
     expect(await principalRepo()).toMatch(
-      /async findByCode\(code: string[\s\S]*?where\(and\(ordersByCodeCriterion\(code\), orderScope\(\{ by: this\.work\.caller \}\)\)\)/,
+      /async findByCode\(code: string[\s\S]*?where\(and\(ordersByCodeCriterion\(code\), orderScope\(\{ by: this\.#work\.caller \}\)\)\)/,
     );
   });
 });

@@ -16,7 +16,7 @@ system S {
     }
   }
   api A has routes(of: Sales)
-  ui W { page P { route: "/o/:id"  body: ${form} } }
+  ui W { page P(id: Order id) { route: "/o/:id"  body: ${form} } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }

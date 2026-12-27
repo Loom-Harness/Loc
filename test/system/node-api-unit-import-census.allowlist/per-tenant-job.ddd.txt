@@ -1,5 +1,2 @@
-per-tenant-job.ddd d/books-api/closing.routes.ts repository ledger/closing.repository
-per-tenant-job.ddd d/books-api/org.routes.ts repository directory/org.repository
-per-tenant-job.ddd d/books-api/routes.ts host-schema host/schema
 per-tenant-job.ddd d/books-api/routes.ts repository directory/org.repository
 per-tenant-job.ddd d/books-api/routes.ts repository ledger/closing.repository

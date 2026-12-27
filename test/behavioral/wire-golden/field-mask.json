@@ -372,15 +372,31 @@
       "seq": 25,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": [],
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 26,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 27,
       "method": "POST",
       "path": "/api/employees/{id}/promote",
       "status": 422,
@@ -401,7 +417,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 28,
       "method": "POST",
       "path": "/api/employees",
       "status": 201,
@@ -410,74 +426,68 @@
       }
     },
     {
-      "seq": 28,
-      "method": "GET",
-      "path": "/api/employees/{id}",
-      "status": 200,
-      "body": {
-        "badge": null,
-        "grade": 1,
-        "id": "<volatile:key>",
-        "name": "Ladder",
-        "nationalId": null,
-        "reviews": [],
-        "rowVersion": 1,
-        "salary": null
-      }
-    },
-    {
       "seq": 29,
       "method": "GET",
       "path": "/api/employees/{id}",
-      "status": 200,
+      "status": 401,
       "body": {
-        "badge": null,
-        "grade": 1,
-        "id": "<volatile:key>",
-        "name": "Ladder",
-        "nationalId": null,
-        "reviews": [],
-        "rowVersion": 1,
-        "salary": null
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/employees/{id}",
+        "instance": "/api/employees/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 30,
       "method": "GET",
-      "path": "/api/employees",
+      "path": "/api/employees/{id}",
       "status": 200,
       "body": {
-        "items": [
-          {
-            "badge": null,
-            "grade": 2,
-            "id": "<volatile:key>",
-            "name": "Ada",
-            "nationalId": null,
-            "reviews": [],
-            "rowVersion": 1,
-            "salary": null
-          },
-          {
-            "badge": null,
-            "grade": 1,
-            "id": "<volatile:key>",
-            "name": "Ladder",
-            "nationalId": null,
-            "reviews": [],
-            "rowVersion": 1,
-            "salary": null
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 2,
-        "totalPages": 1
+        "badge": null,
+        "grade": 1,
+        "id": "<volatile:key>",
+        "name": "Ladder",
+        "nationalId": null,
+        "reviews": [],
+        "rowVersion": 1,
+        "salary": null
       }
     },
     {
       "seq": 31,
       "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "badge": null,
+        "grade": 1,
+        "id": "<volatile:key>",
+        "name": "Ladder",
+        "nationalId": null,
+        "reviews": [],
+        "rowVersion": 1,
+        "salary": null
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/employees",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/employees",
+        "instance": "/api/employees",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
       "path": "/api/employees",
       "status": 200,
       "body": {
@@ -510,56 +520,62 @@
       }
     },
     {
-      "seq": 32,
-      "method": "POST",
-      "path": "/api/employees/{id}/update",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/employees/{id}/update",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 33,
-      "method": "POST",
-      "path": "/api/employees/{id}/update",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/employees/{id}/update",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 34,
-      "method": "POST",
-      "path": "/api/employees/{id}/update",
-      "status": 204,
-      "body": ""
+      "method": "GET",
+      "path": "/api/employees",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "badge": null,
+            "grade": 2,
+            "id": "<volatile:key>",
+            "name": "Ada",
+            "nationalId": null,
+            "reviews": [],
+            "rowVersion": 1,
+            "salary": null
+          },
+          {
+            "badge": null,
+            "grade": 1,
+            "id": "<volatile:key>",
+            "name": "Ladder",
+            "nationalId": null,
+            "reviews": [],
+            "rowVersion": 1,
+            "salary": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 35,
       "method": "POST",
       "path": "/api/employees/{id}/update",
-      "status": 204,
-      "body": ""
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/employees/{id}/update",
+        "instance": "/api/employees/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 36,
-      "method": "GET",
-      "path": "/api/employees/by_national_id?nid=NID-L",
+      "method": "POST",
+      "path": "/api/employees/{id}/update",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/employees/by_national_id",
+        "instance": "/api/employees/{id}/update",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -567,6 +583,62 @@
     },
     {
       "seq": 37,
+      "method": "POST",
+      "path": "/api/employees/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/employees/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/employees/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/employees/{id}/update",
+        "instance": "/api/employees/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/employees/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/employees/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/employees/by_national_id?nid=NID-L",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/employees/by_national_id",
+        "instance": "/api/employees/by_national_id",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
       "method": "GET",
       "path": "/api/employees/by_national_id?nid=NID-L",
       "status": 403,
@@ -580,7 +652,35 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/employees/by_national_id?nid=NID-L",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/employees/by_national_id",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/ranking?grade=1",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/ranking",
+        "instance": "/api/ranking",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
       "method": "GET",
       "path": "/api/ranking?grade=1",
       "status": 403,
@@ -594,7 +694,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 46,
       "method": "GET",
       "path": "/api/ranking?grade=1",
       "status": 403,
@@ -608,7 +708,21 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/employees/{id}/history",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/employees/{id}/history",
+        "instance": "/api/employees/{id}/history",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
       "method": "GET",
       "path": "/api/employees/{id}/history",
       "status": 403,
@@ -622,7 +736,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 49,
       "method": "GET",
       "path": "/api/employees/{id}/history",
       "status": 403,

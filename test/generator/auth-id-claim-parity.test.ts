@@ -76,7 +76,7 @@ describe("id-typed user claim — the id type is IMPORTED where it is named", ()
     for (const suffix of ["auth/user-types.ts", "auth/oidc.ts"]) {
       const src = file(files, suffix);
       expect(src, `${suffix} names Ids.`).toContain("Ids.CustomerId");
-      expect(src, `${suffix} imports Ids`).toContain('import * as Ids from "../../host/ids";');
+      expect(src, `${suffix} imports Ids`).toContain('import type * as Ids from "../../host/ids";');
     }
   });
 });

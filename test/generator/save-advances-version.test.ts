@@ -36,9 +36,9 @@ async function fileOf(platform: string, shape: string, suffix: string): Promise<
   return hit![1];
 }
 
-/** The `save(...)` method body of a TS repository (up to the next method). */
+/** The body `save(...)` and `insert(...)` of a TS repository share (up to the next method). */
 function tsSave(repo: string): string {
-  const start = repo.indexOf("  async save(");
+  const start = repo.indexOf("  async #write(");
   expect(start).toBeGreaterThanOrEqual(0);
   const end = repo.indexOf("\n  async ", start + 1);
   return repo.slice(start, end === -1 ? undefined : end);

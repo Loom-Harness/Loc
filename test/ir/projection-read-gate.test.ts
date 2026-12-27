@@ -142,3 +142,41 @@ describe("what the rule leaves alone", () => {
     expect(errors).toEqual([]);
   });
 });
+
+describe("a folded projection over events of a read-gated aggregate", () => {
+  const FOLDED = "loom.projection-folds-gated-events";
+  const raises = `event Opened { desk: Desk id  name: string }
+      channel Desks { carries: Opened  delivery: broadcast  retention: ephemeral }
+      aggregate Desk { name: string  create(name: string) { name := name  emit Opened { desk: id, name: name } } }`;
+  const fold = (header = "") =>
+    `projection Seen keyed by desk ${header} { desk: Desk id  name: string  on(e: Opened) { name := e.name } }`;
+  const warned = async (body: string) =>
+    validateLoomModel(await buildLoomModel(model({ body }))).filter((d) => d.code === FOLDED);
+
+  it("warns, naming the aggregate and its gate", async () => {
+    const [d, ...rest] = await warned(`${raises} policy { read Desk requires ${GATE} } ${fold()}`);
+    expect(rest).toEqual([]);
+    expect(d?.severity).toBe("warning");
+    expect(d?.message).toContain("read Desk requires currentUser.role ==");
+  });
+
+  it.each([
+    [
+      "the projection has a gate",
+      `policy { read Desk requires ${GATE} } ${fold(`requires ${GATE}`)}`,
+    ],
+    [
+      "the projection is published",
+      `policy { read Desk requires ${GATE} } ${fold("requires true")}`,
+    ],
+    ["the aggregate is read by everyone", `policy { read Desk requires true } ${fold()}`],
+    ["the aggregate has no gate", fold()],
+    [
+      "something without a gate raises the event too",
+      `policy { read Desk requires ${GATE} } ${fold()}
+       commandHandler Tell(desk: Desk id) { emit Opened { desk: desk, name: "x" } }`,
+    ],
+  ])("is silent when %s", async (_, body) => {
+    expect(await warned(`${raises} ${body}`)).toEqual([]);
+  });
+});

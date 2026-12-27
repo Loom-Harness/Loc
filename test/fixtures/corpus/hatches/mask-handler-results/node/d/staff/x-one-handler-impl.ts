@@ -2,18 +2,9 @@
 // domain objects, as a user's implementation would; the generated wrapper owns
 // their wire projection and the field masks.
 import { AggregateNotFoundError } from "../kernel/errors";
-import { Employee } from "./employee";
-import type { User } from "../platform/auth/user-types";
-import type { EmployeeRepository } from "./employee.repository";
+import type { XOneCtx, XOneRequest, XOneResult } from "./x-one-handler-contract";
 
-/** What the hand-written body reaches: this context's repositories (inside the
- *  handler's unit of work), the caller. */
-export interface XOneCtx {
-  repositories: { employees: EmployeeRepository };
-  currentUser?: User;
-}
-
-export async function xOneImpl(request: { n: string }, ctx: XOneCtx): Promise<Employee> {
+export async function xOneImpl(request: XOneRequest, ctx: XOneCtx): Promise<XOneResult> {
   const [found] = await named(request.n, ctx);
   if (!found) throw new AggregateNotFoundError(`no employee is named ${request.n}`);
   return found;

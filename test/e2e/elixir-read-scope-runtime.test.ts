@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
-import { startPostgres } from "./support/tenancy-isolation-harness.js";
+import { startPostgres, writeSignedInModel } from "./support/tenancy-isolation-harness.js";
 
 // ---------------------------------------------------------------------------
 // The Ecto read scope at runtime, on real Postgres (#3964).
@@ -137,7 +137,10 @@ describe.skipIf(!ENABLED)(
           "utf8",
         );
         const dddPath = path.join(outDir, "read-scope.ddd");
-        fs.writeFileSync(dddPath, fixture.replaceAll("__PLATFORM__", platformSource("elixir")));
+        await writeSignedInModel(
+          dddPath,
+          fixture.replaceAll("__PLATFORM__", platformSource("elixir")),
+        );
         execSync(
           `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
           {

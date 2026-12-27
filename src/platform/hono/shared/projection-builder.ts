@@ -11,16 +11,16 @@ import {
 } from "../../../generator/_symbols/plan.js";
 import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
 import { storedWire } from "../../../generator/typescript/instance-wire.js";
-import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { PAGE_PARAMS, wirePageCall } from "../../../generator/typescript/list-page.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import {
   recordedAnswer,
   recordsState,
   servedArg,
   servedParam,
   servedStateLines,
-  workParam,
 } from "../../../generator/typescript/read-record.js";
 import type { TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
@@ -68,6 +68,7 @@ import {
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
 import { noticeType } from "../../../util/read-model-notice.js";
+import { WORK } from "./body-frame.js";
 import {
   foldIntoProjectionStore,
   openProjectionStore,
@@ -123,9 +124,6 @@ export function buildProjectionsFile(
   /** The deployable runs a broker consumer (`channelPlan(...).runsBrokerConsumer`),
    *  which must see a fold's failure to retry and park the message. */
   consumed = false,
-  /** The deployable emits the operating-scope switch gate
-   *  (`tenantContextPlan(...).gate`). */
-  operatingScope = false,
   /** Projections whose completion notice a ui listens to (`readModelNotices`):
    *  their folds answer the row they wrote and the tee announces it. */
   noticed: ReadonlySet<string> = new Set(),
@@ -171,7 +169,7 @@ export function buildProjectionsFile(
     }
   }
   body.push(...emitProjectionTee(folded, foldHandlers, delivery, consumed, noticed), "");
-  body.push(...emitProjectionRoutes(folded, ctx, operatingScope));
+  body.push(...emitProjectionRoutes(folded, ctx));
   const enums = enumPool(ctx);
   const valueObjects = valueObjectPool(ctx);
   return {
@@ -240,11 +238,9 @@ function emitFoldHandler(
     orderKey?.kind === "expr"
       ? renderTsExpr(orderKey.expr, { thisName: "state" })
       : `${N.binding(h.param)}.${p.correlationField}`;
-  // A tenant-scoped fold (`fold-tenancy.ts`) reads the event's tenant from its
-  // metadata — the dispatching frame's event origin (the raising request, or
-  // the frame the relay / consumer / stream append opened) — and folds into
-  // that tenant's row.  An event with no tenant (raised outside any principal)
-  // has no tenant's row to fold into.
+  // A tenant-scoped fold (`fold-tenancy.ts`) folds into the row of the tenant its
+  // reaction works in, the one the event was raised in.  An event with none (raised
+  // outside any principal) has no tenant's row to fold into.
   const scoped = foldTenancyFor(p) !== undefined;
   // A value-object default is bound once and spread over its leaf columns,
   // exactly as a fold write of the same field stores it.
@@ -265,21 +261,20 @@ function emitFoldHandler(
     consumerKey === undefined
       ? ""
       : `{ consumer: ${JSON.stringify(consumerKey)}, id: (${N.binding(h.param)} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} }, `;
-  const why = `fold ${h.event} into ${p.name}`;
   return [
     `export async function fold${h.event}Into${T}(`,
-    `  db: ${TT.Db},`,
+    `  ${WORK}: ${STORE_WORK},`,
     `  ${N.binding(h.param)}: ${TT.Events}.${h.event},`,
     announced ? `): Promise<{ key: string; tenant?: string } | undefined> {` : `): Promise<void> {`,
     ...(scoped
       ? [
-          `  const __tenant = ${TS.currentEventOrigin}()?.tenant;`,
+          `  const __tenant = ${WORK}.caller.tenant;`,
           `  if (__tenant == null) return${announced ? " undefined" : ""};`,
         ]
       : []),
     ...seeds.flatMap((sd) => sd.pre),
     ...(announced ? [`  const __key = ${keyExpr};`] : []),
-    `  ${announced ? "const __saved = " : ""}await ${foldIntoProjectionStore(p, "db", "__tenant", why)}${announced ? "__key" : keyExpr}, ${event}{${seed === "" ? "" : ` ${seed} `}}, (state) => {`,
+    `  ${announced ? "const __saved = " : ""}await ${foldIntoProjectionStore(p)}${announced ? "__key" : keyExpr}, ${event}{${seed === "" ? "" : ` ${seed} `}}, (state) => {`,
     ...foldSteps(p, h).map(
       (step) => `  ${renderFoldStep(step, foldContext(p, ctxDecls), ctxDecls)}`,
     ),
@@ -504,6 +499,7 @@ function emitProjectionTee(
   noticed: ReadonlySet<string> = new Set(),
 ): string[] {
   const relayed = delivery.size > 0;
+  const reacting = ref(tsNamed(NODE_MODULES.reactions, "reacting"));
   // event type → the fold calls it triggers.  One case per declared handler:
   // the tee and the fold-function emission above read the SAME list, so a case
   // can never name a symbol the module does not declare.
@@ -511,6 +507,7 @@ function emitProjectionTee(
   for (const p of projections) {
     for (const h of foldHandlers(p)) {
       const fn = `fold${h.event}Into${N.type(p.name)}`;
+      const run = `await ${reacting}(db, inner, "fold ${h.event} into ${p.name}", (work) => ${fn}(work, event as ${TT.Events}.${h.event}))`;
       // A relayed delivery row names the one fold it is for: that fold runs
       // and its failure fails the row, which the relay retries and parks.
       const dest = (delivery.get(h.event) ?? []).find(
@@ -521,7 +518,7 @@ function emitProjectionTee(
       // reaches the command or the folds and reactors after it.
       const isolated = [
         `try {`,
-        `            await ${fn}(db, event as ${TT.Events}.${h.event});`,
+        `            ${run};`,
         `          } catch (err) {`,
         `            const eventId = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? ${TS.randomUUID}();`,
         `            ${renderHonoStoreLogCall("reactorFailed", `handler: "${fn}", event_type: event.type, event_id: eventId, error: err instanceof Error ? err.message : String(err)`).replace(/^requestLog\(\)/, `${TS.requestLog}()`)}`,
@@ -532,14 +529,14 @@ function emitProjectionTee(
         ? isolated
         : dest === undefined
           ? `if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`
-          : `if (__destination === ${JSON.stringify(dest)}) {\n            await ${fn}(db, event as ${TT.Events}.${h.event});\n          } else if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`;
+          : `if (__destination === ${JSON.stringify(dest)}) {\n            ${run};\n          } else if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`;
       const calls = byEvent.get(h.event) ?? [];
       // The notice goes out after the fold's row is committed.
       calls.push(
         noticed.has(p.name)
           ? call.replaceAll(
-              `await ${fn}(db, event as ${TT.Events}.${h.event});`,
-              `${ref(tsNamed(NODE_MODULES.realtime, "publishNotice"))}("${noticeType(p.name)}", await ${fn}(db, event as ${TT.Events}.${h.event}));`,
+              `${run};`,
+              `${ref(tsNamed(NODE_MODULES.realtime, "publishNotice"))}("${noticeType(p.name)}", ${run});`,
             )
           : call,
       );
@@ -603,9 +600,7 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
   if (!gate) return [];
   const out: string[] = [];
   if (exprUsesCurrentUser(gate)) {
-    out.push(
-      `${pad}const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
-    );
+    out.push(`${pad}const currentUser = ${WORK}.caller.user;`);
   }
   out.push(
     `${pad}if (!(${renderTsExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(
@@ -619,49 +614,42 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
  *  `P.get(k)`), and the row's wire object. */
 function emitProjectionReaders(
   p: ProjectionIR,
-  operatingScope: boolean,
   paged: boolean,
   ctx: EnrichedBoundedContextIR,
 ): string[] {
-  const db = TT.Db;
   const rowType = storedProjectionRow(p);
-  // The principal is read once: whoever the frame runs as.
-  const scoped = foldTenancyFor(p) !== undefined;
-  const principal = scoped ? [`  const user = ${TS.requireCurrentUser}();`] : [];
-  const store = openProjectionStore(p, "db", "user", operatingScope);
+  const store = openProjectionStore(p, "work");
+  const masked = projectionRowMasks(p).length > 0;
+  const recorded = recordsProjection(p, ctx);
   return [
-    `export async function ${projectionRowsReaderName(p)}(db: ${db}): Promise<${rowType}[]> {`,
-    ...principal,
+    `export function ${projectionRowsReaderName(p)}(work: ${STORE_WORK}): Promise<${rowType}[]> {`,
     `  return ${store}.all();`,
     "}",
     "",
     ...(paged
       ? [
-          `export async function ${projectionPageReaderName(p)}(db: ${db}, ${PAGE_PARAMS}${recordsProjection(p, ctx) ? servedParam() : ""}) {`,
-          ...principal,
+          `export async function ${projectionPageReaderName(p)}(work: ${STORE_WORK}, ${PAGE_PARAMS}${recorded ? servedParam() : ""}) {`,
           `  const { rows, total } = await ${store}.page(page, pageSize);`,
-          `  return ${wirePageCall("rows", recordsProjection(p, ctx) ? `(row) => ${projectionWireName(p)}(row${servedArg})` : projectionWireName(p))};`,
+          `  return ${wirePageCall("rows", masked || recorded ? `(row) => ${projectionWireName(p)}(row${masked ? ", work" : ""}${recorded ? servedArg : ""})` : projectionWireName(p))};`,
           "}",
           "",
         ]
       : []),
-    `export async function ${projectionRowReaderName(p)}(db: ${db}, key: string): Promise<${rowType} | undefined> {`,
-    ...principal,
+    `export function ${projectionRowReaderName(p)}(work: ${STORE_WORK}, key: string): Promise<${rowType} | undefined> {`,
     `  return ${store}.get(key);`,
     "}",
     "",
     // The one place a row leaves by: the read routes and every handler answer
     // through it, as the caller.
-    ...exitOf(projectionWireName(p), rowSerializerName(p), recordsProjection(p, ctx)),
+    ...exitOf(projectionWireName(p), rowSerializerName(p), recorded),
     // What a body that only reads a row reads it through.
-    ...(recordsProjection(p, ctx) ? exitOf(projectionShownName(p), rowShownName(p), false) : []),
+    ...(recorded ? exitOf(projectionShownName(p), rowShownName(p), false) : []),
   ];
 
   function exitOf(name: string, serializer: string, recorded: boolean): string[] {
-    const caller = projectionRowMasks(p).length > 0 ? `, ${TS.requireCurrentUser}()` : "";
     return [
-      `export function ${name}(row: ${rowType}${recorded ? servedParam() : ""}) {`,
-      `  return ${ref(tsNamed(NODE_MODULES.projectionWires, serializer))}(row${caller}${recorded ? servedArg : ""});`,
+      `export function ${name}(row: ${rowType}${masked ? `, work: ${STORE_WORK}` : ""}${recorded ? servedParam() : ""}) {`,
+      `  return ${ref(tsNamed(NODE_MODULES.projectionWires, serializer))}(row${masked ? `, ${TS.userOf}(work.caller)` : ""}${recorded ? servedArg : ""});`,
       "}",
       "",
     ];
@@ -754,14 +742,41 @@ export function projectionRowReaderName(p: { name: string }): string {
   return `read${N.type(p.name)}Row`;
 }
 
+type Row = Pick<ProjectionIR, "name" | "stateFields">;
+
+/** What becomes of a row's wire object: an answer, one the read is recorded for, or a
+ *  value the body computes on. */
+export type RowAs = "answered" | "recorded" | "shown";
+
+const rowWireCall = (p: Row, serializer: string, row: string, as: RowAs): string =>
+  `${serializer}(${row}${projectionRowMasks(p).length > 0 ? `, ${WORK}` : ""}${as === "recorded" ? servedArg : ""})`;
+
+/** A row of `p` as its wire object, for the caller of the body's `work`. */
+export const projectionRowWire = (p: Row, row: string, as: RowAs): string =>
+  rowWireCall(
+    p,
+    ref(
+      tsNamed(
+        NODE_MODULES.projections,
+        as === "shown" ? projectionShownName(p) : projectionWireName(p),
+      ),
+    ),
+    row,
+    as,
+  );
+
+/** The same, in the module that declares the serializer. */
+const rowWire = (p: Row, row: string, as: RowAs): string =>
+  rowWireCall(p, projectionWireName(p), row, as);
+
 /** `<p>Wire` — a row as the projection's wire object. */
-export function projectionWireName(p: { name: string }): string {
+function projectionWireName(p: { name: string }): string {
   return `${N.stem(p.name)}Wire`;
 }
 
 /** `<p>Shown` — the same object, for a body that answers nothing of the row.
  *  Only a recorded projection has one. */
-export function projectionShownName(p: { name: string }): string {
+function projectionShownName(p: { name: string }): string {
   return `${N.stem(p.name)}Shown`;
 }
 
@@ -770,7 +785,6 @@ export function projectionShownName(p: { name: string }): string {
 function emitProjectionRoutes(
   projections: ProjectionIR[],
   ctx: EnrichedBoundedContextIR,
-  operatingScope: boolean,
 ): string[] {
   const forbiddenStatus = wireStatus("forbidden", ctx.structuralErrorStatuses);
   const paged = pagedListReads(ctx).projections;
@@ -781,8 +795,8 @@ function emitProjectionRoutes(
   const answer = ref(tsNamed(NODE_MODULES.wire, "answer"));
   const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
-    ...projections.flatMap((p) => emitProjectionReaders(p, operatingScope, paged.has(p.name), ctx)),
-    `export function projectionsRoutes(db: ${TT.Db}${projections.some((p) => recordsProjection(p, ctx)) ? workParam() : ""}): ${TS.OpenAPIHono} {`,
+    ...projections.flatMap((p) => emitProjectionReaders(p, paged.has(p.name), ctx)),
+    `export function projectionsRoutes(): ${TS.OpenAPIHono} {`,
     `  const app = new ${TS.OpenAPIHono}();`,
     "",
   ];
@@ -792,6 +806,7 @@ function emitProjectionRoutes(
     const statuses = projectionRouteStatuses(p, ctx);
     const gated = statuses.list.length > 0;
     const recorded = recordsProjection(p, ctx);
+    const as = recorded ? "recorded" : "answered";
     const problemLine = (status: number): string =>
       `        ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
     // A read is mounted only where the deployable serves it
@@ -822,13 +837,15 @@ function emitProjectionRoutes(
     }
     out.push(`    }),`);
     out.push(`    async (__c) => {`);
+    out.push(`      const ${WORK} = ${TS.requestWork}(__c);`);
     out.push(...gateLines(p, "      "));
-    out.push(`      const rows = await ${projectionRowsReaderName(p)}(db);`);
-    const rows = recorded
-      ? `rows.map((row) => ${projectionWireName(p)}(row${servedArg}))`
-      : `rows.map(${projectionWireName(p)})`;
+    out.push(`      const rows = await ${projectionRowsReaderName(p)}(${WORK});`);
+    const rows =
+      recorded || projectionRowMasks(p).length > 0
+        ? `rows.map((row) => ${rowWire(p, "row", as)})`
+        : `rows.map(${projectionWireName(p)})`;
     out.push(
-      `      return ${answer}(__c, ${recordedAnswer(`${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(${rows})`, p.name, "handed")}, 200);`,
+      `      return ${answer}(__c, ${recordedAnswer(`${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(${rows})`, p.name, WORK)}, 200);`,
     );
     out.push(`    },`);
     out.push(`  );`);
@@ -850,16 +867,18 @@ function emitProjectionRoutes(
     out.push(`      },`);
     out.push(`    }),`);
     out.push(`    async (__c) => {`);
+    out.push(`      const ${WORK} = ${TS.requestWork}(__c);`);
     out.push(`      const { key } = __c.req.valid("param");`);
     // The gate precedes the read: a caller who fails it must not learn whether
     // the key exists.
     out.push(...gateLines(p, "      "));
-    out.push(`      const row = await ${projectionRowReaderName(p)}(db, key);`);
+    out.push(`      const row = await ${projectionRowReaderName(p)}(${WORK}, key);`);
     // RS-27 extends here — a projection row read by its correlation KEY is a
     // by-id read.
     out.push(`      if (!row) ${tsNotFoundThrow(T, "key")}`);
-    const one = `${projectionWireName(p)}(row${recorded ? servedArg : ""})`;
-    out.push(`      return ${answer}(__c, ${recordedAnswer(one, p.name, "handed")}, 200);`);
+    out.push(
+      `      return ${answer}(__c, ${recordedAnswer(rowWire(p, "row", as), p.name, WORK)}, 200);`,
+    );
     out.push(`    },`);
     out.push(`  );`);
     if (!servesDerivedRoute(ctx, "get", `${base}/{key}`)) out.splice(byKeyAt);

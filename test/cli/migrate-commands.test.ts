@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import type { MigrationStatusReport, RecordMigrationReport } from "../../src/api/index.js";
 import { callTool } from "../../src/tools/index.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // `ddd migrate status` / `remove` / `rebase` over a real `migrations/`
@@ -49,7 +50,7 @@ afterEach(() => {
 function project(fields: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-migrate-"));
   tmpDirs.push(dir);
-  fs.writeFileSync(path.join(dir, "app.ddd"), model(fields));
+  fs.writeFileSync(path.join(dir, "app.ddd"), asRoot(model(fields)));
   return dir;
 }
 /** Every chain file under `migrations/`, as its path inside it. */
@@ -68,7 +69,7 @@ describe("ddd migrate status", () => {
       /context Sales\s+up to date at \d+ Initial/,
     );
 
-    fs.writeFileSync(path.join(dir, "app.ddd"), model("label: string  note: string?"));
+    fs.writeFileSync(path.join(dir, "app.ddd"), asRoot(model("label: string  note: string?")));
     const status = runCli(["migrate", "status", "--json", "app.ddd"], dir);
     expect(status.status).toBe(0);
     const json = JSON.parse(status.out.slice(status.out.indexOf("{")));
@@ -94,7 +95,7 @@ describe("ddd migrate status", () => {
   it("flags unrecorded steps the destructive gate refuses", () => {
     const dir = project("label: string  note: string?");
     expect(runCli(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
-    fs.writeFileSync(path.join(dir, "app.ddd"), model("label: string"));
+    fs.writeFileSync(path.join(dir, "app.ddd"), asRoot(model("label: string")));
     const status = runCli(["migrate", "status", "app.ddd"], dir);
     expect(status.out).toMatch(/Sales\s+1 unrecorded step\(s\), destructive/);
     expect(status.out).toContain("--allow-destructive");
@@ -109,7 +110,7 @@ describe("ddd migrate status", () => {
   it("migrate add prints a refusal with its loom code", () => {
     const dir = project("label: string  note: string?");
     expect(runCli(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
-    fs.writeFileSync(path.join(dir, "app.ddd"), model("label: string"));
+    fs.writeFileSync(path.join(dir, "app.ddd"), asRoot(model("label: string")));
     const add = runCli(["migrate", "add", "drop-note", "app.ddd"], dir);
     expect(add.status).not.toBe(0);
     expect(add.out).toContain("app.ddd: loom.migration-destructive: migration for module");
@@ -127,13 +128,13 @@ describe("the migration tools agree with the CLI", () => {
     const dir = project("label: string");
     expect(runCli(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
     const upToDate = (await callTool("loom_migration_status", {
-      source: model("label: string"),
+      source: asRoot(model("label: string")),
       migrations: files(dir),
     })) as MigrationStatusReport;
     expect(upToDate.ok).toBe(true);
     expect(upToDate.unrecorded).toBe(false);
 
-    const edited = model("label: string  note: string?");
+    const edited = asRoot(model("label: string  note: string?"));
     const pending = (await callTool("loom_migration_status", {
       source: edited,
       migrations: files(dir),
@@ -150,7 +151,7 @@ describe("the migration tools agree with the CLI", () => {
     const dir = project("label: string");
     expect(runCli(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
     const chain = files(dir);
-    const edited = model("label: string  note: string?");
+    const edited = asRoot(model("label: string  note: string?"));
     fs.writeFileSync(path.join(dir, "app.ddd"), edited);
     expect(runCli(["migrate", "add", "add-note", "app.ddd"], dir).status).toBe(0);
     const cliEntry = files(dir).find((f) => !chain.some((c) => c.name === f.name))!;
@@ -174,7 +175,7 @@ describe("ddd migrate remove", () => {
   it("deletes the head entry, so the next add diffs against the one before", () => {
     const dir = project("label: string");
     runCli(["migrate", "add", "initial", "app.ddd"], dir);
-    fs.writeFileSync(path.join(dir, "app.ddd"), model("label: string  note: string?"));
+    fs.writeFileSync(path.join(dir, "app.ddd"), asRoot(model("label: string  note: string?")));
     runCli(["migrate", "add", "add-note", "app.ddd"], dir);
     // The deployable's chain (its runtime tables) and Sales' two entries.
     expect(chainFiles(dir)).toHaveLength(3);
@@ -202,9 +203,9 @@ describe("ddd migrate rebase", { timeout: 120_000 }, () => {
     const branchB = project("label: string");
     fs.cpSync(path.join(main, "migrations"), path.join(branchB, "migrations"), { recursive: true });
 
-    fs.writeFileSync(path.join(main, "app.ddd"), model("label: string  note: string?"));
+    fs.writeFileSync(path.join(main, "app.ddd"), asRoot(model("label: string  note: string?")));
     expect(runCli(["migrate", "add", "add-note", "app.ddd"], main).status).toBe(0);
-    fs.writeFileSync(path.join(branchB, "app.ddd"), model("label: string  code: string?"));
+    fs.writeFileSync(path.join(branchB, "app.ddd"), asRoot(model("label: string  code: string?")));
     expect(runCli(["migrate", "add", "add-code", "app.ddd"], branchB).status).toBe(0);
 
     // The merge: both migrations, both fields.
@@ -213,7 +214,7 @@ describe("ddd migrate rebase", { timeout: 120_000 }, () => {
     }
     fs.writeFileSync(
       path.join(main, "app.ddd"),
-      model("label: string  note: string?  code: string?"),
+      asRoot(model("label: string  note: string?  code: string?")),
     );
     expect(chainFiles(main)).toHaveLength(4);
     const refused = runCli(["generate", "system", "app.ddd", "-o", "out"], main);
@@ -262,18 +263,21 @@ describe("ddd migrate rebase", { timeout: 120_000 }, () => {
     runCli(["migrate", "add", "initial", "app.ddd"], main);
     const branch = project("label: string");
     fs.cpSync(path.join(main, "migrations"), path.join(branch, "migrations"), { recursive: true });
-    fs.writeFileSync(path.join(main, "app.ddd"), twoContexts("label: string", true));
+    fs.writeFileSync(path.join(main, "app.ddd"), asRoot(twoContexts("label: string", true)));
     expect(runCli(["migrate", "add", "billing", "app.ddd"], main).status).toBe(0);
     fs.writeFileSync(
       path.join(branch, "app.ddd"),
-      twoContexts("label: string  note: string?", false),
+      asRoot(twoContexts("label: string  note: string?", false)),
     );
     expect(runCli(["migrate", "add", "add-note", "app.ddd"], branch).status).toBe(0);
 
     for (const f of chainFiles(branch)) {
       fs.cpSync(path.join(branch, "migrations", f), path.join(main, "migrations", f));
     }
-    fs.writeFileSync(path.join(main, "app.ddd"), twoContexts("label: string  note: string?", true));
+    fs.writeFileSync(
+      path.join(main, "app.ddd"),
+      asRoot(twoContexts("label: string  note: string?", true)),
+    );
     expect(chainFiles(main).filter((f) => f.startsWith("contexts/Sales/"))).toHaveLength(2);
     expect(chainFiles(main).filter((f) => f.startsWith("contexts/Billing/"))).toHaveLength(1);
     // No fork: each chain is one list.  Within a day of the Initial both
@@ -311,7 +315,7 @@ describe("ddd generate system over a rewritten initial migration", () => {
     // An unchanged model rewrites nothing.
     expect(generate(dir).out).not.toContain("initial migration changed");
 
-    fs.writeFileSync(path.join(dir, "app.ddd"), model("label: string  note: string?"));
+    fs.writeFileSync(path.join(dir, "app.ddd"), asRoot(model("label: string  note: string?")));
     const changed = generate(dir);
     expect(changed.status).toBe(0);
     expect(changed.out).toContain("the initial migration changed");
@@ -322,7 +326,7 @@ describe("ddd generate system over a rewritten initial migration", () => {
     const dir = project("label: string");
     expect(runCli(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
     generate(dir);
-    fs.writeFileSync(path.join(dir, "app.ddd"), model("label: string  note: string?"));
+    fs.writeFileSync(path.join(dir, "app.ddd"), asRoot(model("label: string  note: string?")));
     expect(runCli(["migrate", "add", "note", "app.ddd"], dir).status).toBe(0);
     expect(generate(dir).out).not.toContain("initial migration changed");
   });
@@ -345,7 +349,8 @@ language Domain { term Cart { plural: Carts }  term Order { plural: Orders } }
 `;
   const DOC = ", shape: { Cart: document }";
   const BOTH = ", shape: { Cart: document, Order: document }";
-  const write = (dir: string, text: string) => fs.writeFileSync(path.join(dir, "app.ddd"), text);
+  const write = (dir: string, text: string) =>
+    fs.writeFileSync(path.join(dir, "app.ddd"), asRoot(text));
   const add = (dir: string, name: string, flag = "") =>
     runCli(["migrate", "add", name, "app.ddd", flag], dir);
   const held = (dir: string): string[] => {
@@ -419,12 +424,12 @@ describe("a merge that drops what the other branch recorded", () => {
     const other = fs.mkdtempSync(path.join(os.tmpdir(), "loom-migrate-"));
     tmpDirs.push(other);
     fs.cpSync(main, other, { recursive: true });
-    fs.writeFileSync(path.join(main, "app.ddd"), model("label: string  a: string?"));
+    fs.writeFileSync(path.join(main, "app.ddd"), asRoot(model("label: string  a: string?")));
     runCli(["migrate", "add", "from-a", "app.ddd"], main);
-    fs.writeFileSync(path.join(other, "app.ddd"), model("label: string  b: int?"));
+    fs.writeFileSync(path.join(other, "app.ddd"), asRoot(model("label: string  b: int?")));
     runCli(["migrate", "add", "from-b", "app.ddd"], other);
     fs.cpSync(path.join(other, "migrations"), path.join(main, "migrations"), { recursive: true });
-    fs.writeFileSync(path.join(main, "app.ddd"), model("label: string"));
+    fs.writeFileSync(path.join(main, "app.ddd"), asRoot(model("label: string")));
     const refused = runCli(["migrate", "rebase", "app.ddd"], main);
     expect(refused.status).toBe(1);
     expect(refused.out).toContain("ddd migrate rebase app.ddd --allow-destructive");

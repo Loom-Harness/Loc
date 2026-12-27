@@ -24,7 +24,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { eventStreamMasked, mikroEventStreamMethod } from "../event-stream-read.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
-import { markedWrites, markLoaded, saveOpening, storedRowType } from "../marked-rows.js";
+import { markLoaded, removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderTsType } from "../render-expr.js";
 import {
@@ -149,7 +149,7 @@ export function renderMikroEventSourcedRepository(
           ...bind,
           "    const all = await this._loadAll();",
           `    const ${L.matched} = ${pred ? `${all}.filter(${pred})` : all};`,
-          ...inMemoryPagedTailLines(agg, L, find),
+          ...inMemoryPagedTailLines(agg, storedRowType(agg, ctx), L, find),
           "  }",
         );
       }
@@ -185,11 +185,11 @@ export function renderMikroEventSourcedRepository(
     ...bindCaller(rowFilter, WORK_USER),
     `    const rows = await this.#query((em) => em.find(${eventRow}, { streamType: "${streamType}", streamId: id as string }, { orderBy: { version: "ASC" } }));`,
     "    if (rows.length === 0) return null;",
-    `    ${rowFilter ? "const inst =" : "return"} ${agg.name}._fromEvents(`,
+    `    const inst = ${agg.name}._fromEvents(`,
     "      id,",
     "      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),",
-    `    ${markLoaded(agg, ctx, ")")};`,
-    ...(rowFilter ? [`    return ${rowFilter} ? inst : null;`] : []),
+    "    );",
+    `    return ${rowFilter ? `${rowFilter} ? (${markLoaded(agg, ctx, "inst")}) : null` : markLoaded(agg, ctx, "inst")};`,
     "  }",
     "",
     ...mikroBlobGetByIdLines(agg, ctx, `${TT.Ids}.${agg.name}Id`),
@@ -210,7 +210,7 @@ export function renderMikroEventSourcedRepository(
     `    return ${listFilter ? `(await this._loadAll()).filter((x) => ${listFilter})` : "this._loadAll()"};`,
     "  }",
     "",
-    saveOpening(agg, ctx),
+    saveOpening(agg, ctx, "", false),
     ...attach,
     PENDING_EVENTS,
     "    if (pendingEvents.length > 0) {",
@@ -256,9 +256,9 @@ export function renderMikroEventSourcedRepository(
     "",
     ...(destroys
       ? [
-          `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+          `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
           `    const stream = { streamType: "${streamType}", streamId: id as string };`,
-          "    await this.work.transaction((work) =>",
+          "    await this.#work.transaction((work) =>",
           "      this.#query(async (em) => {",
           // Two statements: the delete reads afresh, so it also removes what an
           // append the lock waited for has added.
@@ -281,7 +281,7 @@ export function renderMikroEventSourcedRepository(
     `    return [...byStream.entries()].map(([id, evs]) => ${markLoaded(agg, ctx, `${agg.name}._fromEvents(${T.Ids}.${agg.name}Id(id), evs)`)});`,
     "  }",
     "",
-    markedWrites(agg, ctx),
+    removeMethod(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
     ...eventLogRunMethods(agg, ctx, () => "", WORK_USER).flatMap((m) => ["", m]),
     ...(readsStream ? ["", ...mikroEventStreamMethod(agg.name, eventRow, streamMasked)] : []),
