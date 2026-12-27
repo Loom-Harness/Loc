@@ -14,8 +14,12 @@ export interface Facts {
   readonly job: string;
   readonly group?: Commit;
   readonly head?: Commit;
-  readonly pr?: { readonly number: number; readonly head: string };
+  readonly pr?: { readonly number: number; readonly head: string; readonly base: string };
   readonly baseInHead?: boolean;
+  /** Whether the PR was ever a PR against another branch. */
+  readonly retargeted?: boolean;
+  /** Every PR that has the head commit, with the branch it targets. */
+  readonly headPulls?: readonly { readonly number: number; readonly base: string }[];
   readonly gates?: readonly {
     readonly status: string;
     readonly conclusion: string | null;

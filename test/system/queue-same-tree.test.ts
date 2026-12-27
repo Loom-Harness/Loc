@@ -43,8 +43,10 @@ const PROVEN = {
   job: "tests passed",
   group: { sha: "9".repeat(40), tree: "t1", parents: [BASE, HEAD] },
   head: { sha: HEAD, tree: "t1", parents: [BASE] },
-  pr: { number: 12, head: HEAD },
+  pr: { number: 12, head: HEAD, base: "main" },
   baseInHead: true,
+  retargeted: false,
+  headPulls: [{ number: 12, base: "main" }],
   gates: [gate()],
   runs: [run()],
   jobs: [job()],
@@ -70,8 +72,23 @@ describe("runs everything when", () => {
     ["the group is built on another base", { group: { ...PROVEN.group, parents: [OTHER, HEAD] } }],
     ["the group merges another head", { group: { ...PROVEN.group, parents: [BASE, OTHER] } }],
     ["the group is a squash, not a merge", { group: { ...PROVEN.group, parents: [BASE] } }],
-    ["the PR's head has moved", { pr: { number: 12, head: OTHER } }],
-    ["the facts are another PR's", { pr: { number: 13, head: HEAD } }],
+    ["the PR's head has moved", { pr: { ...PROVEN.pr, head: OTHER } }],
+    ["the facts are another PR's", { pr: { ...PROVEN.pr, number: 13 } }],
+
+    ["the PR targets another branch", { pr: { ...PROVEN.pr, base: "train" } }],
+    ["the PR once targeted another branch", { retargeted: true }],
+    ["nobody could say whether it was retargeted", { retargeted: undefined }],
+    [
+      "a second PR has the same head, against another branch",
+      { headPulls: [...PROVEN.headPulls, { number: 13, base: "train" }] },
+    ],
+    [
+      "a second PR has the same head, against main",
+      { headPulls: [...PROVEN.headPulls, { number: 13, base: "main" }] },
+    ],
+    ["the head is listed for another PR only", { headPulls: [{ number: 13, base: "main" }] }],
+    ["the head is listed against another branch", { headPulls: [{ number: 12, base: "train" }] }],
+    ["the head is listed for no PR", { headPulls: [] }],
 
     ["pr-gate is missing", { gates: [] }],
     ["pr-gate was not read", { gates: undefined }],
@@ -140,7 +157,9 @@ describe("reading the facts", () => {
     const paths: Record<string, unknown> = {
       [`/git/commits/${PROVEN.group.sha}`]: commit(PROVEN.group),
       [`/git/commits/${HEAD}`]: commit(PROVEN.head),
-      "/pulls/12": { number: 12, head: { sha: HEAD } },
+      "/pulls/12": { number: 12, head: { sha: HEAD }, base: { ref: "main" } },
+      "/issues/12/events": [{ event: "ready_for_review" }],
+      [`/commits/${HEAD}/pulls`]: [{ number: 12, base: { ref: "main" } }],
       [`/compare/${BASE}...${HEAD}`]: { merge_base_commit: { sha: BASE } },
       [`/commits/${HEAD}/check-runs`]: { check_runs: PROVEN.gates },
       "/actions/workflows/test.yml/runs": { workflow_runs: PROVEN.runs },
@@ -176,7 +195,7 @@ describe("reading the facts", () => {
 
   it("an API error on any request runs everything", async () => {
     const keys = Object.keys(world().paths);
-    expect(keys.length).toBe(7);
+    expect(keys.length).toBe(9);
     for (const key of keys) {
       const got = await answer(world({ [key]: new Error(`500 ${key}`) }).input);
       expect(got, key).toMatchObject({ skip: false });
@@ -196,6 +215,19 @@ describe("reading the facts", () => {
       world({ [`/compare/${BASE}...${HEAD}`]: { merge_base_commit: { sha: OTHER } } }).input,
     );
     expect(got).toMatchObject({ skip: false, why: "the PR's head does not contain the base" });
+  });
+
+  it("a retargeted PR runs everything, on whichever page its event is", async () => {
+    const filler = Array.from({ length: 100 }, () => ({ event: "labeled" }));
+    const { input } = world();
+    const get = async (path: string) => {
+      if (!path.startsWith("/issues/12/events")) return input.get(path);
+      return path.endsWith("page=1") ? filler : [{ event: "base_ref_changed" }];
+    };
+    expect(await answer({ ...input, get })).toMatchObject({ skip: false });
+    const calm = async (path: string) =>
+      path.startsWith("/issues/12/events") && path.endsWith("page=1") ? filler : input.get(path);
+    expect(await answer({ ...input, get: calm })).toMatchObject({ skip: true });
   });
 
   it("asks nothing outside the queue", async () => {

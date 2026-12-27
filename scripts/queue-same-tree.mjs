@@ -14,13 +14,17 @@
 //   2. the PR's head contains that base.  So the merge ref the PR's checks ran on
 //      (`main` of that moment + head) had the head's own tree, whenever they ran;
 //   3. the group's tree is the head's tree;
-//   4. `pr-gate` on that head has passed and is not being evaluated again;
-//   5. THIS workflow has a `pull_request` run on that head, its newest run is
+//   4. the PR has always been a PR against `main`, and its head belongs to no other
+//      PR.  Checks run on the PR's base of that moment and are found by the head
+//      alone, so a retargeted PR, or a second PR with the same head, brings green
+//      runs of another tree;
+//   5. `pr-gate` on that head has passed and is not being evaluated again;
+//   6. THIS workflow has a `pull_request` run on that head, its newest run is
 //      finished and green, and the job the queue waits for succeeded in it.  A
 //      workflow that a `paths:` filter or a draft kept from running has not.
 //
 // Gates that only the queue runs (tenancy, channels, api-call, the OIDC compose
-// leg) do not call this: rule 5 could not hold for them.
+// leg) do not call this: rule 6 could not hold for them.
 //
 // The caller's jobs carry `!cancelled()` and compare the output with 'true', so
 // this job failing or timing out runs them (docs/ci-gating.md, "The same tree is
@@ -64,14 +68,22 @@ export function decide(f) {
   if (f.baseInHead !== true) return run("the PR's head does not contain the base");
   if (!group.tree || group.tree !== head.tree) return run("the trees differ");
 
-  // 4. The PR's verdict.
+  // 4. They saw it as a merge into `main`.
+  if (f.pr.base !== "main") return run(`the PR's base is ${f.pr.base}`);
+  if (f.retargeted !== false) return run("the PR's base was changed, or nobody could say");
+  const owners = f.headPulls ?? [];
+  if (owners.length !== 1 || owners[0].number !== ref.pr || owners[0].base !== "main") {
+    return run("the head is not this PR's alone, against main");
+  }
+
+  // 5. The PR's verdict.
   const gates = f.gates ?? [];
   if (!gates.length) return run("no pr-gate on the PR's head");
   if (gates.some((g) => g.status !== "completed")) return run("pr-gate is being evaluated");
   const gate = newest(gates.map((g) => ({ ...g, created_at: g.started_at })));
   if (gate.conclusion !== "success") return run(`pr-gate is ${gate.conclusion}`);
 
-  // 5. This workflow, on that head.
+  // 6. This workflow, on that head.
   const runs = (f.runs ?? []).filter((r) => r.event === "pull_request" && r.head_sha === head.sha);
   if (!runs.length) return run("this workflow did not run on the PR's head");
   if (runs.some((r) => r.status !== "completed"))
@@ -89,13 +101,14 @@ export function decide(f) {
 
 const API = "https://api.github.com";
 
-/** Every page of a list, or an error: a cut-off list is not a fact. */
+/** Every page of a list, or an error: a cut-off list is not a fact.  `key` names
+ *  the list in the answer; without it the answer is the list. */
 async function all(get, path, key) {
   const out = [];
   for (let page = 1; page <= 20; page++) {
     const body = await get(`${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`);
-    const list = body[key];
-    if (!Array.isArray(list)) throw new Error(`no ${key} in ${path}`);
+    const list = key ? body[key] : body;
+    if (!Array.isArray(list)) throw new Error(`no ${key ?? "list"} in ${path}`);
     out.push(...list);
     if (list.length < 100) return out;
   }
@@ -114,11 +127,17 @@ export async function readFacts({ event, ref, sha, workflow, job, get }) {
   const group = await commit(sha);
   if (group.parents.length !== 2) return { ...base, group };
   const pull = await get(`/pulls/${queue.pr}`);
-  const pr = { number: pull.number, head: pull.head.sha };
+  const pr = { number: pull.number, head: pull.head.sha, base: pull.base.ref };
   const head = await commit(group.parents[1]);
   // `ahead` or `identical`: everything in the base is in the head.
   const cmp = await get(`/compare/${queue.base}...${head.sha}?per_page=1`);
   const baseInHead = cmp.merge_base_commit.sha === queue.base;
+  const events = await all(get, `/issues/${queue.pr}/events`);
+  const retargeted = events.some((e) => e.event === "base_ref_changed");
+  const headPulls = (await all(get, `/commits/${head.sha}/pulls`)).map((p) => ({
+    number: p.number,
+    base: p.base.ref,
+  }));
   const gates = await all(
     get,
     `/commits/${head.sha}/check-runs?check_name=pr-gate&filter=all`,
@@ -131,7 +150,19 @@ export async function readFacts({ event, ref, sha, workflow, job, get }) {
   );
   const last = newest(runs.filter((r) => r.event === "pull_request"));
   const jobs = last ? await all(get, `/actions/runs/${last.id}/jobs?filter=latest`, "jobs") : [];
-  return { ...base, group, head, pr, baseInHead, gates, runs, jobs, jobsOf: last?.id };
+  return {
+    ...base,
+    group,
+    head,
+    pr,
+    baseInHead,
+    retargeted,
+    headPulls,
+    gates,
+    runs,
+    jobs,
+    jobsOf: last?.id,
+  };
 }
 
 /** The answer; anything thrown on the way is "run everything". */
