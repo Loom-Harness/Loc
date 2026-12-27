@@ -85,7 +85,9 @@ const TS_SYM = {
   isNull: tsNamed("drizzle-orm", "isNull"),
   and: tsNamed("drizzle-orm", "and"),
   MikroLockMode: tsNamed("@mikro-orm/core", "LockMode"),
-  NoopDomainEventDispatcher: tsNamed(barrel("events"), "NoopDomainEventDispatcher"),
+  // From the module that declares it: a context's `events` may declare an event of
+  // this name, which hides the value it re-exports.
+  NoopDomainEventDispatcher: tsNamed(NODE_MODULES.hostEvents, "NoopDomainEventDispatcher"),
   createInProcessDispatcher: tsNamed(NODE_MODULES.workflows, "createInProcessDispatcher"),
   createOutboxDispatcher: tsNamed(NODE_MODULES.workflows, "createOutboxDispatcher"),
   startOutboxRelay: tsNamed(NODE_MODULES.workflows, "startOutboxRelay"),

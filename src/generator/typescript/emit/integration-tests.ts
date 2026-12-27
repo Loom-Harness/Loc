@@ -450,7 +450,7 @@ export function renderContextIntegrationTest(
   if (cascade) {
     lines.push(`import { createInProcessDispatcher } from "${NODE_MODULES.workflows}";`);
   } else {
-    lines.push(`import { NoopDomainEventDispatcher } from "${barrel("events")}";`);
+    lines.push(`import { NoopDomainEventDispatcher } from "${NODE_MODULES.hostEvents}";`);
   }
   for (const a of usedAggs) {
     lines.push(`import { ${a.name}Repository } from "${repositoryModule(a.name)}";`);
