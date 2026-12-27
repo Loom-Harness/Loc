@@ -19,6 +19,7 @@ system WorkflowStartOnce {
       workflow Fulfil {
         order: Order id
         create(order: Order id, label: string) {
+          precondition label != ""
           send CreateNote { label: label }
         }
       }

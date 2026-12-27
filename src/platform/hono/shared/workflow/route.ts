@@ -467,6 +467,20 @@ function answerInWrite({ wf, ctx, result, er, home, writePoint }: RouteFacts) {
     : undefined;
 }
 
+/** The statements that only read or refuse. */
+const READS_AND_GATES: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
+  "precondition",
+  "requires",
+  "not-found",
+  "expr-let",
+  "repo-let",
+  "repo-run",
+  "history-let",
+  "event-stream-let",
+  "instance-let",
+  "projection-let",
+] as const);
+
 /** A command start of a key that has an instance changes nothing: it is
  *  refused, naming the workflow and the key. */
 const refuseStarted = (wf: WorkflowIR, key: string): string =>
@@ -533,13 +547,12 @@ function routeWrites(r: RouteFacts): string[] {
     // The load holds the instance to the end of the transaction
     // (`createHoldsTransaction`), so of two first starts one is refused.
     head.push(
-      `${bodyInd}if (await ${run}.load(${corrParam.name})) ${refuseStarted(wf, corrParam.name)}`,
+      `${bodyInd}const __started = (await ${run}.load(${corrParam.name})) !== undefined;`,
       `${bodyInd}const state: ${workflowStateType(wf)} = ${fresh};`,
     );
   } else if (streamParam) {
     head.push(
       `${bodyInd}const { state, started } = await ${run}.load(${streamKey});`,
-      `${bodyInd}if (started) ${refuseStarted(wf, streamKey)}`,
       `${bodyInd}void state;`,
     );
   }
@@ -581,10 +594,27 @@ function routeWrites(r: RouteFacts): string[] {
   const chunks = [...reads, ...rest];
   const from = r.counted.gates;
   const mid = Math.max(from, reads.length);
+  // The refusal of a start whose key has an instance: after the gates, so a
+  // caller who may not start learns nothing about it, and before any effect.
+  const effectAt = wf.statements.findIndex((st, i) => i >= from && !READS_AND_GATES.has(st.kind));
+  const refuseAt = Math.max(mid, effectAt < 0 ? wf.statements.length : effectAt);
+  const refusal =
+    corrParam || streamParam
+      ? [
+          `${ind}if (${corrParam ? "__started" : "started"}) ${refuseStarted(wf, corrParam ? corrParam.name : streamKey)}`,
+        ]
+      : [];
   pushRouteFragment(r, chunks.slice(from, mid), wf.statements.slice(from, mid));
-  pushRouteFragment(r, chunks.slice(mid), wf.statements.slice(mid));
+  pushRouteFragment(r, chunks.slice(mid, refuseAt), wf.statements.slice(mid, refuseAt));
+  pushRouteFragment(r, chunks.slice(refuseAt), wf.statements.slice(refuseAt));
   const written = [...renderPostBody(inner, leaves), ...renderPostBody(committed, leaves)];
-  const statements = [...rest.flat(), ...carried.tail];
+  const split = refuseAt - reads.length;
+  const statements = [
+    ...rest.slice(0, split).flat(),
+    ...refusal,
+    ...rest.slice(split).flat(),
+    ...carried.tail,
+  ];
   return [
     ...head,
     ...carried.head,
