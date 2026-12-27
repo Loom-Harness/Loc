@@ -268,7 +268,7 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
 
 describe("seed — tenantOwned domain path (F2-SEED-TENANT-NULL)", () => {
   const sys = (seedBlock: string) => `system S {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Org id }
     subdomain M { tenancy using Org context C {
       aggregate Invoice is tenantOwned has crud { label: string  amount: int }
       aggregate Org has crud { name: string }

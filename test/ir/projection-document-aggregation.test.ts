@@ -18,7 +18,7 @@
 //
 //   platform × adapter   `count()` over `is tenantOwned, softDeletable` document
 //   -------------------  ---------------------------------------------------------
-//   node / drizzle       eq(schema.orders.tenantId, …)         TS2339
+//   node / drizzle       eq(schema.orders.tenant, …)         TS2339
 //   node / mikroorm      qb.where({ tenantId: … })             not a property of OrderRow
 //   python               OrderRow.tenant_id == …               mypy / AttributeError 500
 //   elixir               record.tenant_id                      `mix compile` error

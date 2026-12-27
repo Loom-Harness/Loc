@@ -11,7 +11,6 @@ import { FROZEN_TENANT_FIELD } from "../../util/tenant-names.js";
 import type { AggregateIR, ManualIndexIR } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
 import { isTphBase, isTphConcrete, tableOwnerName } from "../util/inheritance.js";
-import { hasTenantOwned } from "../util/tenant-capability.js";
 import { tenantField } from "../util/tenant-field.js";
 import { walkExprDeep } from "../util/walk.js";
 
@@ -41,7 +40,7 @@ function comparedTenantField(agg: AggregateIR): string | undefined {
  *  tenant field and its filter out, without the capability: `(tenant_id, id)`.  A
  *  live backend gives such a field no index of its own. */
 export function frozenTenantIndexes(agg: AggregateIR): readonly ManualIndexIR[] {
-  if (hasTenantOwned(agg) || !agg.fields.some((f) => f.name === FROZEN_TENANT_FIELD)) return [];
+  if (tenantField(agg) || !agg.fields.some((f) => f.name === FROZEN_TENANT_FIELD)) return [];
   return comparesField(agg, FROZEN_TENANT_FIELD)
     ? [{ entity: agg.name, columns: [FROZEN_TENANT_FIELD, "id"] }]
     : [];

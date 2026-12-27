@@ -16,7 +16,7 @@ import { parseErrorsOf, parseString } from "../../_helpers/parse.js";
 const SRC = `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain D { tenancy using Org context C {
     aggregate Org is optimisticallyConcurrent, has crud { name: string }
     aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }

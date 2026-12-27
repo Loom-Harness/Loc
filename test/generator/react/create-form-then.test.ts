@@ -10,7 +10,7 @@ import { buildLoomModel, generateSystemFiles } from "../../_helpers/index.js";
 const SRC = (design: string, framework = ""): string =>
   bindUiApis(`
 system Shop {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Organization id }
   auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Core {
     tenancy using Organization

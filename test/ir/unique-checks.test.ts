@@ -60,7 +60,7 @@ describe("loom.unique-valueobject-field", () => {
 describe("loom.unique-ignoring-invalid", () => {
   const sys = (agg: string) => `
     system Billder {
-      user { id: guid  tenantId: string }
+      user { id: guid  tenantId: Organization id }
       subdomain Billing {
         tenancy using Organization
         context Accounts {

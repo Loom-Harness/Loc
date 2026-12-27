@@ -297,10 +297,10 @@ describe("what may not cross", () => {
     expect(said).toContain("loom.tenancy-source-no-tenancy: deployable 'reference'");
   });
 
-  it("one claim read as ids of two registries warns", async () => {
+  it("one claim read as ids of two registries is refused", async () => {
     const loom = await buildLoomModel(edit(BOTH, "tenant: user.labId", "tenant: user.clinicId"));
     const said = validateLoomModel(loom).filter((d) => d.code === "loom.tenancy-claim-shared");
-    expect(said.map((d) => d.severity)).toEqual(["warning"]);
+    expect(said.map((d) => d.severity)).toEqual(["error"]);
     expect(said[0]!.message).toContain("'clinics' (tenancy 'Clinic') and 'labs' (tenancy 'Lab')");
   });
 

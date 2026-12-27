@@ -57,13 +57,13 @@ const names = (tables: readonly { table: { name: string } }[]): string[] =>
 
 const model = (body: string, terms: string): string => `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
     context C has handlers {
       aggregate Org is softDeletable has crud(updateOnly: true) { name: string }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000a1" }
       ${body}
     }
   }

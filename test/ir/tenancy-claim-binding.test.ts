@@ -1,15 +1,15 @@
 // Tenancy claim binding — the principal side of the `tenantOwned` capability.
 //
-// Under `tenancy by user.<claim> of <Registry>`, the prelude `tenantOwned`
+// Under a tenancy the prelude `tenantOwned`
 // filters and stamps on `currentTenant`, which lowers to the derived
 // principal member `operatingTenant` — the operating tenant, whose home value is the
 // DECLARED claim (the auth middleware's switch gate reads it).  The registry
-// self-scope reads the declared claim directly.  Without a `tenancy by` there
+// self-scope reads the declared claim directly.  Without a tenancy there
 // is no operating tenant, and the expander rebinds both sides to
 // `currentUser.tenantId`.
 //
-// The ROW column stays `tenantId` throughout: the capability owns that name,
-// and it is not the author's to choose.  Only the principal side moves.
+// The row's field is `tenant` throughout: the capability owns that name.  Only the
+// principal side moves.
 
 import { describe, expect, it } from "vitest";
 import type { AggregateIR, ExprIR, LoomModel } from "../../src/ir/types/loom-ir.js";
@@ -36,17 +36,17 @@ function floorFilter(agg: AggregateIR): ExprIR {
   return loweredAggregate(agg).contextFilters![i]!;
 }
 
-/** The create stamp assigning the capability's `tenantId` column. */
+/** The create stamp assigning the capability's `tenant` field. */
 function tenantStampValue(agg: AggregateIR): ExprIR {
   for (const s of agg.contextStamps ?? []) {
-    for (const a of s.assignments) if (a.field === "tenantId") return a.value;
+    for (const a of s.assignments) if (a.field === "tenant") return a.value;
   }
-  throw new Error(`no tenantId stamp on ${agg.name}`);
+  throw new Error(`no tenant stamp on ${agg.name}`);
 }
 
 const src = (claim: string) => `
   system Billder {
-    user { id: guid  ${claim}: string }
+    user { id: guid  ${claim}: Organization id }
     auth { provider: keycloak  enforcement: opt }
     subdomain Billing {
       tenancy using Organization
@@ -68,7 +68,7 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
       kind: "binary",
       op: "==",
       // LHS — the capability's ROW column, unchanged.
-      left: { kind: "member", receiver: { kind: "this" }, member: "tenantId" },
+      left: { kind: "member", receiver: { kind: "this" }, member: "tenant" },
       // RHS — the operating tenant (home value: the DECLARED claim).
       right: {
         kind: "member",
@@ -112,7 +112,7 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
       "Invoice",
     );
     expect(floorFilter(inv)).toMatchObject({
-      left: { member: "tenantId" },
+      left: { member: "tenant" },
       right: { member: "tenantId" },
     });
     expect(tenantStampValue(inv)).toMatchObject({ member: "tenantId" });
@@ -125,14 +125,14 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
     // otherwise the fix would silently rewrite author intent.
     const ir = await buildLoomModel(`
       system Billder {
-        user { id: guid  orgId: Organization id  tenantId: string }
+        user { id: guid  orgId: Organization id  tenantId: Organization id }
         auth { provider: keycloak  enforcement: opt }
         subdomain Billing {
           tenancy using Organization
           context Invoicing has handlers {
             aggregate Invoice is tenantOwned, optimisticallyConcurrent {
               number: string
-              legacyTenant: string
+              legacyTenant: Accounts.Organization id unchecked
               filter this.legacyTenant == currentUser.tenantId
             }
           }

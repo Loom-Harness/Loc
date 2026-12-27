@@ -26,7 +26,7 @@ interface Shape {
 
 const sys = ({ gate, tenancy = true, platform = "node", grants }: Shape) => `system S {
   roles { admin${grants ? ` grants [${grants}]` : ""} }
-  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user { id: string  tenantId: Org id  role: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { ops  wide implies ops }
@@ -92,8 +92,12 @@ describe("workflow instance row scope", () => {
     ["no gate", undefined, false],
     ["a role", "currentUser.role == admin", false],
     ["a permission or a role", `${OPS} || currentUser.role == admin`, false],
-    ["the caller's org claim", `currentUser.tenantId == "acme"`, false],
-    ["the current tenant", `currentTenant == "acme"`, false],
+    [
+      "the caller's org claim",
+      `currentUser.tenantId == "00000000-0000-4000-8000-0000000000a1"`,
+      false,
+    ],
+    ["the current tenant", `currentTenant == "00000000-0000-4000-8000-0000000000a1"`, false],
     ["the absence of a permission", `!${OPS}`, false],
     ["a constant", "true", false],
   ])("admits tenant-less rows through %s: %s", async (_name, gate, readable) => {

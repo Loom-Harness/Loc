@@ -57,13 +57,13 @@ describe("context integration tests bind a principal", () => {
       `import {\n  actAsUser,\n  runAsUser,\n} from "../platform/auth/middleware";`,
     );
     expect(t).toContain(
-      `runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "tenantId", roles: ["roles"] }, async () => {`,
+      `runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-0000-0000-000000000001"), roles: ["roles"] }, async () => {`,
     );
     expect(t).toContain(
-      `runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", roles: ["agent"] }, async () => {`,
+      `runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-4000-8000-0000000000a1"), roles: ["agent"] }, async () => {`,
     );
     expect(t).toContain(
-      `await actAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-000000000107", roles: ["roles"] });`,
+      `await actAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-4000-8000-000000000107"), roles: ["roles"] });`,
     );
     // The read asserted null is still a nullable read.
     expect(t).toContain(`const r = (await repos.note.findById(n.id))!;`);

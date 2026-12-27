@@ -714,7 +714,7 @@ as:
 // <ctx>/read-scopes.ts
 export function ledgerStreamScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.invoicingEvents.tenantId, requireCurrentUser().tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.invoicingEvents.tenant, whose(use).operatingTenant),
   );
 }
 
@@ -723,8 +723,8 @@ export function ledgerStreamScope(use: ScopeUse = {}): SQL | undefined {
 
 // save — a new stream is stamped, an append carries the stream's tenant
 const meta = aggregate._streamVersion === 0
-  ? stampInsertLedger({ tenantId: aggregate.tenant })
-  : { tenantId: aggregate.tenant };
+  ? stampInsertLedger({ tenant: aggregate.tenant })
+  : { tenant: aggregate.tenant };
 ```
 
 `loom.stamp-on-event-sourced-invalid` still refuses a genuine lifecycle stamp

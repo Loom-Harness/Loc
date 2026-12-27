@@ -83,9 +83,12 @@ export function builtinAggregateMembers(b: BuiltinAggregate, registry?: string):
   if (b.capabilities.includes(APPEND_ONLY)) members.push(...appendOnlyMembers());
   if (tenant) {
     members.unshift(
-      Object.assign(field(TENANT_FIELD, idRef(registry, { optional: true }), { access: "internal" }), {
-        unchecked: true,
-      }),
+      Object.assign(
+        field(TENANT_FIELD, idRef(registry, { optional: true }), { access: "internal" }),
+        {
+          unchecked: true,
+        },
+      ),
     );
     const filter = contextFilter(
       binaryExpr(memberAccess(thisRef(), TENANT_FIELD), "==", nameRef(CURRENT_TENANT_ACCESSOR)),

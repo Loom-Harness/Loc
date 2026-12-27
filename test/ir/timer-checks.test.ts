@@ -270,7 +270,7 @@ describe("timerSource IR validation", () => {
   // by its context's `has multitenancy`, against a tenant-less one.
   const tenantTick = (ctxHas: string, eventIs: string) => `
     system S {
-      user { id: guid  tenantId: string }
+      user { id: guid  tenantId: Org id }
       subdomain M {
         tenancy using Org
         context R has handlers { aggregate Org has crud { name: string } }

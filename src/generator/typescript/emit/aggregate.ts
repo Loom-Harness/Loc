@@ -988,15 +988,12 @@ function renderEntity(
   // A principal-valued `onCreate` stamp is known before the create body runs,
   // and the body (and the events it emits) reads the field, so the factory
   // seeds it from the request principal.  Persist-time stamping writes the
-  // same value.  Without a create body the seed only matters for a field with
-  // no type-correct placeholder of its own (a non-optional `X id`).
+  // same value, so without a create body nothing needs the seed.
   const principalInit = new Map<string, string>();
-  if (e.isRoot && e.hasCreate && !e.eventSourced) {
+  if (e.isRoot && e.hasCreate && !e.eventSourced && e.createBody.length > 0) {
     for (const s of e.principalSeeds ?? []) {
       const f = e.fields.find((x) => x.name === s.field);
       if (!f || createInputNames.has(f.name)) continue;
-      const placeholder = f.optional ? "null" : serverInitSeedExpr(f.type);
-      if (e.createBody.length === 0 && !(placeholder === "null" && !f.optional)) continue;
       principalInit.set(f.name, principalValue(f, s.actorId, s.expr));
     }
   }

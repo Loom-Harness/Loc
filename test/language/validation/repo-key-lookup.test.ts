@@ -138,7 +138,7 @@ describe("loom.repo-key-incomplete", () => {
 // read that drops the floor spans tenants, so it still names the whole tuple.
 const tenantModel = (body: string) => `
   system S {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Organization id }
     subdomain M {
       tenancy using Organization
       context C {
@@ -154,14 +154,14 @@ const tenantModel = (body: string) => `
   }`;
 
 describe("natural-key reads — a tenant-scoped key", () => {
-  it("names the key without `tenantId` while the tenant floor applies", async () => {
+  it("names the key without `tenant` while the tenant floor applies", async () => {
     expect(await errors(tenantModel("let i = Invoices.getBy(number: n)\ni.pay()"))).toEqual([]);
     expect(await errors(tenantModel("if let i = Invoices.findBy(number: n) { i.pay() }"))).toEqual(
       [],
     );
   });
 
-  it("still names `tenantId` on a read that drops the floor", async () => {
+  it("still names `tenant` on a read that drops the floor", async () => {
     for (const clause of ["ignoring tenantOwned", "ignoring *"]) {
       const d = await errors(
         tenantModel(`if let i = Invoices.findBy(number: n) ${clause} { i.pay() }`),
@@ -170,7 +170,7 @@ describe("natural-key reads — a tenant-scoped key", () => {
         d.map((x) => x.code),
         clause,
       ).toEqual(["loom.repo-key-incomplete"]);
-      expect(d[0]!.message).toContain("'tenantId'");
+      expect(d[0]!.message).toContain("'tenant'");
     }
   });
 });

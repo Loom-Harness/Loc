@@ -144,8 +144,8 @@ describe("a field the compiler picks rows by", () => {
     ],
     [
       "the tenant field",
-      { members: "tenantId: string mask unless currentUser.role == hr" },
-      "P.tenantId",
+      { members: "tenant: Org id mask unless currentUser.role == hr" },
+      "P.tenant",
       "is tenantOwned",
     ],
   ])("%s cannot be masked", async (_, shape, field, rule) => {

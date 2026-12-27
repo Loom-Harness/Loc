@@ -191,7 +191,7 @@ describe("a caller", async () => {
     const c = (u: unknown) => ({ get: () => u });
     const abroad = { ...user("ann", "acme"), operatingTenant: "globex" };
     expect(m.requestCaller(c(abroad))).toMatchObject({ kind: "principal", tenant: "globex" });
-    expect(m.requestCaller(c({ ...abroad, operatingTenant: "" })).tenant).toBeNull();
+    expect(m.requestCaller(c({ ...abroad, operatingTenant: null })).tenant).toBeNull();
     expect(m.requestCaller(c(undefined))).toEqual({ kind: "anonymous" });
     // Nobody gets the request's work too: what they may not do, the stores refuse.
     const nobodys = workOf(m.anonymousScope());
@@ -205,7 +205,7 @@ describe("a caller", async () => {
       kind: "principal",
       tenant: "globex",
       enteredFrom: "acme",
-      user: { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000b2", operatingTenant: "globex" },
+      user: { id: "ann", tenantId: "globex", operatingTenant: "globex" },
     });
     expect(m.lines.at(-1)).toMatchObject({ event: "tenant-override", value: "globex" });
   });
@@ -256,7 +256,7 @@ describe("a caller", async () => {
   it("of a reaction is the system in the event's tenant, and passes its cause on", async () => {
     const reaction = m.reactionTo(sent(ann().caller), "Paid starts Bill");
     expect(reaction).toMatchObject({ kind: "reaction", tenant: "acme", why: "Paid starts Bill" });
-    expect(reaction.user).toMatchObject({ isSystem: true, causedBy: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" });
+    expect(reaction.user).toMatchObject({ isSystem: true, causedBy: "ann", tenantId: "acme" });
     expect(m.actorOf(reaction)).toBe("ann");
     expect(sent(reaction)).toMatchObject({ tenant: "acme", causedBy: "ann" });
     const there = await enter(workOf(reaction), "globex");
@@ -264,7 +264,7 @@ describe("a caller", async () => {
     expect(there.caller.user.isSystem).toBe(true);
     // A timer's tick has no tenant; the one it enters is no crossing.
     const tick = m.reactionTo(null, "every night");
-    expect([tick.tenant, tick.user.tenantId]).toEqual([null, ""]);
+    expect([tick.tenant, tick.user.tenantId]).toEqual([null, null]);
     expect(sent((await enter(workOf(tick), "globex")).caller)).toMatchObject({ tenant: "globex" });
   });
 
@@ -324,7 +324,7 @@ describe("a refusal in a block that works as somebody else", async () => {
   const refuse = async (): Promise<never> => {
     throw new DomainError("too dear", "invariant", "Sales.dear", "", { price: "5000.00" });
   };
-  const work = workOf(m.principalScope({ id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }, "acme"));
+  const work = workOf(m.principalScope({ id: "ann", tenantId: "acme" }, "acme"));
   m.ambient.bindTenantStates(async () => "open");
   m.bindCallerLookups({ stateOf: async () => "open" });
   const params = (run: Promise<unknown>): Promise<unknown> =>
@@ -516,7 +516,7 @@ describe("the ambient functions and this module agree", async () => {
       : m.asPrincipal(work, next.as, at, (w: Loaded) => here(w, rest));
   };
 
-  const claims = { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin", permissions: ["sales.archive"] };
+  const claims = { id: "ann", tenantId: "acme", role: "admin", permissions: ["sales.archive"] };
   const event = {
     tenant: "acme",
     causedBy: "sam",

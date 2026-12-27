@@ -253,10 +253,10 @@ Each backend binds the principal through the seam its own auth middleware binds 
 // node — test/c.integration.test.ts: runAsUser opens an ambient request frame, built from the
 // claims the way auth/middleware.ts builds a request's
 it("beta cannot read acme's note", () =>
-  runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", roles: ["agent"] }, async () => {
+  runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-4000-8000-0000000000a1"), roles: ["agent"] }, async () => {
     const n = Note.create({ text: "acme only" });
     await repos.note.save(n);
-    await actAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000b1", roles: ["roles"] });
+    await actAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-4000-8000-0000000000b1"), roles: ["roles"] });
     const r = (await repos.note.findById(n.id))!;
     expect(r).toBeNull();
   }));

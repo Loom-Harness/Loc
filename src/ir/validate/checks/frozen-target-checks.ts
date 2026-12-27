@@ -109,7 +109,6 @@ import { routedPagedRun } from "../../util/routed-handler.js";
 import { tenancySlot } from "../../util/row-scope.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
-import { tenantField } from "../../util/tenant-field.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { forApiRead, isNeverRead } from "../../util/wire-access.js";
@@ -1168,8 +1167,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     backend: (ctx) =>
       ctx.aggregates.flatMap((a) =>
         scopedReferences(a, ctx.aggregates)
-          // A row's own tenant is text to a frozen backend (`frozen-tenant-view.ts`).
-          .filter((r) => r.unchecked && r.field !== tenantField(a)?.name)
+          .filter((r) => r.unchecked)
           .map((r) => ({
             what: `'${ctx.name}.${a.name}.${r.field}'`,
             source: `${ctx.name}/${a.name}`,

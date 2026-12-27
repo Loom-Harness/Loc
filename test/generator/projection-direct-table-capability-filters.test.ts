@@ -127,7 +127,7 @@ describe("direct-table projection — node (Hono/Drizzle)", () => {
   it("scopes a tenantOwned source to the caller, and honours `ignoring *`", async () => {
     const f = await fileContaining(tenancySystem("node"), "query-projections.store");
     expect(f).toContain(
-      "db.select({ total: count() }).from(schema.orders).where(eq(schema.orders.tenantId, userOf(work.caller).operatingTenant))",
+      "db.select({ total: count() }).from(schema.orders).where(eq(schema.orders.tenant, userOf(work.caller).operatingTenant))",
     );
     // The scope helper needs its import — an undefined name would not compile,
     // which is how a filter that is applied differs from one that is merely

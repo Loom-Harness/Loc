@@ -16,7 +16,7 @@ import { parseString } from "../_helpers/parse.js";
 const shop = (policy: string, opts: { tenancy?: boolean } = {}): string => `
   system Shop {
     roles { buyer  admin }
-    user { id: string  tenantId: string  role: string }
+    user { id: string  tenantId: Org id  role: string }
     auth { provider: keycloak  enforcement: opt }
     subdomain S {
       ${opts.tenancy ? "tenancy using Org" : ""}

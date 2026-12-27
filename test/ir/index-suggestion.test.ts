@@ -125,7 +125,7 @@ describe("loom.index-suggestion", () => {
   it("does NOT suggest tenant_id on a tenantOwned aggregate (derived index)", async () => {
     const d = await suggestions(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Org id }
         subdomain Billing {
           tenancy using Org
           context Accounts has handlers {

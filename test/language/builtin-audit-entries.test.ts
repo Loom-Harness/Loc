@@ -31,7 +31,7 @@ system S {
   deployable d { platform: ${platformSource(opts.platform ?? "node")} contexts: [C] dataSources: [st] serves: A port: 4000 }
 }`;
 
-const TENANT = `user { id: string  tenantId: string }
+const TENANT = `user { id: string  tenantId: Organization id }
   subdomain Reg { tenancy using Organization context R { aggregate Organization has crud { name: string } } }`;
 
 describe("built-in AuditEntry", () => {

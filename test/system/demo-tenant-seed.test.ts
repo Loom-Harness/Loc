@@ -189,7 +189,7 @@ describe("the dev realm under a role catalogue", () => {
 describe("a person who registers in the dev realm", () => {
   it("gets the claims the verifier requires from the default group", async () => {
     const files = await generateSystemFiles(
-      MEMBERSHIP.replace("tenantId: string  ", "tenantId: string  role: string  "),
+      MEMBERSHIP.replace("tenantId: Org id  ", "tenantId: Org id  role: string  "),
     );
     const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
       groups?: { name: string; attributes: Record<string, string[]> }[];

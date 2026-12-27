@@ -28,7 +28,7 @@ async function diagnose(
 
 const folded = (tenancy: boolean): string => `
 system R {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain S {
     ${tenancy ? "tenancy using Org" : ""}

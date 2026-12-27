@@ -43,7 +43,7 @@ const DROPS: readonly {
     at: RUNS,
     after: "function openReservationRun",
     from: /eq\(schema\.reservations\.tenantId, "\?"\)/,
-    to: 'eq(schema.reservations.tenantId, "acme")',
+    to: 'eq(schema.reservations.tenant, "acme")',
     found: /#openReservationRun: a query of reservations does not use the scope/,
   },
   {

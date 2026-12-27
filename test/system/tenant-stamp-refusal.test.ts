@@ -78,7 +78,7 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
     // The refusal must come BEFORE the row is assembled, or the null is already
     // in the values and the guard is decoration.
     expect(src.indexOf("throw new ForbiddenError(")).toBeLessThan(
-      src.indexOf("tenantId: currentUser.operatingTenant"),
+      src.indexOf("tenant: currentUser.operatingTenant"),
     );
   });
 

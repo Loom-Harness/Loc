@@ -49,7 +49,7 @@ describe("tenancy — AST validation", () => {
   it("a registry naming no aggregate is a linking error", async () => {
     const { errors } = await parseString(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         subdomain Billing {
           tenancy using Organization
           context Invoicing {
@@ -68,7 +68,7 @@ describe("tenancy — AST validation", () => {
     // `user { … }` field — the scope arm is claim-slot-only.
     const { errors } = await parseString(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         subdomain Billing {
           context Accounts {
             aggregate Organization is optimisticallyConcurrent { field: tenantId }

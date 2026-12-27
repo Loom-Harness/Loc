@@ -97,7 +97,7 @@ describe("tenancy surface — structural printer roundtrip", () => {
   it("prints `tenancy using …` back to re-parsing source", async () => {
     const source = `
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         subdomain Billing {
           tenancy using Organization
           context Catalog {

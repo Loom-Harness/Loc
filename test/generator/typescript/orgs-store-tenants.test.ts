@@ -15,7 +15,7 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 import { theSystem } from "../../_helpers/system-view.js";
 
 const model = (closable: boolean): string => `system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org

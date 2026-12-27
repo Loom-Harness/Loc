@@ -111,7 +111,7 @@ function tenantSys(backendPlatform: string): string {
   const dataSources = backendPlatform === "elixir" ? "" : " dataSources: [coreSt, acctSt]";
   return bindUiApis(`
 system TenantRt {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Organization

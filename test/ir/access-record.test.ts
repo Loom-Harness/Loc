@@ -83,7 +83,7 @@ describe("the access record is built in where a switch can leave the home tenant
   it("carries the five fields, in the operating tenant", async () => {
     const sys = theSystem(await enriched(system()));
     const fields = accessRecord(sys)!.aggregate.fields.map((f) => f.name);
-    expect(fields).toEqual(["tenantId", "actor", "reason", "firstSeen", "lastSeen", "count"]);
+    expect(fields).toEqual(["tenant", "actor", "reason", "firstSeen", "lastSeen", "count"]);
     expect(accessRecord(sys)!.aggregate.capabilities).toContain("tenantOwned");
   });
 
