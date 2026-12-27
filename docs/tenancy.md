@@ -1828,6 +1828,33 @@ for await (const o of everyTenant(db)) {
 
 `with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller. A block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; otherwise it is null there, as after a delivery between two tenants. An event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
 
+A block enters any open tenant its value names. When the value comes from the request,
+the caller names it, and a gate outside the block does not hold them to their own
+tenants: it is judged with their role and permissions where the request works. The warning says so
+(`loom.with-tenant-override`). With `membership using`, a gate on the role or a
+permission inside the block is judged by the caller's membership in the tenant entered,
+and refuses who has none:
+
+```ddd
+commandHandler PostInHandler(cmd: PostIn): int {
+  with currentTenant = cmd.org {
+    requires currentUser.role == editor      // the role held in `cmd.org`
+    let n = Note.create(text: cmd.text)
+  }
+  return 1
+}
+```
+
+```ts
+// board/dispatch.ts
+await inTenant(work, cmd.org, { site: "Board:805" }, async (work) => {
+  const currentUser = work.caller.user;       // role: that of the active membership in `cmd.org`, else null
+  if (!((!currentUser.isSystem) && (currentUser.role === "editor"))) throw new ForbiddenError("Forbidden: currentUser.role == editor");
+```
+
+Without a membership the caller has one role everywhere, so check the value against the
+tenants they may name before the block.
+
 A refusal raised inside a `with currentTenant` block, by whatever rule, answers its
 status, code and text without `params` (node): the values its rule read may be those of the
 tenant entered, and the caller may be nobody there. A client that fills a message from

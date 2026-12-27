@@ -12,6 +12,8 @@
 //                                  only cross-tenant emits (`crossOrgEmits`): it
 //                                  reads and writes nothing in the named tenant,
 //                                  and the partner check governs each emit.
+//                                  `#from-request`: the caller names the tenant,
+//                                  so the message says which gate holds there.
 //   loom.with-operation            an aggregate operation's block raises its
 //                                  emits in another tenant only where its save can
 //                                  check and tag them: not on an event-sourced
@@ -27,6 +29,7 @@ import {
   operationCrossOrgEmits,
   partnerLink,
 } from "../../plan/cross-org-emit.js";
+import { membershipRole } from "../../plan/membership-role.js";
 import { tenantlessBodies } from "../../plan/tenant-scope.js";
 import type {
   AggregateIR,
@@ -39,7 +42,12 @@ import type {
 } from "../../types/loom-ir.js";
 import { eachContextBody, entryName, type Body as ListedBody } from "../../util/bodies.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
-import { walkStmtsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
+import {
+  walkExprDeep,
+  walkStmtsDeep,
+  walkWorkflowStmtChildren,
+  walkWorkflowStmtsDeep,
+} from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 type WithTenant = Extract<WorkflowStmtIR, { kind: "with-tenant" }>;
@@ -50,6 +58,8 @@ interface Body {
   readonly origin: BoundedContextIR["origin"];
   /** The frame has no tenant: the body's first `with` enters one. */
   readonly orgless: boolean;
+  /** Its parameters are what a caller sent. */
+  readonly requested: boolean;
 }
 
 export function validateWithOrg(sys: SystemIR, diags: LoomDiagnostic[]): void {
@@ -182,6 +192,7 @@ function workflowBody(b: ListedBody & { form: "workflow" }, orgless: ReadonlySet
       statements: b.stmts,
       origin: wf.origin,
       orgless: event && orgless.has(`${wf.name}|${label}`),
+      requested: !event,
     };
   }
   if (b.kind === "workflow-reactor" && wf) {
@@ -191,6 +202,7 @@ function workflowBody(b: ListedBody & { form: "workflow" }, orgless: ReadonlySet
       statements: b.stmts,
       origin: wf.origin,
       orgless: orgless.has(`${wf.name}|${label}`),
+      requested: false,
     };
   }
   const owner = b.kind === "query-handler" ? "queryHandler" : "commandHandler";
@@ -199,6 +211,7 @@ function workflowBody(b: ListedBody & { form: "workflow" }, orgless: ReadonlySet
     statements: b.stmts,
     origin: undefined,
     orgless: false,
+    requested: true,
   };
 }
 
@@ -209,10 +222,12 @@ function checkBody(
   diags: LoomDiagnostic[],
 ): void {
   const source = `${ctx.name}/${body.label}`;
+  const sent = body.requested ? requestLocals(body.statements) : undefined;
   const visit = (stmts: readonly WorkflowStmtIR[], hasOrg: boolean): void => {
     for (const s of stmts) {
       if (s.kind === "with-tenant") {
-        checkWith(s, hasOrg && !onlyCrossOrgEmits(s, sys), body, source, sys, diags);
+        const named = sent !== undefined && readsRequest(s.org, sent);
+        checkWith(s, hasOrg && !onlyCrossOrgEmits(s, sys), named, body, source, sys, diags);
         visit(s.body, true);
         continue;
       }
@@ -248,6 +263,8 @@ function refuseUnpartnered(
 function checkWith(
   s: WithTenant,
   hasOrg: boolean,
+  /** The caller names the tenant. */
+  fromRequest: boolean,
   body: Body,
   source: string,
   sys: SystemIR,
@@ -277,11 +294,36 @@ function checkWith(
     diags.push({
       severity: "warning",
       code: "loom.with-tenant-override",
-      message: diagMessage("loom.with-tenant-override", { body: body.label }),
+      message: fromRequest
+        ? diagMessage("loom.with-tenant-override#from-request", {
+            body: body.label,
+            membership: membershipRole(sys) !== undefined,
+          })
+        : diagMessage("loom.with-tenant-override", { body: body.label }),
       source,
       origin: s.origin ?? body.origin,
     });
   }
+}
+
+/** The `let`s of a request's body whose value comes from what the caller sent.  A row
+ *  read from the database is not one: its read rules have judged the caller. */
+function requestLocals(statements: readonly WorkflowStmtIR[]): ReadonlySet<string> {
+  const locals = new Set<string>();
+  for (const root of statements) {
+    walkWorkflowStmtsDeep(root, (s) => {
+      if (s.kind === "expr-let" && readsRequest(s.expr, locals)) locals.add(s.name);
+    });
+  }
+  return locals;
+}
+
+function readsRequest(e: ExprIR, locals: ReadonlySet<string>): boolean {
+  let hit = false;
+  walkExprDeep(e, (x) => {
+    if (x.kind === "ref" && (x.refKind === "param" || locals.has(x.name))) hit = true;
+  });
+  return hit;
 }
 
 /** True when the block's body is one or more emits, each raised across tenants
