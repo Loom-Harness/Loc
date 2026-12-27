@@ -232,7 +232,7 @@
       "unit": false,
       "ui": true,
       "textProbe": "visitor",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "react-compile-ui",
