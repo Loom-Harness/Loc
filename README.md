@@ -415,14 +415,12 @@ non-trivial changes.
 
 ## Maturity & known limitations
 
-Loom is **pre-1.0** (`0.1.0`), not yet published to npm.  What 1.0 promises,
-supports and leaves out is in the [release notes](docs/release-notes-v1.md);
-a model written before it follows the [upgrade page](docs/upgrading-to-v1.md).
-Read this before adopting it:
+What version 1 promises, supports and leaves out is in the
+[release notes](docs/release-notes-v1.md).  Read this before adopting Loom:
 
-- **The language is still moving.** Surface syntax changes between
-  releases (removed clauses stop parsing, and every
-  model in this repository is rewritten in the same change), and parts of it are being redesigned &mdash; see the
+- **The language is fixed within version 1.** A 1.x release adds to it and
+  keeps a model that validates today.  A breaking change takes a new major
+  version; what is planned is in the
   [`vision`](https://github.com/Loom-Harness/Loc/issues?q=is%3Aissue+is%3Aopen+label%3Avision) issues.
 - **A valid model is not yet a guarantee of valid output.** `ddd parse`
   catches what the validators know about, but a model can still be
