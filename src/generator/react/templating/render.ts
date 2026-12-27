@@ -144,7 +144,7 @@ export function renderAppShell(
   tenantSwitchable = false,
   /** Set on a ui with public pages; `shell` when one of them renders in the
    *  generated shell. */
-  publicPages: { shell: boolean } | undefined = undefined,
+  publicPages: { shell: boolean; liveVisitors: boolean } | undefined = undefined,
 ): string {
   const shellVisitors = uiFrame === undefined && (publicPages?.shell ?? false);
   const vm = prepareAppShellVM(
@@ -177,14 +177,16 @@ export function renderAppShell(
   const subframeSessions = (subframes?.layouts ?? []).map((l) =>
     bind(l.usesCurrentUser, l.visitors),
   );
-  // Live events ride the session, so a visitor opens no stream.
-  const realtimeSignedInOnly = hasRealtimeHandlers && publicPages !== undefined;
+  // Live events ride the session.  Where visitors have a stream too it opens
+  // for either, and anew when the session changes; else a visitor opens none.
+  const realtimePerSession = hasRealtimeHandlers && publicPages !== undefined;
+  const realtimeSignedInOnly = realtimePerSession && !publicPages.liveVisitors;
   const sessionHooks = [
     shellSession,
     uiFrameSession,
     ...areaSessions,
     ...subframeSessions,
-    ...(realtimeSignedInOnly ? [currentUserBinding(true)] : []),
+    ...(realtimePerSession ? [currentUserBinding(true)] : []),
   ].flatMap((s) => s.hook ?? []);
   const app = pack.render("app-shell", {
     hasRealtimeHandlers,
@@ -209,6 +211,7 @@ export function renderAppShell(
     shellSessionLine: shellSession.line,
     shellVisitors,
     signInText: sessionTexts(i18nEnabled, (call) => `{${call}}`).signIn,
+    realtimePerSession,
     realtimeSignedInOnly,
     namedLayouts: vm.namedLayouts.map((l, i) => ({ ...l, sessionLine: areaSessions[i]!.line })),
     uiFrameStoreDecls: uiFrame?.storeDecls ?? "",

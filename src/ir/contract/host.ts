@@ -11,6 +11,7 @@
 
 import { noticeType } from "../../util/read-model-notice.js";
 import { announcedReadModels } from "../plan/read-model-notices.js";
+import { visitorStreamTypes } from "../plan/visitor-stream.js";
 import type { DeployableIR, SystemIR, ThemeIR } from "../types/loom-ir.js";
 import { sourceLocaleOf } from "../types/loom-ir.js";
 import { backendServesRealtime, realtimeEventTypes } from "../util/channels.js";
@@ -56,6 +57,9 @@ export interface FrontendHost {
    *  sorted, and none when the wire is not served. */
   realtime: {
     served: boolean;
+    /** A browser that has not signed in has a stream too: some of what the
+     *  contexts broadcast is public (`visitorStreamTypes`). */
+    visitors: boolean;
     credential: RealtimeStreamCredential;
     eventTypes: string[];
   };
@@ -87,6 +91,7 @@ export function buildFrontendHost(sys: SystemIR, deployable: DeployableIR): Fron
     authUi: !!(deployable.auth?.ui && target?.auth?.required && sys.user),
     realtime: {
       served,
+      visitors: served && contexts.some((c) => visitorStreamTypes(c, sys).size > 0),
       credential: realtimeStreamCredential(deployable, target, sys.user),
       eventTypes: served
         ? [

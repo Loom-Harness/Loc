@@ -758,7 +758,7 @@ export function generateReactFromContract(
       },
       subframeShell,
       orgSwitch !== undefined,
-      reach && { shell: reach.frames.has("") },
+      reach && { shell: reach.frames.has(""), liveVisitors: host.realtime.visitors },
     ),
   );
   if (orgSwitch) {

@@ -236,10 +236,12 @@ function {{name}}Layout() {
 
 {{/each}}export default function App() {
 {{#if useLocaleStatement}}  {{{useLocaleStatement}}}
-{{/if}}{{#if realtimeSignedInOnly}}  const signedIn = useOptionalSession() !== null;
+{{/if}}{{#if realtimePerSession}}  const signedIn = useOptionalSession() !== null;
 {{/if}}  return (
 {{#if realtimeSignedInOnly}}    <>
       {signedIn ? <RealtimeHandlers /> : null}
+{{else if realtimePerSession}}    <>
+      <RealtimeHandlers key={signedIn ? "signed-in" : "visitor"} />
 {{else if hasRealtimeHandlers}}    <>
       <RealtimeHandlers />
 {{/if}}    <React.Suspense fallback={<RouteLoading />}>

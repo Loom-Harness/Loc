@@ -3018,7 +3018,7 @@ the list above never look at a token; on a `requires true` route the request dec
 | a token, while the identity provider cannot be reached | 503 |
 
 So a handler there may read `currentUser` once it has tested it; a read nothing
-tested is refused, and so is any read in a row filter, an operation body, an
+tested is refused, the key of its `rateLimited(…, by: …)` included, and so is any read in a row filter, an operation body, an
 `observe` block or a server default (`loom.currentuser-not-in-request-scope`):
 
 ```ddd
