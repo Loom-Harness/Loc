@@ -531,7 +531,7 @@ function emitDeliveryRelay(
   if (entersTenants) {
     out.push(
       `      const refused = err as { refusedTenant?: string; refusedState?: string } | null;`,
-      `      const named = refused?.refusedTenant === undefined ? error : ${T.sql}\`case when \${${T.schema}.${OUTBOX}.tenant} is null then \${error + \" (tenant \" + JSON.stringify(refused.refusedTenant) + \")\"} else \${error} end\`;`,
+      `      const named = refused?.refusedTenant === undefined ? error : ${T.sql}\`case when \${${T.schema}.${OUTBOX}.tenant} is null then \${error + " (tenant " + JSON.stringify(refused.refusedTenant) + ")"} else \${error} end\`;`,
     );
   }
   if (stamps) {

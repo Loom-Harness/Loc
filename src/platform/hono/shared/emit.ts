@@ -2778,7 +2778,7 @@ export function generateTypeScriptForContexts(
     const aged = agedTables(histories);
     // MikroORM keeps one outbox row per event and no tenant on it.
     const parkedIn =
-      !usingMikro && !!system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
+      !usingMikro && system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
     if (!closable && aged.length === 0 && parkedIn === undefined) return undefined;
     return {
       persistence: usingMikro ? "mikroorm" : "drizzle",
