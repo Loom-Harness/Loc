@@ -10,16 +10,20 @@
 // from the wrong key all emit fine and render English or crash.  This leg
 // ships a `fr` translator tree (`i18n-ui/locales/fr/`) beside the fixture,
 // builds each frontend with its own toolchain, serves the bundle plus the
-// generated Hono backend (PGlite, in-process, dev-stub auth) from ONE origin,
+// generated Hono backend (PGlite, in-process) from ONE origin,
 // opens it in headless Chromium with `locale: "fr-FR"`, and reads the TRANSLATED
 // text off the rendered DOM.  Nothing is mocked: `/auth/me` is answered by the
-// real backend for the principal `x-dev-claims` names.
+// real backend for the principal its signed token names.
 //
-// Usage:  npm ci (in this dir, once) ; node i18n-ui.mjs [static|vue|svelte|angular ...]
+// Only React renders an api call: the other three run the static pages' probes.
+//
+// Usage:  npm ci (in this dir, once) ; node i18n-ui.mjs [react|vue|svelte|angular ...]
 //         (default: all four)
 //         LOOM_UI_MUTATE=<module.mjs> — mutation-proof seam, as in run-ui.mjs
 // Exit code is non-zero if any frontend errors or any probe fails.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
+import { bearer } from "../support/bearer.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,7 +50,7 @@ const PRINCIPAL = {
   viewer: { id: "u-viewer", role: "viewer" },
 };
 const claimsHeader = (p) => ({
-  "x-dev-claims": Buffer.from(JSON.stringify(p)).toString("base64"),
+  authorization: bearer(p),
 });
 
 /** Open `path` as `principal` in `locale`; wait until `until(text)` holds (or
@@ -189,6 +193,25 @@ function probes(invoiceId) {
   ];
 }
 
+const DESIGN = { vue: "vuetify", svelte: "shadcnSvelte", angular: "angularMaterial" };
+
+/** The fixture on a frontend that renders no api call: its framework and pack,
+ *  and the pages that read the api left out. */
+function staticOn(framework) {
+  const swaps = [
+    ["  ui WebApp {\n", `  ui WebApp {\n    framework: ${framework}\n`],
+    ["design: shadcn", `design: ${DESIGN[framework]}`],
+    ["ui: WebApp { BillingApi: api }", "ui: WebApp"],
+    [/    page Invoice(?:\([^)]*\))? \{[\s\S]*?\n    \}\n/, ""],
+    [/    page Invoices \{[\s\S]*?\n    \}\n/, ""],
+  ];
+  return swaps.reduce((src, [from, to]) => {
+    const next = src.replace(from, to);
+    if (next === src) throw new Error(`fixture: nothing to retarget at ${from}`);
+    return next;
+  }, readFileSync(FIXTURE, "utf8"));
+}
+
 async function runFrontend(framework) {
   const genDir = mkdtempSync(join(tmpdir(), `loom-i18nui-${framework}-`));
   const workDir = join(WORK, framework);
@@ -197,19 +220,7 @@ async function runFrontend(framework) {
   let browser;
   const results = [];
   try {
-    // The fixture's ui renders React; every other frontend names its framework
-    // on the ui (the deployable stays `platform: web`).
-    // The deployable names that framework's pack (`design:` is required).
-    const design = { react: "mantine", vue: "vuetify", svelte: "shadcnSvelte", angular: "angularMaterial" }[framework];
-    const src =
-      framework === "react"
-        ? readFileSync(FIXTURE, "utf8")
-        : readFileSync(FIXTURE, "utf8")
-            .replace("  ui WebApp {\n", `  ui WebApp {\n    framework: ${framework}\n`)
-            .replace("design: mantine", `design: ${design}`);
-    if (framework !== "react" && !src.includes(`framework: ${framework}\n`)) {
-      throw new Error("fixture: no `ui WebApp {` declaration to retarget");
-    }
+    const src = framework === "react" ? readFileSync(FIXTURE, "utf8") : staticOn(framework);
     const ddd = join(genDir, "i18n-ui.ddd");
     writeFileSync(ddd, src);
     copyLocales(localesBeside(FIXTURE), genDir);
@@ -224,9 +235,7 @@ async function runFrontend(framework) {
       await mutate.default({ genDir: out, frontendDir, caseName: framework });
     }
     const distDir = buildFrontend(frontendDir, { log: (m) => process.stdout.write(`    ${m}`) });
-    const { startServer } = await buildServerModule(findNodeDeployable(out), workDir, {
-      devStub: true,
-    });
+    const { startServer } = await buildServerModule(findNodeDeployable(out), workDir);
     server = await startServer({ distDir });
     const origin = `http://127.0.0.1:${server.port}`;
     process.stdout.write(`    stack on :${server.port}\n`);
@@ -252,7 +261,7 @@ async function runFrontend(framework) {
     });
     const { chromium } = await import("playwright");
     browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
-    for (const p of probes(invoice.id)) {
+    for (const p of probes(invoice.id).filter((q) => framework === "react" || !q.path.startsWith("/invoices"))) {
       let v;
       try {
         v = await visit(browser, origin, p.locale ?? "fr-FR", p.principal, p.path, p.until);
@@ -313,6 +322,7 @@ for (const fw of frontends) {
 let pass = 0;
 let fail = 0;
 let errored = 0;
+await startMockIssuer();
 for (const fw of frontends) {
   process.stdout.write(`\n▶ i18n-ui on ${fw}  (${FIXTURE.slice(REPO.length + 1)})\n`);
   let out;

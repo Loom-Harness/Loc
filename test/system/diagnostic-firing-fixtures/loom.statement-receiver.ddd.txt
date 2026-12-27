@@ -3,6 +3,7 @@ system S {
   subdomain Sub { context C has handlers {
     aggregate Order has crud { code: string }
     enum Color { Red, Green }
-    commandHandler H(id: Order id) { Color.pick(id) }
+    command H { id: Order id }
+    commandHandler H(cmd: H) { Color.pick(cmd.id) }
   } }
 }

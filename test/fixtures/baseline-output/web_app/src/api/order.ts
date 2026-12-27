@@ -16,7 +16,7 @@ export type CreateOrderRequest = z.infer<typeof CreateOrderRequest>;
 export const AddLineRequest = z.object({
   productId: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
   qty: formNumber("int"),
-}).refine((data: any) => data.qty > 0, { path: ["qty"], message: "Quantity must be positive", params: { code: "Orders.Order.rule.quantityMustBePositive", reads: ["qty"], pointed: true } });
+}).refine((data: any) => data.qty > 0, { path: ["qty"], message: "Quantity must be positive", params: { code: "Orders.Order.addLine.rule.quantityMustBePositive", reads: ["qty"], pointed: true } });
 export type AddLineRequest = z.infer<typeof AddLineRequest>;
 /** Pre-parse form shape (z.input) — money fields are decimal strings. */
 export type AddLineFormState = z.input<typeof AddLineRequest>;
@@ -105,7 +105,7 @@ export function useCreateOrder() {
       const response = await api.post(`/orders`, input);
       return z.object({ id: z.string() }).parse(response);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orders"] }),
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
 
@@ -115,7 +115,7 @@ export function useDeleteOrder() {
     mutationFn: async (id: string) => {
       await api.delete(`/orders/${pathSegment(id)}`);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orders"] }),
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
 
@@ -125,10 +125,7 @@ export function useAddLine(id: string) {
     mutationFn: async (input: AddLineRequest) => {
       await api.post(`/orders/${pathSegment(id)}/add_line`, input);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["orders", id] });
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
-    },
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
 
@@ -138,10 +135,7 @@ export function useConfirmOrder(id: string) {
     mutationFn: async (input: ConfirmOrderRequest) => {
       await api.post(`/orders/${pathSegment(id)}/confirm`, input);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["orders", id] });
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
-    },
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
 
@@ -152,9 +146,6 @@ export function useUpdateOrder(id: string) {
       const loaded = queryClient.getQueryData<OrderResponse>(["orders", id]);
       await api.post(`/orders/${pathSegment(id)}/update`, input, ifMatch(loaded?.rowVersion));
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["orders", id] });
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
-    },
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }

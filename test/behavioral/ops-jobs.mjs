@@ -24,6 +24,8 @@
 //
 //   node ops-jobs.mjs [drizzle|mikroorm|two]     (from test/behavioral)
 
+import { startMockIssuer } from "./oidc-mock.mjs";
+import { bearer } from "../support/bearer.mjs";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -108,7 +110,6 @@ async function runOn(persistence) {
     const files = join(genDir, "uploads");
     const env = {
       ...process.env,
-      DEV_AUTH: "1",
       LOG_LEVEL: "info",
       PORT: String(PORT),
       AUDIT_RETENTION_DAYS: "",
@@ -139,10 +140,10 @@ async function runOn(persistence) {
       await sleep(100);
     }
     const as = (id, tenantId, staff = false) => async (method, path, body, headers = {}) => {
-      const claims = Buffer.from(JSON.stringify({ id, tenantId, email: `${id}@x.test`, staff })).toString("base64");
+      const claims = bearer({ id, tenantId, email: `${id}@x.test`, staff });
       const r = await fetch(base + path, {
         method,
-        headers: { "content-type": "application/json", "x-dev-claims": claims, ...headers },
+        headers: { "content-type": "application/json", authorization: claims, ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const text = await r.text();
@@ -151,10 +152,10 @@ async function runOn(persistence) {
     };
     /** Upload a file as `id` of `org`, and answer its reference. */
     const upload = async (id, org) => {
-      const claims = Buffer.from(JSON.stringify({ id, tenantId: org, email: `${id}@x.test`, staff: false })).toString("base64");
+      const claims = bearer({ id, tenantId: org, email: `${id}@x.test`, staff: false });
       const form = new FormData();
       form.append("file", new Blob(["scan"], { type: "text/plain" }), "scan.txt");
-      const r = await fetch(`${base}/api/files`, { method: "POST", headers: { "x-dev-claims": claims }, body: form });
+      const r = await fetch(`${base}/api/files`, { method: "POST", headers: { authorization: claims }, body: form });
       if (r.status !== 201) throw new Error(`upload → ${r.status} ${await r.text()}`);
       return r.json();
     };
@@ -314,11 +315,13 @@ async function runOn(persistence) {
       const asRuntime = job("purge-audit", [], { AUDIT_RETENTION_DAYS: "30", MIGRATOR_DATABASE_URL: urlFor(RUNTIME, RUNTIME) });
       check("so the audit purge fails as that role", asRuntime.status === 1, asRuntime);
     }
-    const aged = [["people.access_records", "last_seen"], ...(twoRoles ? [["people.audit_entries", "at"]] : [])];
+    const aged = [["people.access_records", "first_seen", "last_seen"], ...(twoRoles ? [["people.audit_entries", "at"]] : [])];
     const totals = {};
-    for (const [t, at] of aged) {
+    // The app may move an access record's `last_seen`: that alone does not age the row.
+    await client.query(`update people.access_records set last_seen = now() - interval '31 days'`);
+    for (const [t, ...at] of aged) {
       totals[t] = await count(t);
-      await client.query(`update ${t} set ${at} = now() - interval '31 days' where id = (select id from ${t} where tenant_id = $1 limit 1)`, [A1]);
+      await client.query(`update ${t} set ${at.map((c) => `${c} = now() - interval '31 days'`).join(", ")} where id = (select id from ${t} where tenant_id = $1 limit 1)`, [A1]);
     }
     const rest = await dump();
     const audit = job("purge-audit", [], { AUDIT_RETENTION_DAYS: "30" });
@@ -365,7 +368,7 @@ async function runOnTwoDatabases() {
     const cwd = join(genDir, "d");
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd, stdio: "pipe" });
     execFileSync("npm", ["run", "build"], { cwd, stdio: "pipe" });
-    const env = { ...process.env, DEV_AUTH: "1", PORT: String(PORT), LOG_LEVEL: "info", DATABASE_URL: urls[0], DATABASE_URL_SECOND: urls[1] };
+    const env = { ...process.env, PORT: String(PORT), LOG_LEVEL: "info", DATABASE_URL: urls[0], DATABASE_URL_SECOND: urls[1] };
     // The server's boot migrates both databases.
     const server = spawn("node", ["dist/index.js"], { cwd, env, stdio: "ignore" });
     const gone = new Promise((r) => server.once("exit", r));
@@ -417,6 +420,7 @@ export async function runOpsJobChecks(only = ["drizzle", "mikroorm", "two"]) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runOpsJobChecks(process.argv.length > 2 ? process.argv.slice(2) : undefined);
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${typeof c.detail === "string" ? c.detail : JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

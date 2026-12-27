@@ -46,23 +46,28 @@ system SortOrder {
       }
       criterion Named of Card = this.name != ""
 
-      queryHandler CardsByName(): Card[] {
+      query CardsByName { }
+      queryHandler CardsByName(q: CardsByName): Card[] {
         let r = Card.all(Named, sort: [name asc], page: { offset: 0, limit: 100 })
         return r
       }
-      queryHandler CardsByNameDown(): Card[] {
+      query CardsByNameDown { }
+      queryHandler CardsByNameDown(q: CardsByNameDown): Card[] {
         let r = Card.all(Named, sort: [name desc], page: { offset: 0, limit: 100 })
         return r
       }
-      queryHandler CardsByRank(): Card[] {
+      query CardsByRank { }
+      queryHandler CardsByRank(q: CardsByRank): Card[] {
         let r = Card.all(Named, sort: [rank asc, name asc], page: { offset: 0, limit: 100 })
         return r
       }
-      queryHandler CardsByRankDown(): Card[] {
+      query CardsByRankDown { }
+      queryHandler CardsByRankDown(q: CardsByRankDown): Card[] {
         let r = Card.all(Named, sort: [rank desc, name asc], page: { offset: 0, limit: 100 })
         return r
       }
-      queryHandler CardsByStatus(): Card[] {
+      query CardsByStatus { }
+      queryHandler CardsByStatus(q: CardsByStatus): Card[] {
         let r = Card.all(Named, sort: [status asc, name asc], page: { offset: 0, limit: 100 })
         return r
       }
@@ -75,15 +80,18 @@ system SortOrder {
         status: Status
       }
       criterion Titled of Note = this.name != ""
-      queryHandler SortedNotes(): Note paged {
+      query SortedNotes { }
+      queryHandler SortedNotes(q: SortedNotes): Note paged {
         let r = Note.all(Titled, sort: [status asc, rank desc, name asc])
         return r
       }
-      queryHandler NotesByName(): Note paged {
+      query NotesByName { }
+      queryHandler NotesByName(q: NotesByName): Note paged {
         let r = Note.all(Titled, sort: [name asc])
         return r
       }
-      queryHandler NotesByNameDown(): Note paged {
+      query NotesByNameDown { }
+      queryHandler NotesByNameDown(q: NotesByNameDown): Note paged {
         let r = Note.all(Titled, sort: [name desc])
         return r
       }
@@ -91,14 +99,14 @@ system SortOrder {
   }
 
   api ShopApi has routes(of: Shop) {
-    route GET "/cards/by-name" -> Shelves.CardsByName
-    route GET "/cards/by-name-down" -> Shelves.CardsByNameDown
-    route GET "/cards/by-rank" -> Shelves.CardsByRank
-    route GET "/cards/by-rank-down" -> Shelves.CardsByRankDown
-    route GET "/cards/by-status" -> Shelves.CardsByStatus
-    route GET "/notes/sorted" -> Shelves.SortedNotes
-    route GET "/notes/by-name" -> Shelves.NotesByName
-    route GET "/notes/by-name-down" -> Shelves.NotesByNameDown
+    route GET "/cards/by-name" send Shelves.CardsByName
+    route GET "/cards/by-name-down" send Shelves.CardsByNameDown
+    route GET "/cards/by-rank" send Shelves.CardsByRank
+    route GET "/cards/by-rank-down" send Shelves.CardsByRankDown
+    route GET "/cards/by-status" send Shelves.CardsByStatus
+    route GET "/notes/sorted" send Shelves.SortedNotes
+    route GET "/notes/by-name" send Shelves.NotesByName
+    route GET "/notes/by-name-down" send Shelves.NotesByNameDown
   }
 
   storage primary { type: postgres }

@@ -15,7 +15,7 @@ import {
 import { routeSlot } from "../../../src/ir/util/api-surface.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { buildLoomModel } from "../../_helpers/index.js";
+import { buildLoomModel, buildLoomModelUnchecked } from "../../_helpers/index.js";
 import { deployableFiles, mountedRoutes } from "../../_helpers/mounted-entries.js";
 import { systemsOf, theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
@@ -101,11 +101,12 @@ system Gw {
   subdomain Catalog { context Catalog has handlers {
     aggregate Product has crud { sku: string }
   } }
-  ui Back has scaffold(subdomains: [Catalog]) { }
+  api CatalogApi has routes(of: Catalog)
+  ui Back { page Home { route: "/" body: Text { "Back office" } } }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: none }
-  deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
+  deployable back { platform: web design: shadcn targets: admin ui: Back port: 3001 }
   deployable site {
     platform: gateway
     port: 8088
@@ -117,7 +118,12 @@ system Gw {
 language Domain { term Product { plural: Products } }
 `);
     const surfaceOfSite = async (source: string): Promise<EntrySurface> => {
-      const sys = theSystem(await buildLoomModel(source));
+      const sys = theSystem(
+        await buildLoomModelUnchecked(
+          source,
+          "version 1 refuses the gateway; its entries stay planned",
+        ),
+      );
       const site = sys.deployables.find((d) => d.name === "site")!;
       return entrySurface({ deployable: site, contexts: [], sys });
     };

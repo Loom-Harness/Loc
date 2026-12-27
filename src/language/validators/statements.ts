@@ -7,7 +7,6 @@ import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { nearestName } from "../../util/edit-distance.js";
 import type {
-  ActionDecl,
   Aggregate,
   AssignOrCallStmt,
   BuilderCall,
@@ -21,18 +20,16 @@ import type {
   Model,
   Operation,
   Statement,
-  Store,
 } from "../generated/ast.js";
 import {
-  isActionDecl,
   isAssignOrCallStmt,
   isCallSuffix,
-  isComponent,
   isDerivedProp,
   isForStmt,
   isFunctionDecl,
   isIfLetStmt,
   isIfStmt,
+  isLambda,
   isLetStmt,
   isMatchStmt,
   isMemberSuffix,
@@ -42,10 +39,8 @@ import {
   isPostfixChain,
   isPreconditionStmt,
   isRequiresStmt,
-  isStore,
   isTestBlock,
   isThisRef,
-  isUi,
 } from "../generated/ast.js";
 import { isPatchStmt } from "../patch-stmt.js";
 import {
@@ -67,13 +62,20 @@ import {
 } from "../type-system.js";
 import { declaresDataMember } from "../typing/elaborate.js";
 import { typingFor } from "../typing/shared.js";
+import { resolveComponent, resolveStoreAction } from "../ui-callees.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
 import { canPromoteLiteralTo, checkRuleNaming, envForAggregate, pathString } from "./_shared.js";
 import { misfit, notBool } from "./branch-values.js";
 import { resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
 import { checkPatch, checkRowPatch } from "./patch-calls.js";
-import { type ArgAdmit, admitTestLiteral, checkCallArgs } from "./value-sites.js";
+import {
+  type ArgAdmit,
+  admitTestLiteral,
+  checkCallArgs,
+  checkFiredAction,
+  isNumber,
+} from "./value-sites.js";
 
 /** An aggregate action whose body reuses operation-body statement
  * rules: today's `operation`, plus the lifecycle `create` / `destroy`
@@ -330,13 +332,21 @@ export function checkAssignOrCall(
     return;
   }
   // The value's type is `checkValueSites`'.
-  if (stmt.op !== ":=" && targetType.kind !== "array") {
+  if (stmt.op !== ":=" && targetType.kind !== "array" && !isNumber(targetType)) {
+    const absent = targetType.kind === "optional" && isNumber(targetType.inner);
+    const op = stmt.op;
+    const target = pathString(stmt.target);
+    const actual = typeToString(targetType);
     accept(
       "error",
-      diagMessage("loom.collection-mutation-non-collection", {
-        op: stmt.op,
-        actual: typeToString(targetType),
-      }),
+      absent
+        ? diagMessage("loom.collection-mutation-non-collection#optional", {
+            op,
+            target,
+            actual,
+            sign: op === "+=" ? "+" : "-",
+          })
+        : diagMessage("loom.collection-mutation-non-collection", { op, target, actual }),
       { node: stmt, property: "target", code: "loom.collection-mutation-non-collection" },
     );
   }
@@ -381,53 +391,6 @@ function checkAssignThroughLocal(
   return true;
 }
 
-/** Every `store` in the model by name, in document order.  Built once per root
- *  (a re-parse yields a new root, so edits invalidate it) so each call site is a
- *  lookup instead of a whole-model scan. */
-const storeIndexByModel = new WeakMap<Model, Map<string, Store[]>>();
-function storesByName(model: Model): Map<string, Store[]> {
-  let idx = storeIndexByModel.get(model);
-  if (!idx) {
-    idx = new Map();
-    for (const n of modelContents(model)) {
-      if (!isStore(n)) continue;
-      const list = idx.get(n.name);
-      if (list) list.push(n);
-      else idx.set(n.name, [n]);
-    }
-    storeIndexByModel.set(model, idx);
-  }
-  return idx;
-}
-
-/** Resolve a store-action call `<store>.<action>(args)` to its `ActionDecl`, or
- *  `undefined` when `head` names no store / `action` no action on it.  A store is
- *  a `ui` member referenced by bare name; the enclosing `ui` wins, else any store
- *  of that name in the model (matching the lowering's store index). */
-function resolveStoreAction(
-  head: string,
-  action: string,
-  node: AstNode,
-  model: Model,
-): ActionDecl | undefined {
-  const findIn = (store: Store): ActionDecl | undefined =>
-    store.decls.find((d): d is ActionDecl => isActionDecl(d) && d.name === action);
-  const ui = AstUtils.getContainerOfType(node, isUi);
-  if (ui) {
-    for (const m of ui.members) {
-      if (isStore(m) && m.name === head) {
-        const a = findIn(m);
-        if (a) return a;
-      }
-    }
-  }
-  for (const store of storesByName(model).get(head) ?? []) {
-    const a = findIn(store);
-    if (a) return a;
-  }
-  return undefined;
-}
-
 /** Arity + per-argument type check for a store-action call
  *  (`Cart.add(42)`).  Page / component / store `action` bodies are never fed to
  *  the statement walk (that fires only for aggregate operations), so without
@@ -446,6 +409,9 @@ export function checkStoreActionCallArgs(model: Model, accept: ValidationAccepto
     let argNode: AstNode = node;
     if (isAssignOrCallStmt(node)) {
       const lv = node.target;
+      // `took(5)`: an action of this host, or an `action(T)` parameter.
+      if (lv.call && lv.tail.length === 0)
+        checkFiredAction(lv.head, lv.args, envForNode(lv), lv, accept);
       if (!lv.call || lv.tail.length !== 1) continue;
       head = lv.head;
       action = lv.tail[0];
@@ -477,19 +443,12 @@ export function checkStoreActionCallArgs(model: Model, accept: ValidationAccepto
   }
 }
 
-/** Resolve a page-body component invocation NAME to its `Component` declaration,
- *  or `undefined` when the name isn't a reachable component.  Mirrors
- *  `checkBuilderCallType`'s component resolution but returns the node (for its
- *  typed params): the enclosing `ui`'s components win, else a top-level component
- *  in the same document.  Cross-document components (workspace index) are skipped
- *  — their params aren't in hand here, so the prop check fails open on them. */
-function resolveComponent(name: string, node: AstNode, model: Model): Component | undefined {
-  const ui = AstUtils.getContainerOfType(node, isUi);
-  if (ui) {
-    for (const m of ui.members) if (isComponent(m) && m.name === name) return m;
-  }
-  for (const m of model.members) if (isComponent(m) && m.name === name) return m;
-  return undefined;
+/** Whether a handler taking `takes` can be called with what the component fires:
+ *  a handler without a parameter ignores the value. */
+function takesFired(takes: Ty | undefined, fires: Ty | undefined): boolean {
+  if (!takes) return true;
+  if (!fires) return false;
+  return isAssignable(fires, takes);
 }
 
 /** Per-prop type check for a page-body COMPONENT invocation
@@ -500,8 +459,9 @@ function resolveComponent(name: string, node: AstNode, model: Model): Component 
  *  single-suffix `PostfixChain` `CallSuffix`, positional or named) and the brace
  *  builder (`Panel { amount: x }` — a `BuilderCall`, which record constructions
  *  also use, so a name resolving to a value object / part / payload is left to
- *  `checkConstructionArgTypes`).  `slot`/`action`-typed params carry JSX / a
- *  callback, not a value, so they're skipped; optional / defaulted params need no
+ *  `checkConstructionArgTypes`).  A `slot` param carries markup, not a
+ *  value, so it is skipped; an `action(T)` param takes a named action that
+ *  accepts a `T`; optional / defaulted params need no
  *  arg, so only PROVIDED props are checked. */
 export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor): void {
   const checkProps = (
@@ -556,10 +516,27 @@ export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor
         return;
       }
       const expected = paramType(param);
-      // `slot` (JSX child) / `action` (callback) params take no value; a loose
-      // `unknown` param type can't be compared.
-      if (expected.kind === "slot" || expected.kind === "action" || expected.kind === "unknown")
+      const fired = expected.kind === "optional" ? expected.inner : expected;
+      if (fired.kind === "action") {
+        const handler = arg.value ? typeOf(arg.value, envForNode(arg.node)) : undefined;
+        if (
+          handler?.kind === "action" &&
+          !isLambda(arg.value) &&
+          !takesFired(handler.arg, fired.arg)
+        )
+          accept(
+            "error",
+            diagMessage("loom.component-prop-type", {
+              name: param.name,
+              label,
+              expected: typeToString(expected),
+              actual: typeToString(handler),
+            }),
+            { node: arg.node, property: "value", code: "loom.component-prop-type" },
+          );
         return;
+      }
+      if (expected.kind === "slot" || expected.kind === "unknown") return;
       const bad = misfit(
         arg.value,
         envForNode(arg.node),

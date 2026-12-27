@@ -14,6 +14,12 @@ export const segments = ["removed"] as const;
 export const messages = {
   "loom.removed-ui-api-param": (p: { name: unknown; api: unknown }) =>
     `a ui declares no api: a page names the api itself. Delete \`api ${p.name}: ${p.api}\`, write \`${p.api}.…\` where the pages say \`${p.name}.…\`, and bind it on the deployable by its own name (\`ui: Web { ${p.api}: … }\`) or not at all.`,
+  "loom.removed-table-key-expr": (p: { key: string }) => {
+    const field = /^\w+\.(.+)$/.exec(p.key)?.[1];
+    return field
+      ? `\`keyExpr: "${p.key}"\` is spelled \`key: r => r.${field}\`: a table's key is read off its row.`
+      : `A \`Table\` has no \`keyExpr:\`. Write \`key: r => r.<field>\` to name the field that tells one row from another, or leave it out: a row keys on its \`id\`, and a row without one on its position.`;
+  },
   "loom.removed-ui-channel": (p: { name: unknown; ctx: unknown }) =>
     `a ui has no \`channel\` parameter: it listens to published events directly. Delete \`channel ${p.name}: …\` and write each handler as \`on ${p.ctx}.<Event>(e) { … }\`.`,
   "loom.removed-as-tenant": () =>
@@ -79,6 +85,8 @@ export const messages = {
     "`versioned` is spelled `optimisticallyConcurrent`. Write `is optimisticallyConcurrent`: a write then checks the version it read, and a stale one answers 409.",
   "loom.removed-extern-last": (p: { name: unknown }) =>
     `Handler '${p.name}' writes \`extern\` after its gates. It goes right after the signature: \`extern requires <expr>;\`.`,
+  "loom.removed-route-arrow": (p: { ctx: unknown; handler: unknown }) =>
+    `A route sends a request record, it does not name a handler. Write \`send ${p.ctx}.<Record>\`, the \`command\` or \`query\` record '${p.handler}' takes as its one parameter.`,
   "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>
     `The macro '${p.name}' is spelled '${p.replacement}'.`,
   "loom.removed-scaffold": (p: {

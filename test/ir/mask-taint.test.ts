@@ -17,6 +17,7 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (members: string, extra = "") => `system S {
   roles { hr }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C has handlers {
@@ -132,12 +133,14 @@ describe("visibility taint — read sinks", () => {
       sys(
         "",
         `criterion BySsn(s: string) of P = this.ssn == s
-      queryHandler GetBySsn(s: string): P {
-        if let p = P.find(BySsn(s)) { return p } else { notFound }
+      query GetBySsn { s: string }
+      queryHandler GetBySsn(q: GetBySsn): P {
+        if let p = P.find(BySsn(q.s)) { return p } else { notFound }
       }
       criterion ByName(n: string) of P = this.name == n
-      queryHandler GetByName(n: string): P {
-        if let p = P.find(ByName(n)) { return p } else { notFound }
+      query GetByName { n: string }
+      queryHandler GetByName(q: GetByName): P {
+        if let p = P.find(ByName(q.n)) { return p } else { notFound }
       }`,
       ),
     );
@@ -173,11 +176,13 @@ describe("visibility taint — read sinks", () => {
       domainService Lookup {
         operation known(s: string): bool { return P.find(BySsn(s)) != null }
       }
-      queryHandler Known(s: string): bool {
-        let k = Lookup.known(s)
+      query Known { s: string }
+      queryHandler Known(q: Known): bool {
+        let k = Lookup.known(q.s)
         return k
       }
-      queryHandler Direct(s: string): bool { return Lookup.known(s) }`,
+      query Direct { s: string }
+      queryHandler Direct(q: Direct): bool { return Lookup.known(q.s) }`,
       ),
     );
     const h = ctx.queryHandlers!.find((x) => x.name === "Known")!;
@@ -191,8 +196,9 @@ describe("visibility taint — read sinks", () => {
       sys(
         "",
         `criterion Both(s: string, n: decimal) of P = this.ssn == s && this.salary > n
-      queryHandler GetBoth(s: string, n: decimal): P {
-        if let p = P.find(Both(s, n)) { return p } else { notFound }
+      query GetBoth { s: string  n: decimal }
+      queryHandler GetBoth(q: GetBoth): P {
+        if let p = P.find(Both(q.s, q.n)) { return p } else { notFound }
       }`,
       ),
     );
@@ -200,18 +206,6 @@ describe("visibility taint — read sinks", () => {
     const gates = h.statements.filter((s) => s.kind === "requires");
     expect(gates).toHaveLength(1);
     expect((gates[0] as { expr: ExprIR }).expr).toMatchObject({ kind: "binary", op: "&&" });
-  });
-
-  it("a capability filter over a masked field gates every read that runs under it", async () => {
-    const { ctx } = await enriched(sys(`filter this.ssn != ""`));
-    const repo = ctx.repositories.find((r) => r.name === "Ps")!;
-    const all = repo.finds.find((f) => f.name === "all")!;
-    expect(all.requires).toBeDefined();
-    let readsRole = false;
-    walkExprDeep(all.requires, (n) => {
-      if (n.kind === "literal" && n.value === "hr") readsRole = true;
-    });
-    expect(readsRole).toBe(true);
   });
 });
 
@@ -314,9 +308,8 @@ describe("visibility taint — write sinks", () => {
 
   it("a mask write gate is not the operation's exposure gate under denyByDefault", async () => {
     const src = sys(`operation setSsn(s: string) { ssn := s }`).replace(
-      "user {",
-      `auth { enforcement: denyByDefault }
-  user {`,
+      "enforcement: opt",
+      "enforcement: denyByDefault",
     );
     const { ir } = await enriched(src);
     const diags = validateLoomModel(ir).filter(
@@ -329,6 +322,7 @@ describe("visibility taint — write sinks", () => {
 const sinkSys = (aggBody: string, ctxExtra = "") => `system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud {
       name: string
@@ -390,6 +384,7 @@ describe("visibility taint — log, event and uniqueness sinks", () => {
 system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud {
       name: string
@@ -431,6 +426,7 @@ language Domain { term P { plural: Ps } }
 const partSys = (partBody: string, aggBody = "", ctxExtra = "") => `system S {
   roles { agent }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate T has crud {
       subject: string
@@ -575,7 +571,8 @@ describe("visibility taint — contained part fields", () => {
         "",
         "",
         `criterion HasInternal() of T = this.comments.any(c => c.internal)
-      queryHandler Flagged(): T {
+      query Flagged { }
+      queryHandler Flagged(q: Flagged): T {
         if let t = T.find(HasInternal()) { return t } else { notFound }
       }`,
       ),

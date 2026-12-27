@@ -1,0 +1,3 @@
+extern-write-rules.ddd d/post-api/routes.ts repository directory/org.repository
+extern-write-rules.ddd d/post-api/routes.ts repository post/crate.repository
+extern-write-rules.ddd d/post-api/routes.ts repository post/crateShare.repository

@@ -84,4 +84,11 @@ describe("FileUpload primitive — bind-type validation", () => {
     );
     expect(codes).not.toContain("loom.file-upload-not-file-field");
   });
+
+  it("binding a `File?` state field does not error", async () => {
+    const { errors } = await parse(
+      sys({ state: "doc: File?", body: `Stack { FileUpload { "Attachment", bind: doc } }` }),
+    );
+    expect(errors).toEqual([]);
+  });
 });

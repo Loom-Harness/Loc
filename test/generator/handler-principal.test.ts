@@ -26,16 +26,18 @@ import { pyFunction } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const USER_HANDLERS = `
-      queryHandler FindForAgent(s: string): Ticket[] requires currentUser.role == agent {
-        let r = Ticket.all(BySubject(s))
+      query FindForAgent { s: string }
+      queryHandler FindForAgent(q: FindForAgent): Ticket[] requires currentUser.role == agent {
+        let r = Ticket.all(BySubject(q.s))
         return r
       }
-      queryHandler WhoAmI(): string {
+      query WhoAmI { }
+      queryHandler WhoAmI(q: WhoAmI): string {
         return currentUser.id
       }`;
 const USER_ROUTES = `
-    route GET "/agent_tickets/{s}" -> Tickets.FindForAgent
-    route GET "/whoami" -> Tickets.WhoAmI`;
+    route GET "/agent_tickets/{s}" send Tickets.FindForAgent
+    route GET "/whoami" send Tickets.WhoAmI`;
 
 /** Hand-written routed handlers: a gated one, one returning a principal
  *  field, and a plain control.  `withUser: false` drops the first two. */
@@ -43,12 +45,14 @@ const handWritten = (platform: string, withUser = true): string => `
 system Sys {
   roles { agent }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context Tickets has handlers {
       aggregate Ticket has crud { subject: string open: bool }
       criterion BySubject(s: string) of Ticket = this.subject == s${withUser ? USER_HANDLERS : ""}
-      queryHandler FindPlain(s: string): Ticket[] {
-        let r = Ticket.all(BySubject(s))
+      query FindPlain { s: string }
+      queryHandler FindPlain(q: FindPlain): Ticket[] {
+        let r = Ticket.all(BySubject(q.s))
         return r
       }
     }
@@ -56,7 +60,7 @@ system Sys {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary, index: [Ticket.subject] }
   api Api has routes(of: S) {${withUser ? USER_ROUTES : ""}
-    route GET "/plain_tickets/{s}" -> Tickets.FindPlain
+    route GET "/plain_tickets/{s}" send Tickets.FindPlain
   }
   deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
 }
@@ -68,6 +72,7 @@ const scaffolded = (platform: string): string => `
 system Sys {
   roles { agent }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context Tickets has handlers, getHandler(of: BySubject) {
       aggregate Ticket { subject: string open: bool }
@@ -109,13 +114,11 @@ async function expectPlainUnchanged(platform: string, suffix: string): Promise<v
 describe("a routed handler that reads currentUser binds it", () => {
   it("node: the route binds currentUser from the request context", async () => {
     const bind = 'const currentUser = (c as unknown as { get(k: "currentUser")';
-    const routes = fileEndingWith(
-      await generateSystemFiles(withPlurals(handWritten("node"))),
-      "api/routes.ts",
-    );
+    const files = await generateSystemFiles(withPlurals(handWritten("node")));
+    const routes = fileEndingWith(files, "api/routes.ts");
     // Gated handler + return-expression handler each bind it; the plain one does not.
     expect(routes.split(bind).length - 1).toBe(2);
-    expect(routes).toContain(
+    expect(fileEndingWith(files, "tickets/dispatch.ts")).toContain(
       'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError(',
     );
     const plain = fileEndingWith(
@@ -180,13 +183,15 @@ describe("a routed handler that reads currentUser binds it", () => {
 system Ten {
   roles { agent }
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Organization
     context Orders has handlers, getHandler(of: ByCode) {
       aggregate Order is tenantOwned, optimisticallyConcurrent has crud { code: string }
       criterion ByCode(c: string) of Order = this.code == c
-      queryHandler CodeTaken(c: string): bool {
-        let o = Order.find(ByCode(c))
+      query CodeTaken { c: string }
+      queryHandler CodeTaken(q: CodeTaken): bool {
+        let o = Order.find(ByCode(q.c))
         return o != null
       }
     }

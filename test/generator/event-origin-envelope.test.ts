@@ -20,6 +20,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const fixture = (platform: string, auth = true): string => `
 system Acme {
   user { id: guid  tenantId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Organization
     permissions { found }
@@ -89,6 +90,7 @@ system Acme {
 const authless = (platform: string): string =>
   fixture(platform, false)
     .replace("  user { id: guid  tenantId: string  permissions: string[] }\n", "")
+    .replace("  auth { provider: keycloak  enforcement: opt }\n", "")
     .replace("    tenancy using Organization\n", "")
     .replaceAll("is tenantOwned has crud", "has crud")
     .replace(" requires currentUser.isSystem", "")
@@ -128,7 +130,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
         '    tenantId: (origin?.tenant ?? "") as unknown as UserClaims["tenantId"],',
       );
       expect(mw).toContain("export function runAsEventOrigin<T>(");
-      expect(mw).toContain("      currentUser: systemPrincipalFor(origin),");
+      expect(mw).toContain("      currentUser: systemPrincipalFor(origin ?? null),");
     });
 
     it("producer: the outbox row records the origin; the relay re-opens it before publishing", async () => {

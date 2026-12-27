@@ -6,6 +6,7 @@
 system CrossTenantWrite {
   roles { root clerk }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org
@@ -14,6 +15,12 @@ system CrossTenantWrite {
         name: string
       }
       policy { write Org requires currentUser.role == root }
+      // The tenants the callers and the blocks name.
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Org { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech" }
+      }
     }
     context Desk has handlers, multitenancy {
       aggregate Job is optimisticallyConcurrent {
@@ -25,30 +32,33 @@ system CrossTenantWrite {
       criterion ByCode(c: string) of Job = this.code == c
 
       // Every tenant's row, each written in its own tenant.
-      commandHandler CloseEverywhere(c: string): int {
-        let js = Job.all(ByCode(c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
+      command CloseEverywhere { c: string }
+      commandHandler CloseEverywhere(cmd: CloseEverywhere): int {
+        let js = Job.all(ByCode(cmd.c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
         for j in js { with currentTenant = j.tenantId { j.close() } }
         return 1
       }
       // The block names one tenant: a row of any other refuses.
-      commandHandler CloseAs(c: string, org: string): int {
-        let js = Job.all(ByCode(c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
-        for j in js { with currentTenant = org { j.close() } }
+      command CloseAs { c: string  org: string }
+      commandHandler CloseAs(cmd: CloseAs): int {
+        let js = Job.all(ByCode(cmd.c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
+        for j in js { with currentTenant = cmd.org { j.close() } }
         return 1
       }
       // The same for a row narrowed from a local that holds the read.
-      commandHandler CloseFoundAs(c: string, org: string): int {
-        let found = Job.find(ByCode(c)) ignoring tenantOwned
-        if let j = found { with currentTenant = org { j.close() } }
+      command CloseFoundAs { c: string  org: string }
+      commandHandler CloseFoundAs(cmd: CloseFoundAs): int {
+        let found = Job.find(ByCode(cmd.c)) ignoring tenantOwned
+        if let j = found { with currentTenant = cmd.org { j.close() } }
         return 1
       }
     }
   }
 
   api DeskApi has routes(of: Core) {
-    route POST "/close_everywhere" -> Desk.CloseEverywhere
-    route POST "/close_as" -> Desk.CloseAs
-    route POST "/close_found_as" -> Desk.CloseFoundAs
+    route POST "/close_everywhere" send Desk.CloseEverywhere
+    route POST "/close_as" send Desk.CloseAs
+    route POST "/close_found_as" send Desk.CloseFoundAs
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
@@ -64,30 +74,30 @@ system CrossTenantWrite {
   }
 
   test e2e "a row read across tenants is written only in its own tenant" against d {
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let a = DeskApi.createJob(code: "x")
-    as { id: "gus", tenantId: "globex", role: "clerk" }
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     let g = DeskApi.createJob(code: "x")
 
     // A wrong tenant: refused, and the other tenant's row is not written.
-    as { id: "ann", tenantId: "acme", role: "clerk" }
-    expect(DeskApi.closeAs(c: "x", org: "initech")).toThrow(403)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(DeskApi.closeAs(c: "x", org: "00000000-0000-4000-8000-0000000000c3")).toThrow(403)
     expect(DeskApi.getJobById(id: a.id).closed).toBe(false)
-    as { id: "gus", tenantId: "globex", role: "clerk" }
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     expect(DeskApi.getJobById(id: g.id).closed).toBe(false)
 
     // The same for the row a local held: a wrong tenant writes nothing of it.
     let s = DeskApi.createJob(code: "solo")
-    expect(DeskApi.closeFoundAs(c: "solo", org: "acme")).toThrow(403)
+    expect(DeskApi.closeFoundAs(c: "solo", org: "00000000-0000-4000-8000-0000000000a1")).toThrow(403)
     expect(DeskApi.getJobById(id: s.id).closed).toBe(false)
-    DeskApi.closeFoundAs(c: "solo", org: "globex")
+    DeskApi.closeFoundAs(c: "solo", org: "00000000-0000-4000-8000-0000000000b2")
     expect(DeskApi.getJobById(id: s.id).closed).toBe(true)
 
     // Each row in its own tenant.
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     DeskApi.closeEverywhere(c: "x")
     expect(DeskApi.getJobById(id: a.id).closed).toBe(true)
-    as { id: "gus", tenantId: "globex", role: "clerk" }
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     expect(DeskApi.getJobById(id: g.id).closed).toBe(true)
 
     // The scoped routes keep to the caller's own tenant.

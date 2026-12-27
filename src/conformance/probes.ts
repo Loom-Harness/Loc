@@ -30,7 +30,7 @@ import { claimPathFor } from "../generator/_auth/claim-types.js";
 import { effectivePermissions, roleGrantsTable } from "../ir/plan/effective-permissions.js";
 import { type EntryRules, entryRules, type RuleGate } from "../ir/plan/entry-rules.js";
 import { type Entry, type EntryKind, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
-import type { GateStep } from "../ir/plan/gate-ladder.js";
+import { callGates, type GateStep } from "../ir/plan/gate-ladder.js";
 import type { MaskPointKind } from "../ir/plan/mask-points.js";
 import { responseMaskedFields } from "../ir/plan/mask-points.js";
 import {
@@ -40,6 +40,7 @@ import {
 } from "../ir/plan/membership-role.js";
 import type { ProbeSubject } from "../ir/plan/probe-requirements.js";
 import { PROMISE_OF_RULE_KIND, type ProbeRuleKind, type PromiseId } from "../ir/plan/promises.js";
+import { foreignReferences, type ScopedReference } from "../ir/plan/ref-scope.js";
 import type { RowScopeVia } from "../ir/plan/route-scope.js";
 import { handWrittenRowFilters } from "../ir/plan/row-scope.js";
 import { tenantSourceOf } from "../ir/plan/tenant-source.js";
@@ -50,11 +51,14 @@ import type {
   ExprIR,
   SystemIR,
   TypeIR,
+  ValueObjectIR,
+  WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
 import { maskedHistoryFields } from "../ir/util/audit-history.js";
+import { valueObjectWire } from "../ir/util/response-wire.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
 import { printGateExpr } from "../ir/util/ui-gate.js";
-import { walkExprDeep } from "../ir/util/walk.js";
+import { walkExprDeep, walkWorkflowStmtChildren } from "../ir/util/walk.js";
 import {
   INVITE_EMAIL_CLAIM,
   INVITE_VERIFIED_CLAIM,
@@ -63,12 +67,17 @@ import {
 } from "../util/principal.js";
 import {
   holds,
+  lengthsRead,
   mentionedLiterals,
+  paramsRead,
+  patternsRead,
   rowFieldsRead,
   solve,
   userFieldsRead,
+  valueIn,
   type Want,
 } from "./eval.js";
+import { isMarker, resalted, runText, runTextLike } from "./run-text.js";
 
 // ── The probe language ──────────────────────────────────────────────────────
 
@@ -100,7 +109,7 @@ export type Caller =
   /** A token for `principal` that the server must refuse. */
   | {
       readonly principal: string;
-      readonly token: "forged" | "expired" | "wrong-issuer" | "malformed";
+      readonly token: "forged" | "expired" | "wrong-issuer" | "wrong-audience" | "malformed";
     };
 
 /** One check on one answer.  Strings may hold `{{var}}` placeholders. */
@@ -180,6 +189,17 @@ export interface NotProbed {
   readonly reason: string;
 }
 
+/** An aggregate whose rows the probes say nothing about: a pass covers it only
+ *  as far as something else looked. */
+export interface Unprobed {
+  readonly aggregate: string;
+  /** `isolation`: no probe asks whether another tenant reaches its rows.
+   *  `rules`: no probe asks anything but whether a caller is signed in. */
+  readonly what: "isolation" | "rules";
+  /** Why the probes could not be made, each reason once. */
+  readonly reasons: readonly string[];
+}
+
 export interface ProbeSet {
   readonly deployable: string;
   /** The token claim each `user` field travels in (`id` → `sub`). */
@@ -191,6 +211,7 @@ export interface ProbeSet {
   readonly signIn: boolean;
   readonly probes: readonly Probe[];
   readonly notProbed: readonly NotProbed[];
+  readonly unprobed: readonly Unprobed[];
 }
 
 // ── The decisions ───────────────────────────────────────────────────────────
@@ -388,6 +409,7 @@ export function generateProbes(args: ProbeArgs): ProbeSet {
     signIn: g.signIn,
     probes: g.probes,
     notProbed: g.notProbed,
+    unprobed: g.unprobed(),
   };
 }
 
@@ -492,6 +514,28 @@ class Generator {
     }
   }
 
+  /** The aggregates no probe says anything about, though their routes carry
+   *  rules to probe. */
+  unprobed(): Unprobed[] {
+    const about = (e: Entry) => e.owner.aggregate;
+    const names = [...new Set(this.entries.flatMap((e) => about(e) ?? []))];
+    return names.flatMap((aggregate): Unprobed[] => {
+      const own = this.entries.filter((e) => about(e) === aggregate);
+      const probes = this.probes.filter((p) => p.subject.aggregate === aggregate);
+      const labels = new Set(own.map(entryLabel));
+      const missed = this.notProbed.filter((n) => labels.has(n.entry));
+      const reasons = (of: readonly NotProbed[]) => [...new Set(of.map((n) => n.reason))];
+      if (missed.length > 0 && probes.every((p) => p.rule.kind === "authn")) {
+        return [{ aggregate, what: "rules", reasons: reasons(missed) }];
+      }
+      const isolated = own.some((e) => this.rulesOf(e).floor?.stance === "tenantOwned");
+      if (!isolated || probes.some((p) => p.rule.kind === "tenancy")) return [];
+      const tenancy = missed.filter((n) => n.rule.statement.startsWith("tenancy-floor "));
+      const why = tenancy.length > 0 ? reasons(tenancy) : ["none of its routes names one row"];
+      return [{ aggregate, what: "isolation", reasons: why }];
+    });
+  }
+
   private family(entry: Entry, family: ProbeFamily): void {
     switch (family) {
       case "authn":
@@ -555,14 +599,55 @@ class Generator {
   }
 
   /** Where the by-id answer holds `field`: a provenanced one is answered as
-   *  `{ value, lineage }`. */
-  private answerPointer(read: Entry, field: string): string {
+   *  `{ value, lineage }`.  `undefined` where the answer does not hold it: a
+   *  `secret` or `internal` field, or one the response record leaves out. */
+  private answerPointer(read: Entry, field: string): string | undefined {
     const responses = this.op(read)?.responses as Record<string, Json> | undefined;
     const content = responses?.["200"]?.content as Record<string, Json> | undefined;
     const schema = resolveSchema(this.a.openapi, content?.["application/json"]?.schema);
-    const at = nonNull(this.a.openapi, (schema?.properties as Json | undefined)?.[field]);
+    const held = schema?.properties as Json | undefined;
+    if (held && !(field in held)) return undefined;
+    const at = nonNull(this.a.openapi, held?.[field]);
     const props = (at?.properties ?? {}) as Json;
     return "value" in props && "lineage" in props ? `/${field}/value` : `/${field}`;
+  }
+
+  /** The checks that the by-id answer holds `body`'s value of each of
+   *  `fields` it answers its reader. */
+  private readsBack(
+    read: Entry,
+    aggregate: string,
+    fields: readonly string[],
+    body: Json,
+  ): Check[] {
+    const { blind } = this.sight(aggregate);
+    const types = this.fieldTypes(this.createEntry(aggregate));
+    return fields.flatMap((f): Check[] => {
+      const pointer = blind.has(f) ? undefined : this.answerPointer(read, f);
+      if (pointer === undefined) return [];
+      return [{ kind: "json", pointer, value: this.answered(types.get(f), body[f]) }];
+    });
+  }
+
+  private valueObject(type: TypeIR | undefined): ValueObjectIR | undefined {
+    const t = type && bare(type);
+    if (t?.kind !== "valueobject") return undefined;
+    return this.a.contexts
+      .flatMap((c) => [...c.valueObjects, ...(c.siblingValueObjects ?? [])])
+      .find((v) => v.name === t.name);
+  }
+
+  /** What an answer holds of `value`, sent for a field of type `type`: a value
+   *  object is answered without its `secret` members. */
+  private answered(type: TypeIR | undefined, value: unknown): unknown {
+    const vo = this.valueObject(type);
+    if (!vo || value === null || typeof value !== "object") return value;
+    const sent = value as Json;
+    return Object.fromEntries(
+      valueObjectWire(vo)
+        .filter((m) => m.name in sent)
+        .map((m) => [m.name, this.answered(m.type, sent[m.name])]),
+    );
   }
 
   /** The list answers a page with its `total`, not a bare array. */
@@ -719,7 +804,7 @@ class Generator {
     const grants = plan ? roleGrantsTable(plan) : {};
     const founder = sys.tenancy?.founderRole;
     const roles = dedupe([...(founder ? [founder] : []), ...catalogueRoleNames(sys)]) as string[];
-    for (const role of roles) {
+    for (const role of roles.filter((r) => r === founder || this.founderInvites(r))) {
       const found = solveFor(inOrg, {
         [PRINCIPAL_ROLE]: role,
         ...(plan ? { [plan.field]: grants[role] ?? [] } : {}),
@@ -729,6 +814,27 @@ class Generator {
       return { claims, member: { org: tenant, role, email } };
     }
     throw unsatisfied();
+  }
+
+  /** Whether the invite's own preconditions let the founder seat a member in
+   *  `role`: a model may keep a role for its holders to give. */
+  private founderInvites(role: string): boolean {
+    const founder = this.a.sys.tenancy?.founderRole ?? null;
+    const invite = this.createEntry(this.membership!.aggregate.name);
+    const user = { isSystem: false, [PRINCIPAL_ROLE]: founder };
+    const body = { [this.membership!.bind.emailField]: "member@probe.example" };
+    return invite === undefined || this.roleRules(invite, user, body, role) !== false;
+  }
+
+  /** Whether `entry`'s own preconditions admit `user` writing a membership row
+   *  with `body` in `role`; `undefined` where one cannot be decided. */
+  private roleRules(entry: Entry, user: Json, body: Json, role: string): boolean | undefined {
+    const params = { ...body, [this.membership!.roleField]: role };
+    const verdicts = this.rulesOf(entry)
+      .saves.filter((s) => s.aggregate === entry.owner.aggregate)
+      .flatMap((s) => s.preconditions.map((p) => holds(p.expr, { user, params })));
+    if (verdicts.includes(false)) return false;
+    return verdicts.includes("undecidable") ? undefined : true;
   }
 
   /** The principal that passes `wants`; on a ladder that opens with the row's
@@ -742,11 +848,21 @@ class Generator {
     }
   }
 
-  /** The gates a principal passes to set up and drive `entries`. */
+  /** The gates a principal passes to set up and drive `entries`.  A create needs
+   *  the rows it refers to: its caller creates each one, and passes the read
+   *  gate the save asks of a row in another context. */
   private grantAll(...entries: (Entry | undefined)[]): Want[] {
     const out: Want[] = [];
-    for (const e of entries) {
-      if (!e) continue;
+    const queue = [...entries];
+    const seen = new Set<Entry>();
+    for (let e = queue.shift(); e || queue.length > 0; e = queue.shift()) {
+      if (!e || seen.has(e)) continue;
+      seen.add(e);
+      const refs = this.requiredReferences(e);
+      queue.push(...refs.map((r) => this.createEntry(r.target)));
+      for (const expr of this.readGatesOf(e, refs)) {
+        out.push({ expr, want: true, ...this.frameOf(e) });
+      }
       for (const g of this.refusingGates(e)) {
         if (userFieldsRead(g.expr).size > 0 || isLiteralFalse(g.expr)) {
           out.push({ expr: g.expr, want: true, ...this.frameOf(e) });
@@ -754,6 +870,36 @@ class Generator {
       }
     }
     return out;
+  }
+
+  /** The rows a create's request must name.  Under membership the registry row
+   *  is the caller's own tenant, which nobody creates for the probe. */
+  private requiredReferences(create: Entry): ScopedReference[] {
+    const aggregate = create.owner.aggregate;
+    if (create.kind !== "create") return [];
+    const schema = requestSchemaOf(this.a.openapi, this.op(create));
+    const required = new Set((schema?.required ?? []) as string[]);
+    const save = this.rulesOf(create).saves.find((s) => s.aggregate === aggregate);
+    return (save?.references ?? []).filter(
+      (r) =>
+        !r.part &&
+        required.has(r.field) &&
+        !(this.membership && r.target === this.a.sys.tenancy?.registryName),
+    );
+  }
+
+  /** The read gates the save of `create` asks its caller to pass on the rows
+   *  `refs` name in other contexts. */
+  private readGatesOf(create: Entry, refs: readonly ScopedReference[]): ExprIR[] {
+    const owner = refs.length > 0 ? this.aggregateOf(create) : undefined;
+    if (!owner) return [];
+    const fields = new Set(refs.map((r) => r.field));
+    return foreignReferences(owner.agg, owner.ctx, this.a.contexts, {
+      sys: this.a.sys,
+      dep: this.a.deployable,
+    }).flatMap((r) =>
+      !r.part && fields.has(r.field) && r.gate && r.reach !== "unchecked" ? [r.gate] : [],
+    );
   }
 
   private frameOf(e: Entry): { frame?: "token" } {
@@ -869,12 +1015,7 @@ class Generator {
         "a request names an uploaded file, and a probe uploads none (the attack sweep does)",
       );
     }
-    const vo =
-      t?.kind === "valueobject"
-        ? this.a.contexts
-            .flatMap((c) => [...c.valueObjects, ...(c.siblingValueObjects ?? [])])
-            .find((v) => v.name === t.name)
-        : undefined;
+    const vo = this.valueObject(type);
     if (!vo) return sampleValue(this.a.openapi, raw, marker);
     const schema = nonNull(this.a.openapi, raw);
     const props = (schema?.properties ?? {}) as Record<string, Json>;
@@ -944,7 +1085,6 @@ class Generator {
         throw new NotDerivable(`no sample value for ${aggregate}.${field}`);
       }
       body[field] = value;
-      if (typeof value === "string" && value.includes("{{run}}")) markers.push(value);
     }
     // Keep every invariant the row is checked against, and every filter on
     // what the body sets: a row its own aggregate hides can be read by nobody.
@@ -956,11 +1096,16 @@ class Generator {
       body,
       this.keepInvariants(aggregate, [...invariants, ...filters], body, props, types),
     );
+    // The values as sent: a rule may have asked for another one than the sample.
+    // A reference is no marker of the row that holds it.
+    for (const value of Object.values(body)) {
+      if (typeof value === "string" && isMarker(value)) markers.push(value);
+    }
     if (aggregate === this.membership?.aggregate.name) {
       // An invite: the e-mail is optional on the wire and required by the rule.
       const address = `invite-${name}-{{run}}@probe.example`;
       body[this.membership.bind.emailField] = address;
-      body[this.membership.roleField] = this.memberRole();
+      body[this.membership.roleField] = this.memberRole(create, body);
       markers.push(address);
     }
     const idVar = `${name}_id`;
@@ -1015,7 +1160,7 @@ class Generator {
     row: Json,
   ): unknown[] {
     const raw = isMoney(types.get(field)) ? { type: "number" } : props[field]!;
-    return numericCandidates(this.a.openapi, raw, exprs, field, row[field]);
+    return fieldCandidates(this.a.openapi, raw, exprs, field, row[field]);
   }
 
   // ── families ──
@@ -1039,7 +1184,13 @@ class Generator {
     ];
     // The token variants on one entry per deployable: the verifier is shared.
     if (!this.probes.some((p) => p.rule.kind === "authn" && p.steps.length > 1)) {
-      for (const token of ["forged", "expired", "wrong-issuer", "malformed"] as const) {
+      for (const token of [
+        "forged",
+        "expired",
+        "wrong-issuer",
+        "wrong-audience",
+        "malformed",
+      ] as const) {
         steps.push({
           role: "attack",
           as: { principal: "p", token },
@@ -1216,15 +1367,12 @@ class Generator {
         path: rowPath(readBack).replace("{id}", `{{${s.idVar}}}`),
         expect: [
           { kind: "status", in: [200] },
-          ...Object.entries(s.body)
-            .filter(([k, v]) => typeof v !== "object" && !this.sight(aggName).blind.has(k))
-            .map(
-              ([k, v]): Check => ({
-                kind: "json",
-                pointer: this.answerPointer(readBack, k),
-                value: v,
-              }),
-            ),
+          ...this.readsBack(
+            readBack,
+            aggName,
+            Object.keys(s.body).filter((k) => typeof s.body[k] !== "object"),
+            s.body,
+          ),
         ],
       });
     }
@@ -1504,6 +1652,10 @@ class Generator {
           `the gate runs once the body has found its row, and the probe does not know which rows ${entryLabel(entry)} looks for`,
         );
       }
+      const unasked = gate.rung === "inBody" ? this.mayNotAsk(entry, gate.expr) : undefined;
+      if (unasked) {
+        throw new NotDerivable(`${entryLabel(entry)} runs the gate only ${unasked}`);
+      }
       const refusal = call("R", concrete, [{ kind: "status", in: [403] }]);
       if (gate.rung === "beforeLoad") this.beforeLoad.add(refusal);
       steps.push(refusal);
@@ -1549,11 +1701,10 @@ class Generator {
     }
   }
 
-  /** `gate` is a `requires` the handler's or workflow's own body opens with, so
-   *  it is decided before the body looks for any row. */
-  private opensWith(entry: Entry, gate: ExprIR): boolean {
+  /** The bodies `entry` runs: its handler's, or its workflow's starts. */
+  private bodiesOf(entry: Entry): readonly (readonly WorkflowStmtIR[])[] {
     const ctx = this.a.contexts.find((c) => c.name === entry.owner.context);
-    const bodies = [
+    return [
       ...[...(ctx?.commandHandlers ?? []), ...(ctx?.queryHandlers ?? [])]
         .filter((h) => h.name === entry.owner.handler)
         .map((h) => h.statements),
@@ -1561,12 +1712,39 @@ class Generator {
         .filter((c) => c.triggerKind === "command")
         .map((c) => c.statements),
     ];
-    return bodies.some((statements) => {
+  }
+
+  /** `gate` is a `requires` the handler's or workflow's own body opens with, so
+   *  it is decided before the body looks for any row. */
+  private opensWith(entry: Entry, gate: ExprIR): boolean {
+    return this.bodiesOf(entry).some((statements) => {
       const end = statements.findIndex((x) => x.kind !== "requires");
       return statements
         .slice(0, end < 0 ? undefined : end)
         .some((x) => x.kind === "requires" && printGateExpr(x.expr) === printGateExpr(gate));
     });
+  }
+
+  /** Why a request may never be asked `gate` as its own caller, where every
+   *  statement of the body that runs it stands in such a block. */
+  private mayNotAsk(entry: Entry, gate: ExprIR): string | undefined {
+    const ctx = this.a.contexts.find((c) => c.name === entry.owner.context);
+    if (!ctx) return undefined;
+    const asked = printGateExpr(gate);
+    let why: string | undefined;
+    let runs = false;
+    const visit = (s: WorkflowStmtIR, block: string | undefined): void => {
+      const own = s.kind === "requires" ? [s.expr] : [];
+      const gates = [...own, ...callGates(s, ctx, "request").map((g) => g.expr)];
+      if (gates.some((e) => printGateExpr(e) === asked)) {
+        if (block === undefined) runs = true;
+        why ??= block;
+      }
+      const inside = block ?? BLOCK_ASKS[s.kind];
+      walkWorkflowStmtChildren(s, { workflowStmt: (c) => visit(c, inside) });
+    };
+    for (const body of this.bodiesOf(entry)) for (const s of body) visit(s, undefined);
+    return runs ? undefined : why;
   }
 
   private hasPrecondition(entry: Entry): boolean {
@@ -1712,15 +1890,7 @@ class Generator {
             as: { principal: "C" },
             method: "GET",
             path: rowPath(read).replace("{id}", `{{${s.idVar}}}`),
-            expect: fields
-              .filter((f) => !this.sight(owner.agg.name).blind.has(f))
-              .map(
-                (f): Check => ({
-                  kind: "json",
-                  pointer: this.answerPointer(read, f),
-                  value: s.body[f],
-                }),
-              ),
+            expect: this.readsBack(read, owner.agg.name, fields, s.body),
           });
         }
       }
@@ -1763,10 +1933,11 @@ class Generator {
         // An answer that is searched for the value needs one that does not also
         // occur by chance: a row's version, a page number and a count are 1.
         const written = s.steps[s.steps.length - 1]!;
-        const telling = this.tellingNumber(create, s.body, field.name);
-        if (!single && telling !== undefined) {
-          const money = isMoney(this.fieldTypes(create).get(field.name));
-          s.body[field.name] = money ? String(telling) : telling;
+        const money = isMoney(this.fieldTypes(create).get(field.name));
+        const telling = single ? undefined : this.telling(create, s.body, field.name);
+        if (telling) {
+          Object.assign(s.body, telling.along);
+          s.body[field.name] = money ? String(telling.value) : telling.value;
           s.steps[s.steps.length - 1] = { ...written, body: s.body };
         }
         const secret = s.body[field.name];
@@ -1774,25 +1945,25 @@ class Generator {
           throw new NotDerivable(`${point.aggregate}.${field.name} is not written by its create`);
         }
         const path = rowPath(entry).replace("{id}", `{{${s.idVar}}}`);
-        const secretText = typeof secret === "string" ? secret : JSON.stringify(secret);
-        if (!single && (typeof secret === "boolean" || (typeof secret === "number" && !telling))) {
+        const shownValue = this.answered(this.fieldTypes(create).get(field.name), secret);
+        const number = money || typeof secret === "number";
+        if (!single && (typeof secret === "boolean" || (number && !telling))) {
           throw new NotDerivable(
             `${point.aggregate}.${field.name} takes no value that would be told apart in the answer`,
           );
         }
-        const at = this.answerPointer(entry, field.name);
-        const hidden: Check[] = single
-          ? [
-              { kind: "status", in: [200] },
-              { kind: "jsonNot", pointer: at, value: secret },
-            ]
-          : [
-              { kind: "status", in: [200] },
-              { kind: "absent", values: [secretText] },
-            ];
-        const shown: Check[] = single
-          ? [{ kind: "json", pointer: at, value: secret }]
-          : [{ kind: "present", values: [secretText] }];
+        const at = single ? this.answerPointer(entry, field.name) : undefined;
+        const hidden: Check[] = [
+          { kind: "status", in: [200] },
+          at !== undefined
+            ? { kind: "jsonNot", pointer: at, value: shownValue }
+            : { kind: "absent", values: tellingTexts(secret) },
+        ];
+        const shown: Check[] = [
+          at !== undefined
+            ? { kind: "json", pointer: at, value: shownValue }
+            : { kind: "present", values: tellingTexts(shownValue) },
+        ];
         this.push({
           rule,
           tier: "model",
@@ -1810,8 +1981,13 @@ class Generator {
   }
 
   /** A nine-digit value for number field `field` of a row created with `body`;
-   *  `undefined` when its schema or an invariant refuses one. */
-  private tellingNumber(create: Entry | undefined, body: Json, field: string): number | undefined {
+   *  `undefined` when its schema or an invariant refuses one.  An invariant that
+   *  holds it against another field moves that one along. */
+  private telling(
+    create: Entry | undefined,
+    body: Json,
+    field: string,
+  ): { value: number; along: Json } | undefined {
     const types = this.fieldTypes(create);
     if (!create || typeof amounts(body, types)[field] !== "number") return undefined;
     const props = requestSchemaOf(this.a.openapi, this.op(create))?.properties as
@@ -1822,10 +1998,25 @@ class Generator {
     if (top <= TELLING) return undefined;
     const row = { ...amounts(body, types), [field]: TELLING };
     const save = this.rulesOf(create).saves.find((x) => x.aggregate === create.owner.aggregate);
-    const kept = (save?.invariants ?? []).every(
-      (i) => !rowFieldsRead(i.expr).has(field) || holds(i.expr, { row }) === true,
+    const about = (save?.invariants ?? [])
+      .map((i) => i.expr)
+      .filter((e) => rowFieldsRead(e).has(field));
+    if (about.every((e) => holds(e, { row }) === true)) return { value: TELLING, along: {} };
+    // Next to the value, never equal to it: that field may be shown.
+    const near = (f: string): unknown[] =>
+      props?.[f] && typeof row[f] === "number" ? [row[f], TELLING - 1, TELLING + 1] : [];
+    const vary = new Map(
+      about
+        .flatMap((e) => [...rowFieldsRead(e)])
+        .filter((f) => f !== field && near(f).length > 0)
+        .map((f) => [f, near(f)] as const),
     );
-    return kept ? TELLING : undefined;
+    const every = (save?.invariants ?? []).map((i) => ({ expr: i.expr, want: true }));
+    const found = solve(every, vary, row, "row");
+    if (!found || found === "undecidable") return undefined;
+    const along: Json = {};
+    for (const k of vary.keys()) along[k] = onWire(found[k], types.get(k));
+    return { value: TELLING, along };
   }
 
   private concurrency(entry: Entry): void {
@@ -1932,7 +2123,11 @@ class Generator {
     );
     const masked = new Set(this.maskedFields(owner.agg.name).map((f) => f.name));
     const types = this.fieldTypes(entry);
-    const plain = (k: string) => !refs.has(k) && !masked.has(k) && isPlain(types.get(k));
+    const plain = (k: string) =>
+      !refs.has(k) &&
+      !masked.has(k) &&
+      isPlain(types.get(k)) &&
+      this.answerPointer(read, k) !== undefined;
     const scalar = Object.keys(props).filter(
       (k) => plain(k) && (typeof s.body[k] === "string" || typeof s.body[k] === "number"),
     );
@@ -1940,10 +2135,22 @@ class Generator {
       const t = bare(types.get(k)!);
       return t.kind === "primitive" && t.name === "string";
     };
-    const changed = scalar.find(isText) ?? scalar.find((k) => typeof s.body[k] === "number");
+    // Another text the aggregate's rules admit.
+    const rules = this.rulesOf(entry).saves.find((x) => x.aggregate === owner.agg.name);
+    const nextText = (k: string): string | undefined => {
+      const now = s.body[k] as string;
+      const tries = [`${now}-2`, resalted(now, `${k}-next`)].filter((v) => v !== now);
+      return tries.find((v) => {
+        const row = amounts({ ...s.body, [k]: v }, types);
+        return (rules?.invariants ?? []).every((i) => holds(i.expr, { row }) !== false);
+      });
+    };
+    const changed =
+      scalar.find((k) => isText(k) && nextText(k) !== undefined) ??
+      scalar.find((k) => typeof s.body[k] === "number");
     const kept = scalar.find((k) => k !== changed);
     if (!changed || !kept) return;
-    const next = isText(changed) ? `${s.body[changed]}-2` : s.body[changed];
+    const next = isText(changed) ? nextText(changed) : s.body[changed];
     this.push({
       rule: {
         kind: "merge-patch",
@@ -1970,8 +2177,8 @@ class Generator {
           method: "GET",
           path: rowPath(read).replace("{id}", `{{${s.idVar}}}`),
           expect: [
-            { kind: "json", pointer: this.answerPointer(read, changed), value: next },
-            { kind: "json", pointer: this.answerPointer(read, kept), value: s.body[kept] },
+            ...this.readsBack(read, owner.agg.name, [changed], { [changed]: next }),
+            ...this.readsBack(read, owner.agg.name, [kept], s.body),
           ],
         },
       ],
@@ -2014,13 +2221,17 @@ class Generator {
     return type?.kind === "primitive" && type.name === "guid" ? SAMPLE_GUID : "probe";
   }
 
-  /** A role the model declares, for a membership row.  Not the founder's where
-   *  there is another: a rule of its own refuses that one, and would answer for
-   *  a missing gate. */
-  private memberRole(): string {
-    const roles = catalogueRoleNames(this.a.sys);
+  /** A role the model declares, for a membership row `entry` writes with
+   *  `body`: one the entry's own preconditions admit from any caller.  Not the
+   *  founder's where there is another: a rule of its own refuses that one, and
+   *  would answer for a missing gate. */
+  private memberRole(entry: Entry, body: Json): string {
     const founder = this.a.sys.tenancy?.founderRole;
-    return roles.find((r) => r !== founder) ?? roles[0] ?? "member";
+    const names = catalogueRoleNames(this.a.sys);
+    const roles = [...names.filter((r) => r !== founder), ...names.filter((r) => r === founder)];
+    const user = { isSystem: false, [PRINCIPAL_ROLE]: null };
+    const admits = (role: string) => this.roleRules(entry, user, body, role) === true;
+    return roles.find(admits) ?? roles[0] ?? "member";
   }
 
   /** A valid request body for `entry`'s attack, or `undefined` for none. */
@@ -2057,7 +2268,7 @@ class Generator {
       // An invite and a role change refuse a role the model does not declare,
       // before any rule the probe is about.
       if (this.membership.roleField in body) {
-        body[this.membership.roleField] = this.memberRole();
+        body[this.membership.roleField] = this.memberRole(entry, body);
       }
     }
     const owner = this.aggregateOf(entry);
@@ -2101,8 +2312,9 @@ class Generator {
     caller: PrincipalSpec,
     creator: boolean,
     body: Json,
+    seen: { user: Json; row: Json },
   ): Want[] | undefined {
-    const filters = this.filterWants(aggregate, caller, body);
+    const filters = this.filterWants(aggregate, seen);
     if (!filters) return undefined;
     const levels = this.levels(aggregate, access);
     if (!levels) return filters;
@@ -2118,11 +2330,25 @@ class Generator {
     return [...filters, { expr: orAll(whens as ExprIR[]), want: true }];
   }
 
-  /** What `caller` must pass for the aggregate's own filters to show him a row
-   *  holding `body`; `undefined` when one hides it, or asks for other rows. */
-  private filterWants(aggregate: string, caller: PrincipalSpec, body: Json): Want[] | undefined {
+  /** The fields a create stamps on a row of `aggregate` when `user` sends it. */
+  private stamped(aggregate: string, user: Json): Json {
+    const stamps = this.findAggregate(aggregate)?.agg.contextStamps ?? [];
+    const out: Json = {};
+    for (const s of stamps.filter((x) => x.event === "create")) {
+      for (const a of s.assignments) {
+        const value = valueIn(a.value, { user });
+        if (value !== undefined) out[a.field] = value;
+      }
+    }
+    return out;
+  }
+
+  /** What a caller with the claims `user` must pass for the aggregate's own
+   *  filters to show him `seen.row`; `undefined` when one hides it, or asks for
+   *  other rows. */
+  private filterWants(aggregate: string, seen: { user: Json; row: Json }): Want[] | undefined {
     const fields = this.findAggregate(aggregate)?.agg.fields ?? [];
-    const row: Json = { ...body };
+    const row: Json = { ...seen.row };
     for (const f of fields) {
       if (f.name in row || f.default !== undefined) continue;
       if (f.optional || f.type.kind === "optional") row[f.name] = null;
@@ -2138,7 +2364,7 @@ class Generator {
         if (n.kind === "exists") asksRows = true;
       });
       const shown = [...rowFieldsRead(f)].every((x) => x in row)
-        ? holds(f, { user: caller.claims, row })
+        ? holds(f, { user: seen.user, row })
         : "undecidable";
       if (asksRows || shown === false) return undefined;
     }
@@ -2266,11 +2492,24 @@ class Generator {
       if (!chosen) return false;
       const creator = as === row.creator;
       // A write loads the row through the read rules first.
-      const read = this.reachWants(row.aggregate, "read", spec, creator, row.body);
-      const written = write ? this.reachWants(row.aggregate, "write", spec, creator, row.body) : [];
+      const by = asSent(principals[row.creator]!.claims, row.creator);
+      const seen = {
+        user: asSent(spec.claims, as),
+        row: { ...row.body, ...this.stamped(row.aggregate, by) },
+      };
+      const reach = (access: "read" | "write") =>
+        this.reachWants(row.aggregate, access, spec, creator, row.body, seen);
+      const read = reach("read");
+      const written = write ? reach("write") : [];
       if (!read || !written) return false;
       const wants = [...also, ...read, ...written];
-      if (wants.every((w) => holds(w.expr, { user: spec.claims }) === w.want)) return true;
+      if (wants.every((w) => holds(w.expr, { user: spec.claims }) === w.want)) {
+        // What a step asked of the caller binds a later choice of its claims.
+        const kept = { ...spec };
+        this.chosenFor.set(kept, { ...chosen, wants: [...chosen.wants, ...wants] });
+        principals[as] = kept;
+        return true;
+      }
       try {
         principals[as] = this.principal([...chosen.wants, ...wants], chosen.tenant);
         return true;
@@ -2282,6 +2521,119 @@ class Generator {
     if (attempt(name, [])) return name;
     const wants = this.chosenFor.get(principals[name]!)?.wants ?? [];
     return name !== row.creator && attempt(row.creator, wants) ? row.creator : undefined;
+  }
+
+  // ── what a create asks of its caller ──
+
+  /** `p` with each create it counts on sent as the create's own preconditions
+   *  ask: they read what is sent and who sends it, so a body is fitted to its
+   *  caller.  A precondition outside the evaluator is left to the server. */
+  private withinPreconditions(p: Pick<Probe, "principals" | "steps">): {
+    principals: Record<string, PrincipalSpec>;
+    steps: ProbeStep[];
+  } {
+    const principals: Record<string, PrincipalSpec> = { ...p.principals };
+    let steps = [...p.steps];
+    for (const [i, step] of p.steps.entries()) {
+      const create = this.createAt(step);
+      if (!create || !("principal" in step.as) || "token" in step.as) continue;
+      const name = step.as.principal;
+      const fitted = this.fitted(create, steps[i]!.body as Json, principals[name]!, name);
+      if (fitted === "keeps") continue;
+      if (!fitted) {
+        // An attack is refused either way.
+        if (step.role !== "setup") continue;
+        throw new NotDerivable(
+          `no values found that keep the preconditions of ${create.owner.aggregate}'s create`,
+        );
+      }
+      const chosen = this.chosenFor.get(principals[name]!);
+      const spec = { ...principals[name]!, claims: fitted.claims };
+      if (chosen) this.chosenFor.set(spec, chosen);
+      principals[name] = spec;
+      // What the probe asks of the row is asked of the value it now holds.
+      const old = steps[i]!.body as Json;
+      steps = steps.map((s, n) => {
+        if (n === i) return { ...s, body: { ...old, ...fitted.sent } };
+        const expect = Object.entries(fitted.sent).reduce(
+          (checks, [field, now]) => checks.map((c) => withValue(c, field, old[field], now)),
+          s.expect,
+        );
+        const path = Object.entries(fitted.sent).reduce(
+          (at, [field, now]) =>
+            typeof old[field] === "string" && isMarker(old[field]) && typeof now === "string"
+              ? at.replaceAll(old[field], () => now)
+              : at,
+          s.path,
+        );
+        return { ...s, path, expect };
+      });
+    }
+    return { principals, steps };
+  }
+
+  private createAt(step: ProbeStep): Entry | undefined {
+    if (step.method !== "POST") return undefined;
+    return this.entries.find(
+      (e) => e.kind === "create" && e.trigger.via === "http" && e.trigger.path === step.path,
+    );
+  }
+
+  /** The fields of `body`, and the claims of its sender, that keep every
+   *  precondition of `create`: `"keeps"` when they do as they are. */
+  private fitted(
+    create: Entry,
+    body: Json,
+    spec: PrincipalSpec,
+    name: string,
+  ): { sent: Json; claims: PrincipalSpec["claims"] } | "keeps" | undefined {
+    const save = this.rulesOf(create).saves.find((s) => s.aggregate === create.owner.aggregate);
+    const all = (save?.preconditions ?? []).map((p) => p.expr);
+    const verdict = (e: ExprIR, params: Json, user: Json) => holds(e, { user, params });
+    const user = asSent(spec.claims, name);
+    const exprs = all.filter((e) => verdict(e, body, user) !== "undecidable");
+    if (exprs.every((e) => verdict(e, body, user) === true)) return "keeps";
+    const types = this.fieldTypes(create);
+    const props = (requestSchemaOf(this.a.openapi, this.op(create))?.properties ?? {}) as Record<
+      string,
+      Json
+    >;
+    const params = [...new Set(exprs.flatMap((e) => [...paramsRead(e)]))].filter((f) => props[f]);
+    const asked = [...new Set(exprs.flatMap((e) => [...userFieldsRead(e)]))];
+    // A claim the caller was given no value for may be one the create asks for.
+    const open = asked.filter(
+      (f) =>
+        spec.claims[f] === null &&
+        f !== this.tenantField &&
+        isText(this.userFields.find((u) => u.name === f)?.type),
+    );
+    const given = Object.fromEntries(open.map((f) => [f, `caller-${f}-{{run}}@probe.example`]));
+    for (const claims of open.length > 0
+      ? [spec.claims, { ...spec.claims, ...given }]
+      : [spec.claims]) {
+      const sender = asSent(claims, name);
+      const vary = new Map(
+        params.map((f) => [
+          f,
+          dedupe([
+            ...this.candidatesFor(f, props, types, exprs, amounts(body, types)),
+            ...asked.map((u) => sender[u]).filter((v) => typeof v === typeof body[f]),
+          ]),
+        ]),
+      );
+      const found = solve(
+        exprs.map((expr) => ({ expr, want: true })),
+        vary,
+        amounts(body, types),
+        { user: sender },
+      );
+      if (found === "undecidable" || !found) continue;
+      const sent = Object.fromEntries(params.map((f) => [f, onWire(found[f], types.get(f))]));
+      const row = amounts({ ...body, ...sent }, types);
+      if ((save?.invariants ?? []).some((v) => holds(v.expr, { row }) === false)) continue;
+      return { sent, claims };
+    }
+    return undefined;
   }
 
   // ── membership setup ──
@@ -2448,10 +2800,26 @@ class Generator {
     ];
   }
 
+  /** A read of a paged list asks for the longest page the route serves: the row
+   *  a step looks for may stand behind the first one's. */
+  private wholeList(step: ProbeStep): ProbeStep {
+    if (step.method !== "GET" || step.path.includes("?")) return step;
+    const list = this.entries.find(
+      (e) =>
+        e.trigger.via === "http" && up(e.trigger.method) === "GET" && e.trigger.path === step.path,
+    );
+    const params = ((list && this.op(list)?.parameters) ?? []) as Json[];
+    const size = params.find((x) => x.in === "query" && x.name === "pageSize");
+    const top = (size?.schema as Json | undefined)?.maximum;
+    return typeof top === "number" ? { ...step, path: `${step.path}?pageSize=${top}` } : step;
+  }
+
   private push(p: Omit<Probe, "id" | "entry" | "promise" | "subject"> & { entry: Entry }): void {
+    p = { ...p, ...this.withinPreconditions(p) };
     p = { ...p, ...this.withinReach(p) };
     const made = this.withMembers(p.principals, p.steps);
     p = { ...p, ...made };
+    p = { ...p, steps: p.steps.map((s) => this.wholeList(s)) };
     const n = this.probes.length + 1;
     const promise = p.rule.promise ?? PROMISE_OF_RULE_KIND[p.rule.kind] ?? undefined;
     const { context, aggregate, operation } = p.entry.owner;
@@ -2466,6 +2834,27 @@ class Generator {
 }
 
 // ── small helpers ───────────────────────────────────────────────────────────
+
+/** The claims principal `name` sends: each gets an id of its own. */
+function asSent(claims: Json, name: string): Json {
+  return {
+    ...Object.fromEntries(
+      Object.entries(claims).map(([k, v]) => [
+        k,
+        typeof v === "string" ? v.replaceAll("{{sub}}", `{{sub:${name}}}`) : v,
+      ]),
+    ),
+    isSystem: false,
+  };
+}
+
+/** The blocks whose gates a request may pass by unasked, or be refused at before
+ *  they are asked, and what the probe would have to know. */
+const BLOCK_ASKS: Partial<Record<WorkflowStmtIR["kind"], string>> = {
+  "for-each": "in a loop, once per row it finds, and the probe does not know which rows",
+  "with-tenant": "in a tenant the body enters, and the probe does not know one it may enter",
+  "with-user": "as a principal of the body's own, not as the caller",
+};
 
 /** The path of an entry that addresses one row, its parameter spelled `{id}`
  *  whatever the route calls it (`/notes/found/{note}`).  A path with several
@@ -2569,6 +2958,41 @@ function isPlain(t: TypeIR | undefined): boolean {
   );
 }
 
+/** The texts that tell `value` in an answer: the run's own strings in it, else
+ *  the value as JSON. */
+function tellingTexts(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  const own = leaves(value).filter((v) => typeof v === "string" && isMarker(v));
+  return own.length > 0 ? (own as string[]) : [JSON.stringify(value)];
+}
+
+/** `check` with field `field`'s value `now` where it asks for its value `old`. */
+function withValue(check: Check, field: string, old: unknown, now: unknown): Check {
+  switch (check.kind) {
+    case "json":
+    case "jsonNot": {
+      const about = check.pointer === `/${field}` || check.pointer === `/${field}/value`;
+      return about && check.value === old ? { ...check, value: now } : check;
+    }
+    case "absent":
+    case "present":
+      return typeof now === "string" && isMarker(now)
+        ? { ...check, values: check.values.map((v) => (v === old ? now : v)) }
+        : { ...check, values: check.values.filter((v) => v !== old || v === now) };
+    default:
+      return check;
+  }
+}
+
+function isText(t: TypeIR | undefined): boolean {
+  const b = t && bare(t);
+  return b?.kind === "primitive" && b.name === "string";
+}
+
+function leaves(v: unknown): unknown[] {
+  return v !== null && typeof v === "object" ? Object.values(v).flatMap(leaves) : [v];
+}
+
 /** `body` with its money amounts as numbers, the way a rule compares them. */
 function amounts(body: Json, types: ReadonlyMap<string, TypeIR>): Json {
   return Object.fromEntries(
@@ -2645,9 +3069,20 @@ function sampleValue(doc: OpenApiDoc, raw: Json, marker: string): unknown {
   }
 }
 
-/** Candidates for a numeric field an invariant reads: the literals around it
+/** How often a pattern's open quantifiers are repeated: a text long enough to
+ *  tell, then shorter and longer ones for a rule on the length too. */
+const PATTERN_REPEATS = [8, 4, 2, 1, 0, 16, 32, 64];
+
+/** The most repeats of a pattern a rule on the length asks for. */
+const LONGEST_LIKE = 1_000;
+
+/** The longest text a probe sends to break a length rule. */
+const LONGEST_TEXT = 100_000;
+
+/** Candidates for a field an invariant reads: texts around the lengths a rule
+ *  compares it with, or for a number the literals around it
  *  and a spread of values, inside the schema's bounds. */
-function numericCandidates(
+function fieldCandidates(
   doc: OpenApiDoc,
   raw: Json,
   exprs: readonly ExprIR[],
@@ -2656,6 +3091,31 @@ function numericCandidates(
 ): unknown[] {
   const s = resolveSchema(doc, raw) ?? {};
   const type = Array.isArray(s.type) ? (s.type as string[]).find((t) => t !== "null") : s.type;
+  const lengths = exprs.flatMap((e) => lengthsRead(e).get(field) ?? []);
+  const patterns = exprs.flatMap((e) => patternsRead(e).get(field) ?? []);
+  const measured = exprs.some((e) => lengthsRead(e).has(field));
+  if (type === "string" && !s.format && (measured || patterns.length > 0)) {
+    const salt = (typeof current === "string" && current.replace(/\{\{.*?\}\}/g, "")) || field;
+    const near = lengths.flatMap((n) => [n, n - 1, n + 1]).filter((n) => n >= 0);
+    // A pattern may take one text of a length and not the next, so a field that
+    // is held to one is sent texts of its patterns alone, and "!" to break them.
+    const texts =
+      patterns.length > 0
+        ? [
+            ...patterns.flatMap((p) =>
+              [...PATTERN_REPEATS, ...near.filter((n) => n <= LONGEST_LIKE)].flatMap(
+                (n) => runTextLike(p, n, salt) ?? [],
+              ),
+            ),
+            "",
+            "!",
+          ]
+        : [24, ...near.filter((n) => n <= LONGEST_TEXT), 0].map((n) => runText(n, salt));
+    return dedupe([
+      ...texts,
+      ...exprs.flatMap((e) => mentionedLiterals(e).byField.get(field) ?? []),
+    ]);
+  }
   const lits = exprs.flatMap((e) => mentionedLiterals(e).byField.get(field) ?? []);
   if (type === "integer" || type === "number") {
     const nums = lits.filter((l): l is number => typeof l === "number");

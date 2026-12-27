@@ -18,7 +18,6 @@ import type {
   FieldIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
-import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import {
@@ -45,8 +44,9 @@ import { TS_NUMERIC } from "./numeric-codec.js";
 import { inWork, raiseLine } from "./open-repository.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
-import { ownList } from "./render-expr.js";
+import { ownValue } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
+import { storedRowRead } from "./repository-find-builder.js";
 import {
   drizzleKindPredicate,
   drizzleScopeCall,
@@ -67,7 +67,7 @@ import { DB, T } from "./ts-symbols.js";
 const N = DOMAIN_NAMES.ts;
 
 /** Who the rows of a save are stamped with. */
-export const STAMP = `${T.stampedBy}(this.work.caller)`;
+export const STAMP = `${T.stampedBy}(this.#work.caller)`;
 
 /** The rows each value-object collection of `owner` (the aggregate root or an
  *  entity part) writes to its child table: per collection, the list local, the
@@ -128,7 +128,7 @@ function valueCollectionSyncLines(
 function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: boolean): string[] {
   // Under TPH the upsert targets the shared base table; non-TPH aggregates
   // resolve to their own table (byte-identical output).
-  const tableName = tsTableConst(tableOwnerName(agg, ctx.aggregates));
+  const tableName = repoTableName(agg, ctx);
   // Diff-sync one containment level and RECURSE into each part's own nested
   // containments.  `ownerExpr`/`ownerIdExpr` are the domain object holding this
   // collection and its id — child rows are reconciled against the DB rows whose
@@ -406,14 +406,8 @@ export function saveMethod(
   // `observe` (src/ir/plan/observers.ts): the row as stored before the write
   // is loaded first (null for a new row), the observers run after the write
   // and before the outbox record, and what they emit joins the pending events.
-  const observe = saveObserveLines(agg);
-  const then = [
-    ...observe.inTx,
-    ...(crossOrg
-      ? [`      await work.run(async (tx) => {`, crossOrgSaveCheck("        ", "tx"), `      });`]
-      : []),
-    raise,
-  ];
+  const observe = saveObserveLines(agg, ctx);
+  const then = [...observe.inTx, ...(crossOrg ? [crossOrgSaveCheck("      ")] : []), raise];
   return lines(
     saveSig,
     ...attach,
@@ -464,28 +458,26 @@ export function saveTransaction(
 /** The `observe onCreate` / `onUpdate` step of `save()`: the stored-row load
  *  before the transaction and the observer call after the write, at the save
  *  body's 6-space indent.  Empty when the aggregate observes neither. */
-function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: string[] } {
+function saveObserveLines(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): { before: string[]; inTx: string[] } {
   const onCreate = observesAt(agg, "create");
   const onUpdate = observesAt(agg, "update");
   if (!onCreate && !onUpdate) return { before: [], inTx: [] };
-  const principal = `${T.userOf}(this.work.caller)`;
+  const principal = `${T.userOf}(this.#work.caller)`;
   const create = observerStep(agg, "create", "aggregate", PERSISTED_NAME, principal);
   const update = observerStep(agg, "update", "aggregate", PERSISTED_NAME, principal);
   const call =
     onCreate && onUpdate
-      ? [
-          // A stored row its writer cannot read (one of the tenant a block left) has no
-          // row before it to show: the change is recorded as the row it leaves.
-          `      if (persisted === null) ${create}`,
-          `      else ${update}`,
-        ]
+      ? [`      if (persisted === null) ${create}`, `      else ${update}`]
       : onCreate
         ? [`      if (isNew) ${create}`]
         : [`      if (persisted !== null) ${update}`];
   return {
     before: onUpdate
       ? [
-          `    const persisted = isNew ? null : ((await this.findById(aggregate.id)) as unknown as ${agg.name} | null);`,
+          `    const persisted = isNew ? null : ((await this.${storedRowRead(agg, ctx)}(aggregate.id)) as unknown as ${agg.name} | null);`,
         ]
       : [],
     inTx: [
@@ -634,7 +626,7 @@ function projectValueEntries(
     const dec = el.kind === "primitive" && el.name === "decimal";
     if (!money && !dec) {
       const list: TypeIR = optional ? { kind: "optional", inner: t } : t;
-      return [{ fieldName, expr: readOnly ? ownList(valueExpr, list) : valueExpr }];
+      return [{ fieldName, expr: readOnly ? ownValue(valueExpr, list) : valueExpr }];
     }
     const mapped = `${valueExpr}.map((__v) => ${numericEncode(TS_NUMERIC, money ? "money" : "decimal", "repo-write", "__v")})`;
     return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${mapped}` : mapped }];
@@ -717,7 +709,7 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     saveOpening(agg, ctx, "", false),
     `    const effect = aggregate.pullRuntimeEffect();`,
     `    const where = ${where};`,
-    `    await this.work.run(async (handle) => {`,
+    `    await this.#work.run(async (handle) => {`,
     `      const tx = ${T.sqlOf}<${DB}>(handle);`,
     arms.join("").replace(/^/gm, "  "),
     `    });`,

@@ -30,7 +30,6 @@ const repoRoot = path.resolve(here, "../../..");
 const STARTUP_SYMBOLS = [
   "createApp",
   "runSeeds",
-  "registerDevStubVerifier",
   "registerOidcVerifier",
   "createInProcessDispatcher",
   "createOutboxDispatcher",
@@ -52,6 +51,8 @@ const INDEX_LOCAL_IMPORTS = [
   // The watch around the server's own pool.
   /^\.\.\/platform\/obs\/database$/,
   /^\.\.\/platform\/obs\/tracing$/,
+  // It listens to the process's own rejections: `boot.ts` also runs embedded.
+  /^\.\.\/platform\/late-store-calls$/,
   /^\.\.\/mikro-orm\.config$/,
   // mikroorm's schema bootstrap: the FK DDL applied right after
   // `schema.update()`, part of the connection block like the config.
@@ -71,6 +72,7 @@ const CORPUS_CASES = [
   "tenancy-claim-name",
   "resources",
   "decimal-exact",
+  "ephemeral-listeners",
 ] as const;
 
 /** Sources outside the corpus: no corpus fixture owns a `timerSource`. */

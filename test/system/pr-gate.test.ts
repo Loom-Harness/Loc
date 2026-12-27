@@ -31,6 +31,7 @@ import {
   latestPerName,
   liveRuns,
   publishCheck,
+  readSnapshot,
   reconcileTargets,
   retryDelayMs,
   SELF_NAMES,
@@ -49,6 +50,7 @@ import {
   // packet's fence (handed off in wave-c4-4b).  If one lands, this directive
   // goes unused and TS2578 says so.
 } from "../../scripts/pr-gate.mjs";
+import { nameOfPattern } from "../_helpers/workflow-name-pattern.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../..");
@@ -71,6 +73,10 @@ const run = (name: string, status: string, conclusion: string | null = null): Ch
 const green = (name: string): CheckRun => run(name, "completed", "success");
 
 const evalRuns = (runs: CheckRun[]) => evaluate(runs, SELF_NAMES);
+
+/** The answer to "which workflow runs are open on this SHA?": none. */
+const noOpenRuns = () =>
+  ({ ok: true, status: 200, json: async () => ({ workflow_runs: [] }) }) as unknown as Response;
 
 describe("evaluate — one snapshot's classification", () => {
   it("passes success, neutral and skipped; fails failure and cancelled", () => {
@@ -419,7 +425,7 @@ function triggerList(): string[] {
   const start = src.search(/^ {4}workflows:\s*$/m);
   expect(start, "pr-gate.yml lost its workflow_run.workflows key").toBeGreaterThan(-1);
   const block = src.slice(start, src.indexOf("permissions:"));
-  return [...block.matchAll(/-\s*'([^']+)'/g)].map((m) => m[1]);
+  return [...block.matchAll(/-\s*'([^']+)'/g)].map((m) => nameOfPattern(m[1]!));
 }
 
 // ---------------------------------------------------------------------------
@@ -976,7 +982,7 @@ describe("apiFetch — github.com's transient 5xx is not a verdict", () => {
     // merge-queue refs, read one PR's mergeable state, publish the check,
     // dispatch a hand-off successor.  (Counted excluding `apiFetch`'s own
     // definition.)
-    expect((src.match(/(?<!function )\bapiFetch\(/g) ?? []).length).toBe(6);
+    expect((src.match(/(?<!function )\bapiFetch\(/g) ?? []).length).toBe(7);
   });
 });
 
@@ -1086,6 +1092,108 @@ describe("publishCheck — one `pr-gate` run per SHA, updated in place", () => {
   });
 });
 
+// GitHub creates a job's check run once its `needs` have finished.  In the seconds
+// between, a workflow shows nothing pending although its real jobs have yet to run.
+describe("readSnapshot — green check runs are not yet a green SHA", () => {
+  interface OpenRun {
+    name: string;
+    status: string;
+    path: string;
+  }
+  const wf = (name: string, status: string, file = "tenancy-e2e.yml"): OpenRun => ({
+    name,
+    status,
+    path: `.github/workflows/${file}`,
+  });
+  const json = (body: unknown) =>
+    ({
+      ok: true,
+      status: 200,
+      text: async () => "",
+      json: async () => body,
+    }) as unknown as Response;
+
+  /** Serves one check-run list and one page of workflow runs per read, in order. */
+  const github = (checks: CheckRun[][], openRuns: (OpenRun[] | Error)[]) => {
+    const asked: string[] = [];
+    const next = <T>(list: T[]): T => (list.length > 1 ? list.shift()! : list[0]!);
+    const fetchImpl = async (url: string) => {
+      if (url.includes("/actions/runs?")) {
+        asked.push("runs");
+        const page = next(openRuns);
+        if (page instanceof Error)
+          return { ok: false, status: 403, text: async () => page.message } as Response;
+        return json({ workflow_runs: page });
+      }
+      asked.push("checks");
+      const list = next(checks);
+      return json({
+        total_count: list.length,
+        check_runs: list.map((r, i) => ({ ...r, id: i + 1, check_suite: { id: 7 } })),
+      });
+    };
+    return { asked, opts: { fetchImpl, sleep: async () => {}, onRetry: () => {} } };
+  };
+  const read = async (g: ReturnType<typeof github>) => {
+    const { snapshot } = await readSnapshot("o/r", "sha", "t", g.opts);
+    return { snapshot, ...verdict(snapshot) };
+  };
+  const DONE = [green("tests passed"), green("same-tree (test) / decide"), green("cells")];
+
+  it("every check run completed and one workflow run in progress is pending", async () => {
+    for (const status of ["in_progress", "queued", "requested", "waiting", "pending"]) {
+      const got = await read(github([DONE], [[wf("Tenancy", status), wf("Tests", "completed")]]));
+      expect(got.state, status).toBe("pending");
+      expect(got.summary).toContain("Tenancy (run still open)");
+      // The watch takes over from here, so the SHA does not park.
+      expect(shouldWatchTail(got.snapshot)).toBe(true);
+    }
+  });
+
+  it("is green when every other run has finished, this gate's own aside", async () => {
+    const own = wf("PR gate", "in_progress", "pr-gate.yml");
+    const queued = { ...own, path: `${own.path}@refs/heads/main` };
+    const got = await read(github([DONE], [[own, queued, wf("Tenancy", "completed")]]));
+    expect(got.state).toBe("success");
+  });
+
+  it("reads the check runs again after the runs: a job that appeared and failed counts", async () => {
+    const late = [...DONE, run("tenancy-e2e (node)", "completed", "failure")];
+    const g = github([DONE, late], [[wf("Tenancy", "completed")]]);
+    expect((await read(g)).state).toBe("failure");
+    expect(g.asked).toEqual(["checks", "runs", "checks"]);
+  });
+
+  it("finds an open run behind a full first page", async () => {
+    const page = Array.from({ length: 100 }, (_, i) => wf(`Leg ${i}`, "completed"));
+    expect((await read(github([DONE], [page, [wf("Tenancy", "queued")]]))).state).toBe("pending");
+  });
+
+  it("publishes nothing when the runs cannot be read", async () => {
+    await expect(read(github([DONE], [new Error("no access")]))).rejects.toThrow(
+      "listing workflow runs",
+    );
+  });
+
+  it("asks only when the answer would be success", async () => {
+    const waiting = github([[...DONE, run("lint", "in_progress")]], [[]]);
+    expect((await read(waiting)).state).toBe("pending");
+    const red = github([[...DONE, run("lint", "completed", "failure")]], [[]]);
+    expect((await read(red)).state).toBe("failure");
+    expect([...waiting.asked, ...red.asked]).toEqual(["checks", "checks"]);
+  });
+
+  it("every verdict that is posted comes from it", () => {
+    const src = readFileSync(path.join(repoRoot, "scripts/pr-gate.mjs"), "utf8");
+    const body = src.slice(src.indexOf("export async function readSnapshot"));
+    const inside = body.slice(0, body.indexOf("\n}\n"));
+    const calls = (text: string) => text.match(/(?<!function )\bevaluate\(/g)?.length ?? 0;
+    expect(calls(inside)).toBe(2);
+    expect(calls(src), "a caller classifies check runs without reading the runs").toBe(2);
+    expect(src.match(/await readSnapshot\(/g)?.length).toBe(2);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // THE TAIL WATCH — the park, measured, and the fix that closes it.
 //
@@ -1171,6 +1279,7 @@ describe("watchTail — replaying #2819's dropped tail dispatch", () => {
     const published: { status: string; conclusion?: string; summary: string }[] = [];
     let reads = 0;
     const fetchImpl = async (url: string, init: RequestInit = {}) => {
+      if (url.includes("/actions/runs?")) return noOpenRuns();
       if (url.includes("/check-runs?")) {
         const runs = snapshots[Math.min(reads, snapshots.length - 1)];
         reads += 1;
@@ -1406,6 +1515,7 @@ describe("the hand-off — replaying the b1fec757 merge-group park", () => {
     }));
     let dispatches = 0;
     const fetchImpl = async (url: string, init: RequestInit = {}) => {
+      if (url.includes("/actions/runs?")) return noOpenRuns();
       if (url.includes("/check-runs?")) {
         const runs = legs.map((l, i) => ({
           id: i + 1,
@@ -1615,5 +1725,15 @@ describe("the reconcilers reach merge-group heads, and the watchdog posts only s
     expect(wd).toMatch(/^ {2}checks:\s*write/m);
     expect(wd).toMatch(/^ {2}pull-requests:\s*read/m);
     expect(wd).toMatch(/run: node scripts\/pr-gate\.mjs/);
+  });
+
+  it("every job that evaluates may list workflow runs, which the gate reads before a success", () => {
+    for (const file of ["pr-gate.yml", "pr-gate-watchdog.yml"]) {
+      const yml = readFileSync(path.join(workflowsDir, file), "utf8");
+      // The workflow's own block, and each job block that replaces it.
+      const blocks = [...yml.matchAll(/^( *)permissions:\n((?:\1 {2}.*\n)+)/gm)].map((m) => m[2]);
+      expect(blocks.length, file).toBe(file === "pr-gate.yml" ? 2 : 1);
+      for (const block of blocks) expect(block, file).toMatch(/^ +actions: (?:read|write)$/m);
+    }
   });
 });

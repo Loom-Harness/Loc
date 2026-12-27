@@ -39,6 +39,7 @@ import { corpusFeature } from "../fixtures/corpus/manifest.js";
 /** The corpus fixtures whose model persists a reference to a tenantOwned
  *  target.  A fixture that gains one is caught by the completeness case. */
 const FIXTURES = [
+  "extern-write-rules",
   "foreign-id-check",
   "tenancy-owned",
   "tenant-links-sharing",
@@ -162,6 +163,7 @@ const FOREIGN_FIXTURES = [
   "cross-context-fk",
   "unchecked-reference",
   "foreign-id-check",
+  "projection-shared-events",
   "sibling-read-policy",
   "ref-in-process-held",
   "ref-in-process-target",

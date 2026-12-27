@@ -43,7 +43,6 @@ import { responseWireIn } from "../../../ir/util/response-wire.js";
 import { escapeCsharpIdent, lowerFirst, upperFirst } from "../../../util/naming.js";
 import { CURRENT_TENANT_HEADER } from "../../../util/principal.js";
 import { resourceEnvUrlVar } from "../../../util/resource-env.js";
-import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { type PolymorphicRow, polymorphicRowOf } from "../../_api/polymorphic-row.js";
 import { SCHEMA_NAMES } from "../../_symbols/plan.js";
 // `API_CLIENT_CLASS` lives in `render-expr.ts`, not here: this module already
@@ -378,8 +377,7 @@ export function emitDotnetApiClients(
 
 /** The caller's credential, copied per call from the inbound request: the
  *  bearer token the auth middleware accepted (an `Authorization` header, or
- *  the HttpOnly `session` cookie the OIDC handshake sets) and, under the
- *  dev-stub verifier, the `x-dev-claims` override, plus the requested
+ *  the HttpOnly `session` cookie the OIDC handshake sets), plus the requested
  *  operating-tenant switch the callee re-gates.  Headers go on the
  *  request message, never on the shared client's defaults. */
 function callerCredentialForwarding(): string[] {
@@ -398,9 +396,6 @@ function callerCredentialForwarding(): string[] {
     '            req.Headers.TryAddWithoutValidation("Authorization", authorization);',
     '        else if (inbound.Cookies.TryGetValue("session", out var session) && !string.IsNullOrEmpty(session))',
     '            req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + session);',
-    `        var devClaims = inbound.Headers["${RUNTIME_HEADERS.devClaims}"].ToString();`,
-    "        if (!string.IsNullOrEmpty(devClaims))",
-    `            req.Headers.TryAddWithoutValidation("${RUNTIME_HEADERS.devClaims}", devClaims);`,
     `        var tenantContext = inbound.Headers["${CURRENT_TENANT_HEADER}"].ToString();`,
     "        if (!string.IsNullOrEmpty(tenantContext))",
     `            req.Headers.TryAddWithoutValidation("${CURRENT_TENANT_HEADER}", tenantContext);`,

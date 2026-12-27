@@ -1,21 +1,20 @@
-// Loader `role="status"` on the RAW-element packs (M-T1.12 follow-up).
+// Loader `role="status"` on the RAW-element packs.
 //
 // The Loader primitive's a11y contract is `{ role: "status", live: "polite" }`.
 // The library-backed packs get status semantics free from their spinner
 // component (Mantine `<Loader>`, MUI `<CircularProgress>`, Chakra `<Spinner>`,
 // vuetify/Angular progress components), but the packs that render a RAW element
 // — shadcn/shadcnVue's lucide `<Loader2>` SVG icon and shadcnSvelte's `<span>` —
-// carry no role or accessible name, so a screen reader gets nothing. These now
-// spell out `role="status" aria-label="Loading"` (matching the spartanNg pack,
-// which already did). Feliz's raw daisyUI span is pinned in its own suite
+// spell out `role="status" aria-label="Loading"`, or a screen reader gets
+// nothing.  Feliz's raw daisyUI span is pinned in its own suite
 // (feliz/display-primitives.test.ts).
 
 import { describe, expect, it } from "vitest";
-import { forReferencePair } from "../_helpers/api-reads.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-// A one-page ui whose loading branch renders a standalone Loader.
+// A one-page ui with a standalone Loader: in a read's loading branch on React,
+// the frontend that renders one.
 const system = (pack: string, framework: string): string =>
   bindUiApis(`
   system Shop {
@@ -31,11 +30,15 @@ const system = (pack: string, framework: string): string =>
       framework: ${framework}
       page Products {
         route: "/"
-        body: QueryView {
-          of: ShopApi.Product.all,
+        body: ${
+          framework === "react"
+            ? `QueryView {
+          of: ShopApi.listProduct(),
           loading: Loader { },
           error: Text { "!" }, empty: Text { "0" },
           data: rows => Stack { For { each: rows, p => Card { p.name } } }
+        }`
+            : 'Stack { Text { "Products" }, Loader { } }'
         }
       }
     }
@@ -53,12 +56,12 @@ const RAW_PACKS: ReadonlyArray<{ pack: string; framework: string }> = [
 describe("Loader role=status — raw-element packs", () => {
   for (const { pack, framework } of RAW_PACKS) {
     it(`${pack} (${framework}): the raw spinner carries role=status + an accessible name`, async () => {
-      const files = await generateSystemFiles(forReferencePair(system(pack, framework)));
+      const files = await generateSystemFiles(system(pack, framework));
       const all = [...files.values()].join("\n");
       expect(all).toContain('role="status"');
       // The accessible name is "Loading" — a raw `aria-label="Loading"` when the
       // app has no i18n, or a `chrome.loading`-keyed `t()` binding when it does
-      // (this scaffold has authored strings, so i18n is on).  M-T1.11.
+      // (this scaffold has authored strings, so i18n is on).
       expect(all).toMatch(/aria-label[^>]*Loading/);
     });
   }

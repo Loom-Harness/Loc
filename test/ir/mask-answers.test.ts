@@ -15,6 +15,7 @@ const HR = "currentUser.role == hr";
 const model = (context: string, members = "") => `system S {
   roles { hr staff }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
     aggregate Emp has crud {
       name: string
@@ -52,9 +53,9 @@ async function found(
 }
 
 const query = (returns: string, body: string, header = "") =>
-  `queryHandler Q(emp: Emp id): ${returns} ${header} { let e = Emp.get(emp)  ${body} }`;
+  `query Q { emp: Emp id }  queryHandler Q(q: Q): ${returns} ${header} { let e = Emp.get(q.emp)  ${body} }`;
 const command = (returns: string, body: string) =>
-  `commandHandler Q(emp: Emp id): ${returns} { let e = Emp.get(emp)  ${body} }`;
+  `command Q { emp: Emp id }  commandHandler Q(cmd: Q): ${returns} { let e = Emp.get(cmd.emp)  ${body} }`;
 
 describe("a declared error raised with `fail`", () => {
   const raise = (cost: string) =>
@@ -166,21 +167,25 @@ describe("an answer that keeps the masked value from the caller is admitted", ()
   });
 });
 
-describe("a refusal may depend on a masked value", () => {
+// The refusal itself is test/ir/mask-refusals.test.ts.
+describe("a refusal whose condition is accepted answers nothing else", () => {
   it.each([
     [
       "which error an `if` answers",
-      `operation bid(to: int): int or TooLow { if to < pay { fail TooLow { cost: to } } return to }`,
+      `operation bid(to: int): int or TooLow { if to < exposed(pay) { fail TooLow { cost: to } } return to }`,
     ],
     [
       "which of several errors",
       `operation bid(to: int): int or TooLow or FarTooLow {
-        if to < pay / 2 { fail FarTooLow { asked: to } }
-        if to < pay { fail TooLow { cost: to } }
+        if to < exposed(pay) / 2 { fail FarTooLow { asked: to } }
+        if to < exposed(pay) { fail TooLow { cost: to } }
         return to
       }`,
     ],
-    ["a precondition", `operation bid(to: int): int { precondition to >= pay  return to }`],
+    [
+      "a precondition",
+      `operation bid(to: int): int { precondition to >= exposed(pay)  return to }`,
+    ],
   ])("%s is admitted", async (_what, members) => {
     expect(await found("", members)).toEqual([]);
   });
@@ -189,7 +194,7 @@ describe("a refusal may depend on a masked value", () => {
     const hits = await found(
       "",
       `operation bid(to: int): int or TooLow {
-        if to < pay { fail TooLow { cost: to } }
+        if to < exposed(pay) { fail TooLow { cost: to } }
         return match { pay > 5 => 1  else => 2 }
       }`,
     );
@@ -203,7 +208,7 @@ describe("a refusal may depend on a masked value", () => {
           "int or TooLow",
           "let r = e.bid(4)  match r { int v => { return v }  TooLow t => { fail TooLow { cost: t.cost } } }",
         ),
-        `operation bid(to: int): int or TooLow { if to < pay { fail TooLow { cost: to } } return to }`,
+        `operation bid(to: int): int or TooLow { if to < exposed(pay) { fail TooLow { cost: to } } return to }`,
       ),
     ).toEqual([]);
   });
@@ -214,7 +219,7 @@ describe("an argument a rule names in its refusal", () => {
 
   it("is refused when it is computed from a masked field", async () => {
     const hits = await found(
-      `commandHandler Q(emp: Emp id) { let e = Emp.get(emp)  e.raise(e.pay) }`,
+      `command Q { emp: Emp id }  commandHandler Q(cmd: Q) { let e = Emp.get(cmd.emp)  e.raise(e.pay) }`,
       op,
     );
     expect(hits).toEqual([
@@ -222,26 +227,33 @@ describe("an argument a rule names in its refusal", () => {
         source: "Work/Q",
         message: diagMessage("loom.mask-flow#echoed", { unit: "Q", via: "Emp.pay" }),
       },
+      {
+        source: "Work/Q",
+        message: diagMessage("loom.mask-flow#refused", { unit: "Q", via: "Emp.pay" }),
+      },
     ]);
   });
 
   it("is refused behind a gate that judges another principal", async () => {
     const hits = await found(
-      `commandHandler Q(emp: Emp id) {
-        with currentUser = cause { let e = Emp.get(emp)  if ${HR} { e.raise(e.pay) } }
+      `command Q { emp: Emp id }  commandHandler Q(cmd: Q) {
+        with currentUser = cause { let e = Emp.get(cmd.emp)  if ${HR} { e.raise(e.pay) } }
       }`,
       op,
     );
-    expect(hits.map((h) => h.source)).toEqual(["Work/Q"]);
+    expect(hits.map((h) => h.source)).toEqual(["Work/Q", "Work/Q"]);
   });
 
   it("is admitted when it is not, or when the caller is held to the mask", async () => {
     expect(
-      await found(`commandHandler Q(emp: Emp id) { let e = Emp.get(emp)  e.raise(e.rate) }`, op),
+      await found(
+        `command Q { emp: Emp id }  commandHandler Q(cmd: Q) { let e = Emp.get(cmd.emp)  e.raise(e.rate) }`,
+        op,
+      ),
     ).toEqual([]);
     expect(
       await found(
-        `commandHandler Q(emp: Emp id) requires ${HR} { let e = Emp.get(emp)  e.raise(e.pay) }`,
+        `command Q { emp: Emp id }  commandHandler Q(cmd: Q) requires ${HR} { let e = Emp.get(cmd.emp)  e.raise(e.pay) }`,
         op,
       ),
     ).toEqual([]);
@@ -264,17 +276,19 @@ describe("a value object whose rule names its values in its refusal", () => {
   ])("is refused when it is built from a masked field, %s", async (_, rule) => {
     const hits = await found(cash.replace("RULE", rule), cut("pay - by"));
     // The operation, and the generated handler that calls it.
-    expect(hits).toEqual(
-      ["Emp.cut", "CutEmp"].map((unit) => ({
-        source: `Work/${unit}`,
-        message: diagMessage("loom.mask-flow#echoed", { unit, via: "Emp.pay" }),
-      })),
-    );
+    const by = (slug: "echoed" | "refused", unit: string) => ({
+      source: `Work/${unit}`,
+      message: diagMessage(`loom.mask-flow#${slug}`, { unit, via: "Emp.pay" }),
+    });
+    expect(hits).toEqual([
+      by("echoed", "Emp.cut"),
+      by("echoed", "CutEmp"),
+      by("refused", "Emp.cut"),
+    ]);
   });
 
   it.each([
     ["the value is the caller's own", named, cut("by")],
-    ["the rule is unnamed, so its refusal has no `params`", "amount >= 0", cut("pay - by")],
     ["the caller is held to the mask", named, cut("pay - by", `requires ${HR}`)],
     ["the value is accepted", named, cut("exposed(pay - by)")],
   ])("is admitted when %s", async (_, rule, op) => {
@@ -298,6 +312,7 @@ describe("a masked column of a projection's row", () => {
   const refusals = async (handler: string) => {
     const source = `system S {
       roles { hr staff }  user { id: guid  role: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain Core { context Work has handlers { ${context} ${handler} } }
       api WorkApi has routes(of: Core)
       storage pg { type: postgres }  resource state { for: Work, kind: state, use: pg }
@@ -310,14 +325,14 @@ describe("a masked column of a projection's row", () => {
     );
   };
   const one = (type: string, answer: string, gate = "") =>
-    `queryHandler Q(desk: Desk id): ${type} ${gate} { let b = Overview.get(desk)  return ${answer} }`;
+    `query Q { desk: Desk id }  queryHandler Q(q: Q): ${type} ${gate} { let b = Overview.get(q.desk)  return ${answer} }`;
 
   it.each([
     ["taken off the row", one("int", "b.cost")],
     ["compared", one("bool", "b.cost > 5")],
     [
       "taken off a list",
-      "queryHandler Q(): int { let rows = Overview.all()  return rows.sum(b => b.cost) }",
+      "query Q { }  queryHandler Q(q: Q): int { let rows = Overview.all()  return rows.sum(b => b.cost) }",
     ],
   ])("is refused %s", async (_, handler) => {
     expect(await refusals(handler)).toEqual([
@@ -331,5 +346,37 @@ describe("a masked column of a projection's row", () => {
     ["a caller held to the mask", one("int", "b.cost", `requires ${HR}`)],
   ])("admits %s", async (_, handler) => {
     expect(await refusals(handler)).toEqual([]);
+  });
+});
+
+describe("a copy of a computed value", () => {
+  const made = "function made(p: int): V = V { n: p, m: 0 }";
+  const copied = (changes: string, answer: string, returns: string) =>
+    query(
+      returns,
+      `let c = Card { pay: e.pay, name: e.name }  let d = (e.rate > 0 ? c : Card { pay: e.pay, name: "x" }) with { ${changes} }  return ${answer}`,
+    );
+  it.each([
+    ["a hidden field it keeps", copied('name: "y"', "d.pay", "int?"), 1],
+    ["the whole of it", copied('name: "y"', "d", "Card"), 1],
+    ["a hidden value put in", copied("name: e.badge", "d.name", "string"), 1],
+    ["the field beside it", copied('name: "y"', "d.name", "string"), 0],
+    ["the hidden field replaced", copied("pay: 0", "d", "Card"), 0],
+    [
+      "one of two clear ones a hidden value chose",
+      query(
+        "string",
+        'let k = Card { pay: 1, name: "k" }  let j = Card { pay: 2, name: "j" }  let d = (e.pay > 5 ? k : j) with { pay: 3 }  return d.name',
+      ),
+      1,
+    ],
+    ["one a function built", query("int", "return (e.made(e.pay) with { m: 0 }).n"), 1],
+    [
+      "one a function built, without it",
+      query("int", "return (e.made(e.rate) with { m: 0 }).n"),
+      0,
+    ],
+  ])("%s", async (_what, context, hits) => {
+    expect(await found(`valueObject V { n: int  m: int } ${context}`, made)).toHaveLength(hits);
   });
 });

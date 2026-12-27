@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { RUNTIME_ENV, RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
+import { OIDC_ENV_DEFAULTS } from "../../util/auth-providers.js";
 import { type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** A `read` / `write X requires …` gate rule, for its messages. */
@@ -43,16 +43,16 @@ export const messages = {
     "auth block requires a `user { … }` block to define the identity shape.",
   "loom.auth-unknown-provider": (p: { provider: unknown; knownProviders: unknown }) =>
     `unknown auth provider '${p.provider}'.  Known providers: ${p.knownProviders} (or omit \`provider:\` and supply a raw \`oidc { issuer }\`).`,
-  "loom.auth-missing-issuer": (p: { selfHosted: unknown; provider: unknown }) =>
-    p.selfHosted
-      ? `provider '${p.provider}' is self-hosted and requires an \`oidc { issuer: … }\` block.`
-      : 'oidc requires an `issuer` (env-bound).  Add an `oidc { issuer: env("OIDC_ISSUER") }` block.',
+  "loom.auth-provider-unsupported#google":
+    "`provider: google` cannot sign a caller in: a Google access token is opaque, so a server has no signature or audience to check on it. Name a provider that issues signed access tokens; one such as Keycloak can offer Google as a login of its own.",
+  "loom.auth-provider-unsupported#cognito":
+    "`provider: cognito` cannot sign a caller in yet: an AWS Cognito access token carries no `aud` claim, and a server accepts only a token that names its audience there. Name a provider that puts the audience in its access tokens; one such as Keycloak can offer Cognito as a login of its own.",
+  "loom.auth-missing-issuer":
+    "`auth` names no `provider:` and no issuer. Write `auth { provider: keycloak }`, which reads the issuer, client and audience from OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_AUDIENCE, or add `issuer:` to the `oidc { … }` block.",
   "loom.auth-missing-client-id":
-    'oidc requires a `clientId` (env-bound).  Add `clientId: env("OIDC_CLIENT_ID")` to the `oidc { … }` block.',
+    "`auth` names no `provider:` and no client. Write `provider: keycloak`, which reads the client from OIDC_CLIENT_ID, or add `clientId:` to the `oidc { … }` block.",
   "loom.auth-unknown-claim-field": (p: { field: unknown }) =>
     `claim mapping targets unknown user field '${p.field}'.`,
-  "loom.auth-oidc-no-audience":
-    'oidc declares no `audience:`, so the generated verifier skips the `aud` check — ANY token the issuer minted, for ANY client of that issuer, is accepted. Declare `audience: env("OIDC_AUDIENCE")` (or a literal) in the `oidc { … }` block, or leave it undeclared and set OIDC_AUDIENCE in the deploy environment — all five backends read that variable. Silence this by declaring one either way.',
 
   // src/language/validators/deployable.ts
   "loom.auth-ui-target-open": (p: { name: unknown; targetName: unknown }) =>
@@ -167,7 +167,7 @@ export const messages = {
   // `.ddd` that had just validated `0 error(s), 0 warning(s)`.
   // ----------------------------------------------------------------------
   "loom.current-user-needs-auth-ui": (p: { what: unknown; uiName: unknown; dName: unknown }) =>
-    `${p.what} on ui '${p.uiName}' reads 'currentUser', but deployable '${p.dName}' binds no verified session user, so the read emits a dangling reference (react 'undefined.<claim>', invalid Dart on flutter, an unbound match on feliz). Add the auth guard: 'auth: ui' on a frontend deployable, or 'auth: required' on a fullstack deployable that mounts the ui itself.`,
+    `${p.what} on ui '${p.uiName}' reads 'currentUser', but deployable '${p.dName}' binds no verified session user, so the read emits a dangling reference (react 'undefined.<claim>', invalid Dart on flutter, an unbound match on feliz). Add the auth guard: 'auth: ui' on a frontend deployable (instead of 'auth: required'), or serve the ui as Phoenix LiveView from an 'auth: required' deployable. A ui embedded in a backend binds no session: host it on a frontend deployable with 'auth: ui'.`,
   "loom.auth-ui-unsupported-framework": (p: {
     name: unknown;
     uiFramework: unknown;
@@ -268,6 +268,19 @@ export const messages = {
     `denyByDefault: extern ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add it to the header, \`extern requires <expr>;\` (use \`requires true\` to allow anonymous access); the generated wrapper checks it before your implementation runs.`,
   // `AuditEntry` is the record a history read answers; it stands only where a
   // query handler returns that read.
+  "loom.audit-store-persistence-unsupported": (p: {
+    deployable: unknown;
+    persistence: unknown;
+    name: unknown;
+    first: unknown;
+    second: unknown;
+    table: unknown;
+  }) =>
+    `deployable '${p.deployable}': contexts '${p.first}' and '${p.second}' each keep the built-in ` +
+    `'${p.name}' in a table '${p.table}' of their own schema, but 'persistence: ${p.persistence}' ` +
+    `names tables without it, so one context would read and write the other's rows. Use ` +
+    `'${p.name}' in only one of them, host the contexts on separate deployables, or use the ` +
+    `platform's default persistence.`,
   "loom.audit-entry-position": (p: { position: unknown; positions: unknown }) =>
     `\`AuditEntry\` is written as ${p.position}, but it is the record a history read answers (\`<Aggregate>.history(id)\`), so it stands only as ${p.positions}.  Return the read from a queryHandler declared \`: AuditEntry paged\`.`,
   "loom.audit-entry-position#unaudited": (p: { handler: unknown; context: unknown }) =>
@@ -301,6 +314,9 @@ export const messages = {
     `no request-scoped ${p.principalNoun} to evaluate it against, so the gate is emitted as an ` +
     `unbound identifier and the generated project does not compile. Add 'auth: required' (and a ` +
     `system 'user {}' block), or drop the principal reference from the gate.`,
+  "loom.guard-principal-without-auth#body": (p: { dep: unknown; body: unknown }) =>
+    `'${p.body}' reads currentUser, but deployable '${p.dep}' has no auth, so its requests carry ` +
+    `no caller to read. Add 'auth: required' (and a system 'user {}' block), or drop the read.`,
   "loom.field-mask-principal-without-auth": (p: {
     dep: unknown;
     family: unknown;
@@ -353,6 +369,9 @@ export const messages = {
     `system '${p.name}': user block declares field '${p.fName}', but that name is reserved for the ` +
     `built-in system principal (\`currentUser.isSystem\`, and \`causedBy\` — the originating user an ` +
     `event reactor records for audit).  Rename the claim.`,
+  "loom.user-reserved-field#operating-tenant": (p: { name: unknown; fName: unknown }) =>
+    `system '${p.name}': user block declares field '${p.fName}', but in a system with tenancy that ` +
+    `name is reserved for the tenant a request operates in (\`currentTenant\`).  Rename the claim.`,
   "loom.auth-no-user-block": (p: { name: unknown; sysName: unknown }) =>
     `deployable '${p.name}' has 'auth: required' but system '${p.sysName}' declares no 'user { ... }' block. ` +
     `Add a system-level user block describing the JWT claim shape (e.g. 'user { id: string, role: string }').`,
@@ -539,11 +558,11 @@ export const messages = {
     `policy in context '${p.name}': \`${p.source}\` shadows an \`allow\` ${p.access} ` +
     `rule for '${p.aggregate}' — deny wins, so the allow is dead.  Remove the allow, or ` +
     `the deny if you meant to keep the grant.`,
-  "loom.auth-dev-login-only": (p: { name: unknown }) =>
-    `deployable '${p.name}': auth: required without auth { oidc }: development login only.  ` +
-    `The generated verifier is the dev stub: it answers only when ${RUNTIME_ENV.devAuth}=1 (the generated ` +
-    `docker-compose.yml sets it; every request is 401 otherwise), accepts any caller as a built-in ` +
-    `identity, and lets the caller forge any role, permission or tenant through the ` +
-    `${RUNTIME_HEADERS.devClaims} header; default-deny enforcement is not checked.  Declare an ` +
-    `\`auth { oidc { … } }\` block, or replace the stub with your own verifier, before deploying.`,
+  "loom.auth-block-required": (p: { name: unknown; system: unknown }) =>
+    `deployable '${p.name}': \`auth: required\` needs an \`auth\` block, and system '${p.system}' has ` +
+    `none: nothing says which identity provider signs its callers in.  Add ` +
+    `\`auth { provider: keycloak }\` beside \`user { … }\`.  It reads ${OIDC_ENV_DEFAULTS.issuer}, ` +
+    `${OIDC_ENV_DEFAULTS.clientId} and ${OIDC_ENV_DEFAULTS.audience} from the environment, and the generated ` +
+    `docker-compose.yml brings a development Keycloak with them set.  Or drop \`auth: required\` to ` +
+    `serve every caller without sign-in.`,
 } satisfies Record<string, MessageEntry>;

@@ -154,7 +154,7 @@ export const messages = {
   }) =>
     `Context '${p.context}' of deployable '${p.deployable}' was recorded in database '${p.from}', and the model now puts it in '${p.to}'.  Its migration chain would start over in an empty database and leave its rows behind.  Move it in three steps: add a new context whose state is in '${p.to}', copy the rows across, and drop the old context in a later release.`,
   "loom.migration-move-cycle": (p: { first: unknown; second: unknown }) =>
-    `the migration chains of contexts '${p.first}' and '${p.second}' each move a table in from the other, so neither chain can be applied before the other: a fresh database cannot replay them. Each chain applies whole, one after another — record the move back as a new table with a raw \`sql\` step instead (in a block that also has a step naming an aggregate of that context).`,
+    `the migration chains of contexts '${p.first}' and '${p.second}' each need a table of the other, so neither chain can be applied before the other: a fresh database cannot replay them. This backend applies each chain whole, one after another — record the move back as a new table with a raw \`sql\` step instead (in a block that also has a step naming an aggregate of that context).`,
   // src/ir/validate/checks/ref-scope-checks.ts — `validateForeignKeyCycles`.
   "loom.migration-fk-cycle": (p: {
     first: unknown;
@@ -323,6 +323,8 @@ export const messages = {
    *  the events stored before this deployment never reach its fold. */
   "loom.migration-projection-column-start": (p: { name: unknown; fields: unknown }) =>
     `projection '${p.name}' already holds rows, so the new field(s) '${p.fields}' are filled with their start value: that is not what the rows would hold had they folded them from the beginning. To compute them from stored rows, select them in a \`migration\` block step \`${p.name} := from … select …\` before recording the migration.`,
+  "loom.migration-projection-column-start#shared": (p: { name: unknown; fields: unknown }) =>
+    `the field(s) '${p.fields}' of projection '${p.name}' are filled by shared events, and start with their start value: the shared events raised before this deployment are not in them. No migration step fills them; raise the events again if the rows need them.`,
   "loom.migration-projection-fill": (p: { name: unknown }) =>
     `folded projection '${p.name}' is new, and its fold sees only events raised after this deployment, so it would start empty beside rows that already exist. Say what it starts with, in a migration block:\n` +
     `    migration "add-${p.name}" { ${p.name} := from <Aggregate> as x select <key> = x.id, … }\n` +
@@ -372,6 +374,12 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.seed-missing-field": (p: { aggregate: unknown; field: unknown }) =>
     `seed '${p.aggregate}': the row names no '${p.field}', which '${p.aggregate}' requires. Add it, or give the field a default.`,
+  "loom.seed-missing-field#raw": (p: { aggregate: unknown; field: unknown }) =>
+    `seed '${p.aggregate}': the row names no '${p.field}'. A \`raw\` row is inserted past ` +
+    `'${p.aggregate}'s \`create\`, so nothing else fills it. Name it in the row, or seed through the domain path (without \`raw\`).`,
+  "loom.seed-missing-field#raw-unwritable": (p: { aggregate: unknown; field: unknown }) =>
+    `seed '${p.aggregate}': '${p.field}' is required, and a \`raw\` row can write neither a list nor a value object. ` +
+    `Seed '${p.aggregate}' through the domain path (without \`raw\`).`,
   "loom.seed-unknown-field": (p: { aggregate: unknown; name: unknown; suggestion?: unknown }) =>
     `seed '${p.aggregate}.${p.name}': '${p.aggregate}' has no field '${p.name}', so the seeder would drop it.` +
     didYouMean(p.suggestion),

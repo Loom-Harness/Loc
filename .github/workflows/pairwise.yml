@@ -106,6 +106,8 @@ on:
       - 'test/e2e/compile-sweep-3of4.test.ts'
       - 'test/e2e/compile-sweep-4of4.test.ts'
       - 'test/sweeps/**'
+      - 'test/e2e/support/job-shard.ts'
+      - 'test/behavioral/shard.mjs'
       - 'test/fixtures/corpus/**'
       - 'designs/**'
       - 'test/e2e/support/migration-evolution-harness.ts'
@@ -126,6 +128,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # In the merge queue: did the PR already pass this workflow on the very same tree?
+  # docs/ci-gating.md, "The same tree is not tested twice".
+  same-tree:
+    name: same-tree (pairwise)
+    if: github.event_name == 'merge_group'
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: ./.github/workflows/queue-same-tree.yml
+    with:
+      workflow: pairwise.yml
+      job: 'generation sweep (all crossings, 5 backends)'
+
   # ---------------------------------------------------------------------------
   # PER-PR.  Seconds, no toolchain — every PR that touches the pipeline owes it.
   # ---------------------------------------------------------------------------
@@ -146,8 +164,8 @@ jobs:
     # any PR that gets a label after opening, the per-PR sweep never ran at all,
     # and `pr-gate` only sees what actually ran.  Nineteen seconds of duplicate
     # work is the cheaper mistake.
-    if: >
-      github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: same-tree
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.same-tree.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -284,7 +302,14 @@ jobs:
   # `labeled` event (cancel-in-progress would lose the run).
   # ---------------------------------------------------------------------------
   compile-node:
-    name: compile oracle (node)
+    # Two jobs, each compiling half of the cover and half of every sweep file
+    # (test/e2e/support/job-shard.ts); test/system/compile-shard.test.ts pins
+    # the matrix to the denominator.
+    name: compile oracle (node, ${{ matrix.shard }}/2)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     if: >
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
@@ -308,6 +333,7 @@ jobs:
         run: npm run test:pairwise-corpus-tsc
         env:
           LOOM_PAIRWISE: '1'
+          LOOM_COMPILE_SHARD: ${{ matrix.shard }}/2
 
   # ---------------------------------------------------------------------------
   # NIGHTLY / label / dispatch.  The emitted DDL is data — no compiler reads it,

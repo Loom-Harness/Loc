@@ -20,7 +20,7 @@ ${members}`,
     ctx,
   );
 
-const authWith = (clauses: string, provider = "google"): string =>
+const authWith = (clauses: string, provider = "auth0"): string =>
   sys(`  user { id: string }
   auth { provider: ${provider}, oidc { issuer: env("I") clientId: env("C") } ${clauses} }`);
 
@@ -174,10 +174,6 @@ export const ROWS_A: Record<string, SlotRow> = {
     free: "the display label of a gathered app in the gateway's launcher page",
   },
   "GatheredPart.path": { free: "the URL mount path a gateway serves a web deployable under" },
-  "HandlerRef.handler": {
-    resolves: "loom.route-handler-unresolved",
-    fixture: fx(deployed(`  api A has routes(of: D) { route POST "/x" -> C.Ghost }`), "Ghost"),
-  },
   "I18nBlock.source": {
     resolves: "loom.i18n-source-invalid",
     fixture: fx(sys(`  i18n { source: "not a tag!" }`), "not a tag!"),
@@ -205,6 +201,10 @@ export const ROWS_A: Record<string, SlotRow> = {
   },
   "LiteralAuthValue.value": {
     free: "a literal issuer URL or client id; compared with the IdP at runtime, not a declared name",
+  },
+  "WithField.name": {
+    resolves: "loom.unknown-construction-field",
+    fixture: fx(ops(`operation o() { tag := Tag { label: "y" } with { ghost: "x" } }`), "ghost"),
   },
   "WithStmt.provider": {
     resolves: "loom.with-provider",

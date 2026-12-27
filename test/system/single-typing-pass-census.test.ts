@@ -43,6 +43,13 @@ const ALLOWED: Record<string, string> = {
   "src/language/type-system.ts:suffixType": "`typingFor(suffix).synthAt(suffix)`",
   "src/language/lsp/member-refs.ts:receiverTypeForSuffix":
     "the head's `typeOf` or the previous suffix's `suffixType` — both the pass's",
+  "src/language/literal-slot.ts:literalSlot":
+    "the declared type of the slot a literal stands in; a `match` around it reads `typingFor(whole).typeAt(whole)`",
+  "src/language/literal-slot.ts:builtinArgumentType":
+    "what a built-in function's argument is compared with: the receiver's `typeOf`",
+  "src/language/literal-slot.ts:typeBefore":
+    "the `typeOf` or `suffixType` of what stands before a call",
+  "src/language/literal-slot.ts:keyType": "the declared type of the field a `getBy(…)` names",
   "src/language/validators/statements.ts:lvalueType":
     "`typingFor(lv).lvalueStepsAt(lv)`; reports the unresolved segment the pass left `unknown`",
   "src/language/validators/value-sites.ts:resourceHandle":

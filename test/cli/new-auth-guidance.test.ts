@@ -103,9 +103,7 @@ describe("ddd new — auth guidance under the denyByDefault language default", (
 
   it("the README's `enforcement: opt` block, pasted as instructed, raises no warning at all", async () => {
     // The onboarding snippet is the first auth config an adopter writes, so it
-    // must be one the compiler accepts silently — in particular it declares an
-    // `audience:`, without which the verifier skips the `aud` check
-    // (`loom.auth-oidc-no-audience`).
+    // must be one the compiler accepts silently.
     const userBlock = (fences[0] ?? "").split("auth {")[0] ?? "";
     const source = withAuth(`${userBlock}${fences[1] ?? ""}`);
     const { model, errors, warnings } = await parseString(source);
@@ -117,7 +115,16 @@ describe("ddd new — auth guidance under the denyByDefault language default", (
     expect(irWarnings).toEqual([]);
   });
 
-  it("both README auth blocks declare an audience", () => {
-    for (const fence of fences) expect(fence).toMatch(/oidc \{[^}]*audience:/);
+  it("both README auth blocks require an audience, and the README names the variables", async () => {
+    for (const fence of fences) {
+      const { model } = await parseString(withAuth(fence), { validate: false });
+      expect(lowerModel(model).systems[0]?.auth?.oidc.audience).toEqual({
+        kind: "env",
+        env: "OIDC_AUDIENCE",
+      });
+    }
+    for (const name of ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_AUDIENCE"]) {
+      expect(readme).toContain(name);
+    }
   });
 });

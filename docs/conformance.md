@@ -54,14 +54,50 @@ ddd conform model.ddd --config harness.json --json conformance.json
 
 ```json
 {
-  "harnessContract": 1,
+  "harnessContract": 5,
   "baseUrl": "http://127.0.0.1:4000",
   "server": {
     "command": "./bin/server",
-    "env": { "PORT": "4000", "OIDC_ISSUER": "{issuer}", "OIDC_CLIENT_ID": "{clientId}" }
+    "env": { "PORT": "4000", "OIDC_ISSUER": "{issuer}", "OIDC_CLIENT_ID": "{clientId}", "OIDC_AUDIENCE": "{audience}" }
   }
 }
 ```
+
+#### Against a generated stack
+
+The gate also judges the node stack Loom generated. The API has to trust the
+gate's issuer instead of the development Keycloak, and has to reach it, so add a
+compose override beside `docker-compose.yml` (`network_mode: host` needs Linux):
+
+```yaml
+# conform.compose.yml
+services:
+  db:
+    ports: ["5432:5432"]
+  api:
+    network_mode: host
+    ports: !reset []
+    environment:
+      DATABASE_URL: "postgres://api_runtime:api_runtime@127.0.0.1:5432/api"
+      MIGRATOR_DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:5432/api"
+      OIDC_ISSUER: "${OIDC_ISSUER}"
+```
+
+```json
+{
+  "harnessContract": 1,
+  "baseUrl": "http://127.0.0.1:3000",
+  "issuer": { "port": 9400, "audience": "<OIDC_AUDIENCE in docker-compose.yml>" },
+  "server": {
+    "command": "docker compose -f docker-compose.yml -f conform.compose.yml up api",
+    "env": { "OIDC_ISSUER": "{issuer}" },
+    "readyPath": "/ready"
+  }
+}
+```
+
+Build the images first (`docker compose build`), and run
+`docker compose down -v` afterwards.
 
 The gate starts its issuer, starts the server when the config names `server.command` (with the issuer's URL in the variables the config names), runs every probe, and stops both. Exit 0 when every binding tier passes, 1 on a binding failure, 2 when it cannot run.
 
@@ -94,7 +130,7 @@ FAIL P-2 Gates hold
 | `authn` | No token, a forged, an expired, a foreign-issuer and a malformed token are each refused with 401. |
 | `concurrency`, `merge-patch` | The by-id read sends an `ETag`; a stale `If-Match` answers 409 and a malformed one 400; an update naming one field keeps the others. |
 
-Every probe uses its own tenant claims and principal ids, so probes never see each other's rows and a run needs no reset. A rule the generator cannot turn into requests (a gate outside the predicates it evaluates, an aggregate no operation creates) is listed as **not probed** with the reason. `test/conformance/probe-census.test.ts` keeps the decisions complete: each entry kind, gate rung, mask point and row-scope route has a probe decision, and every rung an entry kind promises is probed or waived with a reason.
+Every probe uses its own tenant claims and principal ids, so probes never see each other's rows and a run needs no reset. A rule the generator cannot turn into requests (a gate outside the predicates it evaluates, an aggregate no operation creates) is listed as **not probed** with the reason. A field a rule holds to a length or a pattern (`name.length > 0`, `email.matches("^[^@]+@[^@]+$")`) is sent a text of the run's own that keeps it. An aggregate that is left with no probe of its tenant isolation, or with none but the sign-in probe, is named on a `NOT CHECKED` line of its own and again on the verdict's line, with what else looked at it: a pass does not cover it. `test/conformance/probe-census.test.ts` keeps the decisions complete: each entry kind, gate rung, mask point and row-scope route has a probe decision, and every rung an entry kind promises is probed or waived with a reason.
 
 ### Tiers
 
@@ -102,7 +138,7 @@ Every probe uses its own tenant claims and principal ids, so probes never see ea
 |---|---|---|
 | model | yes | the model's own rules: the probes above except the oracle ones |
 | oracle | yes | behaviour beyond the model the owner made binding: optimistic concurrency and merge-patch updates |
-| contract | yes | every answer the probes received against the reference OpenAPI document: a declared status, a body matching its schema (id formats, required fields) |
+| contract | yes | every answer the probes received against the reference OpenAPI document: a declared status, a body matching its schema (id formats, required fields), no `writeOnly` member (a value object's `secret` field) |
 | convention | no, reported | Loom conventions a foreign server need not follow: the rule's key in a 422 body, `application/problem+json` on every refusal |
 
 ### Known failures

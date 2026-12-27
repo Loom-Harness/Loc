@@ -8,7 +8,7 @@
 //   5. `requires` that reads the row; write scope  403 / 404
 //   6. version (`If-Match`)                        409
 //   7. `when`                                      409
-//   8. preconditions / invariants (the body)       409 / 422
+//   8. preconditions / invariants (the body)       422 / 500
 //
 // The order makes the refusals no oracle: a caller the row-independent gate
 // refuses gets 403 for an existing id, a missing id, a stale `If-Match` and a
@@ -26,7 +26,7 @@
 //   6. `requires` that reads the row               403
 //   7. version (`If-Match`)                        409
 //   8. `when`                                      409
-//   9. preconditions / invariants (the body)       409 / 422
+//   9. preconditions / invariants (the body)       422 / 500
 //
 // A caller the row's read gate refuses is refused exactly as `GET /{id}`
 // refuses it, before any write gate runs; a caller that passes it and cannot
@@ -237,12 +237,6 @@ export function ladderGates(
   step: "read" | "requires" | "row-requires",
 ): RequiresStmtIR[] {
   return ladder.flatMap((c) => (c.step === step ? [c.gate] : []));
-}
-
-/** True when one of `gates` reads an operation parameter, so whoever checks
- *  them on their own needs the arguments. */
-export function gatesReadParam(gates: readonly RequiresStmtIR[]): boolean {
-  return gates.some(gateReadsParam);
 }
 
 /** True when a `can_<op>` probe answers `{ allowed: false }` at its
@@ -842,7 +836,7 @@ function readsRequestOnly(e: ExprIR, loaded?: string): boolean {
 }
 
 /** The parameter names a gate reads. */
-function gateParams(g: RequiresStmtIR): Set<string> {
+export function gateParams(g: RequiresStmtIR): Set<string> {
   const names = new Set<string>();
   walkExprDeep(g.expr, (e) => {
     if (e.kind === "ref" && e.refKind === "param") names.add(e.name);

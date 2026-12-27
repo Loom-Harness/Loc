@@ -49,15 +49,16 @@ system DateScalar {
       }
 
       criterion PatientsBornBefore(cutoff: date) of Patient = this.birthDate < cutoff
-      queryHandler ListPatientsBornBefore(cutoff: date): Patient[] {
-        let r = Patient.all(PatientsBornBefore(cutoff))
+      query ListPatientsBornBefore { cutoff: date }
+      queryHandler ListPatientsBornBefore(q: ListPatientsBornBefore): Patient[] {
+        let r = Patient.all(PatientsBornBefore(q.cutoff))
         return r
       }
     }
   }
 
   api ClinicApi has routes(of: Care) {
-    route GET "/patients/born_before/{cutoff}" -> Clinic.ListPatientsBornBefore
+    route GET "/patients/born_before/{cutoff}" send Clinic.ListPatientsBornBefore
   }
 
   storage primary { type: postgres }

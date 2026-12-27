@@ -1,0 +1,4 @@
+tenant-block-entry.ddd d/core-api/routes.ts repository directory/deadLetter.repository
+tenant-block-entry.ddd d/core-api/routes.ts repository directory/hand.repository
+tenant-block-entry.ddd d/core-api/routes.ts repository directory/note.repository
+tenant-block-entry.ddd d/core-api/routes.ts repository directory/org.repository

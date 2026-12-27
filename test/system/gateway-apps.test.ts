@@ -10,22 +10,21 @@
 
 import { describe, expect, it } from "vitest";
 import { buildMessageCatalog } from "../../src/system/i18n-catalog.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
-import { buildLoomModel } from "../_helpers/ir.js";
+import { generateGatewayFiles, generateGatewayFilesAndLoom } from "../_helpers/generate.js";
 
 const model = (apps: string): string => `
 system Gw {
   subdomain Catalog { context Catalog has handlers {
     aggregate Product has crud { sku: string }
   } }
-  ui Back has scaffold(subdomains: [Catalog]) { }
-  ui Ops has scaffold(subdomains: [Catalog]) { }
+  ui Back has pages(of: [CatalogApi]), home { }
+  ui Ops has pages(of: [CatalogApi]), home { }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   api CatalogApi has routes(of: Catalog)
   deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: CatalogApi }
-  deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
-  deployable ops { platform: web design: mantine targets: admin ui: Ops port: 3002 }
+  deployable back { platform: web design: shadcn targets: admin ui: Back { CatalogApi: admin } port: 3001 }
+  deployable ops { platform: web design: shadcn targets: admin ui: Ops { CatalogApi: admin } port: 3002 }
   deployable site {
     platform: gateway
     port: 8088
@@ -41,7 +40,7 @@ describe("gateway apps — a ui shows them only where it writes `Apps {}`", () =
   it("a gathered ui that writes no `Apps {}` carries no component and asks for no list", async () => {
     // Neither ui writes `Apps {}`, though the gateway lists both: nothing
     // places it for them (#5438 row 437, amended).
-    const files = await generateSystemFiles(LISTED);
+    const files = await generateGatewayFiles(LISTED);
     for (const part of ["back", "ops"]) {
       const own = [...files].filter(([p]) => p.startsWith(`${part}/`));
       expect(own.length, part).toBeGreaterThan(0);
@@ -59,7 +58,7 @@ describe("gateway apps — a ui shows them only where it writes `Apps {}`", () =
 
 describe("gateway apps — the served list", () => {
   it("serves the list in its own order, with each app's path", async () => {
-    const files = await generateSystemFiles(LISTED);
+    const files = await generateGatewayFiles(LISTED);
     expect(JSON.parse(files.get("site/apps.json") ?? "null")).toEqual([
       { path: "/ops/", label: "Operations" },
       { path: "/", label: "Back office" },
@@ -69,7 +68,7 @@ describe("gateway apps — the served list", () => {
   });
 
   it("serves no list without the block, and keeps /_gateway/ to itself", async () => {
-    const files = await generateSystemFiles(model(""));
+    const files = await generateGatewayFiles(model(""));
     expect(files.has("site/apps.json")).toBe(false);
     expect(files.get("site/Dockerfile")).not.toContain("apps.json");
     const conf = files.get("site/nginx.conf") ?? "";
@@ -79,11 +78,11 @@ describe("gateway apps — the served list", () => {
   });
 
   it("runs the gateway's own cluster workload only for a list", async () => {
-    const listed = await generateSystemFiles(LISTED, { emitKubernetes: true });
+    const listed = await generateGatewayFiles(LISTED, { emitKubernetes: true });
     expect(listed.get("k8s/site-gateway.yaml")).toContain('"label": "Operations"');
     expect(listed.get("k8s/site-ingress.yaml")).toContain("path: /_gateway");
     expect(listed.has("helm/templates/site-gateway.yaml")).toBe(true);
-    const bare = await generateSystemFiles(model(""), { emitKubernetes: true });
+    const bare = await generateGatewayFiles(model(""), { emitKubernetes: true });
     expect(bare.has("k8s/site-gateway.yaml")).toBe(false);
     expect(bare.has("helm/templates/site-gateway.yaml")).toBe(false);
     expect(bare.get("k8s/site-ingress.yaml")).not.toContain("path: /_gateway");
@@ -92,7 +91,7 @@ describe("gateway apps — the served list", () => {
 
 describe("gateway apps — translatable labels", () => {
   it("catalogs each label under the gateway's name", async () => {
-    const sys = (await buildLoomModel(LISTED)).systems[0]!;
+    const sys = (await generateGatewayFilesAndLoom(LISTED)).loom.systems[0]!;
     const keys = Object.entries(buildMessageCatalog(sys)).filter(([k]) =>
       k.startsWith("site.apps."),
     );
@@ -103,10 +102,10 @@ describe("gateway apps — translatable labels", () => {
   });
 
   it("serves each translated label beside the source one", async () => {
-    const sys = (await buildLoomModel(LISTED)).systems[0]!;
+    const sys = (await generateGatewayFilesAndLoom(LISTED)).loom.systems[0]!;
     const catalog = buildMessageCatalog(sys);
     const opsKey = Object.keys(catalog).find((k) => k.startsWith("site.apps.ops."))!;
-    const files = await generateSystemFiles(LISTED, {
+    const files = await generateGatewayFiles(LISTED, {
       translations: new Map([["pl", { [opsKey]: "Operacje" }]]),
     });
     expect(JSON.parse(files.get("site/apps.json") ?? "null")).toEqual([
@@ -122,17 +121,17 @@ describe("gateway apps — `Apps {}` in a React frame", () => {
     // `./lib/apps`; the page-relative `../lib/apps` does not resolve there.
     const src = model("")
       .replace(
-        "  ui Back has scaffold(subdomains: [Catalog]) { }",
+        "  ui Back has pages(of: [CatalogApi]), home { }",
         `  ui Back has pages(of: [CatalogApi]), home {
     frame: Frame { banner: { start: Apps {} } }
   }`,
       )
       .replace(
-        "deployable back { platform: web design: mantine",
+        "deployable back { platform: web design: shadcn",
         "deployable back { platform: web design: shadcn",
       )
       .replace("ui: Back port", "ui: Back { CatalogApi: admin } port");
-    const files = await generateSystemFiles(src);
+    const files = await generateGatewayFiles(src);
     const app = files.get("back/src/App.tsx") ?? "";
     expect(app).toContain('import { Apps } from "./lib/apps";');
     expect(app).not.toContain('from "../lib/apps"');

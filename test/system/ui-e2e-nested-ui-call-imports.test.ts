@@ -22,10 +22,10 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3000 }
   test e2e "nested ui call" against web {
 ${body}
   }

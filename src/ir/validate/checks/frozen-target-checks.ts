@@ -41,6 +41,7 @@ import {
   effectivePermissions,
   isPrincipalPermissionsRead,
 } from "../../plan/effective-permissions.js";
+import { foldParts } from "../../plan/fold-parts.js";
 import { withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
 import {
   readsEventStream,
@@ -87,12 +88,14 @@ import type {
   DeployableIR,
   ExprIR,
   SystemIR,
+  TypeIR,
   UiIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
 import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
+import { isListPlusItem } from "../../util/collection-op-site.js";
 import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
@@ -110,6 +113,7 @@ import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { forApiRead, isNeverRead } from "../../util/wire-access.js";
 import { commandCreateEntryResult, commandStarts } from "../../util/workflow-command-route.js";
+import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -294,6 +298,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       const uses: ConstructUse[] = [];
       forEachUiExpr(ui, ({ expr, source }) => {
         if (expr.kind === "call" && expr.name === "CreateForm" && expr.argNames?.includes("then"))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "arg:fileLinkLabel@ui": {
+    label: "`FileLink`'s `label:`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && expr.name === "FileLink" && expr.argNames?.includes("label"))
           uses.push({ what: source, source, origin: expr.origin });
       });
       return uses;
@@ -514,6 +529,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         })),
     ],
   },
+  "expr:listPlusItem@body": {
+    label: "`list + item`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (isListPlusItem(expr)) uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (isListPlusItem(expr)) uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
   "expr:moneyDisplay@ui": {
     label: "`Money(m)` over a built-in `Money`",
     ui: (ui) => {
@@ -563,6 +595,25 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "expr:with@body": {
+    label: "`x with { … }`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if ((expr.kind === "call" || expr.kind === "object") && expr.withCopy)
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if ((expr.kind === "call" || expr.kind === "object") && expr.withCopy)
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
   "field:pagingControl@queryRecord": {
     label: "a paging field in a paged query handler's record (`page: int`)",
     backend: (ctx) =>
@@ -571,13 +622,26 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           (h) =>
             routedPagedRun(h) &&
             h.params.some((p) =>
-              requestRecordFor(p.type, ctx)?.fields.some((f) => pagingControls(h).includes(f.name)),
+              requestRecordFor(p.type, ctx)?.fields.some((f) =>
+                pagingControls(h).some((c) => c === f.name),
+              ),
             ),
         )
         .map((h) => ({
           what: `queryHandler '${ctx.name}.${h.name}'`,
           source: `${ctx.name}/handler/${h.name}`,
           origin: h.origin,
+        })),
+  },
+  "fold:sharedEvents@projection": {
+    label: "a folded projection over both shared and tenant events",
+    backend: (ctx) =>
+      ctx.projections
+        .filter((p) => foldParts(p).shared)
+        .map((p) => ({
+          what: `projection '${ctx.name}.${p.name}'`,
+          source: `${ctx.name}/${p.name}`,
+          origin: p.origin,
         })),
   },
   "gate:lifecycle@sentHandler": {
@@ -754,6 +818,36 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/projection/${p.name}`,
           origin: p.origin,
         })),
+  },
+  "match:namedUnion@body": {
+    label: "a `match` on a value of a named union",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      const check = (
+        m: { readonly subject?: ExprIR; readonly subjectType?: TypeIR },
+        source: string,
+      ): void => {
+        const declared = m.subject?.kind === "ref" ? m.subject.type : undefined;
+        if (declared?.kind !== "entity" || m.subjectType?.kind !== "union") return;
+        uses.push({
+          what: `'${source}' (\`match\` on a '${declared.name}')`,
+          source,
+          origin: undefined,
+        });
+      };
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (expr.kind === "match") check(expr, source);
+      });
+      eachContextBody(ctx, {}, (body) => {
+        if (body.form !== "workflow") return;
+        for (const top of body.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind === "variant-match") check(st, body.source);
+          });
+        }
+      });
+      return uses;
+    },
   },
   "match:okArm@ui": {
     label: "an `Ok => …` arm on an operation that returns nothing",
@@ -1371,7 +1465,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               if (own && !patched.some((a) => a.unsent)) return;
               // A private patch operation is the author's `n.patch(cmd)`.
               const call = record && st.op === `patch${upperFirst(record.name)}` ? "patch" : st.op;
-              uses.push({ what: `'${name}' \`${st.target}.${call}(…)\``, source });
+              uses.push({ what: `'${name}' \`${writtenName(st)}.${call}(…)\``, source });
             });
           }
         }
@@ -1409,7 +1503,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a `for` over every tenant",
     backend: (ctx) =>
       tenantLoopsOf(ctx).map(({ loop, source }) => ({
-        what: `'for ${loop.var} in ${loop.varAggName}.all()' in ${source}`,
+        what: `'for ${writtenName(loop)} in ${loop.varAggName}.all()' in ${source}`,
         source,
         origin: loop.origin,
       })),

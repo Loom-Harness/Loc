@@ -4,7 +4,7 @@
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 //
 // Slice 1 (#2515) minted the second principal in both auth flavours
-// (`DEV_CLAIMS_UNAUTHORIZED`, `oidc.unauthorizedToken`) so the behavioural tier
+// (`UNAUTHORIZED_CLAIMS`, `oidc.unauthorizedToken`) so the behavioural tier
 // could finally express "authenticated but NOT authorized".  It did not answer
 // the census question, which is the one #2446 got wrong: for every
 // authorization gate the pipeline EMITS, is there a caller anywhere that must
@@ -63,8 +63,8 @@ import { CORPUS } from "../fixtures/corpus/manifest.js";
 //     principal, and the fixtures say so at the site.  `policy { deny … }` is
 //     always-false for every caller (principal-FREE by construction — it routes
 //     to each backend's STATIC filter path), and the tenant floor keys on
-//     `tenantId`, which `DEV_CLAIMS_UNAUTHORIZED` SHARES
-//     with `DEV_CLAIMS` deliberately.  So there is no 403 arm to assert, and the
+//     `tenantId`, which `UNAUTHORIZED_CLAIMS` SHARES
+//     with `RUNNER_CLAIMS` deliberately.  So there is no 403 arm to assert, and the
 //     refusal that IS assertable is the one each fixture's own `test e2e`
 //     already makes (`toThrow(404)` on the denied surfaces).
 //     `policy-document.ddd` states this verbatim — "NO ladder entry accompanies
@@ -80,7 +80,7 @@ import { CORPUS } from "../fixtures/corpus/manifest.js";
 //  4. What a ladder on those fixtures CAN say — and what nothing said before —
 //     is the CONTROL: on a surface with NO gate, the second principal must NOT
 //     be refused.  Without it the whole ladder tier can be green for the wrong
-//     reason: if the dev-stub verifier ever began answering 403 for an
+//     reason: if the verifier ever began answering 403 for an
 //     unrecognised role, every `unauthorized: 403` arm in `auth-simple`,
 //     `auth-oidc`, `read-gates` and `lifecycle-guard` would pass while proving
 //     nothing about any gate.  Added on `field-mask` (auth-required, no gate on
@@ -146,7 +146,7 @@ import { CORPUS } from "../fixtures/corpus/manifest.js";
  *  mask closure) that census finds applied on every backend the fixture
  *  declares — so a pin here can no longer hide an emission defect. */
 export const REDIRECTED_TO_EMITTED_CENSUS =
-  " — its APPLICATION is proved per backend on emitted code by `authz-emitted-census.test.ts` (M-T9.41)";
+  " — its APPLICATION is proved per backend on emitted code by `authz-emitted-census-gate.ts` (M-T9.41)";
 
 /**
  * Reason classes.  Shared constants rather than 84 hand-written sentences: the
@@ -211,26 +211,26 @@ export const R = {
     "one; the fixture's own `test e2e` drives the refused arm (403) with its seeded viewer",
   /** UNREACHABLE (harness identity).  A tenant floor or a registry self-scope
    *  keys on `tenantId`, and
-   *  `DEV_CLAIMS_UNAUTHORIZED` shares it with `DEV_CLAIMS` by design — that is
+   *  `UNAUTHORIZED_CLAIMS` shares it with `RUNNER_CLAIMS` by design — that is
    *  what makes a 403 elsewhere mean "the gate denied" rather than "the tenant
    *  differs".  Discriminating these needs a second TENANCY identity, which is
    *  `tenancy-e2e.yml`'s shape, not this tier's. */
   sharedTenancyIdentity:
-    "tenancy predicate keyed on a claim `DEV_CLAIMS_UNAUTHORIZED` SHARES with `DEV_CLAIMS` by " +
+    "tenancy predicate keyed on a claim `UNAUTHORIZED_CLAIMS` SHARES with `RUNNER_CLAIMS` by " +
     "design, so neither identity this census reads can be refused by it.  The tier DOES now have " +
-    "a second tenancy identity (`DEV_CLAIMS_OTHER_TENANT`, wave-3 row 3.3) — but a tenancy " +
+    "a second tenancy identity (`OTHER_TENANT_CLAIMS`, wave-3 row 3.3) — but a tenancy " +
     "statement is not an authorization refusal, and counting one as the other would let a gated " +
     "surface look covered while its `requires` went unexercised, so the cross-tenant rung is " +
     "deliberately not a refusal arm here" +
     REDIRECTED_TO_EMITTED_CENSUS,
   /** UNREACHABLE (harness identity).  A row filter keyed on `currentUser.id`
    *  (`exists Share as s where s.grantee == currentUser.id`): both harness
-   *  identities carry the dev stub's built-in zero-guid id, so neither can be
+   *  identities carry the default principal's id, so neither can be
    *  refused by it.  The refused side is asserted by the fixture itself — a
    *  row its filter hides reads `toThrow(404)`. */
   sharedPrincipalId:
-    "row filter keyed on `currentUser.id`, which both harness identities share (the dev stub's " +
-    "zero guid), so neither can be refused by it; the fixture's own `toThrow(404)` reads of a " +
+    "row filter keyed on `currentUser.id`, which both harness identities share (the default " +
+    "principal's), so neither can be refused by it; the fixture's own `toThrow(404)` reads of a " +
     "hidden row assert the refused side" +
     REDIRECTED_TO_EMITTED_CENSUS,
   /** UNREACHABLE (shape).  A read mask redacts a FIELD inside a 200; there is no
@@ -302,10 +302,10 @@ export const R = {
     "have no org: every caller is refused, asserted by the `test e2e` of `tenant-membership`, " +
     "`effective-permissions` and `registry-founded`",
   /** UNREACHABLE (harness identity).  `requires !currentUser.isSystem` refuses
-   *  only the system principal, which no HTTP request carries, and the
-   *  anonymous caller, which the dev stub does not have. */
+   *  only the system principal, which no HTTP request carries, and an
+   *  anonymous one, whose 401 does not show that the gate runs. */
   signedInGate:
-    "signed-in gate (`!currentUser.isSystem`): no HTTP caller of the dev stub can be refused by " +
+    "signed-in gate (`!currentUser.isSystem`): no signed-in HTTP caller can be refused by " +
     "it; that the route is not anonymous is asserted by `test/macro/tenant-membership.test.ts`",
   contradictoryGates:
     "the surface's own `requires` and a gate its body meets name different roles, so no principal " +

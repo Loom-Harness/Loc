@@ -98,21 +98,12 @@ export const LogEvents = {
   healthOk: { event: "health_ok", level: "debug", fields: ["checks"] },
   healthDegraded: { event: "health_degraded", level: "debug", fields: ["checks"] },
   authEnabled: { event: "auth_enabled", level: "info", fields: ["required"] },
-  // Verifier-registration lifecycle (auth.md).  Emitted once at boot by the
-  // backends that wire a token verifier: `auth_oidc_verifier_registered`
-  // when a real OIDC verifier is installed, `auth_dev_stub_registered` (warn)
-  // when the dev-only accept-everything stub is — the warn level makes a
-  // production deploy that forgot to swap the stub loud in the log stream.
+  // Emitted once at boot by a backend that verifies tokens (auth.md).
   authOidcVerifierRegistered: {
     event: "auth_oidc_verifier_registered",
     level: "info",
     fields: [],
   },
-  authDevStubRegistered: { event: "auth_dev_stub_registered", level: "warn", fields: [] },
-  // The dev stub is installed (no `auth { oidc }` block) but DEV_AUTH is
-  // not 1, so it refuses every request: one line at boot says why every
-  // authenticated request answers 401.
-  authDevStubDisabled: { event: "auth_dev_stub_disabled", level: "error", fields: ["reason"] },
   // The OIDC verifier refused a presented token (bad signature / iss / exp /
   // aud, or a discovery / JWKS failure) and answers 401.  Every verifier
   // swallows the exception to keep the 401 a 401 (never a 500), which used to
@@ -311,12 +302,36 @@ export const LogEvents = {
     level: "warn",
     fields: ["tenant_context", "status"],
   },
+  /** A `with` block named a tenant that has no registry row.  Answered 403 before
+   *  the body runs in it, in the words a closed tenant gets: only this line says
+   *  which it was. */
+  orgUnknownDenied: {
+    event: "org_unknown_denied",
+    level: "warn",
+    fields: ["tenant_context", "status"],
+  },
   /** Delivery dropped an event raised in a tenant that is closed: no listener,
    *  fold, stream or channel gets it, and it is not retried. */
   deliveryDropped: {
     event: "delivery_dropped",
     level: "warn",
     fields: ["event_type", "tenant_context", "reason"],
+  },
+  /** A tenant event's envelope names no sending tenant (`sentfrom`): its
+   *  `causedby` is not taken on trust.  Logged once for each source; the metric
+   *  `domain_faults_total{kind}` counts every one. */
+  envelopeSenderUnknown: {
+    event: "envelope_sender_unknown",
+    level: "warn",
+    fields: ["tenant_context", "source", "type", "id"],
+  },
+  /** A delivery parked because its reaction was refused entry to a tenant
+   *  (closed, or no registry row).  A person's erasure owed there is one: the
+   *  operator reads this before answering them.  No payload is in it. */
+  deliveryTenantBlocked: {
+    event: "delivery_tenant_blocked",
+    level: "warn",
+    fields: ["tenant_context", "delivery_id", "event_type"],
   },
   /** The tenant purge job ran without `--confirm`: what it would delete from one
    *  database.  Fields as on `tenantPurged`. */

@@ -2,10 +2,10 @@
 // of another database of the same deployable reads (`src/ir/plan/read-port.ts`).
 //
 // The port lives in the producer's folder and always runs on the producer's
-// own connection (`databaseHandle`), whatever handle the caller holds: a caller
+// own database (`work.on`), whichever one the caller's `work` is on: a caller
 // inside a transaction holds one of ITS database, which cannot read these rows.
 // The producer's by-id read gate, its read scope and its masks are applied here,
-// as the ambient caller, so a reader passes ids and holds nothing else of the
+// as the caller, so a reader passes ids and holds nothing else of the
 // producer.
 
 import { type JoinedMember, maskCovers } from "../../../ir/plan/gathered-read.js";
@@ -28,8 +28,8 @@ import { escapeTargetFieldMember } from "../../../util/target-identifiers.js";
 import { ref as symbolRef } from "../../_imports/symbol.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
-import { barrel, contextModules, repositoryModule } from "../layout.js";
-import { openRepository } from "../open-repository.js";
+import { barrel, contextModules, NODE_MODULES, repositoryModule } from "../layout.js";
+import { openOnWork, STORE_WORK } from "../open-repository.js";
 import { concreteName } from "../read-record.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import { drizzleOp, drizzleScopeCallSymbol, repoTableName } from "../repository-find-predicate.js";
@@ -37,6 +37,10 @@ import { T, TT } from "../ts-symbols.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 
 const N = DOMAIN_NAMES.ts;
+
+/** The `work` of the reader, whose caller the port reads as.  Reserved: a projection's
+ *  parameters stand beside it. */
+const WORK = "__work";
 
 /** The exported port object of `context`. */
 function readPortName(context: string): string {
@@ -74,7 +78,8 @@ export const CONCRETE = "__concrete";
  *  database. */
 export interface PortSourceRead {
   projection: string;
-  /** The port's method running it: `sourceMethod` unless named. */
+  /** The port's method running it, on the producer's repository: `sourceMethod`, on
+   *  its handle, unless named. */
   method?: string;
   params: readonly { name: string; type: TypeIR }[];
   /** Statements ahead of `query`; `db` is the producer's handle. */
@@ -125,7 +130,7 @@ export function renderReadPort(
     `/** What a context of another database reads of ${ctx.name}. */`,
     `export const ${readPortName(ctx.name)} = {`,
     ...port.admits.flatMap((a) => admitsLines(a, e)),
-    ...port.rows.flatMap((a) => rowsLines(a, e)),
+    ...port.rows.flatMap((a) => rowsLines(a, ctx)),
     ...queries.flatMap((s) => sourceLines(s, e)),
     "};",
   );
@@ -151,7 +156,18 @@ export function byIdThroughRepository(
   return agg.persistedAs === "eventLog" || (agg.savingShape === "document" && !existsOnly);
 }
 
-const handleOf = (e: PortEmission): string => `${T.databaseHandle}(${JSON.stringify(e.database)})`;
+/** `read`, which names its handle `db`, on the producer's own database as the caller. */
+function onOwnDatabase(e: PortEmission, read: readonly string[]): string[] {
+  const handle = e.usingMikro
+    ? `${symbolRef(tsNamed(NODE_MODULES.callerFilters, "managerFor"))}(${T.sqlOf}<${TT.EntityManager}>(__handle), ${WORK}.caller)`
+    : `${T.sqlOf}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(__handle)`;
+  return [
+    `    return ${WORK}.on(${JSON.stringify(e.database)}).run(async (__handle) => {`,
+    `      const db = ${handle};`,
+    ...read.map((l) => `  ${l}`),
+    "    });",
+  ];
+}
 
 /** Aggregate `name`'s repository and MikroORM row classes, as importable symbols
  *  of the producer's own folder. */
@@ -166,14 +182,13 @@ function paramType(t: TypeIR): string {
   return t.kind === "enum" ? refType(tsNamed(barrel("value-objects"), t.name)) : renderTsType(t);
 }
 
-/** The producer's repository on its own database.  A read raises no event, so
- *  the repository gets the dispatcher that drops them. */
-const repositoryOf = (agg: EnrichedAggregateIR, e: PortEmission): string =>
-  `${openRepository(repositoryClass(agg.name), handleOf(e), T.NoopDomainEventDispatcher)}`;
+/** The producer's repository, which works on its own database. */
+const repositoryOf = (agg: EnrichedAggregateIR): string =>
+  openOnWork(repositoryClass(agg.name), WORK);
 
-const PRINCIPAL_LINE = `    const currentUser = ${T.requestContext}()?.currentUser as ${TT.User} | null | undefined;`;
+const PRINCIPAL_LINE = `    const currentUser = ${T.stampedBy}(${WORK}.caller).currentUser;`;
 
-/** `predicate` over the ambient caller.  One that reads the caller refuses an
+/** `predicate` over the caller.  One that reads the caller refuses an
  *  anonymous request. */
 function asCaller(predicate: ExprIR): string {
   const text = renderTsExpr(predicate, { thisName: "this", principalExpr: "currentUser" });
@@ -186,21 +201,22 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
   const read = (): string[] => {
     if (byIdThroughRepository(agg, !!a.existsOnly))
       return [
-        `    const repo = ${repositoryOf(agg, e)};`,
+        `    const repo = ${repositoryOf(agg)};`,
         `    return (await repo.findManyByIds([...wanted].map((id) => ${T.Ids}.${agg.name}Id(id)))).length === wanted.size;`,
       ];
     if (e.usingMikro)
-      return [
-        `    const em = ${handleOf(e)}.fork({ keepTransactionContext: true });`,
-        `    return (await em.count(${rowClass(agg.name)}, { id: { $in: [...wanted] } }${a.existsOnly ? ", { filters: false }" : ""})) === wanted.size;`,
-      ];
+      return onOwnDatabase(e, [
+        `    return (await db.count(${rowClass(agg.name)}, { id: { $in: [...wanted] } }${a.existsOnly ? ", { filters: false }" : ""})) === wanted.size;`,
+      ]);
     const table = `${T.schema}.${repoTableName(agg, e.ctx)}`;
-    const scope = a.existsOnly ? undefined : drizzleScopeCallSymbol(agg, e.ctx);
+    const scope = a.existsOnly
+      ? undefined
+      : drizzleScopeCallSymbol(agg, e.ctx, { by: `${WORK}.caller` });
     const among = `${drizzleOp("inArray")}(${table}.id, [...wanted])`;
-    return [
-      `    const found = await ${handleOf(e)}.select({ id: ${table}.id }).from(${table}).where(${scope ? `${T.and}(${among}, ${scope})` : among});`,
+    return onOwnDatabase(e, [
+      `    const found = await db.select({ id: ${table}.id }).from(${table}).where(${scope ? `${T.and}(${among}, ${scope})` : among});`,
       `    return found.length === wanted.size;`,
-    ];
+    ]);
   };
   return [
     ...(a.existsOnly
@@ -212,7 +228,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
           `  /** Whether every id names a ${agg.name} the caller may read.  A row out of the`,
           "   *  caller's reach and a row that does not exist answer alike. */",
         ]),
-    `  async ${admitsMethod(agg)}(ids: readonly string[]): Promise<boolean> {`,
+    `  async ${admitsMethod(agg)}(${WORK}: ${STORE_WORK}, ids: readonly string[]): Promise<boolean> {`,
     `    const wanted = new ${jsGlobal("Set")}(ids);`,
     "    if (wanted.size === 0) return true;",
     ...(gate ? [PRINCIPAL_LINE, `    if (!(${gate})) return false;`] : []),
@@ -221,14 +237,14 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
   ];
 }
 
-function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, e: PortEmission): string[] {
+function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, ctx: EnrichedBoundedContextIR): string[] {
   const agg = a.aggregate;
   const gate = a.gate ? asCaller(a.gate) : undefined;
   const masks = a.masks.map((m) => ({ key: hiddenKey(m), sees: asCaller(m.seenWhen) }));
   const usesCaller = [gate ?? "", ...masks.map((m) => m.sees)].some((t) =>
     /\bcurrentUser\b/.test(t),
   );
-  const found = `await ${repositoryOf(agg, e)}.findManyByIds([...new ${jsGlobal("Set")}(ids)].map((id) => ${T.Ids}.${agg.name}Id(id)))`;
+  const found = `await ${repositoryOf(agg)}.findManyByIds([...new ${jsGlobal("Set")}(ids)].map((id) => ${T.Ids}.${agg.name}Id(id)))`;
   const entry = (m: JoinedMember): string => {
     const name = m.call ? m.name : escapeTargetFieldMember("ts", m.name);
     const value = m.call ? `r.${name}.bind(r)` : `r.${name}`;
@@ -237,14 +253,14 @@ function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, e: PortEmission): strin
   };
   const members = [
     ...a.members.map(entry),
-    ...(a.concretes ? [`${CONCRETE}: ${concreteName(agg, e.ctx, "r")}`] : []),
+    ...(a.concretes ? [`${CONCRETE}: ${concreteName(agg, ctx, "r")}`] : []),
   ];
   return [
     `  /** The ${agg.name} rows of \`ids\` the caller may read, by id, with the members the`,
     masks.length > 0
       ? "   *  readers use.  `hidden` names the ones a mask withholds from this caller. */"
       : "   *  readers use. */",
-    `  async ${rowsMethod(agg.name)}(ids: readonly string[]) {`,
+    `  async ${rowsMethod(agg.name)}(${WORK}: ${STORE_WORK}, ids: readonly string[]) {`,
     ...(usesCaller ? [PRINCIPAL_LINE] : []),
     `    const found = ${gate ? `${gate} ? ${found} : []` : found};`,
     ...(masks.length > 0 ? ["    const hidden = new Set<string>();"] : []),
@@ -264,10 +280,10 @@ function sourceLines(s: PortSourceRead, e: PortEmission): string[] {
     s.method
       ? `  /** The rows projection ${s.projection} reads. */`
       : `  /** The rows projection ${s.projection} aggregates, computed in this database. */`,
-    `  async ${s.method ?? sourceMethod(s.projection)}(${s.params.map((p) => `${p.name}: ${paramType(p.type)}`).join(", ")}) {`,
-    ...(usesCaller ? [`    const currentUser = ${T.requireCurrentUser}();`] : []),
-    `    const db = ${handleOf(e)};`,
-    ...text,
+    `  async ${s.method ?? sourceMethod(s.projection)}(${[`${WORK}: ${STORE_WORK}`, ...s.params.map((p) => `${p.name}: ${paramType(p.type)}`)].join(", ")}) {`,
+    ...(usesCaller ? [`    const currentUser = ${T.userOf}(${WORK}.caller);`] : []),
+    // A repository works on its own database by itself.
+    ...(s.method ? text : onOwnDatabase(e, text)),
     "  },",
   ];
 }

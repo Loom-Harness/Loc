@@ -122,7 +122,7 @@ system FulfillmentSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Fulfillment]) {
+  ui WebApp has pages(of: [FulfillmentApi]), home {
   }
 
   storage primary { type: postgres }
@@ -136,7 +136,7 @@ system FulfillmentSystem {
     dataSources: [ordersState] port: 3000
     serves: FulfillmentApi
   }
-  deployable webApp { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable webApp { platform: web design: shadcn targets: api ui: WebApp { FulfillmentApi: api } port: 3001 }
 }
 
 language Domain {

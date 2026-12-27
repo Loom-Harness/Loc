@@ -62,7 +62,8 @@ const resources = {
         send CreateShipment { orderCode: o.code }
         jobs.enqueue(o.code)
         files.put(o.code, o.code) } }
-      queryHandler JobStats(): QueueStats { let st = jobs.stats()  return st }
+      query JobStats { }
+      queryHandler JobStats(q: JobStats): QueueStats { let st = jobs.stats()  return st }
       workflow React { k: Orders.Order id  create(e: Orders.Placed) by e.order { } }
     } }`,
   deploy: `
@@ -104,7 +105,7 @@ const pages = {
       on Accounts.InvoicePaid(e) { }
       on Paid.updated(k) { refetch(Paid) }
       area Main {
-        page Home { route: "/x/:id"
+        page Home(id: string) { route: "/x/:id"
           action pay() {
             match await SalesApi.payInvoice(id: id) {
               int n => { }
@@ -116,6 +117,7 @@ const pages = {
     }`,
   deploy: `
     user { id: guid  tenantId: string }
+    auth { provider: keycloak  enforcement: opt }
     storage pg { type: postgres }
     resource s1 { for: Accounts, kind: state, use: pg }
     api SalesApi has routes(of: Billing)
@@ -164,6 +166,7 @@ const authorization = {
       auth: required tenant: user.tenantId }`,
   inSystem: `roles { admin grants [membersManage] }
     user { id: string  tenantId: string  role: string  permissions: string[] }
+    auth { provider: keycloak  enforcement: opt }
     user Janitor { role: admin }`,
 };
 

@@ -101,10 +101,10 @@ describe("getHandler — the expanded source", () => {
   it("splices the guarded criterion read and the unique-key read", async () => {
     const printed = printStructural((await parsed(MACRO("node"))).ctx);
     expect(printed).toMatch(
-      /queryHandler GetOrderByCode\(query: GetOrderByCode\): Order requires Staff\(\) \{\s*if let order = Orders\.find\(ByCode\(query\.code\)\) \{\s*return order\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
+      /queryHandler GetOrderByCode\(query: GetOrderByCode\): Order requires Staff\(\) \{\s*if let order = Order\.find\(ByCode\(query\.code\)\) \{\s*return order\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
     );
     expect(printed).toMatch(
-      /queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Items\.getBy\(sku: query\.sku\)\s*return item\s*\}/,
+      /queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Item\.getBy\(sku: query\.sku\)\s*return item\s*\}/,
     );
   });
 
@@ -169,7 +169,7 @@ describe("getHandler — generated on every backend", () => {
 
   it("node: mounts the explicit routes ahead of the aggregate's `/{id}`", async () => {
     const index = (await generateSystemFiles(MACRO("node"))).get("api/host/app.ts") as string;
-    const explicit = index.indexOf('app.route("/api", salesApiRoutes(db, events));');
+    const explicit = index.indexOf('app.route("/api", salesApiRoutes());');
     const orders = index.indexOf('app.route("/api/orders", orderRoutes(');
     expect(explicit).toBeGreaterThan(-1);
     expect(orders).toBeGreaterThan(explicit);
@@ -198,7 +198,11 @@ describe("getHandler — the aggregate's read gate", () => {
         "policy Staff(): bool = true",
         "policy Staff(): bool = true\n        policy { read Order requires currentUser.role == agent }",
       )
-      .replace("port: 5001 }", "port: 5001, auth: required }");
+      .replace("port: 5001 }", "port: 5001, auth: required }")
+      .replace(
+        "role: string }",
+        "role: string }\n    auth { provider: keycloak  enforcement: opt }",
+      );
 
   it("leaves the read gate to enrichment: only `requires:` is spliced", async () => {
     const printed = printStructural((await parsed(GATED("node"))).ctx);
@@ -207,7 +211,7 @@ describe("getHandler — the aggregate's read gate", () => {
     );
     // The ungated aggregate's read carries no gate.
     expect(printed).toMatch(
-      /queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Items/,
+      /queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Item/,
     );
   });
 

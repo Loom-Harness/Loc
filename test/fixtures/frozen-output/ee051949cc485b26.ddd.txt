@@ -15,6 +15,7 @@
 // (the java-build gate).  (`shape: document` + principal stays gated — Slice B.)
 system EmbTenancy {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain D {
     context Shop has handlers {
@@ -30,8 +31,9 @@ system EmbTenancy {
         }
       }
       criterion OrdersByCode(code: string) of Order = this.code == code
-      queryHandler ListByCode(code: string): Order paged {
-        let r = Order.all(OrdersByCode(code))
+      query ListByCode { code: string }
+      queryHandler ListByCode(q: ListByCode): Order paged {
+        let r = Order.all(OrdersByCode(q.code))
         return r
       }
     }

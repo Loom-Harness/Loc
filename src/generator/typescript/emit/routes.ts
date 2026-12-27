@@ -1,5 +1,4 @@
 import { DEFAULT_BODY_LIMIT, DEFAULT_UPLOAD_LIMIT } from "../../../ir/plan/body-limit.js";
-import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import type { PartnerLinkPlan } from "../../../ir/plan/cross-org-emit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
 import {
@@ -18,9 +17,6 @@ import {
 } from "../../../ir/util/aggregate-flags.js";
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
-import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
-import { mergedFrom } from "../../../ir/util/merge-contexts.js";
-import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   MISSING_FILE_PART_DETAIL,
   wireCode,
@@ -29,6 +25,7 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
+import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
@@ -55,8 +52,8 @@ import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
-import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
-import { databaseUnavailableArmLines } from "../database-unavailable-arm.js";
+import { baseRoutesImport, baseRoutesMount } from "../base-reader-builder.js";
+import { databaseArmLines } from "../database-arms.js";
 import { indexRowTooLargeArm } from "../index-row-arm.js";
 import {
   authModule,
@@ -64,16 +61,14 @@ import {
   NODE_MODULES,
   obsFile,
   obsModule,
-  repositoryModule,
   resourceModule,
   routesModule,
 } from "../layout.js";
-import { openRepository } from "../open-repository.js";
-import { recordsFoldedRows, recordsHistory, recordsRow, requestWork } from "../read-record.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
+import { connectionOf, partnerRowsOn, readingBeside } from "./database-handle.js";
 import { MIGRATIONS_DIR } from "./migrations.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
@@ -87,6 +82,9 @@ export interface ExplicitRouterMount {
   fn: string;
   module: string;
   mountPath: string;
+  /** 0 is mounted ahead of the derived routers, any other after them, in order
+   *  (`mountRounds`). */
+  round: number;
 }
 
 /** The token check every test hook opens with. */
@@ -183,13 +181,12 @@ function renderTestMemberRoute(
   /** The membership's database, on a deployable with several. */
   database: string | undefined,
 ): string[] {
-  const on = database === undefined ? "db" : `${T.databaseHandle}(${JSON.stringify(database)})`;
   const seat = ref(tsNamed(NODE_MODULES.membershipStore, "seatMember"));
   return [
     `    app.post(${JSON.stringify(TEST_MEMBER_PATH)}, async (c) => {`,
     ...testHookGuard(),
     "      const member = (await c.req.json()) as { user: string; tenant: string; role: string; email: string | null };",
-    `      await ${seat}(${on}, ${T.systemScope}("test member"), member.user, member.tenant, member.role, member.email);`,
+    `      await ${seat}(${connectionOf(database)}, ${T.systemScope}("test member"), member.user, member.tenant, member.role, member.email);`,
     `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
     "    });",
   ];
@@ -404,16 +401,12 @@ function renderMembershipRoleLookup(
   database: string | undefined,
 ): string {
   const store = (name: string): string => ref(tsNamed(NODE_MODULES.membershipStore, name));
-  const on =
-    database === undefined
-      ? "(handle ?? db) as typeof db"
-      : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
   return [
     "{",
     usingMikro
-      ? `    roleOf: (userId, org) => ${store("activeRole")}(db, userId, org),`
-      : `    roleOf: (userId, org, handle) => ${store("activeRole")}(${on}, userId, org),`,
-    `    bind: (userId, email, name) => ${store("openMemberships")}(db, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
+      ? `    roleOf: (userId, org) => ${store("activeRole")}(${connectionOf(database)}, userId, org),`
+      : `    roleOf: (userId, org, handle) => ${store("activeRole")}(${readingBeside(database)}, userId, org),`,
+    `    bind: (userId, email, name) => ${store("openMemberships")}(${connectionOf(database)}, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
     "  }",
   ].join("\n");
 }
@@ -429,6 +422,8 @@ export function renderHttpIndex(
      *  the test reset clears each one, and `createApp` registers the handle it
      *  wraps. */
     severalDatabases?: boolean;
+    /** The app has stores, so each request runs on a `work`. */
+    opensWork?: boolean;
     /** The model's tests move time (`advance`): the test-clock hook is
      *  registered beside the reset, under the same opt-in. */
     testClock?: { timerTables: readonly string[] };
@@ -493,10 +488,13 @@ export function renderHttpIndex(
     /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
-    /** A tenant can be closed: the statement binding the middleware's closed-tenant
-     *  read to this deployable's db.  Present → the default dispatcher drops a
-     *  closed tenant's events.  Absent → byte-identical output. */
-    bindClosedOrgs?: string;
+    /** The partner rows' database, on a deployable with several. */
+    partnerDatabase?: string;
+    /** The statement binding the middleware's registry read to this deployable's
+     *  db, where a tenant can be closed or a body enters one. */
+    bindTenantStates?: string;
+    /** A tenant can be closed: the default dispatcher drops its events. */
+    closableTenants?: boolean;
     /** The project ships no migrator module.  Absent → byte-identical. */
     noMigrator?: boolean;
   },
@@ -519,37 +517,18 @@ export function renderHttpIndex(
   const checkSchema = !usingMikro && options.checkSchema === true;
   // Abstract bases (aggregate-inheritance.md) own only the shared TPH table —
   // no domain module, repository, or routes — so they're never mounted here.
-  const aggregates = ctx.aggregates.filter((a) => !a.isAbstract);
-  const aggregateImports = aggregates.flatMap((a) => [
-    `import { ${lowerFirst(a.name)}Routes } from "${routesModule(a.name)}";`,
-    `import { ${a.name}Repository } from "${repositoryModule(a.name)}";`,
-  ]);
+  // A built-in each context holds has written routes only.
+  const aggregates = ctx.aggregates.filter((a) => !a.isAbstract && !servedPerContext(a));
   // Polymorphic base reads (aggregate-inheritance.md) — the paged
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
   // persistence adapter.
-  const hosted = mergedFrom(ctx);
   const routedBases = ctx.aggregates.filter((a) => a.isAbstract && !!routedPolymorphicRead(a, ctx));
-  const baseImports = routedBases.flatMap(baseRoutesImports);
-  const baseRoutes = routedBases.map((b) =>
-    baseRoutesMount(
-      b,
-      hosted.some((c) => c.aggregates.includes(b) && recordsRow(b, c)),
-    ),
+  const baseImports = routedBases.map(baseRoutesImport);
+  const baseRoutes = routedBases.map(baseRoutesMount);
+  const aggregateRoutes = aggregates.map(
+    (a) =>
+      `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${ref(tsNamed(routesModule(a.name), `${lowerFirst(a.name)}Routes`))}());`,
   );
-  const aggregateRoutes = aggregates.map((a) => {
-    // Aggregates with a provenanced public operation also receive `db` +
-    // `events` so the route can run its save + provenance flush in one
-    // transaction (matches the transactional router signature in
-    // routes-builder).
-    const needsTx =
-      a.operations.some((o) => o.visibility === "public" && opHasProvSite(o)) ||
-      existsReadAggregates(a).length > 0 ||
-      isChangeAudited(a);
-    const repoArg = `${openRepository(`${a.name}Repository`, "db", "events")}`;
-    const recorded = hosted.some((c) => c.aggregates.includes(a) && recordsHistory(a, c));
-    const args = `${repoArg}${needsTx ? ", db, events" : ""}${recorded ? `, ${requestWork()}` : ""}`;
-    return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes(${args}));`;
-  });
   // Extern operations (extern (b)) re-home to aggregate-owned hooks
   // implemented by a scaffold-once subclass — a missing implementation is a
   // COMPILE error (unimplemented abstract), so there is no boot-time registry
@@ -623,27 +602,27 @@ export function renderHttpIndex(
     : T.NoopDomainEventDispatcher;
   // The projection tee wraps the in-process/Noop base so folds run on every
   // dispatched event before the (workflow) fan-out; realtime + outbox wrap that.
-  const defaultEventsExpr = options.bindClosedOrgs
+  const defaultEventsExpr = options.closableTenants
     ? `${T.dropClosedOrgs}(${layered(inProcessExpr)})`
     : layered(inProcessExpr);
   const workflowMount = hasWorkflows
-    ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
+    ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}());`
     : null;
   const projectionMount = hasProjections
-    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db${hosted.some(recordsFoldedRows) ? `, ${requestWork()}` : ""}));`
+    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}());`
     : null;
   // Query-time projection router — a second sub-app mounted at the same
-  // `/projections` prefix (Hono merges routers by prefix); reads through the
-  // aggregate repositories, so it takes `(db, events)` unlike the folded one.
+  // `/projections` prefix (Hono merges routers by prefix).
   const queryProjectionMount = hasQueryProjections
-    ? `  app.route("${API_BASE_PATH}/projections", ${T.queryProjectionsRoutes}(db, events));`
+    ? `  app.route("${API_BASE_PATH}/projections", ${T.queryProjectionsRoutes}());`
     : null;
   // Explicit-route routers (unfoldable-api-derivation.md, A2) — one per served
   // api with resolvable `route` bindings.  Byte-identical when none.
   const explicitRouterImports = explicitRouters.map((r) => tsImportSlot(r.module));
-  const explicitRouterMounts = explicitRouters.map(
-    (r) => `  app.route("${r.mountPath}", ${ref(tsNamed(r.module, r.fn))}(db, events));`,
-  );
+  const explicitRouterMounts = [...explicitRouters]
+    .sort((a, b) => a.round - b.round)
+    .map((r) => `  app.route("${r.mountPath}", ${ref(tsNamed(r.module, r.fn))}());`);
+  const aheadOfDerived = explicitRouters.filter((r) => r.round === 0).length;
   // Auth wiring — when the deployable opts in via `auth: required`,
   // we import the middleware + verifier registry and mount the middleware
   // after CORS but before any business route.  Whether a verifier is
@@ -667,7 +646,11 @@ export function renderHttpIndex(
   const isPartner = ref(tsNamed(NODE_MODULES.partnerStore, "isPartner"));
   const partnerMount =
     authRequired && options.partnerLink
-      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${usingMikro ? `(from) => ${isPartner}(db, from)` : `(from, handle) => ${isPartner}((handle ?? db) as typeof db, from)`});`
+      ? [
+          `  ${ref(tsNamed(authModule("middleware"), "bindPartnerRows"))}({`,
+          ...partnerRowsOn(options.partnerDatabase, isPartner, usingMikro).map((m) => `    ${m},`),
+          "  });",
+        ].join("\n")
       : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only
@@ -703,7 +686,7 @@ export function renderHttpIndex(
   const fileRoutes = fileUpload
     ? [
         `  // File upload — multipart POST, stores raw bytes in the '${fileUpload.resource}' object store,`,
-        `  // returns a FileRef { url, key, contentType, size } to persist on a File field.`,
+        `  // returns a FileRef { url, key, contentType, size, name } to persist on a File field.`,
         `  app.post("${FILES_PATH}", async (c) => {`,
         `    const body = await c.req.parseBody();`,
         `    const file = body["file"];`,
@@ -714,12 +697,12 @@ export function renderHttpIndex(
         `    }`,
         `    const bytes = new Uint8Array(await file.arrayBuffer());`,
         `    const contentType = file.type || "application/octet-stream";`,
-        `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(db, bytes, contentType)), 201);`,
+        `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(${T.requestWork}(c), bytes, contentType, file.name)), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
         `  app.get("${FILES_PATH}/:key", async (c) => {`,
         `    const key = c.req.param("key");`,
-        `    const obj = await ${files!.download}(db, events, key);`,
+        `    const obj = await ${files!.download}(${T.requestWork}(c), key);`,
         // M-T6.39 — an absent object raises the app's ONE 404 producer instead of
         // hand-building a body.  This route is mounted on the ROOT app, which
         // carries the domain ladder below, so the throw is rendered as
@@ -859,7 +842,6 @@ export function renderHttpIndex(
       `import { ${rootLadderErrorClasses.join(", ")} } from "${NODE_MODULES.errors}";`,
       baseLoggerImport,
       ...authImport,
-      ...aggregateImports,
       ...baseImports,
       tsImportSlot(NODE_MODULES.workflows),
       tsImportSlot(NODE_MODULES.realtime),
@@ -894,24 +876,6 @@ export function renderHttpIndex(
       // can still pass an explicit dispatcher (e.g. a broker publisher).
       `  events: ${TT.DomainEventDispatcher} = ${defaultEventsExpr},`,
       `): ${T.OpenAPIHono} {`,
-      ...(options.idempotencyKeys
-        ? [
-            // The routes follow the request's transaction through both; the key
-            // middleware takes the connection itself.
-            `  const request = ${ref(tsNamed(NODE_MODULES.requestTransaction, "requestTransaction"))}();`,
-            "  const connection = db;",
-            // The wrapped handle becomes the primary database's connection for every
-            // context: one that asks for it by name (`databaseHandle`) inside a keyed
-            // request gets the request's transaction.  The bare connection would be a
-            // second one to a database the request holds one of already, and once the
-            // pool is taken by such requests each waits for the others.
-            "  db = request.db(db);",
-            ...(options.severalDatabases
-              ? [`  ${T.registerDatabase}(${T.DATABASES}[0].name, db);`]
-              : []),
-            "  events = request.events(events);",
-          ]
-        : []),
       ...(options.byIdCache
         ? [`  ${ref(tsNamed(NODE_MODULES.byIdCache, "installByIdCacheEviction"))}();`]
         : []),
@@ -976,9 +940,21 @@ export function renderHttpIndex(
       authMount,
       membershipMount,
       partnerMount,
-      options.bindClosedOrgs ?? null,
+      options.bindTenantStates ?? null,
+      ...(options.opensWork
+        ? [
+            "  // One `work` for the request: its caller, the connection, and where its events go.",
+            '  app.use("*", (c, next) =>',
+            `    ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${options.severalDatabases ? `(name) => ${T.onDatabase}(name as never, db)` : "db"}, ${T.requestCaller}(c), ${T.deliveryOf}(events), (work) => {`,
+            `      ${T.holdWork}(c, work);`,
+            "      return next();",
+            "    }),",
+            "  );",
+          ]
+        : []),
+      // Inside the request's `work`: the route then runs on that of the key's transaction.
       options.idempotencyKeys
-        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(connection, request));`
+        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
         : null,
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",
@@ -1122,7 +1098,8 @@ export function renderHttpIndex(
       // take `GET /api/orders/order_by_code` (`id = "order_by_code"`, a 422)
       // before the routed handler declared for that exact path.  The routers
       // of every other backend rank the literal segment first on their own.
-      ...explicitRouterMounts,
+      // A route that waits for a closer one of theirs is mounted after them.
+      ...explicitRouterMounts.slice(0, aheadOfDerived),
       ...aggregateRoutes,
       ...baseRoutes,
       workflowMount,
@@ -1130,6 +1107,7 @@ export function renderHttpIndex(
       projectionMount,
       queryProjectionMount,
       fileRoutes,
+      ...explicitRouterMounts.slice(aheadOfDerived),
       // ── framework-originated faults ──────────────────────────────────
       // Every sub-router carries its own `app.onError` mapping DOMAIN errors
       // to RFC 7807.  A request that never reaches one — an unmatched path, a
@@ -1203,7 +1181,7 @@ export function renderHttpIndex(
       `    return frameworkProblem(c, ${wireStatus("no-route")}, ${tsSentence("no-route", "${c.req.method} ${c.req.path}")});`,
       "  });",
       "  app.onError((err, c) => {",
-      ...databaseUnavailableArmLines(),
+      ...databaseArmLines(),
       ...rootDomainLadder,
       // HTTPException is what Hono itself throws for the faults it detects
       // (unreadable body, an aborted request); anything else reaching here is

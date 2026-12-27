@@ -20,6 +20,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
+import { foldSplitProblems } from "../../plan/fold-parts.js";
 import { assignsFoldKey, foldRowUnseeded } from "../../plan/index.js";
 import { isMoneyType } from "../../plan/money-ops.js";
 import { scopeTenant } from "../../plan/tenant-scope.js";
@@ -38,11 +39,13 @@ import {
   isShorthandProjection,
 } from "../../types/loom-ir.js";
 
+import { loweredProjection } from "../../types/lowered.js";
 import type { SystemIR } from "../../types/system.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { joinReadFieldNames } from "../../util/join-read.js";
 
 import { type GroupKey, groupKeyOf, sameGroupKey } from "../../util/projection-aggregate.js";
+import { isQueryStringType } from "../../util/query-string-type.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -127,10 +130,76 @@ export function validateProjections(
     // discriminant).
     if (proj.correlationField !== undefined) validateKey(ctx, proj, diags);
     validateHandlers(ctx, proj, diags);
+    validateSharedFields(ctx, proj, diags);
     validateQueryComprehension(ctx, proj, diags);
     validateJoinKeys(ctx, proj, diags, sys);
     validateWorkflowSource(ctx, proj, diags);
     validateProjectionSource(ctx, proj, diags);
+    validateParams(ctx, proj, diags);
+  }
+}
+
+/** A projection is read over a query string, which carries a scalar, an id, an
+ *  enum value or a list of them. */
+function validateParams(ctx: BoundedContextIR, proj: ProjectionIR, diags: LoomDiagnostic[]): void {
+  for (const p of loweredProjection(proj).params) {
+    if (isQueryStringType(p.type)) continue;
+    diags.push({
+      severity: "error",
+      code: "loom.projection-param-type",
+      message: diagMessage("loom.projection-param-type", { projection: proj.name, param: p.name }),
+      source: `${ctx.name}/${proj.name}`,
+      origin: proj.origin,
+    });
+  }
+}
+
+/** A fold over shared and tenant events stores the two apart, so each field and
+ *  each handler belongs to one side (`foldSplitProblems`). */
+function validateSharedFields(
+  ctx: BoundedContextIR,
+  proj: ProjectionIR,
+  diags: LoomDiagnostic[],
+): void {
+  const at = { source: `${ctx.name}/${proj.name}`, origin: proj.origin };
+  for (const p of foldSplitProblems(proj)) {
+    switch (p.kind) {
+      case "both":
+        diags.push({
+          severity: "error",
+          code: "loom.projection-shared-field",
+          message: diagMessage("loom.projection-shared-field#both", {
+            name: proj.name,
+            field: p.field,
+          }),
+          ...at,
+        });
+        break;
+      case "start":
+        diags.push({
+          severity: "error",
+          code: "loom.projection-shared-field",
+          message: diagMessage("loom.projection-shared-field#start", {
+            name: proj.name,
+            field: p.field,
+          }),
+          ...at,
+        });
+        break;
+      case "read":
+        diags.push({
+          severity: "error",
+          code: "loom.projection-shared-field",
+          message: diagMessage("loom.projection-shared-field#read", {
+            name: proj.name,
+            field: p.field,
+            event: p.handler.event,
+            writer: p.readsShared ? "shared" : "tenant",
+          }),
+          ...at,
+        });
+        break;
+    }
   }
 }
 
@@ -478,6 +547,17 @@ function validateQueryComprehension(
     });
   }
   if (grouped) validateGroupBy(ctx, proj, diags);
+  else if (selects.length > 0 && aggregating.length === selects.length && q.joins.length > 0) {
+    diags.push({
+      severity: "error",
+      code: "loom.projection-groupby-join-invalid",
+      message: diagMessage("loom.projection-groupby-join-invalid#whole-table", {
+        name: proj.name,
+      }),
+      source: `${ctx.name}/${proj.name}`,
+      origin: proj.origin,
+    });
+  }
   // A `select` fills a declared row field: its target must be one of them.  A
   // projection that declares none is a select-only row, whose fields ARE the
   // select targets.
@@ -1087,6 +1167,14 @@ function foldImpurity(stmt: StmtIR): string | undefined {
 function outboundCallIn(stmt: StmtIR): string | undefined {
   let found: string | undefined;
   walkStmtExprsDeep(stmt, (e) => {
+    // A read of another aggregate (`T.get(id)`): a fold has no repository, so
+    // the call stays unresolved on the repository's name.
+    if (!found && e.kind === "method-call" && e.receiver.kind === "ref") {
+      if (e.receiver.refKind === "unknown" && e.receiver.name.endsWith("Repository")) {
+        found = `reads '${e.receiver.name.slice(0, -"Repository".length)}.${e.member}(...)'`;
+        return;
+      }
+    }
     if (found || e.kind !== "call") return;
     if (e.callKind === "resource-op" && e.resourceOp) {
       found = `${e.resourceOp.resourceName}.${e.resourceOp.verb}`;
@@ -1094,6 +1182,7 @@ function outboundCallIn(stmt: StmtIR): string | undefined {
       found = `${e.remoteApiOp.resourceName}.${e.remoteApiOp.operationId}`;
     }
   });
+  if (found?.startsWith("reads ")) return found;
   return found ? `calls the resource operation '${found}(...)'` : undefined;
 }
 

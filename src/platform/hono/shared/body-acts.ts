@@ -1,7 +1,6 @@
 // How a handler's body acts on an aggregate's rows: through the functions of the
 // aggregate's gates module, never on the row itself.
 //
-//   const work = ambientWork(tx, __deferred);
 //   const order = await orders.getById(cmd.id);
 //   const changedOrder = await shipOrder(work, order, cmd.carrier);
 //   await orders.save(changedOrder);
@@ -12,32 +11,33 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
-import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
+import { DOMAIN_NAMES, tsRepoHandle } from "../../../generator/_symbols/plan.js";
 import {
-  destroyEntryGates,
+  destroyGates,
   destroyPauses,
   gateNames,
-  operationEntryGates,
+  operationRungs,
   pausesBeforeAct,
+  sentFlag,
 } from "../../../generator/typescript/gates-builder.js";
 import { aggregateGatesModule } from "../../../generator/typescript/layout.js";
-import { openOnWork, repositoryRef } from "../../../generator/typescript/open-repository.js";
-import { handedRepoRef } from "../../../generator/typescript/repository-port-builder.js";
-import { T } from "../../../generator/typescript/ts-symbols.js";
 import {
   type AnnouncementPlan,
   type AnnouncingSave,
   announcementPlan,
 } from "../../../ir/plan/after-save.js";
-import { gatesReadParam, type HoistedGate } from "../../../ir/plan/gate-ladder.js";
+import type { HoistedGate } from "../../../ir/plan/gate-ladder.js";
 import { lookupOp } from "../../../ir/plan/operation-lookup.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
+import { firstStored, type PlacedSave } from "../../../ir/plan/save-order.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
+import { LIVE_SAVES } from "../../../ir/plan/workflow-parent-saves.js";
 import { nestedSaveScopes, type SaveEntry } from "../../../ir/plan/workflow-saves.js";
-import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
+import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import type { RequiresStmtIR } from "../../../ir/util/op-gates.js";
 import { upperFirst } from "../../../util/naming.js";
+import { type BodyStores, bodyStores, WORK } from "./body-frame.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -53,15 +53,20 @@ function boundBy(st: WorkflowStmtIR, i: number): string | undefined {
   return st.kind === "variant-match" ? st.arms[i]?.binding : undefined;
 }
 
+/** The statement `st` when it acts on a row the body holds, and the row's name. */
+function actedRow(st: WorkflowStmtIR): { st: Call | Remove; name: string } | undefined {
+  if (st.kind === "op-call") return { name: st.target, st };
+  return st.kind === "repo-delete" && st.entity.kind === "ref"
+    ? { name: st.entity.name, st }
+    : undefined;
+}
+
 /** What the body around the acts knows. */
 export interface ActEnv {
   readonly ctx: BoundedContextIR;
   readonly statements: readonly WorkflowStmtIR[];
   readonly saves: readonly SaveEntry[];
   readonly params: readonly { readonly name: string }[];
-  /** The handle and the dispatcher the body's repositories are opened over. */
-  readonly handle: string;
-  readonly events: string;
   readonly handleOf: (repoName: string) => string;
   /** The version check of the row that statement `loadIndex` loads: it runs between
    *  the gates of the act on that row and the act. */
@@ -71,25 +76,26 @@ export interface ActEnv {
   };
 }
 
-export interface BodyActs {
+/** What a hoisted gate judges beside the row: the arguments it reads, by parameter, and
+ *  the request field whose presence makes a masked one count. */
+export interface GateArgs {
+  readonly params: ReadonlyMap<string, string>;
+  readonly present?: string;
+}
+
+export interface BodyActs extends BodyStores {
   readonly plan: AnnouncementPlan;
-  /** The body's `work`, and its repositories opened on it. */
-  open(repos: readonly { aggName: string; repoName: string }[], indent: string): string[];
-  /** The body's `work` when it asks for one and opens no repository. */
-  ownWork(indent: string): string[];
   /** Declared ahead of the body.  Ask once the body is rendered. */
   declarations(indent: string): string[];
-  /** The gates of later calls that run next to the load `at`, before or after it.
-   *  Those of an act that directly follows its load are left to it.  With a statement
-   *  in between they run here: the caller is refused before that statement is judged,
-   *  and the statement stays where it proves what the act's arguments read
-   *  (`precondition x.addr != null  x.tag(x.addr.city)`).  `inline` renders one its
-   *  function does not hold. */
+  /** The gates of later calls that run next to the load `at`, before or after it, each
+   *  rung through its `may…` function.  Those of an act that directly follows its load
+   *  are left to it.  With a statement in between they run here: the caller is refused
+   *  before that statement is judged, and the statement stays where it proves what the
+   *  act's arguments read (`precondition x.addr != null  x.tag(x.addr.city)`). */
   gatesAtLoad(
     hoisted: readonly HoistedGate[],
     after: boolean,
-    render: (e: ExprIR) => string,
-    inline: (h: HoistedGate) => string,
+    argsOf: (h: HoistedGate) => GateArgs,
     indent: string,
   ): string[];
   /** The version check runs in an act, so the load is not followed by it. */
@@ -99,11 +105,17 @@ export interface BodyActs {
   remove(st: Remove, row: string, indent: string): string[];
   /** The save `entry` with what `at` says it persists. */
   save(entry: SaveEntry, at: AnnouncingSave, indent: string): string[];
+  /** The saves of several loaded rows of one type, written together. */
+  saveAll(saves: readonly PlacedSave[], indent: string): string[];
 }
+
+/** The acts of a body that is only `gates`, on the `work` it is handed. */
+export const gateActs = (ctx: BoundedContextIR, gates: readonly WorkflowStmtIR[]): BodyActs =>
+  bodyActs({ ctx, statements: gates, saves: [], params: [], handleOf: tsRepoHandle });
 
 export function bodyActs(env: ActEnv): BodyActs {
   const { ctx, statements } = env;
-  const plan = announcementPlan(statements, env.saves);
+  const plan = announcementPlan(statements, env.saves, LIVE_SAVES);
   const taken = new Set(
     [...namesBound([statements]), ...env.params.map((p) => p.name)].map((n) => N.binding(n)),
   );
@@ -114,18 +126,8 @@ export function bodyActs(env: ActEnv): BodyActs {
     taken.add(n);
     return n;
   };
-  const work = free("work");
-  // A body that opens no repository may still ask a gate.
-  let declared = false;
-  let used = false;
-  const workLine = (indent: string): string => {
-    declared = true;
-    return `${indent}const ${work} = ${T.ambientWork}(${env.handle}, ${env.events});`;
-  };
-  const theWork = (): string => {
-    used = true;
-    return work;
-  };
+  const work = WORK;
+  const stores = bodyStores(env.handleOf, { handed: true });
 
   const aggregate = (name: string) => {
     const agg = ctx.aggregates.find((a) => a.name === name);
@@ -140,16 +142,15 @@ export function bodyActs(env: ActEnv): BodyActs {
   const calls: Call[] = [];
   /** The create each act's row came from.  Two blocks beside each other may bind one
    *  name to two rows, so a name says which row only inside its statement list. */
-  const createOf = new Map<Call, Create>();
+  const createOf = new Map<Call | Remove, Create>();
   const collect = (list: readonly WorkflowStmtIR[], outer: ReadonlyMap<string, Create>): void => {
     const visible = new Map(outer);
     for (const st of list) {
       if (st.kind === "factory-let") visible.set(st.name, st);
-      if (st.kind === "op-call") {
-        calls.push(st);
-        const create = visible.get(st.target);
-        if (create) createOf.set(st, create);
-      }
+      if (st.kind === "op-call") calls.push(st);
+      const acted = actedRow(st);
+      const create = acted && visible.get(acted.name);
+      if (create) createOf.set(acted.st, create);
       nestedSaveScopes(st).forEach((nested, i) => {
         const inside = new Map(visible);
         const own = boundBy(st, i);
@@ -159,11 +160,6 @@ export function bodyActs(env: ActEnv): BodyActs {
     }
   };
   collect(statements, new Map());
-  /** The create of the row `name` that the save `at` first stores.  A create is always
-   *  among the writes of the save that stores its row (`announcementPlan`). */
-  const inserted = (at: AnnouncingSave, name: string): Create | undefined =>
-    at.writes.find((w): w is Create => w.kind === "factory-let" && w.name === name);
-
   /** The variable that holds the row an act returned, for the acts a save names: the
    *  last one it persists.  When that one stands in a block the save is outside of, it
    *  may not have run, so all of the save's acts share a variable declared ahead. */
@@ -181,19 +177,23 @@ export function bodyActs(env: ActEnv): BodyActs {
     const n = names(last.aggName);
     shared.set(at, {
       name,
-      type: type(last.aggName, inserted(at, last.target) ? n.fresh : n.changed),
+      type: type(last.aggName, firstStored(at, last.target) ? n.fresh : n.changed),
     });
     for (const st of acts) results.set(st, name);
   }
-  /** A created row that is stored and then changed again: acts after its insert take
-   *  the stored one. */
+  /** A created row that is stored and then changed again or removed: acts after its
+   *  insert take the stored one. */
   const stored = new Map<Create, string>();
   const changesStored = (st: Call): boolean =>
-    plan.savesOf(st).some((s) => !inserted(s, st.target));
+    plan.savesOf(st).some((s) => !firstStored(s, st.target));
   for (const st of calls) {
     const create = createOf.get(st);
     if (create && !stored.has(create) && changesStored(st))
       stored.set(create, free(`stored${upperFirst(N.binding(st.target))}`));
+  }
+  for (const [st, create] of createOf) {
+    if (st.kind === "repo-delete" && !stored.has(create))
+      stored.set(create, free(`stored${upperFirst(N.binding(create.name))}`));
   }
   const rowOf = (st: Call): string => {
     const create = createOf.get(st);
@@ -204,12 +204,7 @@ export function bodyActs(env: ActEnv): BodyActs {
    *  load's index: it runs its gates and the load's version check itself. */
   const loads = new Map<WorkflowStmtIR, number>();
   statements.forEach((st, c) => {
-    const row =
-      st.kind === "op-call"
-        ? st.target
-        : st.kind === "repo-delete" && st.entity.kind === "ref"
-          ? st.entity.name
-          : undefined;
+    const row = actedRow(st)?.name;
     const load = statements[c - 1];
     if (row === undefined || !pauses(st)) return;
     if (load?.kind === "repo-let" && load.op === "load" && load.name === row) loads.set(st, c - 1);
@@ -240,52 +235,41 @@ export function bodyActs(env: ActEnv): BodyActs {
 
   return {
     plan,
+    ...stores,
     checksVersionInAct: checksIn !== undefined,
-    open: (repos, indent) =>
-      repos.length === 0
-        ? []
-        : [
-            workLine(indent),
-            ...repos.map(
-              (r) =>
-                `${indent}const ${env.handleOf(r.repoName)}: ${handedRepoRef(r.aggName)} = ${openOnWork(repositoryRef(r.aggName), work)};`,
-            ),
-          ],
-    ownWork: (indent) => (used && !declared ? [workLine(indent)] : []),
     declarations: (indent) => [
       ...[...shared.values()].map((v) => `${indent}let ${v.name}: ${v.type} | undefined;`),
     ],
 
-    gatesAtLoad: (hoisted, after, render, inline, indent) => {
-      const byCall = new Map<HoistedGate["call"], RequiresStmtIR[]>();
+    gatesAtLoad: (hoisted, after, argsOf, indent) => {
+      const byCall = new Map<HoistedGate["call"], HoistedGate[]>();
       for (const h of hoisted.filter((x) => !(after && loads.has(x.call))))
-        byCall.set(h.call, [...(byCall.get(h.call) ?? []), h.gate]);
-      return [...byCall].flatMap(([call, gates]) => {
-        const early = callEntryGates(call);
-        // A gate of a patch judges merged values, which only the act has.
-        const patch =
-          call.kind === "op-call" && isMergePatchUpdate(lookupOp(ctx, call.aggName, call.op)!);
-        const whole =
-          early.gates.length > 0 &&
-          !(patch && early.takesParams) &&
-          early.gates.every((g) => gates.includes(g));
-        const rest = gates.filter((g) => !whole || !early.gates.includes(g));
-        return [
-          ...(whole
-            ? [
-                `${indent}await ${fn(call.aggName, early.name)}(${[
-                  theWork(),
-                  ...(call.kind === "op-call" && early.takesParams ? call.args.map(render) : []),
-                ].join(", ")});`,
-              ]
-            : []),
-          ...rest.map((gate) => inline({ gate, call })),
-        ];
-      });
+        byCall.set(h.call, [...(byCall.get(h.call) ?? []), h]);
+      return [...byCall].flatMap(([call, own]) =>
+        rungsOfCall(call).flatMap(({ name, gates, row }) => {
+          const here = own.filter((h) => gates.includes(h.gate));
+          if (here.length === 0) return [];
+          const args = new Map<string, string>();
+          for (const h of here) {
+            const { params, present } = argsOf(h);
+            for (const [p, text] of params) args.set(N.field(p), text);
+            if (h.gate.maskWriteOf !== undefined && present !== undefined)
+              args.set(sentFlag(h.gate.maskWriteOf), `${present} !== undefined`);
+          }
+          const given = [
+            work,
+            ...(row ? [row] : []),
+            ...(args.size > 0
+              ? [`{ ${[...args].map(([k, v]) => (k === v ? k : `${k}: ${v}`)).join(", ")} }`]
+              : []),
+          ];
+          return [`${indent}await ${fn(call.aggName, name)}(${given.join(", ")});`];
+        }),
+      );
     },
 
     create: (st, input, indent) => [
-      `${indent}const ${N.binding(st.name)} = await ${fn(st.aggName, names(st.aggName).create)}(${theWork()}, ${input});`,
+      `${indent}const ${N.binding(st.name)} = await ${fn(st.aggName, names(st.aggName).create)}(${work}, ${input});`,
     ],
 
     call: (st, args, indent) => {
@@ -302,7 +286,7 @@ export function bodyActs(env: ActEnv): BodyActs {
       const held = results.get(st);
       const isShared = [...shared.values()].some((v) => v.name === held);
       const call = `await ${fn(st.aggName, own.run)}`;
-      const given = [theWork(), rowOf(st), ...passed];
+      const given = [work, rowOf(st), ...passed];
       if (op.returnType) {
         const result = st.result ? N.binding(st.result.name) : undefined;
         if (held && isShared) {
@@ -327,49 +311,65 @@ export function bodyActs(env: ActEnv): BodyActs {
     remove: (st, row, indent) =>
       act(
         `await ${env.handleOf(st.repoName)}.remove(await ${fn(st.aggName, names(st.aggName).destroy)}`,
-        [theWork(), row],
+        [work, stored.get(createOf.get(st) as Create) ?? row],
         st,
         ")",
         indent,
       ),
 
+    // A row whose operation may not have run is `undefined`, and `saveAll` skips it.
+    saveAll: (saves, indent) => [
+      `${indent}await ${env.handleOf(saves[0]!.save.repoName)}.saveAll([${saves
+        .map(({ save, at }) => changedRow(save, heldFor(at)))
+        .join(", ")}]);`,
+    ],
+
     save: (entry, at, indent) => {
       const repo = env.handleOf(entry.repoName);
       const own = N.binding(entry.name);
-      const last = [...at.writes].reverse().find((w) => w.kind === "op-call");
-      const held = last ? results.get(last as Call) : undefined;
+      const held = heldFor(at);
       const maybe = shared.has(at);
-      const create = inserted(at, entry.name);
+      const create = firstStored(at, entry.name);
       if (create) {
         const row = held === undefined ? own : maybe ? `${held} ?? ${own}` : held;
         const keep = stored.get(create);
         return [`${indent}${keep ? `const ${keep} = ` : ""}await ${repo}.insert(${row});`];
       }
-      if (held === undefined)
-        throw new Error(`internal: a body saves '${entry.name}', which no operation changed`);
-      return [`${indent}${maybe ? `if (${held}) ` : ""}await ${repo}.save(${held});`];
+      const row = changedRow(entry, held);
+      return [`${indent}${maybe ? `if (${row}) ` : ""}await ${repo}.save(${row});`];
     },
   };
 
-  /** The function that holds the row-independent gates of `call`, and which. */
-  function callEntryGates(call: HoistedGate["call"]): {
-    name: string;
-    gates: readonly RequiresStmtIR[];
-    takesParams: boolean;
-  } {
+  /** The variable that holds the row the last operation `at` persists returned. */
+  function heldFor(at: AnnouncingSave): string | undefined {
+    const last = [...at.writes].reverse().find((w): w is Call => w.kind === "op-call");
+    return last && results.get(last);
+  }
+
+  function changedRow(entry: SaveEntry, held: string | undefined): string {
+    if (held === undefined)
+      throw new Error(`internal: a body saves '${entry.name}', which no operation changed`);
+    return held;
+  }
+
+  /** The functions that hold the gates of `call`, by rung, in ladder order. */
+  function rungsOfCall(
+    call: HoistedGate["call"],
+  ): { name: string; gates: readonly RequiresStmtIR[]; row?: string }[] {
     const n = names(call.aggName);
-    if (call.kind === "repo-delete")
-      return {
-        name: n.mayDestroy,
-        gates: destroyEntryGates(aggregate(call.aggName)),
-        takesParams: false,
-      };
-    const op = lookupOp(ctx, call.aggName, call.op)!;
-    const gates = operationEntryGates(op);
-    return {
-      name: n.operation.get(call.op)!.may,
-      gates,
-      takesParams: gatesReadParam(gates),
-    };
+    if (call.kind === "repo-delete") {
+      const { early, late } = destroyGates(aggregate(call.aggName));
+      const row = call.entity.kind === "ref" ? N.binding(call.entity.name) : undefined;
+      return [
+        { name: n.mayDestroy, gates: early },
+        { name: n.mayDestroyRow, gates: late, row },
+      ];
+    }
+    const { early, late } = operationRungs(lookupOp(ctx, call.aggName, call.op)!);
+    const own = n.operation.get(call.op)!;
+    return [
+      { name: own.may, gates: early },
+      { name: own.mayRow, gates: late, row: N.binding(call.target) },
+    ];
   }
 }

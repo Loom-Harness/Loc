@@ -215,14 +215,28 @@
       "seq": 9,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 10,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 11,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 404,
@@ -239,7 +253,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -248,23 +262,37 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "GET",
-      "path": "/api/audit_entries",
+      "path": "/api/audit_entries/sales",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/audit_entries/sales",
+        "instance": "/api/audit_entries/sales",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/audit_entries/sales",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/audit_entries",
+        "instance": "/api/audit_entries/sales",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
-      "seq": 13,
+      "seq": 15,
       "method": "GET",
-      "path": "/api/audit_entries",
+      "path": "/api/audit_entries/sales",
       "status": 200,
       "body": {
         "items": [
@@ -359,28 +387,42 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 16,
       "method": "GET",
-      "path": "/api/audit_entries/{id}",
+      "path": "/api/audit_entries/sales/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/audit_entries/sales/{id}",
+        "instance": "/api/audit_entries/sales/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/audit_entries/sales/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/audit_entries/{id}",
+        "instance": "/api/audit_entries/sales/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
-      "seq": 15,
+      "seq": 18,
       "method": "GET",
-      "path": "/api/audit_entries/{id}",
+      "path": "/api/audit_entries/sales/{id}",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "AuditEntry {id} not found",
-        "instance": "/api/audit_entries/{id}",
+        "instance": "/api/audit_entries/sales/{id}",
         "params": {
           "type": "Sales.AuditEntry"
         },
@@ -390,7 +432,21 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/orders/{id}/history",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders/{id}/history",
+        "instance": "/api/orders/{id}/history",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 403,
@@ -404,7 +460,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 21,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 200,

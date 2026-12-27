@@ -166,6 +166,12 @@ export function bodyIsolation(
   }
 }
 
+/** Whether a handler names its level itself (`isolation(…)`).  One it only has from its
+ *  data source is a default: sent from an open transaction, the handler runs at that
+ *  one's level. */
+export const namesIsolation = (h: CommandHandlerIR | QueryHandlerIR): boolean =>
+  "isolation" in h && h.isolation !== undefined;
+
 /** The level a `transactional` workflow pins on every transaction it opens. */
 function workflowLevel(
   wf: WorkflowIR,
@@ -225,12 +231,15 @@ export function handlerScope(
     : { kind: "query-handler", handler: handler as QueryHandlerIR };
 }
 
-/** One workflow body that runs inside a database transaction. */
+/** One workflow body whose writes commit in a database transaction. */
 export interface TransactionBody {
   /** How the author names the body: `create`, `create(<Event>)`, `on(<Event>)`. */
   readonly label: string;
   /** True for a reaction (`on` reactor, event-triggered `create`). */
   readonly reaction: boolean;
+  /** True when the transaction opens only where the body writes (`WritePoint`), so
+   *  what stands before that runs outside it, but still before the commit. */
+  readonly opensLate?: boolean;
   /** The `create` declaring this body; unset on an `on` reactor. */
   readonly create?: CreateIR;
   readonly statements: readonly WorkflowStmtIR[];

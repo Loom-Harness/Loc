@@ -149,11 +149,12 @@ export function createFastHost(options: FastHostOptions = {}): FastHost {
                   suites: bundle.suites,
                   base: BASE,
                   slug: api.slug,
+                  ...(api.signIn ? { signIn: api.signIn } : {}),
                   migrations: migrationStatements(plan.files, api),
                 },
               }
             : {}),
-          env: runEnv(api, input),
+          env: runEnv(api),
         },
         ran,
         options.timeoutMs ?? 60_000,
@@ -246,12 +247,19 @@ export function migrationStatements(files: ReadonlyMap<string, string>, api: Api
   const dir = `${api.root}/migrations`;
   const manifest = files.get(`${dir}/chains.json`);
   if (manifest === undefined) return [];
-  const { chains } = JSON.parse(manifest) as { chains: { folder: string }[] };
-  return chains.flatMap(({ folder }) => {
+  const { chains } = JSON.parse(manifest) as { chains: { folder: string; through?: string }[] };
+  // A chain listed in several passes goes on where its last pass stopped.
+  const applied = new Set<string>();
+  return chains.flatMap(({ folder, through }) => {
     const journal = JSON.parse(files.get(`${dir}/${folder}/meta/_journal.json`)!) as {
       entries: { tag: string }[];
     };
-    return journal.entries.flatMap(({ tag }) =>
+    const end = through === undefined ? -1 : journal.entries.findIndex((e) => e.tag === through);
+    const pass = (end < 0 ? journal.entries : journal.entries.slice(0, end + 1)).filter(
+      ({ tag }) => !applied.has(tag),
+    );
+    for (const { tag } of pass) applied.add(tag);
+    return pass.flatMap(({ tag }) =>
       files
         .get(`${dir}/${folder}/${tag}.sql`)!
         .split("--> statement-breakpoint")
@@ -260,16 +268,14 @@ export function migrationStatements(files: ReadonlyMap<string, string>, api: Api
   });
 }
 
-function runEnv(api: ApiPlan | undefined, input: RunTestsInput): Record<string, string> {
+function runEnv(api: ApiPlan | undefined): Record<string, string> {
   if (!api) return {};
   return {
     [api.baseEnv]: BASE,
     // The database is this run's own, so the suite may empty it between tests.
     [TEST_RESET_ENV]: "1",
     [TEST_RESET_TOKEN_ENV]: randomBytes(16).toString("hex"),
-    // The app signs requests in with its development user, not an identity
-    // provider, so the suite asks none for a token.
+    // The runner mints the suite's tokens; it asks no other provider for one.
     E2E_DEV_IDP: "off",
-    ...(input.claims ? { E2E_DEV_CLAIMS: JSON.stringify(input.claims) } : {}),
   };
 }

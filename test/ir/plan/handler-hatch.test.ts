@@ -22,11 +22,12 @@ system S {
     aggregate Order is optimisticallyConcurrent, has crud { code: string }
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
-    commandHandler Bump(n: int, note: string) extern;
-    commandHandler Gated(code: string) extern requires code != "" requires true;
+    command Gated { code: string }
+    commandHandler Gated(cmd: Gated) extern requires cmd.code != "" requires true;
     error OutOfStock { code: string }
     error Closed { code: string }
-    commandHandler Reserve(code: string): Order id or OutOfStock or Closed extern;
+    command Reserve { code: string }
+    commandHandler Reserve(cmd: Reserve): Order id or OutOfStock or Closed extern;
     commandHandler Touch(cmd: Poke) { }
   } }
   storage pg { type: postgres }
@@ -88,16 +89,6 @@ describe("handlerHatch", () => {
     expect(call("PlaceOrder")).toEqual({ kind: "call", declaredErrors: [] });
   });
 
-  it("a handler declaring plain parameters receives them as one object", async () => {
-    const { ctx, cmd } = await load();
-    const hatch = handlerHatch(cmd("Bump"), ctx, undefined)!;
-    expect(hatch.request.kind).toBe("params");
-    expect(hatch.request.kind === "params" && hatch.request.params.map((p) => p.name)).toEqual([
-      "n",
-      "note",
-    ]);
-  });
-
   it("a hand-written query handler holds no transaction", async () => {
     const { ctx, qry } = await load();
     const hatch = handlerHatch(qry("GetQuote"), ctx, undefined)!;
@@ -146,9 +137,12 @@ system S {
       operation hold() extern { precondition code != "" }
     }
     error OutOfStock { code: string }
-    commandHandler PlaceOrder(code: string): Order id extern requires true;
-    commandHandler Plain(code: string): Order id extern;
-    commandHandler Reserve(code: string): Order id or OutOfStock extern;
+    command PlaceOrder { code: string }
+    commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern requires true;
+    command Plain { code: string }
+    commandHandler Plain(cmd: Plain): Order id extern;
+    command Reserve { code: string }
+    commandHandler Reserve(cmd: Reserve): Order id or OutOfStock extern;
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

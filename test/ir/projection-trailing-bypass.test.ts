@@ -14,6 +14,7 @@ import { parseString } from "../_helpers/parse.js";
 const source = (slot: string): string => `
 system S {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Organization
     context C has handlers {
@@ -78,7 +79,7 @@ async function loweredBypass(slot: string): Promise<{ all?: boolean; caps?: stri
 
 async function nodeRead(slot: string): Promise<string> {
   const files = await generateSystemFiles(source(slot));
-  const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.ts"));
+  const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.store.ts"));
   return files.get(key ?? "") ?? "";
 }
 

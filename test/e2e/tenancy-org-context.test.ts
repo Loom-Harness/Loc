@@ -4,9 +4,9 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
-import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
+import { nodeDatabaseEnv } from "./support/node-roles.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import {
   assertAccessRecord,
@@ -16,6 +16,7 @@ import {
   type Postgres,
   startPostgres,
   waitForReady,
+  writeSignedInModel,
 } from "./support/tenancy-isolation-harness.js";
 
 // ---------------------------------------------------------------------------
@@ -59,17 +60,17 @@ interface Booted {
 
 /** Generate the `current-tenant` fixture for `platform` into a fresh dir; returns
  *  the deployable's project dir and the temp root to clean up. */
-function generate(
+async function generate(
   platform: string,
   fixtureName = "org-context",
-): { appDir: string; outDir: string } {
+): Promise<{ appDir: string; outDir: string }> {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), `loom-${fixtureName}-${platform}-`));
   const fixture = fs.readFileSync(
     path.join(repoRoot, "test", "fixtures", "corpus", `${fixtureName}.ddd`),
     "utf8",
   );
   const dddPath = path.join(outDir, `${fixtureName}-${platform}.ddd`);
-  fs.writeFileSync(dddPath, asRoot(fixture.replace("__PLATFORM__", platformSource(platform))));
+  await writeSignedInModel(dddPath, fixture.replace("__PLATFORM__", platformSource(platform)));
   execSync(
     `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
     { stdio: "pipe", cwd: repoRoot },
@@ -109,7 +110,10 @@ const BOOTS: Record<string, { env: string; tool?: string; readyMs: number; boot:
         cwd: appDir,
         env: {
           ...process.env,
-          DATABASE_URL: `postgres://${pg.user}:${pg.password}@${pg.host}:${pg.port}/${pg.db}`,
+          ...nodeDatabaseEnv(
+            appDir,
+            `postgres://${pg.user}:${pg.password}@${pg.host}:${pg.port}/${pg.db}`,
+          ),
           PORT: String(port),
         },
         stdio: ["ignore", "pipe", "pipe"],
@@ -236,7 +240,7 @@ async function bootAndAssert(
     throw new Error(`${spec.env}=1 set but \`${spec.tool.split(" ")[0]}\` is not on PATH.`);
   }
   {
-    const { appDir, outDir } = generate(platform, fixtureName);
+    const { appDir, outDir } = await generate(platform, fixtureName);
     let booted: Booted | undefined;
     let pg: Postgres | undefined;
     try {

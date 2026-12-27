@@ -39,21 +39,17 @@
 // exact reason the defect survived.  A find with no principal in its predicate
 // sits beside it so the threading stays scoped to the finds that need it.
 //
-// RUNTIME + COMPILE (wave C3 packet 3a, M-T9.13).  This header used to say a
-// behavioural block was impossible because the dev-claim surface cannot SET a
-// `guid` principal id.  True, and beside the point: it does not need to.  The
-// claim is not a generated ROW id — it is `user.id: guid`, and every backend's
-// dev-stub principal carries the SAME built-in value for it, the zero guid
-// (`src/generator/_auth/dev-stub-id.ts`, and each stub table's `guid` arm).  So
-// a row whose `technicianUserId` is the zero guid is the caller's own, and a
-// row with any other guid is somebody else's — which is all a "my records"
-// filter needs.  The block at the bottom seeds both and reads the COUNTS: a
-// backend that drops the author-written predicate answers every row, one that
+// The block at the bottom runs as the default test principal, whose id is fixed
+// (`src/ir/plan/test-principal.ts`): a row whose `technicianUserId` is that id
+// is the caller's own, and a row with any other is somebody else's.  The block
+// seeds both and reads the COUNTS:
+// a backend that drops the author-written predicate answers every row, one that
 // binds the principal to null answers none.  (The `retrieval` is not a route —
 // it is consumed server-side — so its half stays with the compile tier.)
 system FieldOps {
   roles { agent }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Field {
     context Work has handlers, getHandler(of: MineTitled) {
       aggregate WorkOrder is optimisticallyConcurrent, has crud {
@@ -73,22 +69,25 @@ system FieldOps {
       criterion MineTitled(t: string) of WorkOrder = technicianUserId == currentUser.id && title == t
       // THE SUBJECT — an author-written predicate over the principal.
       criterion WorkOrdersMine of WorkOrder = this.technicianUserId == currentUser.id
-      queryHandler ListWorkOrdersMine(): WorkOrder[] {
+      query ListWorkOrdersMine { }
+      queryHandler ListWorkOrdersMine(q: ListWorkOrdersMine): WorkOrder[] {
         let r = WorkOrder.all(WorkOrdersMine())
         return r
       }
       // …crossed with a declared parameter, so the pinned principal and the
       // pinned param share one predicate (different renderer arms).
       criterion WorkOrdersMineByState(d: bool) of WorkOrder = this.technicianUserId == currentUser.id && this.done == d
-      queryHandler ListWorkOrdersMineByState(d: bool): WorkOrder[] {
-        let r = WorkOrder.all(WorkOrdersMineByState(d))
+      query ListWorkOrdersMineByState { d: bool }
+      queryHandler ListWorkOrdersMineByState(q: ListWorkOrdersMineByState): WorkOrder[] {
+        let r = WorkOrder.all(WorkOrdersMineByState(q.d))
         return r
       }
       // A find with NO principal in its predicate — the threading must stay
       // scoped to the finds that need it, not spread aggregate-wide.
       criterion WorkOrdersByTitle(t: string) of WorkOrder = this.title == t
-      queryHandler ListWorkOrdersByTitle(t: string): WorkOrder[] {
-        let r = WorkOrder.all(WorkOrdersByTitle(t))
+      query ListWorkOrdersByTitle { t: string }
+      queryHandler ListWorkOrdersByTitle(q: ListWorkOrdersByTitle): WorkOrder[] {
+        let r = WorkOrder.all(WorkOrdersByTitle(q.t))
         return r
       }
       // The same predicate on the RETRIEVAL path, which is a separate emitter
@@ -99,9 +98,9 @@ system FieldOps {
     }
   }
   api WorkApi has routes(of: Field), getRoute(of: MineTitled) {
-    route GET "/mine_work_orders" -> Work.ListWorkOrdersMine
-    route GET "/work_orders/mine_by_state/{d}" -> Work.ListWorkOrdersMineByState
-    route GET "/work_orders/by_title/{t}" -> Work.ListWorkOrdersByTitle
+    route GET "/mine_work_orders" send Work.ListWorkOrdersMine
+    route GET "/work_orders/mine_by_state/{d}" send Work.ListWorkOrdersMineByState
+    route GET "/work_orders/by_title/{t}" send Work.ListWorkOrdersByTitle
   }
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
@@ -115,9 +114,9 @@ system FieldOps {
   }
 
   test e2e "an author-written currentUser predicate returns the caller's own rows" against d {
-    // The dev-stub principal's id — the zero guid on all five backends.
-    let own = WorkApi.createWorkOrder(technicianUserId: "00000000-0000-0000-0000-000000000000", title: "Boiler", done: false)
-    let ownDone = WorkApi.createWorkOrder(technicianUserId: "00000000-0000-0000-0000-000000000000", title: "Pump", done: true)
+    // The default test principal's id.
+    let own = WorkApi.createWorkOrder(technicianUserId: "00000000-0000-0000-0000-000000000001", title: "Boiler", done: false)
+    let ownDone = WorkApi.createWorkOrder(technicianUserId: "00000000-0000-0000-0000-000000000001", title: "Pump", done: true)
     let other = WorkApi.createWorkOrder(technicianUserId: "7b0c1c7e-0000-4000-8000-000000000001", title: "Boiler", done: false)
 
     // THE SUBJECT: two of three rows are the caller's.
@@ -131,13 +130,13 @@ system FieldOps {
     // The principal-free find beside it sees BOTH "Boiler" rows.
     expect(WorkApi.listWorkOrdersByTitle(t: "Boiler").count()).toBe(2)
     // The single-row read reads the same principal.
-    expect(WorkApi.getWorkOrderByMineTitled(t: "Boiler").technicianUserId).toBe("00000000-0000-0000-0000-000000000000")
+    expect(WorkApi.getWorkOrderByMineTitled(t: "Boiler").technicianUserId).toBe("00000000-0000-0000-0000-000000000001")
     expect(WorkApi.getWorkOrderByMineTitled(t: "Pump").done).toBe(true)
 
     // The caller claims the other technician's row: the operation body writes
     // the principal's id, and every filter follows.
     WorkApi.claimWorkOrder(id: other.id)
-    expect(WorkApi.getWorkOrderById(id: other.id).technicianUserId).toBe("00000000-0000-0000-0000-000000000000")
+    expect(WorkApi.getWorkOrderById(id: other.id).technicianUserId).toBe("00000000-0000-0000-0000-000000000001")
     expect(WorkApi.listWorkOrdersMine().count()).toBe(3)
     // The generic update hands it back: the filter follows that write too.
     WorkApi.updateWorkOrder(id: other.id, technicianUserId: "7b0c1c7e-0000-4000-8000-000000000001", title: "Boiler", done: false)

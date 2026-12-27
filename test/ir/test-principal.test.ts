@@ -10,7 +10,7 @@ import { parseHelper, validate } from "../_helpers/versioned.js";
 // ---------------------------------------------------------------------------
 // The `as { … }` test principal (#3759 / #3469): a context integration `test`
 // and a `test e2e` block — as a head clause and as a body line — run as the
-// dev-stub principal with these claims set.  Parsing, printing, lowering, and
+// default principal with these claims set.  Parsing, printing, lowering, and
 // every negative gate.
 // ---------------------------------------------------------------------------
 
@@ -25,6 +25,7 @@ const principalSys = (opts: {
   bindUiApis(`
 system P {
 ${opts.user ?? "  user { id: guid  role: string  tags: string[]  level: int  nick: string?  org: Org id }"}
+  auth { provider: keycloak  enforcement: opt }
 ${opts.extra ?? ""}
   subdomain D { context C has handlers {
     aggregate Org has crud { name: string }
@@ -178,16 +179,12 @@ describe("test principal: negative gates", () => {
       }),
     ],
     [
-      "loom.e2e-principal-claim-not-carried",
+      "loom.e2e-principal-without-auth",
       principalSys({
-        e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001" } { let n = A.createNote(text: "a") }`,
-      }),
-    ],
-    [
-      "loom.e2e-principal-claim-not-carried",
-      principalSys({
-        e2e: `  test e2e "e" against d { let n = A.createNote(text: "a")  as { org: "00000000-0000-0000-0000-000000000001" } }`,
-      }),
+        e2e: `  test e2e "e" against d as { role: "a" } { let n = A.createNote(text: "a") }`,
+      })
+        .replace(" auth: required", "")
+        .replace(/ *auth \{[^}]*\}\n/, ""),
     ],
     [
       "loom.e2e-principal-ui",
@@ -206,7 +203,17 @@ describe("test principal: negative gates", () => {
     });
   }
 
-  it("a context test principal does not require dev-stub carriage (optional / id claims are settable)", async () => {
+  it("under sign-in a `test e2e` principal carries a bool and an id claim: they travel in a token", async () => {
+    const codes = await codesOf(
+      principalSys({
+        user: "  user { id: guid  verified: bool }",
+        e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001", verified: true } { let n = A.createNote(text: "a") }`,
+      }),
+    );
+    expect(codes).toEqual([]);
+  });
+
+  it("a context test principal sets optional and id claims", async () => {
     const codes = await codesOf(
       principalSys({
         ctxTest: `    test "t" as { nick: "bob", org: "00000000-0000-0000-0000-000000000001" } { let n = Note.create(text: "a") }`,

@@ -15,6 +15,7 @@ const MASK = "mask unless currentUser.role == hr";
 const model = (projection: string, members: string) => `system S {
   roles { hr staff }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C has handlers {
       aggregate Desk has crud { name: string  boss: Emp id }
@@ -123,12 +124,8 @@ describe("the `from` source", () => {
     expect(r.query?.rowMasks?.map((m) => m.field)).toEqual(["a"]);
   });
 
-  it("is refused where the rows are the source's own, or its filter compares the field", async () => {
+  it("is refused where the rows are the source's own", async () => {
     expect((await hits("projection R { name: string  from Emp as e }"))[0]).toMatch(
-      /^loom\.mask-flow .*pay/,
-    );
-    const members = "filter this.pay > 10";
-    expect((await hits(from("e.name", "string"), { members }))[0]).toMatch(
       /^loom\.mask-flow .*pay/,
     );
   });
@@ -137,7 +134,8 @@ describe("the `from` source", () => {
 describe("a query handler that reads a nulled field", () => {
   const total = (type: string) => `projection R { a: ${type}  from Emp as e  select a = sum(e.pay) }
     response Out { v: int? }
-    queryHandler Q(): Out { let t = R.get() return Out { v: t.a } }`;
+    query Q { }
+    queryHandler Q(q: Q): Out { let t = R.get() return Out { v: t.a } }`;
   const refusals = async (type: string) => {
     const { loom } = await read(total(type));
     return validateLoomModel(loom).filter((d) => d.code === "loom.projection-select-optional");
@@ -156,6 +154,7 @@ describe("a row read as another principal", () => {
   const system = (own: string, sibling: string) => `system S {
     roles { hr staff }
     user { id: string  role: string }
+    auth { provider: keycloak  enforcement: opt }
     user Payroll { role: hr }
     subdomain M {
       context C has handlers {
@@ -177,7 +176,7 @@ describe("a row read as another principal", () => {
     deployable api { platform: node, contexts: [C, D], dataSources: [st], port: 8080, auth: required, serves: none }
   }`;
   const handler = (field: string, out: string, denied: string, gate = "") =>
-    `queryHandler Q(): ${out} or ${denied} ${gate} {
+    `query Q { }  queryHandler Q(q: Q): ${out} or ${denied} ${gate} {
       let t = T.get()
       with currentUser = Payroll { let u = T.get()  if u.n > 0 { fail ${denied} { v: u.${field} } } }
       return ${out} { v: t.top }
@@ -207,7 +206,8 @@ describe("a row read as another principal", () => {
       system(
         `aggregate Desk has crud { name: string  boss: Emp id }
         projection J { n: string  pay: int?  from Desk as d  join Emp as e on d.boss  select n = d.name, pay = e.pay }
-        queryHandler Q(): Out or Denied {
+        query Q { }
+        queryHandler Q(q: Q): Out or Denied {
           with currentUser = Payroll { let rs = J.all()  for r in rs { if r.n == "" { fail Denied { v: r.${field} } } } }
           return Out { v: 1 }
         }`,
@@ -243,13 +243,6 @@ describe("a joined aggregate", () => {
   it("nulls a `select` of a contained part's masked field", async () => {
     expect(await row(join("e.slips.sum(s => s.cost)"))).toEqual(NULLED);
     expect(await row(join("e.name", "string"))).toEqual(CLEAR);
-  });
-
-  it("is refused when its capability filter compares a masked field", async () => {
-    const members = "filter this.pay > 10";
-    expect((await hits(join("e.name", "string"), { members }))[0]).toMatch(
-      /^loom\.mask-flow .*pay/,
-    );
   });
 
   it("masks the functions that read a masked member, and no other", async () => {

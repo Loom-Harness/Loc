@@ -73,14 +73,18 @@ const SUPPRESSION_BASELINE: Record<string, number> = {
   // The one walk over values flowing into slots: a slot whose declared type, or
   // a call whose receiver, did not resolve is reported where it is written.
   // Also a sum (`n += x`) whose target or operand did not resolve, reported there.
-  "src/language/validators/value-sites.ts": 4,
+  // And a copy (`x with { … }`) of an `x` that did not resolve: its type says which
+  // fields there are, so none of them is judged.
+  "src/language/validators/value-sites.ts": 5,
   // Binary-operand folding, ternary branch agreement, and the `match`
   // subject/arm check, and a collection op: `zero:` stands down on a `sum`
   // whose own type did not resolve.
   "src/language/validators/types.ts": 8,
   // Builder-call argument typing: a typo'd bare enum value is reported at its
   // own site, so the arg check stands down.
-  "src/language/validators/builder-call.ts": 1,
+  // Also a `Table`'s `key:` whose body did not type: the name in it is reported
+  // where it is written, and only the key's own type check stands down.
+  "src/language/validators/builder-call.ts": 2,
   // Interpolation-hole typing in a template literal.
   "src/language/validators/template.ts": 1,
   // A `let` whose declared type did not resolve: the type reference is
@@ -111,13 +115,16 @@ const SUPPRESSION_BASELINE: Record<string, number> = {
  *  **60.9 %** (28 333 of 46 492) on the day this census landed, and at
  *  **29.3 %** (13 643 of 46 498) once names and member chains read the single
  *  typing pass (M-T5.47 cutover 3b), and at **23.8 %** (11 044) once the
- *  test e2e api handles are typed too (cutover 3f).  Pinned BOTH
+ *  test e2e api handles are typed too (cutover 3f), and at **6.8 %** (3 194 of
+ *  46 909) once the scaffold wrote its page elements with braces, and at
+ *  **10.5 %** (3 287 of 31 451) once the frozen uis wrote static pages only: as
+ *  many unknowns, over a corpus a third smaller.  Pinned BOTH
  *  ways on purpose: a rise means the validators stopped checking more of the
  *  corpus (a name-resolution or env regression), and a fall means the drain
  *  worked and the band should be lowered in the same change — the anti-slack
  *  rule that keeps a baseline believable. */
-const UNKNOWN_SHARE_MAX = 0.29;
-const UNKNOWN_SHARE_MIN = 0.19;
+const UNKNOWN_SHARE_MAX = 0.12;
+const UNKNOWN_SHARE_MIN = 0.08;
 
 function suppressionSites(rel: string): number {
   const text = fs.readFileSync(path.join(REPO_ROOT, rel), "utf8");
@@ -167,7 +174,10 @@ describe("unknown-cascade census (M-T5.16 (b))", () => {
     expect(stale, "A suppression was narrowed without lowering its baseline row:").toEqual([]);
   });
 
-  it("the corpus measurement: how much really stands behind the stop sign", async () => {
+  // 12 to 30 s on a runner, by what runs beside it.
+  it("the corpus measurement: how much really stands behind the stop sign", {
+    timeout: 120_000,
+  }, async () => {
     const { parseString } = await import("../_helpers/parse.js");
     const { AstUtils } = await import("langium");
     const { typeOf, envForNode } = await import("../../src/language/type-system.js");
@@ -209,7 +219,7 @@ describe("unknown-cascade census (M-T5.16 (b))", () => {
       }
     }
 
-    expectReach("expression nodes", total, 38732);
+    expectReach("expression nodes", total, 31400);
     const share = unknown / total;
     const report =
       `${unknown} of ${total} expression nodes (${(share * 100).toFixed(2)} %) type as ` +

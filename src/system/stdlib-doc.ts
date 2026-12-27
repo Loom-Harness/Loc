@@ -22,12 +22,15 @@ import {
   BUILTIN_TYPE_NAMES,
   MONEY_DECLARATION_NAMES,
   PARSE_DECLARATION_NAMES,
+  PERMISSION_QUERY_DECLARATION_NAMES,
+  QUEUE_STATS_DECLARATION_NAMES,
   SHARE_GRANTEE_KINDS,
   SHARING_DECLARATION_NAMES,
 } from "../util/builtin-type-names.js";
 import { COLLECTION_OP_SIGNATURES, renderCollectionSignature } from "../util/collection-ops.js";
 import { INTRINSIC_SIGNATURES, type IntrinsicReceiver } from "../util/intrinsics.js";
 import { ISO_4217_CODES } from "../util/iso4217.js";
+import { routeSegmentFor } from "../util/storage-names.js";
 import {
   VALUE_OBJECT_EQUALS,
   valueObjectEqualsSignature,
@@ -161,6 +164,11 @@ export function renderStdlibMarkdown(): string {
       (s) => `| \`${s.name}\` | \`${renderCollectionSignature(s)}\` |`,
     ),
     "",
+
+    "`list + item` is no op of this table: it is the one operator on a list, a new",
+    "list with the item at its end.  See",
+    "[Adding an item](language-reference/05-expressions.md#adding-an-item--list--item).",
+    "",
   );
 
   // ---- value-object intrinsics -------------------------------------------
@@ -195,12 +203,14 @@ export function renderStdlibMarkdown(): string {
   out.push(
     "The names Loom ships as built-in types and declarations are reserved by the",
     "language: an authored declaration with one of them is refused with",
-    "`loom.parse-error#reserved-name`, so no model can shadow a built-in.",
+    "`loom.parse-error#built-in-name`, so no model can shadow a built-in.",
     "",
     `- Built-in types: ${code(BUILTIN_TYPE_NAMES)}.`,
     `- Built-in declarations: ${code(PARSE_DECLARATION_NAMES)} (the text parse service, seen by a`,
-    `  context that parses text) and ${code(SHARING_DECLARATION_NAMES)} (\`enum { ${SHARE_GRANTEE_KINDS.join(", ")} }\`,`,
-    "  a share's grantee kind, seen by a context holding an aggregate `has sharing`).",
+    `  context that parses text), ${code(SHARING_DECLARATION_NAMES)} (\`enum { ${SHARE_GRANTEE_KINDS.join(", ")} }\`,`,
+    "  a share's grantee kind, seen by a context holding an aggregate `has sharing`),",
+    `  ${code(PERMISSION_QUERY_DECLARATION_NAMES)} (\`payload { allowed: bool }\`, what a permission query answers) and`,
+    `  ${code(QUEUE_STATS_DECLARATION_NAMES)} (\`payload { depth: int, consumers: int }\`, what a queue's \`stats()\` answers).`,
     `- Built-in aggregates: ${code(BUILTIN_AGGREGATE_DECLARATION_NAMES)} (each aggregate, its`,
     "  repository and its response record; see below).",
     `- Money: ${code(MONEY_DECLARATION_NAMES)} (see below).`,
@@ -273,7 +283,7 @@ export function renderStdlibMarkdown(): string {
     "{ read X requires … }` opens its list and by-id reads, `policy { write X requires",
     "… }` its operations, whatever the system's `enforcement:`.  Under a tenancy it is",
     "tenant-owned: a caller sees the rows of the tenant it operates in.  It is served",
-    "when its context is, read in a handler through its repository, and rendered on",
+    "when its context is, read in a handler through its name, and rendered on",
     "`platform: node`; a frozen backend refuses a model that names it",
     "(`loom.target-frozen-unsupported`).",
     "",
@@ -282,7 +292,7 @@ export function renderStdlibMarkdown(): string {
     out.push(`### \`${b.name}\``);
     out.push("");
     out.push(
-      `Seen by ${b.seenBy}; read through \`${b.name === "DeadLetter" ? b.name : b.repository}\`, answered as \`${b.response}\`.`,
+      `Seen by ${b.seenBy}; read through \`${b.name}\`, answered as \`${b.response}\`.`,
       "",
       "| Field | Type | |",
       "|---|---|---|",
@@ -290,6 +300,12 @@ export function renderStdlibMarkdown(): string {
         (f) => `| \`${f.name}\` | \`${f.enumName ?? f.type}${f.optional ? "?" : ""}\` | ${f.doc} |`,
       ),
       "",
+      ...(b.perContext
+        ? [
+            `Each context that sees it serves its own rows at its own address: a context \`Sales\` answers \`GET /${routeSegmentFor(b.name)}/sales\` (\`listSales${b.repository}\`) and \`GET /${routeSegmentFor(b.name)}/sales/{id}\` (\`getSales${b.name}ById\`).`,
+            "",
+          ]
+        : []),
       ...(b.store.kind === "context"
         ? [
             `Its rows live in a table of the context's own (\`${tableNameFor(b.name)}\`)${b.capabilities.includes("appendOnly") ? ", written once: every update and delete is refused (`Immutable`, 409)" : ""}.`,

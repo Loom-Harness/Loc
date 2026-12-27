@@ -1,4 +1,4 @@
-// The Vue app's form runtime localizes by catalog code (#4473): a server field
+// The Vue app's form runtime localizes by catalog code: a server field
 // error and a refusal render through `t(code, english, params)`, and a client
 // zod issue is localized when the form's `errors` are READ (render time), by
 // the code its Loom check carries (`params.code`) or the field reason its
@@ -8,7 +8,29 @@
 
 import { describe, expect, it } from "vitest";
 import { WIRE_ERROR_MESSAGES } from "../../../src/generator/_i18n/wire-error-text.js";
-import { FR, fileOf, type frT, generateFor, loadTs } from "../_frontend/error-codes-fixture.js";
+import { generateSystemFiles } from "../../_helpers/index.js";
+import { FR, fileOf, type frT, loadTs } from "../_frontend/error-codes-fixture.js";
+
+/** A translatable ui (one authored string): the form runtime and the error-code
+ *  catalog are part of the app shell, whatever its pages hold. */
+const SRC = `
+  system Shop {
+    subdomain Sales {
+      context Sales has handlers {
+        aggregate Order has crud { sku: string  qty: int }
+      }
+    }
+    api SalesApi has routes(of: Sales)
+    ui Web {
+      framework: vue
+      page Home { route: "/" body: Heading { "Storefront" } }
+    }
+    storage primary { type: postgres }
+    resource salesState { for: Sales, kind: state, use: primary }
+    deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
+    deployable web { platform: web targets: api ui: Web port: 3100 design: "shadcnVue@v1" }
+  }
+`;
 
 type Issue = {
   path: PropertyKey[];
@@ -69,7 +91,7 @@ const schemaWith = (issues: Issue[]) => ({
 
 describe("Vue — the form runtime localizes by catalog code", () => {
   it("localizes a client zod issue when the errors are READ, so a locale switch re-renders", async () => {
-    const files = await generateFor("vue");
+    const files = await generateSystemFiles(SRC);
     const source = fileOf(files, "web/src/lib/form.ts");
     let active: Record<string, string> = FR;
     const { useAppForm } = load(source, (k, d, v) =>
@@ -103,7 +125,7 @@ describe("Vue — the form runtime localizes by catalog code", () => {
   });
 
   it("the app catalog carries every problem.* / field.* code", async () => {
-    const files = await generateFor("vue");
+    const files = await generateSystemFiles(SRC);
     const catalog = JSON.parse(fileOf(files, "web/src/locales/en.json")) as Record<string, string>;
     for (const [code, english] of Object.entries(WIRE_ERROR_MESSAGES)) {
       expect(catalog[code], code).toBe(english);

@@ -13,6 +13,7 @@ system LeakTwoTenancies {
     clinicId: string
     labId: string
   }
+  auth { provider: keycloak  enforcement: opt }
   roles { owner grants [membersManage] }
 
   subdomain Clinics {

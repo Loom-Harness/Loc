@@ -35,8 +35,9 @@ system S {
       criterion ByEmail(e: string) of Customer = email == e
       criterion OrderCode(c: string) of Order = code == c
       command C { e: string  oid: Order id  code: string }
-      commandHandler H(e: string, oid: Order id, code: string) {
-        ${body.handler ?? "let c = Customer.find(ByEmail(e))\n        precondition c != null"}
+      command H { e: string  oid: Order id  code: string }
+      commandHandler H(cmd: H) {
+        ${body.handler ?? "let c = Customer.find(ByEmail(cmd.e))\n        precondition c != null"}
       }
       domainService Svc {
         operation q(e: string, oid: Order id): bool {
@@ -50,7 +51,7 @@ system S {
       }
     }
   }
-  api A has routes(of: D) { route POST "/h/{e}/{oid}/{code}" -> Sales.H }
+  api A has routes(of: D) { route POST "/h/{e}/{oid}/{code}" send Sales.H }
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
   deployable d { platform: node  contexts: [Sales]  dataSources: [s]  serves: A  port: 3000 }
@@ -100,7 +101,7 @@ describe("lowering", () => {
       },
     });
     // The criterion's argument, not the criterion's own body.
-    expect(let_.args).toEqual([expect.objectContaining({ kind: "ref", name: "e" })]);
+    expect(let_.args).toEqual([expect.objectContaining({ kind: "member", member: "e" })]);
     // Enrichment materialises the retrieval the read runs.
     expect(ctx.retrievals.map((r) => r.name)).toContain("findAllByByEmail");
   });
@@ -141,9 +142,9 @@ describe("a guarded optional binding is clean in every body", () => {
 
   it("every optional read, each guarded", async () => {
     const src = sys({
-      handler: `let b = Order.find(oid)
-        let k = Order.findBy(code: code)
-        let d = Order.find(OrderCode(code))
+      handler: `let b = Order.find(cmd.oid)
+        let k = Order.findBy(code: cmd.code)
+        let d = Order.find(OrderCode(cmd.code))
         precondition b == null
         if let o = k { o.touch() } else { if let p = d { p.touch() } }`,
       service: "let o = Order.find(oid)\n          return o != null ? o.qty > 0 : false",
@@ -161,7 +162,7 @@ describe("an un-narrowed optional binding is refused when dereferenced", () => {
 
   it("a member read in a handler (phase ④)", async () => {
     const src = sys({
-      handler: "let o = Order.find(oid)\n        precondition o.qty > 0",
+      handler: "let o = Order.find(cmd.oid)\n        precondition o.qty > 0",
     });
     expect(await errorCodes(src)).toContain(NULLABLE);
   });

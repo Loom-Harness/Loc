@@ -22,7 +22,6 @@ import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { sortableFields } from "../../../ir/util/sortable-fields.js";
 import { isValueCollectionType } from "../../../ir/util/value-collections.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
@@ -43,6 +42,7 @@ import {
   serializeField,
 } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
+import { storedLocal } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { implementedPorts, repoPortImportSlot } from "../repository-port-builder.js";
 import { projectFieldEntries } from "../repository-save-builder.js";
@@ -116,28 +116,30 @@ function embeddedHydrateLocals(
     if (!isRefCollectionType(f.type)) continue;
     const target = f.type.element.targetName;
     out.push(
-      `${indent}const ${f.name} = ((${rowVar}.${f.name} ?? []) as string[]).map((s) => ${T.Ids}.${target}Id(s));`,
+      `${indent}const ${storedLocal(f.name)} = ((${rowVar}.${f.name} ?? []) as string[]).map((s) => ${T.Ids}.${target}Id(s));`,
     );
   }
   // Value-object collections (`<VO>[]`) fold onto an inline jsonb column, so
   // deserialise each into its `<field>` local (the embedded analogue of the
   // relational `valueCollRowDeclLines`).
   for (const f of valueCollFieldsOf(agg)) {
-    out.push(`${indent}const ${f.name} = ${deserializeField(f.type, `${rowVar}.${f.name}`, ctx)};`);
+    out.push(
+      `${indent}const ${storedLocal(f.name)} = ${deserializeField(f.type, `${rowVar}.${f.name}`, ctx)};`,
+    );
   }
   for (const c of agg.contains) {
     const fromDoc = `${N.stem(c.partName)}FromDoc`;
     if (c.collection)
       out.push(
-        `${indent}const ${c.name} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
+        `${indent}const ${storedLocal(c.name)} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
       );
     else if (c.optional)
       out.push(
-        `${indent}const ${c.name} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
+        `${indent}const ${storedLocal(c.name)} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
       );
     else
       out.push(
-        `${indent}const ${c.name} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
+        `${indent}const ${storedLocal(c.name)} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
       );
   }
   return out;
@@ -235,7 +237,7 @@ export function renderMikroEmbeddedRepository(
     `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${find}", rows: ${rowsExpr} });`;
 
   const findMethods = [...(repo?.finds ?? []), ...synthProjectionFinds(agg.name, ctx)].map((f) => {
-    const name = lowerFirst(f.name);
+    const { name } = f;
     const paged = pagedReturn(f.returnType);
     const isList = f.returnType.kind === "array";
     // A find whose own `where` names `currentUser` gains a trailing

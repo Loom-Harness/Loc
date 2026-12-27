@@ -17,7 +17,6 @@ export const segments = [
   "shareable",
   "share",
   "access",
-  "with",
   "partnership",
 ] as const;
 
@@ -83,6 +82,16 @@ export const messages = {
     `deployable '${p.deployable}' serves tenant data but does not host the tenant registry ` +
     `'${p.registry}', which is \`softDeletable\`: it could not see that a tenant was closed and would go on ` +
     `serving it.  Host the registry's context here, or drop \`is softDeletable\` from '${p.registry}'.`,
+  "loom.tenancy-registry-remote-unsupported#block": (p: {
+    deployable: unknown;
+    registry: unknown;
+    context: unknown;
+    home: unknown;
+  }) =>
+    `deployable '${p.deployable}' hosts context '${p.context}', which enters a tenant with ` +
+    `\`with currentTenant = … { }\`, but not the tenant registry '${p.registry}': it could not tell whether that ` +
+    `tenant exists.  Move '${p.context}' to the deployable that hosts '${p.home}', or, in a listener, ` +
+    `declare the event \`is tenantOwned\`: the listener then runs in the event's tenant and needs no block.`,
   "loom.tenancy-registry-remote-unsupported#loop": (p: {
     deployable: unknown;
     owner: unknown;
@@ -133,36 +142,6 @@ export const messages = {
   "loom.tenant-loop-field": (p: { var: unknown; read: unknown; registry: unknown }) =>
     `'for ${p.var} in ${p.registry}.all()' gives each tenant's id only, and the body reads '${p.read}'.  ` +
     `Read '${p.var}.id', and load the row inside \`with currentTenant = ${p.var}.id { … }\` when you need more.`,
-  "loom.with-provider#current-user": (_p: Record<string, never>) =>
-    "`with currentUser = …` takes `cause` (the user whose request raised the event) or a service " +
-    "principal the system declares (`user Janitor { role: janitor }`).",
-  "loom.with-provider#unknown": (p: { provider: unknown }) =>
-    `\`with ${p.provider} = …\`: only \`currentTenant\` and \`currentUser\` can be ` +
-    "reconfigured by `with`.",
-  "loom.with-placement": (p: { owner: unknown }) =>
-    `\`with currentTenant = …\` is written in a workflow or handler body, or around ` +
-    `the emits of an aggregate operation; this one is in ${p.owner}.`,
-  "loom.with-operation#body": (p: { owner: unknown }) =>
-    `\`with currentTenant = …\` in ${p.owner} holds only \`emit\` statements: an ` +
-    "operation reads and writes its own row, so raising events in the named tenant is all the block " +
-    "does there.  Move the statement out of the block, or do the work in a workflow or handler.",
-  "loom.with-operation#event-log": (p: { aggregate: unknown; op: unknown }) =>
-    `operation '${p.aggregate}.${p.op}' raises an event in another tenant, but '${p.aggregate}' is ` +
-    "event-sourced: its events are its own stream's.  Raise the event from a workflow or handler.",
-  "loom.with-operation#persistence": (p: { aggregate: unknown; op: unknown; why: unknown }) =>
-    `operation '${p.aggregate}.${p.op}' raises an event in another tenant, which the save of ` +
-    `'${p.aggregate}' checks and tags only on the relational drizzle save; ${p.why}.  Raise the ` +
-    "event from a workflow or handler.",
-  "loom.with-tenant-without-tenancy": (p: { system: unknown }) =>
-    `\`with currentTenant = …\` in system '${p.system}', which declares no tenancy: ` +
-    "there is no tenant to run in.",
-  "loom.with-tenant-value": (p: { got: unknown }) =>
-    `\`with currentTenant = …\` takes a tenant id (the registry's id, or the string claim ` +
-    `a registry row's \`id\` carries), not ${p.got}.`,
-  "loom.with-tenant-override": (p: { body: unknown }) =>
-    `\`with currentTenant = …\` in ${p.body}: the frame already has a tenant, and the block ` +
-    "replaces it.  An explicit, audited escape hatch (every entry writes a `tenant-override` line " +
-    "naming provider, value, site and `causedBy`).",
   "loom.cross-tenant-event-raised": (p: { event: unknown; place: unknown }) =>
     `'${p.place}' raises the shared event '${p.event}', which carries no tenant.  A shared event is ` +
     `raised only by its timer, a shared aggregate, or a reaction to another shared event — never ` +
@@ -504,17 +483,6 @@ export const messages = {
     `fold's tenant scope, so every tenant would read every other tenant's rows. Read the folded ` +
     `projection itself ('GET /projections/<name>' or a page QueryView over it), which applies ` +
     `the tenant scope, or fold the aggregate values into it directly.`,
-  "loom.tenancy-folded-projection-mixed": (p: {
-    name: unknown;
-    ctxName: unknown;
-    crossTenant: unknown;
-    scoped: unknown;
-  }) =>
-    `Projection '${p.ctxName}.${p.name}' folds the shared event(s) ${p.crossTenant} ` +
-    `and the tenant event(s) ${p.scoped}. A folded projection under a tenancy ` +
-    `keys and reads its rows by the event's tenant, and a shared event carries no tenant, ` +
-    `so the two cannot share one read model. Split it into two projections: one over the ` +
-    `shared events (exempt from tenant scoping) and one over the tenant events.`,
   // A gate on shared data has no tenant to read the caller's role in.
   "loom.tenancy-tenantless-gate": (p: { name: unknown; site: unknown; read: unknown }) =>
     `\`${p.site}\` gates the shared aggregate '${p.name}' on '${p.read}', but '${p.name}' is ` +
@@ -583,6 +551,9 @@ export const messages = {
     `declaration, or drop 'is tenantOwned'.`,
   "loom.tenancy-registry-event-sourced-unsupported": (p: { name: unknown }) =>
     `aggregate '${p.name}' is the tenancy registry and is \`persistedAs: eventLog\`: an event-stream read is not scoped to the caller's tenant, so it would answer every tenant's registry entry to any signed-in caller.  Store the registry as state (drop \`persistedAs: eventLog\` and the \`apply\` blocks).`,
+  "loom.tenant-owned-partial-hierarchy": (p: { base: unknown; owned: unknown; shared: unknown }) =>
+    `Of the subtypes of '${p.base}', ${p.owned} 'tenantOwned' and ${p.shared} not, so a read of '${p.base}' would mix tenant data with shared data. ` +
+    `Write 'is tenantOwned' on '${p.base}', or on no subtype.`,
   "loom.tenancy-registry-marked": (p: { name: unknown; owned: unknown }) =>
     `aggregate '${p.name}' is the tenancy registry (named in ` +
     `'tenancy using ${p.name}') and must not be marked ` +

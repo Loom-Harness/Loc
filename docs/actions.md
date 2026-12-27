@@ -85,7 +85,7 @@ aggregate Order {
   operation confirm(): Order or Rejected { … }
 }
 
-page OrderDetail {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   state { message: string = "" }
   action confirm() {
@@ -127,18 +127,15 @@ action cancel(o: Order) {
 }
 ```
 
-```tsx
-let refused = false;
-try {
-  await cancelOrder.mutateAsync({ id: o.id, input: {} });
-} catch (e) {
-  if (!(e instanceof ApiError)) throw e;
-  refused = true;
-}
-if (refused) { setMessage("Refused"); } else { sonnerToast.success("Cancelled"); }
-```
-- An `else` arm is the catch-all; it may replace the error arms entirely if you
-  don't need to distinguish them.
+- **An arm runs only for the failure it names.** `else` runs for every failure no arm
+  names: an error of the operation without an arm, a refusal (401, 403, 422), a version
+  conflict, a 500, a request that never reached the server. Without `else`, such a
+  failure shows the message a refused button shows, and no arm runs.
+- `else` may replace the error arms entirely if you don't need to distinguish them.
+- **An action that awaits runs once at a time.** Starting it again while it waits does
+  nothing, and the button that starts it is disabled and marked `aria-busy` until the
+  answer is there. That includes a button that starts it through another action, and one
+  in a component that takes the action as a parameter.
 
 ### Generated output — client-side (React/Vue/Svelte/Angular)
 
@@ -152,21 +149,29 @@ and a result-`Msg` arm branches on the variant tag — the F#/Elmish equivalent 
 the JS try/catch/switch below.
 
 ```tsx
-const confirm = async () => {
-  let result: ConfirmOrderResponse;
+const confirm = useAction(async () => {
+  let result: ConfirmOrderResponse | undefined;
   try {
-    result = await orderConfirm.mutateAsync({});
+    result = await confirmOrder.mutateAsync({});
   } catch (e) {
-    if (e instanceof ApiError) {
-      result = { ...(e.body as Record<string, unknown>), type: "Rejected" } as ConfirmOrderResponse;
-    } else { throw e; }
+    const problem = (e instanceof ApiError ? e.body : undefined) as Record<string, unknown> | undefined;
+    if (problem?.type === "/errors/rejected") {
+      result = { ...problem, type: "Rejected" } as ConfirmOrderResponse;
+    } else {
+      showRefusalToast(e);            // with an `else` arm: nothing here, and a `default:` below
+    }
   }
-  switch (result.type) {
+  switch (result?.type) {
     case "Order":    { const o = result; setMessage(o.code); break; }
     case "Rejected": { const r = result; setMessage(r.reason); break; }
   }
-};
+});
+
+<Button onClick={confirm} disabled={confirm.busy} aria-busy={confirm.busy}>Confirm</Button>
 ```
+
+`useAction` is `src/platform/use-action.ts` in the generated project. This is React on
+the `shadcn` pack; the frozen frontends keep the form they had.
 
 The backend maps an error variant to an RFC-7807 ProblemDetails whose `type` is
 the error URI (the tag is clobbered), but the fields survive — so the caught body
@@ -216,12 +221,12 @@ action confirm() {
 ```
 
 ```tsx
-} catch (e) {
-  if (e instanceof ApiError) {
-    const t = (e.body as Record<string, unknown>)?.type;
-    const tag = t === "/errors/rejected" ? "Rejected" : "Blocked";
-    result = { ...(e.body as Record<string, unknown>), type: tag } as ConfirmOrderResponse;
-  } else { throw e; }
+if (problem?.type === "/errors/rejected") {
+  result = { ...problem, type: "Rejected" } as ConfirmOrderResponse;
+} else if (problem?.type === "/errors/blocked") {
+  result = { ...problem, type: "Blocked" } as ConfirmOrderResponse;
+} else {
+  showRefusalToast(e);
 }
 ```
 
@@ -276,17 +281,25 @@ Frozen targets refuse it with `loom.target-frozen-unsupported`.
 ## The effect marker
 
 A **bare** (un-`await`ed) remote mutating call in an action body has an invisible
-async boundary. The validator flags it — `loom.missing-effect-marker` (a warning
-during the Stage-2 ramp) — pointing you at the `match await` form:
+async boundary. The validator refuses it — `loom.missing-effect-marker`, an error
+— and points at the `match await` form:
 
 ```ddd
 action confirm() {
-  Orders.Order.confirm()          // ⚠ loom.missing-effect-marker
+  Orders.Order.confirm()          // ✗ loom.missing-effect-marker
 }
 ```
 
 Reads (`byId`, finders), sibling-action calls, pure helpers, and view-effects
 (`navigate` / `toast` / `signOut`) are **not** flagged.
+
+## A lost race (409)
+
+A write to an `optimisticallyConcurrent` row whose version has moved answers 409.
+A form (`CreateForm`, `OperationForm`, `WorkflowForm`) shows the server's message
+on the form, and the user reloads and submits again. A `match await` action does
+not tell a 409 apart from the operation's own error, so use a form where a lost
+race has to be reported.
 
 ## Parameter defaults — `param: T = <expr>`
 

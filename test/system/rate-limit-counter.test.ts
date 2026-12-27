@@ -13,6 +13,7 @@ const STORE = "d/platform/rate-limit.store.ts";
 const source = (o: { limit?: string; platform?: string; two?: boolean } = {}) => `
 system S {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     ${o.two ? "context Other has handlers { aggregate Thing has crud { label: string } }" : ""}
     context C {
@@ -22,7 +23,7 @@ system S {
       commandHandler Free(c: Run) { }
     }
   }
-  api A { route POST "/go" -> C.GoH  route POST "/free" -> C.Free }
+  api A { route POST "/go" send C.Go  route POST "/free" send C.Run }
   storage pg { type: postgres }
   resource s { for: C, kind: state, use: pg }
   ${o.two ? "storage first { type: postgres }  resource o { for: Other, kind: state, use: first }" : ""}
@@ -74,7 +75,7 @@ describe("the rateLimited counter", () => {
     expect(files.get(STORE)).toContain(`onDatabase(${own.slice("name: ".length)}, sqlOf<`);
     // The handler itself runs on the other one.
     expect(files.get("d/c/dispatch.ts")).toMatch(
-      /const db = onDatabase\("(?!d")\w+", connection\)/,
+      /const work = request\.on\("(?!d")\w+"\)|work = \w+\.on\("(?!d")\w+"\)/,
     );
   });
 });

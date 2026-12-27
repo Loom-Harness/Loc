@@ -18,6 +18,7 @@
 system ProjectionCrossContextScope {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
     tenancy using Organization

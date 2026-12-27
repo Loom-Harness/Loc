@@ -22,9 +22,13 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "`routedPolymorphicRead(base, ctx)` draws its variants from `ctx.aggregates`, so every variant names an aggregate of that ctx; no .ddd input reaches the throw.",
   },
 
-  "src/generator/_auth/dev-stub-id.ts#devStubIdExpr": {
+  "src/generator/_auth/required-auth.ts#requiredAuth": {
+    guardedBy: ["loom.auth-block-required"],
+  },
+
+  "src/generator/_auth/zero-id.ts#zeroIdExpr": {
     invariant:
-      "Exhaustive `never` default over the closed dev-stub language union; tsc proves no other value. (src/generator/_auth/dev-stub-id.ts:88)",
+      "Exhaustive `never` default over the closed language union; tsc proves no other value.",
   },
 
   "src/generator/_channels/wire-codec.ts#decodeValue": {
@@ -1689,6 +1693,14 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "A unit-test statement outside let/expression/call/expect/expect-throws — refused since #3133 (the test-tier statement vocabulary).",
   },
 
+  "src/generator/typescript/layout.ts#held": {
+    invariant:
+      "Emitters name `~@aggregate/<Name>` / `~@repository/<Name>` / `~@routes/<Name>` only for aggregates and parts of the contexts the deployable hosts, which the resolver is built from. (src/platform/hono/shared/emit.ts TsOutputMap)",
+  },
+  "src/generator/typescript/layout.ts#held$2": {
+    invariant:
+      "Only a built-in with `perContext` is held by two contexts, and code outside their folders that reads one is written through `inContext`, which names the context. (src/platform/hono/shared/explicit-handlers-builder.ts, src/platform/hono/shared/routes-builder.ts)",
+  },
   "src/generator/typescript/layout.ts#nodeModuleResolver": {
     invariant:
       "A body reaches a resource's verbs through a declared `resource`, whose `use:` links to a declared storage (an unknown one is a linking error), and the caller's table holds every declared resource. (src/generator/typescript/layout.ts)",
@@ -1696,10 +1708,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/typescript/layout.ts#nodeModuleResolver$2": {
     invariant:
       "Every `~@<kind>` an emitter spells comes from the layout module's own constructors (`barrel`, `aggregateModule`, …), whose kinds the resolver lists. (src/generator/typescript/layout.ts)",
-  },
-  "src/generator/typescript/layout.ts#owner": {
-    invariant:
-      "Emitters name `~@aggregate/<Name>` / `~@repository/<Name>` / `~@routes/<Name>` only for aggregates and parts of the contexts the deployable hosts, which the resolver is built from. (src/platform/hono/shared/emit.ts TsOutputMap)",
   },
   "src/generator/typescript/layout.ts#pathFor": {
     invariant:
@@ -1792,7 +1800,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The name comes off a create, call, delete or save of the body, which lowering resolved in the body's own context; a cross-context one is refused before generation.",
   },
-  "src/platform/hono/shared/body-acts.ts#save": {
+  "src/platform/hono/shared/body-acts.ts#changedRow": {
     invariant:
       "The caller renders only a save with a write behind it, and a write is the row's create or an operation on it: the create is found among the save's writes, and an operation leaves a result here.",
   },
@@ -1835,7 +1843,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",
   },
-  "src/platform/hono/shared/handler-history.ts#saveLines": {
+  "src/platform/hono/shared/handler-history.ts#savesLines": {
     invariant:
       "`parentFirstSaves` saves a row that a statement of the list created or changed since its last save, which `announcementPlan` records as a write of that save, or a created row a domain service was handed since, which `handedOnly` names and this function leaves out.",
   },
@@ -1934,10 +1942,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/workflow-send-builder.ts#send": {
     guardedBy: ["loom.workflow-send-handler"],
     note: "A send record's one catcher has a dispatch entry: a commandHandler or non-paged queryHandler in its context's dispatch module, a workflow create in the start entries `reachedWorkflowStarts` registers for every send; a paged handler is loom.workflow-send-handler (ruling 583).",
-  },
-  "src/platform/hono/shared/workflow/state.ts#tenantOfUser": {
-    invariant:
-      "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",
   },
   "src/platform/hono/shared/workflow/statements.ts#act": {
     invariant:

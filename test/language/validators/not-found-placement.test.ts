@@ -34,11 +34,13 @@ describe("notFound placement", () => {
   it("is legal in commandHandler / queryHandler / workflow create / on bodies, nested in if let and for", async () => {
     const src = ctx(`
     event Opened { customer: string }
-    commandHandler A(c: string) {
-      if let t = Ticket.find(OpenFor(c)) { t.touch() } else { notFound "no open ticket" }
+    command A { c: string }
+    commandHandler A(cmd: A) {
+      if let t = Ticket.find(OpenFor(cmd.c)) { t.touch() } else { notFound "no open ticket" }
     }
-    queryHandler B(c: string): bool {
-      if let t = Ticket.find(OpenFor(c)) { precondition t.open } else { notFound }
+    query B { c: string }
+    queryHandler B(q: B): bool {
+      if let t = Ticket.find(OpenFor(q.c)) { precondition t.open } else { notFound }
       return true
     }
     workflow w {
@@ -67,13 +69,15 @@ describe("notFound placement", () => {
 
   it("is refused when a statement follows it in its block", async () => {
     const src = ctx(`
-    commandHandler A(c: string) {
-      if let t = Ticket.find(OpenFor(c)) { t.touch() } else {
+    command A { c: string }
+    commandHandler A(cmd: A) {
+      if let t = Ticket.find(OpenFor(cmd.c)) { t.touch() } else {
         notFound
-        precondition c != ""
+        precondition cmd.c != ""
       }
     }
-    queryHandler B(c: string): bool {
+    query B { c: string }
+    queryHandler B(q: B): bool {
       notFound
       return true
     }`);
@@ -84,7 +88,8 @@ describe("notFound placement", () => {
     for (const stmt of ['notFound "no open ticket"', "notFound"]) {
       const model = parseRaw(
         ctx(`
-    commandHandler A(c: string) {
+    command A { c: string }
+    commandHandler A(cmd: A) {
       ${stmt}
     }`),
       );

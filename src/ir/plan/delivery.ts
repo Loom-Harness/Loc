@@ -136,6 +136,9 @@ export interface DeliveryRow {
   subscription?: EventSubscriptionIR;
   /** The broker binding a `channel` row is published on. */
   binding?: BrokerBinding;
+  /** The browsers hear this event from the deployable's broker consumer
+   *  (`streamedFromBroker`), so no row of it streams a frame. */
+  browsersFromBroker?: true;
 }
 
 /** The hosted context that declares the listener `sub`, or the first hosted
@@ -176,7 +179,7 @@ export function listenerDestination(
  *  claims.  Listener rows come in subscription order, then channel rows in
  *  binding order. */
 export function deliveryRows(
-  plan: Pick<ChannelPlan, "outboxEvents" | "subscriptions" | "bindings">,
+  plan: Pick<ChannelPlan, "outboxEvents" | "subscriptions" | "bindings" | "streamedFromBroker">,
   contexts: readonly BoundedContextIR[],
   sys: SystemIR | undefined,
   event: string,
@@ -211,6 +214,9 @@ export function deliveryRows(
       tenant: { from: "origin" },
       binding: b,
     });
+  }
+  if (plan.streamedFromBroker.has(event)) {
+    return rows.map((r) => ({ ...r, browsersFromBroker: true }));
   }
   return rows;
 }
@@ -332,6 +338,7 @@ export const DELIVERY_ENVELOPE = {
     "scopeid",
     "tenantid", // the event's tenant: the consumer runs as the system principal of it
     "causedby", // the originating user id — audit and logs only
+    "sentfrom", // the tenant the event was sent from; the tenant itself within one
   ],
   /** The extension attributes beyond the core set, by role. */
   attr: {
@@ -339,6 +346,7 @@ export const DELIVERY_ENVELOPE = {
     partitionKey: "partitionkey",
     causedBy: "causedby",
     tenant: "tenantid",
+    sentFrom: "sentfrom",
   },
   /** The key a delivered event carries its message id under on its way to a
    *  handler, so the inbox claim and the delivery row share one id. */
@@ -359,9 +367,10 @@ export const DELIVERY_ENVELOPE = {
 } as const;
 
 /** The destination of the row of `event` that also streams the browser
- *  frame: the first of its rows. */
+ *  frame: the first of its rows.  None where the deployable's broker consumer
+ *  streams the event: one path streams it, or each browser gets it twice. */
 export function frameDestination(rows: readonly DeliveryRow[]): string | undefined {
-  return rows[0]?.destination;
+  return rows[0]?.browsersFromBroker ? undefined : rows[0]?.destination;
 }
 
 /** Where a NEW broker consumer group starts reading.  Kafka: a work-queue
@@ -384,4 +393,38 @@ export function brokerStartPosition(
  *  Each adapter renders the claim in its own spelling. */
 export function claimsReadRows(agg: { name: string; builtin?: true }): boolean {
   return !!agg.builtin && runtimeTableStore(agg.name) !== undefined;
+}
+
+/** The listener destinations whose delivery is one tenant's alone: the whole
+ *  reaction is one `with currentTenant = <field of the event> { … }` block.
+ *  Maps the destination to that field: a delivery may park under a closed
+ *  tenant only when the tenant refused is the one the field names, which
+ *  would have been handed exactly this had it been open.  A refusal from a
+ *  block inside, or from a command the block sends, names another. */
+export function tenantBoundDestinations(
+  rows: ReadonlyMap<string, readonly DeliveryRow[]>,
+  contexts: readonly BoundedContextIR[],
+): ReadonlyMap<string, string> {
+  const bound = new Map<string, string>();
+  for (const list of rows.values()) {
+    for (const row of list) {
+      const sub = row.subscription;
+      if (row.kind !== "listener" || !sub || sub.projection) continue;
+      const wf = contexts.flatMap((c) => c.workflows).find((w) => w.name === sub.workflow);
+      if (!wf) continue;
+      // A starter runs the workflow's `on` reactors of its event too.
+      const reactors = (wf.subscriptions ?? []).filter((o) => o.event === sub.event);
+      if (sub.trigger === "create" && reactors.length > 0) continue;
+      // Two handlers for one event are two listeners: neither is read here.
+      if (sub.trigger === "on" && reactors.length > 1) continue;
+      const statements = subscriptionHandler(wf, sub)?.statements;
+      const only = statements?.length === 1 ? statements[0] : undefined;
+      if (only?.kind !== "with-tenant") continue;
+      const org = only.org;
+      if (org.kind !== "member" || org.receiver.kind !== "ref" || org.receiver.name !== sub.param)
+        continue;
+      bound.set(row.destination, org.member);
+    }
+  }
+  return bound;
 }

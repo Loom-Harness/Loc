@@ -3,6 +3,7 @@
 system LeakRuleParams {
   roles { hr staff }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org
@@ -13,7 +14,7 @@ system LeakRuleParams {
         name: string
         price: int
         cost: int mask unless currentUser.role == hr
-        invariant aboveCost: price >= cost
+        invariant aboveCost: price >= exposed(cost)
       }
     }
   }

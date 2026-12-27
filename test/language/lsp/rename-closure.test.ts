@@ -18,6 +18,7 @@ vi.setConfig({ testTimeout: 120_000 });
 const MODEL = `system Shop {
   roles { admin grants [manage] }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   api SalesApi has routes(of: Core)
   ui WebApp has pages(of: [SalesApi]), home {
     on Sales.ReceiptIssued(e) { }
@@ -44,6 +45,7 @@ const MODEL = `system Shop {
         function ready(): bool = state == Open
         operation touch() requires currentUser.role == admin { title := title }
         operation open() { precondition !ready()  state := Status.Open  touch() }
+        operation waive() { price := price with { amount: 0 } }
         operation add(qty: int) { lines += Line { qty: qty } }
       }
       aggregate Receipt has crud { note: string  item: Item id?  total: int }

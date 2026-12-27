@@ -18,6 +18,7 @@ import {
   queryHandler,
   requiresStmt,
   returnStmt,
+  rowsOf,
   targetFields,
 } from "../../api/index.js";
 import { getHandlerName, getReadSource } from "./_get-shared.js";
@@ -33,9 +34,10 @@ import { QUERY_PARAM, queryRecordName, recordLocal } from "./_handlers-shared.js
  *
  *   ↓ Shop gains
  *
- *   queryHandler GetOrderByCode(code: string): Order {
+ *   query GetOrderByCode { code: string }
+ *   queryHandler GetOrderByCode(query: GetOrderByCode): Order {
  *     requires Clerks()
- *     if let order = Orders.find(ByCode(code)) {
+ *     if let order = Orders.find(ByCode(query.code)) {
  *       return order
  *     } else {
  *       notFound "not_found"
@@ -43,8 +45,8 @@ import { QUERY_PARAM, queryRecordName, recordLocal } from "./_handlers-shared.js
  *   }
  *
  *   // the key form reads the key itself — `getBy` answers the 404 on a miss:
- *   queryHandler GetOrderByCode(code: string): Order {
- *     let order = Orders.getBy(code: code)
+ *   queryHandler GetOrderByCode(query: GetOrderByCode): Order {
+ *     let order = Orders.getBy(code: query.code)
  *     return order
  *   }
  *
@@ -55,7 +57,7 @@ import { QUERY_PARAM, queryRecordName, recordLocal } from "./_handlers-shared.js
  *  `getRoute` mounts
  *  it on the URL that find had (`GET /orders/by_code?code=…`), so a client of
  *  the find keeps its URL.  The read's params (the key's columns) become the
- *  handler's params, each typed as declared.  `requires:` names a parameterless
+ *  record's fields, each typed as declared.  `requires:` names a parameterless
  *  function-form `policy`, spliced as the first body statement — the
  *  `pagedHandler(requires:)` rule. */
 export default defineMacro({
@@ -120,15 +122,19 @@ export default defineMacro({
       // the factories so a `Money` / `X id` type keeps its resolved type.
       const critParams = src.criterion.params.filter((p) => p.type != null);
       fields = critParams.map((p) => field(p.name, cloneTypeRef(p.type as TypeRef)));
-      const lookup = memberAccess(nameRef(repo.name), repoOpVerb("select-one", "criterion"), {
-        call: true,
-        args: [
-          callExpr(
-            src.criterion.name,
-            critParams.map((p) => ({ value: fromQuery(p.name) })),
-          ),
-        ],
-      });
+      const lookup = memberAccess(
+        rowsOf(src.aggName, repo.name),
+        repoOpVerb("select-one", "criterion"),
+        {
+          call: true,
+          args: [
+            callExpr(
+              src.criterion.name,
+              critParams.map((p) => ({ value: fromQuery(p.name) })),
+            ),
+          ],
+        },
+      );
       // The miss answers the find-absence token (RS-27), the `detail` the
       // declared find's route answered — and the key form's `getBy` answers.
       read = [
@@ -151,7 +157,7 @@ export default defineMacro({
       read = [
         letStmt(
           local,
-          memberAccess(nameRef(repo.name), repoOpVerb("load-by-key", "key"), {
+          memberAccess(rowsOf(src.aggName, repo.name), repoOpVerb("load-by-key", "key"), {
             call: true,
             namedArgs: src.columns.map((c) => ({ name: c, value: fromQuery(c) })),
           }),

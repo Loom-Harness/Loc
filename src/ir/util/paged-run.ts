@@ -15,7 +15,13 @@
  *  the emitters can't disagree about the shape.  Lives in `ir/util/` because
  *  enrich, validate and generator consumers all read it. */
 
-import { PAGED_QUERY_PARAMS, pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
+import {
+  PAGING_CONTROLS,
+  PAGING_WIRE,
+  type PagingControl,
+  pagingControl,
+} from "../../util/paging-controls.js";
+import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
 import {
   type BoundedContextIR,
   type CommandHandlerIR,
@@ -148,7 +154,7 @@ type EventStreamRead = Extract<WorkflowStmtIR, { kind: "event-stream-let" }>;
 
 /** The event-stream read a paged queryHandler returns —
  *
- *    queryHandler H(id: X id): XEvent paged { let e = Xs.events(id); return e }
+ *    queryHandler H(q: H): XEvent paged { let e = Xs.events(id); return e }
  *
  *  — the returned `let`-ref bound to a TOP-LEVEL `events(id)` read.  The page
  *  window comes from the handler's route, like a paged run's.  `undefined`
@@ -245,14 +251,14 @@ export function pagesInReadOrder(h: Pick<QueryHandlerIR, "statements" | "returnV
   return (pagedRowRead(h) ?? returnedListRead(h)) !== undefined;
 }
 
-/** The paging controls the route of a paged handler takes, in wire spelling: all
+/** The paging controls the route of a paged handler takes, as a model names them: all
  *  four, or `page` / `pageSize` alone for rows that come in the read's order.
  *  A field of these names in the handler's `query` record IS the control: the
  *  route parses it once and the paged read takes it. */
 export function pagingControls(
   h: Pick<QueryHandlerIR, "statements" | "returnValue">,
-): readonly string[] {
-  return pagesInReadOrder(h) ? ["page", "pageSize"] : PAGED_QUERY_PARAMS;
+): readonly PagingControl[] {
+  return pagesInReadOrder(h) ? ["page", "pageSize"] : PAGING_CONTROLS;
 }
 
 /** The workflow instance lists and projection rows a context's paged handlers
@@ -297,7 +303,7 @@ export function pagedListIsSingleTable(agg: {
 export function writtenPageControls(
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: BoundedContextIR,
-): readonly ParamIR[] {
+): readonly (ParamIR & { readonly name: PagingControl })[] {
   if (!h.extern || !h.returnType || !pagedReturn(h.returnType)) return [];
   const declared = new Set(
     h.params.flatMap((p) => (requestRecordFor(p.type, ctx)?.fields ?? [p]).map((f) => f.name)),
@@ -305,9 +311,19 @@ export function writtenPageControls(
   return PAGE_CONTROLS.filter((c) => !declared.has(c.name));
 }
 
-const PAGE_CONTROLS: readonly ParamIR[] = [
+/** The query key of the slot `name` a routed handler declares: a hand-written
+ *  page's own `sortKey` / `sortDir` rides as the control's key. */
+export function writtenControlWire(
+  h: CommandHandlerIR | QueryHandlerIR,
+  name: string,
+): string | undefined {
+  const control = h.extern && h.returnType && pagedReturn(h.returnType) && pagingControl(name);
+  return control ? PAGING_WIRE[control] : undefined;
+}
+
+const PAGE_CONTROLS: readonly (ParamIR & { readonly name: PagingControl })[] = [
   { name: "page", type: { kind: "primitive", name: "int" } },
   { name: "pageSize", type: { kind: "primitive", name: "int" } },
-  { name: "sort", type: { kind: "primitive", name: "string" } },
-  { name: "dir", type: { kind: "primitive", name: "string" } },
+  { name: "sortKey", type: { kind: "primitive", name: "string" } },
+  { name: "sortDir", type: { kind: "primitive", name: "string" } },
 ];

@@ -188,9 +188,9 @@ on:
       - 'API call (typed in-system call runtime e2e)'
       - 'OIDC auth (full-compose runtime e2e)'
       - 'Behavioral e2e — .NET (persistence: dapper)'
-      - 'Behavioral e2e — .NET (ASP.NET + EF Core)'
+      - 'Behavioral e2e — .NET (ASP.NET \+ EF Core)'
       - 'Behavioral e2e — Elixir (plain Ecto/Phoenix)'
-      - 'Behavioral e2e — Java (Spring Boot + JPA)'
+      - 'Behavioral e2e — Java (Spring Boot \+ JPA)'
       - 'Behavioral e2e — node/Hono (MikroORM)'
       - 'Behavioral e2e — Python (FastAPI)'
       - 'Behavioral e2e (headless, no docker)'
@@ -210,6 +210,7 @@ on:
       - 'Corpus compile gate (Elixir)'
       - 'Cross-backend response differential (report-only)'
       - 'Frozen scope'
+      - 'Queue same tree'
       - '.NET build verification'
       - '.NET observability events (runtime e2e)'
       - '.NET OIDC auth (runtime e2e)'
@@ -224,8 +225,8 @@ on:
       - 'Flake budget (per-leg pass rates)'
       - 'Frontend full-stack e2e (nightly, no docker)'
       - 'Generated a11y (axe-core)'
-      - 'Generated size + boot budget'
-      - 'SAST over generated auth + tenancy'
+      - 'Generated size \+ boot budget'
+      - 'SAST over generated auth \+ tenancy'
       - 'Generated Angular build'
       - 'Generated Angular e2e'
       - 'Generated Feliz build'
@@ -250,7 +251,7 @@ on:
       - 'Migration evolution (runtime e2e)'
       - 'Runtime role (runtime e2e)'
       - 'Multi-backend store (runtime e2e)'
-      - 'Deploy landing page + playground to GitHub Pages'
+      - 'Deploy landing page \+ playground to GitHub Pages'
       - 'Pairwise combination corpus'
       - 'Phoenix / LiveView UI smoke (runtime e2e)'
       - 'Playground e2e (no-network)'
@@ -265,11 +266,13 @@ on:
       - 'Timer single-fire (runtime e2e)'
       - 'First user (runtime e2e)'
       - 'Gateway (runtime e2e)'
-      - 'Tests + coverage'
+      - 'Tests \+ coverage'
       - 'Lint GitHub Actions workflows'
       - 'Quality delta (weekly)'
 
 permissions:
+  # Before a success the gate lists the head's workflow runs (`fetchOpenRuns`).
+  actions: read
   checks: write
   contents: read
   # Sweep mode lists open PRs to reconcile their verdicts.

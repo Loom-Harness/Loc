@@ -636,27 +636,24 @@
       "seq": 47,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 48,
-      "method": "POST",
-      "path": "/api/cars/{id}/soft_delete",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Car {id} not found",
-        "instance": "/api/cars/{id}/soft_delete",
-        "params": {
-          "type": "Fleet.Car"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -696,6 +693,23 @@
     {
       "seq": 51,
       "method": "POST",
+      "path": "/api/cars/{id}/soft_delete",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Car {id} not found",
+        "instance": "/api/cars/{id}/soft_delete",
+        "params": {
+          "type": "Fleet.Car"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
       "path": "/api/cars/{id}/update",
       "status": 404,
       "body": {
@@ -711,7 +725,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 53,
       "method": "POST",
       "path": "/api/cars",
       "status": 201,
@@ -720,32 +734,16 @@
       }
     },
     {
-      "seq": 53,
-      "method": "GET",
-      "path": "/api/cars/{id}",
-      "status": 200,
-      "body": {
-        "deletedAt": null,
-        "id": "<volatile:key>",
-        "plate": "LADDER-C",
-        "rowVersion": 1,
-        "seats": 2
-      }
-    },
-    {
       "seq": 54,
       "method": "GET",
       "path": "/api/cars/{id}",
-      "status": 404,
+      "status": 401,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Car {id} not found",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/cars/{id}",
         "instance": "/api/cars/{id}",
-        "params": {
-          "type": "Fleet.Car"
-        },
-        "status": 404,
-        "title": "Not Found",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
@@ -765,6 +763,50 @@
     {
       "seq": 56,
       "method": "GET",
+      "path": "/api/cars/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Car {id} not found",
+        "instance": "/api/cars/{id}",
+        "params": {
+          "type": "Fleet.Car"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/cars/{id}",
+      "status": 200,
+      "body": {
+        "deletedAt": null,
+        "id": "<volatile:key>",
+        "plate": "LADDER-C",
+        "rowVersion": 1,
+        "seats": 2
+      }
+    },
+    {
+      "seq": 58,
+      "method": "GET",
+      "path": "/api/cars",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/cars",
+        "instance": "/api/cars",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 59,
+      "method": "GET",
       "path": "/api/cars",
       "status": 200,
       "body": {
@@ -784,7 +826,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 60,
       "method": "GET",
       "path": "/api/cars",
       "status": 200,
@@ -797,7 +839,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 61,
       "method": "GET",
       "path": "/api/cars",
       "status": 200,
@@ -818,7 +860,21 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/cars/by_plate?p=LADDER-C",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/cars/by_plate",
+        "instance": "/api/cars/by_plate",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 63,
       "method": "GET",
       "path": "/api/cars/by_plate?p=LADDER-C",
       "status": 200,
@@ -831,7 +887,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 64,
       "method": "GET",
       "path": "/api/cars/by_plate?p=LADDER-C",
       "status": 404,
@@ -848,7 +904,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 65,
       "method": "GET",
       "path": "/api/cars/by_plate?p=LADDER-C",
       "status": 200,
@@ -861,7 +917,21 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 66,
+      "method": "GET",
+      "path": "/api/cars/by_plate_any_tenant?p=LADDER-C",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/cars/by_plate_any_tenant",
+        "instance": "/api/cars/by_plate_any_tenant",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 67,
       "method": "GET",
       "path": "/api/cars/by_plate_any_tenant?p=LADDER-C",
       "status": 200,
@@ -874,7 +944,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 68,
       "method": "GET",
       "path": "/api/cars/by_plate_any_tenant?p=LADDER-C",
       "status": 200,
@@ -887,7 +957,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 69,
       "method": "GET",
       "path": "/api/cars/by_plate_any_tenant?p=LADDER-C",
       "status": 200,
@@ -900,7 +970,21 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 70,
+      "method": "GET",
+      "path": "/api/vehicles/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/vehicles/{id}",
+        "instance": "/api/vehicles/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 71,
       "method": "GET",
       "path": "/api/vehicles/{id}",
       "status": 200,
@@ -914,7 +998,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 72,
       "method": "GET",
       "path": "/api/vehicles/{id}",
       "status": 404,
@@ -928,7 +1012,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 73,
       "method": "GET",
       "path": "/api/vehicles/{id}",
       "status": 200,
@@ -942,126 +1026,78 @@
       }
     },
     {
-      "seq": 68,
-      "method": "GET",
-      "path": "/api/vehicles",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "deletedAt": null,
-            "id": "<volatile:key>",
-            "plate": "LADDER-C",
-            "rowVersion": 1,
-            "seats": 2,
-            "type": "Car"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 69,
-      "method": "GET",
-      "path": "/api/vehicles",
-      "status": 200,
-      "body": {
-        "items": [],
-        "page": 1,
-        "pageSize": 20,
-        "total": 0,
-        "totalPages": 0
-      }
-    },
-    {
-      "seq": 70,
-      "method": "GET",
-      "path": "/api/vehicles",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "deletedAt": null,
-            "id": "<volatile:key>",
-            "plate": "LADDER-C",
-            "rowVersion": 1,
-            "seats": 2,
-            "type": "Car"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 71,
-      "method": "POST",
-      "path": "/api/trucks",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 72,
-      "method": "GET",
-      "path": "/api/trucks",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "payloadKg": 1,
-            "plate": "LADDER-T",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 73,
-      "method": "GET",
-      "path": "/api/trucks",
-      "status": 200,
-      "body": {
-        "items": [],
-        "page": 1,
-        "pageSize": 20,
-        "total": 0,
-        "totalPages": 0
-      }
-    },
-    {
       "seq": 74,
       "method": "GET",
-      "path": "/api/trucks",
-      "status": 200,
+      "path": "/api/vehicles",
+      "status": 401,
       "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "payloadKg": 1,
-            "plate": "LADDER-T",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/vehicles",
+        "instance": "/api/vehicles",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 75,
+      "method": "GET",
+      "path": "/api/vehicles",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "deletedAt": null,
+            "id": "<volatile:key>",
+            "plate": "LADDER-C",
+            "rowVersion": 1,
+            "seats": 2,
+            "type": "Car"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 76,
+      "method": "GET",
+      "path": "/api/vehicles",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 77,
+      "method": "GET",
+      "path": "/api/vehicles",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "deletedAt": null,
+            "id": "<volatile:key>",
+            "plate": "LADDER-C",
+            "rowVersion": 1,
+            "seats": 2,
+            "type": "Car"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 78,
       "method": "POST",
       "path": "/api/trucks",
       "status": 201,
@@ -1070,14 +1106,104 @@
       }
     },
     {
-      "seq": 76,
+      "seq": 79,
+      "method": "GET",
+      "path": "/api/trucks",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/trucks",
+        "instance": "/api/trucks",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 80,
+      "method": "GET",
+      "path": "/api/trucks",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "payloadKg": 1,
+            "plate": "LADDER-T",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 81,
+      "method": "GET",
+      "path": "/api/trucks",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 82,
+      "method": "GET",
+      "path": "/api/trucks",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "payloadKg": 1,
+            "plate": "LADDER-T",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 83,
+      "method": "POST",
+      "path": "/api/trucks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 84,
+      "method": "POST",
+      "path": "/api/trucks/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/trucks/{id}/update",
+        "instance": "/api/trucks/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 85,
       "method": "POST",
       "path": "/api/trucks/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 77,
+      "seq": 86,
       "method": "POST",
       "path": "/api/trucks/{id}/update",
       "status": 404,
@@ -1094,14 +1220,14 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 87,
       "method": "POST",
       "path": "/api/trucks/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 79,
+      "seq": 88,
       "method": "POST",
       "path": "/api/drivers",
       "status": 201,
@@ -1110,7 +1236,21 @@
       }
     },
     {
-      "seq": 80,
+      "seq": 89,
+      "method": "GET",
+      "path": "/api/drivers/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/drivers/{id}",
+        "instance": "/api/drivers/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 90,
       "method": "GET",
       "path": "/api/drivers/{id}",
       "status": 200,
@@ -1123,7 +1263,7 @@
       }
     },
     {
-      "seq": 81,
+      "seq": 91,
       "method": "GET",
       "path": "/api/drivers/{id}",
       "status": 404,
@@ -1140,7 +1280,7 @@
       }
     },
     {
-      "seq": 82,
+      "seq": 92,
       "method": "GET",
       "path": "/api/drivers/{id}",
       "status": 200,
@@ -1153,7 +1293,7 @@
       }
     },
     {
-      "seq": 83,
+      "seq": 93,
       "method": "POST",
       "path": "/api/drivers",
       "status": 201,
@@ -1162,7 +1302,21 @@
       }
     },
     {
-      "seq": 84,
+      "seq": 94,
+      "method": "GET",
+      "path": "/api/drivers",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/drivers",
+        "instance": "/api/drivers",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 95,
       "method": "GET",
       "path": "/api/drivers",
       "status": 200,
@@ -1184,14 +1338,14 @@
       ]
     },
     {
-      "seq": 85,
+      "seq": 96,
       "method": "GET",
       "path": "/api/drivers",
       "status": 200,
       "body": []
     },
     {
-      "seq": 86,
+      "seq": 97,
       "method": "GET",
       "path": "/api/drivers",
       "status": 200,
@@ -1213,7 +1367,7 @@
       ]
     },
     {
-      "seq": 87,
+      "seq": 98,
       "method": "POST",
       "path": "/api/drivers",
       "status": 201,
@@ -1222,7 +1376,21 @@
       }
     },
     {
-      "seq": 88,
+      "seq": 99,
+      "method": "GET",
+      "path": "/api/crews",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/crews",
+        "instance": "/api/crews",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 100,
       "method": "GET",
       "path": "/api/crews",
       "status": 200,
@@ -1260,7 +1428,7 @@
       }
     },
     {
-      "seq": 89,
+      "seq": 101,
       "method": "GET",
       "path": "/api/crews",
       "status": 200,
@@ -1273,7 +1441,7 @@
       }
     },
     {
-      "seq": 90,
+      "seq": 102,
       "method": "GET",
       "path": "/api/crews",
       "status": 200,

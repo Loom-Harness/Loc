@@ -143,7 +143,7 @@ describe("callers of module-global mutators dispose of what they write", () => {
     // This is the control: without it, renaming a mutator (or breaking the
     // walker) turns the whole gate green while it checks nothing.
     expect(sites.length).toBeGreaterThanOrEqual(6);
-    expect(sites.map((s) => s.mutator).filter((m) => m === "registerMacro").length).toBe(6);
+    expect(sites.map((s) => s.mutator).filter((m) => m === "registerMacro").length).toBe(7);
   });
 
   it("leaves nothing undisposed", () => {

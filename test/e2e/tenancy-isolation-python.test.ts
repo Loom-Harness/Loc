@@ -4,13 +4,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
-import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import {
   assertCrossTenantIsolation,
   freePort,
   startPostgres,
   waitForReady,
+  writeSignedInModel,
 } from "./support/tenancy-isolation-harness.js";
 
 // ---------------------------------------------------------------------------
@@ -18,7 +18,7 @@ import {
 // tenancy-isolation.test.ts).  Same corpus fixture + same shared assertions;
 // only the boot differs (uv sync + uvicorn).  Proves the tenantOwned stamp +
 // filter agree at RUNTIME on FastAPI/SQLAlchemy, driving two principals via
-// the dev-stub `x-dev-claims` header (parity landed in #1673).
+// their signed tokens.
 //
 // Opt-in: LOOM_TENANCY_E2E_PYTHON=1.  Needs `uv` on PATH + docker (postgres
 // sidecar) or LOOM_TENANCY_PG_URL.
@@ -53,9 +53,9 @@ describe.skipIf(!ENABLED)(
           "utf8",
         );
         const dddPath = path.join(outDir, "tenancy-owned-python.ddd");
-        fs.writeFileSync(
+        await writeSignedInModel(
           dddPath,
-          asRoot(fixture.replace("__PLATFORM__", platformSource("python"))),
+          fixture.replace("__PLATFORM__", platformSource("python")),
         );
         execSync(
           `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,

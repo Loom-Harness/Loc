@@ -38,7 +38,7 @@ const SRC = `
 
 async function routes(): Promise<string> {
   const files = await generateBackendFiles(SRC, "node");
-  return files.get("host/query-projections.ts")!;
+  return files.get("host/query-projections.store.ts")!;
 }
 
 describe("hono grouped aggregation (group by)", () => {
@@ -57,6 +57,7 @@ const GATED = `
   system S {
     roles { admin }
     user { id: string role: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain D { context C has handlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order is optimisticallyConcurrent { status: OrderStatus  total: money }
@@ -79,7 +80,7 @@ describe("hono grouped aggregation `requires` gate", () => {
   it("reads currentUser and throws 403 BEFORE the grouped query", async () => {
     const files = await generateSystemFiles(withPlurals(GATED));
     const routes = [...files].find(([k]) => k.endsWith("api/routes.ts"))![1];
-    const p = [...files].find(([k]) => k.endsWith("host/query-projections.ts"))![1];
+    const p = [...files].find(([k]) => k.endsWith("host/query-projections.store.ts"))![1];
     expect(routes).toContain('.get("currentUser")');
     expect(routes).toContain(
       'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError("Forbidden: projection AdminSalesByStatus");',

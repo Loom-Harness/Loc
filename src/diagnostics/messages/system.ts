@@ -35,6 +35,14 @@ export const messages = {
     `deployable '${p.deployable}' has \`port: ${p.port}\`, which is no port number.  Write one from 1 to 65535.`,
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} calls the write \`${p.api}.${p.operation}(…)\` outside a \`match await\`, so nothing is sent and no outcome is handled.  A write is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation, with \`Ok => …\` for one that returns nothing; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
+  // src/ir/validate/checks/ui-api-answer-checks.ts
+  "loom.api-answer-out-of-place": (p: { place: unknown; read: unknown }) =>
+    `${p.place} uses what \`${p.read}(…)\` answers, and has no answer yet when it runs: the server ` +
+    `replies later. Use the answer in the page's body, where an element waits for it, or in an action ` +
+    `through a handle (\`use order = …\`, then \`order.data.status\`), for which the page waits.`,
+  "loom.api-answer-out-of-place#no-text": (p: { read: unknown }) =>
+    `\`${p.read}(…)\` answers a record or a list, which is no text to show. Name a field of it, or list ` +
+    `its rows with \`For\` or \`Table\`.`,
   "loom.api-use-not-a-call": (p: { name: unknown }) =>
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
@@ -45,6 +53,16 @@ export const messages = {
     `'${p.operation}'.  A page names an operation by its operationId (\`shipOrder\`, \`getOrderById\`, ` +
     `\`canShipOrder\`); check the spelling, or route the operation in the api (\`has routes(of: …)\` writes every ` +
     `route of a subdomain).`,
+  "loom.api-call-unknown-operation#form": (p: {
+    form: unknown;
+    api: unknown;
+    operation: unknown;
+    nearest?: unknown;
+  }) =>
+    `\`${p.form} { ${p.api}.${p.operation} }\`: api '${p.api}' routes no operation named '${p.operation}'. ` +
+    (p.nearest
+      ? `Did you mean \`${p.api}.${p.nearest}\`?`
+      : `Check the spelling, or route it in the api.${p.form === "WorkflowForm" ? " A workflow that only an event starts has no start to call." : ""}`),
   "loom.api-call-unknown-operation#list-read": (p: {
     site: unknown;
     api: unknown;
@@ -67,8 +85,9 @@ export const messages = {
     operation: unknown;
     arg: unknown;
     params: unknown;
+    suggestion?: unknown;
   }) =>
-    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.  Its parameters: ${p.params}.`,
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.${didYouMean(p.suggestion)}  Its parameters: ${p.params}.`,
   "loom.api-call-argument#wrong-id": (p: {
     site: unknown;
     api: unknown;
@@ -481,9 +500,6 @@ export const messages = {
     listName: unknown;
   }) =>
     `${p.location}: '${p.resourceName}.${p.verb}(...)' — api '${p.apiName}' has no operation '${p.verb}'.  The list read is \`${p.resourceName}.${p.listName}()\`.`,
-  "loom.queue-stats-name-reserved": (p: { context: unknown }) =>
-    `context '${p.context}' calls a queue's \`stats()\`, whose answer is the built-in record ` +
-    `'QueueStats' (\`{ depth, consumers }\`), so no declaration there may take the name. Rename the declaration.`,
   "loom.resource-read-gate-placement": (p: { workflow: unknown; resource: unknown }) =>
     `workflow '${p.workflow}' reads '${p.resource}', which \`policy { read ${p.resource} requires … }\` ` +
     `gates; a gated resource is read from a queryHandler or commandHandler, where the gate runs ` +
@@ -515,6 +531,10 @@ export const messages = {
     `api '${p.name}' declares 'httpStatus ${p.record} -> ${p.code}', a redirect, but route '${p.label}' sends '${p.record}' with no \`header "Location"\` in its reply. A redirect names its target: bind a result field to it (\`reply { url: header "Location" }\`).`,
   "loom.deployable-origin": (p: { name: unknown; origin: unknown }) =>
     `deployable '${p.name}' lists origin "${p.origin}", which is not an origin. Write the scheme and host, and the port if any, with no path: "https://shop.example".`,
+  "loom.api-status-error-code": (p: { name: unknown; record: unknown; code: unknown }) =>
+    `api '${p.name}' answers the error '${p.record}' with ${p.code}. An error's status is from 400 to 599.`,
+  "loom.api-status-duplicate": (p: { api: unknown; record: unknown }) =>
+    `api '${p.api}' has two 'httpStatus ${p.record}' lines, and only the last applies. Remove one.`,
   "loom.api-status-unknown": (p: { name: unknown; record: unknown }) =>
     `api '${p.name}' declares 'httpStatus ${p.record} -> …', but '${p.record}' is neither an error record this api can return nor a record one of its routes sends. Name an 'error' record (or a stdlib error such as NotFound) to set its status, or the command record of a route ('route POST "/x" send Ctx.${p.record}') to declare 201.`,
 

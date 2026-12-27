@@ -90,12 +90,15 @@ import {
   renderRouteLink,
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
-import { localizedModelText } from "./i18n-emit.js";
+import { localizedModelTextNode } from "./i18n-emit.js";
 import { storeMemberLocal } from "./js-target-helpers.js";
-import { emitUserComponent } from "./primitives/controls.js";
+import { emitUserComponent, renderQueryView } from "./primitives/controls.js";
+import { isReferencePair } from "./reference-pair.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
 import { wirePackChromeImport } from "./render-primitive.js";
+import { readPartValue, viewOverAnswer } from "./shared/api-answer.js";
 import { describeReceiver, positionalArgs } from "./shared/args.js";
+import { wholeListFact } from "./shared/whole-list.js";
 import type {
   ChildSlot,
   DataBinding,
@@ -330,38 +333,12 @@ export interface WalkResult {
 
 /** Component names the React walker accepts as the TOP-LEVEL `body:`
  *  of a page or component.  Used by `isWalkableLayoutBody` to fast-
- *  fail dispatch when a body is neither a scaffold archetype nor a
- *  layout primitive — those pages stay silent.  Exported so the
+ *  fail dispatch when a body is no page element: it renders no page, which
+ *  `src/system/give-up-report.ts` reports.  Exported so the
  *  conformance completeness guard
  *  (`test/conformance/showcase-completeness.test.ts`) can assert the
- *  showcase fixture exercises every walker primitive.
- *
- *  Note: this is a STRICT SUBSET of the registry's layout-group TSX
- *  renderers — `Action` and `For` are child primitives, not meaningful
- *  as top-level page bodies (Action is a button child of a Toolbar; For
- *  renders as JSX children).  Kept as a hand-list so editing one
- *  primitive in the registry doesn't accidentally promote it to
- *  page-body-eligible.  The completeness test
- *  (`test/language/walker-stdlib-completeness.test.ts`) pins the
- *  language-side admissibility sets against the registry; this set
- *  is a different concern (page-body eligibility) and stays here as
- *  a filtered view of `WALKER_LAYOUT_PRIMITIVES` — the exclusion list
- *  below is the load-bearing piece, not the included names. */
-const NON_PAGE_BODY_LAYOUT_PRIMITIVES: ReadonlySet<string> = new Set<string>([
-  // Action — single-button operation invocation; child of Toolbar, not
-  // a page body root.
-  "Action",
-  // For — list-comprehension; renders as JSX children, not a page body.
-  "For",
-  // (MultilineField / SelectField are NOT here: they are real controlled
-  // inputs, page-body-eligible exactly like Field / Toggle.  `Switch` is not in
-  // the stdlib at all — page-metamodel.md subsumes it under `match`, and Toggle
-  // is the bool input.)
-]);
-
-export const STDLIB_LAYOUT_COMPONENTS: ReadonlySet<string> = new Set(
-  [...WALKER_LAYOUT_PRIMITIVES].filter((n) => !NON_PAGE_BODY_LAYOUT_PRIMITIVES.has(n)),
-);
+ *  showcase fixture exercises every walker primitive. */
+export const STDLIB_LAYOUT_COMPONENTS: ReadonlySet<string> = WALKER_LAYOUT_PRIMITIVES;
 
 export function isWalkableLayoutBody(
   body: ExprIR | undefined,
@@ -498,6 +475,8 @@ export function walkBody(
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
   /** See `WalkEnv.storeReserved`. */
   storeReserved: ReadonlySet<string> | undefined = undefined,
+  /** See `WalkEnv.awaiting`. */
+  awaiting: ReadonlyMap<string, string[]> = new Map(),
 ): WalkResult {
   const apiParamNames = new Map<string, string>();
   for (const p of apiParams) apiParamNames.set(p.name, p.apiName);
@@ -511,6 +490,7 @@ export function walkBody(
     paramTypes,
     pageRoutes,
     navGates,
+    awaiting,
     authUi,
     i18nPrefix,
     usedParams: new Set(),
@@ -646,6 +626,8 @@ export interface WalkEnv {
   routeBase?: string;
   paramNames: ReadonlySet<string>;
   stateNames: ReadonlySet<string>;
+  /** The page's actions and what a run of each awaits (`awaitingActions`). */
+  awaiting?: ReadonlyMap<string, string[]>;
   /** Page/component `derived` binding names.  A body ref to one resolves
    *  to the hoisted computed (read with the same per-framework idiom as a
    *  state read — React bare, Vue `.value` in handler, Angular `()`); the
@@ -663,6 +645,10 @@ export interface WalkEnv {
   /** Page name → route path, so an `Action`'s `then: navigate(<Page>,
    *  …)` effect targets the page's real declared route. */
   pageRoutes?: ReadonlyMap<string, string>;
+  /** Set where an action's statements render: the reads whose state the actions
+   *  test themselves (`testedInActions`).  The answer of any other read is there
+   *  when the action runs, because the page waits for it. */
+  actionTests?: ReadonlySet<string>;
   /** Page route → the gate a menu link to it evaluates (`navLinkGates`).  A
    *  `NavLink` whose route is here renders behind it and sets `usesCurrentUser`. */
   navGates?: ReadonlyMap<string, ExprIR>;
@@ -696,6 +682,10 @@ export interface WalkEnv {
    *  explicit `paged: true` (the binding IS the envelope) and on any target
    *  owning the resolution through `renderPagedEnvelopeMember`. */
   pagedEnvelopeBindings?: ReadonlyMap<string, string>;
+  /** Lambda params bound to a list read WHOLE (a `DataGrid`'s view), mapped to
+   *  its row array.  No envelope holds the page facts there, so `rows.total` is
+   *  answered from the array (`wholeListFact`). */
+  wholeListBindings?: ReadonlyMap<string, string>;
   /** Lambda params bound to a query's ROW SET — the `data:` param of a
    *  non-`single` `QueryView`.  Such a param carries no array `TypeIR`
    *  (lowering leaves UI-primitive lambda params at the `string` placeholder)
@@ -795,6 +785,9 @@ export interface Sink {
    *  separate map keeps LIST bindings from being mistaken for record ones by
    *  the `OperationForm`/`Action` resolution that reads `paramTypes`.) */
   listRowAggregates?: ReadonlyMap<string, string>;
+  /** `data:` params bound to the rows of a list-shaped projection: plain
+   *  records of the `select`, with no `id` of their own. */
+  projectionRows?: ReadonlySet<string>;
   /** Set by `emitTabs` to the first `Tabs`' default value — drives the shell's
    *  controlled tab-state declaration (Vue). Optional; only the tabs path writes it. */
   tabsDefault?: string;
@@ -1041,6 +1034,21 @@ export interface OperationFormState extends FormStateBase {
   triggerGated?: true;
 }
 
+/** Is a `navigate` target a path computed at run time?  A string literal is a
+ *  route path, and a name that nothing on the page binds is a page. */
+function isComputedPath(to: ExprIR, ctx: WalkContext): boolean {
+  if (to.kind === "literal") return to.lit !== "string";
+  if (to.kind !== "ref") return true;
+  return (
+    !ctx.pageRoutes?.has(to.name) &&
+    (to.refKind === "store-field" ||
+      ctx.lambdaParams.has(to.name) ||
+      ctx.stateNames.has(to.name) ||
+      ctx.derivedNames.has(to.name) ||
+      ctx.paramNames.has(to.name))
+  );
+}
+
 /** Resolve a `navigate(<Page>[, <state>])` CALL — in `then:` position (where
  *  `emitActionThen` has always handled it) or as a bare STATEMENT in a page
  *  `action` body (where nothing did, so it fell through to the generic
@@ -1059,6 +1067,12 @@ export function tryRenderNavigateCall(
 ): string | undefined {
   if (name !== "navigate") return undefined;
   const pageRef = args[0];
+  // A COMPUTED path (`navigate("/orders/" + oid)`, or a state field or a
+  // binding that holds one) is an expression, never a page name.
+  if (pageRef && isComputedPath(pageRef, ctx) && ctx.target.renderComputedNavigate) {
+    ctx.usesNavigate = true;
+    return ctx.target.renderComputedNavigate(emitExpr(pageRef, ctx));
+  }
   // A STRING first argument is a literal route path (`navigate("/orders")`).
   // `pageRoutes` is keyed by the page's bare name, and the scaffold names every
   // aggregate's list page `List` inside its own `area` — so a page REF cannot
@@ -1100,6 +1114,8 @@ export function walk(
   // expressions (`WalkerTarget.renderTextContentOverride`).
   const text = ctx.target.renderTextContentOverride?.(expr, ctx);
   if (text !== undefined) return text;
+  const answer = viewOverAnswer(expr, ctx);
+  if (answer) return renderQueryView(answer.view, ctx, depth, answer);
   // A data read in child position renders as its access site, interpolated.
   const access = detectDataAccess(expr, ctx);
   if (access) {
@@ -1111,7 +1127,7 @@ export function walk(
       return emitComponent(expr, ctx, depth, slot);
     case "modelText":
       // `label(…)` / `plural(…)` as a markup child — its translated text.
-      return ctx.target.renderInterpolation(localizedModelText(ctx, expr.key, expr.defaultText), {
+      return ctx.target.renderInterpolation(localizedModelTextNode(ctx, expr), {
         kind: "primitive",
         name: "string",
       });
@@ -1576,12 +1592,32 @@ export function renderActionHandlers(
         : baseCtx.target.framework === "react"
           ? wireTsOfActionParam(action)
           : undefined;
+    const typedParam = `${param ?? ""}${param && paramTs ? `: ${paramTs}` : ""}`;
+    if (isAsync && isReferencePair(baseCtx)) {
+      addPageImport(baseCtx, "../platform/use-action", "useAction");
+      out.push(
+        `const ${action.name} = useAction(async (${typedParam}) => { ${bodyStmts.join(" ")} });`,
+      );
+      continue;
+    }
     out.push(
       baseCtx.target.renderNamedHandler?.(action.name, param, bodyStmts, { async: isAsync }) ??
-        `const ${action.name} = ${asyncKw}(${param ?? ""}${param && paramTs ? `: ${paramTs}` : ""}) => { ${bodyStmts.join(" ")} };`,
+        `const ${action.name} = ${asyncKw}(${typedParam}) => { ${bodyStmts.join(" ")} };`,
     );
   }
   return out.join("\n");
+}
+
+/** action → the awaiting actions a run of it starts, itself or through a
+ *  sibling it calls: what the control bound to it waits for. */
+export function awaitingActions(actions: readonly ActionIR[]): ReadonlyMap<string, string[]> {
+  const awaiting = new Set(actions.filter((a) => a.body.some(stmtIsAwaited)).map((a) => a.name));
+  return new Map(
+    actions.map((a) => [
+      a.name,
+      [...closeUsedActions(actions, new Set([a.name]))].filter((n) => awaiting.has(n)),
+    ]),
+  );
 }
 
 /** True when a statement — or a nested arm / `else` body — contains an awaited
@@ -1730,6 +1766,10 @@ function emitMemberAccess(
     const envelope = ctx.pagedEnvelopeBindings.get(expr.receiver.name);
     if (envelope !== undefined) return `${envelope}.${expr.member}`;
   }
+  if (expr.receiver.kind === "ref" && PAGED_META_MEMBERS.has(expr.member)) {
+    const rows = ctx.wholeListBindings?.get(expr.receiver.name);
+    if (rows !== undefined) return wholeListFact(expr.member, rows);
+  }
   // Plain JS member access: `<recv>.<member>`.  Recursive emit on the
   // receiver — a data read there has already rendered as its access site;
   // this appends `.<member>`.
@@ -1829,7 +1869,8 @@ function isProvenancedCarrierRead(
     PAGED_META_MEMBERS.has(expr.member) &&
     expr.receiver.kind === "ref" &&
     (ctx.pagedListBindings?.has(expr.receiver.name) === true ||
-      ctx.pagedEnvelopeBindings?.has(expr.receiver.name) === true)
+      ctx.pagedEnvelopeBindings?.has(expr.receiver.name) === true ||
+      ctx.wholeListBindings?.has(expr.receiver.name) === true)
   ) {
     return false;
   }
@@ -1883,6 +1924,8 @@ export function emitHref(arg: ExprIR, ctx: WalkContext): string {
 export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
   const overridden = ctx.target.renderExprOverride?.(expr, ctx);
   if (overridden !== undefined) return overridden;
+  const readState = readPartValue(expr, ctx, (e) => emitExpr(e, ctx));
+  if (readState !== undefined) return readState;
   // A data read in expression position renders as its access site.
   const access = detectDataAccess(expr, ctx);
   if (access) {
@@ -2268,7 +2311,7 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
       // drives every body position that reaches this arm.  But F2 accepts any
       // aggregate declared ANYWHERE in the model, while this walker only binds
       // the aggregates of the frontend's `targets:` backend: a
-      // `scaffold(subdomains: [A, B])` whose target serves only A used to land
+      // `pages(of: [AApi, BApi])` whose target serves only A used to land
       // here with 0 validate errors (eval-closure item #18).
       // `loom.ui-aggregate-unserved` (`ui-backend-binding-checks.ts`) closes
       // that second route (`test/ir/ui-aggregate-unserved.test.ts`).  So this
@@ -2329,7 +2372,7 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
     case "modelText":
       // `label(…)` / `plural(…)` — the identity-keyed translation call, or the
       // English default when the UI has no translation runtime.
-      return localizedModelText(ctx, expr.key, expr.defaultText);
+      return localizedModelTextNode(ctx, expr);
     case "i18nFormat":
       // Transparent i18n wrapper (M-T1.11).  When a body opts into i18n the
       // format is spliced into the ICU message by `icuFromConcat`/`localizedRaw`
@@ -2651,6 +2694,8 @@ function emitVariantMatch(
       walkExprDeep(detected.instanceId, (e) => {
         if (e.kind === "ref" && ctx.lambdaParams.has(e.name)) perCall = true;
       });
+      // Nor can one named by a read's record, which is absent until it answers.
+      if (isReferencePair(ctx) && instance?.includes(".data.")) perCall = true;
     }
     const binding = bindAccess(detected, ctx, (e) => emitExpr(e, ctx), {
       ...(perCall ? { perCall } : { bindingArgs: [`${routeId} ?? ""`] }),
@@ -2661,10 +2706,12 @@ function emitVariantMatch(
       params.length === 0
         ? "{}"
         : `{ ${params
-            .map(
-              (p, i) =>
-                `${p.name}: ${detected.args[i] ? emitExpr(detected.args[i]!, ctx) : "undefined"}`,
-            )
+            .map((p, i) => {
+              const arg = detected.args[i];
+              if (!arg) return `${p.name}: undefined`;
+              const value = emitExpr(arg, ctx);
+              return `${p.name}: ${ctx.target.renderRequestArgument?.(value, arg, p.type, ctx) ?? value}`;
+            })
             .join(", ")} }`;
     mutateArgs = perCall ? `{ id: ${routeId}, input: ${requestArgs} }` : requestArgs;
     if (agg && op && !stmt.arms.some((a) => a.ok)) {
@@ -2706,8 +2753,10 @@ function emitVariantMatch(
   if (errorVariants.length > 0) noteAccessErrorType(ctx, addPageImport);
   const elseBody = stmt.elseBody?.map((s) => emitStmt(s, ctx));
   const okArm = arms.find((_, i) => stmt.arms[i]!.ok);
+  const live = isReferencePair(ctx);
   // A refusal reaches the `else` as an `ApiError`.
-  if (okArm && elseBody) noteAccessErrorType(ctx, addPageImport);
+  if (okArm && elseBody && !live) noteAccessErrorType(ctx, addPageImport);
+  if (live && !elseBody) addPageImport(ctx, "../lib/refusal-toast", "showRefusalToast");
 
   return ctx.target.renderVariantMatch({
     mutationVar,
@@ -2717,6 +2766,7 @@ function emitVariantMatch(
     errorVariants,
     elseBody,
     ...(okArm ? { okBody: okArm.body } : {}),
+    ...(live ? { live } : {}),
   });
 }
 

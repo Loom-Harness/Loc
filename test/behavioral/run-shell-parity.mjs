@@ -5,11 +5,11 @@
 //   FLUTTER=/path/to/flutter                    SDK override (default: `flutter` on PATH)
 //   LOOM_SHELL_PARITY_OUT=<dir>                 keep the per-target snapshots + timings there
 //
-// Per target: generate the showcase (oidc-login-ui.ddd) →
+// Per target: generate the showcase (oidc-login-shell-ui.ddd) →
 // build the frontend with ITS OWN toolchain (the same build recipes as
 // run-ui.mjs / run-ui-flutter.mjs / run-heex-ui.mjs) → serve the bundle →
-// open it in headless Chromium signed in (the session probe and every data read
-// are stubbed, so no backend boots and the shell renders the same way
+// open it in headless Chromium signed in (the session probe is
+// stubbed, so no backend boots and the shell renders the same way
 // everywhere) → take `ariaSnapshot()` of the page → normalise
 // (shell-parity.mjs) → judge against the golden and the waiver table.
 //
@@ -91,6 +91,8 @@ async function snapshot(browser, target, origin) {
     await page.waitForFunction(() => !!document.querySelector("flt-semantics-placeholder"), null, { timeout: 120_000, polling: 250 });
     await page.evaluate(() => document.querySelector("flt-semantics-placeholder").click());
     await page.waitForFunction(() => !!document.querySelector("flt-semantics"), null, { timeout: 60_000, polling: 250 });
+    // No landmark is what the waiver expects, so an app that never paints would match it.
+    await page.getByRole("heading", { name: "Shop" }).waitFor({ timeout: 60_000 });
   } else {
     await page.waitForFunction(() => document.body.innerText.trim().length > 0, null, { timeout: 60_000, polling: 250 });
   }

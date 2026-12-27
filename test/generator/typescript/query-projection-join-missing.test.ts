@@ -146,6 +146,7 @@ describe("a join chained off a masked key", () => {
     const files = await generateSystemFiles(`
       system MaskedKeySys {
         user { id: guid  desk: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Sales { context Orders has handlers {
           aggregate Region has crud { title: string }
           aggregate Customer has crud {
@@ -175,7 +176,9 @@ describe("a join chained off a masked key", () => {
         }
       }
     `);
-    const src = files.get([...files.keys()].find((k) => k.endsWith("host/query-projections.ts"))!)!;
+    const src = files.get(
+      [...files.keys()].find((k) => k.endsWith("host/query-projections.store.ts"))!,
+    )!;
     expect(src).toContain(
       "const region = customer === undefined || !seesCustomerRegion ? undefined : regionByC.get(customer.region as string);",
     );

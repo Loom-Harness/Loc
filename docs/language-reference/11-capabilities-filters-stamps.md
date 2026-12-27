@@ -457,8 +457,9 @@ aggregate Visit is readAudited has crud {
   entity Finding { text: string sensitive(phi) of patient mask unless currentUser.role == medic }
   contains findings: Finding[]
 }
-queryHandler Findings(visit: Visit id): FindingResponse[] {   // loom.disclosure-unnamed
-  let v = Visit.get(visit)
+query Findings { visit: Visit id }
+queryHandler Findings(q: Findings): FindingResponse[] {   // loom.disclosure-unnamed
+  let v = Visit.get(q.visit)
   return v.findings
 }
 ```
@@ -478,7 +479,7 @@ aggregate Ledger is appendOnly, optimisticallyConcurrent {
 
 - An operation that assigns, adds to or removes from the aggregate's state, a `destroy`, and a workflow or handler `<Agg>.remove(…)` of it are compile errors → `loom.append-only-write`. `has crud` synthesises an `update` operation and a destroy, so declare `create` by hand.
 - Code Loom did not write (an `extern` operation or handler body, a form-C skeleton route) that reaches the guarded save answers `Immutable` (409) at run time, and the row stands.
-- On node with the default Drizzle persistence, migration also revokes the refused `UPDATE` / `DELETE` on the table from the runtime role (`migrations/runtime-grants.json`).
+- On node with the default Drizzle persistence, migration also revokes the refused `UPDATE` / `DELETE` on the table from the runtime role (`migrations/runtime-grants.json`), and the service refuses to start when it signs in as a role this does not bind ([the two database roles](../kubernetes.md#the-two-database-roles)). With `persistence: mikroorm` there is one database role and nothing is revoked: only the app refuses the write.
 
 ## `changeAudited` — every row change recorded
 

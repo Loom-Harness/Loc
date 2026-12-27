@@ -34,6 +34,7 @@ const GATE = "requires currentUser.role == admin";
 const system = (platform: string, bare: boolean, gate: string) => `system Shop {
   roles { admin }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Orders has handlers {
       aggregate Order { code: string }
@@ -62,7 +63,7 @@ async function fileEndingWith(
 const BACKENDS = [
   {
     name: "node",
-    file: "sales-api/routes.ts",
+    file: "orders/dispatch.ts",
     guard: (): string =>
       'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError(',
     read: "await orders.",

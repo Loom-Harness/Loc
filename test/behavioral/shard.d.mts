@@ -7,8 +7,12 @@ export interface NamedCase {
   readonly name: string;
 }
 
-/** Parse `i/N` (0-based i < N).  Absent or empty: the whole list as one shard. */
-export declare function parseShard(spec: string | null | undefined): {
+/** Parse `i/N` (0-based i < N).  Absent or empty: the whole list as one shard.
+ *  `variable` names the environment variable in the error. */
+export declare function parseShard(
+  spec: string | null | undefined,
+  variable?: string,
+): {
   index: number;
   count: number;
 };
@@ -24,3 +28,6 @@ export declare function coverageProblems(
   cases: readonly NamedCase[],
   slices: readonly (readonly NamedCase[])[],
 ): string[];
+
+/** Whether this shard runs the run-level check it is asked about, by the order of asking. */
+export declare function checkDealer(shard: { index: number; count: number }): () => boolean;

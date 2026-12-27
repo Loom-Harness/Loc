@@ -547,14 +547,15 @@ Framework: 'react' | 'svelte' | 'vue' | 'angular' | 'feliz' | 'flutter' | 'phoen
 The frontend-only platforms are `web`, `feliz` and `flutter`. `web` is the static-bundle SPA: it renders the framework its bound ui names — `react` (the default when the ui states none), `vue`, `svelte` or `angular` — so the framework is chosen once, on the `ui`, never on the deployable. Frontends own no server logic or database; a frontend deployable **`targets:` a backend** and renders pages against that backend's wire shape. Every frontend deployable must mount a `ui:` (or `hosts:`) — one without is rejected with `loom.web-deployable-missing-ui` / `loom.feliz-deployable-missing-ui` / `loom.flutter-deployable-missing-ui`.
 
 ```ddd
-ui Admin has scaffold(subdomains: [Sales]) {
+ui Admin {
   framework: vue            // the ui picks the framework
+  page Home { route: "/" body: Heading { "Admin", level: 1 } }
 }
 
 deployable webVue {
   platform: web
   targets: apiNode
-  ui: Admin { OrdersApi: apiNode }
+  ui: Admin
   design: vuetify
 }
 
@@ -600,6 +601,8 @@ A mismatch (a `framework: phoenixLiveView` ui on a `web` host, say) is rejected 
 
 ## Gateway platform & `gathers:`
 
+> The gateway is not part of version 1: `platform: gateway` is refused (`loom.gateway-after-v1`), and each web deployable has a port of its own. This section describes the construct as it comes after version 1.
+
 ```
 GatheredPart: deployable=[Deployable] 'at' path=STRING;
 GatewayApp:   'app' part=[Deployable] 'label' label=STRING;
@@ -607,7 +610,7 @@ GatewayApp:   'app' part=[Deployable] 'label' label=STRING;
 
 A `gateway` deployable is one front door over several web deployables: its `gathers:` clause lists each one with the base path it is served under. Its optional `apps { … }` block is the list of apps it offers, written by hand: each entry names a gathered part and its label, in the order shown.
 
-```ddd
+```text
 deployable site {
   platform: gateway
   port: 8080

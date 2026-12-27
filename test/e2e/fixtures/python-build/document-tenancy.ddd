@@ -17,6 +17,7 @@
 // accessor stay ruff- and mypy --strict-clean under the python-build gate.
 system DocTenancy {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Cms {
     context Cms has handlers {

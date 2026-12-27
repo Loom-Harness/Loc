@@ -36,14 +36,15 @@
 //     field's wire key must also carry that field's mask predicate.
 //
 // This file is the engine; the gates and the pins are in
-// `authz-emitted-census.test.ts` / `authz-emitted-census-pins.ts`.  It reads
+// `authz-emitted-census-gate.ts` / `authz-emitted-census-pins.ts`.  It reads
 // `generateSystems` output alone — text, and for node the calls the TypeScript
 // checker resolves in it.  No boot, no docker.
 
 import { queryModuleName } from "../../src/generator/elixir/find-facade-name.js";
+import { contextFiles } from "../../src/generator/typescript/layout.js";
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
-import { routedGates } from "../../src/ir/plan/gate-ladder.js";
+import { callGates, routedGates } from "../../src/ir/plan/gate-ladder.js";
 import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
@@ -72,6 +73,11 @@ import {
   walkStmtsDeep,
   walkWorkflowStmtsDeep,
 } from "../../src/ir/util/walk.js";
+import {
+  queryProjectionPageReaderName,
+  queryProjectionReaderName,
+} from "../../src/platform/hono/shared/projection-query-routes-builder.js";
+import { builtinAggregate, servedPerContext } from "../../src/util/builtin-aggregates.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../src/util/naming.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
@@ -124,6 +130,9 @@ export interface FilterFact {
   /** The `currentUser.<claim>` names the conjunct reads — what its emitted
    *  rendering must reference.  Empty for `deny`. */
   readonly claims: readonly string[];
+  /** The claims of a conjunct that reads no column (`claims` is empty then): the
+   *  host language decides it, so its rendering names them outside the query. */
+  readonly decidedBy?: readonly string[];
   /** The capability that contributed it (`contextFilterOrigins`), if any —
    *  what an `ignoring <Cap>` clause resolves against. */
   readonly origin: string | undefined;
@@ -177,10 +186,10 @@ const NO_BYPASS: BypassFact = { bypassAll: false, bypassCaps: [] };
  *  (`currentUser.role == "clerk"`, a policy `when`) reads no column: every
  *  backend decides it in the host language and drops a constant into the
  *  query, so its claims never appear as a query parameter and are not counted. */
-function claimsOf(e: ExprIR): string[] {
+function claimsOf(e: ExprIR, terms = false): string[] {
   const out = new Set<string>();
   const visit = (n: ExprIR): void => {
-    if (principalTerm(n)) return;
+    if (!terms && principalTerm(n)) return;
     if (n.kind === "member" && n.receiver.kind === "ref" && n.receiver.refKind === "current-user") {
       out.add(n.member);
     }
@@ -192,8 +201,14 @@ function claimsOf(e: ExprIR): string[] {
 
 function filterFact(e: ExprIR, origin: string | undefined): FilterFact | undefined {
   if (e.kind === "authz-filter") return { kind: "deny", claims: [], origin };
-  if (exprUsesCurrentUser(e)) return { kind: "principal", claims: claimsOf(e), origin };
-  return undefined;
+  if (!exprUsesCurrentUser(e)) return undefined;
+  const claims = claimsOf(e);
+  return {
+    kind: "principal",
+    claims,
+    ...(claims.length === 0 ? { decidedBy: claimsOf(e, true) } : {}),
+    origin,
+  };
 }
 
 /** Every aggregate that carries at least one authorization conjunct, with the
@@ -356,7 +371,14 @@ export interface ReadSite {
 
 /** Does storage token `tok` name aggregate `agg`'s storage? */
 export function storageNames(tok: string, agg: string): boolean {
-  const last = norm(tok.split(/[.\s]/).filter(Boolean).pop() ?? tok);
+  const held = builtinAggregate(agg)?.perContext;
+  // `auditEntriesOfSales`, `DeadLetterOfSalesRow`: a built-in as one context holds it.
+  const last = norm(
+    (tok.split(/[.\s]/).filter(Boolean).pop() ?? tok).replace(
+      held ? /Of[A-Z]\w*?(?=Row$|$)/ : /$^/,
+      "",
+    ),
+  );
   const candidates = [
     plural(agg),
     agg,
@@ -434,8 +456,12 @@ function carriesClaims(window: string, f: FilterFact, spell: (claim: string) => 
   return f.claims.length > 0 && f.claims.every((c) => spell(c).test(window));
 }
 
+/** `carriesClaims` for node, whose window also shows a conjunct the host decides. */
+const nodeCarries = (window: string, f: FilterFact): boolean =>
+  carriesClaims(window, f.decidedBy ? { ...f, claims: f.decidedBy } : f, NODE_PRINCIPAL);
+
 const TS_METHOD =
-  /^[ \t]*(?:(?:public|private|protected|static|async|override)\s+)*(?!(?:if|for|while|switch|catch|return|function|await|const|let|new|else)\b)([A-Za-z_]\w*)\s*\([^)\n]*\)\s*(?::[^\n]*)?\{[ \t]*$/m;
+  /^[ \t]*(?:(?:public|private|protected|static|async|override)\s+)*(?!(?:if|for|while|switch|catch|return|function|await|const|let|new|else)\b)(#stored|[A-Za-z_]\w*)\s*\([^)\n]*\)\s*(?::[^\n]*)?\{[ \t]*$/m;
 const TS_FUNCTION = /^[ \t]*(?:export\s+)?(?:async\s+)?function\s+(\w+)/m;
 const TS_ROUTE_PATH = /^\s*path:\s*"([^"]+)"/m;
 const TS_ROUTE_CALL = /\bapp\.(?:get|post|put|patch|delete)\(\s*"([^"]+)"/m;
@@ -444,6 +470,9 @@ const TS_REGISTER = /^[ \t]*(register\w+)\(/m;
 /** The in-app spelling of the deny carve-out: an always-false conjunct inside a
  *  document read's predicate (`… && (false)`). */
 const INAPP_FALSE = /(?:&&|\band\b)\s*\(\s*false\s*\)|\(\s*false\s*\)\s*(?:&&|\band\b)/i;
+/** The same carve-out as a folded stream's whole predicate. */
+const FOLDED_FALSE =
+  /\.filter\(\(x\) => \(false\)\)|\breturn \(false\) \? \(?(?:inst|asLoaded)\b[^:\n]*: null/;
 
 const TS_FILES = (p: string): boolean =>
   p.endsWith(".ts") &&
@@ -451,9 +480,48 @@ const TS_FILES = (p: string): boolean =>
   !/\.(test|spec)\.ts$/.test(p) &&
   !/(^|\/)(e2e|tests?|web|migrations?)\//.test(p);
 
+/** An event-sourced aggregate's reads, spelled so a locator finds them.  A stream is
+ *  read from its context's event log, whose name no aggregate matches: the read names
+ *  the aggregate it is of (`streamType`) in the log's place.  Every other read of the
+ *  repository goes through `_loadAll`, so each call becomes a read that shows the
+ *  scope the call runs under: the one it passes, else the parameter's default.  The
+ *  read of one stream's history is left as it stands once `findById` admits the
+ *  aggregate to the caller, and is a read like any other without that line. */
+export function nameStreamReads(text: string): string {
+  const agg = /\bstreamType(?:, |: )"(\w+)"/.exec(text)?.[1];
+  if (agg === undefined) return text;
+  const load = /(\basync _loadAll\()(?:scope: .+? \| null = (.+) \?\? null)?(\): Promise<)/.exec(
+    text,
+  );
+  const gated =
+    /\n {2}async readEventStream\([^\n]*\n\s*if \(!\(await this\.findById\(id\)\)\) return null;[\s\S]*?\n {2}\}\n/.exec(
+      text,
+    );
+  if (gated) {
+    const blank = gated[0].replace(/[^\n]/g, "");
+    return nameStreamReads(text.replace(gated[0], () => blank));
+  }
+  return text
+    .replace(
+      /\.from\(schema\.\w+\)(?=\s*\.where\((?:and\()?eq\(schema\.\w+\.streamType, "(\w+)")/g,
+      ".from(schema.$1)",
+    )
+    .replace(/\bem\.(find|count)\(\w+(?=, \{ streamType: "(\w+)")/g, "em.$1($2")
+    .replace(load?.[0] ?? /$^/, `${load?.[1]}${load?.[3]}`)
+    .replace(
+      /\bthis\._loadAll\((\w*)\)/g,
+      (_call, given: string) => `this.streamOf(${agg}, ${given || (load?.[2] ?? "")})`,
+    );
+}
+const TS_STREAM_READ = /\bthis\.streamOf\((\w+),/;
+
 /** Node's classification is shared by the two node adapters: the repository
  *  class methods, then the route handlers. */
 function tsClassify(label: string): ReadKind | undefined {
+  // The row an observer sees as it was before a write (`storedRowRead`): read by its
+  // id alone, as the write finds it, and handed to no caller.  Only a private
+  // method counts; the test file holds who calls it.
+  if (label === "#stored") return "write";
   const l = norm(label);
   if (["save", "delete", "insert", "update", "persist", "remove", "saveall"].includes(l))
     return "write";
@@ -461,6 +529,8 @@ function tsClassify(label: string): ReadKind | undefined {
   // pending rows in every tenant, and reads theirs across tenants to claim one
   // per tenant.  Crossing the tenant floor is the point of it.
   if (l === "bind") return "write";
+  // The loader of an event-sourced repository: each call to it is a read of its own.
+  if (l === "loadall") return "helper";
   // `findPage` is the polymorphic base reader's paged list (its count and its
   // window): a root read carrying the same conjuncts as `findAll`.
   if (
@@ -502,7 +572,7 @@ function tsClassify(label: string): ReadKind | undefined {
 const NODE_PRINCIPAL = (claim: string): RegExp =>
   // `userOf(…)`: the user of the caller a repository, or a criterion's function, is given.
   new RegExp(
-    `\\b(?:requireCurrentUser\\(\\)|userOf\\((?:this\\.work\\.)?caller\\)|currentUser|__cu|user)\\??\\.${esc(claim)}\\b`,
+    `\\b(?:requireCurrentUser\\(\\)|userOf\\((?:(?:this\\.#?)?work\\.)?caller\\)|currentUser|__cu|user)\\??\\.${esc(claim)}\\b`,
   );
 
 const JAVA_METHOD =
@@ -548,14 +618,16 @@ export const LOCATORS: Record<VariantId, Locator> = {
     files: TS_FILES,
     nodeMethods: true,
     openers: [TS_METHOD, TS_FUNCTION, TS_ROUTE_PATH, TS_ROUTE_CALL, TS_REGISTER],
-    reads: [/\.from\((schema\.\w+)\)/],
-    prepare: (files, text) => inlineDrizzleScope(files, text),
+    reads: [/\.from\((schema\.\w+)\)/, TS_STREAM_READ],
+    prepare: (files, text) => inlineDrizzleScope(files, nameStreamReads(text)),
     helpers: TS_CRITERION_HELPERS,
     classify: tsClassify,
     carries: (f, site) =>
       f.kind === "deny"
-        ? /\band\(isNull\([^)]*\),\s*isNotNull\(/.test(site.window) || INAPP_FALSE.test(site.window)
-        : carriesClaims(site.window, f, NODE_PRINCIPAL),
+        ? /\band\(isNull\([^)]*\),\s*isNotNull\(/.test(site.window) ||
+          INAPP_FALSE.test(site.window) ||
+          FOLDED_FALSE.test(site.window)
+        : nodeCarries(site.window, f),
   },
 
   // ── Hono + MikroORM ───────────────────────────────────────────────────────
@@ -573,14 +645,17 @@ export const LOCATORS: Record<VariantId, Locator> = {
     reads: [
       /\bem\.(?:find|findOne|findOneOrFail|count|findAndCount)\((\w+)/,
       /\.createQueryBuilder\((\w+)/,
+      TS_STREAM_READ,
     ],
+    prepare: (_files, text) => nameStreamReads(text),
     classify: tsClassify,
     carries: (f, site, _agg, files) => {
       const inline =
         f.kind === "deny"
           ? /\{\s*id:\s*null\s*\},\s*\{\s*id:\s*\{\s*\$ne:\s*null\s*\}\s*\}/.test(site.window) ||
-            INAPP_FALSE.test(site.window)
-          : carriesClaims(site.window, f, NODE_PRINCIPAL);
+            INAPP_FALSE.test(site.window) ||
+            FOLDED_FALSE.test(site.window)
+          : nodeCarries(site.window, f);
       if (inline) return true;
       const name = mikroFilterName(f, site.storage, files);
       if (name === undefined) return false;
@@ -1595,6 +1670,9 @@ export interface GateFact {
   readonly owner?: string;
   /** The model wrote `requires true`: a guard that refuses nobody applies it. */
   readonly open?: boolean;
+  /** The folder of the context whose rows the gate guards, for a built-in
+   *  aggregate several contexts hold. */
+  readonly holder?: string;
 }
 
 type Requires = Extract<StmtIR | WorkflowStmtIR, { kind: "requires" }>;
@@ -1652,6 +1730,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
                 ...(routedHandlers.has(`${ctx.name}.${upperFirst(op.name)}`)
                   ? {}
                   : { owner: agg.name }),
+                ...(servedPerContext(agg) ? { holder: contextFiles(ctx.name).dir } : {}),
               });
             }
           }
@@ -1774,6 +1853,17 @@ const unescapeLiteral = (s: string): string => s.replace(/\\(.)/g, "$1");
 export const isNodeVariant = (variant: VariantId): boolean =>
   variant === "node" || variant === "mikroorm";
 
+/** The readers of the projections that read past a row filter (`ignoring …`): the read sweep
+ *  holds each to exactly the filters it keeps. */
+const unscopedReaders = (model: LoomModel): ReadonlySet<string> =>
+  new Set(
+    model.systems
+      .flatMap((s) => s.subdomains.flatMap((d) => d.contexts))
+      .flatMap((c) => c.projections ?? [])
+      .filter((p) => p.query !== undefined && (p.query.bypassAll || p.query.bypassCaps?.length))
+      .flatMap((p) => [queryProjectionReaderName(p), queryProjectionPageReaderName(p)]),
+  );
+
 /** The rules only a followed call can tell, over a node emission.  Empty when the
  *  app is sound: every act behind its gate (A), every handler running what it owes
  *  (B), every other refusal the plan decides (R), every scoped store narrowed (O),
@@ -1788,7 +1878,7 @@ export function nodeCallFindings(
     ...handlerGaps(files, model).map((f) => `B ${f}`),
     ...owedRefusals(nodeAppsOf(files), model).findings.map((f) => `R ${f}`),
     ...nodeAppsOf(files).flatMap((app) => [
-      ...storeScopes(app).findings.map((f) => `O ${f}`),
+      ...storeScopes(app, unscopedReaders(model)).findings.map((f) => `O ${f}`),
       ...droppedScopes(app).map((f) => `D ${f}`),
     ]),
   ];
@@ -1835,14 +1925,20 @@ export function ungatedActs(
   gates: readonly GateFact[],
 ): string[] {
   const acts = gates.flatMap((g) =>
-    g.details.map((detail) => ({ act: g.key, detail, open: g.open === true })),
+    g.details.map((detail) => ({
+      act: g.key,
+      detail,
+      open: g.open === true,
+      ...(g.holder ? { holder: g.holder } : {}),
+    })),
   );
   return nodeGatesOf(files).flatMap((app) => unguardedActs(app, acts));
 }
 
 /** Sweep B (node): what a handler's body owes that its emitted body does not run:
  *  the acts its statements name, and every gate the plan puts on it, the read gate
- *  ahead of a write's load included.  `context.handler: <act or refusal>`. */
+ *  ahead of a write's load included.  `context.handler: <act or refusal>`.  And the
+ *  gate of an act the body spells itself. */
 export function handlerGaps(files: ReadonlyMap<string, string>, model: LoomModel): string[] {
   const out: string[] = [];
   const apps = nodeGatesOf(files);
@@ -1894,6 +1990,20 @@ export function handlerGaps(files: ReadonlyMap<string, string>, model: LoomModel
           };
           if (!emitted.some(passes)) out.push(`${ctx.name}.${h.name}: ${detail}`);
         }
+        // An act's gate is a function of the gates module: a copy of it in the body could
+        // drift from the one that protects the row.  A detail the handler states itself
+        // is its own statement.
+        const own = new Set<string>();
+        const acts = new Set<string>();
+        for (const s of h.statements)
+          walkWorkflowStmtsDeep(s, (n) => {
+            if (n.kind === "requires") own.add(gateDetail(n).details[0]!);
+            for (const g of callGates(n, ctx, "request")) acts.add(gateDetail(g).details[0]!);
+          });
+        for (const e of emitted)
+          for (const s of e.sites)
+            if (s.through === undefined && acts.has(s.detail) && !own.has(s.detail))
+              out.push(`${ctx.name}.${h.name}: spells ${s.detail} itself`);
       }
     }
   }

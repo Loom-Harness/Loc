@@ -9,6 +9,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SOURCE = `system Vault {
   roles { hr }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Work has handlers {
@@ -76,23 +77,23 @@ const db = {
       .map((r) => ({ id: r.id })),
   }),
 };
+/** The work of the request: whoever is signed in at each use. */
+const work = {
+  get caller() {
+    return current === null ? { kind: "anonymous" } : { kind: "principal", user: current };
+  },
+  run: (body: (handle: unknown) => unknown) => body(db),
+};
 class DocRepository {
-  readonly db = db;
-  readonly events = {};
   async findById(id: string): Promise<Doc | null> {
     const orgs = readers.get(id) ?? [];
     return orgs.includes(current?.operatingTenant ?? "") ? (rows.get(id) ?? null) : null;
   }
   /** The first line is the one every generated `save` starts with. */
   async save(doc: Doc): Promise<void> {
-    await store.admitFiles(
-      [["body"], ["scan"]],
-      doc,
-      () => this.findById(doc.id),
-      this.db,
-      this.events,
-      { Noted: [["proof"]] },
-    );
+    await store.admitFiles([["body"], ["scan"]], doc, () => this.findById(doc.id), work, {
+      Noted: [["proof"]],
+    });
     rows.set(doc.id, doc);
     if (!readers.has(doc.id)) readers.set(doc.id, [current?.operatingTenant ?? ""]);
   }
@@ -105,14 +106,13 @@ class DocRepository {
 }
 
 interface Store {
-  uploadFile(db: unknown, bytes: Uint8Array, contentType: string): Promise<{ key: string }>;
-  downloadFile(db: unknown, events: unknown, key: string): Promise<unknown>;
+  uploadFile(work: unknown, bytes: Uint8Array, contentType: string): Promise<{ key: string }>;
+  downloadFile(work: unknown, key: string): Promise<unknown>;
   admitFiles(
     paths: string[][],
     row: unknown,
     stored: () => Promise<unknown>,
-    db: unknown,
-    events: unknown,
+    work: unknown,
     sent: Record<string, string[][]>,
   ): Promise<void>;
 }
@@ -127,7 +127,6 @@ async function load(): Promise<Store> {
   const js = ts.transpileModule(source!, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const requestContext = () => (current === null ? undefined : { currentUser: current });
   const stubs: Record<string, unknown> = {
     "node:crypto": await import("node:crypto"),
     "../platform/resources/localDisk": {
@@ -137,7 +136,10 @@ async function load(): Promise<Store> {
     },
     "drizzle-orm": { sql: (_: unknown, ...values: unknown[]) => String(values[0]) },
     "../work/doc.repository": { DocRepository },
-    "../platform/ambient-work": { ambientWork: () => ({}) },
+    "../platform/auth/callers": {
+      stampedBy: () => ({ currentUser: current }),
+      userOf: () => current,
+    },
     "../platform/store": { sqlOf: (handle: unknown) => handle },
     "../platform/wire": { release: (object: unknown) => object },
     // Every upload is young here; the time limits are `upload-cleanup.mjs`'s.
@@ -145,10 +147,8 @@ async function load(): Promise<Store> {
       recordUpload: async () => undefined,
       uploadExpired: async () => false,
     },
-    "../platform/obs/als": { requestContext },
     "../platform/file-address": { fileAddress: (key: string) => `/api/files/${key}` },
     "../kernel/errors": { DomainError: class extends Error {} },
-    "../platform/auth/middleware": { requireCurrentUser: () => current },
     "./ids": { DocId: (id: string) => id },
   };
   const module = { exports: {} as Record<string, unknown> };
@@ -162,11 +162,11 @@ async function load(): Promise<Store> {
 
 const download = (as: User, key: string) => {
   current = as;
-  return store.downloadFile(db, {}, key);
+  return store.downloadFile(work, key);
 };
 const upload = async (as: User): Promise<string> => {
   current = as;
-  return (await store.uploadFile(db, new Uint8Array([1]), "text/plain")).key;
+  return (await store.uploadFile(work, new Uint8Array([1]), "text/plain")).key;
 };
 const save = (as: User, id: string, body: string, scan: string | null = null) => {
   current = as;
@@ -329,10 +329,7 @@ describe("node file store, where a holder is gated or elsewhere", () => {
     const source = SOURCE.replace(
       "policy { write Org requires currentUser.role == hr }",
       "policy { write Org requires currentUser.role == hr\n write Doc requires currentUser.role == hr\n read Org requires false\n read Doc requires false }",
-    ).replace(
-      "  subdomain Core {",
-      '  auth {\n    enforcement: denyByDefault\n    oidc { issuer: env("I")  clientId: env("C") }\n  }\n  subdomain Core {',
-    );
+    ).replace("enforcement: opt", "enforcement: denyByDefault");
     expect(await store(source)).toContain("if (!(false)) return null;");
     expect(await store(SOURCE)).not.toContain("if (!(false))");
   });
@@ -349,6 +346,8 @@ describe("node file store, where a holder is gated or elsewhere", () => {
       )
       .replace("contexts: [Work]", "contexts: [Work, Notes]")
       .replace("dataSources: [state, files]", "dataSources: [state, files, notes]");
-    expect(await store(two)).toMatch(/sqlOf<\w+>\(databaseHandle\("d_pg2"\)\)\.execute\(/);
+    expect(await store(two)).toMatch(
+      /work\.on\("d_pg2"\)\.run\(async \(db\) => \(\(await sqlOf<\w+>\(db\)\.execute\(/,
+    );
   });
 });

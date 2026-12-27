@@ -5,11 +5,16 @@
 // Runs on a census worker thread, so its input and output are plain data.
 
 import { type EntryKind, entrySurface, httpEntries } from "../../src/ir/plan/entry-surface.js";
+import { inMatchOrder } from "../../src/ir/plan/route-order.js";
 import { routeSlot } from "../../src/ir/util/api-surface.js";
 import { contextForEmission, systemForEmission } from "../../src/system/deployable-view.js";
 import { kName } from "../../src/system/kubernetes.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
-import { generateSystemFiles, generateSystemFilesAndLoom } from "./generate.js";
+import {
+  generateGatewayFiles,
+  generateGatewayFilesAndLoom,
+  generateSystemFilesAndLoom,
+} from "./generate.js";
 import {
   deployableFiles,
   gatewayRoutes,
@@ -40,6 +45,8 @@ export interface Cell {
   readonly source: string;
   /** A corpus template instantiated on one backend (`ddd` carries it). */
   readonly templated: boolean;
+  /** The model has a gateway, which version 1 refuses. */
+  readonly gateway?: boolean;
 }
 
 export interface Finding {
@@ -56,6 +63,8 @@ export interface CellResult {
   readonly unlisted: Finding[];
   readonly unmounted: Finding[];
   readonly badDocPages: string[];
+  /** Node routes mounted ahead of a closer one, which is then never reached. */
+  readonly swallowed: string[];
   readonly deployables: number;
   readonly kindsSeen: Map<MountedBackend, Set<EntryKind>>;
   /** Gateway deployables compared, and the entry kinds reached on them. */
@@ -74,6 +83,7 @@ export async function censusCell(cell: Cell): Promise<CellResult> {
   const unlisted: Finding[] = [];
   const unmounted: Finding[] = [];
   const badDocPages: string[] = [];
+  const swallowed: string[] = [];
   const kindsSeen = new Map<MountedBackend, Set<EntryKind>>();
   const gatewayKindsSeen = new Set<EntryKind>();
   let deployables = 0;
@@ -82,6 +92,7 @@ export async function censusCell(cell: Cell): Promise<CellResult> {
     unlisted,
     unmounted,
     badDocPages,
+    swallowed,
     deployables,
     kindsSeen,
     gateways,
@@ -89,7 +100,9 @@ export async function censusCell(cell: Cell): Promise<CellResult> {
   });
   let generated: Awaited<ReturnType<typeof generateSystemFilesAndLoom>>;
   try {
-    generated = await generateSystemFilesAndLoom(cell.source);
+    generated = await (cell.gateway ? generateGatewayFilesAndLoom : generateSystemFilesAndLoom)(
+      cell.source,
+    );
   } catch (e) {
     // Not generatable standalone — `ddd-source-census.test.ts` owns that.
     return { ...result(), skipped: String(e).slice(0, 300) };
@@ -102,7 +115,7 @@ export async function censusCell(cell: Cell): Promise<CellResult> {
     const contexts = sys.subdomains.flatMap((s) => s.contexts);
     for (const d of sys.deployables) {
       if (d.gathers !== undefined) {
-        k8s ??= await generateSystemFiles(cell.source, { emitKubernetes: true });
+        k8s ??= await generateGatewayFiles(cell.source, { emitKubernetes: true });
         gateways++;
         const where = `${cell.ddd} → ${d.name}`;
         const ddd = cell.templated ? cell.ddd : `${cell.ddd} [gateway]`;
@@ -166,6 +179,12 @@ export async function censusCell(cell: Cell): Promise<CellResult> {
       const seen = kindsSeen.get(backend) ?? new Set<EntryKind>();
       kindsSeen.set(backend, seen);
       const key = waiverKey(cell.templated ? cell.ddd : `${cell.ddd} [${backend}]`);
+      if (backend === "node") {
+        const own = mounted.routes.filter((r) => !r.host);
+        const right = inMatchOrder(own, (r) => r);
+        const at = own.findIndex((r, i) => r !== right[i]);
+        if (at >= 0) swallowed.push(`${where}: ${own[at]!.path} ahead of ${right[at]!.path}`);
+      }
       for (const [slot, file] of mountedSlots) {
         if (planned.has(slot)) continue;
         unlisted.push({ where, backend, slot, file, waiver: key("unlisted", slot) });

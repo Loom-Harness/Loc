@@ -40,18 +40,18 @@ describe("handlers — the List<Aggs> paged handler", () => {
       .filter((q) => q.name.startsWith("List"));
     expect(lists.map((q) => q.name)).toEqual(["ListOrders", "ListLedgers"]);
     expect(printStructural(lists[0]!)).toContain("Order paged");
-    expect(printStructural(lists[0]!)).toContain("let result = Orders.all()");
+    expect(printStructural(lists[0]!)).toContain("let result = Order.all()");
     expect(printStructural(lists[1]!)).toContain("LedgerResponse[]");
     expect(printStructural(lists[1]!)).not.toContain("paged");
-    expect(printStructural(lists[1]!)).toContain("let result = Ledgers.all()");
+    expect(printStructural(lists[1]!)).toContain("let result = Ledger.all()");
   });
 
   it("is routed by routes at GET /<aggs>, paged or not", async () => {
     const { model } = await parseString(withPlurals(SRC), { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
-    const list = api.routes.filter((r) => r.target?.handler === "ListOrders");
+    const list = api.routes.filter((r) => r.sends.record === "ListOrders");
     expect(list.map((r) => `${r.method} ${r.path}`)).toEqual(["GET /orders"]);
-    const ledgers = api.routes.filter((r) => r.target?.handler === "ListLedgers");
+    const ledgers = api.routes.filter((r) => r.sends.record === "ListLedgers");
     expect(ledgers.map((r) => `${r.method} ${r.path}`)).toEqual(["GET /ledgers"]);
   });
 });
@@ -65,8 +65,8 @@ describe("handlers — the unpaged list of a non-relational aggregate", () => {
     const { errors } = await parseString(withPlurals(src));
     expect(errors).toEqual([]);
     const files = await generateSystemFiles(withPlurals(src));
-    const routes = [...files].find(([k]) => k.endsWith("sales-api/routes.ts"))![1];
-    expect(routes).toContain('operationId: "listLedgers"');
-    expect(routes).toContain("ledgers.findAll()");
+    const file = (end: string) => [...files].find(([k]) => k.endsWith(end))![1];
+    expect(file("sales-api/routes.ts")).toContain('operationId: "listLedgers"');
+    expect(file("ordering/dispatch.ts")).toContain("ledgers.findAll()");
   });
 });

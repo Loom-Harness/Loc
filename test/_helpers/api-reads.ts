@@ -4,30 +4,36 @@
 // `ShopApi.getProductById(id: id)`).  A model shared across frontends keeps its
 // aggregate-shaped reads for every other target; this is applied only to the reference pair's.
 
+import { BUILTIN_MULTI_WORD_OPERATIONS } from "../../src/macros/stdlib/builtin-operation-names.js";
 import { bindUiApis } from "./bind-ui-apis.js";
-import { livePages } from "./live-pages.js";
 
 const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** An operation's call: a multi-word one goes by itself, as `has handlers` names it
+ *  (`operationBaseName`; no model here has two of one name). */
+const operationCall = (op: string, agg: string): string =>
+  /[a-z0-9][A-Z]|_/.test(op) && !BUILTIN_MULTI_WORD_OPERATIONS.has(op) ? op : `${op}${agg}`;
 
 /** The list operation's paging arguments, in the order `.all(…)` takes them. */
 const PAGE_ARGS = ["page", "pageSize", "sortKey", "sortDir"];
 
-/** A form names the api's write instead of the aggregate. */
-function apiForms(src: string, api: string): string {
+/** A form names the api's write instead of the aggregate; `apiOf` is the api that routes it. */
+function apiForms(src: string, apiOf: (declaration: string) => string): string {
   return src
     .replace(
       /\b(CreateForm|DestroyForm)(\s*[({]\s*)of:\s*(\w+)/g,
       (_m, form: string, open: string, agg: string) =>
-        `${form}${open}${api}.${form === "CreateForm" ? "create" : "destroy"}${agg}`,
+        `${form}${open}${apiOf(agg)}.${form === "CreateForm" ? "create" : "destroy"}${agg}`,
     )
     .replace(
       /\b(WorkflowForm)(\s*[({]\s*)runs:\s*(\w+)/g,
-      (_m, form: string, open: string, wf: string) => `${form}${open}${api}.start${wf}`,
+      (_m, form: string, open: string, wf: string) =>
+        `${form}${open}${apiOf(wf)}.start${upper(wf)}`,
     )
     .replace(
       /\b(OperationForm)(\s*[({]\s*)of:\s*(\w+),\s*op:\s*(\w+)/g,
       (_m, form: string, open: string, agg: string, op: string) =>
-        `${form}${open}${api}.${op}${agg}`,
+        `${form}${open}${apiOf(agg)}.${operationCall(op, agg)}`,
     );
 }
 
@@ -39,7 +45,18 @@ export function apiReads(src: string, whole: string = src): string {
   const named = apis.filter((a) => new RegExp(`(?<![\\w.])${a}\\.`).test(src));
   const first = named[0] ?? declared[0];
   if (first === undefined) return src;
-  let out = apiForms(src, first);
+  // The api over the subdomain that declares a form's aggregate or workflow.
+  const apiOf = (declaration: string): string => {
+    for (const m of whole.matchAll(/\bapi\s+(\w+)\s+has\s+routes\(of:\s*(\w+)\)/g)) {
+      const at = new RegExp(`\\b(?:subdomain|context)\\s+${m[2]}\\b[^{]*\\{`).exec(whole);
+      if (!at) continue;
+      const open = at.index + at[0].length - 1;
+      const body = whole.slice(open, blockEnd(whole, open));
+      if (new RegExp(`\\b(?:aggregate|workflow)\\s+${declaration}\\b`).test(body)) return m[1]!;
+    }
+    return first;
+  };
+  let out = apiForms(src, apiOf);
   const projections = [...whole.matchAll(/^\s*projection\s+(\w+)\s*\{/gm)].map((m) => m[1]);
   for (const api of named) {
     out = out
@@ -55,7 +72,8 @@ export function apiReads(src: string, whole: string = src): string {
       // An awaited operation with no arguments of its own, on the page's record.
       .replace(
         new RegExp(`\\bmatch\\s+await\\s+${api}\\.(\\w+)\\.(\\w+)\\(\\)`, "g"),
-        (_m, agg: string, op: string) => `match await ${api}.${op}${upper(agg)}(id: id)`,
+        (_m, agg: string, op: string) =>
+          `match await ${api}.${operationCall(op, upper(agg))}(id: id)`,
       )
       .replace(
         new RegExp(`(?<![\\w.])${api}\\.(\\w+)\\.byId\\((\\w+)\\)`, "g"),
@@ -92,7 +110,10 @@ export function apiReads(src: string, whole: string = src): string {
             .map((a) => a.trim())
             .filter(Boolean);
           const named = values.map((v, i) => `${params?.[i] ?? "arg"}: ${v}`).join(", ");
-          return `${api}.list${upper(agg)}By${crit}(${named})`;
+          // The aggregate-shaped read takes no page, and a table over the api's has to:
+          // it asks for one page, long enough for an example's rows.
+          const page = "page: 1, pageSize: 100";
+          return `${api}.list${upper(agg)}By${crit}(${named ? `${named}, ` : ""}${page})`;
         },
       )
       .replace(
@@ -103,8 +124,8 @@ export function apiReads(src: string, whole: string = src): string {
   return out;
 }
 
-/** A detail link written as a path to a scaffolded page (`"/employees/" + e.id`) names the page
- *  there: only the reference pair's scaffold declares the page's `id` for a link to pass. */
+/** A detail link written as a path to a detail page (`"/employees/" + e.id`) names the page
+ *  there. */
 function typedDetailLinks(block: string): string {
   return block.replace(
     /\bto:\s*"\/(\w+)\/"\s*\+\s*([\w.]+)(?=\s*[,}])/g,
@@ -150,7 +171,7 @@ export function forReferencePair(src: string): string {
     if (rewritten !== block) any = true;
     out = out.slice(0, head.index) + rewritten + out.slice(close + 1);
   }
-  if (!any) return livePages(out);
+  if (!any) return out;
   // A form that named the aggregate names an api now, which the host binds.
-  return livePages(bindUiApis(out.replace(/\bcontext\s+(\w+)\s*\{/g, "context $1 has handlers {")));
+  return bindUiApis(out.replace(/\bcontext\s+(\w+)\s*\{/g, "context $1 has handlers {"));
 }

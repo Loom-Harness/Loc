@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+import { startMockIssuer } from "./oidc-mock.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -26,7 +27,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
-import { registerUserVerifier } from ${J(join(deplDir, "platform/auth/verifier.ts"))};
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 
 const ID = "00000000-0000-4000-8000-000000000001";
 
@@ -38,12 +39,11 @@ export async function run() {
   try {
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
-    booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
-    registerUserVerifier(async (req) => req.headers.get("authorization") === "Bearer ok" ? { id: "ann" } : null);
+    booted = await bootApp(db, { infra: "in-process" });
     // [status with no token, status with one]
     const ask = async (method, path) => {
       const out = [];
-      for (const headers of [{}, { authorization: "Bearer ok" }]) {
+      for (const headers of [{}, { authorization: bearer({ id: "ann" }) }]) {
         const r = await booted.app.fetch(new Request("http://x" + path, { method, headers }));
         await r.body?.cancel();
         out.push(r.status);
@@ -68,6 +68,52 @@ export async function run() {
       const text = r.status === 200 ? (await r.json()).text : null;
       check("pattern declared first: no signed-in route answers without a token at " + path,
         r.status === 401 || (r.status === 200 && text === "anonymous"), { status: r.status, text });
+    }
+
+    // The fixed path answers whatever the declared order, under its own rule.
+    const told = async (path, headers = { authorization: bearer({ id: "ann" }) }) =>
+      (await (await booted.app.fetch(new Request("http://x" + path, { headers }))).text());
+    for (const [path, want, status] of [
+      ["/api/signs/exit", '{"text":"anonymous"}', [200, 200]],
+      ["/api/signs/summary", '{"text":"signed-in"}', [401, 200]],
+      ["/api/signs/total", '{"text":"total"}', [401, 200]],
+      ["/api/keys/exit", '{"text":"signed-in"}', [401, 200]],
+      ["/api/keys/open", '{"text":"anonymous"}', [200, 200]],
+      ["/api/projections/x", '{"text":"report x"}', [200, 200]],
+      ["/api/projections/task_board", '"items":[]', [401, 200]],
+    ]) {
+      const got = await told(path);
+      check("declared order: " + path + " is answered by its own route", got.includes(want), { got, want });
+      await holds("declared order: " + path + " is held to its own rule", "GET", path, status);
+    }
+
+    // A written pattern takes no request a route of the generator's own fits.
+    const PATTERN = /"text":"(slug|place|area|deep) /;
+    for (const [path, want] of [
+      ["/api/shop", '{"text":"slug shop"}'],
+      ["/api/shop/orders", '{"text":"area shop"}'],
+      ["/api/shop/other", '{"text":"place shop other"}'],
+      ["/api/shop/other/part", '{"text":"deep shop"}'],
+    ]) {
+      const got = await told(path);
+      check("written pattern: " + path + " is its own", got.includes(want), { got, want });
+    }
+    for (const [path, status] of [
+      ["/api/audit_entries/board", 200],
+      ["/api/audit_entries/board/" + ID, 404],
+      ["/api/orders", 200],
+      ["/api/orders/" + ID, 404],
+      ["/api/orders/" + ID + "/history", 404],
+      ["/api/files/none", 404],
+      ["/api/auth/me", 200],
+      ["/api/realtime/events", 200],
+      ["/health", 200],
+    ]) {
+      const r = await booted.app.fetch(new Request("http://x" + path, { headers: { authorization: bearer({ id: "ann" }) } }));
+      const stream = (r.headers.get("content-type") ?? "").includes("event-stream");
+      const text = stream ? "" : await r.text();
+      if (stream) await r.body?.cancel();
+      check("the generator's own route answers " + path, r.status === status && !PATTERN.test(text), { status: r.status, text });
     }
 
     // No other spelling of the path reaches the handler without a token.
@@ -106,7 +152,8 @@ export async function runRouteMatchChecks() {
       return join(genDir, name, "d");
     };
     const deplDir = generate("drizzle", model);
-    const mikro = generate("mikroorm", model.replace("platform: node", "platform: node { persistence: mikroorm }"));
+    // The change audit renders on Drizzle only.
+    const mikro = generate("mikroorm", model.replace("platform: node", "platform: node { persistence: mikroorm }").replace(", is changeAudited", ""));
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
     writeFileSync(entry, entrySource(deplDir));
@@ -124,6 +171,7 @@ export async function runRouteMatchChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runRouteMatchChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

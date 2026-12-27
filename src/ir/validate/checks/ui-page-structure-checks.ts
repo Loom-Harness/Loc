@@ -419,6 +419,8 @@ export function checkDestroyFormOf(
       const names = e.argNames ?? [];
       let of: ExprIR | undefined;
       for (let i = 0; i < e.args.length; i++) if (names[i] === "of") of = e.args[i];
+      // `DestroyForm { SalesApi.destroyOrdr }` is `loom.api-call-unknown-operation`'s.
+      if (of === undefined && e.args[0]?.kind === "member") return;
       if (of === undefined || of.kind !== "ref") {
         const shape = destroyFormOfShape(of);
         push(`shape:${shape}`, {
@@ -495,164 +497,6 @@ export function checkCreateFormOf(
         source: where,
         origin: host.origin,
       });
-    });
-  }
-}
-
-// -------------------------------------------------------------------------
-// `loom.unresolved-page-ref` — the last silent-drop door in a page body.
-//
-// A bare name in a rendered position resolves at emit time against the route
-// params, the `state { }` fields, the `derived` bindings, an enclosing
-// lambda's parameter, a `<Store>.<field>` read, or a `let`.  Anything else
-// lowers to `refKind: "unknown"` and the walker emits a COMMENT —
-// `{/* ref: nosuchthing */}` on the four JS frontends, `Html.none` on Feliz,
-// `SizedBox.shrink()` on Flutter.  `Text { nosuchthing }` therefore compiles
-// green on all six with its content gone: a typo deletes the content, exactly
-// like the `Text(Fooo(x))` case `loom.unknown-page-element` closed for the
-// CALL spelling.  The REF spelling had no gate at any tier — this is it.
-//
-// Scope is deliberately the walker's own: the direct positional arguments of a
-// rendered call (and the operand/arm sub-expressions inside one), never a
-// member or method-call RECEIVER — `Status.Open` and `Shop.Thing.all` root at
-// an `unknown` ref by design (an enum name, an api handle), and those are
-// resolved by the member walk, not by the ref.
-// -------------------------------------------------------------------------
-
-/** Collect the refs a rendered slot resolves DIRECTLY, stopping at any
- *  receiver-rooted shape (member / method-call / nested call). */
-
-function directlyRenderedRefs(e: ExprIR, out: Extract<ExprIR, { kind: "ref" }>[]): void {
-  switch (e.kind) {
-    case "ref":
-      out.push(e);
-      return;
-    case "paren":
-      directlyRenderedRefs(e.inner, out);
-      return;
-    case "unary":
-      directlyRenderedRefs(e.operand, out);
-      return;
-    case "binary":
-      directlyRenderedRefs(e.left, out);
-      directlyRenderedRefs(e.right, out);
-      return;
-    case "ternary":
-      directlyRenderedRefs(e.cond, out);
-      directlyRenderedRefs(e.then, out);
-      directlyRenderedRefs(e.otherwise, out);
-      return;
-    case "coalesce":
-      directlyRenderedRefs(e.left, out);
-      directlyRenderedRefs(e.fallback, out);
-      return;
-    // Every remaining kind STOPS the descent, deliberately — see the note
-    // above: a receiver-rooted shape (`member` / `method-call` / a nested
-    // `call`) roots at an `unknown` ref BY DESIGN (an enum name, an api
-    // handle) and is resolved by the member walk, not by this ref gate.  The
-    // rest are leaves or carry no ref a slot renders directly.  Enumerated
-    // rather than left to a `default:` so a new `ExprIR` kind is a decision
-    // someone makes here, not a silent non-descent.
-    case "exists":
-    case "action-ref":
-    case "authz-filter":
-    case "call":
-    case "convert":
-    case "duration":
-    case "i18nFormat":
-    case "modelText":
-    case "id":
-    case "lambda":
-    case "list":
-    case "literal":
-    case "match":
-    case "member":
-    case "method-call":
-    case "new":
-    case "object":
-    case "this":
-      return;
-    default: {
-      const _exhaustive: never = e;
-      void _exhaustive;
-    }
-  }
-}
-
-/** Named primitive slots whose argument is a VALUE the frontend reads and
- *  renders — as opposed to the structural slots (`of:` / `op:` / `workflow:` /
- *  `to:` / `data:` …) that name a DECLARATION the walker resolves against the
- *  model.  Only these carry the silent-drop / `undefined`-emitting failure the
- *  ref gate exists to close, so only these are scanned for unresolved refs. */
-
-const VALUE_SLOT_ARGS: ReadonlySet<string> = new Set([
-  "value",
-  "label",
-  "text",
-  "title",
-  "subtitle",
-  "caption",
-  "placeholder",
-  "help",
-  "hint",
-  "alt",
-  "message",
-  "description",
-  "emptyText",
-]);
-
-/** Reject an unresolved bare ref in a rendered slot.  One diagnostic per
- *  (host, name): a page spelling the same typo three times made one mistake. */
-
-export function checkUnresolvedPageRefs(
-  host: PageIR | ComponentIR,
-  where: string,
-  names: CallableNames,
-  diags: LoomDiagnostic[],
-): void {
-  const flagged = new Set<string>();
-  for (const root of walkerRenderedExprs(host)) {
-    walkExprDeep(root, (e) => {
-      if (e.kind !== "call" || e.callKind !== "free") return;
-      // Only calls the walker RENDERS: a stdlib primitive or a declared
-      // component.  Anything else is `loom.unknown-page-element`'s business.
-      if (!isWalkerPrimitive(e.name) && !names.components.has(e.name)) return;
-      const slots: Extract<ExprIR, { kind: "ref" }>[] = [];
-      e.args.forEach((arg, i) => {
-        const argName = e.argNames?.[i];
-        // A POSITIONAL arg is a rendered slot outright.  A NAMED arg is a
-        // rendered slot only when the name is a VALUE slot: `Text { value:
-        // nosuchthing }` emits `<Text></Text>` with the content silently gone,
-        // and `Money { value: alsomissing }` emits `<MoneyValue value={ /*
-        // unresolved: alsomissing */ undefined } />` — a guaranteed TypeError
-        // that also fails `tsc --noEmit` / `svelte-check` / `vue-tsc`.  Scanning
-        // positionals ONLY let that identical defect through on the spelling
-        // authors actually use for a value.
-        //
-        // The other named slots are STRUCTURAL: `of:` / `op:` / `workflow:` name
-        // a DECLARATION (an aggregate, an operation, a workflow), which lowers
-        // to `refKind: "unknown"` by design because the walker resolves it
-        // against the model rather than the page's value scope — the same class
-        // as the `Status.Open` enum receiver this walk already stops at.  Every
-        // scaffolded page in the corpus spells them, so reading them as value
-        // slots would reject shipped output.  Keyed on the slot NAME rather than
-        // on "is this a declared name?" because the latter has to enumerate
-        // every declaration namespace and silently reopens the hole for the one
-        // it forgets.
-        if (argName !== undefined && !VALUE_SLOT_ARGS.has(argName)) return;
-        directlyRenderedRefs(arg, slots);
-      });
-      for (const ref of slots) {
-        if (ref.refKind !== "unknown" || flagged.has(ref.name)) continue;
-        flagged.add(ref.name);
-        diags.push({
-          severity: "error",
-          code: "loom.unresolved-page-ref",
-          message: diagMessage("loom.unresolved-page-ref", { where, name: ref.name }),
-          source: where,
-          origin: host.origin,
-        });
-      }
     });
   }
 }
@@ -1164,7 +1008,8 @@ export interface AggregateShapedNames {
   readonly listProjections: ReadonlySet<string>;
   /** Each workflow's start, as the operation a served api names it. */
   readonly workflowStarts: ReadonlyMap<string, string>;
-  /** Each routed operation (`Order.addLine`), as the api names its call. */
+  /** Each routed operation (`Order.addLine`), as the api names its call, and the
+   *  reads (`all`, `byId`) of a built-in each context serves under its own name. */
   readonly operationCalls: ReadonlyMap<string, string>;
   readonly allWorkflowNames: ReadonlySet<string>;
 }
@@ -1183,8 +1028,12 @@ function apiForm(root: string, member: string, names: AggregateShapedNames): str
       ? `SalesApi.get${root}Instance(id: id)`
       : `SalesApi.list${root}Instances()`;
   }
-  if (member === "all") return `SalesApi.${listCallName(root)}()`;
-  if (member === "byId") return `SalesApi.${camelId(opGetById(root))}(id: id)`;
+  if (member === "all") {
+    return `SalesApi.${names.operationCalls.get(`${root}.all`) ?? listCallName(root)}()`;
+  }
+  if (member === "byId") {
+    return `SalesApi.${names.operationCalls.get(`${root}.byId`) ?? camelId(opGetById(root))}(id: id)`;
+  }
   if (member === "create") return `SalesApi.${camelId(opCreate(root))}(…)`;
   if (member === "history") return `SalesApi.get${root}History(id: id)`;
   return `SalesApi.${operationCall(root, member, names)}(id: id, …)`;

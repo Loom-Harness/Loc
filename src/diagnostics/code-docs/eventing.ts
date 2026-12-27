@@ -18,10 +18,13 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.emit-field-type": "06-behavior-and-statements.md#let--emit",
   "loom.emit-field-missing": "06-behavior-and-statements.md#let--emit",
+  "loom.applier-field-no-start":
+    "06-behavior-and-statements.md#applye-event--the-event-sourcing-fold",
   "loom.applier-stmt-invalid":
     "06-behavior-and-statements.md#applye-event--the-event-sourcing-fold",
   "loom.applier-on-non-event-sourced":
     "06-behavior-and-statements.md#applye-event--the-event-sourcing-fold",
+  "loom.listener-at-most-once": "13-workflows.md#one-event--the-event-reactor",
   "loom.event-key-optional": "13-workflows.md#one-event--the-event-reactor",
   "loom.correlation-type-mismatch": "13-workflows.md#one-event--the-event-reactor",
   "loom.correlation-uninferrable": "13-workflows.md#one-event--the-event-reactor",

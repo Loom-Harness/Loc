@@ -22,6 +22,7 @@ interface Shape {
 const SYS = ({ create, header, platform }: Shape) => `
   system Shop {
     user { id: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain Sales {
       context Sales has handlers {
         aggregate Note is ${header ?? "timestamped, attributed, optimisticallyConcurrent has crud"} {
@@ -35,7 +36,7 @@ const SYS = ({ create, header, platform }: Shape) => `
         }
       }
     }
-    api SalesApi has routes(of: Sales) { route POST "/import" -> Sales.ImportHandler }
+    api SalesApi has routes(of: Sales) { route POST "/import" send Sales.Import }
     storage pg { type: postgres }
     resource shopState { for: Sales, kind: state, use: pg }
     deployable d { platform: ${platform ?? "node"}, contexts: [Sales], dataSources: [shopState], serves: SalesApi, port: 4000, auth: required }
@@ -50,7 +51,7 @@ const codes = async (shape: Shape): Promise<string[]> => {
   const ir = diagCodes(
     validateLoomModel(enrichLoomModel(lowerModel(model))).filter((d) => d.severity === "error"),
   );
-  return [...new Set([...ast, ...ir])].filter((c) => c !== "loom.auth-dev-login-only");
+  return [...new Set([...ast, ...ir])];
 };
 
 describe("`create(…) ignoring <capability>`", () => {

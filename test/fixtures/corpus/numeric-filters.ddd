@@ -15,22 +15,32 @@ system NumericFilters {
       criterion RatioOver(x: decimal) of Item = ratio > x
       criterion PriceIs(x: money) of Item = price == x
       criterion PriceOver(x: money) of Item = price > x
+      // Two conditions on one column.
+      criterion PriceBetween(lo: money, hi: money) of Item = price > lo && price < hi && label != "ten"
       criterion RatioIsMaybe(x: decimal?) of Item = ratio == x
 
-      queryHandler ByRatio(x: decimal): Item paged { let r = Item.all(RatioIs(x))  return r }
-      queryHandler OverRatio(x: decimal): Item paged { let r = Item.all(RatioOver(x))  return r }
-      queryHandler ByPrice(x: money): Item paged { let r = Item.all(PriceIs(x))  return r }
-      queryHandler OverPrice(x: money): Item paged { let r = Item.all(PriceOver(x))  return r }
-      queryHandler MaybeRatio(x: decimal?): Item paged { let r = Item.all(RatioIsMaybe(x))  return r }
+      query ByRatio { x: decimal }
+      queryHandler ByRatio(q: ByRatio): Item paged { let r = Item.all(RatioIs(q.x))  return r }
+      query OverRatio { x: decimal }
+      queryHandler OverRatio(q: OverRatio): Item paged { let r = Item.all(RatioOver(q.x))  return r }
+      query ByPrice { x: money }
+      queryHandler ByPrice(q: ByPrice): Item paged { let r = Item.all(PriceIs(q.x))  return r }
+      query OverPrice { x: money }
+      queryHandler OverPrice(q: OverPrice): Item paged { let r = Item.all(PriceOver(q.x))  return r }
+      query BetweenPrice { lo: money  hi: money }
+      queryHandler BetweenPrice(q: BetweenPrice): Item paged { let r = Item.all(PriceBetween(q.lo, q.hi))  return r }
+      query MaybeRatio { x: decimal? }
+      queryHandler MaybeRatio(q: MaybeRatio): Item paged { let r = Item.all(RatioIsMaybe(q.x))  return r }
     }
   }
 
   api ShopApi has routes(of: Core) {
-    route GET "/by-ratio" -> Shop.ByRatio
-    route GET "/over-ratio" -> Shop.OverRatio
-    route GET "/by-price" -> Shop.ByPrice
-    route GET "/over-price" -> Shop.OverPrice
-    route GET "/maybe-ratio" -> Shop.MaybeRatio
+    route GET "/by-ratio" send Shop.ByRatio
+    route GET "/over-ratio" send Shop.OverRatio
+    route GET "/by-price" send Shop.ByPrice
+    route GET "/over-price" send Shop.OverPrice
+    route GET "/between-price" send Shop.BetweenPrice
+    route GET "/maybe-ratio" send Shop.MaybeRatio
   }
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
@@ -54,6 +64,9 @@ system NumericFilters {
 
     expect(ShopApi.byPrice(x: "9.00").total).toBe(1)
     expect(ShopApi.overPrice(x: "9.00").total).toBe(2)
+
+    // Under 100 and over 1: nine and ten, and ten is left out by its label.
+    expect(ShopApi.betweenPrice(lo: "1.00", hi: "100.00").total).toBe(1)
 
     // Left out, the optional argument matches the rows whose ratio is null.
     expect(ShopApi.maybeRatio(x: null).total).toBe(0)

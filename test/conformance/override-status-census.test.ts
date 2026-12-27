@@ -16,7 +16,7 @@
 // So this suite declares one, on every remappable rung at once:
 //
 //     api A has routes(of: S) {
-//       httpStatus ConcurrencyConflict -> 429   httpStatus Disallowed     -> 423
+//       httpStatus ConcurrencyConflict -> 417   httpStatus Disallowed     -> 423
 //       httpStatus UniquenessConflict  -> 422   httpStatus Referenced -> 428
 //       httpStatus Forbidden           -> 451   httpStatus NotFound        -> 410
 //     }
@@ -77,7 +77,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
  *  COLLIDES with a sibling rung's default, and the elixir catalog classifier
  *  below has to stay deterministic under it. */
 const OVERRIDE = {
-  ConcurrencyConflict: 429,
+  ConcurrencyConflict: 417,
   Disallowed: 423,
   UniquenessConflict: 422,
   Referenced: 428,
@@ -125,6 +125,7 @@ const API_BODY = `{ ${Object.entries(OVERRIDE)
 const SOURCE = (platform: string, apiBody: string) => `
 system Census {
   user { id: string  level: int }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context S has handlers, getHandler(of: Named) {
       aggregate Item is changeAudited, optimisticallyConcurrent {
@@ -532,10 +533,10 @@ describe("M-T9.25 round 2, probe 1 — every 4xx site resolves a declared overri
   }
 
   it("the fixture can falsify the rule: no override code appears in DEFAULT emission", async () => {
-    // Without this, "the output contains 429" proves nothing.  Checked against
+    // Without this, "the output contains 417" proves nothing.  Checked against
     // the joined DEFAULT output of all five, with generated secrets redacted —
     // `docker-compose.yml` carries a random 128-hex `SECRET_KEY_BASE` for the
-    // Phoenix service, and a hex run containing "429" is a ~3%/run flake the
+    // Phoenix service, and a hex run containing "417" is a ~3%/run flake the
     // sibling denial-ladder suite already had to fix once.
     for (const platform of PLATFORMS) {
       const joined = [...(await emit(platform, false)).values()]

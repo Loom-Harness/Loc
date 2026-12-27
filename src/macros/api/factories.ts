@@ -38,7 +38,6 @@ import type {
   Expression,
   FieldAccess,
   ForStmt,
-  HandlerRef,
   HeaderItem,
   HttpMethod,
   IdRef,
@@ -59,6 +58,7 @@ import type {
   ObjectLit,
   ObserveDecl,
   ObserveEvent,
+  OnDecl,
   Operation,
   Parameter,
   ParenExpr,
@@ -104,6 +104,7 @@ import {
   isSubdomain,
 } from "../../language/generated/ast.js";
 import { macroCreateNarrows, PRINCIPAL_REF_MARK } from "../../util/principal.js";
+import { repoOpVerb } from "../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import {
   mkApiStatus,
@@ -119,7 +120,6 @@ import {
   mkCreate,
   mkDestroy,
   mkFilterDecl,
-  mkHandlerRef,
   mkIdType,
   mkIfLetStmt,
   mkLetStmt,
@@ -522,6 +522,25 @@ export function nameRef(name: string): NameRef {
   return tag(mkNameRef({ $type: "NameRef", name }), origin);
 }
 
+/** The receiver of a read of `aggregate`'s rows: a reference to its repository,
+ *  printed as the aggregate's own name, which is how a read is written. */
+export function rowsOf(aggregate: string, repository: string): NameRef {
+  return writtenAs(nameRef(repository), aggregate);
+}
+
+/** `<aggregate>.remove(<local>)`. */
+export function removeRow(aggregate: string, repository: string, local: string): AssignOrCallStmt {
+  const stmt = callStmt([repository, repoOpVerb("remove")], [nameRef(local)]);
+  writtenAs(stmt.target, aggregate);
+  return stmt;
+}
+
+/** `node`, printed with its head spelled `name`. */
+function writtenAs<T extends NameRef | LValue>(node: T, name: string): T {
+  (node as { $sourceName?: string }).$sourceName = name;
+  return node;
+}
+
 /** A dotted member-access expression: `receiver.member`.  Used by
  * crud to build `input.subject` from `input` + "subject".  `args`
  * is the empty array (no call) for property access; pass `call: true`
@@ -840,7 +859,7 @@ export function notFoundStmt(detail?: string): NotFoundStmt {
 
 // ---------------------------------------------------------------------------
 // Application- + transport-layer factories — the `commandHandler` context
-// member and the `route <METHOD> <PATH> -> Context.Handler` api binding
+// member and the `route <METHOD> <PATH> send Context.Record` api binding
 // (unfoldable-api-derivation.md, Layers 3-4).  Emitted by the `handlers`
 // (context-targeted) and `routes` (api-targeted) stdlib macros.
 // ---------------------------------------------------------------------------
@@ -1544,36 +1563,6 @@ export function canExpr(
   callArgs.forEach((a, i) => {
     setContainer(a, node, "args", i);
   });
-  return node;
-}
-
-/** A `Context.Handler` handler reference — the target of a `route`.  The
- * `context` segment is a Langium cross-ref (resolved against global
- * `BoundedContext` scope); the `handler` segment is a plain name the IR
- * validator resolves across the context's command/query handlers + workflow
- * handles. */
-export function handlerRef(contextName: string, handlerName: string): HandlerRef {
-  const origin = currentOrigin();
-  return tag(
-    mkHandlerRef({
-      $type: "HandlerRef",
-      context: makeRef<import("../../language/generated/ast.js").BoundedContext>(contextName),
-      handler: handlerName,
-    }),
-    origin,
-  );
-}
-
-/** A `route <METHOD> <PATH> -> Context.Handler` api-body binding.  `path` is
- * the raw route path WITHOUT quotes (the `STRING` terminal strips its
- * delimiters); the printer re-quotes on emission. */
-export function route(method: HttpMethod, path: string, target: HandlerRef): Route {
-  const origin = currentOrigin();
-  const node: Route = tag(
-    mkRoute({ $type: "Route", method, path, target, binds: [], replies: [] }),
-    origin,
-  );
-  setContainer(target, node, "target");
   return node;
 }
 
@@ -2374,7 +2363,7 @@ export function criterionDecl(
  *  ({@link field}) and starters ({@link workflowCreate}). */
 export function workflowDecl(
   name: string,
-  members: (Property | WorkflowCreateDecl)[],
+  members: (Property | WorkflowCreateDecl | OnDecl)[],
   /** The header `requires`, which gates the instance reads. */
   gate?: Expression,
 ): Workflow & ContextMember {
@@ -2425,6 +2414,31 @@ export function workflowCreate(
   if (opts.correlation) setContainer(opts.correlation, node, "correlation");
   attachGates(node, split.gates);
   body.forEach((s, i) => {
+    setContainer(s, node, "body", i);
+  });
+  return node;
+}
+
+/** A workflow reactor `on(<name>: <event>) { <body> }`.  Stateless when its
+ *  workflow declares no field: the body runs once for each event. */
+export function workflowOn(name: string, event: string, rawBody: Statement[]): OnDecl {
+  const origin = currentOrigin();
+  const split = headerGates(rawBody);
+  const node: OnDecl = tag(
+    mkAst<OnDecl>({
+      $type: "OnDecl",
+      param: name,
+      event: linkableRef<EventDecl>(event) as never,
+      gates: split.gates,
+      limits: [],
+      body: split.body,
+      private: false,
+      extern: false,
+    }),
+    origin,
+  );
+  attachGates(node, split.gates);
+  split.body.forEach((s, i) => {
     setContainer(s, node, "body", i);
   });
   return node;

@@ -22,6 +22,7 @@ import {
   SEND_RESULT_PRIMARY_KEY,
 } from "../ir/plan/effect-key.js";
 import { type FileIndex, fileIndexes } from "../ir/plan/file-columns.js";
+import { foldParts, foldTables } from "../ir/plan/fold-parts.js";
 import { keepsHistory } from "../ir/plan/history-tables.js";
 import {
   contextHasOutbox,
@@ -47,7 +48,9 @@ import {
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
   eventCompatibility,
+  eventStreams,
   movedStoredEvents,
+  orphanedStreams,
   recordedStoredEvents,
   storedEventShapes,
 } from "../ir/plan/stored-events.js";
@@ -484,8 +487,7 @@ export function schemaFromModule(
     // projections (read-path-architecture.md rev.13) are a LIVE read (source
     // find + join bulk-loads) with no folded read-model table, so they own no
     // physical table on any backend.
-    for (const proj of ctx.projections) {
-      if (!isMaterializedProjection(proj)) continue;
+    for (const proj of foldTables(ctx.projections)) {
       const t = projectionTableShape(proj, module.name, voLookup);
       if (ctxSchema !== undefined) t.schema = ctxSchema;
       tables.push(t);
@@ -614,9 +616,7 @@ function stampDeclarations(module: EnrichedSubdomainIR, tables: TableShape[]): v
     for (const wf of ctx.workflows) {
       if (hasStateRow(wf)) named.set(workflowStateTableName(wf.name), wf.name);
     }
-    for (const proj of ctx.projections) {
-      if (isMaterializedProjection(proj)) named.set(projectionTableName(proj), proj.name);
-    }
+    for (const proj of foldTables(ctx.projections)) named.set(projectionTableName(proj), proj.name);
   }
   for (const t of tables) {
     const declaration = named.get(t.name);
@@ -2212,11 +2212,31 @@ function projectionFillSteps(
   for (const step of created) {
     if (step.op !== "createTable") continue;
     for (const ctx of module.contexts) {
-      const proj = ctx.projections.find(
-        (p) => isMaterializedProjection(p) && projectionTableName(p) === step.table.name,
+      const proj = ctx.projections.find((p) =>
+        foldTables([p]).some((part) => projectionTableName(part) === step.table.name),
       );
       if (!proj) continue;
       const intent = options.projectionFillIntents?.find((i) => i.projection === proj.name);
+      const { shared } = foldParts(proj);
+      if (shared && projectionTableName(shared) === step.table.name) {
+        // A fill copies a tenant's rows, so it never fills the shared table.
+        if (options.requireProjectionFill && (!intent || intent.fill)) {
+          const message = diagMessage("loom.migration-projection-column-start#shared", {
+            name: proj.name,
+            fields: shared.stateFields
+              .map((f) => f.name)
+              .filter((f) => f !== shared.correlationField)
+              .join("', '"),
+          });
+          out.push({ op: "sqlComment", comment: message });
+          options.warnings?.push({
+            code: "loom.migration-projection-column-start",
+            module: module.name,
+            message,
+          });
+        }
+        continue;
+      }
       if (!intent) {
         if (options.requireProjectionFill) throw new MigrationProjectionFillError(proj.name);
         continue;
@@ -2263,7 +2283,8 @@ function projectionColumnSteps(
   );
   const out: MigrationStep[] = [];
   for (const ctx of module.contexts) {
-    for (const proj of ctx.projections.filter(isMaterializedProjection)) {
+    const parts = ctx.projections.flatMap((p) => foldTables([p]).map((part) => [p, part] as const));
+    for (const [declared, proj] of parts) {
       const added = new Map(
         steps.flatMap((s) =>
           s.op === "addColumn" && s.table === projectionTableName(proj)
@@ -2331,10 +2352,14 @@ function projectionColumnSteps(
         if (!computed) fromStart.push(field.name);
       }
       if (fromStart.length > 0) {
-        const message = diagMessage("loom.migration-projection-column-start", {
-          name: proj.name,
-          fields: fromStart.join("', '"),
-        });
+        const fields = fromStart.join("', '");
+        const message =
+          proj.name === declared.name
+            ? diagMessage("loom.migration-projection-column-start", { name: declared.name, fields })
+            : diagMessage("loom.migration-projection-column-start#shared", {
+                name: declared.name,
+                fields,
+              });
         out.push({ op: "sqlComment", comment: message });
         options.warnings?.push({
           code: "loom.migration-projection-column-start",
@@ -3595,13 +3620,18 @@ export function deltaPending(d: MigrationDelta): boolean {
 
 /** The shapes a snapshot records beside its columns, spelled for comparison;
  *  a kind it does not record is absent. */
-function storedShapesOf(s: SchemaSnapshot): { json?: string; concretes?: string } {
+function storedShapesOf(s: SchemaSnapshot): {
+  json?: string;
+  concretes?: string;
+  streams?: string;
+} {
   const shared = s.tables.filter((t) => t.inheritance?.concretes !== undefined);
   return {
     ...(s.storedJson ? { json: JSON.stringify(s.storedJson) } : {}),
     ...(shared.length > 0
       ? { concretes: JSON.stringify(shared.map((t) => [t.schema, t.name, t.inheritance])) }
       : {}),
+    ...(s.eventStreams ? { streams: JSON.stringify(s.eventStreams) } : {}),
   };
 }
 
@@ -3880,6 +3910,21 @@ function buildMigrationsIn(
       (routedFixups.get(home) ?? routedFixups.set(home, []).get(home)!).push(f);
     }
   }
+  // The tables this generation's steps move or rename, old place → new one.  A
+  // foreign key into one follows it: Postgres keeps the constraint on the
+  // table, whatever schema and name the table goes to.
+  const relocated = new Map<string, { schema: string | undefined; name: string }>();
+  for (const u of chains) {
+    for (const tr of tableStepPlans.get(keyOf(u))!.tableRenames) {
+      const from = tr.fromSchema === undefined ? tr.schema : (tr.fromSchema ?? undefined);
+      if (
+        chainHolding(from, tr.from) === undefined ||
+        holds(baselineOf.get(keyOf(u)), tr.schema, tr.to)
+      )
+        continue;
+      relocated.set(qkey(from, tr.from), { schema: tr.schema, name: tr.to });
+    }
+  }
   // Each context's recorded stored events, after this generation's table
   // steps carried the moved streams with them.
   const storedBefore = movedStoredEvents(
@@ -3888,6 +3933,15 @@ function buildMigrationsIn(
       chains
         .filter((u) => u.kind === "context")
         .map((u) => [u.name, baselineOf.get(keyOf(u))?.storedEvents ?? []]),
+    ),
+    options.tableRenameIntents ?? [],
+  );
+  const orphaned = orphanedStreams(
+    allSystemContexts,
+    new Map(
+      chains
+        .filter((u) => u.kind === "context")
+        .map((u) => [u.name, baselineOf.get(keyOf(u))?.eventStreams ?? []]),
     ),
     options.tableRenameIntents ?? [],
   );
@@ -3900,16 +3954,12 @@ function buildMigrationsIn(
     // hands to another chain, plus the ones a move brings in.
     const leaving = handedOff.get(key);
     const arriving = received.get(key) ?? [];
+    const staying = (baseline?.tables ?? []).filter((t) => !leaving?.has(qkey(t.schema, t.name)));
+    const following = followRelocations([...staying, ...arriving], relocated);
     const diffBaseline: SchemaSnapshot | null =
-      leaving === undefined && arriving.length === 0
+      leaving === undefined && arriving.length === 0 && !following.changed
         ? baseline
-        : {
-            ...(baseline ?? { schemaVersion: 1 }),
-            tables: [
-              ...(baseline?.tables ?? []).filter((t) => !leaving?.has(qkey(t.schema, t.name))),
-              ...arriving,
-            ],
-          };
+        : { ...(baseline ?? { schemaVersion: 1 }), tables: following.tables };
     // Reshape detection (M-T2.4): a saving-shape or inheritance-strategy flip
     // is a full-table data move the column diff can't express.  Detect it up
     // front so it raises the dedicated `loom.migration-shape-change` error (or
@@ -4267,6 +4317,9 @@ function buildMigrationsIn(
             ...[...(leaving?.values() ?? [])].map(
               (comment): MigrationStep => ({ op: "sqlComment", comment }),
             ),
+            // Recorded so the chain's schema names the key's target where it
+            // now is; without a generation the next diff would replace the key.
+            ...following.comments.map((comment): MigrationStep => ({ op: "sqlComment", comment })),
             ...newData.filter((d) => !d.before).map(toExec),
           ],
           baseline,
@@ -4294,7 +4347,13 @@ function buildMigrationsIn(
     const storedNow =
       unit.kind === "context" ? unit.module.contexts.flatMap(storedEventShapes) : [];
     const storedWas = (unit.kind === "context" && storedBefore.get(unit.name)) || [];
-    const unreadable = eventCompatibility(storedWas, storedNow);
+    const unreadable = [
+      ...eventCompatibility(storedWas, storedNow),
+      ...((unit.kind === "context" && orphaned.get(unit.name)) || []).map(
+        (s) =>
+          `${s}: its events are in the log, and nothing declared reads them. If it was renamed, add the step \`${s} -> <new name>\` to a migration block`,
+      ),
+    ];
     if (unreadable.length > 0 && !moduleAllowDestructive) {
       const refusal = new MigrationStoredEventError(m.name, unreadable);
       if (!options.destructiveRefusals) throw refusal;
@@ -4312,10 +4371,12 @@ function buildMigrationsIn(
     refuse("loom.migration-stored-json", jsonPlan.refusals);
     refuse("loom.migration-shared-table-rows", sharedPlan.refusals);
     const stored = recordedStoredEvents(storedWas, storedNow);
+    const streams = unit.kind === "context" ? unit.module.contexts.flatMap(eventStreams) : [];
     const stamped: SchemaSnapshot = {
       ...next,
       ...(appliedOut.length > 0 ? { appliedDataMigrations: appliedOut } : {}),
       ...(stored.length > 0 ? { storedEvents: stored } : {}),
+      ...(streams.length > 0 ? { eventStreams: streams } : {}),
     };
     out.push({
       chain: unit.kind,
@@ -4339,6 +4400,156 @@ function buildMigrationsIn(
     });
   }
   return out;
+}
+
+/** `deltas` with each foreign key another chain holds into a table that goes
+ *  released by the chain that lets the table go.  A key lives in its holder's
+ *  chain, which may apply after the target's, and Postgres refuses to drop a
+ *  table a key still points at.  Two ways for the table to go:
+ *
+ *   - `dropTable`: the key is dropped ahead of it.  The holder's own diff drops
+ *     its column or key too, whichever chain applies first.
+ *   - renamed to a reshape's backup: Postgres carries the key along, so every
+ *     new row would have to name a row of the backup.  The key is dropped and,
+ *     when the holder keeps the reference, added again on the fresh table with
+ *     the stored rows unchecked, as `reshapeFkRepoints` does within a chain. */
+export function releaseForeignKeys(deltas: readonly MigrationDelta[]): MigrationDelta[] {
+  const held = deltas.flatMap((holder) =>
+    (holder.baseline?.tables ?? []).flatMap((table) =>
+      table.foreignKeys.flatMap((fk) =>
+        fk.refSchema === undefined ? [] : [{ holder, table, fk }],
+      ),
+    ),
+  );
+  if (held.length === 0) return [...deltas];
+  const into = (delta: MigrationDelta, schema: string | undefined, name: string) =>
+    held.filter((h) => h.holder !== delta && h.fk.refSchema === schema && h.fk.refTable === name);
+  /** Holder → the columns whose key the reshaped chain now points elsewhere. */
+  const repointed = new Map<MigrationDelta, Set<string>>();
+  const released = deltas.map((delta) => {
+    const steps: MigrationStep[] = [];
+    const added: MigrationStep[] = [];
+    for (const step of delta.steps) {
+      if (step.op === "dropTable") {
+        for (const { table, fk } of into(delta, step.schema, step.name)) {
+          steps.push({
+            op: "dropForeignKey",
+            table: table.name,
+            schema: table.schema,
+            column: fk.column,
+          });
+        }
+      } else if (
+        step.op === "renameTable" &&
+        isReshapeBackup(step.to) &&
+        !isReshapeBackup(step.from)
+      ) {
+        for (const { holder, table, fk } of into(delta, step.schema, step.from)) {
+          // The holder as its own generation leaves it: that one goes first
+          // when it renames the table (`generationWaits`).
+          const place = placeAfter(holder, table, fk.column);
+          steps.push({ op: "dropForeignKey", ...place });
+          const kept = holder.next.tables
+            .find((t) => t.schema === place.schema && t.name === place.table)
+            ?.foreignKeys.find((f) => f.column === place.column);
+          if (!kept) continue;
+          added.push({
+            op: "addForeignKey",
+            table: place.table,
+            schema: place.schema,
+            fk: kept,
+            validate: false,
+          });
+          const keys = repointed.get(holder) ?? new Set<string>();
+          repointed.set(holder, keys.add(repointKey(place.schema, place.table, place.column)));
+        }
+      }
+      steps.push(step);
+    }
+    return steps.length === delta.steps.length ? delta : { ...delta, steps: [...steps, ...added] };
+  });
+  return released.map((delta, i) => {
+    const keys = repointed.get(deltas[i]!);
+    if (!keys) return delta;
+    const steps = withoutRepointedKeys([...delta.steps], keys);
+    return steps.length === delta.steps.length
+      ? delta
+      : {
+          ...delta,
+          steps: [
+            ...steps,
+            {
+              op: "sqlComment" as const,
+              comment: `the reshaped table's migration points the foreign key at its new shape`,
+            },
+          ],
+        };
+  });
+}
+
+/** Where `delta` leaves `column` of `table`, which its baseline holds. */
+function placeAfter(
+  delta: MigrationDelta,
+  table: TableShape,
+  column: string,
+): { table: string; schema: string | undefined; column: string } {
+  let at = { table: table.name, schema: table.schema, column };
+  for (const s of delta.steps) {
+    if (s.op === "renameTable") {
+      const from = s.fromSchema === undefined ? s.schema : (s.fromSchema ?? undefined);
+      if (s.from === at.table && from === at.schema) {
+        at = { ...at, table: s.to, schema: s.schema };
+      }
+    } else if (
+      s.op === "renameColumn" &&
+      s.table === at.table &&
+      s.schema === at.schema &&
+      s.from === at.column
+    ) {
+      at = { ...at, column: s.to };
+    }
+  }
+  return at;
+}
+
+/** `tables` with every foreign key into a relocated table naming the table where
+ *  this generation leaves it, relative to where it leaves the key's own table.
+ *  `comments` names each key of a table that stays put whose target's schema or
+ *  name another chain changes: that chain's step does the work, so the key's own
+ *  chain has only the fact to record. */
+function followRelocations(
+  tables: readonly TableShape[],
+  relocated: ReadonlyMap<string, { schema: string | undefined; name: string }>,
+): { tables: TableShape[]; comments: string[]; changed: boolean } {
+  const comments: string[] = [];
+  let changed = false;
+  const out = tables.map((t) => {
+    const place = relocated.get(qkey(t.schema, t.name));
+    const home = place ? place.schema : t.schema;
+    let moved = false;
+    const foreignKeys = t.foreignKeys.map((fk) => {
+      const was = { schema: fk.refSchema ?? t.schema, name: fk.refTable };
+      const now = relocated.get(qkey(was.schema, was.name)) ?? was;
+      const { refSchema: _was, ...rest } = fk;
+      const next: FKShape = {
+        ...rest,
+        refTable: now.name,
+        ...(now.schema === home || now.schema === undefined ? {} : { refSchema: now.schema }),
+      };
+      if (next.refTable === fk.refTable && next.refSchema === fk.refSchema) return fk;
+      moved = true;
+      if (!place && next.refSchema !== undefined) {
+        comments.push(
+          `${qualifiedName(t.schema, t.name)}.${fk.column} keeps its foreign key: ${qualifiedName(was.schema, was.name)} is now ${qualifiedName(now.schema, now.name)}`,
+        );
+      }
+      return next;
+    });
+    if (!moved) return t;
+    changed = true;
+    return { ...t, foreignKeys };
+  });
+  return { tables: out, comments, changed };
 }
 
 /** Finds, in `baseline`, the table `next` holds now: itself, or the one this
@@ -5101,9 +5312,19 @@ function resolveTableRenames(
         const proj = ctx.projections.find((p) => p.name === ri.to)!;
         if (!isMaterializedProjection(proj)) continue; // query-time: no table
         // The old name has no node any more: read the chain.
-        const from = env.recorded(ri.from, oldSpellings(ri.from));
-        const to = projectionTableName(proj);
-        push(from, to, newSchema, isMove ? { fromSchema: oldSchemaFor(from) } : undefined);
+        for (const part of foldTables([proj])) {
+          const was = `${ri.from}${part.name.slice(proj.name.length)}`;
+          const from = env.recorded(was, oldSpellings(was));
+          // The shared table is new when the projection took its first shared event.
+          const held = isMove ? oldSchemaFor(from) : newSchema;
+          if (part.name !== proj.name && !env.inBaseline(held, from)) continue;
+          push(
+            from,
+            projectionTableName(part),
+            newSchema,
+            isMove ? { fromSchema: oldSchemaFor(from) } : undefined,
+          );
+        }
       }
       continue;
     }

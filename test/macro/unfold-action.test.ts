@@ -143,79 +143,33 @@ language Domain { term Order { plural: Orders } }
     expect(errors).toEqual([]);
   });
 
-  it("threads ref-list args through unfold (scaffold with modules: [Sales])", async () => {
-    // Regression: pre-fix, unfold ran the macro with empty `{}`
-    // args, so `scaffold(subdomains: [Sales])` recorded no invocations.
-    // After the resolveMacroArgs wiring + the scaffold-family
-    // refactor, the top-level macro fans `scaffoldSubdomain(of: Sales)`
-    // via `invokeMacro` — which the one-level unfold turns into a
-    // `has scaffoldSubdomain(of: Sales)` clause on the ui.
+  it("threads ref-list args through unfold (`pages(of: [SalesApi])`)", async () => {
     const source = `
 system Demo {
   subdomain Sales {
-    context S {
+    context S has handlers {
       aggregate Order is optimisticallyConcurrent {
         subject: string
       }
     }
   }
-  ui Admin has scaffold(subdomains: [Sales]) { }
+  api SalesApi has routes(of: Sales)
+  ui Admin has pages(of: [SalesApi]) { }
 }
 
 language Domain { term Order { plural: Orders } }
 `;
-    const unfolded = await unfold(source, "scaffold");
-    // The composer call is gone, replaced by the per-module child:
-    expect(unfolded).not.toMatch(/has scaffold\(/);
-    expect(unfolded).toMatch(/has scaffoldSubdomain\(of: Sales\)/);
-    // The shared index pages (direct emissions) get inlined:
-    expect(unfolded).toMatch(/page Home/);
-    // NOT flattened all the way — per-aggregate pages stay opaque
-    // behind the scaffoldSubdomain call; users drill further if they
-    // want the OrderList/OrderDetail breakdown.
-    expect(unfolded).not.toMatch(/page OrderList/);
-    expect(unfolded).not.toMatch(/page OrderDetail/);
-  });
-
-  it("scaffold composability lets users drill to single-aggregate granularity", async () => {
-    // Three-level drill: scaffold(subdomains: [Sales]) →
-    // scaffoldSubdomain(of: Sales) → scaffoldContext(of: S) →
-    // scaffoldAggregate(of: Order) → raw page declarations.  Proves
-    // the composer chain lets users materialise just one aggregate's
-    // scaffold while leaving the rest of the UI under macros.
-    const source = `
-system Demo {
-  subdomain Sales {
-    context S {
-      aggregate Order is optimisticallyConcurrent {
-        subject: string
-      }
-    }
-  }
-  ui Admin has scaffold(subdomains: [Sales]) { }
-}
-
-language Domain { term Order { plural: Orders } }
-`;
-    let result = await unfold(source, "scaffold");
-    expect(result).toMatch(/has scaffoldSubdomain\(of: Sales\)/);
-    result = await unfold(result, "scaffoldSubdomain");
-    expect(result).toMatch(/has scaffoldContext\(of: S\)/);
-    result = await unfold(result, "scaffoldContext");
-    expect(result).toMatch(/has scaffoldAggregate\(of: Order\)/);
-    result = await unfold(result, "scaffoldAggregate");
-    // Final level: the three pages land as source.
+    const result = await unfold(source, "pages");
+    expect(result).not.toMatch(/has pages\(/);
     expect(result).toMatch(/page List/);
     expect(result).toMatch(/page New/);
     expect(result).toMatch(/page Detail/);
-    // Regression: the page bodies are a deeply nested widget-call tree
-    // (Stack/Toolbar/QueryView/Table/Column/...); a bare `printExpr` with no
-    // wrapping used to collapse the whole tree onto one illegibly long line
-    // (print-expr.ts had no line-wrapping, unlike print-structural.ts's
-    // `block`/`indent`). It must come out multi-line and indented instead.
+    // The page bodies are a deeply nested widget-call tree
+    // (Stack/Toolbar/QueryView/Table/Column/...): they come out multi-line and
+    // indented.
     const listBody = result.slice(result.indexOf("page List"), result.indexOf("page New"));
     expect(listBody.split("\n").length).toBeGreaterThan(5);
-    expect(listBody).toMatch(/\n\s+Column\(/);
+    expect(listBody).toMatch(/\n\s+Column \{/);
     for (const line of listBody.split("\n")) expect(line.length).toBeLessThanOrEqual(120);
     // And the source re-parses cleanly:
     const reparse = await validate(result);
@@ -417,7 +371,7 @@ language Domain { term Order { plural: Orders } }
     const unfolded = await unfold(source, "pagedHandler");
     expect(unfolded).not.toContain("pagedHandler");
     expect(unfolded).toMatch(
-      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegion\): Order paged requires Staff\(\) \{\s*let result = Orders\.all\(TopInRegion\(query\.rgn\)\)\s*return result\s*\}/,
+      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegion\): Order paged requires Staff\(\) \{\s*let result = Order\.all\(TopInRegion\(query\.rgn\)\)\s*return result\s*\}/,
     );
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
@@ -436,7 +390,7 @@ language Domain { term Order { plural: Orders } }
     const unfolded = await unfold(source, "getHandler");
     expect(unfolded).not.toContain("getHandler");
     expect(unfolded).toMatch(
-      /query GetOrderByCode \{\s*code: string\s*\}\s*queryHandler GetOrderByCode\(query: GetOrderByCode\): Order requires Staff\(\) \{\s*if let order = Orders\.find\(ByCode\(query\.code\)\) \{\s*return order\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
+      /query GetOrderByCode \{\s*code: string\s*\}\s*queryHandler GetOrderByCode\(query: GetOrderByCode\): Order requires Staff\(\) \{\s*if let order = Order\.find\(ByCode\(query\.code\)\) \{\s*return order\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
     );
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
@@ -456,7 +410,7 @@ language Domain { term Item { plural: Items } }
     const unfolded = await unfold(source, "getHandler");
     expect(unfolded).not.toContain("getHandler");
     expect(unfolded).toMatch(
-      /query GetItemBySku \{\s*sku: string\s*\}\s*queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Items\.getBy\(sku: query\.sku\)\s*return item\s*\}/,
+      /query GetItemBySku \{\s*sku: string\s*\}\s*queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Item\.getBy\(sku: query\.sku\)\s*return item\s*\}/,
     );
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);

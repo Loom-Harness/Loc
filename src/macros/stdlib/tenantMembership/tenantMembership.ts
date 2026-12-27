@@ -52,18 +52,21 @@
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
 //   projection My<Registry> { tenant, name, role } and
-//   queryHandler MyMemberships(): My<Registry>[] — the caller's own active memberships in
+//   queryHandler MyMemberships(query: MyMemberships): My<Registry>[] — the caller's own active memberships in
 //     every tenant (`ignoring tenantOwned`: the tenant switcher's feed), both
 //     gated to a signed-in caller; `routes`
-//     mounts it tenant-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
+//     mounts it tenant-less, `route GET "/me/memberships" send Ctx.MyMemberships`
 //   workflow HFounding — with `founderRole: F`, on <Registry>Founded: unless
 //     the tenant names no owner, `send HInviteFounder` inside `with
 //     currentTenant = e.tenant { … }`, so the founder's invite is a row
 //     of the new tenant; its handler runs `H.create(email, role: F)`
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
-//     user across tenants (`ignoring tenantOwned`) and sends `HEraseOne` for each
-//     inside `with currentTenant = m.tenantId { … }`, the row's own
-//     tenant; its handler loads the row and runs `erase()`
+//     user across tenants (`ignoring tenantOwned`) and emits `HEraseDue` for the
+//     tenant of each
+//   workflow HEraseInTenant — on HEraseDue, inside `with currentTenant =
+//     e.tenant { … }`, reads the user's rows there and sends `HEraseOne` for
+//     each; its handler loads the row and runs `erase()`.  Each tenant is
+//     delivered on its own, so one that cannot be entered parks alone
 //
 // Every member it writes carries its gate, so the entry compiles under
 // `enforcement: denyByDefault`.  The two workflows' instance reads are closed
@@ -93,6 +96,7 @@ import {
   INVITE_TTL_DAYS,
   INVITE_VERIFIED_CLAIM,
   MEMBERSHIP_FEED_HANDLER,
+  membershipEraseInTenantWorkflow,
   membershipEraseWorkflow,
   NOT_BLANK_SHAPE,
 } from "../../../util/principal.js";
@@ -134,11 +138,13 @@ import {
   paren,
   preconditionStmt,
   primType,
+  query,
   queryHandler,
   queryProjection,
   repositoryDecl,
   requiresStmt,
   returnStmt,
+  rowsOf,
   selfId,
   sendStmt,
   stringLit,
@@ -146,6 +152,7 @@ import {
   withStmt,
   workflowCreate,
   workflowDecl,
+  workflowOn,
 } from "../../api/index.js";
 
 /** The names of H's membership members, each derived from H. */
@@ -162,6 +169,8 @@ function names(host: string) {
     workflow: membershipEraseWorkflow(host),
     founding: `${host}Founding`,
     eraseOne: `${host}EraseOne`,
+    eraseDue: `${host}EraseDue`,
+    eraseInTenant: membershipEraseInTenantWorkflow(host),
     inviteFounder: `${host}InviteFounder`,
   };
 }
@@ -176,6 +185,13 @@ const userType = (t: TypeRef | undefined, optional = false): TypeRef => {
 /** The aggregate-body page size of the fan-out read: far above any one
  *  user's membership count, and a bound rather than "all rows". */
 const FAN_OUT_LIMIT = 1000;
+
+/** The page of a fan-out read. */
+const fanOutPage = (): Expression =>
+  objectLit([
+    { name: "offset", value: intLit(0) },
+    { name: "limit", value: intLit(FAN_OUT_LIMIT) },
+  ]);
 
 /** H is tenant data: `is tenantOwned` on H, or a `has multitenancy` context. */
 export function isTenantData(host: Aggregate): boolean {
@@ -465,6 +481,8 @@ export default defineMacro({
         ) as AggregateMember,
       ]),
       eventDecl(n.erased, [field("erasure", idRef(n.erasure)), field("user", userType(uid))]),
+      // Shared: it is raised in no tenant, so a closed one does not drop it.
+      eventDecl(n.eraseDue, [field("user", userType(uid)), field("tenant", primType("string"))]),
       repositoryDecl(n.repository, host.name),
       criterionDecl(
         n.criterion,
@@ -515,11 +533,17 @@ export default defineMacro({
         ],
         signedIn(),
       ),
-      queryHandler(n.feed, [], namedType(feedRow, { array: true }), [
-        requiresStmt(signedIn()),
-        letStmt("result", memberAccess(nameRef(feedRow), "all", { call: true, args: [] })),
-        returnStmt(nameRef("result")),
-      ]),
+      query(n.feed, []),
+      queryHandler(
+        n.feed,
+        [param("query", namedType(n.feed))],
+        namedType(feedRow, { array: true }),
+        [
+          requiresStmt(signedIn()),
+          letStmt("result", memberAccess(nameRef(feedRow), "all", { call: true, args: [] })),
+          returnStmt(nameRef("result")),
+        ],
+      ),
       command(n.eraseOne, [field("member", idRef(host.name))]),
       commandHandler(
         `${n.eraseOne}Handler`,
@@ -545,27 +569,20 @@ export default defineMacro({
               letStmt(
                 "rows",
                 ignoring(
-                  memberAccess(nameRef(n.repository), "all", {
+                  memberAccess(rowsOf(host.name, n.repository), "all", {
                     call: true,
                     args: [callExpr(n.criterion, [{ value: memberAccess(nameRef("e"), "user") }])],
-                    namedArgs: [
-                      {
-                        name: "page",
-                        value: objectLit([
-                          { name: "offset", value: intLit(0) },
-                          { name: "limit", value: intLit(FAN_OUT_LIMIT) },
-                        ]),
-                      },
-                    ],
+                    namedArgs: [{ name: "page", value: fanOutPage() }],
                   }),
                   "tenantOwned",
                 ),
               ),
+              // One event per membership: a tenant that cannot be entered parks
+              // its own delivery and leaves the others to finish.
               forStmt("m", nameRef("rows"), [
-                withStmt("currentTenant", memberAccess(nameRef("m"), "tenantId"), [
-                  sendStmt(n.eraseOne, [
-                    { name: "member", value: memberAccess(nameRef("m"), "id") },
-                  ]),
+                emitStmt(n.eraseDue, [
+                  { name: "user", value: memberAccess(nameRef("e"), "user") },
+                  { name: "tenant", value: memberAccess(nameRef("m"), "tenantId") },
                 ]),
               ]),
             ],
@@ -574,6 +591,23 @@ export default defineMacro({
         ],
         boolLit(false),
       ),
+      workflowDecl(n.eraseInTenant, [
+        workflowOn("e", n.eraseDue, [
+          withStmt("currentTenant", memberAccess(nameRef("e"), "tenant"), [
+            letStmt(
+              "rows",
+              memberAccess(nameRef(n.repository), "all", {
+                call: true,
+                args: [callExpr(n.criterion, [{ value: memberAccess(nameRef("e"), "user") }])],
+                namedArgs: [{ name: "page", value: fanOutPage() }],
+              }),
+            ),
+            forStmt("m", nameRef("rows"), [
+              sendStmt(n.eraseOne, [{ name: "member", value: memberAccess(nameRef("m"), "id") }]),
+            ]),
+          ]),
+        ]),
+      ]),
     ];
     if (founderRole) {
       const event = `${ctx.facts.tenancyRegistry}Founded`;

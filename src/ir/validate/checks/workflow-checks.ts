@@ -20,6 +20,7 @@ import {
   isRequiredCreateInput,
   omittableCreateInputs,
 } from "../../enrich/wire-projection.js";
+import { ephemeralOnlyEvents } from "../../plan/channel-plan.js";
 import {
   ignoresStamps,
   importedStampFields,
@@ -65,6 +66,7 @@ import {
   facadeCreate,
   workflowBodyUsesOwnState,
 } from "../../util/workflow-own-state.js";
+import { writtenName } from "../../util/written-name.js";
 import { validateWorkflowEffectVocabulary } from "./body-effect-vocabulary.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { isBadIfLetSource } from "./optional-binding-checks.js";
@@ -122,7 +124,8 @@ function eventConsumersOf(wf: WorkflowIR): { event: string; label: string }[] {
 }
 
 // A workflow event consumer whose event is carried by MORE THAN ONE channel in
-// its context has an ambiguous channel binding: the in-process dispatch enrich
+// its context, other than one durable channel beside `ephemeral` ones, has an
+// ambiguous channel binding: the in-process dispatch enrich
 // (`deriveEventSubscriptions`) records the first channel by declaration order.
 // In-process delivery routes by event *type*, so the consumer still fires
 // exactly once today — but once channels bind distinct transports (via
@@ -138,10 +141,12 @@ export function validateEventChannelAmbiguous(
   for (const c of contexts) {
     for (const wf of c.workflows) {
       for (const cons of eventConsumersOf(wf)) {
-        const carriers = c.channels
-          .filter((ch) => ch.carries.includes(cons.event))
-          .map((ch) => ch.name);
-        if (carriers.length > 1) {
+        const carrying = c.channels.filter((ch) => ch.carries.includes(cons.event));
+        const carriers = carrying.map((ch) => ch.name);
+        // One durable channel beside `ephemeral` ones is the documented way to
+        // keep a listener durable while browsers hear the event.
+        const durable = carrying.filter((ch) => ch.retention !== "ephemeral").length;
+        if (carriers.length > 1 && durable !== 1) {
           diags.push({
             severity: "warning",
             code: "loom.reactor-channel-ambiguous",
@@ -159,6 +164,41 @@ export function validateEventChannelAmbiguous(
         }
       }
     }
+  }
+}
+
+/** A server listener of an event only `ephemeral` channels carry runs at most
+ *  once: the model may say so on purpose, but nothing else tells the author
+ *  that a lost delivery, a timer tick included, is lost for good.  A warning,
+ *  never an error. */
+export function validateListenersAtMostOnce(
+  contexts: BoundedContextIR[],
+  diags: LoomDiagnostic[],
+): void {
+  const lossy = ephemeralOnlyEvents(contexts.flatMap((c) => c.channels));
+  if (lossy.size === 0) return;
+  const warn = (
+    source: string,
+    listener: string,
+    event: string,
+    origin?: import("../../types/origin.js").OriginRef,
+  ): void => {
+    if (!lossy.has(event)) return;
+    diags.push({
+      severity: "warning",
+      code: "loom.listener-at-most-once",
+      message: diagMessage("loom.listener-at-most-once", { listener, event }),
+      source,
+      origin,
+    });
+  };
+  for (const c of contexts) {
+    for (const wf of c.workflows)
+      for (const cons of eventConsumersOf(wf))
+        warn(`${c.name}/${wf.name}`, `workflow '${wf.name}' ${cons.label}`, cons.event, wf.origin);
+    for (const p of c.projections)
+      for (const h of p.handlers)
+        warn(`${c.name}/${p.name}`, `projection '${p.name}' on(${h.event})`, h.event, p.origin);
   }
 }
 
@@ -318,7 +358,7 @@ function validateHandlerUnboundNames(
           });
           return;
         }
-        const where = st.kind === "expr-let" ? `let '${st.name}'` : st.kind;
+        const where = st.kind === "expr-let" ? `let '${writtenName(st)}'` : st.kind;
         walkWorkflowStmtChildren(st, { expr: (root) => walkExprDeep(root, visitIn(where)) });
       });
     }
@@ -985,7 +1025,7 @@ function validateWorkflowUnresolvedNames(
               if (declaredNames.has(e.name)) return;
               if (flagged.has(e.name)) return;
               flagged.add(e.name);
-              const kind = st.kind === "expr-let" ? `let '${st.name}'` : st.kind;
+              const kind = st.kind === "expr-let" ? `let '${writtenName(st)}'` : st.kind;
               diags.push({
                 severity: "error",
                 code: "loom.workflow-unknown-name",
@@ -2040,7 +2080,7 @@ function validateWorkflowStatements(
                 code: "loom.workflow-foreach-unknown-binding",
                 message: diagMessage(
                   "loom.workflow-foreach-unknown-binding#workflow-in-if-references",
-                  { owner: wf.owner, target: inner.target, op: inner.op },
+                  { owner: wf.owner, target: writtenName(inner), op: inner.op },
                 ),
                 source: `${ctx.name}/${wf.name}`,
                 origin: wf.origin,
@@ -2053,7 +2093,7 @@ function validateWorkflowStatements(
                 code: "loom.workflow-foreach-unknown-binding",
                 message: diagMessage(
                   "loom.workflow-foreach-unknown-binding#workflow-in-with-references",
-                  { owner: wf.owner, target: inner.target, op: inner.op },
+                  { owner: wf.owner, target: writtenName(inner), op: inner.op },
                 ),
                 source: `${ctx.name}/${wf.name}`,
                 origin: wf.origin,
@@ -2066,7 +2106,7 @@ function validateWorkflowStatements(
                 code: "loom.workflow-foreach-unknown-binding",
                 message: diagMessage(
                   "loom.workflow-foreach-unknown-binding#workflow-in-match-references",
-                  { owner: wf.owner, var: loopVar, target: inner.target, op: inner.op },
+                  { owner: wf.owner, var: loopVar, target: writtenName(inner), op: inner.op },
                 ),
                 source: `${ctx.name}/${wf.name}`,
                 origin: wf.origin,
@@ -2080,11 +2120,11 @@ function validateWorkflowStatements(
                 nesting === "for"
                   ? diagMessage(
                       "loom.workflow-foreach-unknown-binding#workflow-in-for-references",
-                      { owner: wf.owner, var: loopVar, target: inner.target, op: inner.op },
+                      { owner: wf.owner, var: loopVar, target: writtenName(inner), op: inner.op },
                     )
                   : diagMessage(
                       "loom.workflow-foreach-unknown-binding#workflow-in-if-let-references",
-                      { owner: wf.owner, var: loopVar, target: inner.target, op: inner.op },
+                      { owner: wf.owner, var: loopVar, target: writtenName(inner), op: inner.op },
                     ),
               source: `${ctx.name}/${wf.name}`,
               origin: wf.origin,
@@ -2099,11 +2139,11 @@ function validateWorkflowStatements(
         // the same way, with its variable bound for it — the top-level arms
         // reach only the first level, and every backend renders deeper ones.
         case "for-each":
-          nestedWith(inner.body, inner.var, inner.varAggName, inner.var, "for");
+          nestedWith(inner.body, inner.var, inner.varAggName, writtenName(inner), "for");
           break;
         case "if-let":
-          nestedWith(inner.thenBody, inner.var, inner.aggName, inner.var, "if-let");
-          nestedWith(inner.elseBody ?? [], undefined, inner.aggName, inner.var, "if-let");
+          nestedWith(inner.thenBody, inner.var, inner.aggName, writtenName(inner), "if-let");
+          nestedWith(inner.elseBody ?? [], undefined, inner.aggName, writtenName(inner), "if-let");
           break;
         case "if":
           nestedWith(inner.thenBody, undefined, "", "", "if");
@@ -2455,13 +2495,16 @@ function validateWorkflowStatements(
           diags.push({
             severity: "error",
             code: "loom.workflow-foreach-source",
-            message: diagMessage("loom.workflow-foreach-source", { owner: wf.owner, var: st.var }),
+            message: diagMessage("loom.workflow-foreach-source", {
+              owner: wf.owner,
+              var: writtenName(st),
+            }),
             source: `${ctx.name}/${wf.name}`,
             origin: wf.origin,
           });
         }
         bindingAgg.set(st.var, st.varAggName);
-        checkNestedBodyOpCalls(st.body, st.var, "for");
+        checkNestedBodyOpCalls(st.body, writtenName(st), "for");
         break;
       }
       case "if-let": {
@@ -2475,7 +2518,10 @@ function validateWorkflowStatements(
           diags.push({
             severity: "error",
             code: "loom.iflet-bad-source",
-            message: diagMessage("loom.iflet-bad-source", { owner: wf.owner, var: st.var }),
+            message: diagMessage("loom.iflet-bad-source", {
+              owner: wf.owner,
+              var: writtenName(st),
+            }),
             source: `${ctx.name}/${wf.name}`,
             origin: wf.origin,
           });
@@ -2487,7 +2533,7 @@ function validateWorkflowStatements(
         // `find(<Criterion>) ignoring …` is still `select-one`, and its
         // criterion is checked like any other.
         const checkBranchOpCalls = (body: WorkflowStmtIR[]): void => {
-          checkNestedBodyOpCalls(body, st.var, "if-let");
+          checkNestedBodyOpCalls(body, writtenName(st), "if-let");
         };
         if (st.op !== "select-one") {
           bindingAgg.set(st.var, st.aggName);
@@ -2567,7 +2613,7 @@ function validateWorkflowStatements(
             code: "loom.workflow-unknown-binding",
             message: diagMessage("loom.workflow-unknown-binding", {
               owner: wf.owner,
-              target: st.target,
+              target: writtenName(st),
               op: st.op,
             }),
             source: `${ctx.name}/${wf.name}`,

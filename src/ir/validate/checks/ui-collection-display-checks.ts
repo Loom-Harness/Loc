@@ -8,12 +8,17 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { frameworksSupporting } from "../../../util/target-capabilities.js";
+import {
+  type PrimitiveArgForm,
+  WALKER_PRIMITIVE_ARG_FORMS,
+} from "../../../util/walker-primitive-arg-forms.js";
 import { walkerPrimitiveArgValues } from "../../../util/walker-primitive-arg-values.js";
 import {
   WALKER_PRIMITIVE_NAMED_ARGS,
   walkerPrimitiveNamedArgs,
 } from "../../../util/walker-primitive-args.js";
 import { WALKER_PRIMITIVE_SLOTS } from "../../../util/walker-primitive-names.js";
+import { gridRouteRead, walksPages } from "../../plan/grid-read.js";
 import { PAGED_ITEMS_MEMBER, PAGED_META_MEMBERS } from "../../stdlib/generics.js";
 import type {
   ComponentIR,
@@ -29,6 +34,8 @@ import {
   collectionOpOnBinding,
   collectionOpSite,
   FRONTEND_RENDERED_COLLECTION_OPS,
+  isCopyWith,
+  isListPlusItem,
   pagedEnvelopeLambdaParam,
   rowSetLambdaParam,
 } from "../../util/collection-op-site.js";
@@ -148,7 +155,9 @@ function unsupportedCollectionOp(
 ): string | undefined {
   const site = collectionOpSite(e, rowSetBindings);
   if (site === undefined) return undefined;
-  if (FRONTEND_RENDERED_COLLECTION_OPS.has(site.op)) return undefined;
+  // A frozen frontend refuses `list + item` as the construct it is (`expr:listPlusItem@body`).
+  if (FRONTEND_RENDERED_COLLECTION_OPS.has(site.op) || isListPlusItem(e) || isCopyWith(e))
+    return undefined;
   return site.op;
 }
 
@@ -563,6 +572,19 @@ export function checkPrimitiveNamedArgs(
         const key = `${e.name}.${argName}`;
         if (flagged.has(key)) continue;
         flagged.add(key);
+        if (key === "Table.keyExpr") {
+          const value = namedArg(e, argName);
+          diags.push({
+            severity: "error",
+            code: "loom.removed-table-key-expr",
+            message: diagMessage("loom.removed-table-key-expr", {
+              key: value?.kind === "literal" ? value.value : "",
+            }),
+            source: where,
+            origin: host.origin,
+          });
+          continue;
+        }
         diags.push({
           severity: "error",
           code: "loom.page-primitive-unknown-arg",
@@ -668,6 +690,83 @@ export function checkPrimitiveNamedArgValues(
           origin: host.origin,
         });
       }
+    });
+  }
+}
+
+const argFormWords = (f: PrimitiveArgForm): string => {
+  switch (f.form) {
+    case "int":
+      return f.max === undefined
+        ? `a whole number from ${f.min}, written out`
+        : `a whole number from ${f.min} to ${f.max}, written out`;
+    case "bool":
+      return "`true` or `false`, written out";
+    case "string":
+      return "a string, written out";
+    case "state":
+      return "the name of a `state` field";
+    case "cols":
+      return "a whole number from 1, or a list of up to three of them, written out";
+    case "handler":
+      return "an action or a lambda";
+  }
+};
+
+function hasForm(arg: ExprIR, f: PrimitiveArgForm, stateNames: ReadonlySet<string>): boolean {
+  if (f.form === "handler") return arg.kind !== "literal";
+  if (f.form === "cols") {
+    const one = (a: ExprIR): boolean => hasForm(a, { form: "int", min: 1 }, stateNames);
+    return arg.kind === "list"
+      ? arg.elements.length > 0 && arg.elements.length <= 3 && arg.elements.every(one)
+      : one(arg);
+  }
+  if (f.form === "state") return arg.kind === "ref" && stateNames.has(arg.name);
+  if (arg.kind !== "literal" || arg.lit !== f.form) return false;
+  if (f.form !== "int") return true;
+  const n = Number(arg.value);
+  return n >= f.min && (f.max === undefined || n <= f.max);
+}
+
+/** `loom.page-primitive-arg-form`: an argument the emitters read as a literal,
+ *  or as the name of a `state` field, written as anything else.  A bare word in
+ *  a closed vocabulary is `loom.page-primitive-unknown-arg-value`'s. */
+export function checkPrimitiveArgForms(
+  host: PageIR | ComponentIR,
+  where: string,
+  diags: LoomDiagnostic[],
+): void {
+  const stateNames = new Set(host.state.map((s) => s.name));
+  for (const root of walkerRenderedExprs(host)) {
+    walkExprDeep(root, (e) => {
+      if (e.kind !== "call" || e.callKind !== "free") return;
+      const forms = WALKER_PRIMITIVE_ARG_FORMS[e.name];
+      if (!forms) return;
+      e.args.forEach((arg, i) => {
+        const name = e.argNames?.[i];
+        const form = name === undefined ? undefined : forms[name];
+        if (name === undefined || !form || hasForm(arg, form, stateNames)) return;
+        if (
+          arg.kind === "ref" &&
+          arg.refKind === "unknown" &&
+          walkerPrimitiveArgValues(e.name, name)
+        )
+          return;
+        diags.push({
+          severity: "error",
+          code: "loom.page-primitive-arg-form",
+          message:
+            e.name === "Icon" && (name === "name" || name === "svg")
+              ? diagMessage("loom.page-primitive-arg-form#icon", { arg: name })
+              : diagMessage("loom.page-primitive-arg-form", {
+                  name: e.name,
+                  arg: name,
+                  form: argFormWords(form),
+                }),
+          source: where,
+          origin: host.origin,
+        });
+      });
     });
   }
 }
@@ -824,7 +923,18 @@ function unknownEnvelopeMember(e: ExprIR, envelope: ReadonlySet<string>): string
 //     generated code, far from its cause in the `.ddd`.
 // -------------------------------------------------------------------------
 
-export function checkDataGridSelection(
+/** What a `DataGrid` in a page's or component's body may name. */
+export function checkDataGrid(
+  body: ExprIR | undefined,
+  state: readonly StateFieldIR[],
+  where: string,
+  diags: LoomDiagnostic[],
+): void {
+  checkDataGridSelection(body, state, where, diags);
+  checkDataGridPagedRead(body, where, diags);
+}
+
+function checkDataGridSelection(
   body: ExprIR | undefined,
   state: readonly StateFieldIR[],
   where: string,
@@ -862,6 +972,28 @@ export function checkDataGridSelection(
         source: where,
       });
     }
+  });
+}
+
+/** `loom.datagrid-paged-read` — a grid over a paged handler's read whose route
+ *  takes no page controls: its pages cannot be walked (`src/ir/plan/grid-read.ts`),
+ *  so the rows after the first page would be missing without a word. */
+function checkDataGridPagedRead(
+  body: ExprIR | undefined,
+  where: string,
+  diags: LoomDiagnostic[],
+): void {
+  walkExprDeep(body, (e) => {
+    const read = gridRouteRead(e);
+    if (!read || walksPages(read.pageApiOp.params)) return;
+    diags.push({
+      severity: "error",
+      code: "loom.datagrid-paged-read",
+      message: diagMessage("loom.datagrid-paged-read", {
+        read: `${read.pageApiOp.apiName}.${read.name}(…)`,
+      }),
+      source: where,
+    });
   });
 }
 

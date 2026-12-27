@@ -6,13 +6,13 @@
 // the per-block semantic rules:
 //   - requires a `user { … }` block (the claim shape it projects into)
 //   - a `provider:` must name a known preset
-//   - self-hosted providers (and a bare `oidc { … }`) need an `issuer`
+//   - without a `provider:`, `oidc { … }` needs an `issuer` and a `clientId`
 //   - OIDC always needs a `clientId`
 //   - every `claims:` entry must target a real `user { … }` field
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { isKnownProvider, KNOWN_PROVIDERS, lookupPreset } from "../../util/auth-providers.js";
+import { KNOWN_PROVIDERS, REFUSED_PROVIDERS } from "../../util/auth-providers.js";
 import { type AuthBlock, isUserBlock, type System } from "../generated/ast.js";
 
 export function checkAuthBlock(
@@ -31,9 +31,18 @@ export function checkAuthBlock(
   }
   const userFields = new Set(userBlock.fields.map((f) => f.name));
 
-  // 2. A named provider must be a known preset.
+  // 2. A named provider must be a known one whose access tokens can be checked.
   const provider = auth.provider;
-  if (provider !== undefined && !isKnownProvider(provider)) {
+  const refused = REFUSED_PROVIDERS.find((p) => p === provider);
+  if (refused !== undefined) {
+    accept(
+      "error",
+      refused === "google"
+        ? diagMessage("loom.auth-provider-unsupported#google")
+        : diagMessage("loom.auth-provider-unsupported#cognito"),
+      { node: auth, property: "provider", code: "loom.auth-provider-unsupported" },
+    );
+  } else if (provider !== undefined && !KNOWN_PROVIDERS.includes(provider)) {
     accept(
       "error",
       diagMessage("loom.auth-unknown-provider", {
@@ -44,45 +53,20 @@ export function checkAuthBlock(
     );
   }
 
-  // 3. Issuer + clientId resolution.  An explicit `oidc { issuer }`
-  //    always satisfies; otherwise a hosted preset supplies a fixed one.
-  const preset = provider && isKnownProvider(provider) ? lookupPreset(provider) : undefined;
-  const hasExplicitIssuer = auth.oidc?.issuer !== undefined;
-  const hasPresetIssuer = !!preset && preset.issuer !== "";
-  if (!hasExplicitIssuer && !hasPresetIssuer) {
-    accept(
-      "error",
-      diagMessage("loom.auth-missing-issuer", {
-        selfHosted: provider && preset?.requiresIssuer,
-        provider,
-      }),
-      { node: auth, property: "oidc", code: "loom.auth-missing-issuer" },
-    );
+  // 3. Issuer + clientId.  A `provider:` supplies what the model leaves out
+  //    from the environment; without one both are written.
+  if (provider === undefined && auth.oidc?.issuer === undefined) {
+    accept("error", diagMessage("loom.auth-missing-issuer"), {
+      node: auth,
+      property: "oidc",
+      code: "loom.auth-missing-issuer",
+    });
   }
-
-  // clientId is always required for an OIDC client.
-  if (auth.oidc?.clientId === undefined) {
+  if (provider === undefined && auth.oidc?.clientId === undefined) {
     accept("error", diagMessage("loom.auth-missing-client-id"), {
       node: auth,
       property: "oidc",
       code: "loom.auth-missing-client-id",
-    });
-  }
-
-  // 3b. Audience is OPTIONAL but its default is unsafe, so it is stated
-  //     (CR1-b / P0-4).  With no `audience:` the verifier validates signature,
-  //     `iss` and `exp` and then accepts the token — including one the SAME
-  //     issuer minted for a different client.  That is a legitimate
-  //     single-client deployment shape, which is why this is a WARNING and why
-  //     all five backends fall back to the OIDC_AUDIENCE env var: the operator
-  //     can turn the check on at deploy time without editing the `.ddd`.  What
-  //     is not legitimate is the default being silent — before this, nothing in
-  //     the toolchain mentioned `aud` at all.
-  if (auth.oidc !== undefined && auth.oidc.audience === undefined) {
-    accept("warning", diagMessage("loom.auth-oidc-no-audience"), {
-      node: auth,
-      property: "oidc",
-      code: "loom.auth-oidc-no-audience",
     });
   }
 

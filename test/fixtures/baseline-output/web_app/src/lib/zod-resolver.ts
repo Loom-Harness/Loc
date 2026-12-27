@@ -6,6 +6,12 @@ interface ProblemIssue {
   params?: { code?: string; values?: Record<string, unknown> };
 }
 
+function isBlank(values: unknown, path: PropertyKey[]): boolean {
+  let value: any = values;
+  for (const segment of path) value = value?.[segment as string];
+  return value === "" || value === null || value === undefined;
+}
+
 /** The stock zodResolver, plus each issue's catalog code (`messageCode`)
  *  and a field limit's bound (`messageValues`) on its field error, so the
  *  error localizes when the form RENDERS
@@ -17,12 +23,13 @@ export const zodResolver = ((schema: any, schemaOptions?: any, resolverOptions?:
     if (Object.keys(result.errors).length === 0) return result;
     const parsed = await schema.safeParseAsync(values);
     for (const issue of (parsed.error?.issues ?? []) as ProblemIssue[]) {
-      const code = issue.params?.code;
+      const code = issue.params?.code ?? (isBlank(values, issue.path) ? "field.missing" : undefined);
       if (!code) continue;
       let node: any = result.errors;
       for (const segment of issue.path) node = node?.[segment as string];
       if (node && typeof node === "object" && node.messageCode === undefined) {
         node.messageCode = code;
+        if (code === "field.missing") node.message = "Required";
         if (issue.params?.values) node.messageValues = issue.params.values;
       }
     }

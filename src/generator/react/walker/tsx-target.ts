@@ -21,13 +21,19 @@
 //   defaultInitFor    — walker/page-shell.ts:705-725 (zeroValueForType)
 // ---------------------------------------------------------------------------
 
-import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import { numericOpPlan } from "../../../ir/plan/numeric-op.js";
+import type { BinOp, ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
 import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";
 import { routeHookName } from "../../_frontend/routes-module.js";
+import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
 import type { DetectedApiCall } from "../../_walker/api-hook-detector.js";
-import { jsExprLeaves } from "../../_walker/js-expr-leaves.js";
+import {
+  jsExprLeaves,
+  renderJsAbsentOrdering,
+  renderJsMoneyBinary,
+} from "../../_walker/js-expr-leaves.js";
 import {
   defaultInitForJs,
   escapeJsFamilyText,
@@ -39,6 +45,7 @@ import {
   renderJsMatch,
   renderJsNavigate,
   renderJsVariantMatch,
+  renderLiveVariantMatch,
   storeHookName,
   upperFirstName,
 } from "../../_walker/js-target-helpers.js";
@@ -59,15 +66,68 @@ import {
   startsEmpty,
 } from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
+import { reactStateSetter } from "./state-setter.js";
+
+/** The clock read `now()` renders as. */
+export const CLOCK_READ_JS = "new Date().toISOString()";
+
+function primitiveName(t: TypeIR | undefined): string | undefined {
+  const inner = t?.kind === "optional" ? t.inner : t;
+  return inner?.kind === "primitive" ? inner.name : undefined;
+}
+
+function renderTsxTemporalBinary(
+  left: string,
+  right: string,
+  e: Extract<ExprIR, { kind: "binary" }>,
+): string | null {
+  const operand = primitiveName(e.leftType);
+  const result = primitiveName(e.resultType);
+  const millis = (text: string, t: TypeIR | undefined): string =>
+    `Date.parse(${t?.kind === "optional" ? `${text} ?? ""` : text})`;
+  const instant = (sum: string): string =>
+    `((ms: number) => (Number.isNaN(ms) ? "" : new Date(ms).toISOString()))(${sum})`;
+  if (operand === "datetime" && result === "duration" && e.op === "-") {
+    return `(${millis(left, e.leftType)} - ${millis(right, e.rightType)})`;
+  }
+  if (operand === "datetime" && result === "datetime") {
+    return instant(`${millis(left, e.leftType)} ${e.op} (${right})`);
+  }
+  if (operand === "duration" && result === "datetime" && e.op === "+") {
+    return instant(`(${left}) + ${millis(right, e.rightType)}`);
+  }
+  return null;
+}
+
+const DECIMAL_STATIC: Partial<Record<BinOp, string>> = {
+  "+": "add",
+  "-": "sub",
+  "*": "mul",
+  "/": "div",
+  "%": "mod",
+};
+
+function renderTsxMoneyArithmetic(
+  left: string,
+  right: string,
+  e: Extract<ExprIR, { kind: "binary" }>,
+): string | null {
+  const method = DECIMAL_STATIC[e.op];
+  if (method === undefined) return null;
+  const plan = numericOpPlan(e);
+  if (plan.kind !== "money") return null;
+  const side = (text: string, optional: boolean) => (optional ? `(${text}) ?? "NaN"` : text);
+  return `Decimal.${method}(${side(left, plan.left.optional)}, ${side(right, plan.right.optional)})`;
+}
 
 /** TSX-flavoured `WalkerTarget`.  Stateless and pure — no walker
  *  context is captured; every method takes the data it needs.  Consumed
  *  by the cross-target conformance test
  *  (`walker-target-contract.test.ts`) that exercises the contract
  *  shared with `heexTarget`. */
-/** A conditional arm stands in expression position, where a child's
- *  `{footer}` would read as an object literal: a fragment holds it. */
-function asExpression(rendered: string): string {
+/** A conditional arm and a `return` stand in expression position, where a
+ *  child's `{footer}` would read as an object literal: a fragment holds it. */
+export function asExpression(rendered: string): string {
   return rendered.startsWith("{") && rendered.endsWith("}") ? `<>${rendered}</>` : rendered;
 }
 
@@ -83,6 +143,43 @@ export const tsxTarget: LiveWalkerTarget = {
   // --- Expression-syntax leaves (JS) — shared by all JSX-family frontends --
   ...jsExprLeaves,
 
+  /** `now()` is the current instant in the form a datetime has on this side of
+   *  the wire: its ISO text.  (A store initializer refuses it, and the shell
+   *  holds one value per mount for a read's arguments — `CLOCK_READ_JS`.) */
+  exprLiteral(lit, value) {
+    return lit === "now" ? CLOCK_READ_JS : jsExprLeaves.exprLiteral(lit, value);
+  },
+
+  /** A datetime is ISO text here, so `+`/`-` with a duration (milliseconds)
+   *  goes through the epoch and back to text, and `datetime - datetime` is the
+   *  difference of the two instants.  A value that is no instant yet (an empty
+   *  input, an absent field) stays the empty text rather than throwing. */
+  exprTemporalBinary(left, right, e) {
+    return renderTsxTemporalBinary(left, right, e);
+  },
+
+  /** Money is a `Decimal`: its arithmetic goes through the static methods,
+   *  which take a `Decimal`, a number or the wire text alike.  Comparisons are
+   *  the shared leaf's, and an ordering with an absent side is false for every
+   *  number. */
+  exprMoneyBinary(left, right, e) {
+    return (
+      renderTsxMoneyArithmetic(left, right, e) ??
+      renderJsMoneyBinary(left, right, e) ??
+      renderJsAbsentOrdering(left, right, e)
+    );
+  },
+
+  /** A `Decimal` cell is edited as text (`src/lib/money-draft.tsx`): a number
+   *  input hands back a `number`.  A frozen pack keeps its template. */
+  moneyInput(bound, ctx) {
+    if (isBuiltinFrozenPack(ctx.pack.manifest.name)) return undefined;
+    const type = bound.kind === "ref" ? bound.type : undefined;
+    if (primitiveName(type) !== "money") return undefined;
+    addImport(ctx, "../lib/money-draft", "MoneyDraft");
+    return { empty: type?.kind === "optional" ? "null" : "new Decimal(0)" };
+  },
+
   // --- State seam ---------------------------------------------------------
 
   /** TSX `useState` reads identically at any render position: the
@@ -92,12 +189,14 @@ export const tsxTarget: LiveWalkerTarget = {
     return ref.name;
   },
 
+  stateSetter: reactStateSetter,
+
   /** `setStep(value)` — the `set<Pascal>` convention React's
    *  `useState` destructure produces (see `renderUseState`
    *  at `walker/page-shell.ts:631`). */
   renderStateWrite(ref: StateRef, value: string): string {
     const name = ref.name;
-    const setter = `set${name[0]!.toUpperCase()}${name.slice(1)}`;
+    const setter = reactStateSetter(name);
     return `${setter}(${value})`;
   },
 
@@ -111,7 +210,7 @@ export const tsxTarget: LiveWalkerTarget = {
       value = `{ ...${segments.slice(0, i).join(".")}, ${segments[i]!}: ${value} }`;
     }
     const root = segments[0]!;
-    const setter = `set${root[0]!.toUpperCase()}${root.slice(1)}`;
+    const setter = reactStateSetter(root);
     return `${setter}(${value})`;
   },
 
@@ -134,13 +233,14 @@ export const tsxTarget: LiveWalkerTarget = {
     const { header, field, sortKey, sortDir } = spec;
     const k = sortKey.name;
     const d = sortDir.name;
-    const setK = `set${k[0]!.toUpperCase()}${k.slice(1)}`;
-    const setD = `set${d[0]!.toUpperCase()}${d.slice(1)}`;
+    const setK = reactStateSetter(k);
+    const setD = reactStateSetter(d);
     const q = JSON.stringify(field);
     const onClick =
       `() => { if (${k} === ${q}) { ${setD}(${d} === "asc" ? "desc" : "asc"); } ` +
       `else { ${setK}(${q}); ${setD}("asc"); } }`;
-    const indicator = `{${k} === ${q} ? (${d} === "asc" ? " ↑" : " ↓") : ""}`;
+    const arrow = `{${k} === ${q} ? (${d} === "asc" ? " ↑" : " ↓") : ""}`;
+    const indicator = spec.quietArrow ? `<span aria-hidden="true">${arrow}</span>` : arrow;
     // A real `<button>` (not a `<span onClick>`) so the sort control is
     // keyboard-focusable and carries an implicit ARIA role — the a11y gates
     // (svelte-check `--fail-on-warnings`, axe) reject a clickable span.  The
@@ -185,7 +285,7 @@ export const tsxTarget: LiveWalkerTarget = {
    *  total.  Inline-styled so it stays pack-agnostic (like the sort header). */
   renderPager(spec) {
     const p = spec.page.name;
-    const setP = `set${p[0]!.toUpperCase()}${p.slice(1)}`;
+    const setP = reactStateSetter(p);
     const pages = spec.totalPagesExpr;
     const style = `{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.5rem", marginTop: "0.75rem" }`;
     return (
@@ -201,7 +301,7 @@ export const tsxTarget: LiveWalkerTarget = {
    *  is React's two-way idiom; inline-styled so it stays pack-agnostic. */
   renderFilterInput(filter, labels) {
     const n = filter.name;
-    const setN = `set${n[0]!.toUpperCase()}${n.slice(1)}`;
+    const setN = reactStateSetter(n);
     const style = `{ marginBottom: "0.75rem", padding: "0.375rem 0.5rem" }`;
     return (
       `<input type="search" ${labels.placeholderAttr} ${labels.ariaAttr} ` +
@@ -450,6 +550,8 @@ export const tsxTarget: LiveWalkerTarget = {
     return renderJsNavigate(routeTemplate, args, stateExpr);
   },
 
+  renderComputedNavigate: (path: string): string => `navigate(${path})`,
+
   /** The magic route `id` reads the local `id` the shell destructures from
    *  `useParams<{ id: string }>()` (gated on `usesRouteId`). */
   renderRouteId(): string {
@@ -486,6 +588,15 @@ export const tsxTarget: LiveWalkerTarget = {
     if (e.kind !== "ref" || !e.type || !readsCell(e, ctx)) return value;
     if (e.type.kind === "optional" && !isJson(e.type.inner)) return `${value} ?? undefined`;
     return startsEmpty(e.type) ? `${value}!` : value;
+  },
+
+  /** A required `File` or value object read from a cell that may hold nothing
+   *  yet is sent as the cell has it; the server refuses a missing one, and the
+   *  refusal reaches the call's error arm. */
+  renderRequestArgument(value, e, param, ctx) {
+    if (param.kind === "optional" || e.kind !== "ref" || !e.type || !readsCell(e, ctx))
+      return value;
+    return startsEmpty(e.type.kind === "optional" ? e.type.inner : e.type) ? `${value}!` : value;
   },
 
   // --- Type-default seam --------------------------------------------------
@@ -613,6 +724,6 @@ export const tsxTarget: LiveWalkerTarget = {
       : // Degenerate: no detected remote op (walker-core still delegates so the
         // statement is never dropped) — leave a typed placeholder await.
         `Promise.reject(new Error("no remote op for variant-match"))`;
-    return renderJsVariantMatch(spec, mutate);
+    return spec.live ? renderLiveVariantMatch(spec, mutate) : renderJsVariantMatch(spec, mutate);
   },
 };

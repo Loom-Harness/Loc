@@ -28,6 +28,7 @@
 system HistoryActors {
   roles { admin grants [membersManage]  janitor }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[]  staff: bool }
+  auth { provider: keycloak  enforcement: opt }
   user Janitor { role: janitor }
 
   subdomain Core {

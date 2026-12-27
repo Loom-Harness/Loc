@@ -38,6 +38,7 @@ import {
   isComponent,
   isContainment,
   isEntityPart,
+  isLambda,
   isNameRef,
   isObjectLit,
   isPayloadDecl,
@@ -48,7 +49,7 @@ import {
   isUi,
   isValueObject,
 } from "../generated/ast.js";
-import { unpagedTable } from "../paged-table.js";
+import { unpagedDirectRead, unpagedTable } from "../paged-table.js";
 import {
   containmentType,
   envForNode,
@@ -101,6 +102,13 @@ export function checkBindableInputArgs(model: Model, accept: ValidationAcceptor)
 export function checkUnpagedTables(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isBuilderCall(node)) continue;
+    const direct = unpagedDirectRead(node);
+    if (direct)
+      accept(
+        "error",
+        diagMessage("loom.table-paged-read#direct", { read: direct.$cstNode?.text ?? "" }),
+        { node: direct, code: "loom.table-paged-read" },
+      );
     const site = unpagedTable(node);
     if (!site) continue;
     const read = site.read.$cstNode?.text ?? "";
@@ -115,6 +123,37 @@ export function checkUnpagedTables(model: Model, accept: ValidationAcceptor): vo
         code: "loom.table-paged-read",
       });
   }
+}
+
+/** `loom.table-key-invalid` — a `Table`'s `key:` is a lambda over the row whose
+ *  value is text, a whole number, an enum value or an id. */
+export function checkTableKeys(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isBuilderCall(node) || node.type !== "Table") continue;
+    for (const entry of node.entries) {
+      if (entry.name !== "key") continue;
+      const got = keyMisfit(entry.value);
+      if (got)
+        accept("error", diagMessage("loom.table-key-invalid", { got }), {
+          node: entry,
+          code: "loom.table-key-invalid",
+        });
+    }
+  }
+}
+
+const KEY_PRIMITIVES: ReadonlySet<string> = new Set(["string", "guid", "int", "long"]);
+
+/** What `value` is instead of a row key, or undefined when it is one.  A body
+ *  that did not type is another check's to report. */
+function keyMisfit(value: Expression): string | undefined {
+  if (!isLambda(value)) return "no lambda";
+  if (!value.body) return "a block";
+  const body = value.body as Expression;
+  const t = typeOf(body, envForNode(body));
+  if (t.kind === "unknown" || t.kind === "id" || t.kind === "enum") return undefined;
+  if (t.kind === "primitive" && KEY_PRIMITIVES.has(t.name)) return undefined;
+  return `a '${typeToString(t)}'`;
 }
 
 /** Extract the bare state-field name a `bind:` expression references —
@@ -210,8 +249,11 @@ export function checkFileUploadBinding(model: Model, accept: ValidationAcceptor)
       }
     }
     if (!field) continue; // unresolved ref — not this check's concern
+    // `File?` is the honest type of a file not chosen yet: the upload writes
+    // the same reference into either.
     const t = resolveTypeRef(field.type);
-    if (t.kind === "primitive" && t.name === "File") continue;
+    const bound = t.kind === "optional" ? t.inner : t;
+    if (bound.kind === "primitive" && bound.name === "File") continue;
     accept("error", diagMessage("loom.file-upload-not-file-field", { name, t: describeType(t) }), {
       node: bindEntry,
       property: "value",
@@ -830,55 +872,11 @@ export function checkBuilderCallType(
     const name = bc.type;
     // 1. Walker primitive (stdlib).
     if (isWalkerPrimitive(name)) continue;
-    // 2. VO / EntityPart in enclosing context.
-    const ctx = AstUtils.getContainerOfType(bc, isBoundedContext);
-    if (ctx) {
-      let resolved = false;
-      for (const m of ctx.members) {
-        if (isValueObject(m) && m.name === name) {
-          resolved = true;
-          break;
-        }
-        // A record payload (`payload`/`command`/`query`/`response`/`error` with
-        // fields, not a named `= A | B` union) is a structural record, so it's
-        // constructible by the same builder-call form — `NotFound { resource:
-        // … }`.  This is the producer-side surface for exception-less returns
-        // (exception-less.md); lowering routes the name to an `object` ExprIR.
-        if (isPayloadDecl(m) && m.name === name && m.variants.length === 0) {
-          resolved = true;
-          break;
-        }
-        if (isAggregate(m)) {
-          for (const inner of m.members) {
-            if (inner.$type === "EntityPart" && (inner as EntityPart).name === name) {
-              resolved = true;
-              break;
-            }
-          }
-          if (resolved) break;
-        }
-      }
-      if (resolved) continue;
-    }
-    // 2b. Root-level value object declared at the top of the SAME document
-    //     (the ambient shared kernel — `valueobject` outside any context).
-    //     The enclosing context's VOs are checked above; this adds the
-    //     file-level ones so `Money { … }` resolves when `Money` is
-    //     declared at model scope.  Cross-document root VOs are not
-    //     constructible by bare name (the builder-call type is a plain
-    //     string, not a linked reference), so only the local document is
-    //     consulted — matching the lowering resolver
-    //     (`findValueObjectByName` in src/ir/lower/lower-types.ts).
-    if (model.members.some((m) => isValueObject(m) && (m as { name: string }).name === name)) {
-      continue;
-    }
-    // 2c. Root-level record payload (`error`/`payload`/… at file scope, the
-    //     ambient shared kernel — exception-less.md A1).  Constructible by the
-    //     builder-call form like a context-local record payload (case 2),
-    //     matching the lowering resolver (`findPayloadByName`'s root fallback).
-    if (model.members.some((m) => isPayloadDecl(m) && m.name === name && m.variants.length === 0)) {
-      continue;
-    }
+    // 2. A record the enclosing context sees (its own, or a built-in's) or one at
+    //    the root of the SAME document.  The type is a plain string, not a linked
+    //    reference, so a record at another document's root is not constructible by
+    //    bare name, as in the lowering (`findValueObjectByName`, `findPayloadByName`).
+    if (resolveRecordDecl(bc, model)) continue;
     // 3. User-defined component in enclosing UI (ui-scope wins on
     //    name collision with a top-level component declared in the
     //    same workspace).

@@ -1,0 +1,2 @@
+stored-member-names.ddd d/a/routes.ts repository c/friend.repository
+stored-member-names.ddd d/a/routes.ts repository c/table.repository

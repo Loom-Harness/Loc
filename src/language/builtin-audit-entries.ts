@@ -11,7 +11,7 @@
 //     actor: json?  operatingTenant: string?
 //     correlationId: string?  at: datetime
 //   }
-//   repository AuditEntries for AuditEntry
+//   repository AuditEntryRepository for AuditEntry
 //   response AuditEntryResponse { …the same fields… }
 //
 // Under a system with a tenancy the aggregate is tenant-owned, as for the
@@ -25,8 +25,8 @@ import { type AstNode, AstUtils } from "langium";
 import { enumDecl } from "../macros/api/index.js";
 import { AUDIT_STORE } from "../util/builtin-aggregates.js";
 import {
-  AUDIT_ENTRIES,
   AUDIT_ENTRY_AGGREGATE,
+  AUDIT_ENTRY_REPOSITORY,
   AUDIT_KIND,
   AUDIT_KINDS,
 } from "../util/builtin-type-names.js";
@@ -60,15 +60,14 @@ export function auditEntryCandidate(node: AstNode): Aggregate | undefined {
 
 /** Does `ctx` use the audit store, and so own an `audit_entries` table?  The
  *  one predicate that decides it: a context uses it by gating its read
- *  (`policy { read AuditEntry requires … }`), by reading its repository
- *  (`AuditEntries.all()`) or by appending to it (`AuditEntry.create(…)`, a
+ *  (`policy { read AuditEntry requires … }`), by reading it (`AuditEntry.all()`) or by appending to it (`AuditEntry.create(…)`, a
  *  statement only an observer may write).  `AuditEntry` is also the keyword
  *  of the history record type, so a type position never counts as a use. */
 export function usesAuditStore(ctx: BoundedContext): boolean {
   return AstUtils.streamAllContents(ctx).some(
     (n) =>
-      (isNameRef(n) && n.name === AUDIT_ENTRIES) ||
-      (isLValue(n) && (n.head === AUDIT_ENTRIES || n.head === AUDIT_ENTRY_AGGREGATE)) ||
+      (isNameRef(n) && [AUDIT_ENTRY_AGGREGATE, AUDIT_ENTRY_REPOSITORY].includes(n.name)) ||
+      (isLValue(n) && [AUDIT_ENTRY_AGGREGATE, AUDIT_ENTRY_REPOSITORY].includes(n.head)) ||
       (isPolicyReadRule(n) && n.target === AUDIT_ENTRY_AGGREGATE) ||
       ((isCriterion(n) || isRetrieval(n)) && isAuditEntryKeyword(n.target)),
   );

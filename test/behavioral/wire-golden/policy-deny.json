@@ -413,15 +413,29 @@
       "seq": 30,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 31,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 32,
       "method": "POST",
       "path": "/api/ledgers/{id}/update",
       "status": 404,
@@ -438,7 +452,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 33,
       "method": "POST",
       "path": "/api/accounts",
       "status": 201,
@@ -447,87 +461,64 @@
       }
     },
     {
-      "seq": 33,
-      "method": "GET",
-      "path": "/api/accounts/{id}",
-      "status": 200,
-      "body": {
-        "balance": 100,
-        "id": "<volatile:key>",
-        "rowVersion": 1
-      }
-    },
-    {
       "seq": 34,
       "method": "GET",
       "path": "/api/accounts/{id}",
-      "status": 200,
+      "status": 401,
       "body": {
-        "balance": 100,
-        "id": "<volatile:key>",
-        "rowVersion": 1
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/accounts/{id}",
+        "instance": "/api/accounts/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 35,
-      "method": "POST",
-      "path": "/api/accounts/{id}/update",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Account {id} not found",
-        "instance": "/api/accounts/{id}/update",
-        "params": {
-          "type": "Vault.Account"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "balance": 100,
+        "id": "<volatile:key>",
+        "rowVersion": 1
       }
     },
     {
       "seq": 36,
-      "method": "POST",
-      "path": "/api/accounts/{id}/update",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Account {id} not found",
-        "instance": "/api/accounts/{id}/update",
-        "params": {
-          "type": "Vault.Account"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "balance": 100,
+        "id": "<volatile:key>",
+        "rowVersion": 1
       }
     },
     {
       "seq": 37,
-      "method": "DELETE",
-      "path": "/api/accounts/{id}",
-      "status": 404,
+      "method": "POST",
+      "path": "/api/accounts/{id}/update",
+      "status": 401,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Account {id} not found",
-        "instance": "/api/accounts/{id}",
-        "params": {
-          "type": "Vault.Account"
-        },
-        "status": 404,
-        "title": "Not Found",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/accounts/{id}/update",
+        "instance": "/api/accounts/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
       "seq": 38,
-      "method": "DELETE",
-      "path": "/api/accounts/{id}",
+      "method": "POST",
+      "path": "/api/accounts/{id}/update",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Account {id} not found",
-        "instance": "/api/accounts/{id}",
+        "instance": "/api/accounts/{id}/update",
         "params": {
           "type": "Vault.Account"
         },
@@ -539,12 +530,12 @@
     {
       "seq": 39,
       "method": "POST",
-      "path": "/api/accounts/{id}/settle",
+      "path": "/api/accounts/{id}/update",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Account {id} not found",
-        "instance": "/api/accounts/{id}/settle",
+        "instance": "/api/accounts/{id}/update",
         "params": {
           "type": "Vault.Account"
         },
@@ -555,30 +546,27 @@
     },
     {
       "seq": 40,
-      "method": "POST",
-      "path": "/api/accounts/{id}/settle",
-      "status": 404,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 401,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Account {id} not found",
-        "instance": "/api/accounts/{id}/settle",
-        "params": {
-          "type": "Vault.Account"
-        },
-        "status": 404,
-        "title": "Not Found",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/accounts/{id}",
+        "instance": "/api/accounts/{id}",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
       "seq": 41,
-      "method": "POST",
-      "path": "/api/accounts/{id}/doubled",
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Account {id} not found",
-        "instance": "/api/accounts/{id}/doubled",
+        "instance": "/api/accounts/{id}",
         "params": {
           "type": "Vault.Account"
         },
@@ -589,13 +577,13 @@
     },
     {
       "seq": 42,
-      "method": "POST",
-      "path": "/api/accounts/{id}/doubled",
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Account {id} not found",
-        "instance": "/api/accounts/{id}/doubled",
+        "instance": "/api/accounts/{id}",
         "params": {
           "type": "Vault.Account"
         },
@@ -607,34 +595,45 @@
     {
       "seq": 43,
       "method": "POST",
-      "path": "/api/ledgers",
-      "status": 201,
+      "path": "/api/accounts/{id}/settle",
+      "status": 401,
       "body": {
-        "id": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/accounts/{id}/settle",
+        "instance": "/api/accounts/{id}/settle",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 44,
-      "method": "GET",
-      "path": "/api/ledgers/{id}",
-      "status": 200,
+      "method": "POST",
+      "path": "/api/accounts/{id}/settle",
+      "status": 404,
       "body": {
-        "id": "<volatile:key>",
-        "label": "LADDER-L1",
-        "rowVersion": 1
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}/settle",
+        "params": {
+          "type": "Vault.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     },
     {
       "seq": 45,
-      "method": "GET",
-      "path": "/api/ledgers/{id}",
+      "method": "POST",
+      "path": "/api/accounts/{id}/settle",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Ledger {id} not found",
-        "instance": "/api/ledgers/{id}",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}/settle",
         "params": {
-          "type": "Vault.Ledger"
+          "type": "Vault.Account"
         },
         "status": 404,
         "title": "Not Found",
@@ -643,6 +642,77 @@
     },
     {
       "seq": 46,
+      "method": "POST",
+      "path": "/api/accounts/{id}/doubled",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/accounts/{id}/doubled",
+        "instance": "/api/accounts/{id}/doubled",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/accounts/{id}/doubled",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}/doubled",
+        "params": {
+          "type": "Vault.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/accounts/{id}/doubled",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}/doubled",
+        "params": {
+          "type": "Vault.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/ledgers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "GET",
+      "path": "/api/ledgers/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/ledgers/{id}",
+        "instance": "/api/ledgers/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 51,
       "method": "GET",
       "path": "/api/ledgers/{id}",
       "status": 200,
@@ -653,57 +723,8 @@
       }
     },
     {
-      "seq": 47,
-      "method": "POST",
-      "path": "/api/ledgers",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 48,
-      "method": "POST",
-      "path": "/api/ledgers/{id}/update",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 49,
-      "method": "POST",
-      "path": "/api/ledgers/{id}/update",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Ledger {id} not found",
-        "instance": "/api/ledgers/{id}/update",
-        "params": {
-          "type": "Vault.Ledger"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 50,
-      "method": "POST",
-      "path": "/api/ledgers/{id}/update",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 51,
-      "method": "POST",
-      "path": "/api/ledgers",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
       "seq": 52,
-      "method": "DELETE",
+      "method": "GET",
       "path": "/api/ledgers/{id}",
       "status": 404,
       "body": {
@@ -720,6 +741,111 @@
     },
     {
       "seq": 53,
+      "method": "GET",
+      "path": "/api/ledgers/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "LADDER-L1",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/ledgers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/ledgers/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/ledgers/{id}/update",
+        "instance": "/api/ledgers/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/ledgers/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/ledgers/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Ledger {id} not found",
+        "instance": "/api/ledgers/{id}/update",
+        "params": {
+          "type": "Vault.Ledger"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/ledgers/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/ledgers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "DELETE",
+      "path": "/api/ledgers/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/ledgers/{id}",
+        "instance": "/api/ledgers/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "DELETE",
+      "path": "/api/ledgers/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Ledger {id} not found",
+        "instance": "/api/ledgers/{id}",
+        "params": {
+          "type": "Vault.Ledger"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 62,
       "method": "DELETE",
       "path": "/api/ledgers/{id}",
       "status": 204,

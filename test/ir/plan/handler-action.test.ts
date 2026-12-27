@@ -30,7 +30,7 @@ system Shop {
     }
   }
   api ShopApi has routes(of: Sales) {
-    route POST "/orders/{id}/close_twice" -> Orders.CloseTwice
+    route POST "/orders/{id}/close_twice" send Orders.CloseTwice
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
@@ -39,8 +39,9 @@ system Shop {
 `;
 
 const AUTHORED = `
-      commandHandler CloseTwice(id: Order id) {
-        let o = Orders.get(id)
+      command CloseTwice { id: Order id }
+      commandHandler CloseTwice(cmd: CloseTwice) {
+        let o = Orders.get(cmd.id)
         o.close()
         o.close()
       }`;

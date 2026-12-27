@@ -88,6 +88,7 @@ const HAND = `
         }
       }
       event MemberUserErased { erasure: MemberErasure id  user: string }
+      event MemberEraseDue { user: string  tenant: string }
       criterion MemberOfUser(u: string) of Member = user == u
       criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
       projection MyOrg requires !currentUser.isSystem {
@@ -100,7 +101,8 @@ const HAND = `
         join Org as o on m.tenantId
         select tenant = m.tenantId, name = o.name, role = m.role
       }
-      queryHandler MyMemberships(): MyOrg[] requires !currentUser.isSystem {
+      query MyMemberships { }
+      queryHandler MyMemberships(query: MyMemberships): MyOrg[] requires !currentUser.isSystem {
         let result = MyOrg.all()
         return result
       }
@@ -114,7 +116,15 @@ const HAND = `
         create(e: MemberUserErased) by e.erasure {
           let rows = Member.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
           for m in rows {
-            with currentTenant = m.tenantId { send MemberEraseOne { member: m.id } }
+            emit MemberEraseDue { user: e.user, tenant: m.tenantId }
+          }
+        }
+      }
+      workflow MemberEraseInTenant {
+        on(e: MemberEraseDue) {
+          with currentTenant = e.tenant {
+            let rows = Member.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 })
+            for m in rows { send MemberEraseOne { member: m.id } }
           }
         }
       }`;
@@ -367,7 +377,7 @@ describe("`membership using` under denyByDefault", () => {
     const loom = await buildLoomModel(withPlurals(DENY_BY_DEFAULT.replace(from, to)));
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors.map((d) => [d.code, d.source])).toEqual([
-      ["loom.tenant-membership-erase-gate", "People/MemberEraseEverywhere"],
+      ["loom.tenant-membership-erase-gate", "People/MemberEraseInTenant"],
     ]);
   });
 

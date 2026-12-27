@@ -37,11 +37,12 @@ system Acme {
       aggregate Tag is optimisticallyConcurrent, has crud {
         label: string
       }
-      queryHandler Heavy(): int { return 1 }
+      query Heavy { }
+      queryHandler Heavy(q: Heavy): int { return 1 }
     }
   }
   api SalesApi has routes(of: Sales), pagedRoute(of: OrdersByQty) {
-    route GET "/orders/heavy" -> S.Heavy
+    route GET "/orders/heavy" send S.Heavy
   }
   storage primarySql { type: postgres }
   resource sState { for: S, kind: state, use: primarySql }

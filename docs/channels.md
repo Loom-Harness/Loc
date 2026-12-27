@@ -373,9 +373,19 @@ fresh attempt budget and the relay delivers it as its original origin;
 `/metrics` as `outbox_parked_deliveries{listener="<destination>"}`, read from
 the outbox at each scrape and summed over every tenant.
 
-A deployable hosts the durable channels of at most one context: a second one
-brings a second `DeadLetter`, which the generated project cannot hold
-(`loom.hosted-type-name-collision`).
+The context is always in the address, so several contexts of one deployable can
+declare durable channels, each behind its own `policy` lines. A context `Orders`
+serves:
+
+| Route | Operation |
+|---|---|
+| `GET /api/dead_letters/orders` | `listOrdersDeadLetters` |
+| `GET /api/dead_letters/orders/{id}` | `getOrdersDeadLetterById` |
+| `POST /api/dead_letters/orders/{id}/retry` | `retryOrdersDeadLetter` |
+| `POST /api/dead_letters/orders/{id}/discard` | `discardOrdersDeadLetter` |
+
+All answer the one record `DeadLetterResponse`. Inside the context the aggregate
+keeps its name: `DeadLetter.all()`.
 
 To retry many at once, write a command handler over a filtered, paged read and
 a loop.  The filters are `DeadLetter`'s own fields, and the `precondition`
@@ -394,12 +404,12 @@ commandHandler RetryDeadLetters(cmd: RetryDeadLettersCommand): Retried {
 }
 
 // in the api:
-route POST "/dead_letters/retry" send Orders.RetryDeadLettersCommand {
+route POST "/dead_letters/orders/retry" send Orders.RetryDeadLettersCommand {
   type: query "type", destination: query "destination"
 }
 ```
 
-`POST /api/dead_letters/retry?type=OrderPlaced` answers
+`POST /api/dead_letters/orders/retry?type=OrderPlaced` answers
 `{ "retried": 500, "more": true }`; call it again while `more` is true.  The
 caller needs both grants: `read DeadLetter` for the read and `write
 DeadLetter` for each `retry()`.  Only the caller's tenant's rows are read, and a
@@ -472,7 +482,7 @@ the consumer runs the listener in, as the system principal of that tenant: the
 listener's gates, tenant filters and stamps are the consuming deployable's own,
 evaluated against that principal, so an envelope reaches no tenant but its own.
 Only a deployable holding the channel's broker credential can publish it.
-`causedby` is audit and logs only and never authorizes.
+`causedby` is audit and logs only and never authorizes. `sentfrom` is the tenant the event was sent from: the event's own tenant for a delivery within one, another tenant for a delivery between two, where no `causedby` crosses. A node consumer that finds a `tenantid` with no `sentfrom` does not guess it: it takes no `causedby` from that envelope and logs `envelope_sender_unknown`. The frozen backends send no `sentfrom`, so what they publish is treated that way. What a listener raises in turn goes out with no `sentfrom` either, so the next consumer does not take it for its own tenant's. The line is logged once for each source in a process; `domain_faults_total{kind="envelope_sender_unknown"}` counts every such envelope.
 
 ## Kubernetes
 
@@ -643,7 +653,7 @@ a deployable with `auth: required` the event carries its **origin**
 | Hop | Carrier |
 |---|---|
 | outbox row | reserved key `__origin` inside the JSON `payload` (no schema change; stripped before decode) |
-| envelope | CloudEvents extensions `tenantid`, `causedby` (omitted when absent) |
+| envelope | CloudEvents extensions `tenantid`, `causedby`, `sentfrom` (omitted when absent; `sentfrom` accompanies every `tenantid`) |
 
 The relay (per row) and the consumer (per envelope) deliver the event inside a
 frame whose ambient principal is the system principal of that origin, so the

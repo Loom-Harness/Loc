@@ -42,19 +42,36 @@ describe("built-in AuditEntry", () => {
     expect(agg?.operations).toEqual([]);
     expect(refusesAlways(agg!, "update")).toBe(true);
     expect(refusesAlways(agg!, "delete")).toBe(true);
-    expect(ctx.repositories.map((r) => r.name)).toContain("AuditEntries");
+    expect(ctx.repositories.map((r) => r.name)).toContain("AuditEntryRepository");
     expect(ctx.enums.map((e) => e.name)).toContain("AuditKind");
   });
 
   it("a handler over the repository is use enough", async () => {
     const src = system({
-      ctx: `queryHandler Trail(): AuditEntryResponse paged {
-        let r = AuditEntries.all()
+      ctx: `query Trail { }  queryHandler Trail(q: Trail): AuditEntryResponse paged {
+        let r = AuditEntry.all()
         return r
       }`,
     });
     const ctx = enrichedContexts(await buildLoomModel(src)).find((c) => c.name === "C")!;
     expect(ctx.aggregates.some((a) => a.name === "AuditEntry")).toBe(true);
+  });
+
+  it("is read by its own name, as any aggregate is", async () => {
+    const trail = (read: string) =>
+      system({
+        ctx: `query Trail { }  queryHandler Trail(q: Trail): AuditEntryResponse paged {
+        let r = ${read}.all()
+        return r
+      }
+      criterion TrailOf(row: string) of AuditEntry = targetId == row
+      query Of { row: string }
+      queryHandler Of(q: Of): AuditEntryResponse paged {
+        let r = ${read}.all(TrailOf(q.row))
+        return r
+      }`,
+      });
+    expect((await parseString(trail("AuditEntry"), { validate: true })).errors).toEqual([]);
   });
 
   it("a context that names neither sees none of it", async () => {
@@ -80,8 +97,8 @@ describe("built-in AuditEntry", () => {
         ctx: `policy { read AuditEntry requires true }
         command Wipe { entry: Order id }
         commandHandler Wipe(cmd: Wipe) {
-          let e = AuditEntries.get(cmd.entry)
-          AuditEntries.remove(e)
+          let e = AuditEntry.get(cmd.entry)
+          AuditEntry.remove(e)
         }`,
       }),
     );
@@ -99,7 +116,7 @@ describe("built-in AuditEntry", () => {
   it("refuses an append outside an observer (loom.builtin-readonly)", async () => {
     const { diagnostics } = await parseString(
       system({
-        ctx: `commandHandler Forge() {
+        ctx: `command Forge { }  commandHandler Forge(cmd: Forge) {
           AuditEntry.create(kind: change, targetType: "Order", targetId: "x", action: "a",
             commandId: "c", at: now())
         }`,
@@ -109,10 +126,10 @@ describe("built-in AuditEntry", () => {
   });
 
   it("reserves its names", async () => {
-    for (const name of ["AuditEntries", "AuditEntryResponse", "AuditKind"]) {
+    for (const name of ["AuditEntryRepository", "AuditEntryResponse", "AuditKind"]) {
       const { diagnostics } = await parseString(`context X { valueObject ${name} { v: int } }`);
       expect(diagnostics.map((d) => d.message).join("\n"), name).toMatch(
-        /is a Loom keyword|reserved/,
+        /is a declaration Loom provides/,
       );
     }
   });
@@ -134,7 +151,7 @@ describe("built-in AuditEntry", () => {
     const files = await generateSystemFiles(system());
     const schema = nodeFile(files, "d/db/schema.ts") ?? "";
     const table =
-      /export const auditEntries = \w+Schema\.table\("audit_entries", \{([\s\S]*?)\n\}(?:\)|, \(table\) => )/.exec(
+      /export const auditEntriesOf\w+ = \w+Schema\.table\("audit_entries", \{([\s\S]*?)\n\}(?:\)|, \(table\) => )/.exec(
         schema,
       );
     expect(table, "audit_entries table in the drizzle schema").not.toBeNull();

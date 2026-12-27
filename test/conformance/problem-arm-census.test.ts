@@ -43,6 +43,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Census {
   user { id: string  level: int }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context S has handlers {
       aggregate Item has crud {
@@ -222,11 +223,12 @@ system LadderCensus {
         attempts: int
         create(e: ItemBumped) by e.item { attempts := 1 }
       }
-      commandHandler PlaceItem(name: string): Item id extern;
+      command PlaceItem { name: string }
+      commandHandler PlaceItem(cmd: PlaceItem): Item id extern;
     }
   }
   api A has routes(of: S) {
-    route POST "/place" -> S.PlaceItem
+    route POST "/place" send S.PlaceItem
   }
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }

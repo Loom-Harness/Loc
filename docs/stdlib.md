@@ -173,6 +173,10 @@ compute the value in an aggregate `derived` or a
 | `max` | `(λ): U?` |
 | `avg` | `(λ?): decimal?` |
 
+`list + item` is no op of this table: it is the one operator on a list, a new
+list with the item at its end.  See
+[Adding an item](language-reference/05-expressions.md#adding-an-item--list--item).
+
 ## Value-object equality
 
 Every value object answers one member it does not declare:
@@ -198,13 +202,15 @@ page expression compare the fields you mean instead.
 
 The names Loom ships as built-in types and declarations are reserved by the
 language: an authored declaration with one of them is refused with
-`loom.parse-error#reserved-name`, so no model can shadow a built-in.
+`loom.parse-error#built-in-name`, so no model can shadow a built-in.
 
 - Built-in types: `File`, `AuditEntry`, `bytes`, `ParseError`.
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
-  context that parses text) and `ShareGranteeKind` (`enum { Org, User }`,
-  a share's grantee kind, seen by a context holding an aggregate `has sharing`).
-- Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse`, `AuditEntry`, `AuditEntries`, `AuditEntryResponse`, `AuditKind`, `AccessRecord`, `AccessRecords`, `AccessRecordResponse` (each aggregate, its
+  context that parses text), `ShareGranteeKind` (`enum { Org, User }`,
+  a share's grantee kind, seen by a context holding an aggregate `has sharing`),
+  `CanResult` (`payload { allowed: bool }`, what a permission query answers) and
+  `QueueStats` (`payload { depth: int, consumers: int }`, what a queue's `stats()` answers).
+- Built-in aggregates: `DeadLetter`, `DeadLetterRepository`, `DeadLetterResponse`, `AuditEntry`, `AuditEntryRepository`, `AuditEntryResponse`, `AuditKind`, `AccessRecord`, `AccessRecordRepository`, `AccessRecordResponse` (each aggregate, its
   repository and its response record; see below).
 - Money: `Money`, `Currency` (see below).
 
@@ -264,7 +270,7 @@ It is gated like any aggregate, and it is refused (403) until it is: `policy
 { read X requires … }` opens its list and by-id reads, `policy { write X requires
 … }` its operations, whatever the system's `enforcement:`.  Under a tenancy it is
 tenant-owned: a caller sees the rows of the tenant it operates in.  It is served
-when its context is, read in a handler through its repository, and rendered on
+when its context is, read in a handler through its name, and rendered on
 `platform: node`; a frozen backend refuses a model that names it
 (`loom.target-frozen-unsupported`).
 
@@ -282,6 +288,8 @@ Seen by a context that declares a durable channel (`retention: log` or `work`); 
 | `occurredAt` | `datetime` | when the event was raised |
 | `deadAt` | `datetime` | when the relay parked it |
 
+Each context that sees it serves its own rows at its own address: a context `Sales` answers `GET /dead_letters/sales` (`listSalesDeadLetterRepository`) and `GET /dead_letters/sales/{id}` (`getSalesDeadLetterById`).
+
 | Operation | Effect |
 |---|---|
 | `retry()` | makes the row deliverable again with a fresh attempt budget; the relay then delivers it as its original origin |
@@ -289,7 +297,7 @@ Seen by a context that declares a durable channel (`retention: log` or `work`); 
 
 ### `AuditEntry`
 
-Seen by a context that names `AuditEntry` or `AuditEntries`; read through `AuditEntries`, answered as `AuditEntryResponse`.
+Seen by a context that names `AuditEntry`; read through `AuditEntry`, answered as `AuditEntryResponse`.
 
 | Field | Type | |
 |---|---|---|
@@ -308,11 +316,13 @@ Seen by a context that names `AuditEntry` or `AuditEntries`; read through `Audit
 | `correlationId` | `string?` | the request the line was written in, as the logs name it |
 | `at` | `datetime` | when the line was written |
 
+Each context that sees it serves its own rows at its own address: a context `Sales` answers `GET /audit_entries/sales` (`listSalesAuditEntryRepository`) and `GET /audit_entries/sales/{id}` (`getSalesAuditEntryById`).
+
 Its rows live in a table of the context's own (`audit_entries`), written once: every update and delete is refused (`Immutable`, 409).
 
 ### `AccessRecord`
 
-Seen by the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant; read through `AccessRecords`, answered as `AccessRecordResponse`.
+Seen by the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant; read through `AccessRecord`, answered as `AccessRecordResponse`.
 
 | Field | Type | |
 |---|---|---|

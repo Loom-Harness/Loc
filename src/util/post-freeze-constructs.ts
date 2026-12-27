@@ -12,6 +12,9 @@ const SORTED = [
   /** `CreateForm { of: …, then: … }`: what the page does after a create,
    *  in place of opening the new record. */
   "arg:createFormThen@ui",
+  /** `FileLink { …, label: … }`: the link's text, in place of the file's own
+   *  name. */
+  "arg:fileLinkLabel@ui",
   /** A `QueryView`'s `forbidden:` arm: what the page shows, in place of
    *  `error:`, when the server refuses the read (403). */
   "arm:forbidden@QueryView",
@@ -67,6 +70,9 @@ const SORTED = [
   /** A query `where` testing a column against a list parameter
    *  (`ids.contains(this.id)`, `src/ir/util/list-membership.ts`). */
   "expr:listMembership@query",
+  /** `list + item`: a new list, one item longer (`LIST_PLUS_ITEM`,
+   *  `src/util/collection-ops.ts`). */
+  "expr:listPlusItem@body",
   /** `Money(m)` over a built-in `Money`: the page shows `m.amount` with the
    *  code `m.currency` (`moneyDisplayValue`, `src/ir/plan/money-ops.ts`). */
   "expr:moneyDisplay@ui",
@@ -83,10 +89,16 @@ const SORTED = [
   /** `snapshot(x)` / `changes(a, b)` (`src/ir/plan/snapshot.ts`): an aggregate's
    *  snapshot record and the field-level difference of two. */
   "expr:snapshot@body",
+  /** `x with { field: value }`: a value object or a payload record with some
+   *  fields replaced (`lowerWithExpr`, `src/ir/lower/lower-expr.ts`). */
+  "expr:with@body",
   /** A paging field in a paged query handler's own record (`query ListBig
    *  { page: int  pageSize: int }`): it declares the route's paging parameter
    *  (`pagingControls`, `src/ir/util/paged-run.ts`). */
   "field:pagingControl@queryRecord",
+  /** A folded projection over shared and tenant events: what the shared ones
+   *  write is kept in a table of its own (`src/ir/plan/fold-parts.ts`). */
+  "fold:sharedEvents@projection",
   /** A command a workflow sends whose handler creates or removes a row behind
    *  the aggregate's own `requires`: the handler, and the route it answers,
    *  run that gate (`callGates` at the `request` door,
@@ -123,6 +135,10 @@ const SORTED = [
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
   "mask:projectionRow@projection",
+  /** A `match` on a value typed by a named union (`payload Change = Add or
+   *  Drop`): a frozen backend names the matched variants after the inline union
+   *  (`matchedType`, `src/ir/lower/lower-types.ts`). */
+  "match:namedUnion@body",
   /** An `Ok => …` match arm in a page: the success arm of an operation that
    *  answers nothing (`awaitsNothing`, `src/ir/plan/awaited-result.ts`). */
   "match:okArm@ui",

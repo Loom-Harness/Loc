@@ -269,7 +269,7 @@
         "detail": "One or more fields are invalid.",
         "errors": [
           {
-            "code": "Catalog.Product.rule.restockAmountAtLeast",
+            "code": "Catalog.Product.restock.rule.restockAmountAtLeast",
             "message": "Restock amount must be at least 1",
             "params": {
               "amount": 0
@@ -293,7 +293,7 @@
         "detail": "One or more fields are invalid.",
         "errors": [
           {
-            "code": "Catalog.Product.rule.labelNeedsAtLeast",
+            "code": "Catalog.Product.rename.rule.labelNeedsAtLeast",
             "message": "Label needs at least 3 characters",
             "params": {
               "label": "😀X"

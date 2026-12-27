@@ -1,0 +1,3 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#fa3e1483cb :: unknown{unresolved-name}": {"n": 1, "why": "`Nowhere.label`, the refused operand of `loom.handler-unknown-name`: the name is declared nowhere"}
+}

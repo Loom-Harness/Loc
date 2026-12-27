@@ -13,16 +13,12 @@
 //     `guid` or `<Agg> id` claim (a UUID for the latter two), a list of
 //     strings for a `string[]` claim.  Other claim types are not settable.
 //
-// A `test e2e` principal on a dev-stub system travels as the `x-dev-claims`
-// header, so it is refused for a claim the dev stub does not decode
-// (`devClaimKind` — `string` / `string[]`, optional or not).  Under
-// `auth { oidc }` it is a token `ddd conform --suite` mints for exactly those
-// claims, so no header limits it.  A `ui` (Playwright) block is refused: the
-// browser session is signed in once, not per block.
+// A `test e2e` principal is a token minted for exactly its claims.  A `ui`
+// (Playwright) block is refused: the browser session is signed in once, not per
+// block.
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { devClaimKind } from "../../../util/dev-claims.js";
 import { PRINCIPAL_ROLE } from "../../../util/principal.js";
 import { type MembershipRolePlan, membershipRole } from "../../plan/membership-role.js";
 import { seatFills } from "../../plan/test-members.js";
@@ -57,6 +53,8 @@ function principalClaimShape(f: FieldIR): "string" | "uuid" | "stringList" | "bo
   return undefined;
 }
 
+/** `e2e`: the claims are a `test e2e`'s, sent as JSON; a context integration
+ *  test spells them in the target's language. */
 function checkClaims(
   principal: TestPrincipalIR,
   user: UserIR | undefined,
@@ -105,7 +103,7 @@ function checkClaims(
           : shape === "uuid"
             ? isText && UUID.test(claim.value as string)
             : shape === "bool"
-              ? // A bool claim travels as JSON in a `test e2e`; a context
+              ? // A `test e2e` sends a bool claim as JSON; a context
                 // integration test spells its principal per target.
                 e2e && typeof claim.value === "boolean"
               : false;
@@ -118,16 +116,6 @@ function checkClaims(
           name: claim.name,
           shape: shape === "bool" ? "bool, in a `test e2e` only" : (shape ?? "unsettable"),
         }),
-      });
-      continue;
-    }
-    // The node dev stub carries a `bool` claim too (`nodeDevClaimKind`).
-    if (e2e && shape !== "bool" && devClaimKind(field) === undefined) {
-      diags.push({
-        severity: "error",
-        code: "loom.e2e-principal-claim-not-carried",
-        ...at,
-        message: diagMessage("loom.e2e-principal-claim-not-carried", { name: claim.name }),
       });
     }
   }
@@ -233,9 +221,17 @@ function validateE2EPrincipals(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): 
     }
     if (seen.has(source)) continue;
     seen.add(source);
-    // Under sign-in the claims travel in a minted token, not the dev-stub
-    // header, so the header's claim kinds do not limit them.
+    if (sys.user && !sys.auth) {
+      diags.push({
+        severity: "error",
+        code: "loom.e2e-principal-without-auth",
+        source,
+        origin: first.origin,
+        message: diagMessage("loom.e2e-principal-without-auth", { test: t.name, system: sys.name }),
+      });
+      continue;
+    }
     const members = membersOf(sys, t.deployableName);
-    for (const p of principals) checkClaims(p, sys.user, source, diags, !sys.auth, members);
+    for (const p of principals) checkClaims(p, sys.user, source, diags, true, members);
   }
 }

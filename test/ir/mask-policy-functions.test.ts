@@ -16,6 +16,7 @@ async function built(context: string, members = "") {
   const { model, errors } = await parseString(`system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     policy Over(amount: int): bool = amount > 100
     policy Told(amount: int): bool = currentUser.role == hr || Over(amount)
@@ -45,7 +46,7 @@ async function built(context: string, members = "") {
 }
 
 const answer = (call: string) =>
-  `queryHandler H(p: P id): bool { let e = P.get(p)  return ${call} }`;
+  `query H { p: P id }  queryHandler H(q: H): bool { let e = P.get(q.p)  return ${call} }`;
 
 describe("a policy function on a masked value", () => {
   it.each([
@@ -54,8 +55,8 @@ describe("a policy function on a masked value", () => {
     ["an answer, reading the field in its own body", answer("Whole(e)")],
     [
       "a declared error",
-      `commandHandler H(p: P id): int or Low {
-         let e = P.get(p)  if e.name == "" { fail Low { why: Over(e.pay) } }  return 1 }`,
+      `command H { p: P id }  commandHandler H(cmd: H): int or Low {
+         let e = P.get(cmd.p)  if e.name == "" { fail Low { why: Over(e.pay) } }  return 1 }`,
     ],
   ])("is refused in %s", async (_, context) => {
     expect((await built(context)).refused).toEqual(["loom.mask-flow"]);
@@ -82,9 +83,10 @@ describe("a policy function on a masked value", () => {
     expect(filtered.requires).toBeDefined();
   });
 
-  it("is admitted in an operation's gate, whose outcome may depend on it", async () => {
-    const op = "operation go() requires Over(this.pay) { name := name }";
-    expect((await built("", op)).refused).toEqual([]);
+  it("is refused in an operation's gate, unless it is `exposed(…)`", async () => {
+    const op = (gate: string) => `operation go() requires ${gate} { name := name }`;
+    expect((await built("", op("Over(this.pay)"))).refused).toEqual(["loom.mask-flow"]);
+    expect((await built("", op("exposed(Over(this.pay))"))).refused).toEqual([]);
   });
 
   it("hides the value it compared from a refusal's `params`", async () => {
@@ -108,7 +110,8 @@ describe("a policy function on a masked value", () => {
 
   it("gates a read whose criterion calls it", async () => {
     const read = (body: string) => `criterion K() of P = ${body}
-      queryHandler H(): P[] { let r = P.all(K())  return r }`;
+      query H { }
+      queryHandler H(q: H): P[] { let r = P.all(K())  return r }`;
     const gate = async (body: string) =>
       (await built(read(body))).ctx.queryHandlers!.find((h) => h.name === "H")!.statements[0]!.kind;
     expect(await gate("Over(this.pay)")).toBe("requires");

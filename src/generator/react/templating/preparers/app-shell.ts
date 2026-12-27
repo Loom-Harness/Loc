@@ -356,7 +356,19 @@ export function prepareAppShellVM(
     }
   }
   for (const route of subframedRoutes) lazyPage(route.componentName, route.importFrom);
-  for (const imp of layoutImports ?? []) imports.push(imp);
+  // A frame slot may render what the shell already imports (`LocaleSwitcher`
+  // in a banner): one binding, one import.
+  const names = (specifier: string): string[] =>
+    specifier
+      .replace(/[{}]/g, "")
+      .split(",")
+      .map((n) => n.trim());
+  for (const imp of layoutImports ?? []) {
+    const bound = new Set(
+      imports.filter((i) => i.from === imp.from).flatMap((i) => names(i.specifier)),
+    );
+    if (!names(imp.specifier).every((n) => bound.has(n))) imports.push(imp);
+  }
 
   // Nav labels carry their catalog key from the menu emitter; `withNavLabelTokens`
   // turns each into the JSX-spelled token the app-shell splices (`{t(key, def)}`
@@ -386,7 +398,23 @@ export function prepareAppShellVM(
   // project's Biome config rejects as an error.
   const navUsesSession = finalNavSections.some((s) => s.entries.some((e) => !!e.requiresJs));
 
+  // An app with no page of its own at "/" opens on the first page its menu links.
+  const paths = [
+    ...routes,
+    ...outOfShellRoutesVM,
+    ...namedLayoutsVM.flatMap((nl) => nl.routes),
+    ...subframedRoutes.map((r) => ({ path: r.route })),
+  ].map((r) => r.path);
+  const fixed = (path: string): boolean => paths.includes(path) && !path.includes(":");
+  const startPath = paths.includes("/")
+    ? undefined
+    : [
+        ...finalNavSections.flatMap((s) => s.entries).flatMap((e) => (e.external ? [] : [e.to])),
+        ...paths,
+      ].find(fixed);
+
   return {
+    startPath,
     systemNameHuman: humanize(systemName),
     imports,
     lazyPages,

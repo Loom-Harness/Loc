@@ -10,7 +10,7 @@
 //
 //   - MASK.  `salary` is `mask unless currentUser.permissions.contains(
 //     permissions.manage)` — `ops.manage`, which the e2e principal holds
-//     (cases.mjs DEV_CLAIMS) and the ladder's unauthorized principal does not
+//     (principals.mjs `RUNNER_CLAIMS`) and the ladder's unauthorized principal does not
 //     (`ops.none`).  Employee's reads are ungated, so BOTH principals read the
 //     same trail, and the two bodies differ in exactly one way: the privileged
 //     one carries `salary`'s change entries, the unprivileged one has them
@@ -41,6 +41,7 @@
 system AuditHistoryGuarded {
   roles { agent }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     permissions { manage }
     context Staff has handlers {
@@ -73,8 +74,9 @@ system AuditHistoryGuarded {
       // never names `currentUser` — and must find the call at any depth.
       // The same gated operation called from a routed command handler: the
       // handler renders the hoisted gate too, so it binds the principal.
-      commandHandler PromoteNow(employee: Employee id) {
-        let e = Employee.get(employee)
+      command PromoteNow { employee: Employee id }
+      commandHandler PromoteNow(cmd: PromoteNow) {
+        let e = Employee.get(cmd.employee)
         e.promote()
       }
 
@@ -106,7 +108,7 @@ system AuditHistoryGuarded {
     }
   }
   api OpsApi has routes(of: Ops) {
-    route POST "/employees/{employee}/promote-now" -> Staff.PromoteNow
+    route POST "/employees/{employee}/promote-now" send Staff.PromoteNow
   }
   storage primary { type: postgres }
   resource staffState { for: Staff, kind: state, use: primary }

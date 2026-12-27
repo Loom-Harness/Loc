@@ -2,7 +2,7 @@
 
 The core building blocks of a bounded context: `aggregate` roots (and their header modifiers), `valueObject`s, nested `entity` parts joined via `contains`, `event`s, `enum`s, the field grammar — defaults, inline `check`s, access modifiers, and sensitivity tags — the set-level `unique (…)` invariant, and the application-layer `commandHandler` / `queryHandler` pair. Reach for this chapter when you need to know exactly what a declaration emits: which table, which DTO, which fields cross the wire.
 
-> **Grammar:** `Aggregate`, `ValueObject`, `EntityPart`, `EventDecl`, `EnumDecl`, `Property`, `Containment`, `FieldAccess`, `SensitivityClause`, `Unique`, `CommandHandler`, `QueryHandler` · **Validators:** `loom.bare-aggregate-in-type`, `loom.cross-aggregate-entity-part`, `loom.entity-field-modifier`, `loom.entity-field-optional-collection`, `loom.token-nullable`, `loom.field-default-not-constant`, `loom.version-field-collision`, `loom.unique-unknown-field` / `-duplicate-column` / `-collection-field` / `-valueobject-field` / `-on-event-sourced` / `-missing-tenant-scope`, `loom.resource-layout-on-event-sourced`, `loom.duplicate-field`, `loom.duplicate-enum-value`, `loom.valueobject-shadows-root`, `loom.enum-shadows-root`, `loom.query-handler-saves`, `loom.command-handler-multi-aggregate`, `loom.handler-missing-body` / `loom.extern-handler-has-body`, `loom.route-handler-unresolved` · scope provider in [`src/language/ddd-scope.ts`](../../src/language/ddd-scope.ts) · **See also:** [Members](#members-of-an-aggregate-a-part-and-a-value-object) · **Docs:** [`../capabilities.md`](../capabilities.md)
+> **Grammar:** `Aggregate`, `ValueObject`, `EntityPart`, `EventDecl`, `EnumDecl`, `Property`, `Containment`, `FieldAccess`, `SensitivityClause`, `Unique`, `CommandHandler`, `QueryHandler` · **Validators:** `loom.bare-aggregate-in-type`, `loom.cross-aggregate-entity-part`, `loom.entity-field-modifier`, `loom.entity-field-optional-collection`, `loom.token-nullable`, `loom.field-default-not-constant`, `loom.version-field-collision`, `loom.unique-unknown-field` / `-duplicate-column` / `-collection-field` / `-valueobject-field` / `-on-event-sourced` / `-missing-tenant-scope`, `loom.resource-layout-on-event-sourced`, `loom.duplicate-field`, `loom.duplicate-enum-value`, `loom.valueobject-shadows-root`, `loom.enum-shadows-root`, `loom.query-handler-saves`, `loom.command-handler-multi-aggregate`, `loom.handler-one-record`, `loom.handler-missing-body` / `loom.extern-handler-has-body`, `loom.route-send-record` · scope provider in [`src/language/ddd-scope.ts`](../../src/language/ddd-scope.ts) · **See also:** [Members](#members-of-an-aggregate-a-part-and-a-value-object) · **Docs:** [`../capabilities.md`](../capabilities.md)
 
 Every backend reads the same fully-resolved IR, so the table layout is structurally identical across platforms — only the host-language member casing and idiom differ. The tabs below are **real generated output**; one system fixture with a `node`, `dotnet`, `java`, `python`, and `elixir` deployable over the same context (the `Order` aggregate carries `has crud` so the create/update wire exists) produces every tab. The fixture declares its plurals in a top-level [`language`](24-language-dictionary.md) block (`language Shop { term Order { plural: Orders } }`, one `term` per aggregate and part), which is why tables and paths read `orders`; nothing is pluralised by rule, so without one they are spelled as the name is written (`"orders"."order"`, `/api/order`).
 
@@ -255,7 +255,7 @@ component Split(a: Berth, b: Berth) { body: Text { a == b ? "same" : "split" } }
 
 ## `entity` parts & `contains`
 
-An `entity` part is a child entity with its own identity that has no independent existence — it lives only as a member of its aggregate. You declare the part inline, then bind it with `contains <name>: <Part>[]` (collection), `<Part>` (single), or `<Part>?` (optional); a plain field typed with the part (`lines: Line[]`) is the same containment with the keyword inferred. Each part has an implicit `id: <Part> id` and a reference to its parent; you declare neither. The reference back is `parentId`, so a part declares no field, derived field or containment of that name (`loom.member-name-collision`). A containment carries only a name, `[]` and `?` — the value-property modifiers (`provenanced`, an access modifier, `= default`, `sensitive(...)`, `check`) are rejected on it (`loom.entity-field-modifier`), and `[]?` is rejected because an empty collection already encodes absence (`loom.entity-field-optional-collection`). The part gets its own child table keyed back to the parent via a `<parent>_id` foreign key with `ON DELETE CASCADE` and an index. A part may carry its own `Property` / `check` / `invariant` / `derived` / `function` / nested `contains`; a part declared in one aggregate cannot be contained by another (`loom.cross-aggregate-entity-part`). Nesting must form a TREE: two parts that contain each other (directly or through a longer chain) describe a graph with no bottom, which can be neither hydrated nor persisted, so the cycle is refused at the `contains` clause that closes it and the loop is named (`loom.containment-cycle`, `X → Y → X`). Use `<Aggregate> id` for a reference where ownership is not what you mean.
+An `entity` part is a child entity with its own identity that has no independent existence — it lives only as a member of its aggregate. You declare the part inline, then bind it with `contains <name>: <Part>[]` (collection), `<Part>` (single), or `<Part>?` (optional); a plain field typed with the part (`lines: Line[]`) is the same containment with the keyword inferred. Each part has an implicit `id: <Part> id` and a reference to its parent; you declare neither. The reference back is `parentId`, so a part declares no field, derived field or containment of that name (`loom.member-name-collision`). A containment carries only a name, `[]` and `?` — the value-property modifiers (`provenanced`, an access modifier, `= default`, `sensitive(...)`, `check`) are rejected on it (`loom.entity-field-modifier`), and `[]?` is rejected because an empty collection already encodes absence (`loom.entity-field-optional-collection`). The part gets its own child table keyed back to the parent via a `<parent>_id` foreign key with `ON DELETE CASCADE` and an index. A part may carry its own `Property` / `check` / `invariant` / `derived` / `function` / nested `contains`; a part declared in one aggregate cannot be contained by another (`loom.cross-aggregate-entity-part`). Nesting must form a TREE: two parts that contain each other (directly or through a longer chain) describe a graph with no bottom, which can be neither hydrated nor persisted, so the cycle is refused at the `contains` clause that closes it and the loop is named (`loom.containment-cycle`, `X → Y → X`). An aggregate stored as tables contains a part type once: a part's table keys its rows by their parent, not by the clause they belong to, so a second `contains` of the same part, in the root or inside another part, is refused (`loom.containment-part-repeated-unsupported`). Give each its own part type, or contain one list with a field that says which is which. The `embedded` and `document` shapes and an event-sourced aggregate accept it, unless one of the two is in the root and the other inside another part. Use `<Aggregate> id` for a reference where ownership is not what you mean.
 
 A single containment without `?` holds a part from the moment the object exists, so every create of the aggregate, and every literal of a part, must set it. One that something sets later, such as `shipment` set by an operation `ship`, is written `Shipment?` (`loom.containment-required-unset`).
 
@@ -739,8 +739,9 @@ aggregate Invite is optimisticallyConcurrent, has crud {
   unique (tokenHash)
 }
 criterion Holding(hash: string) of Invite = exposed(tokenHash == hash)
-queryHandler ByToken(hash: string): string {
-  let found = Invite.find(Holding(hash))
+query ByToken { hash: string }
+queryHandler ByToken(q: ByToken): string {
+  let found = Invite.find(Holding(q.hash))
   return found == null ? "none" : found.email
 }
 ```
@@ -780,6 +781,9 @@ aggregate Order is optimisticallyConcurrent, has crud {
   legacy:  Catalog.Product id unchecked  // stored as given: no probe, no FK
 }
 ```
+
+The word belongs to the field, not to its type: a declared
+`create(legacy: Catalog.Product id)` names the field without it.
 
 A same-context `unchecked` is a warning (`loom.unchecked-same-context`);
 `unchecked` on anything but an `X id` field is an error
@@ -1121,7 +1125,7 @@ end
 
 ## `commandHandler` & `queryHandler`
 
-Application-layer handlers are context members — the named command / query entry points of a context (a workflow has no `handle` member). Both take a parameter list and a body in the ordinary statement vocabulary (load → mutate → save → return); a `queryHandler` always declares a return type and may not save (`loom.query-handler-saves`), a `commandHandler` may omit it and may touch only one aggregate (`loom.command-handler-multi-aggregate`). An `extern` handler is bodyless (`;`) or carries a gates-only body of `requires` statements, and dispatches to a scaffolded, user-owned implementation file (`loom.extern-handler-has-body` / `loom.handler-missing-body`; [Externs](21-externs.md)). A `command` / `query` record has at most one handler — a second `commandHandler` / `queryHandler` / workflow `create` taking the same record is refused whether or not a route sends it (`loom.handler-duplicate`); a record with no handler is a plain contract record. A handler reaches HTTP only through an explicit `route` on an `api` (`route POST "/orders/close" -> Orders.CloseOrder`; an unresolvable target is `loom.route-handler-unresolved`) — [APIs](14-apis-storage-resources-channels.md#api).
+Application-layer handlers are context members — the named command / query entry points of a context (a workflow has no `handle` member). Each takes one request record of its context as its only parameter (`loom.handler-one-record`), a `commandHandler` a `command` and a `queryHandler` a `query`, and a body in the ordinary statement vocabulary (load → mutate → save → return); a `queryHandler` always declares a return type and may not save (`loom.query-handler-saves`), a `commandHandler` may omit it, reads any aggregate of its context and changes only one (`loom.command-handler-multi-aggregate`). An `extern` handler is bodyless (`;`) or carries a gates-only body of `requires` statements, and dispatches to a scaffolded, user-owned implementation file (`loom.extern-handler-has-body` / `loom.handler-missing-body`; [Externs](21-externs.md)). A `command` / `query` record has at most one handler — a second `commandHandler` / `queryHandler` / workflow `create` taking the same record is refused whether or not a route sends it (`loom.handler-duplicate`); a record with no handler is a plain contract record. A handler reaches HTTP only through an explicit `route` on an `api` (`route POST "/orders/close" send Orders.CloseOrder`; a record nothing declares is `loom.route-send-record`) — [APIs](14-apis-storage-resources-channels.md#api).
 
 ```ddd
 context Orders {
@@ -1137,13 +1141,14 @@ context Orders {
     o.close()
     return o
   }
-  queryHandler GetOrder(orderId: Order id): OrderResponse {
-    let o = Order.get(orderId)
+  query GetOrder { orderId: Order id }
+  queryHandler GetOrder(q: GetOrder): OrderResponse {
+    let o = Order.get(q.orderId)
     return o
   }
 }
 // at system level:
-//   api OrdersApi has routes(of: Sales) { route POST "/orders/close" -> Orders.CloseOrder }
+//   api OrdersApi has routes(of: Sales) { route POST "/orders/close" send Orders.CloseOrder }
 ```
 
 ::: tabs backend
@@ -1159,7 +1164,7 @@ serve(app,
   async (c) => {
     const body = c.req.valid("json");
     const cmd = { orderId: Ids.OrderId(body.orderId) };
-    const orders = new OrderRepository(db, events);
+    const orders = new OrderRepository(work);
     const o = await orders.getById(cmd.orderId);
     o.close();
     await orders.save(o);

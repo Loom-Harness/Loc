@@ -33,14 +33,7 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
   ui WebApp {
-    page Dash {
-      route: "/dash"
-      title: "Dashboard"
-      body: Stack {
-        Chart { kind: "bar", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.orderCount },
-        Chart { kind: "line", of: SalesApi.RevenueByDay, x: r => r.day, y: r => r.revenue, testid: "rev-chart" }
-      }
-    }
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
 
   deployable web {
@@ -49,7 +42,7 @@ system Shop {
     contexts: [Orders]
     dataSources: [ordersState]
     serves: SalesApi
-    ui: WebApp { SalesApi: web }
+    ui: WebApp
     port: 4000
   }
 }

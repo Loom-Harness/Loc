@@ -37,6 +37,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Denials {
   user { id: string  level: int }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Sales has handlers {
       aggregate Order has crud {
@@ -270,9 +271,10 @@ system Denials3 {
         }
       }
 
-      commandHandler Echo(text: string): string {
-        precondition echoText: text != ""
-        return text
+      command Echo { text: string }
+      commandHandler Echo(cmd: Echo): string {
+        precondition echoText: cmd.text != ""
+        return cmd.text
       }
     }
   }

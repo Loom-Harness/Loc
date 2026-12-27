@@ -117,7 +117,8 @@ const DIVERGENT = `
         valueObject Cost { amount: decimal  currency: string }
         response LineResponse { sku: string  qty: int }
         response OrderResponse { code: string }
-        queryHandler GetOrder(id: Order id): Order { let o = Order.get(id)  return o }
+        query GetOrder { id: Order id }
+        queryHandler GetOrder(q: GetOrder): Order { let o = Order.get(q.id)  return o }
         aggregate Order is optimisticallyConcurrent {
           code: string
           total: Cost
@@ -136,7 +137,7 @@ const DIVERGENT = `
         }
       }
     }
-    api SalesApi { route GET "/orders/{id}" -> Ordering.GetOrder }
+    api SalesApi { route GET "/orders/{id}" send Ordering.GetOrder }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

@@ -14,6 +14,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const model = (members: string, platform = "node") => `
 system S {
   user { id: string  role: string  team: string?  tags: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C has handlers {
       command Go { k: string }
@@ -185,6 +186,7 @@ describe("a rateLimited clause no request reaches", () => {
     const parsed = await parseString(`
 system S {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C has handlers {
       command Go { k: string }
@@ -208,20 +210,20 @@ ${members}
       workflow W { create(k: string) ${LIMIT} { send Go { k: k } } }`;
 
   it("warns for a handler only a send reaches, not for the workflow's own create", async () => {
-    expect(await never(`${TOUCH}\n${SENT}`, 'route POST "/do" -> C.DoH')).toEqual([
+    expect(await never(`${TOUCH}\n${SENT}`, 'route POST "/do" send C.Do')).toEqual([
       "warning C/GoH",
     ]);
   });
 
   it("is quiet once a route reaches it", async () => {
     expect(
-      await never(`${TOUCH}\n${SENT}`, 'route POST "/do" -> C.DoH  route POST "/go" send C.Go'),
+      await never(`${TOUCH}\n${SENT}`, 'route POST "/do" send C.Do  route POST "/go" send C.Go'),
     ).toEqual([]);
   });
 
   it("warns for an operation no routed handler calls", async () => {
     const free = "commandHandler Free(c: Go) { }";
-    expect(await never(`${TOUCH}\n${free}`, 'route POST "/free" -> C.Free')).toEqual([
+    expect(await never(`${TOUCH}\n${free}`, 'route POST "/free" send C.Go')).toEqual([
       "warning C/Note/touch",
     ]);
   });

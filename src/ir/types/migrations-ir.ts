@@ -282,6 +282,10 @@ export interface SchemaSnapshot {
   /** The shapes of the events the chain's event log holds
    *  (`src/ir/plan/stored-events.ts`).  Absent when it holds none. */
   storedEvents?: StoredEventShape[];
+  /** The streams the chain's event log holds, by `stream_type`: its
+   *  event-sourced aggregates and workflows.  Absent when it holds none, and in
+   *  a snapshot older than the record. */
+  eventStreams?: string[];
   /** What the JSON columns of the chain's tables hold
    *  (`src/system/stored-json.ts`).  Absent when there are none. */
   storedJson?: StoredJsonShape[];
@@ -480,7 +484,9 @@ export type MigrationStep =
   // and enforces every later write, the second scans the stored rows under a
   // lock that lets writes continue and fails the migration naming a row that
   // already dangles.  Gated as destructive: a referenced row may be missing.
-  | { op: "addForeignKey"; table: string; schema?: string; fk: FKShape }
+  // `validate: false` leaves the stored rows unchecked: the key points at the
+  // fresh table of a reshape, whose rows the operator has yet to copy.
+  | { op: "addForeignKey"; table: string; schema?: string; fk: FKShape; validate?: false }
   // Drop the foreign key of `column` (loosens; never gated), found by its
   // column rather than its name.
   | { op: "dropForeignKey"; table: string; schema?: string; column: string }

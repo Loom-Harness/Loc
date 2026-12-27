@@ -12,8 +12,16 @@
 // planted leak fails them.  This suite pins which rules are probed where, so a
 // plan change that silently drops a probe fails here.
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Probe, ProbeSet } from "../../src/conformance/probes.js";
+import {
+  fillRunText,
+  isMarker,
+  resalted,
+  runText,
+  runTextLike,
+} from "../../src/conformance/run-text.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { loadFixture, loadSource, probesOf } from "./_load.js";
 import { exitGateSource } from "./exit-model.js";
@@ -147,7 +155,7 @@ describe("probes on the exit fixture", async () => {
     const variants = authn.flatMap((p) =>
       p.steps.map((s) => ("token" in s.as ? s.as.token : "none")),
     );
-    for (const v of ["none", "forged", "expired", "wrong-issuer", "malformed"])
+    for (const v of ["none", "forged", "expired", "wrong-issuer", "wrong-audience", "malformed"])
       expect(variants).toContain(v);
   });
 
@@ -332,15 +340,17 @@ describe("probes on routes whose parameter is not called `id`", async () => {
   const source = exitGateSource()
     .replace(
       api,
-      `${api}    route GET "/notes/found/{note}" -> Billing.FindNote
-    route GET "/notes/card/{note}" -> Billing.NoteCard\n`,
+      `${api}    route GET "/notes/found/{note}" send Billing.FindNote
+    route GET "/notes/card/{note}" send Billing.NoteCard\n`,
     )
     .replace(
       context,
       `${context}      payload Card { title: string }
-      queryHandler FindNote(note: Note id): Note { let n = Note.get(note) return n }
-      queryHandler NoteCard(note: Note id): Card requires currentUser.role == agent {
-        let n = Note.get(note)
+      query FindNote { note: Note id }
+      queryHandler FindNote(q: FindNote): Note { let n = Note.get(q.note) return n }
+      query NoteCard { note: Note id }
+      queryHandler NoteCard(q: NoteCard): Card requires currentUser.role == agent {
+        let n = Note.get(q.note)
         return Card { title: n.title }
       }\n`,
     );
@@ -586,5 +596,332 @@ describe("a tenancy read-back asks only for what its reader may see", () => {
     const pointers = await checked(source);
     expect(pointers).not.toContain("/email");
     expect(pointers).toContain("/role");
+  });
+});
+
+describe("what a probe expects of a server that is right", () => {
+  const checksOf = (set: ProbeSet) =>
+    set.probes.flatMap((p) => p.steps.flatMap((s) => s.expect.map((c) => ({ p, s, c }))));
+
+  // A foreign row's refusal is compared by its problem code, `/code` too.
+  it("reads no `secret` field back", async () => {
+    const source = readFileSync("test/behavioral/leaks/secret-exits.ddd", "utf8");
+    for (const m of [await loadSource(source), await loadFixture("secret-flow")]) {
+      const pointers = checksOf(probesOf(m)).flatMap(({ c }) =>
+        c.kind === "json" && c.value !== "{{foreign}}" ? [c.pointer] : [],
+      );
+      for (const secret of ["/hash", "/spare", "/code", "/tokenHash", "/previous"]) {
+        expect(pointers).not.toContain(secret);
+      }
+    }
+    const pointers = checksOf(probesOf(await loadSource(source))).flatMap(({ c }) =>
+      c.kind === "json" && c.value !== "{{foreign}}" ? [c.pointer] : [],
+    );
+    expect(pointers).toContain("/name");
+  });
+
+  it("creates a row as a caller who may read the rows it refers to", async () => {
+    const set = probesOf(await loadFixture("ref-in-process-held"));
+    const creates = set.probes.flatMap((p) =>
+      p.steps
+        .filter((s) => s.path === "/api/orders" && s.method === "POST" && s.role === "setup")
+        .map((s) => p.principals["principal" in s.as ? s.as.principal : ""]!.claims.role),
+    );
+    expect(creates.length).toBeGreaterThan(0);
+    expect(new Set(creates)).toEqual(new Set(["manager"]));
+    // Its reference to another tenant's row is still attacked.
+    for (const entry of ["POST /api/orders", "POST /api/orders/{id}/relocate"]) {
+      const rule = "reference: Order.loc admits only the caller's Loc rows (tenantOwned)";
+      expect(has(set, rule, entry)!.steps.at(-1)).toMatchObject({
+        role: "attack",
+        as: { principal: "B" },
+        expect: [{ kind: "status", in: [422] }],
+      });
+    }
+  });
+
+  it("invites a member in a role the invite's own rules let its caller give", async () => {
+    // Only an owner invites an owner, and the founder is an admin.
+    const set = probesOf(await loadFixture("registry-founded"));
+    const invited = set.probes.flatMap((p) =>
+      p.steps
+        .filter((s) => s.path === "/api/members" && s.method === "POST")
+        .map((s) => (s.body as { role?: string } | undefined)?.role),
+    );
+    expect(invited).toContain("admin");
+    expect(invited).not.toContain("owner");
+  });
+
+  it("compares a masked value object without the members no answer holds", async () => {
+    const source = exitGateSource()
+      .replace(
+        "aggregate Note is tenantOwned",
+        "valueObject Home { street: string  door: string secret }\n      $&",
+      )
+      .replace(
+        "optimisticallyConcurrent has crud {",
+        "$& home: Home mask unless currentUser.role == agent",
+      );
+    const set = probesOf(await loadSource(source));
+    const rule = 'mask: Note.home mask unless currentUser.role == "agent"';
+    const street = "row-home-street-{{run}}";
+    const door = "row-home-door-{{run}}";
+    expect(has(set, rule, "GET /api/notes/{id}")!.steps.map((s) => s.expect.at(-1))).toMatchObject([
+      { kind: "status" },
+      { kind: "jsonNot", pointer: "/home", value: { street } },
+      { kind: "json", pointer: "/home", value: { street } },
+    ]);
+    const byId = JSON.stringify(has(set, rule, "GET /api/notes/{id}")!.steps.slice(1));
+    expect(byId).not.toContain(door);
+    expect(has(set, rule, "GET /api/notes")!.steps.map((s) => s.expect.at(-1))).toMatchObject([
+      { kind: "status" },
+      { kind: "absent", values: [street, door] },
+      { kind: "present", values: [street] },
+    ]);
+  });
+});
+
+// The one rule of the tenant starter's `Project` bounds a length.
+describe("a row whose text a rule bounds by length", () => {
+  const withRule = (rule: string) =>
+    exitGateSource().replace(
+      "aggregate Note is tenantOwned, optimisticallyConcurrent has crud {",
+      `$& label: string  invariant ${rule}`,
+    );
+  const TENANT_NOTE = "tenancy: Note tenantOwned under `tenant: user.tenantId`";
+  const noteEntries = [
+    "GET /api/notes/{id}",
+    "GET /api/notes",
+    "POST /api/notes/{id}/update",
+    "DELETE /api/notes/{id}",
+  ];
+
+  it.each([
+    ["label.length > 0", (n: number) => n > 0],
+    ["label.trim().length > 0", (n: number) => n > 0],
+    ["label.length <= 5", (n: number) => n <= 5],
+    ["label.length == 10", (n: number) => n === 10],
+    ["label.length >= 3 && label.length < 6", (n: number) => n >= 3 && n < 6],
+  ])("is created, and its tenant probed: %s", async (rule, kept) => {
+    const set = probesOf(await loadSource(withRule(rule)));
+    for (const entry of noteEntries) expect(has(set, TENANT_NOTE, entry), entry).toBeDefined();
+    const labels = (role: string) =>
+      set.probes
+        .filter((p) => p.rule.kind === "invariant" && p.rule.statement.includes("label"))
+        .flatMap((p) => p.steps.filter((s) => s.role === role))
+        .flatMap((s) => {
+          const label = (s.body as { label?: string } | undefined)?.label;
+          return label === undefined ? [] : [[...fillRunText(label, "ab12cdp001")].length];
+        });
+    expect(labels("setup").length).toBeGreaterThan(0);
+    expect(labels("setup").every(kept)).toBe(true);
+    // The value that breaks the rule does break it.
+    expect(labels("attack").length).toBeGreaterThan(0);
+    expect(labels("attack").some(kept)).toBe(false);
+  });
+
+  it("sends a text of the run's own, one per row", () => {
+    const text = runText(12, "row-label");
+    expect(fillRunText(text, "ab12cdp001")).toMatch(/^[a-z0-9]{12}$/);
+    expect(fillRunText(text, "ab12cdp001")).toBe(fillRunText(text, "ab12cdp001"));
+    expect(fillRunText(text, "ab12cdp001")).not.toBe(fillRunText(text, "ab12cdp002"));
+    expect(fillRunText(text, "r")).not.toBe(fillRunText(runText(12, "mine-label"), "r"));
+    // Too short to tell a leak from chance.
+    expect([isMarker(text), isMarker(runText(3, "row-label"))]).toEqual([true, false]);
+  });
+});
+
+describe("a row whose text a rule holds to a pattern", () => {
+  const withRule = (rule: string) =>
+    exitGateSource().replace(
+      "aggregate Note is tenantOwned, optimisticallyConcurrent has crud {",
+      `$& label: string  invariant ${rule}`,
+    );
+  const sent = (set: ProbeSet, role: string) =>
+    set.probes
+      .filter((p) => p.rule.kind === "invariant" && p.rule.statement.includes("label"))
+      .flatMap((p) => p.steps.filter((s) => s.role === role))
+      .flatMap((s) => (s.body as { label?: string } | undefined)?.label ?? [])
+      .map((label) => fillRunText(label, "ab12cdp001"));
+
+  it.each([
+    ["^[^@]+@[^@]+\\.[^@]+$", ""],
+    ["^[A-Z0-9][A-Z0-9-]{0,31}$", ""],
+    ["^[A-Z]{3}$", ""],
+    ["^[a-z0-9]+(-[a-z0-9]+)*$", " && label.length <= 12"],
+    ["^(?:draft|sent)-\\d{4}$", ""],
+  ])("is created, and its tenant probed: %s", async (pattern, also) => {
+    const rule = `label.matches(${JSON.stringify(pattern)})${also}`;
+    const set = probesOf(await loadSource(withRule(rule)));
+    for (const entry of ["GET /api/notes/{id}", "GET /api/notes", "DELETE /api/notes/{id}"]) {
+      expect(
+        has(set, "tenancy: Note tenantOwned under `tenant: user.tenantId`", entry),
+        entry,
+      ).toBeDefined();
+    }
+    const kept = (v: string) => new RegExp(pattern).test(v) && (!also || v.length <= 12);
+    expect(sent(set, "setup").length).toBeGreaterThan(0);
+    expect(sent(set, "setup").every(kept)).toBe(true);
+    expect(sent(set, "attack").length).toBeGreaterThan(0);
+    expect(sent(set, "attack").some(kept)).toBe(false);
+    expect(set.unprobed).toEqual([]);
+  });
+
+  it("sends a text of the run's own, one per row", () => {
+    const text = runTextLike("^[A-Z]{2}-[0-9a-f]+$", 8, "row-code")!;
+    const at = (run: string) => fillRunText(text, run);
+    expect(at("r1p001")).toMatch(/^[A-Z]{2}-[0-9a-f]{8}$/);
+    expect(at("r1p001")).toBe(at("r1p001"));
+    expect(new Set(["r1p001", "r1p002", "r2p001"].map(at)).size).toBe(3);
+    expect(fillRunText(resalted(text, "mine"), "r1p001")).not.toBe(at("r1p001"));
+    // Every place of a text varies, not only its end.
+    const many = Array.from({ length: 200 }, (_, i) => at(`r${i}`));
+    for (const i of [0, 1, 3, 10]) expect(new Set(many.map((v) => v[i])).size).toBeGreaterThan(8);
+    expect(isMarker(text)).toBe(true);
+    expect(isMarker(runTextLike("^[0-9]{4}$", 8, "row-pin")!)).toBe(false);
+  });
+
+  it("finds no text for a pattern it does not read, and says what is left unchecked", async () => {
+    for (const p of ["^(?=.*x).+$", "(a)\\1", "\\bx", "["])
+      expect(runTextLike(p, 8, "s")).toBeUndefined();
+    const set = probesOf(await loadSource(withRule('label.matches("^(?=.*x).+$")')));
+    expect(set.unprobed).toEqual([
+      { aggregate: "Note", what: "rules", reasons: [expect.stringContaining("Note's invariants")] },
+    ]);
+  });
+});
+
+describe("a create that asks something of its caller", async () => {
+  const source = exitGateSource().replace(
+    "aggregate Note is tenantOwned, optimisticallyConcurrent has crud {",
+    `aggregate Letter is tenantOwned, optimisticallyConcurrent {
+        sender: string
+        size: int
+        create(sender: string, size: int) {
+          precondition sender == currentUser.id
+          precondition size > 3
+          sender := sender
+          size := size
+        }
+      }
+      $&`,
+  );
+  const set = probesOf(await loadSource(source));
+
+  it("is sent what its preconditions ask", () => {
+    const creates = set.probes.flatMap((p) =>
+      p.steps.filter((s) => s.role === "setup" && s.path === "/api/letter"),
+    );
+    expect(creates.length).toBeGreaterThan(0);
+    for (const s of creates) {
+      const as = "principal" in s.as ? s.as.principal : "";
+      const body = s.body as { sender: string; size: number };
+      expect(body.sender).toBe(`{{sub:${as}}}`);
+      expect(body.size).toBeGreaterThan(3);
+    }
+    // The read-back asks for what was sent.
+    const back = set.probes.flatMap((p) => p.steps.filter((s) => s.role === "check"));
+    expect(JSON.stringify(back)).not.toContain("row-sender-");
+  });
+
+  it("fits a claim the caller had no value for", async () => {
+    const seeded = probesOf(await loadFixture("seed-gated"));
+    const p = seeded.probes.find(
+      (x) => x.entry === "GET /api/contacts/{id}" && x.steps.length > 1,
+    )!;
+    const email = (p.steps[0]!.body as { email: string }).email;
+    expect(email).toContain("{{run}}");
+    expect(p.principals.A!.claims.email).toBe(email);
+  });
+});
+
+it("leaves out a gate a request may pass by unasked", async () => {
+  const set = probesOf(await loadFixture("block-bindings"));
+  const gated = (list: readonly { entry: string; rule: { statement: string } }[]) =>
+    list.filter((x) => x.rule.statement.startsWith("requires")).map((x) => x.entry);
+  // `loops` asks once per row found, `twice` in a tenant the request names.
+  for (const entry of ["POST /api/loops", "POST /api/twice"]) {
+    expect(gated(set.probes)).not.toContain(entry);
+    expect(gated(set.notProbed)).toContain(entry);
+  }
+  // `hidden` asks ahead of its loop too.
+  expect(gated(set.probes)).toContain("POST /api/hidden");
+});
+
+describe("a row its creator's stamp shows only to his own kind", async () => {
+  const set = probesOf(
+    await loadSource(
+      withPlurals(`
+system Rota {
+  roles { admin crew }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  capability ownerStamped {
+    createdByRole: string
+    filter this.createdByRole == currentUser.role
+    stamp onCreate { createdByRole := currentUser.role }
+  }
+  subdomain Core {
+    context Staff has handlers {
+      aggregate Engineer has crud is ownerStamped, optimisticallyConcurrent {
+        handle: string
+        email: string mask unless currentUser.role == admin
+      }
+      aggregate Pay is optimisticallyConcurrent has crud {
+        salary: money mask unless currentUser.role == admin
+        bonus: money mask unless currentUser.role == admin
+        invariant bonusWithinSalary: bonus <= salary
+      }
+    }
+  }
+  api StaffApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource staffState { for: Staff, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Staff]
+    dataSources: [staffState]
+    serves: StaffApi
+    port: 4000
+    auth: required
+  }
+}`),
+    ),
+  );
+  const roleOf = (p: Probe, name: string) => p.principals[name]!.claims.role;
+
+  it("is read, and attacked, by a caller of the role that made it", () => {
+    const update = set.probes.find(
+      (p) => p.entry === "POST /api/engineers/{id}/update" && p.rule.kind === "requires",
+    )!;
+    const attack = update.steps.find((s) => s.role === "attack")!;
+    const maker = update.steps[0]!;
+    expect(maker.method).toBe("POST");
+    const as = (s: typeof attack) => ("principal" in s.as ? s.as.principal : "");
+    expect(roleOf(update, as(attack))).toBe(roleOf(update, as(maker)));
+    expect(roleOf(update, as(attack))).not.toBe("admin");
+    const etag = set.probes.find(
+      (p) => p.entry === "GET /api/engineers/{id}" && p.rule.kind === "concurrency",
+    )!;
+    for (const s of etag.steps) expect(roleOf(etag, as(s))).toBe(roleOf(etag, as(etag.steps[0]!)));
+  });
+
+  it("is not probed for a mask no other role can look behind", () => {
+    const why = set.notProbed.filter((n) => n.entry.startsWith("GET /api/engineers"));
+    expect(why.length).toBe(2);
+    for (const n of why) expect(n.reason).toMatch(/reaches the row/);
+  });
+
+  it("looks for a masked amount in the longest page, by a value that tells", () => {
+    for (const field of ["salary", "bonus"]) {
+      const p = set.probes.find(
+        (x) => x.entry === "GET /api/pays" && x.rule.statement.includes(`Pay.${field} mask`),
+      )!;
+      const body = p.steps[0]!.body as { salary: string; bonus: string };
+      expect(Number(body[field as "salary"])).toBe(918273645);
+      expect(Number(body.bonus)).toBeLessThanOrEqual(Number(body.salary));
+      const reads = p.steps.slice(1);
+      expect(reads.map((s) => s.path)).toEqual(reads.map(() => "/api/pays?pageSize=500"));
+    }
   });
 });

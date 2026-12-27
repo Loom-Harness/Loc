@@ -160,7 +160,7 @@ field :meta,        :map
 ```
 ::: end
 
-`json` is an **opaque blob** — `JSONB` in SQL, never structurally expanded (`z.unknown()` / `JsonElement` / `JsonNode` / `object` / `:map`). In the OpenAPI document it is the unconstrained schema `{}`, a leaf that is never expanded or diffed. Use a `valueObject` when the shape is known.
+`json` is an **opaque blob** — `JSONB` in SQL, never structurally expanded (`z.unknown()` / `JsonElement` / `JsonNode` / `object` / `:map`). In the OpenAPI document it is the unconstrained schema `{}`, a leaf that is never expanded or diffed. Use a `valueObject` when the shape is known. A request may nest a `json` value at most 100 levels deep, objects and lists counted alike; a deeper one is refused at the field with 422.
 
 ### Numeric representation rules
 
@@ -478,7 +478,7 @@ def overdue(self) -> bool:
 
 ## `File` — a stored object reference
 
-`File` is a primitive modelled on `json`: a JSONB-backed, wire-only value with no expression semantics, whose wire shape is the fixed record `FileRef = { url, key, contentType, size }`. The bytes live in an object store — a deployable hosting a `File`-bearing aggregate must bind a `kind: objectStore` dataSource (`storage blobs { type: localDisk }` or `s3`), else `loom.file-field-needs-object-storage`. Every backend then serves `POST /files` (multipart → `FileRef`) and `GET /files/{key}`; the page-side `FileUpload` / `FileLink` primitives are in [UI walker primitives](16-ui-walker-primitives.md).
+`File` is a primitive modelled on `json`: a JSONB-backed, wire-only value with no expression semantics, whose wire shape is the fixed record `FileRef = { url, key, contentType, size }`, to which a node backend adds the optional `name` the file was uploaded under ([Resources](../resources.md)). The bytes live in an object store — a deployable hosting a `File`-bearing aggregate must bind a `kind: objectStore` dataSource (`storage blobs { type: localDisk }` or `s3`), else `loom.file-field-needs-object-storage`. Every backend then serves `POST /files` (multipart → `FileRef`) and `GET /files/{key}`; the page-side `FileUpload` / `FileLink` primitives are in [UI walker primitives](16-ui-walker-primitives.md).
 
 An upload must be put on a row within 24 hours; after that the save is refused with a field error that asks for a new upload. An upload no row holds is deleted once it is 48 hours old. A row holds a file wherever it is stored, in every database of the deployable, and when one of them cannot be read nothing is deleted ([the exact rules](../resources.md#how-long-an-unused-upload-is-kept)).
 
@@ -501,7 +501,7 @@ aggregate Order is optimisticallyConcurrent {
 // <context>/schema.ts
 attachment: jsonb("attachment").notNull(),
 // <api>/order.routes.ts — the FileRef wire record, expanded inline
-attachment: z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() }),
+attachment: z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int(), name: z.string().optional() }),
 ```
 == dotnet
 ```csharp
@@ -861,9 +861,9 @@ Primitives other than `bytes`, `X id`, enums, value objects and same-aggregate p
 | A workflow `create` result | ✓ with an `error` variant | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
 | A port operation parameter | `loom.union-position` | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | ✓ |
 | A port operation return | ✓ | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | ✓ |
-| A commandHandler parameter | `loom.union-position` | ✓ | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
+| A commandHandler parameter | `loom.union-position` | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
 | A commandHandler return | ✓ | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
-| A queryHandler parameter | `loom.union-position` | ✓ | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
+| A queryHandler parameter | `loom.union-position` | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
 | A queryHandler return | ✓ | `loom.union-position` | ✓ | ✓ | `loom.slot-out-of-position` | `loom.action-out-of-position` | ✓ | ✓ | `loom.bytes-position` |
 | A ui component parameter | `loom.union-position` | `loom.union-position` | `loom.transport-type-position` | `loom.generic-position` | ✓ | ✓ | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
 | A ui page parameter | `loom.union-position` | `loom.union-position` | `loom.transport-type-position` | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
@@ -880,7 +880,8 @@ paged(T)    → { items: T[]; page: int; pageSize: int; total: int; totalPages: 
 ```
 
 ```ddd
-queryHandler ListOrders(region: string): Order paged { let r = Order.all(InRegion(region))  return r }
+query ListOrders { region: string }
+queryHandler ListOrders(q: ListOrders): Order paged { let r = Order.all(InRegion(q.region))  return r }
 ```
 
 > A carrier appears in a transport position — a `queryHandler` return or a payload field.  Repository reads are the contract verbs ([Repositories & queries](10-repositories-and-queries.md#reads-go-through-the-aggregate)); the implicit list read `all` is `T paged`.
@@ -942,8 +943,8 @@ A single-value read is spelled one of three ways, by what a miss means:
 | `T or E` | `200` + the tagged `T` arm | the error's mapped status + its declared body |
 
 ```ts
-// node — queryHandler One(id: Order id): Order
-const o = await orders.getById(id);     // absent → AggregateNotFoundError → 404
+// node — query One { id: Order id }  queryHandler One(q: One): Order
+const o = await orders.getById(q.id);     // absent → AggregateNotFoundError → 404
 return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
 ```
 
@@ -955,8 +956,9 @@ return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
 context Sales {
   aggregate Order is optimisticallyConcurrent, has crud { ref: string }
   criterion ByRef(ref: string) of Order = this.ref == ref
-  queryHandler OrderByRef(ref: string): Order? {
-    return Order.find(ByRef(ref))
+  query OrderByRef { ref: string }
+  queryHandler OrderByRef(q: OrderByRef): Order? {
+    return Order.find(ByRef(q.ref))
   }
 }
 ```

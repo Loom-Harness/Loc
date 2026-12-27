@@ -1,4 +1,4 @@
 {
-  "page.Invoice.text.d8ks9c": "Montant total : {amount, number, ::currency/EUR}",
+  "page.Bill.text.d8ks9c": "Montant total : {amount, number, ::currency/EUR}",
   "page.Price.title.e656gd": "Tarifs"
 }

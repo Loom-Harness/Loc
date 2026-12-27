@@ -14,6 +14,13 @@ export const segments = ["projection", "query", "read", "paged", "instance"] as 
 export const messages = {
   "loom.projection-row-ruled-source": (p: { name: unknown; event: unknown }) =>
     `folded projection '${p.name}' folds '${p.event}', whose source has a row rule: the projection's rows carry no rule, so a user the source excludes would read them. Use a query-time projection (\`from … select\`), which reads under the source's rules.`,
+  "loom.query-answer-misuse#member": (p: { name: unknown; member: unknown }) =>
+    `a sent query answers '${p.name}Response', a record without '${p.member}': it carries the fields the ` +
+    `response declares, and none of the functions of '${p.name}'. Read a field it carries, or use ` +
+    `'${p.member}' in the query's handler and answer the result.`,
+  "loom.query-answer-misuse#argument": (p: { name: unknown; callee: unknown }) =>
+    `'${p.callee}' takes a '${p.name}', and a sent query answers '${p.name}Response', a record with neither its ` +
+    `functions nor its hidden fields. Call '${p.callee}' in the query's handler and answer its result.`,
   "loom.query-send-cycle#context": (p: { path: unknown }) =>
     `query sends form a cycle between contexts: ${p.path}.  A query send must end: break the cycle, so the contexts read one way.`,
   "loom.query-send-cycle#handler": (p: { path: unknown }) =>
@@ -40,6 +47,8 @@ export const messages = {
   "loom.projection-read-placement": (p: { where: unknown }) =>
     `${p.where} reads a projection's rows with '<Projection>.all()' / '<Projection>.get(key)', but a projection read binds only with \`let\` in a queryHandler body. ` +
     `Move it into a queryHandler: \`let xs = OrderBoard.all()\` then \`return xs\`.`,
+  "loom.projection-param-type": (p: { projection: unknown; param: unknown }) =>
+    `Projection '${p.projection}' takes '${p.param}', which a query string cannot carry. A parameter is a scalar, an id, an enum or a list of them: pass the fields it needs one by one.`,
   "loom.projection-read-shape": (p: { handler: unknown; projection: unknown; reason: unknown }) =>
     `queryHandler '${p.handler}' reads projection '${p.projection}', but the read does not fit it: ${p.reason}.`,
   // ----------------------------------------------------------------------
@@ -67,23 +76,17 @@ export const messages = {
     `collides with the paging query parameter '${p.key}' every paged read adds (${p.reserved}) — the request ` +
     `would carry two values for one query key.  Write it as '${p.key}' to declare the paging parameter itself, ` +
     `or rename the field (e.g. '${p.field}Filter').`,
+  "loom.paged-param-reserved#wire-word": (p: Record<string, unknown>) =>
+    `queryHandler '${p.name}' returns a \`paged\` result, and '${p.field}' is only the query key of the paging ` +
+    `parameter a model names '${p.control}'.  Write '${p.control}: string'; the request still carries '${p.field}'.`,
   "loom.paged-param-reserved#no-sort": (p: { name: unknown; record: unknown; field: unknown }) =>
     `queryHandler '${p.name}' answers rows in the order of the read itself, so field '${p.field}' of its query ` +
     `record '${p.record}' would sort nothing.  Declare 'page' and 'pageSize' only.`,
-  "loom.paged-param-reserved#control-type": (p: {
-    name: unknown;
-    record: unknown;
-    field: unknown;
-    type: unknown;
-  }) =>
+  "loom.paged-param-reserved#control-type": (p: Record<string, unknown>) =>
     `field '${p.field}' of query record '${p.record}' is the paging parameter of queryHandler '${p.name}'.  ` +
     `Declare it '${p.field}: ${p.type}' (or '${p.type}?'), with no default: a request that leaves it off ` +
     `gets the first page at the standard size.`,
-  "loom.paged-param-reserved#control-read": (p: {
-    name: unknown;
-    param: unknown;
-    field: unknown;
-  }) =>
+  "loom.paged-param-reserved#control-read": (p: Record<string, unknown>) =>
     `queryHandler '${p.name}' reads '${p.param}.${p.field}', but the paged read takes the paging parameters of ` +
     `its query record by itself.  Drop the read: \`let r = Order.all(<Criterion>(…))\` answers the requested page.`,
   "loom.paged-param-reserved#criterion": (p: {
@@ -97,16 +100,6 @@ export const messages = {
     `'${p.findName}' a paged queryHandler runs it through, where it collides with the paging query ` +
     `parameter '${p.key}' (${p.reserved}) — a duplicate parameter in every generated repository ` +
     `signature.  Rename the criterion parameter (e.g. '${p.param}Filter').`,
-  "loom.paged-param-reserved#query-handler": (p: {
-    name: unknown;
-    param: unknown;
-    key: unknown;
-    reserved: unknown;
-  }) =>
-    `queryHandler '${p.name}' returns a \`paged\` result, and its parameter '${p.param}' collides with ` +
-    `the paging query parameter '${p.key}' every paged read adds (${p.reserved}) — the request would ` +
-    `carry two values for one query key, and the generated handler / route signature a duplicate ` +
-    `parameter.  Rename the parameter (e.g. '${p.param}Filter').`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/api-checks.ts
@@ -299,6 +292,10 @@ export const messages = {
     `projection '${p.name}': 'join' and 'group by' don't compose — a join is a ` +
     `by-id bulk load AFTER the query, so its columns can't participate in the SQL ` +
     `GROUP BY. Group by source columns only, or drop the 'group by'.`,
+  "loom.projection-groupby-join-invalid#whole-table": (p: { name: unknown }) =>
+    `projection '${p.name}': a 'join' and an aggregation over the whole source don't compose — ` +
+    `a join is a by-id bulk load AFTER the query, so its columns can't be aggregated in SQL. ` +
+    `Aggregate the source's own columns, or make the joined aggregate the 'from' source.`,
   "loom.projection-groupby-no-aggregate": (p: { name: unknown }) =>
     `projection '${p.name}' declares 'group by' but no aggregate 'select' ` +
     `(count/sum/avg/min/max) to compute per group — that is just DISTINCT. Add an ` +
@@ -406,6 +403,19 @@ export const messages = {
     `optional field starts absent, and an absent value has no sum.  Make ` +
     `'${p.field}' required (it then starts at its type's zero), or give it a ` +
     `default.`,
+  "loom.projection-shared-field#both": (p: { name: unknown; field: unknown }) =>
+    `projection '${p.name}' field '${p.field}' is written by a tenant event and by a shared one, which ` +
+    `is stored once for every tenant.  Give each its own field, and combine them where you read the row.`,
+  "loom.projection-shared-field#read": (p: {
+    name: unknown;
+    event: unknown;
+    field: unknown;
+    writer: unknown;
+  }) =>
+    `projection '${p.name}' reads '${p.field}' in its fold of '${p.event}', and only ${p.writer} events write ` +
+    `it; '${p.event}' is not one, and the two are stored apart.  Combine them where you read the row.`,
+  "loom.projection-shared-field#start": (p: { name: unknown; field: unknown }) =>
+    `projection '${p.name}' field '${p.field}' is filled by shared events, so its default must be a constant: \`now()\` or a caller's claim would answer differently at each read.`,
   "loom.projection-field-no-start": (p: { name: unknown; field: unknown; type: unknown }) =>
     `projection '${p.name}' field '${p.field}' is required, but a new row has no ` +
     `value to start it at: '${p.type}' has no zero and the field declares no ` +
@@ -439,6 +449,12 @@ export const messages = {
     `requires ${p.gate} }\` guards, and declares no \`requires\` of its own, so its route would ` +
     `serve those rows to callers the policy refuses. Repeat that gate on the projection header ` +
     `(\`projection ${p.name} requires …\`), or write \`requires true\` to publish it on purpose.`,
+  "loom.projection-folds-gated-events": (p: { name: unknown; aggregate: unknown; gate: unknown }) =>
+    `projection '${p.name}' keeps what events of '${p.aggregate}' carry, and ` +
+    `\`policy { read ${p.aggregate} requires ${p.gate} }\` guards '${p.aggregate}'. The projection ` +
+    `declares no \`requires\`, so its routes serve that data to callers the policy refuses. Repeat ` +
+    `the gate on the projection header (\`projection ${p.name} keyed by … requires …\`), or write ` +
+    `\`requires true\` to publish it on purpose.`,
   "loom.projection-skips-read-gate#gated-source": (p: {
     name: unknown;
     kind: unknown;
@@ -551,21 +567,8 @@ export const messages = {
     `'${p.homeName}', or aggregate it ('select n = count()', 'group by'), which reads the ` +
     `table directly.`,
 
-  // --------------------------------------------------------------------
-  // The BODY-WALKER GIVE-UP codes (M-T9.55).
-  //
-  // These four name the conditions under which the frontend body walker
-  // declines to render a construct.  They are unusual in this catalog:
-  // today they are attached at the EMISSION site (`giveUp()` in
-  // `src/generator/_walker/give-up.ts` renders the code into the
-  // `unrendered: [<code>] …` comment) rather than raised as a
-  // diagnostic, because codegen has no diagnostic channel.  The wording
-  // still lives here, for the one reason the catalog exists: the text a
-  // user reads about a `loom.*` code must have exactly one home, whichever
-  // phase puts it in front of them.  When `generate system` grows a
-  // give-up-reporting pass these become ordinary reported diagnostics with
-  // no change to the emitters.
-  // --------------------------------------------------------------------
+  // The body walker attaches this code where it emits (`giveUp()` in
+  // `src/generator/_walker/give-up.ts`), as codegen has no diagnostic channel.
   "loom.paged-envelope-unknown-member": (p: { member: unknown; known: unknown }) =>
     `A page body reads '.${p.member}' off a 'QueryView { paged: true }' binding.  That binding ` +
     `is the paged ENVELOPE, not a row and not a collection, and it carries only ${p.known} — ` +

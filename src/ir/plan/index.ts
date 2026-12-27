@@ -56,8 +56,11 @@ export {
   listenerDurableEvents,
 } from "./channel-plan.js";
 export {
+  type AskedRegistry,
   type ClosableRegistry,
   closableRegistry,
+  entersUnseenTenant,
+  hostedAskedRegistry,
   hostedClosableRegistry,
   servesClosableTenancy,
   servesUnseenClosing,
@@ -288,6 +291,7 @@ export {
 export { domainFindShape } from "./repo-find-shape.js";
 export {
   contextOperations,
+  mountedOperations,
   type PolymorphicReadGate,
   polymorphicReadGates,
   polymorphicReadMasked,
@@ -369,8 +373,11 @@ export {
 export {
   type DeferredCreate,
   deferredCreates,
+  FROZEN_SAVES,
+  LIVE_SAVES,
   type ParentFirstSaves,
   parentFirstSaves,
+  type SaveRules,
   savesOwedAtExit,
   withParentFirstSaves,
 } from "./workflow-parent-saves.js";
@@ -439,5 +446,6 @@ export {
 } from "./workflow-transaction.js";
 export {
   type WritePoint,
+  workflowCommitBodies,
   workflowWritePoint,
 } from "./workflow-write-point.js";

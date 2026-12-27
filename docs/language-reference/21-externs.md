@@ -193,10 +193,11 @@ The application-layer twin: a `commandHandler … extern` / `queryHandler … ex
 
 ```ddd
 context Orders {
-  queryHandler GetQuote(sku: string): string extern;
+  query GetQuote { sku: string }
+  queryHandler GetQuote(q: GetQuote): string extern;
 }
 api OrdersApi has routes(of: Sales) {
-  route GET "/quotes/{sku}" -> Orders.GetQuote
+  route GET "/quotes/{sku}" send Orders.GetQuote
 }
 ```
 
@@ -262,7 +263,7 @@ end
 ```
 ::: end
 
-The impl file's path is deterministic and stable, so a rename never orphans your code. The bodied handler forms are covered in [Behavior & statements](06-behavior-and-statements.md#handler-bodies--commandhandler--queryhandler) (declaration surface: [Domain modeling](03-domain-modeling.md#commandhandler--queryhandler)); the `route … -> Ctx.Handler` binding is in [APIs, storage, resources & channels](14-apis-storage-resources-channels.md).
+The impl file's path is deterministic and stable, so a rename never orphans your code. The bodied handler forms are covered in [Behavior & statements](06-behavior-and-statements.md#handler-bodies--commandhandler--queryhandler) (declaration surface: [Domain modeling](03-domain-modeling.md#commandhandler--queryhandler)); the `route … send Ctx.Record` binding is in [APIs, storage, resources & channels](14-apis-storage-resources-channels.md).
 
 ### What the body receives
 
@@ -340,7 +341,7 @@ const r = (await callPort("PaymentGateway", "charge", true, (opts) => ports.Bill
 
 **At run time (node).** A call runs under a 10-second limit in a span named `<Port>.<op>`. A throw or a timeout is logged `port_call_failed` and answers 502 `problem.upstream-failed`; a declared `E` is a value the body matches. No result is stored.
 
-**Effect keys.** An `effect` receives `{ idempotencyKey }` as its last argument, `<base>:<Port>.<op>:<position>`, where the position counts the body's port effects from 0; a `read` gets none. In a reaction the base is made from the message's id and the handler, so a redelivery sends the same keys and the provider can answer without repeating the effect. In a command handler it is made from the request's `Idempotency-Key`, its caller and the handler, else it is a fresh id; a command `create` of a workflow uses a fresh id. `ctx.idempotencyKey` in a hand-written body is the same base.
+**Effect keys.** An `effect` receives `{ idempotencyKey }` as its last argument, `<base>:<Port>.<op>:<position>`, where the position counts the body's port effects from 0; a `read` gets none. In a reaction the base is made from the message's id and the handler, so a redelivery sends the same keys and the provider can answer without repeating the effect. In a command handler it is made from the request's `Idempotency-Key`, its caller and the handler, else it is a fresh id; a command `create` of a workflow makes it from the request's `Idempotency-Key`, its caller and the workflow, else a fresh id; a `create` started by a `send` takes the sender's key for that send. `ctx.idempotencyKey` in a hand-written body is the same base.
 
 Ports, resource verbs and typed api calls are classified alike as reads or effects for [`loom.effect-in-query` and `loom.effect-in-transaction`](13-workflows.md#resource-consumption).
 

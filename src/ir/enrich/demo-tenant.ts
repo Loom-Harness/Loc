@@ -42,7 +42,9 @@ export function applyDemoTenantSeed(m: EnrichedSubdomainIR, sys: SystemIR): Enri
   return {
     ...m,
     contexts: m.contexts.map((ctx) => {
-      const c = withDemoInvites(ctx, sys);
+      // Replaced, never appended to: enriching an enriched model changes nothing.
+      const own = ctx.seeds.filter((s) => s.dataset !== DEMO_TENANT_DATASET);
+      const c = withDemoInvites({ ...ctx, seeds: own }, sys);
       const registry = c.aggregates.find((a) => a.name === registryName);
       if (!registry || !registryOnPostgres(c.name, sys)) return c;
       const seed = demoTenantSeed(registry, hasOnlyLiveBackends(sys));

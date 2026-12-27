@@ -41,6 +41,7 @@ import { pyFile } from "../_helpers/python-layout.js";
 function system(body: string): string {
   return `system Acme {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     context Ops has handlers {
       aggregate WorkOrder has crud {
@@ -109,7 +110,8 @@ const READ_PATHS: readonly { readonly what: string; readonly body: string }[] = 
   {
     what: "a widened read over a principal criterion (reads the ambient principal)",
     body: `      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
-      queryHandler GetMineAnywhere(): WorkOrder {
+      query GetMineAnywhere { }
+      queryHandler GetMineAnywhere(q: GetMineAnywhere): WorkOrder {
         if let x = WorkOrder.find(Mine()) ignoring * { return x } else { notFound "not_found" }
       }`,
   },
@@ -119,7 +121,8 @@ const READ_PATHS: readonly { readonly what: string; readonly body: string }[] = 
     what: "a widened read and a retrieval in the SAME repository module",
     body: `      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
       retrieval MyOrders() of WorkOrder { where Mine() }
-      queryHandler GetMineAnywhere(): WorkOrder {
+      query GetMineAnywhere { }
+      queryHandler GetMineAnywhere(q: GetMineAnywhere): WorkOrder {
         if let x = WorkOrder.find(Mine()) ignoring * { return x } else { notFound "not_found" }
       }`,
   },
@@ -170,7 +173,8 @@ describe("emitted Python never reads `current_user` in a def that never bound it
     const files = await generateSystemFiles(
       system(`      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
       retrieval MyOrders() of WorkOrder { where Mine() }
-      queryHandler GetMineAnywhere(): WorkOrder requires currentUser.id != "" {
+      query GetMineAnywhere { }
+      queryHandler GetMineAnywhere(q: GetMineAnywhere): WorkOrder requires currentUser.id != "" {
         if let x = WorkOrder.find(Mine()) ignoring * { return x } else { notFound "not_found" }
       }`),
     );

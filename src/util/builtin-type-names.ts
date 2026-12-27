@@ -1,6 +1,6 @@
 // The names Loom ships as built-in types and declarations.  The language
 // itself reserves them: an authored declaration with one of these names fails
-// with `loom.parse-error#reserved-name`, so no author can shadow a built-in and
+// with `loom.parse-error#built-in-name`, so no author can shadow a built-in and
 // no feature mints its own reserved-name check.  The toolchain's built-in
 // libraries (`src/language/builtin-libraries.ts`) declare them; they live
 // outside every user model, so the refusal never sees them.
@@ -15,7 +15,9 @@
 // which are soft keywords meaningful only as the arms of a `match` on a
 // `send` — an author may still declare a type with those names.
 //
-// Pure data, zero dependencies.
+// Pure data, zero dependencies beyond the name constants.
+
+import { QUEUE_STATS_TYPE } from "./queue-stats.js";
 
 /** Built-in names that stand in a type position (`f: File`,
  *  `int or ParseError`).  The ones the grammar spells as keywords of
@@ -54,6 +56,15 @@ export const MONEY = "Money";
 export const CURRENCY = "Currency";
 export const MONEY_DECLARATION_NAMES = [MONEY, CURRENCY] as const;
 
+/** The record a permission query answers, `{ allowed: bool }` — seen by a
+ *  context that names it. */
+export const CAN_RESULT = "CanResult";
+export const PERMISSION_QUERY_DECLARATION_NAMES = [CAN_RESULT] as const;
+
+/** The record a queue's `stats()` answers (`src/util/queue-stats.ts`) — seen by a
+ *  context that calls it. */
+export const QUEUE_STATS_DECLARATION_NAMES = [QUEUE_STATS_TYPE] as const;
+
 /** A value object or enum the money library lowers into every context that
  *  names it.  Each copy is the same declaration, so no one context owns it and
  *  two contexts on one deployable do not collide over it. */
@@ -61,11 +72,12 @@ export function isBuiltinShared(name: string): boolean {
   return (MONEY_DECLARATION_NAMES as readonly string[]).includes(name);
 }
 
-/** The dead-letter built-in aggregate, its ambient repository and its read
- *  record — seen by a context that publishes on a durable channel
+/** The dead-letter built-in aggregate, its plural (free for an author to declare),
+ *  its repository (a name no source spells) and its read record — seen by a context that publishes on a durable channel
  *  (`src/util/builtin-aggregates.ts`). */
 export const DEAD_LETTER = "DeadLetter";
 export const DEAD_LETTERS = "DeadLetters";
+export const DEAD_LETTER_REPOSITORY = "DeadLetterRepository";
 export const DEAD_LETTER_RESPONSE = "DeadLetterResponse";
 
 /** The audit store: the built-in aggregate every audit line is a row of, its
@@ -74,6 +86,7 @@ export const DEAD_LETTER_RESPONSE = "DeadLetterResponse";
  *  (`BUILTIN_TYPE_KEYWORDS`). */
 export const AUDIT_ENTRY_AGGREGATE = "AuditEntry";
 export const AUDIT_ENTRIES = "AuditEntries";
+export const AUDIT_ENTRY_REPOSITORY = "AuditEntryRepository";
 export const AUDIT_ENTRY_RESPONSE = "AuditEntryResponse";
 export const AUDIT_KIND = "AuditKind";
 /** `AuditKind`'s values: a change to a row, a read of one, a disclosure of one,
@@ -84,20 +97,21 @@ export const AUDIT_KINDS = ["change", "read", "disclosure", "override"] as const
  *  a foreign tenant writes, its ambient repository and its read record. */
 export const ACCESS_RECORD = "AccessRecord";
 export const ACCESS_RECORDS = "AccessRecords";
+export const ACCESS_RECORD_REPOSITORY = "AccessRecordRepository";
 export const ACCESS_RECORD_RESPONSE = "AccessRecordResponse";
 
 /** The built-in aggregates' declarations: each aggregate, its repository, its
  *  response record and the enums its fields name. */
 export const BUILTIN_AGGREGATE_DECLARATION_NAMES = [
   DEAD_LETTER,
-  DEAD_LETTERS,
+  DEAD_LETTER_REPOSITORY,
   DEAD_LETTER_RESPONSE,
   AUDIT_ENTRY_AGGREGATE,
-  AUDIT_ENTRIES,
+  AUDIT_ENTRY_REPOSITORY,
   AUDIT_ENTRY_RESPONSE,
   AUDIT_KIND,
   ACCESS_RECORD,
-  ACCESS_RECORDS,
+  ACCESS_RECORD_REPOSITORY,
   ACCESS_RECORD_RESPONSE,
 ] as const;
 
@@ -106,6 +120,8 @@ const BUILTIN_DECLARATION_NAMES = [
   ...PARSE_DECLARATION_NAMES,
   ...SHARING_DECLARATION_NAMES,
   ...MONEY_DECLARATION_NAMES,
+  ...PERMISSION_QUERY_DECLARATION_NAMES,
+  ...QUEUE_STATS_DECLARATION_NAMES,
   ...BUILTIN_AGGREGATE_DECLARATION_NAMES,
 ] as const;
 

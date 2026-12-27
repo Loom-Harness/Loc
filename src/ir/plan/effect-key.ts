@@ -39,6 +39,11 @@
 //     hours (`IDEMPOTENCY_KEY_TTL_HOURS`).  A request without the header runs
 //     as before.
 //
+// A workflow start that a `send` reaches (from a workflow or a route) takes
+// that send's effect key as its base, so a retry of the sender repeats the
+// started body's keys; the sender numbers such a send with its sends to
+// another database.
+//
 // A workflow `send` to a context in another database of the same deployable
 // (`sendDelivery` → `own-database`) is keyed the same way: the step is
 // `<Context>.<Record>` (`sendEffectStep`) and the position counts the
@@ -289,7 +294,12 @@ export interface RemoteCallRetry {
 }
 
 /** The failures of an api-call step tried again: network errors, 5xx and
- *  429 (row 787). */
+ *  429 (row 787).
+ *
+ *  409 `problem.concurrent-write` (`refused-commit.ts`) is final, not retried: the callee
+ *  stored nothing, but an outside effect of it may have happened, and no refused commit
+ *  is repeated automatically, between deployables either.  A request's caller decides;
+ *  a reaction is delivered again by its own rule. */
 export function remoteCallRetry(): RemoteCallRetry {
   return { networkErrors: true, serverErrors: true, statuses: [429] };
 }

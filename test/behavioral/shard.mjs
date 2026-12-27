@@ -10,14 +10,15 @@
 //
 // Pure and dependency-free: the fast suite imports it (shard.test.ts).
 
-/** Parse `i/N` (0-based i < N).  Absent ⇒ the whole list as one shard. */
-export function parseShard(spec) {
+/** Parse `i/N` (0-based i < N).  Absent ⇒ the whole list as one shard.
+ *  `variable` names the environment variable in the error. */
+export function parseShard(spec, variable = "LOOM_BH_SHARD") {
   if (spec == null || spec === "") return { index: 0, count: 1 };
   const m = /^(\d+)\/(\d+)$/.exec(spec);
   const index = m ? Number(m[1]) : Number.NaN;
   const count = m ? Number(m[2]) : Number.NaN;
   if (!m || count < 1 || index >= count) {
-    throw new Error(`LOOM_BH_SHARD must be "i/N" with 0 <= i < N, got ${JSON.stringify(spec)}`);
+    throw new Error(`${variable} must be "i/N" with 0 <= i < N, got ${JSON.stringify(spec)}`);
   }
   return { index, count };
 }
@@ -29,6 +30,16 @@ export function shardOf(name, names, count) {
   const sorted = [...new Set(names)].sort();
   const k = sorted.indexOf(name);
   return k < 0 ? 0 : k % count;
+}
+
+/** The run-level checks boot their own systems and are no cases, so they are dealt
+ *  out apart: the function answers whether this shard runs the check it is asked
+ *  about, and the answer goes by the order of asking.  Every shard asks about every
+ *  check in one order, so each check has exactly one owner.  Dealing starts at the
+ *  last shard. */
+export function checkDealer({ index, count }) {
+  let asked = 0;
+  return () => count - 1 - (asked++ % count) === index;
 }
 
 /** Split `cases` (objects with a unique `name`) into `count` slices.  Throws

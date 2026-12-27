@@ -63,6 +63,10 @@ export interface PackManifest {
    *  generator renders itself rather than through a `field-input-*`
    *  template. */
   formControl?: string;
+  /** What the pack's `field-input-datetime` control takes as its value:
+   *  `"instant"` for an ISO instant, which the control shows in local time;
+   *  omitted for the `YYYY-MM-DDTHH:mm` text of a bare `datetime-local` input. */
+  datetimeInput?: "instant";
   /** Pack family name — informational, e.g. "mantine", "shadcn",
    *  "coreComponents".  Used in error messages; resolution is by
    *  directory layout, not by this field. */
@@ -338,7 +342,8 @@ function registerCoreHelpers(Handlebars: HbsEnv): void {
 
 /** Register pack-declared lookup-table helpers.  Each entry in the
  *  manifest's `helpers` map is exposed as a Handlebars helper that
- *  takes a key and returns `table[key] ?? key` — the unknown-key
+ *  takes a key and returns `table[key]`, else the table's `"*"` entry,
+ *  else the key itself — the unknown-key
  *  fall-through preserves the verb so missing entries surface as
  *  import-resolve errors at TS-compile time rather than being
  *  silently dropped.
@@ -354,7 +359,7 @@ function registerPackHelpers(Handlebars: HbsEnv, manifest: PackManifest): void {
   for (const [name, table] of Object.entries(manifest.helpers ?? {})) {
     Handlebars.registerHelper(name, (key: unknown) => {
       const k = String(key);
-      return table[k] ?? k;
+      return table[k] ?? table["*"] ?? k;
     });
   }
 }

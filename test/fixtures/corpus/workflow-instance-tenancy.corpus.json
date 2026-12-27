@@ -90,7 +90,7 @@
         "method": "GET",
         "path": "/api/workflows/listing/instances",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -100,7 +100,7 @@
         "method": "GET",
         "path": "/api/workflows/shelf/instances",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -110,7 +110,7 @@
         "method": "GET",
         "path": "/api/workflows/listing/instances/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
@@ -120,17 +120,16 @@
         "method": "GET",
         "path": "/api/workflows/shelf/instances/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 200,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   }
 }

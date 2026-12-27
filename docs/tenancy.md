@@ -26,6 +26,7 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 ```ddd
 system Billder {
   user { id: guid  email: string  tenantId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Billing {
     tenancy using Organization                  // the registry
@@ -317,7 +318,7 @@ declares a `permissions { }` block: it carries every declared permission (the
 `<subdomain>.<name>` runtime strings) through whichever claim `permissions`
 reads — the flat user attribute, or realm roles when it is mapped onto
 `realm_access.roles`. Every other id-typed claim (`agentId: Agent id?`) is
-seeded with the all-zero uuid the dev stub uses, and the realm's user profile
+seeded with the all-zero uuid, and the realm's user profile
 sets `unmanagedAttributePolicy: ENABLED`, so a claim attribute granted later
 through the admin console survives into the token.
 
@@ -423,7 +424,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenancy-claim-type-mismatch` | the claim's type can't bind against the registry's `ids` type (see the id-vs-claim rule above) | error |
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `<Agg>.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
-| `loom.tenancy-folded-projection-mixed` | a folded projection over a shared (tenant-less) event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
+| `loom.projection-shared-field` | a folded projection over shared and tenant events where both write one field, or a handler reads a field the other side fills — see [Folded projections](#folded-projections--rows-carry-the-events-tenant) | error |
 | `loom.tenancy-tenantless-gate` | a gate on tenant-less rows (a shared aggregate's policy gates, row rules and `requires`; a tenant-less workflow's instance read gate; the dead letters once some can have no tenant; the registry's create) reading `currentUser.role` or `currentTenant` — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
 | `loom.tenancy-tenantless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-workflow` | a query-time projection `from <Workflow>` whose instance rows carry a tenant — see [Workflow instances](#workflow-instances--rows-carry-the-starters-tenant) | error |
@@ -800,12 +801,45 @@ PRIMARY KEY ("tenant_id", "acct")
 ```
 
 A fold whose events are all shared (tenant-less) is **exempt**: no tenant column,
-unscoped reads. A fold mixing shared and tenant events is refused
-(`loom.tenancy-folded-projection-mixed`): a shared event carries no
-tenant, so its rows could be neither shared nor tenant-owned. Every other fold
+unscoped reads. Every other fold
 is scoped, whoever raises its events: a tenant event raised by a shared
 aggregate folds under the raiser's tenant. A query-time projection over a scoped fold
 (`from Totals`) is refused (`loom.tenancy-projection-over-scoped-fold`).
+
+A scoped fold may also take **shared events**. What they write is stored once for
+every tenant, in a table of its own, and each read lays it beside the tenant's row
+by key:
+
+```ddd
+projection StockBoard keyed by product {
+  product: Catalogue.Product id
+  units: int
+  price: money
+  on(e: Stocked) { units += e.units }              // a tenant event
+  on(e: Catalogue.Priced) { price := e.price }     // a shared event
+}
+```
+
+```sql
+-- per tenant                               -- once
+"stock_boards" (product, units, tenant_id)   "stock_board_shared" (product, price)
+```
+
+```ts
+// node — host/projections.store.ts
+const rows = await conn.select().from(schema.stockBoards).where(visible);
+const found = await conn.select().from(schema.stockBoardShared).where(inArray(schema.stockBoardShared.product, rows.map((row) => row.product)));
+return rows.map((row) => ({ ...start, ...shared.get(row.product), ...row }));
+```
+
+- A shared event is one write however many tenants there are, and a tenant whose row
+  comes later sees the shared events raised before it.
+- A key only a shared event has touched is no tenant's row, so no read shows it.
+- A field is filled by tenant events or by shared ones, not both, and a handler
+  reads only the fields of its own side (`loom.projection-shared-field`). Combine
+  the two where you read the row.
+- The two sides meet on the projection's key, so both events must name it.
+- The frozen backends refuse such a fold (`loom.target-frozen-unsupported`).
 
 The fact is `foldTenancyVerdict` / `foldTenancyFor`
 (`src/ir/enrich/fold-tenancy.ts`); node (Drizzle and MikroORM), `dotnet` (EF
@@ -864,6 +898,21 @@ event PlanNoted is tenantOwned { plan: Plan id }   // a tenant event: the raiser
 { "openapi": "3.1.0", "info": { … }, "x-shared-contexts": ["Catalog"], "paths": { … } }
 ```
 
+### A tenant that cannot be entered
+
+Two rules decide what becomes of an event's delivery when a tenant is closed:
+
+- **An event raised in a closed tenant is dropped.** It is logged (`delivery_dropped`) and no listener gets it.
+- **A delivery that is refused entry to a tenant parks.** A reaction's `with currentTenant = x` block refuses a tenant that is closed or has no registry row. After its retries the delivery parks and is logged (`delivery_tenant_blocked`: tenant id, delivery id, event name).
+
+A parked delivery that had a tenant keeps it. One that had none (its event is shared) becomes a tenant's dead letter only when `x` is **closed** and the reaction is that tenant's alone: its whole body is one `with currentTenant = <field of the event> { … }` block, and the tenant refused is the one that field names (not one a block or a command inside it entered). Otherwise it stays without a tenant, so a payload reaches only a tenant it was meant for.
+
+### Erasing a person across tenants
+
+`membership using` erases a person tenant by tenant: one shared event for each of the person's tenants, so each tenant's part succeeds or parks on its own. The request answers as soon as it is stored, so it says the erasure was accepted, not done: the erasure is complete only when no delivery of it is parked.
+
+A closed tenant keeps its part parked as its dead letter, which nobody can see while it is closed. The part of a tenant with no registry row parks without a tenant and is listed to nobody in the app: it shows only in the log line, so that is where an operator looks. When the tenant is reopened its admins see the parked erasure in their dead-letter list and retry it; when it is purged, the purge job removes the person's rows with the rest. Plan the purge when you close a tenant, and before answering the person look for `delivery_tenant_blocked` with the erasure's event name (`<Member>EraseDue`).
+
 ## Reactors and timers — the system principal's tenant
 
 An event reactor runs as the **system principal** ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)), and filters and
@@ -912,6 +961,30 @@ Both rules follow the row, not the name of the read: through another `let`, an
 gives back. Inside a block, a row from outside it that no name holds
 (`Jobs.remove(js.first)`) is refused with the same code, since its tenant cannot be
 checked; bind it first. A name bound in a block does not outlive it.
+
+A block enters a tenant the registry holds and that is open. An id with no registry
+row, and a [closed](#closing-a-tenant) tenant, answer 403 and nothing the body wrote is
+kept, for every caller, the system included (node). The answer says only that the tenant
+cannot be entered; the log says which it was (`org_unknown_denied`,
+`org_closed_denied`). A row the same transaction has just written or removed counts. A
+listener that names no tenant of the registry is retried and parked like any other that
+fails. Only block entry asks this: a token may name a tenant the registry never held, and
+such a caller works in their own empty tenant.
+
+```ddd
+with currentTenant = cmd.org { let note = Note.create(text: cmd.text) }   // 403 when `cmd.org` is no `Org`
+```
+
+```ts
+// node, in runInOrg, before the body runs
+const state = await tenantState(target, handle);
+if (state !== "open") throw new ForbiddenError("Forbidden: the tenant cannot be entered");
+```
+
+A deployable that does not host the registry cannot ask it, so a block there is refused
+(`loom.tenancy-registry-remote-unsupported`). Put its context in the deployable that hosts
+the registry, or make the event `tenantOwned`: the listener then runs in the event's
+tenant and needs no block.
 
 The caller's membership role is read once when the request is admitted, and once at
 each block; a change to the membership counts from the next request or block.
@@ -1502,7 +1575,8 @@ permission:
 aggregate Org is optimisticallyConcurrent, has crud { name: string }
 
 criterion Any of Customer = this.name != ""
-queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.contains(support) {
+query EveryOrgCustomers { }
+queryHandler EveryOrgCustomers(q: EveryOrgCustomers): Customer[] requires currentUser.permissions.contains(support) {
   let xs = Customer.all(Any()) ignoring tenantOwned
   return xs
 }
@@ -1722,9 +1796,8 @@ workflow remind {
 Inside `with currentTenant = o.tenantId { … }` the body runs in `o`'s tenant — `o.id` for a registry row, `o.tenantId` for a tenant-owned row — and what it creates or changes is saved at the block's end, in that tenant. A tenant-less body already runs as the system principal, so the block gives it a tenant and audits the entry. On node:
 
 ```ts
-await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
-  void currentUser;
-  await dispatchCreateReminder(db, events, { invoice: o.number, note: "repriced" });
+await inTenant(work, o.tenantId, { site: "Billing:1584" }, async (work) => {
+  await dispatchCreateReminder(work, { invoice: o.number, note: "repriced" });
 });
 ```
 
@@ -1770,6 +1843,33 @@ for await (const o of everyTenant(db)) {
 ### The `with` statement
 
 `with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller. A block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; otherwise it is null there, as after a delivery between two tenants. An event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
+
+A block enters any open tenant its value names. When the value comes from the request,
+the caller names it, and a gate outside the block does not hold them to their own
+tenants: it is judged with their role and permissions where the request works. The warning says so
+(`loom.with-tenant-override`). With `membership using`, a gate on the role or a
+permission inside the block is judged by the caller's membership in the tenant entered,
+and refuses who has none:
+
+```ddd
+commandHandler PostInHandler(cmd: PostIn): int {
+  with currentTenant = cmd.org {
+    requires currentUser.role == editor      // the role held in `cmd.org`
+    let n = Note.create(text: cmd.text)
+  }
+  return 1
+}
+```
+
+```ts
+// board/dispatch.ts
+await inTenant(work, cmd.org, { site: "Board:805" }, async (work) => {
+  const currentUser = work.caller.user;       // role: that of the active membership in `cmd.org`, else null
+  if (!((!currentUser.isSystem) && (currentUser.role === "editor"))) throw new ForbiddenError("Forbidden: currentUser.role == editor");
+```
+
+Without a membership the caller has one role everywhere, so check the value against the
+tenants they may name before the block.
 
 A refusal raised inside a `with currentTenant` block, by whatever rule, answers its
 status, code and text without `params` (node): the values its rule read may be those of the
@@ -1916,7 +2016,8 @@ policy {
   allow on Org when currentUser.role == support
   read AccessRecord requires currentUser.role == admin || currentUser.role == support
 }
-queryHandler Accesses(): AccessRecordResponse paged {
+query Accesses { }
+queryHandler Accesses(q: Accesses): AccessRecordResponse paged {
   let r = AccessRecord.all()
   return r
 }
@@ -1966,6 +2067,14 @@ if (operatingTenant !== homeTenant) {
 }
 ```
 
+On node with the default Drizzle persistence the database keeps the record too: the
+app's role may insert one, and may neither change who, why, when first and in which
+tenant, nor delete it. `lastSeen` and `count` stay writable, because every further entry
+of the day moves them, so read those two as the app's own word. The app therefore
+[refuses to start](kubernetes.md#the-two-database-roles) as the owner of the table.
+Only the retention purge, which runs as the owner, removes records, once both
+`firstSeen` and `lastSeen` are past the cutoff.
+
 The write is one transaction: an advisory lock on the (tenant, actor, reason, UTC
 day) key, an `UPDATE` of the day's row, and an `INSERT` only when the `UPDATE`
 found none. The row has no unique index to arbitrate on, so the lock is what
@@ -1993,7 +2102,7 @@ them in every past entry. In a tenancy that binds no membership, or on a
 deployable that does not host its context, nobody can be named and only the
 `pseudonym` arm below applies: another tenant's actor is hidden all the same,
 and every other entry keeps the stored copy, with no `kind` and no `name`.
-The reads of the audit store (`GET /audit_entries`, `AuditEntries.all(…)`) show
+The reads of the audit store (`GET /audit_entries/<context>`, `AuditEntry.all(…)`) show
 their `actor` by the same rule, for the tenant each entry belongs to.
 
 ```ddd

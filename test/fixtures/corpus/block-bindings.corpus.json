@@ -37,10 +37,23 @@
     "explicitHandler POST /api/after": "tenancyProvenByFixture",
     "explicitHandler POST /api/hidden": "tenancyProvenByFixture",
     "explicitHandler POST /api/remove": "tenancyProvenByFixture",
+    "explicitHandler POST /api/narrowed": "tenancyProvenByFixture",
+    "explicitHandler POST /api/beside": "tenancyProvenByFixture",
+    "explicitHandler POST /api/ahead": "tenancyProvenByFixture",
+    "explicitHandler POST /api/behind": "tenancyProvenByFixture",
+    "explicitHandler POST /api/answered": "tenancyProvenByFixture",
+    "explicitHandler POST /api/param": "tenancyProvenByFixture",
     "explicitHandler GET /api/notes/{id}": "tenancyProvenByFixture",
     "explicitHandler POST /api/notes/{id}/mark": "tenancyProvenByFixture",
     "explicitHandler POST /api/notes/{id}/try_mark": "tenancyProvenByFixture",
     "explicitHandler DELETE /api/notes/{id}": "tenancyProvenByFixture",
     "explicitHandler GET /api/notes": "tenancyProvenByFixture"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 4,
+      "why": "the four seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }

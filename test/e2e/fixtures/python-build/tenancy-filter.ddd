@@ -15,6 +15,7 @@
 // mypy --strict-clean under the python-build gate.
 system PythonTenancy {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     context Ledger has handlers {
@@ -25,8 +26,9 @@ system PythonTenancy {
         filter this.tenantId == currentUser.tenantId
       }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
-      queryHandler ListAccountsByMinBalance(min: int): Account[] {
-        let r = Account.all(AccountsByMinBalance(min))
+      query ListAccountsByMinBalance { min: int }
+      queryHandler ListAccountsByMinBalance(q: ListAccountsByMinBalance): Account[] {
+        let r = Account.all(AccountsByMinBalance(q.min))
         return r
       }
     }

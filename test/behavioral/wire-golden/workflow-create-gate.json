@@ -629,28 +629,25 @@
       "seq": 48,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 49,
-      "method": "POST",
-      "path": "/api/requests/{id}/submit",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Request {id} not found",
-        "instance": "/api/requests/{id}/submit",
-        "params": {
-          "type": "Desk.Request"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -689,6 +686,23 @@
     },
     {
       "seq": 52,
+      "method": "POST",
+      "path": "/api/requests/{id}/submit",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Request {id} not found",
+        "instance": "/api/requests/{id}/submit",
+        "params": {
+          "type": "Desk.Request"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
       "method": "POST",
       "path": "/api/budgets/{id}/update",
       "status": 403,

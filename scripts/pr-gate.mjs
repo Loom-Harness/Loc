@@ -449,6 +449,56 @@ export async function fetchCheckRuns(repo, sha, token, opts = {}) {
 }
 
 /**
+ * The workflows with a run on `sha` that has not finished, this gate's own left out.
+ *
+ * GitHub creates a job's check run only once its `needs` have finished.  Between a
+ * job and the ones behind it a workflow therefore shows no pending check at all,
+ * although most of it has yet to run; its workflow RUN stays open across that gap.
+ *
+ * @returns {Promise<string[]>}
+ */
+export async function fetchOpenRuns(repo, sha, token, opts = {}) {
+  const open = [];
+  for (let page = 1; ; page += 1) {
+    const res = await apiFetch(
+      `https://api.github.com/repos/${repo}/actions/runs?head_sha=${sha}&per_page=100&page=${page}`,
+      { headers: API_HEADERS(token) },
+      opts,
+    );
+    if (!res.ok)
+      throw new Error(`GitHub API ${res.status} listing workflow runs: ${await res.text()}`);
+    const { workflow_runs: runs } = await res.json();
+    for (const r of runs) {
+      const own = r.path?.split("@")[0] === `.github/workflows/${GATE_WORKFLOW}`;
+      if (!own && r.status !== "completed") open.push(`${r.name} (run still open)`);
+    }
+    if (runs.length < 100) return open;
+  }
+}
+
+/**
+ * Read a SHA: its check runs, and their classification.
+ *
+ * Green check runs are not yet a green SHA.  Before the answer may be success,
+ * every other workflow run on the SHA must have finished, and the check runs are
+ * then read AGAIN: a job created and failed between the two reads is in the second.
+ */
+export async function readSnapshot(repo, sha, token, opts = {}) {
+  const runs = await fetchCheckRuns(repo, sha, token, opts);
+  const snapshot = evaluate(runs, SELF_NAMES);
+  if (verdict(snapshot).state !== "success") return { runs, snapshot };
+  const open = await fetchOpenRuns(repo, sha, token, opts);
+  if (open.length > 0) {
+    return {
+      runs,
+      snapshot: { ...snapshot, total: snapshot.total + open.length, pending: open },
+    };
+  }
+  const final = await fetchCheckRuns(repo, sha, token, opts);
+  return { runs: final, snapshot: evaluate(final, SELF_NAMES) };
+}
+
+/**
  * The id of the newest `pr-gate` check run on this SHA, or null when the gate
  * has never published here.  Same cross-suite collapse `evaluate` needs: the
  * API lists every run, and the one worth reusing is the newest.
@@ -549,8 +599,7 @@ export async function publishCheck(repo, sha, token, v, existingId, opts = {}) {
  *                    verdict: {state: string, summary: string}, published: boolean}>}
  */
 export async function evaluateOnce(repo, sha, token, opts = {}, previous = null) {
-  const runs = await fetchCheckRuns(repo, sha, token, opts);
-  const snapshot = evaluate(runs, SELF_NAMES);
+  const { runs, snapshot } = await readSnapshot(repo, sha, token, opts);
   const v = verdict(snapshot);
   const changed = !previous || previous.state !== v.state || previous.summary !== v.summary;
   if (changed) await publishCheck(repo, sha, token, v, existingGateRunId(runs), opts);
@@ -821,8 +870,7 @@ async function reconcile(repo, token, shouldPost, mode) {
   const targets = reconcileTargets(prs, queue);
   console.log(`pr-gate ${mode}: ${prs.length} open PR(s), ${queue.length} merge-group head(s)`);
   for (const t of targets) {
-    const runs = await fetchCheckRuns(repo, t.sha, token);
-    const snapshot = evaluate(runs, SELF_NAMES);
+    const { runs, snapshot } = await readSnapshot(repo, t.sha, token);
     // Only a PR head nothing has reported on can be a conflict park; reading
     // the PR for every other head would spend a call per open PR for nothing.
     const conflicted =

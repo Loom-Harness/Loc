@@ -24,6 +24,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string, policy = "deny write on Ledger") => `
 system F3 {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Books has handlers {
@@ -39,31 +40,36 @@ system F3 {
       aggregate Org has crud { name: string }
       criterion AnyLedger of Ledger = hits >= 0
       criterion AnyTag of Tag = name != ""
-      commandHandler TouchLedgers() {
+      command TouchLedgers { }
+      commandHandler TouchLedgers(cmd: TouchLedgers) {
           let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
           for l in rows { l.touch() }
       }
-      commandHandler OpenLedger(label: string) {
-        let n = Ledger.create(label: label)
+      command OpenLedger { label: string }
+      commandHandler OpenLedger(cmd: OpenLedger) {
+        let n = Ledger.create(label: cmd.label)
         n.touch()
       }
-      commandHandler RenameTags(n: string) {
+      command RenameTags { n: string }
+      commandHandler RenameTags(cmd: RenameTags) {
           let rows = Tag.all(AnyTag, page: { offset: 0, limit: 50 })
-          for t in rows { t.rename(n) }
+          for t in rows { t.rename(cmd.n) }
       }
-      commandHandler PurgeLedgers() {
+      command PurgeLedgers { }
+      commandHandler PurgeLedgers(cmd: PurgeLedgers) {
           let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
           for l in rows { Ledger.remove(l) }
       }
-      commandHandler TouchOne(lid: Ledger id) {
-        if let l = Ledger.find(lid) { l.touch() }
+      command TouchOne { lid: Ledger id }
+      commandHandler TouchOne(cmd: TouchOne) {
+        if let l = Ledger.find(cmd.lid) { l.touch() }
       }
       policy { ${policy} }
       policy { write Org requires currentUser.isSystem }
     }
   }
   api BooksApi has routes(of: Core) {
-    route POST "/ledgers/{lid}/touch-one" -> Books.TouchOne
+    route POST "/ledgers/{lid}/touch-one" send Books.TouchOne
   }
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
@@ -164,10 +170,19 @@ function guardsBefore(text: string, guard: string, mutation: string): boolean {
 }
 
 describe("node (Hono)", () => {
-  it("a command handler re-checks inside a transaction", async () => {
-    const h = await fileEnding("node", "books-api/routes.ts");
-    expect(h).toContain("await db.transaction(async (tx) => {");
-    guardsBefore(h, "await ledgers.getById(l.id);", "await touchLedger(work, l");
+  it("the gated act re-checks, on the `work` of the handler's transaction", async () => {
+    const h = await fileEnding("node", "books/dispatch.ts");
+    expect(
+      guardsBefore(h, "await work.transaction(async (work) => {", "await touchLedger(work, l"),
+    ).toBe(true);
+    const gates = await fileEnding("node", "ledger.gates.ts");
+    expect(
+      guardsBefore(
+        gates,
+        'await mayWrite(work, ledger, "touchLedger"',
+        'change(ledger, "touchLedger"',
+      ),
+    ).toBe(true);
   });
 });
 

@@ -87,7 +87,7 @@ describe("frame: extern from — React", () => {
       .replace("deployable web {", "deployable web { auth: ui,")
       .replace(
         "api ShopApi has routes(of: Catalog)",
-        "user { id: string }\n  api ShopApi has routes(of: Catalog)",
+        "user { id: string }\n  auth { provider: keycloak  enforcement: opt }\n  api ShopApi has routes(of: Catalog)",
       );
     const { files } = await generateSystemResult(src);
     const wrapper = files.get("web/src/frames/_extern/FieldExternFrame.tsx");
@@ -134,7 +134,10 @@ describe("frame: extern from — validation and lowering", () => {
 });
 
 describe("frame: extern from — scaffold and generate", () => {
-  it("generate refuses while the module is missing; scaffold writes it once", () => {
+  // 12 to 30 s on a runner, by what runs beside it.
+  it("generate refuses while the module is missing; scaffold writes it once", {
+    timeout: 120_000,
+  }, () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "extern-frame-"));
     const ddd = path.join(tmp, "main.ddd");
     fs.writeFileSync(ddd, asRoot(source()));

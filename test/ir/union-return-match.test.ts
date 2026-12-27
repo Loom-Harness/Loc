@@ -53,7 +53,8 @@ system S { subdomain D { context C has handlers {
   payload Held { reason: string }
   error Rejected { reason: string }
   payload Other { reason: string }
-  queryHandler Q(kind: string): string or Held or Rejected {
+  query Q { kind: string }
+  queryHandler Q(q: Q): string or Held or Rejected {
     ${ret}
   }
 } } }`;

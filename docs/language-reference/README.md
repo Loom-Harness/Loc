@@ -37,7 +37,7 @@ is its short entry page. The UI's design background is in
 | 14 | [APIs, storage, resources & channels](14-apis-storage-resources-channels.md) | `api`, `storage`, `resource`, `channel`, `channelSource`. |
 | 15 | [UI: pages & structure](15-ui-pages-structure.md) | `ui`, `page`, `component`, `area`, `state`, `derived`, `action`, `frame`, `scaffold`. |
 | 16 | [UI: the walker primitive library](16-ui-walker-primitives.md) | Layout/display/input/action/formatter primitives, `Form`, `match`, `For`, `QueryView`. |
-| 17 | [Authentication & authorization](17-auth.md) | `user`, `auth` (OIDC providers, PKCE, refresh rotation), `permissions … implies …`, `policy { allow / deny … }` and named policy functions, `requires` in all five positions, `mask unless`, `currentUser`, `sensitive` fields, tenancy stances, the dev-stub verifier. |
+| 17 | [Authentication & authorization](17-auth.md) | `user`, `auth` (OIDC providers, PKCE, refresh rotation), `permissions … implies …`, `policy { allow / deny … }` and named policy functions, `requires` in all five positions, `mask unless`, `currentUser`, `sensitive` fields, tenancy stances, OIDC or no auth. |
 | 18 | [Testing](18-testing.md) | `test`, `test e2e`, matchers, automatic api/ui dispatch. |
 | 19 | [Requirements & traceability](19-requirements-traceability.md) | `requirement`, `solution`, `testCase`, `verifies`/`covers`, `ddd verify`. |
 | 20 | [Observability & provenance](20-observability-provenance.md) | The catalog envelope, `provenanced`, `ddd snapshot`. |
@@ -54,7 +54,7 @@ per-feature doc that carries the fuller design:
 | Surface | Reference |
 |---|---|
 | `migration` blocks: destructive / rebaseline gating and the chain | [chapter 2](02-systems-and-topology.md#migration--recording-data-changes) for the steps; [`../migrations.md`](../migrations.md). `unique (…)` is in [chapter 3](03-domain-modeling.md), resource `index:` specs in [chapter 14](14-apis-storage-resources-channels.md) |
-| `commandHandler` / `queryHandler`, `api { route GET "/…" -> Handler }`, `httpStatus` mappings | [chapter 14](14-apis-storage-resources-channels.md) for `route` and the handler gates; [chapter 3](03-domain-modeling.md) for the declarations; [`../architecture.md`](../architecture.md) |
+| `commandHandler` / `queryHandler`, `api { route GET "/…" send Record }`, `httpStatus` mappings | [chapter 14](14-apis-storage-resources-channels.md) for `route` and the handler gates; [chapter 3](03-domain-modeling.md) for the declarations; [`../architecture.md`](../architecture.md) |
 | `timerSource` (`cron:` / `every: 15s`) | [chapter 13](13-workflows.md) — there is no per-feature scheduling doc, so that chapter is the reference |
 | `match` as a statement, `match await`, effect markers, page `action` handlers, stores (`persist` / `local`) | [chapter 15](15-ui-pages-structure.md) and [chapter 6](06-behavior-and-statements.md); [`../actions.md`](../actions.md) and [`../page-metamodel.md`](../page-metamodel.md) |
 | Interpolation format specs (`{x, number, ::currency/USD}`, `plural`, `select`), the i18n catalog | [`../new-plan/archive/T1-done.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/archive/T1-done.md) § M-T1.11 |

@@ -16,11 +16,24 @@ call statement dropped it, and a workflow answered 204.
 | kind | construct | outcome |
 |---|---|---|
 | absence | `T?` + narrowing | `null` |
-| invalid input | value-object invariant, wire validation | 422 |
+| invalid input | value-object invariant, wire validation, an aggregate invariant the values of a create or an update break | 422 |
 | precondition | `precondition` (RS-15) | 422 `DomainError` |
 | expected failure | `A or E` with an `error` record (`httpStatus` maps it) | the caller's to handle; at the wire, problem+json at the mapped status |
-| bug | aggregate invariant | 500 |
+| bug | an aggregate invariant an operation body breaks (RS-15) | 500 |
 
+- **Who computed the state decides what a broken aggregate `invariant`
+  answers.** Every create, and an update that only stores what the request
+  carried, judges the caller's values: 422. A state an operation body computed
+  is the model's own bug: 500, nothing stored, the rule only in the log. So is
+  a part's broken invariant, since only a body builds a part. A returned
+  `error` is answered without an invariant check, because its writes are
+  discarded. A refusal the caller should expect is a `precondition`; the
+  invariant stays beside it as the promise the body keeps:
+
+  ```ddd
+  operation take(by: int) { n := n - by }                                // n < by: 500
+  operation take(by: int) { precondition inStock: n >= by  n := n - by }  // n < by: 422
+  ```
 - **An expected failure is a value, handled in process.** An `or E` result
   whose `E` is an `error` must be matched, returned through a caller whose own
   declared result admits it, or bound and read (`loom.unhandled-result`). A call
@@ -64,9 +77,10 @@ body. A bound mutating call whose result has no `error` variant is saved at the
 body's exit, exactly like the call statement.
 
 ```ddd
-commandHandler Pay(id: Account id, amt: int) {
-  let a = Account.get(id)
-  let r = a.withdraw(amt)          // withdraw(amt): int or Insufficient
+command Pay { id: Account id  amt: int }
+commandHandler Pay(cmd: Pay) {
+  let a = Account.get(cmd.id)
+  let r = a.withdraw(cmd.amt)          // withdraw(amt): int or Insufficient
   match r {
     int left => { }                // a is saved here
     Insufficient e => { notFound } // a's change is dropped
@@ -115,12 +129,11 @@ workflow Pay {
 ```
 
 ```ts
-// node — the rollback marker leaves the transaction; nothing is flushed or dispatched
+// node — the rollback marker leaves the transaction, so nothing it raised goes out
   if (workflowResult.type === "PaymentDeclined") throw rollback;
 });
 } catch (err) { if (err !== rollback) throw err; }
-if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();
-if (workflowResult.type === "PaymentDeclined") return c.json({ ...workflowResult, … status: 409 … }, 409, …);
+if (workflowResult.type === "PaymentDeclined") return httpCtx.json({ ...workflowResult, … status: 409 … }, 409, …);
 ```
 
 (.NET rolls back the `IUnitOfWork` transaction and leaves the event deferral

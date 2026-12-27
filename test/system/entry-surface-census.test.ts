@@ -39,6 +39,7 @@ import { mapInWorkers } from "../_helpers/census-pool/pool.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import type { Cell, CellResult, Finding } from "../_helpers/entry-surface-cell.js";
+import { gatewayExample } from "../_helpers/gateway-example.js";
 import type { MountedBackend } from "../_helpers/mounted-entries.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -121,6 +122,9 @@ function cells(): Cell[] {
       out.push({ ddd, source: dddSourceOf(ddd), templated: false });
     }
   }
+  const site = "gateway-example.ts [gateway]";
+  if (!ONLY || new RegExp(ONLY).test(site))
+    out.push({ ddd: site, source: gatewayExample(), templated: true, gateway: true });
   return out;
 }
 
@@ -128,6 +132,7 @@ interface Sweep {
   readonly unlisted: Finding[];
   readonly unmounted: Finding[];
   readonly badDocPages: string[];
+  readonly swallowed: string[];
   readonly deployables: number;
   readonly kindsSeen: Map<MountedBackend, Set<EntryKind>>;
   /** Gateway deployables compared, and the entry kinds reached on them. */
@@ -149,6 +154,7 @@ function sweep(): Promise<Sweep> {
     const unlisted: Finding[] = [];
     const unmounted: Finding[] = [];
     const badDocPages: string[] = [];
+    const swallowed: string[] = [];
     const kindsSeen = new Map<MountedBackend, Set<EntryKind>>();
     const waiverHits = new Set<string>();
     const gatewayKindsSeen = new Set<EntryKind>();
@@ -165,6 +171,7 @@ function sweep(): Promise<Sweep> {
       unlisted.push(...unwaived(r.unlisted));
       unmounted.push(...unwaived(r.unmounted));
       badDocPages.push(...r.badDocPages);
+      swallowed.push(...r.swallowed);
       deployables += r.deployables;
       gateways += r.gateways;
       for (const k of r.gatewayKindsSeen) gatewayKindsSeen.add(k);
@@ -177,6 +184,7 @@ function sweep(): Promise<Sweep> {
       unlisted,
       unmounted,
       badDocPages,
+      swallowed,
       deployables,
       kindsSeen,
       gateways,
@@ -219,6 +227,12 @@ describe("entry-surface census", () => {
     const s = await sweep();
     const stale = Object.keys(DISAGREEMENTS).filter((k) => !s.waiverHits.has(k));
     expect(stale, "waivers that no longer match a disagreement — delete them").toEqual([]);
+  });
+
+  // The router takes the first route that fits (`src/ir/plan/route-order.ts`).
+  it("node mounts no route ahead of a closer one", { timeout: 1_800_000 }, async () => {
+    const s = await sweep();
+    expect(s.swallowed).toEqual([]);
   });
 
   it("documentation pages are the framework's own", { timeout: 1_800_000 }, async () => {

@@ -1,11 +1,10 @@
-// Phoenix (LiveView) sibling of auth-gate.ddd — the SAME gated ui served by a
-// Phoenix/Ash deployable.  No `oidc {}` block, so the generator emits the
-// permissive DEV-STUB verifier (decodes an unsigned Bearer JWT's claims) — the
-// smoke boots the app and drives the role via the token, asserting the
-// server-rendered gate markup over HTTP for matching vs non-matching roles.
+// Phoenix (LiveView) sibling of auth-gate.ddd: the same gated ui served by a
+// Phoenix deployable.  The smoke signs an admin in through the emulated identity
+// provider and asserts the server-rendered gate markup over HTTP.
 system Gatekeeper {
   roles { admin superadmin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Ops {
     context Work has handlers {

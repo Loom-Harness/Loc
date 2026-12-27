@@ -2,6 +2,8 @@ import { createInputFields } from "../../../ir/enrich/wire-projection.js";
 import { unitTestGateChecks } from "../../../ir/plan/gate-ladder.js";
 import type { AssertionRelation } from "../../../ir/plan/test-assertion.js";
 import {
+  type PrincipalClaim,
+  type PrincipalValue,
   type TestPrincipalShape,
   testPrincipal,
   testPrincipalShape,
@@ -12,8 +14,10 @@ import type {
   BoundedContextIR,
   ContainmentIR,
   DomainServiceIR,
+  EnumIR,
   ExprIR,
   TestIR,
+  TestPrincipalIR,
   TestStmtIR,
   TypeIR,
   ValueObjectIR,
@@ -25,14 +29,10 @@ import {
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { escapeTsIdent } from "../../../util/naming.js";
+import { PRINCIPAL_OPERATING_TENANT, PRINCIPAL_ROLE } from "../../../util/principal.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
-import {
-  coerceTestArgs,
-  coerceTestValue,
-  type TestValueTarget,
-  withServiceMoneyArgs,
-} from "../../_test/arg-coercion.js";
+import { coerceTestArgs, coerceTestValue, type TestValueTarget } from "../../_test/arg-coercion.js";
 import { type AssertionTarget, renderAssertion } from "../../_test/assertion-target.js";
 import { type PrincipalTarget, renderTestPrincipal } from "../../_test/principal-target.js";
 import { DOMAIN_REJECTION_ERRORS } from "../../_test/throw-kind.js";
@@ -66,6 +66,47 @@ const GATE_CTX: TsRenderContext = {
   principalExpr: TEST_PRINCIPAL_CALL,
   serviceName: (service) => ref(tsNamed(barrel("services"), service)),
 };
+
+/** What a node test principal is built from: the shared claim shape, and what
+ *  the generated `User` carries beside the claims. */
+export interface TsTestUser extends TestPrincipalShape {
+  /** The tenancy claim, when `User` has the derived `operatingTenant`. */
+  readonly operatingTenantFrom?: string;
+  /** `User.role` is the membership's: no `user { … }` claim declares it. */
+  readonly membershipRole?: boolean;
+}
+
+/** The claims of a test's principal as the generated `User` takes them.  The
+ *  principal operates in its own tenant, and under a membership the `role` an
+ *  `as { … }` names is the role it holds. */
+function tsPrincipalClaims(
+  user: TsTestUser,
+  overrides: TestPrincipalIR | undefined,
+  enums: readonly EnumIR[],
+): PrincipalClaim[] {
+  const claims = testPrincipal(user, overrides, enums);
+  const member = (name: string, value: PrincipalValue): PrincipalClaim => ({
+    field: { name, type: { kind: "primitive", name: "string" }, optional: false },
+    value,
+  });
+  const role = user.membershipRole
+    ? overrides?.claims.find((c) => c.name === PRINCIPAL_ROLE)?.value
+    : undefined;
+  if (typeof role === "string") {
+    claims.push(member(PRINCIPAL_ROLE, { kind: "text", value: role }));
+  }
+  if (user.operatingTenantFrom !== undefined) {
+    const home = claims.find((c) => c.field.name === user.operatingTenantFrom)?.value;
+    const named = home?.kind === "text" || home?.kind === "guid" || home?.kind === "id";
+    claims.push(
+      member(
+        PRINCIPAL_OPERATING_TENANT,
+        named ? home : { kind: "text", value: home?.kind === "int" ? "0" : "" },
+      ),
+    );
+  }
+  return claims;
+}
 
 /** TypeScript spelling of the shared test principal (`testPrincipal`,
  *  src/ir/plan/test-principal.ts) — an object literal of the declared claim
@@ -113,7 +154,7 @@ export const TS_PRINCIPAL: PrincipalTarget = {
 export function renderTestsFile(
   agg: AggregateIR,
   ctx: BoundedContextIR,
-  principal?: TestPrincipalShape,
+  principal?: TsTestUser,
 ): string | null {
   return renderTestsCore(
     agg.name,
@@ -133,7 +174,7 @@ export function renderTestsFile(
 export function renderVoTestsFile(
   vo: ValueObjectIR,
   ctx: BoundedContextIR,
-  principal?: TestPrincipalShape,
+  principal?: TsTestUser,
 ): string | null {
   return renderTestsCore(vo.name, vo.tests, ctx, null, principal);
 }
@@ -143,7 +184,7 @@ export function renderVoTestsFile(
 export function renderServiceTestsFile(
   svc: DomainServiceIR,
   ctx: BoundedContextIR,
-  principal?: TestPrincipalShape,
+  principal?: TsTestUser,
 ): string | null {
   return renderTestsCore(
     svc.name,
@@ -197,7 +238,7 @@ function renderTestsCore(
   tests: TestIR[],
   ctx: BoundedContextIR,
   subjectImport: { symbols: string[]; modulePath: string } | null,
-  principal: TestPrincipalShape | undefined,
+  principal: TsTestUser | undefined,
 ): string | null {
   if (tests.length === 0) return null;
   // Render the describe body first so the import set can be narrowed to
@@ -247,7 +288,7 @@ function renderTestsCore(
   lines.push(...(helpers ? [...domainRejectionPrelude(uses), ""] : [""]));
   if (defaultPrincipal) {
     const rendered = renderTestPrincipal(
-      testPrincipal(principal ?? testPrincipalShape(undefined), undefined, enumPool(ctx)),
+      tsPrincipalClaims(principal ?? testPrincipalShape(undefined), undefined, enumPool(ctx)),
       TS_PRINCIPAL,
     );
     lines.push(
@@ -375,7 +416,9 @@ function domainRejectionHelper(awaits: boolean): string[] {
       : 'function expectDomainRejection(call: () => unknown, kind?: "precondition" | "invariant"): void {',
     "  try {",
     `    ${awaits ? "await " : ""}call();`,
-    "  } catch (err) {",
+    "  } catch (thrown) {",
+    "    // An operation that breaks its aggregate's own rule raises it as a defect.",
+    `    const err = thrown instanceof ${T.InvariantError} ? thrown.cause : thrown;`,
     `    if (kind !== undefined && err instanceof ${T.DomainError}) {`,
     "      if (err.kind === kind) return;",
     '      expect.fail(`expected the ${kind} rung to reject the call, but the ${err.kind ?? "unclassified"} rung did: ${err.message}`);',
@@ -390,11 +433,7 @@ function domainRejectionHelper(awaits: boolean): string[] {
 
 /** One test.  A head `as { … }` clause shadows the file's `testPrincipal()` with
  *  this test's principal, so its operation calls and their gates run as it. */
-function renderTest(
-  t: TestIR,
-  ctx: BoundedContextIR,
-  principal: TestPrincipalShape | undefined,
-): string[] {
+function renderTest(t: TestIR, ctx: BoundedContextIR, principal: TsTestUser | undefined): string[] {
   const body: string[] = [];
   for (const s of t.statements) {
     const rendered = renderTestStmt(s, ctx);
@@ -404,7 +443,7 @@ function renderTest(
     t.principal && body.some((l) => l.includes(TEST_PRINCIPAL_CALL))
       ? [
           `  const ${TEST_PRINCIPAL_CALL.slice(0, -2)} = (): ${PRINCIPAL_TYPE} =>`,
-          `    (${renderTestPrincipal(testPrincipal(principal ?? testPrincipalShape(undefined), t.principal, enumPool(ctx)), TS_PRINCIPAL)});`,
+          `    (${renderTestPrincipal(tsPrincipalClaims(principal ?? testPrincipalShape(undefined), t.principal, enumPool(ctx)), TS_PRINCIPAL)});`,
         ]
       : [];
   return [`it(${JSON.stringify(t.name)}, () => {`, ...own, ...body, `});`];
@@ -438,8 +477,6 @@ function isNullableMemberRead(e: ExprIR, ctx: BoundedContextIR): boolean {
 }
 
 export function renderTestExpr(e: ExprIR, ctx: BoundedContextIR): string {
-  const service = withServiceMoneyArgs(e, ctx);
-  if (service !== e) return renderTestExpr(service, ctx);
   // A member read whose RECEIVER is a nullable field (single containment or
   // optional field, both `T | null` on the domain object) needs a non-null
   // assertion under strict `tsc`: `o.shipment.carrier` → `o.shipment!.carrier`.

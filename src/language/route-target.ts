@@ -1,7 +1,6 @@
-// The handler a `route` reaches, read off the AST for either route form.
+// The handler a `route` reaches, read off the AST.
 //
-// `route M "p" -> Ctx.Handler` names it.  `route M "p" send Ctx.Record` names
-// the request record, and the handler is the record's one catcher: the
+// `route M "p" send Ctx.Record` names the request record, and the handler is the record's one catcher: the
 // `commandHandler` / `queryHandler` whose only parameter is typed by that
 // record.  The IR settles the same question through the plan fact
 // `handlerFor` (`src/ir/plan/command-bus.ts`), which also counts a workflow
@@ -28,18 +27,17 @@ import {
   isWorkflowCreateDecl,
 } from "./generated/ast.js";
 
-/** The route's context: the `->` target's, or the sent record's. */
+/** The sent record's context. */
 export function routeContextRef(route: Route): Reference<BoundedContext> | undefined {
-  return route.target?.context ?? route.sends?.context;
+  return route.sends?.context;
 }
 
-/** The handler a route reaches, by name: the `->` target's, or the one handler
- *  in the record's context taking the sent record as its only parameter. */
+/** The handler a route reaches, by name: the one handler in the record's
+ *  context taking the sent record as its only parameter. */
 export function routeHandlerName(
   route: Route,
   ctx: BoundedContext | undefined,
 ): string | undefined {
-  if (route.target) return route.target.handler;
   const record = route.sends?.record;
   return record && ctx ? recordHandler(record, ctx)?.name : undefined;
 }

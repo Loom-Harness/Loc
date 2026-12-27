@@ -24,6 +24,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string, shape = ""): string => `system Desk {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context Support has handlers {
       enum Priority { Low, Urgent }
@@ -106,15 +107,15 @@ describe("node — one stamp helper pair per aggregate", () => {
       'import {\n  stampInsertTicket,\n  stampUpdateTicket,\n} from "../platform/audit-stamp";',
     );
     expect(ticketRepo).toMatch(
-      /\.values\(ticket\._applyInsertStamps\(stampInsertTicket\(\{[\s\S]*?rowVersion: 1 \}, ticket, stampedBy\(this\.work\.caller\)\)\)\)/,
+      /\.values\(ticket\._applyInsertStamps\(stampInsertTicket\(\{[\s\S]*?rowVersion: 1 \}, ticket, stampedBy\(this\.#work\.caller\)\)\)\)/,
     );
     expect(ticketRepo).toMatch(
-      /\.set\(ticket\._applyUpdateStamps\(stampUpdateTicket\(\{[\s\S]*?rowVersion: expected \+ 1 \}, stampedBy\(this\.work\.caller\)\)\)\)/,
+      /\.set\(ticket\._applyUpdateStamps\(stampUpdateTicket\(\{[\s\S]*?rowVersion: expected \+ 1 \}, stampedBy\(this\.#work\.caller\)\)\)\)/,
     );
 
     const noteRepo = find(files, /\/note\.repository\.ts$/);
     expect(noteRepo).toMatch(
-      /\.values\(note\._applyInsertStamps\(stampInsertNote\(\{[\s\S]*?rowVersion: 1 \}, stampedBy\(this\.work\.caller\)\)\)\)/,
+      /\.values\(note\._applyInsertStamps\(stampInsertNote\(\{[\s\S]*?rowVersion: 1 \}, stampedBy\(this\.#work\.caller\)\)\)\)/,
     );
   });
 });

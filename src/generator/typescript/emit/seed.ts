@@ -33,7 +33,6 @@ import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../_imports/ts.js";
 import {
-  asMoneySeedLiteral,
   type Dataset,
   type Entry,
   groupByDataset,
@@ -289,7 +288,9 @@ function renderDatasetFn(
   );
   const rows = [...repoDecls, ...saveLines];
   const connection =
-    database === undefined ? "db" : `new ${jsGlobal("Map")}([[${JSON.stringify(database)}, db]])`;
+    database === undefined
+      ? "db"
+      : `(name) => (name === ${JSON.stringify(database)} ? db : undefined)`;
   return lines(
     `async function seed${upperFirst(ident)}(db: ${DB}, requested: Set<string>): Promise<void> {`,
     `  if (!datasetEnabled(${JSON.stringify(dataset)}, requested)) return;`,
@@ -329,7 +330,7 @@ function renderField(value: ExprIR, type: TypeIR | undefined): string {
   ) {
     return `new Date(${renderTsExpr(value)})`;
   }
-  return renderTsExpr(asMoneySeedLiteral(value, type));
+  return renderTsExpr(value);
 }
 
 function repoVar(agg: string): string {

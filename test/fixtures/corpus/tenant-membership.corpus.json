@@ -46,10 +46,8 @@
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
-    "explicitHandler GET /api/audit_entries/{id}": "sharedTenancyIdentity",
-    "explicitHandler GET /api/audit_entries": "sharedTenancyIdentity",
-    "getById GET /api/audit_entries/{id}": "sharedTenancyIdentity",
-    "find GET /api/audit_entries": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries/people/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries/people": "sharedTenancyIdentity",
     "create POST /api/members": "sharedTenancyIdentity",
     "operation POST /api/members/{id}/erase": "sharedTenancyIdentity",
     "operation POST /api/members/{id}/rename": "sharedTenancyIdentity",
@@ -107,7 +105,7 @@
         "path": "/api/members/{id}/leave",
         "body": {},
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -120,13 +118,12 @@
           "user": "ladder-subject"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
       }
-    ],
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    ]
   },
   "typing": {
     "ir-differs": {
@@ -135,8 +132,8 @@
       "issue": "#8478"
     },
     "unknown{no-rule}": {
-      "n": 4,
-      "why": "the 4 seed rows: the pass has no rule for a seed row",
+      "n": 9,
+      "why": "the 9 seed rows: the pass has no rule for a seed row",
       "issue": "#6425"
     }
   },
