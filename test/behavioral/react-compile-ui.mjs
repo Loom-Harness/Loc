@@ -30,6 +30,7 @@ export async function reactCompileProbe(page, origin) {
     due: "2031-05-02T10:00:00.000Z",
     price: "12.50",
     n: 3,
+    note: "glaze",
   });
 
   // `now()`, `today()` and datetime arithmetic.
@@ -47,6 +48,12 @@ export async function reactCompileProbe(page, origin) {
   // A read whose argument is the clock keeps one key for the life of the page.
   await page.waitForTimeout(1000);
   if (reads !== 1) why.push(`clock: the read ran ${reads} times, want 1`);
+
+  // Orderings over optional datetimes, dates and texts.
+  await page.goto(`${origin}/absent`);
+  await say("present-string", "before", "absent");
+  for (const id of ["datetime", "datetimes", "dates", "strings", "state"])
+    await say(`absent-${id}`, "no", "absent");
 
   // Money arithmetic, and a number field bound to money (a page and a component).
   const typed = async (id, text) => {

@@ -14,6 +14,10 @@ system ReactCompileUi {
         due: datetime
         price: money
         n: int
+        doneAt: datetime?
+        day: date?
+        note: string?
+        memo: string?
         doc: File?
         operation attach(doc: File) { doc := doc }
         derived display: string = title
@@ -163,6 +167,24 @@ system ReactCompileUi {
             Total { price: r.price, count: r.n }
           } }
         }
+      }
+    }
+    // An ordering with an absent side is false, both ways round.  The row's
+    // `note` is set; `doneAt`, `day`, `memo` and `cut` are not.
+    page Absent {
+      route: "/absent"
+      state { cut: datetime? = null }
+      body: QueryView {
+        of: SalesApi.dueAfter(since: now() + days(-1)),
+        paged: true,
+        data: rows => For { each: rows.items, r => Stack {
+          Text { r.doneAt > now() ? "yes" : "no", testid: "absent-datetime" },
+          Text { r.doneAt <= cut ? "yes" : "no", testid: "absent-datetimes" },
+          Text { r.day >= r.day ? "yes" : "no", testid: "absent-dates" },
+          Text { r.memo <= r.memo ? "yes" : "no", testid: "absent-strings" },
+          Text { r.due > cut ? "yes" : "no", testid: "absent-state" },
+          Text { r.note < "m" ? "before" : "after", testid: "present-string" }
+        } }
       }
     }
     page Clock {
