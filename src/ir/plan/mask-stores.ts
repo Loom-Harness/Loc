@@ -22,7 +22,6 @@ import { existsReadGates, exposedLookups, readGatesOf } from "../enrich/mask-gat
 import type {
   ApplyIR,
   BoundedContextIR,
-  EventIR,
   ExprIR,
   FieldIR,
   LoomModel,
@@ -33,7 +32,8 @@ import type {
 import { loweredProjectionOn } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
-import { durableEventTypes, realtimeEventTypes } from "../util/channels.js";
+import { realtimeEventTypes } from "../util/channels.js";
+import { eventsNamed } from "../util/events-named.js";
 import { fieldMask } from "../util/mask-of.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
@@ -44,6 +44,7 @@ import { maskedRefusals } from "./mask-refusals.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 import { projectionMaskReads } from "./projection-mask-reads.js";
 import { maskedRowPredicates } from "./row-predicate-masks.js";
+import { deadLetterEvents } from "./served-rows.js";
 import { recordsRows } from "./snapshot.js";
 
 /** `log`: the text of a hand-written `inspect`, which every log line and
@@ -409,28 +410,15 @@ function answeredEvents(
   const out = new Map<string, "all" | "clear">();
   for (const ctx of contexts) {
     for (const e of realtimeEventTypes(ctx)) if (!out.has(e)) out.set(e, "clear");
-    const deadLetters = ctx.policyReadGates?.some((g) => g.aggregate === "DeadLetter");
     for (const e of [
       ...ctx.aggregates
         .filter((a) => a.persistedAs === "eventLog")
         .flatMap((a) => a.appliers.map((x) => x.event)),
-      ...(deadLetters ? durableEventTypes(ctx) : []),
+      ...deadLetterEvents(ctx, contexts),
     ])
       out.set(e, "all");
   }
   return out;
-}
-
-/** The declarations of the event `name` that a fold in `ctx` may mean: its own,
- *  else every other context's, since a fold names an event without its
- *  context. */
-function eventsNamed(
-  name: string,
-  ctx: BoundedContextIR,
-  contexts: readonly BoundedContextIR[],
-): EventIR[] {
-  const own = ctx.events.filter((e) => e.name === name);
-  return own.length > 0 ? own : contexts.flatMap((c) => c.events.filter((e) => e.name === name));
 }
 
 /** Something whose fields only folds of events write. */
@@ -495,7 +483,7 @@ function foldsInto(
       const hides = fieldMask(target);
       for (const [key] of from) {
         const [event = "", eventField = ""] = key.slice(STREAM.length).split(".");
-        const sources = eventsNamed(event, ctx, contexts).map((e) =>
+        const sources = eventsNamed(ctx, event).map((e) =>
           e.fields.find((f) => f.name === eventField),
         );
         // A route answers whoever the event field's mask admits, so it must
@@ -516,7 +504,7 @@ function foldsInto(
       // Every field has an entry: one that is missing would read as the whole
       // event.
       const arrives = new Map<string, Label>(
-        eventsNamed(fold.event, ctx, contexts)
+        eventsNamed(ctx, fold.event)
           .flatMap((e) => e.fields)
           .map((f) => {
             const read =
@@ -543,7 +531,7 @@ function foldsInto(
  *  copy of one.  The `exposed(…)`s that accept one are returned beside them. */
 export function maskedStateLoggedInClear(
   ctx: BoundedContextIR,
-  contexts: readonly BoundedContextIR[] = [ctx],
+  contexts: readonly BoundedContextIR[],
 ): {
   leaks: LoggedInClear[];
   accepted: ReadonlySet<ExprIR>;
