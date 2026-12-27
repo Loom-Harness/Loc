@@ -10,7 +10,7 @@ export interface Commit {
 export interface Facts {
   readonly event: string;
   readonly ref: string;
-  /** The job the queue waits for, by its check name. */
+  /** The job that tests the tree, by its check name; a trailing `*` takes a matrix. */
   readonly job: string;
   readonly group?: Commit;
   readonly head?: Commit;

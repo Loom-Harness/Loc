@@ -30,7 +30,7 @@
 // this job failing or timing out runs them (docs/ci-gating.md, "The same tree is
 // not tested twice").  The rules are pinned by test/system/queue-same-tree.test.ts.
 //
-// Usage (in a `merge_group` run): node scripts/queue-same-tree.mjs <workflow file> <job name>
+// Usage (in a `merge_group` run): node scripts/queue-same-tree.mjs <workflow file> <job name[*]>
 
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -40,6 +40,10 @@ export function parseQueueRef(ref) {
   const m = /^(?:refs\/heads\/)?gh-readonly-queue\/main\/pr-(\d+)-([0-9a-f]{40})$/.exec(ref ?? "");
   return m ? { pr: Number(m[1]), base: m[2] } : null;
 }
+
+/** A job name, or with a trailing `*` every name that starts so (a matrix). */
+const matches = (want, name) =>
+  want.endsWith("*") ? name.startsWith(want.slice(0, -1)) : name === want;
 
 const newest = (list) =>
   [...list].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
@@ -53,6 +57,7 @@ export function decide(f) {
   if (f.event !== "merge_group") return run(`event ${f.event} is not the merge queue`);
   const ref = parseQueueRef(f.ref);
   if (!ref) return run(`not a queue branch: ${f.ref}`);
+  if (!f.job) return run("no job to look for");
 
   // 1. What the group commit is made of.
   const { group, head } = f;
@@ -91,7 +96,7 @@ export function decide(f) {
   const last = newest(runs);
   if (last.conclusion !== "success") return run(`the PR's run is ${last.conclusion}`);
   if (f.jobsOf !== last.id) return run("the jobs read are not the newest run's");
-  const jobs = (f.jobs ?? []).filter((j) => j.name === f.job);
+  const jobs = (f.jobs ?? []).filter((j) => matches(f.job, j.name));
   if (!jobs.length) return run(`the PR's run has no job "${f.job}"`);
   if (jobs.some((j) => j.status !== "completed" || j.conclusion !== "success")) {
     return run(`"${f.job}" did not succeed in the PR's run`);

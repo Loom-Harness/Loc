@@ -146,6 +146,22 @@ describe("runs everything when", () => {
   });
 });
 
+describe("a job name with a trailing *", () => {
+  const shard = (i: number, over: object = {}) =>
+    job({ name: `behavioral (shard ${i}/6)`, ...over });
+  const ask = (jobs: Facts["jobs"]) => decide({ ...PROVEN, job: "behavioral (shard *", jobs }).skip;
+
+  it("takes every job of the matrix, and all of them must have succeeded", () => {
+    expect(ask([shard(0), shard(1), job({ name: "behavioral-passed" })])).toBe(true);
+    expect(ask([shard(0), shard(1, { conclusion: "failure" })])).toBe(false);
+    expect(ask([shard(0), shard(1, { conclusion: "skipped" })])).toBe(false);
+  });
+
+  it("is no proof when the matrix did not run", () => {
+    expect(ask([job({ name: "behavioral-passed" })])).toBe(false);
+  });
+});
+
 describe("reading the facts", () => {
   /** The API as `PROVEN` describes it. */
   const world = (over: Record<string, unknown> = {}) => {

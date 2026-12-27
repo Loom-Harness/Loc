@@ -1,0 +1,50 @@
+name: Queue same tree
+
+# Decides whether a merge-queue run of the calling workflow may be skipped because
+# the PR already ran it, green, on exactly the same tree.  The rules and the proof
+# are in scripts/queue-same-tree.mjs; docs/ci-gating.md, "The same tree is not
+# tested twice", says how a caller is wired.
+#
+# `skip` is 'true' only when that is proven.  Anything else, this job failing
+# included, leaves it empty or 'false', and the caller runs.
+
+on:
+  workflow_call:
+    inputs:
+      workflow:
+        description: 'File name of the calling workflow'
+        type: string
+        required: true
+      job:
+        description: 'Check name of the job that tested the tree on the PR; a trailing * matches a matrix'
+        type: string
+        required: true
+    outputs:
+      skip:
+        description: "'true' when the PR already tested this tree"
+        value: ${{ jobs.decide.outputs.skip }}
+
+permissions:
+  actions: read
+  checks: read
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      skip: ${{ steps.decide.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: scripts/queue-same-tree.mjs
+          sparse-checkout-cone-mode: false
+      - id: decide
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WORKFLOW: ${{ inputs.workflow }}
+          JOB: ${{ inputs.job }}
+        run: node scripts/queue-same-tree.mjs "$WORKFLOW" "$JOB"
