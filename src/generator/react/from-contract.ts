@@ -258,6 +258,7 @@ export function generateReactFromContract(
         records: contract.wire.records,
         perCallOps,
         rulesSkipLeftOut: livePack,
+        refreshesAll: livePack,
       }),
     );
   }
@@ -396,6 +397,7 @@ export function generateReactFromContract(
       buildWorkflowsApiModule(
         clientWfs,
         workflowsModuleScopeOfContract(contract, contextNames, host.serves),
+        { refreshesAll: livePack },
       ),
     );
   }

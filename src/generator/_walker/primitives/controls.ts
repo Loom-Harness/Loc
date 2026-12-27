@@ -997,9 +997,15 @@ function componentAttr(
   // dynamic-attr form (`name={expr}` JSX vs `:name="expr"` v-bind).
   // `renderAttrBinding` returns the attr with a leading separator
   // space; the open-tag assembly adds its own, so trim it here.
-  return ctx.target
-    .renderAttrBinding(name, emitArgument(asPropValue(expr, paramType), ctx))
-    .trimStart();
+  const value = emitArgument(asPropValue(expr, paramType), ctx);
+  // React's router types the record page's own `id` as possibly absent.
+  const mayBeAbsent =
+    ctx.target.framework === "react" &&
+    expr.kind === "ref" &&
+    expr.refKind === "param" &&
+    expr.name === "id" &&
+    paramType?.kind === "id";
+  return ctx.target.renderAttrBinding(name, mayBeAbsent ? `${value} ?? ""` : value).trimStart();
 }
 
 /** A numeric literal given to a `money` prop is an amount, as it is in a

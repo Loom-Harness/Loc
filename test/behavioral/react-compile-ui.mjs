@@ -161,5 +161,26 @@ export async function reactCompileProbe(page, origin) {
   await page.getByTestId("use-say").click();
   await toast("about kiln");
 
+  // A component's action writes and calls back, and a workflow run refreshes the
+  // record on the page.
+  const bumped = await post(origin, "/tasks", {
+    title: "wheel",
+    due: "2031-05-02T10:00:00.000Z",
+    price: "1",
+    n: 1,
+  });
+  await page.goto(`${origin}/writes/${bumped.id}`);
+  await say("writes-n", "1", "writes");
+  await page.getByTestId("writes-bump").click();
+  await page.getByText("bumped", { exact: true }).waitFor({ timeout: 10_000 }).catch(() => {});
+  await say("writes-slot", "bumped", "after Bump");
+  await page.waitForTimeout(500);
+  await say("writes-n", "2", "after Bump");
+  await page.getByTestId("writes-twice").locator("[role=combobox]").click();
+  await page.getByRole("option", { name: "wheel" }).click();
+  await page.getByTestId("writes-twice-submit").click();
+  await page.waitForTimeout(1500);
+  await say("writes-n", "4", "after the workflow");
+
   return why;
 }
