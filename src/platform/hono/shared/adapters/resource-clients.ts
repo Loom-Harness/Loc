@@ -282,13 +282,20 @@ export const rabbitmqResourceAdapter: ResourceAdapter = {
     const out: string[] = [
       `import * as amqp from "amqplib";`,
       ``,
-      `/** Resolves once the broker holds the message \`send\` hands over.  A socket write`,
-      ` *  is no proof: a broker that dies then loses the message without a word. */`,
+      `/** \`work\`, given up when the broker does not answer in time. */`,
+      `async function inTime<R>(work: Promise<R>): Promise<R> {`,
+      `  let late: ReturnType<typeof setTimeout> | undefined;`,
+      `  const refusal = new Promise<never>((_, reject) => {`,
+      `    late = setTimeout(() => reject(new Error("the broker did not confirm the message")), ${RABBIT_CONFIRM_TIMEOUT_MS});`,
+      `  });`,
+      `  return Promise.race([work, refusal]).finally(() => clearTimeout(late));`,
+      `}`,
+      ``,
+      `/** Resolves once the broker has confirmed the message \`send\` hands over.  A socket`,
+      ` *  write is no proof: a broker that dies then loses the message without a word. */`,
       `function confirmed(send: (done: (err: unknown) => void) => unknown): Promise<void> {`,
       `  return new Promise((resolve, reject) => {`,
-      `    const late = setTimeout(() => reject(new Error("the broker did not confirm the message")), ${RABBIT_CONFIRM_TIMEOUT_MS});`,
       `    send((err) => {`,
-      `      clearTimeout(late);`,
       `      if (err) reject(err instanceof Error ? err : new Error(String(err)));`,
       `      else resolve();`,
       `    });`,
@@ -330,9 +337,11 @@ export const rabbitmqResourceAdapter: ResourceAdapter = {
       // answers them and touches no message.  publish → named topic exchange.
       out.push(
         ...verb(r.name, "enqueue", "(message: unknown): Promise<void>", [
-          `const ch = await ${r.name}$channel();`,
-          `await ch.assertQueue("${r.name}", { durable: true });`,
-          `await confirmed((done) => ch.sendToQueue("${r.name}", Buffer.from(JSON.stringify(message)), { persistent: true }, done));`,
+          `await inTime((async () => {`,
+          `  const ch = await ${r.name}$channel();`,
+          `  await ch.assertQueue("${r.name}", { durable: true });`,
+          `  await confirmed((done) => ch.sendToQueue("${r.name}", Buffer.from(JSON.stringify(message)), { persistent: true }, done));`,
+          `})());`,
         ]),
         ...verb(r.name, "stats", "(): Promise<{ depth: number; consumers: number }>", [
           `const ch = await ${r.name}$channel();`,
@@ -340,9 +349,11 @@ export const rabbitmqResourceAdapter: ResourceAdapter = {
           `return { depth: q.messageCount, consumers: q.consumerCount };`,
         ]),
         ...verb(r.name, "publish", "(topic: string, message: unknown): Promise<void>", [
-          `const ch = await ${r.name}$channel();`,
-          `await ch.assertExchange("${r.name}", "topic", { durable: true });`,
-          `await confirmed((done) => ch.publish("${r.name}", topic, Buffer.from(JSON.stringify(message)), { persistent: true }, done));`,
+          `await inTime((async () => {`,
+          `  const ch = await ${r.name}$channel();`,
+          `  await ch.assertExchange("${r.name}", "topic", { durable: true });`,
+          `  await confirmed((done) => ch.publish("${r.name}", topic, Buffer.from(JSON.stringify(message)), { persistent: true }, done));`,
+          `})());`,
         ]),
       );
     }

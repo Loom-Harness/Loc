@@ -43,6 +43,12 @@ function fakeAmqp() {
     /** What becomes of a published message; confirmed at once unless a test says so. */
     confirm: (done: Confirm): void => done(null),
     settled: [] as string[],
+    /** Consumers attached so far. */
+    attached: 0,
+    /** Close the channel alone; its connection lives on. */
+    closeChannel: () => {},
+    /** What a declare does. */
+    declare: async (): Promise<unknown> => ({}),
   };
   const connect = async () => {
     broker.dials++;
@@ -50,13 +56,17 @@ function fakeAmqp() {
     const socket = new AsyncResource("socket");
     const channel = new Proxy(
       {
-        on: () => {},
+        on: (event: string, fn: () => void) => {
+          if (event === "close") broker.closeChannel = fn;
+        },
+        assertExchange: () => broker.declare(),
         publish: (_ex: string, _key: string, _body: Buffer, _options: unknown, done: Confirm) =>
           broker.confirm(done),
         ack: () => broker.settled.push("ack"),
         nack: (_msg: unknown, _all: boolean, requeue: boolean) =>
           broker.settled.push(requeue ? "back to the queue" : "dead letter"),
         consume: async (_queue: string, cb: Deliver) => {
+          broker.attached++;
           broker.deliver = (msg) => socket.runInAsyncScope(cb, undefined, msg);
           return { consumerTag: "t" };
         },
@@ -167,5 +177,48 @@ describe("rabbitmq transport: a message the broker has not confirmed", () => {
     broker.confirm = (done) => done(new Error("channel closed"));
     broker.deliver!(message);
     await expect.poll(() => broker.settled).toEqual(["back to the queue"]);
+  });
+});
+
+describe("rabbitmq transport: what else can go wrong with a broker", () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it("replaces a channel that closed alone, for publishing and for consuming", async () => {
+    const { broker, connect } = fakeAmqp();
+    const transport = await transportOver(connect);
+    let heard = 0;
+    await transport.subscribe("orders", "api", async () => void heard++);
+    expect([broker.dials, broker.attached]).toEqual([1, 1]);
+    broker.closeChannel();
+    await expect.poll(() => broker.attached).toBe(2);
+    await transport.publish("orders", {});
+    broker.deliver!({ content: Buffer.from("{}"), properties: { headers: {} } });
+    await expect.poll(() => heard).toBe(1);
+    expect(broker.dials).toBe(2);
+  });
+
+  it("gives a publish up when the broker hangs before it", async () => {
+    vi.useFakeTimers();
+    const { broker, connect } = fakeAmqp();
+    const transport = await transportOver(connect);
+    broker.declare = () => new Promise(() => {});
+    const hung = expect(transport.publish("orders", {})).rejects.toThrow("did not confirm");
+    await vi.advanceTimersByTimeAsync(RABBIT_CONFIRM_TIMEOUT_MS);
+    await hung;
+  });
+
+  it("starts without the broker and attaches each consumer once when it is there", async () => {
+    vi.useFakeTimers();
+    const { broker, connect } = fakeAmqp();
+    const transport = await transportOver(connect);
+    broker.up = false;
+    await transport.subscribe("orders", "api", async () => {});
+    await vi.advanceTimersByTimeAsync(100);
+    expect(broker.attached).toBe(0);
+    broker.up = true;
+    // Between two dials: the next one attaches both.
+    await transport.subscribe("bills", "api", async () => {});
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(broker.attached).toBe(2);
   });
 });

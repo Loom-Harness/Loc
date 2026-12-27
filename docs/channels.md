@@ -337,12 +337,11 @@ delivery row at a time, above):
 <!-- tracked: #6018 — a booted relay leg per backend asserting batch, claim and outage behaviour; `test/system/channel-delivery-policy-census.test.ts` holds the shared numbers and `test/system/outbox-retention-dead-letter.test.ts` the poll, dead-letter and retention -->
 
 - **Confirm.** On `platform: node` a RabbitMQ publish is done once the broker
-  has confirmed that it holds the message; one that is not confirmed within
-  10 seconds is published again, and the consumer's inbox drops the copy.
+  has confirmed the message; one that is not confirmed within 10 seconds is
+  published again, and the consumer's inbox drops the copy.
 - **A broker that is down at start.** On `platform: node` an app starts without
-  its Kafka broker and connects once the broker is there; events wait in the
-  outbox meanwhile. Without its RabbitMQ broker a consumer ends at start, and
-  the container's restart policy starts it again until the broker is there.
+  its RabbitMQ or Kafka broker and connects once the broker is there; events
+  wait in the outbox meanwhile. Each failed try logs `channel_consume_failed`.
 - **Poll.** The relay drains the *pending* rows, `WHERE dispatched_at IS NULL
   AND dead_at IS NULL ORDER BY occurred_at`, 50 per pass every 500 ms. The
   partial index `_outbox_pending_idx` carries the same predicate, so the
