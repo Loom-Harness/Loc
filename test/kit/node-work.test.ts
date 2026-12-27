@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { anonymousScope, type Db, principalScope, systemScope } from "~/platform/store";
 import {
   afterwards,
+  bodyOf,
   counted,
   countsBefore,
   type Delivery,
@@ -30,8 +31,12 @@ function fake(log: string[], name = ""): Db {
       await tick();
       log.push(`${name}${depth}:${text}`);
     },
-    async transaction(body: (tx: Db) => Promise<unknown>, how?: { isolationLevel: string }) {
-      log.push(`${name}${depth + 1}:begin${how ? ` ${how.isolationLevel}` : ""}`);
+    async transaction(
+      body: (tx: Db) => Promise<unknown>,
+      how?: { isolationLevel: string; accessMode?: string },
+    ) {
+      const asked = how ? ` ${[how.isolationLevel, how.accessMode].filter(Boolean).join(" ")}` : "";
+      log.push(`${name}${depth + 1}:begin${asked}`);
       try {
         const answer = await body(at(depth + 1));
         log.push(`${name}${depth + 1}:commit`);
@@ -784,5 +789,249 @@ describe("rows written in id order", () => {
       ),
     ).rejects.toThrow("stale");
     expect(log).toEqual(["1:begin", "1:a", "1:b", "1:rollback"]);
+  });
+});
+
+describe("the transaction of a request", () => {
+  const reads = { reads: true };
+  const writes = { reads: false };
+  const request = <T>(
+    log: string[],
+    how: { reads: boolean; at?: string },
+    body: (work: Work<unknown>) => Promise<T>,
+    over?: Partial<Delivery>,
+  ) => withWork(fake(log), ann, delivery(log, over), (work) => work.request(body, how));
+
+  it("opens with the first store call, and not at all without one", async () => {
+    const log: string[] = [];
+    await request(log, reads, async () => void log.push("answered"));
+    expect(log).toEqual(["answered"]);
+    await request(log, writes, async (work) => {
+      log.push("checked");
+      await sql(work, "a");
+      await sql(work, "b");
+      log.push("answered");
+    });
+    expect(log.slice(1)).toEqual(["checked", "1:begin", "1:a", "1:b", "answered", "1:commit"]);
+  });
+
+  it("is one for two calls at once", async () => {
+    const log: string[] = [];
+    await request(log, writes, (work) => Promise.all([sql(work, "a"), sql(work, "b")]));
+    expect(log).toEqual(["1:begin", "1:a", "1:b", "1:commit"]);
+  });
+
+  it("reads one snapshot, and runs at the level its route names", async () => {
+    const log: string[] = [];
+    await request(log, reads, (work) => sql(work, "a"));
+    await request(log, { ...writes, at: "serializable" }, (work) => sql(work, "b"));
+    expect(log).toEqual([
+      "1:begin repeatable read read only",
+      "1:a",
+      "1:commit",
+      "1:begin serializable",
+      "1:b",
+      "1:commit",
+    ]);
+  });
+
+  it("is undone by an error, which is the answer", async () => {
+    const log: string[] = [];
+    const refusal = new Error("422");
+    const failing = request(log, writes, async (work) => {
+      await sql(work, "a");
+      await work.raise([event("Placed")]);
+      throw refusal;
+    });
+    await expect(failing).rejects.toBe(refusal);
+    expect(log).toEqual(["1:begin", "1:a", "1:rollback"]);
+  });
+
+  it("answers with the error of its commit", async () => {
+    const conflict = Object.assign(new Error("could not serialize"), { code: "40001" });
+    const db = {
+      async transaction(body: (tx: Db) => Promise<unknown>) {
+        await body({ transaction: null } as unknown as Db);
+        throw conflict;
+      },
+    } as unknown as Db;
+    const log: string[] = [];
+    const lost = withWork(db, ann, delivery(log), (work) =>
+      work.request(async (work) => {
+        await work.run(async () => {});
+        await work.raise([event("Placed")]);
+      }, writes),
+    );
+    await expect(lost).rejects.toBe(conflict);
+    expect(log, "nothing goes out for work that was not stored").toEqual([]);
+  });
+
+  it("answers with the refusal of a connection", async () => {
+    const away = new Error("ECONNREFUSED");
+    const db = { transaction: () => Promise.reject(away) } as unknown as Db;
+    const asked = withWork(db, ann, quiet, (work) =>
+      work.request((work) => work.run(async () => {}), reads),
+    );
+    await expect(asked).rejects.toBe(away);
+  });
+
+  it("sends what every body in it raised after its commit, and runs a write apart then", async () => {
+    const log: string[] = [];
+    await request(log, writes, async (work) => {
+      await work.join(async (work) => {
+        await sql(work, "a");
+        await work.raise([event("One")]);
+        await afterwards(work, async () => void log.push("forget the copy"));
+      });
+      await work.transaction((work) => work.raise([event("Two")]));
+      await work.apart(systemScope("record"), (work) => sql(work, "record"));
+    });
+    expect(log).toEqual([
+      "1:begin",
+      "1:a",
+      "2:begin",
+      "2:commit",
+      "1:commit",
+      "forget the copy",
+      "0:record",
+      "deliver One",
+      "deliver Two",
+    ]);
+  });
+
+  it("refuses the outer `work` while it runs", async () => {
+    await withWork(fake([]), ann, quiet, (outer) =>
+      outer.request(async () => {
+        await expect(sql(outer, "a")).rejects.toThrow(/use the `work` it hands its body/);
+      }, writes),
+    );
+  });
+
+  it("opens after the count of a route that counts first", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), ann, quiet, (work) =>
+      countsBefore(
+        work,
+        (route) => work.request(route, writes),
+        async (work) => {
+          await counted(work, () => sql(work, "count"));
+          await sql(work, "a");
+        },
+      ),
+    );
+    expect(log).toEqual(["0:count", "1:begin", "1:a", "1:commit"]);
+  });
+
+  it("leaves each body of an app with several databases its own", async () => {
+    const log: string[] = [];
+    const dbs: Record<string, Db> = { one: fake(log, "one "), two: fake(log, "two ") };
+    await withWork(
+      (name) => dbs[name],
+      ann,
+      quiet,
+      (work) =>
+        work.request(async (work) => {
+          await sql(work.on("one"), "a");
+          await work.on("two").join((work) => sql(work, "b"));
+        }, reads),
+    );
+    expect(log).toEqual(["one 0:a", "two 1:begin", "two 1:b", "two 1:commit"]);
+  });
+
+  it("stores the record of a read in a transaction of its own, before the answer", async () => {
+    const log: string[] = [];
+    await request(log, reads, async (work) => {
+      await sql(work, "read");
+      await work.recording(async (work) => {
+        await sql(work, "record");
+        await work.raise([event("Read")]);
+      });
+      log.push("answered");
+    });
+    expect(log).toEqual([
+      "1:begin repeatable read read only",
+      "1:read",
+      "1:commit",
+      "1:begin",
+      "1:record",
+      "1:commit",
+      "deliver Read",
+      "answered",
+    ]);
+    // In a request that writes, the record commits with the rest.
+    const other: string[] = [];
+    await request(other, writes, (work) => work.recording((work) => sql(work, "record")));
+    expect(other).toEqual(["1:begin", "1:record", "1:commit"]);
+    // A record that cannot be stored is the answer.
+    const failing = request([], reads, (work) =>
+      work.recording(() => Promise.reject(new Error("no record"))),
+    );
+    await expect(failing).rejects.toThrow("no record");
+  });
+});
+
+describe("a body that joins", () => {
+  it("opens a transaction, and no savepoint inside one", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), ann, quiet, (work) =>
+      work.join(async (work) => {
+        await sql(work, "a");
+        await work.join((work) => sql(work, "b"));
+      }),
+    );
+    expect(log).toEqual(["1:begin", "1:a", "1:b", "1:commit"]);
+  });
+
+  it("is a body of its own, whose `work` ends with it", async () => {
+    await withWork(fake([]), ann, quiet, (work) =>
+      work.transaction(async (work) => {
+        let kept!: Work<unknown>;
+        await work.join(async (inner) => {
+          expect(bodyOf(inner)).not.toBe(bodyOf(work));
+          kept = inner;
+          await expect(sql(work, "outer")).rejects.toThrow(/use the `work` it hands its body/);
+        });
+        await expect(sql(kept, "late")).rejects.toBeInstanceOf(LateStoreCall);
+        await sql(work, "again");
+      }),
+    );
+  });
+
+  it("undoes the transaction it joined, even when its error is caught", async () => {
+    const log: string[] = [];
+    const caught = (work: Work<unknown>) =>
+      work
+        .join(async (work) => {
+          await sql(work, "half");
+          throw new Error("declared");
+        })
+        .catch(() => undefined);
+    const answer = withWork(fake(log), ann, quiet, (work) =>
+      work.request(caught, { reads: false }),
+    );
+    await expect(answer).rejects.toThrow(/failed in this transaction and its error was caught/);
+    expect(log).toEqual(["1:begin", "1:half", "1:rollback"]);
+  });
+
+  it("undoes only the savepoint around it", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), ann, quiet, (work) =>
+      work.request(
+        async (work) => {
+          await sql(work, "a");
+          await work
+            .transaction((work) =>
+              work.join(async (work) => {
+                await sql(work, "half");
+                throw new Error("declared");
+              }),
+            )
+            .catch(() => undefined);
+          await sql(work, "b");
+        },
+        { reads: false },
+      ),
+    );
+    expect(log).toEqual(["1:begin", "1:a", "2:begin", "2:half", "2:rollback", "1:b", "1:commit"]);
   });
 });

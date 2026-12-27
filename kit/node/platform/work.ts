@@ -74,6 +74,14 @@ interface Unit {
   /** Whether a store has taken a row in this transaction (`noteStored`).  One record
    *  for a transaction and the savepoints in it, one that was rolled back included. */
   stored: { any: boolean };
+  /** Opens the transaction of a request, at its first store call (`Work.request`). */
+  opens?: () => Promise<void>;
+  /** Ends the transaction of a request that only reads (`Work.recording`). */
+  closes?: () => Promise<Db>;
+  /** The transaction or savepoint a failure in this unit undoes. */
+  holder: Unit;
+  /** A body that joined it threw, so what it stored may be half of something. */
+  spoilt: boolean;
 }
 
 interface Entry {
@@ -99,19 +107,23 @@ const unit = (
   db: Db | undefined,
   level?: string | null,
   beside?: Unit,
-): Unit => ({
-  entry,
-  database,
-  db,
-  level,
-  beside,
-  others: new Map(),
-  ended: false,
-  calls: new Set(),
-  raised: [],
-  apart: [],
-  stored: { any: false },
-});
+): Unit => {
+  const made: Omit<Unit, "holder"> & { holder?: Unit } = {
+    entry,
+    database,
+    db,
+    level,
+    beside,
+    others: new Map(),
+    ended: false,
+    calls: new Set(),
+    raised: [],
+    apart: [],
+    stored: { any: false },
+    spoilt: false,
+  };
+  return Object.assign(made, { holder: made as Unit });
+};
 
 /** A `work` as hand-written code holds it (`handOn`): something to pass to the
  *  generated functions.  It opens no transaction, names no other caller and writes
@@ -226,10 +238,13 @@ class Work<out Caller> extends Handed<Caller> {
     const within = this.#unit;
     const refused = this.#refusal();
     if (refused) return Promise.reject(refused);
-    if (within.db === undefined)
+    const { db, opens } = within;
+    if (db === undefined && opens === undefined)
       return Promise.reject(new Error("this app has several databases: say which database with `work.on(…)`"));
     const units = new Set([within, ...standing(this.#at)]);
-    const call: Promise<T> = body(within.db).finally(() => {
+    // Also once it is open: two calls reach it in the order they were made.
+    const running = opens === undefined ? body(db!) : opens().then(() => body(within.db!));
+    const call: Promise<T> = running.finally(() => {
       for (const u of units) u.calls.delete(call);
     });
     for (const u of units) u.calls.add(call);
@@ -250,9 +265,31 @@ class Work<out Caller> extends Handed<Caller> {
    *  giving the saved object its new version, comes after them.  When delivering
    *  throws, the caller has that error and an object behind its stored row: saving it
    *  again is a version conflict. */
-  async transaction<T>(
+  transaction<T>(
     body: (work: Work<Caller>) => Promise<T>,
     at?: string | { readonly unlessOpen: string },
+  ): Promise<T> {
+    return this.#body(body, at, true);
+  }
+
+  /** `transaction`, without a savepoint when one is open already: for a body whose
+   *  failure nobody catches.  It is a body of its own all the same: a row it loads is its
+   *  own copy.
+   *
+   *  Its failure ends the transaction it joined.  When somebody does catch it, that
+   *  transaction is rolled back at its end and its caller gets an error: nothing undid
+   *  what the body had stored until then. */
+  join<T>(
+    body: (work: Work<Caller>) => Promise<T>,
+    at?: string | { readonly unlessOpen: string },
+  ): Promise<T> {
+    return this.#body(body, at, this.#unit.level === undefined);
+  }
+
+  async #body<T>(
+    body: (work: Work<Caller>) => Promise<T>,
+    at: string | { readonly unlessOpen: string } | undefined,
+    begins: boolean,
   ): Promise<T> {
     const outer = this.#unit;
     const nested = outer.level !== undefined;
@@ -262,11 +299,12 @@ class Work<out Caller> extends Handed<Caller> {
     const beside = this.#at === outer ? outer.beside : this.#at;
     const inner = unit(outer.entry, outer.database, undefined, nested ? outer.level : (level ?? null), beside);
     if (nested) inner.stored = outer.stored;
+    if (!begins) inner.holder = outer.holder;
     const running = this.run((db) => {
       const { entry } = outer;
       const around = entry.open;
       entry.open = inner;
-      return begin(db, nested ? undefined : level, async (tx) => {
+      const inside = async (tx: Db): Promise<T> => {
         inner.db = tx;
         let answer: T;
         try {
@@ -276,10 +314,10 @@ class Work<out Caller> extends Handed<Caller> {
           await settle(inner);
           throw err;
         }
-        if (await settle(inner))
-          throw new Error("a store call was not awaited, so its transaction was rolled back");
+        await stands(inner);
         return answer;
-      }).finally(() => {
+      };
+      return (begins ? begin(db, nested ? undefined : { level }, inside) : inside(db)).finally(() => {
         entry.open = around;
       });
     });
@@ -287,6 +325,7 @@ class Work<out Caller> extends Handed<Caller> {
     try {
       value = await running;
     } catch (err) {
+      if (!begins) outer.holder.spoilt = true;
       if (nested) outer.apart.push(...inner.apart);
       else await this.#writeApart(inner.apart, true);
       throw err;
@@ -296,11 +335,102 @@ class Work<out Caller> extends Handed<Caller> {
       outer.raised.push(...inner.raised);
       return value;
     }
-    const lost = await this.#writeApart(inner.apart, false);
-    // The work is stored, so its events go out whatever became of the write apart.
-    await this.#deliver(inner.raised);
-    if (lost !== undefined) throw lost.error;
+    await this.#committed(inner);
     return value;
+  }
+
+  /** What waited for the commit of `of`. */
+  async #committed(of: Unit): Promise<void> {
+    const lost = await this.#writeApart(of.apart, false);
+    // The work is stored, so its events go out whatever became of the write apart.
+    await this.#deliver(of.raised);
+    if (lost !== undefined) throw lost.error;
+  }
+
+  /** Run a whole request in one transaction, which opens with its first store call: one
+   *  that reaches no store opens none.  It is committed when `body` returns, so before
+   *  the answer goes out, and rolled back when it throws.
+   *
+   *  `reads` is a request that only reads.  Its transaction is read-only and sees one
+   *  snapshot, so a list and its total agree; the database refuses a write in it.
+   *  Otherwise it runs at the level `at`, or the default.
+   *
+   *  An app with several databases has no transaction over all of them: there each body
+   *  opens its own, as it does in a reaction. */
+  async request<T>(
+    body: (work: Work<Caller>) => Promise<T>,
+    { at, reads }: { readonly at?: string | undefined; readonly reads: boolean },
+  ): Promise<T> {
+    const refused = this.#refusal();
+    if (refused) throw refused;
+    const outer = this.#unit;
+    const { entry, database, db } = outer;
+    if (db === undefined) return body(this);
+    const level = at ?? (reads ? "repeatable read" : undefined);
+    const inner = unit(entry, database, undefined, level ?? null, outer.beside);
+    let end!: (failed?: { readonly error: unknown }) => void;
+    const over = new Promise<{ readonly error: unknown } | undefined>((resolve) => {
+      end = resolve;
+    });
+    let running: Promise<void> | undefined;
+    let opening: Promise<void> | undefined;
+    inner.opens = () =>
+      (opening ??= new Promise<void>((ready, failed) => {
+        running = begin(db, { level, reads }, async (tx) => {
+          inner.db = tx;
+          ready();
+          const failure = await over;
+          if (failure !== undefined) throw failure.error;
+        });
+        running.catch(failed);
+      }));
+    let closed = false;
+    const close = async (failed?: { readonly error: unknown }): Promise<void> => {
+      closed = true;
+      entry.open = undefined;
+      end(failed);
+      await running;
+    };
+    if (reads)
+      inner.closes = async () => {
+        await stands(inner);
+        await close();
+        return db;
+      };
+    entry.open = inner;
+    let answer: T;
+    try {
+      answer = await body(new Work(this.#connections, this.caller, this.#delivery, inner));
+      if (!closed) {
+        await stands(inner);
+        await close();
+      }
+    } catch (error) {
+      if (!closed) {
+        await settle(inner);
+        // The body's error is the answer, whatever the rollback says.
+        await close({ error }).catch(() => undefined);
+      }
+      await this.#writeApart(inner.apart, true);
+      throw error;
+    }
+    await this.#committed(inner);
+    return answer;
+  }
+
+  /** Run `body`, which stores a record of what was read, before the answer goes out.  In
+   *  a request that only reads, its transaction ends first and the record has one of its
+   *  own: written in the first, a row somebody has changed since the snapshot would fail
+   *  the read.  Nothing is read with this `work` afterwards. */
+  async recording(body: (work: Work<Caller>) => Promise<void>): Promise<void> {
+    const { closes, entry, database, beside } = this.#unit;
+    if (closes === undefined) return this.join(body);
+    const own = unit(entry, database, await closes(), undefined, beside);
+    try {
+      await new Work(this.#connections, this.caller, this.#delivery, own).transaction(body);
+    } finally {
+      own.ended = true;
+    }
   }
 
   /** Why it takes no call any more, or not now. */
@@ -579,14 +709,31 @@ async function settle(within: Unit): Promise<boolean> {
   return left;
 }
 
+/** Refuses to commit what `within` has done when a call in it was not awaited, or when a
+ *  body that joined it failed and somebody caught the error.  Ends it either way. */
+async function stands(within: Unit): Promise<void> {
+  if (await settle(within))
+    throw new Error("a store call was not awaited, so its transaction was rolled back");
+  if (within.spoilt)
+    throw new Error("a body failed in this transaction and its error was caught, so it was rolled back");
+}
+
 type Begin = (body: (tx: Db) => Promise<unknown>, options?: object) => Promise<unknown>;
 
 /** drizzle's `transaction` and MikroORM's `transactional`: the same call, with
- *  the same level names.  MikroORM hands every row a transaction read back to the
+ *  the same level names; only the word for read-only differs, and each ignores the
+ *  other's.  MikroORM hands every row a transaction read back to the
  *  manager it was opened on, so it is opened on a fork: the app's own manager would
  *  keep the rows of every request. */
-function begin<T>(db: Db, level: string | undefined, body: (tx: Db) => Promise<T>): Promise<T> {
-  const options = level === undefined ? undefined : { isolationLevel: level };
+function begin<T>(
+  db: Db,
+  how: { readonly level: string | undefined; readonly reads?: boolean } | undefined,
+  body: (tx: Db) => Promise<T>,
+): Promise<T> {
+  const options =
+    how?.level === undefined
+      ? undefined
+      : { isolationLevel: how.level, ...(how.reads ? { accessMode: "read only", readOnly: true } : {}) };
   const handle = db as unknown as {
     transaction?: Begin;
     fork(options: object): { transactional: Begin };
@@ -657,6 +804,21 @@ class Unbounded<out Caller> extends Work<Caller> {
     at?: string | { readonly unlessOpen: string },
   ): Promise<T> {
     return this.#open(this.#caller()).transaction(body, at);
+  }
+
+  override join<T>(
+    body: (work: Work<Caller>) => Promise<T>,
+    at?: string | { readonly unlessOpen: string },
+  ): Promise<T> {
+    return this.transaction(body, at);
+  }
+
+  override async request(): Promise<never> {
+    throw new Error("a request is an entry: it has a `work` of its own");
+  }
+
+  override recording(body: (work: Work<Caller>) => Promise<void>): Promise<void> {
+    return this.transaction(body);
   }
 
   override raise(raised: readonly Raised[]): Promise<void> {
