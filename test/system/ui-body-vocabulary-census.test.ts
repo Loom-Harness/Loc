@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import {
   UI_BODY_FEATURE_RENDERERS,
   type UiBodyFeature,
@@ -7,6 +6,7 @@ import {
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
+import { validate } from "../_helpers/versioned.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------

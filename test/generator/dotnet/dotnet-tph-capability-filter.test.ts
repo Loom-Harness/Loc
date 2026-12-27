@@ -17,7 +17,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { generateDotnetForContexts } from "../../../src/generator/dotnet/index.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
@@ -31,6 +30,7 @@ import { plural } from "../../../src/util/naming.js";
 import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 import { theSystem } from "../../_helpers/system-view.js";
+import { parseHelper } from "../../_helpers/versioned.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 import { BACKEND_SETS } from "../../fixtures/corpus/manifest.js";
 

@@ -401,7 +401,10 @@ loads: a pack that omits a name fails with
 entry splits into four groups — `core` (the `primitive-*` templates the body
 walker dispatches into), `shell`, `fieldInput`, `form`.  Logical names are
 conceptual contracts; the `.hbs` file behind each renders whatever the design
-system needs.  Page, list and detail structure is **not** a pack template:
+system needs.  A pack copied from a frozen one keeps its `name` and may leave
+out the frame templates (`primitive-frame`, `-subframe`, `-nav`, `-nav-section`,
+`-nav-link`); a ui that uses one of those primitives on it is refused with
+`loom.design-pack-invalid`.  Page, list and detail structure is **not** a pack template:
 the body walker renders it from the scaffold-macro page bodies, and only the
 primitives below are pack-owned.
 

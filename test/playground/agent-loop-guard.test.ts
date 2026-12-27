@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import {
   diagnosticKeys,
   EMPTY_LOOP_GUARD,
@@ -8,6 +7,7 @@ import {
   resetLoopGuard,
   STUCK_THRESHOLD,
 } from "../../web/src/agent/loop-guard.js";
+import { validate } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // The three-strikes STOP CONDITION (M-T8.19 slice 5).

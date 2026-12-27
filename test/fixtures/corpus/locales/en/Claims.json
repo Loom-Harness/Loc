@@ -1,4 +1,4 @@
 {
-  "Clm.rule.refRequired": "ref required",
-  "Ledger.rule.amountPositive": "amount must be positive"
+  "Clm.relink.rule.refRequired": "ref required",
+  "Ledger.open.rule.amountPositive": "amount must be positive"
 }

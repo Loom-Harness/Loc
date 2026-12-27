@@ -1,0 +1,11 @@
+d: leak-scan on GET /api/crates/anywhere :: the body reads `ignoring` the tenant floor: whom it may answer is the body's own rule
+d: reference on POST /api/crate_shares :: a gate is outside what the generator evaluates: currentUser.role == "clerk" ; <exists> ; currentUser.role == "clerk" ; <exists>
+d: requires on POST /api/crate_shares :: a gate is outside what the generator evaluates: <exists> ; currentUser.role == "clerk"
+d: requires on POST /api/crate_shares/{id}/revoke :: a gate is outside what the generator evaluates: <exists> ; currentUser.role == "clerk"
+d: requires on POST /api/orgs :: no claim values satisfy false
+d: tenancy-floor on GET /api/crate_shares :: a gate is outside what the generator evaluates: currentUser.role == "clerk" ; <exists>
+d: tenancy-floor on GET /api/crate_shares/{id} :: a gate is outside what the generator evaluates: currentUser.role == "clerk" ; <exists>
+d: tenancy-floor on GET /api/orgs :: no claim values satisfy false
+d: tenancy-floor on GET /api/orgs/{id} :: no claim values satisfy false
+d: tenancy-floor on POST /api/crate_shares :: a gate is outside what the generator evaluates: currentUser.role == "clerk" ; <exists>
+d: tenancy-floor on POST /api/crate_shares/{id}/revoke :: a gate is outside what the generator evaluates: currentUser.role == "clerk" ; <exists>

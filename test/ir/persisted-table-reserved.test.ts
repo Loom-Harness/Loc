@@ -6,8 +6,8 @@
 // `_` that only appears INSIDE a name, are not.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { validate } from "../_helpers/versioned.js";
 
 const system = (body: string, binding = "") => `
 system R {

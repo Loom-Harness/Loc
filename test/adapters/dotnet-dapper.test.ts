@@ -5,7 +5,6 @@
 // genuinely-impossible shapes.
 
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { dapperPersistenceAdapter } from "../../src/generator/dotnet/adapters/dapper-persistence.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -18,6 +17,7 @@ import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { dotnetFile, dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { parseHelper } from "../_helpers/versioned.js";
 
 /** The Dapper deployable's DDL, as the assertions below read it: every
  *  `Migrations/*.cs` statement (Dapper applies the shared migration chain —

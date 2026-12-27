@@ -11,6 +11,7 @@ import { DEMO_OTHER_TENANT_ID, DEMO_TENANT_ID } from "../../src/ir/util/demo-ten
 import { generateSystemFiles, generateSystemFilesFromProject } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { type Tenancy, twoTenancies } from "../_helpers/two-tenancies.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 type Options = NonNullable<Parameters<typeof twoTenancies>[1]>;
 
@@ -142,7 +143,7 @@ describe("the tenancies declared in files of their own", () => {
       const rest = one.replace(clinics, "").replace(labs, "").replace(reference, "");
       fs.writeFileSync(
         main,
-        `import "./reference.ddd"\nimport "./clinics.ddd"\nimport "./labs.ddd"\n${rest}`,
+        asRoot(`import "./reference.ddd"\nimport "./clinics.ddd"\nimport "./labs.ddd"\n${rest}`),
       );
       const files = await generateSystemFilesFromProject(main);
       const single = await generateSystemFiles(one);

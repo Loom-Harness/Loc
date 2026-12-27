@@ -62,8 +62,9 @@ import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../la
 import { TS_NUMERIC } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
 import {
-  ownList,
-  ownListOf,
+  holdsDates,
+  ownValue,
+  ownValueOf,
   readOnlyListType,
   renderTsType,
   type TsRenderContext,
@@ -555,7 +556,7 @@ function renderEntity(
   }
   for (const f of e.fields) {
     ctorAssignments.push(
-      `    this.${tsBackingSlot(f.name)} = ${ownList(`state.${f.name}`, f.type)};`,
+      `    this.${tsBackingSlot(f.name)} = ${ownValue(`state.${f.name}`, f.type)};`,
     );
   }
   for (const f of provFields) {
@@ -595,8 +596,9 @@ function renderEntity(
   }
   for (const f of e.fields) {
     const type = renderModuleType(f.type);
+    const slot = `this.${tsBackingSlot(f.name)}`;
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${e.isRoot ? type : readOnlyListType(type, f.type)} { return this.${tsBackingSlot(f.name)}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${e.isRoot ? type : readOnlyListType(type, f.type)} { return ${holdsDates(f.type) ? ownValue(slot, f.type) : slot}; }`,
     );
   }
   for (const f of provFields) {
@@ -611,17 +613,14 @@ function renderEntity(
   }
   for (const d of e.derived) {
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderModuleType(d.type)} { return ${ownListOf(renderModuleExpr(d.expr), d.expr, d.type)}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderModuleType(d.type)} { return ${ownValueOf(renderModuleExpr(d.expr), d.expr, d.type)}; }`,
     );
   }
   // `JSON.stringify` would send every stored field, masked and `secret` ones
-  // included, so an exit that forgot the serializer fails instead.  A model's own
-  // member of that name keeps it.
-  const named = [...e.fields, ...e.contains, ...e.derived, ...e.operations, ...e.functions];
-  if (!named.some((m) => m.name === "toJSON")) {
-    const refusal = JSON.stringify(`${e.name} is answered through its serializer`);
-    getters.push(`  toJSON(): never { throw new Error(${refusal}); }`);
-  }
+  // included, so an exit that forgot the serializer fails instead.  The class
+  // owns the name: a model's own `toJSON` member is spelled around it.
+  const refusal = JSON.stringify(`${e.name} is answered through its serializer`);
+  getters.push(`  toJSON(): never { throw new Error(${refusal}); }`);
   // Host-language debug-string hooks delegate to the `inspect` getter
   // emitted by the loop above.  Two slots: `toString()` for
   // `String(x)` / `${x}` interpolation, and `util.inspect.custom` for
@@ -655,7 +654,7 @@ function renderEntity(
     // block form (domain-services.md rev. 4) emits its lowered statements.
     if ("expr" in fn.body) {
       return [
-        `${head} { return ${ownListOf(renderModuleExpr(fn.body.expr, foldCtx), fn.body.expr, fn.returnType)}; }`,
+        `${head} { return ${ownValueOf(renderModuleExpr(fn.body.expr, foldCtx), fn.body.expr, fn.returnType)}; }`,
       ];
     }
     return [`${head} {`, renderTsStatements(fn.body.stmts, false, undefined, foldCtx), `  }`];
