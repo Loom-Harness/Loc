@@ -17,6 +17,7 @@ const model = (p: {
   workflow?: string;
   reactor?: string;
   answer?: string;
+  operation?: string;
   split?: boolean;
 }) => `
 language Domain { term Job { plural: Jobs } term Org { plural: Orgs } term Tally { plural: Tallies } }
@@ -30,6 +31,8 @@ system S {
         code: string
         create(code: string) { code := code }
         operation close() { code := "closed" }
+        operation rename(c: string): int { code := c  return 1 }
+        ${p.operation ?? ""}
         destroy { }
       }
       criterion ByCode(c: string) of Job = this.code == c
@@ -101,6 +104,11 @@ describe(CODE, () => {
   it.each<[string, Parameters<typeof model>[0], string]>([
     ["a create", { handler: `let j = Job.create(code: c)  ${READ}` }, "Job.create(…)"],
     ["an operation", { handler: `let j = Job.get(cmd.id)  j.close()  ${READ}` }, "Job.close()"],
+    [
+      "an operation whose answer is kept",
+      { handler: `let j = Job.get(cmd.id)  let n = j.rename(c)  ${READ}` },
+      "Job.rename()",
+    ],
     ["a removal", { handler: `let j = Job.get(cmd.id)  Job.remove(j)  ${READ}` }, "Job.remove(…)"],
     [
       "a create in one branch",
@@ -122,6 +130,11 @@ describe(CODE, () => {
 
   it.each<[string, Parameters<typeof model>[0], string]>([
     ["a service", { handler: "let j = Job.create(code: c)  let n = Stats.all(c)" }, "Stats.all"],
+    [
+      "a service called as a statement",
+      { handler: "let j = Job.create(code: c)  Stats.all(c)" },
+      "Stats.all",
+    ],
     [
       "a service of a service",
       { handler: "let j = Job.create(code: c)  let n = Stats.deep(c)" },
@@ -206,6 +219,19 @@ describe(CODE, () => {
   it("reads the answer after the body", async () => {
     const answered = { handler: "let j = Job.create(code: c)", answer: "Stats.all(c)" };
     expect(await messages(answered)).toEqual([expect.stringContaining("'Stats.all' reads 'Job'")]);
+  });
+
+  it("has no other way to an operation's write, or to a read out of an operation", async () => {
+    // An operation call is a statement or a whole `let`, never a part of an expression.
+    const part = { handler: "let j = Job.get(cmd.id)  let n = 1 + j.rename(c)" };
+    expect(await messages(part)).toEqual([
+      expect.stringContaining("loom.workflow-mutation-unsaved"),
+    ]);
+    // An aggregate's body cannot call a service that reads.
+    const reads = { operation: 'operation recount() { let n = Stats.all("x")  code := "n" }' };
+    expect(await messages(reads)).toEqual([
+      expect.stringContaining("loom.domain-service-infra-call-from-aggregate"),
+    ]);
   });
 
   it("points at the statement whose call leads to the read", async () => {
