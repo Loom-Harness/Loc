@@ -260,7 +260,7 @@ export function buildEventSourcedRepositoryFile(
         `          try {`,
         `            await tx.insert(schema.${table}).values(rows);`,
         `          } catch (err) {`,
-        `            if (err && typeof err === "object" && ((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505") {`,
+        `            if (${T.sqlState}(err) === "23505") {`,
         `              throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
         `            }`,
         `            throw err;`,

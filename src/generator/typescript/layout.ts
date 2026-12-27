@@ -51,6 +51,8 @@ export const NODE_FILES = {
   idempotency: "host/idempotency.ts",
   routeIsolation: "platform/route-isolation.ts",
   refusedCommit: "platform/refused-commit.ts",
+  errorAnswers: "platform/error-answers.ts",
+  sqlState: "platform/sqlstate.ts",
   recordingReads: "platform/recording-reads.ts",
   projections: "host/projections.ts",
   projectionWires: "host/projections.wire.ts",

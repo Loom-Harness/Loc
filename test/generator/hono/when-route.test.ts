@@ -26,10 +26,6 @@ async function emitted(): Promise<Map<string, string>> {
   return generateBackendFiles(withPlurals(SRC), "node");
 }
 
-async function routes(): Promise<string> {
-  return nodeFile(await generateBackendFiles(withPlurals(SRC), "node"), "http/order.routes.ts")!;
-}
-
 describe("hono routes — when canCommand gate", () => {
   it("gates the operation with DisallowedError before the body", async () => {
     const files = await emitted();
@@ -55,8 +51,8 @@ describe("hono routes — when canCommand gate", () => {
     );
   });
 
-  it("maps DisallowedError to a 409 Disallowed ProblemDetails in onError", async () => {
-    const r = await routes();
+  it("maps DisallowedError to a 409 Disallowed ProblemDetails in the error answers", async () => {
+    const r = [...(await emitted())].find(([k]) => k.endsWith("platform/error-answers.ts"))![1];
     expect(r).toContain("if (err instanceof DisallowedError) {");
     expect(r).toContain('return problem(409, "Disallowed", err.message, "problem.state-gate");');
   });

@@ -788,8 +788,8 @@ export function renderHttpIndex(
       ? [
           // PG unique_violation, read through drizzle's wrapper exactly as the
           // aggregate router reads it (SQLSTATE on `err` OR on `err.cause`).
-          `    if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505")) {`,
-          `      ${renderHonoBaseLogCall("disallowed", `message: (err as { constraint?: string }).constraint ?? (err as { cause?: { constraint?: string } }).cause?.constraint ?? "unique_violation", status: ${rootUniquenessStatus}`)}`,
+          `    if (${T.sqlState}(err) === "23505") {`,
+          `      ${renderHonoBaseLogCall("disallowed", `message: ${T.violatedConstraint}(err) ?? "unique_violation", status: ${rootUniquenessStatus}`)}`,
           '      recordDomainFault("disallowed");',
           `      return problem(${rootUniquenessStatus}, ${JSON.stringify(wireTitle("unique-conflict"))}, ${JSON.stringify(wireFixedDetail("unique-conflict"))}, ${JSON.stringify(wireCode("unique-conflict"))});`,
           "    }",

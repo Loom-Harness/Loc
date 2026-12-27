@@ -163,6 +163,8 @@ const TS_SYM = {
   randomUUID: tsNamed("node:crypto", "randomUUID"),
   databaseUnavailable: tsNamed(obsModule("database"), "databaseUnavailable"),
   refusedCommit: tsNamed(NODE_MODULES.refusedCommit, "refusedCommit"),
+  sqlState: tsNamed(NODE_MODULES.sqlState, "sqlState"),
+  violatedConstraint: tsNamed(NODE_MODULES.sqlState, "violatedConstraint"),
   wasRefused: tsNamed(NODE_MODULES.refusedCommit, "wasRefused"),
   mayHaveEffects: tsNamed(NODE_MODULES.refusedCommit, "mayHaveEffects"),
   requestLog: tsNamed(obsModule("als"), "requestLog"),

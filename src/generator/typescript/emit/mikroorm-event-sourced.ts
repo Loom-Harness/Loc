@@ -240,7 +240,7 @@ export function renderMikroEventSourcedRepository(
         "    try {",
         "      await em.flush();",
         "    } catch (err) {",
-        '      if (err && typeof err === "object" && ((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505") {',
+        `      if (${T.sqlState}(err) === "23505") {`,
         `        throw new ${T.ConcurrencyError}("${agg.name}", streamId);`,
         "      }",
         "      throw err;",

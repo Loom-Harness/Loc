@@ -95,9 +95,10 @@ async function joined(platform: string): Promise<string> {
 }
 
 /** A node file that mounts routes or answers on them: the api unit's routers,
- *  the host's router families, each context's command dispatch and bus. */
+ *  the host's router families, each context's command dispatch and bus, and the
+ *  error answers the api's routers share. */
 const isRouter = (k: string): boolean =>
-  /^api\/(?:a\/[^/]+|host\/(?:app|workflows|projections|query-projections|realtime|channels)|s\/(?:dispatch|bus)|platform\/inbox-purge)\.ts$/.test(
+  /^api\/(?:a\/[^/]+|host\/(?:app|workflows|projections|query-projections|realtime|channels)|s\/(?:dispatch|bus)|platform\/(?:error-answers|inbox-purge))\.ts$/.test(
     k,
   );
 
@@ -250,6 +251,7 @@ system LadderCensus {
     for (const expected of [
       "a/routes.ts",
       "host/workflows.ts",
+      "platform/error-answers.ts",
       "a/item.routes.ts",
       "host/app.ts",
     ]) {
@@ -258,12 +260,13 @@ system LadderCensus {
         `fixture no longer emits ${expected} — this census stopped covering it`,
       ).toBe(true);
     }
-    // A file that declares `app.onError` owns its own ladder, so ITS `problem`
-    // signature must admit 409.  A file that declares none inherits the root's,
+    // A file that writes its own ladder must admit 409 in ITS `problem` signature.
+    // The api's routers write none: they use `answerErrors`, which is one of the files
+    // checked.  A file that declares none inherits the root's,
     // which is checked separately below.
     const missing409 = routers.filter((k) => {
       const src = files.get(k)!;
-      if (!src.includes("app.onError(")) return false;
+      if (!src.includes(".onError((err") && !src.includes("function answerErrors(")) return false;
       const sig = /const problem = \(status: ([^,]+),/.exec(src);
       return !sig || !sig[1]!.split("|").some((s) => s.trim() === "409");
     });
