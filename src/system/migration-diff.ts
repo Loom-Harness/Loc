@@ -25,6 +25,7 @@ import {
   MigrationDestructiveError,
   type MigrationShapeChangeError,
   type MigrationWarning,
+  releaseForeignKeys,
 } from "./migrations-builder.js";
 import { renderSystemOpenApi } from "./openapi.js";
 import {
@@ -105,7 +106,7 @@ function derivePending(
   options: Parameters<typeof pendingMigrations>[2] & {},
   holdReshapeBackups: boolean,
 ): MigrationDelta[] {
-  return [
+  return releaseForeignKeys([
     ...loom.systems.flatMap((sys) =>
       buildMigrations(sys, headSnapshots(chain), {
         ...migrationIntents(loom),
@@ -117,7 +118,7 @@ function derivePending(
       }),
     ),
     ...removedContextDeltas(loom.systems, chain, options),
-  ];
+  ]);
 }
 
 /** Refuses a context whose recorded chain lives in one database of its
@@ -475,7 +476,7 @@ function evolveAgainst(
   const live = new Set(
     loom.systems.flatMap((sys) => migrationChains(sys).map((u) => chainKey(u.kind, u.name))),
   );
-  const deltas = [
+  const deltas = releaseForeignKeys([
     ...buildMigrations(curSys, store, {
       ...migrationIntents(loom),
       destructiveRefusals: refusals,
@@ -494,7 +495,7 @@ function evolveAgainst(
             ]
           : [];
       }),
-  ];
+  ]);
   const destructive = new Map<string, string>();
   for (const r of refusals) {
     const prior = destructive.get(r.module);

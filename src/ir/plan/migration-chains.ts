@@ -373,8 +373,9 @@ function tablesOfStep(step: MigrationStep): { gives?: string; takes?: string; me
     case "backfillColumn":
     case "dropIndex":
     case "dropCheck":
-    case "dropForeignKey":
       return { mentions: [tableKey(step.schema, step.table)] };
+    // A key that is gone already, with its table or without, is no error.
+    case "dropForeignKey":
     case "renameIndex":
     case "sqlComment":
     case "sqlExec":

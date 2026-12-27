@@ -589,6 +589,22 @@ ALTER TABLE "a"."custs" SET SCHEMA "b";
 
 <!-- gate: `test/system/migration-context-split.test.ts`, `test/e2e/migration-evolution.test.ts` -->
 
+**A table that goes releases the keys into it.** When an aggregate is removed
+in the same step as another context's reference to it, the aggregate's own
+chain drops that foreign key first, whichever chain applies first; the drop
+does nothing where the key is gone already. A whole context goes the same way.
+When the table is [reshaped](#reshape-detection--the-loommigration-shape-change-gate-m-t24)
+and the reference stays, the key is added again on the fresh table with the
+stored rows unchecked, because the backup still holds the rows they name.
+
+```sql
+-- contexts/A: Cust is removed; Ord in B no longer references it
+DO $$ … ALTER TABLE "b"."ords" DROP CONSTRAINT … $$;   -- the key of b.ords.cust
+DROP TABLE "a"."custs";
+```
+
+<!-- gate: `test/system/migration-released-keys.test.ts`, `test/e2e/migration-evolution.test.ts` -->
+
 A move can only find tables that a chain of the current model records, so keep the source context in the model until the
 move is recorded.
 
