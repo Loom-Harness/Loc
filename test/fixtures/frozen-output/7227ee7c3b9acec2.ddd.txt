@@ -69,8 +69,9 @@ system InheritanceReadRestrictions {
       // No clause: every conjunct (kind, seats, not-deleted, tenant).
       criterion ByPlate(p: string) of Car = this.plate == p
       // Drops ONLY the not-deleted conjunct.
-      queryHandler GetCarByPlateAll(p: string): Car {
-        if let x = Car.find(ByPlate(p)) ignoring softDeletable {
+      query GetCarByPlateAll { p: string }
+      queryHandler GetCarByPlateAll(q: GetCarByPlateAll): Car {
+        if let x = Car.find(ByPlate(q.p)) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
@@ -78,8 +79,9 @@ system InheritanceReadRestrictions {
       }
       // Drops ONLY the tenant conjunct.  Deliberate for this fixture: it is
       // the one surface where tenant `globex` must SEE acme's row.
-      queryHandler GetCarByPlateAnyTenant(p: string): Car {
-        if let x = Car.find(ByPlate(p)) ignoring tenantOwned {
+      query GetCarByPlateAnyTenant { p: string }
+      queryHandler GetCarByPlateAnyTenant(q: GetCarByPlateAnyTenant): Car {
+        if let x = Car.find(ByPlate(q.p)) ignoring tenantOwned {
           return x
         } else {
           notFound "not_found"
@@ -101,8 +103,9 @@ system InheritanceReadRestrictions {
         desk: int = 0
       }
       criterion ByName(n: string) of Driver = this.name == n
-      queryHandler GetDriverByNameAll(n: string): Driver {
-        if let x = Driver.find(ByName(n)) ignoring softDeletable {
+      query GetDriverByNameAll { n: string }
+      queryHandler GetDriverByNameAll(q: GetDriverByNameAll): Driver {
+        if let x = Driver.find(ByName(q.n)) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
@@ -120,9 +123,9 @@ system InheritanceReadRestrictions {
   }
 
   api FleetApi has routes(of: Fleet), getRoute(of: ByPlate), getRoute(of: ByName) {
-    route GET "/cars/by_plate_all" -> Fleet.GetCarByPlateAll
-    route GET "/cars/by_plate_any_tenant" -> Fleet.GetCarByPlateAnyTenant
-    route GET "/drivers/by_name_all" -> Fleet.GetDriverByNameAll
+    route GET "/cars/by_plate_all" send Fleet.GetCarByPlateAll
+    route GET "/cars/by_plate_any_tenant" send Fleet.GetCarByPlateAnyTenant
+    route GET "/drivers/by_name_all" send Fleet.GetDriverByNameAll
   }
 
   storage pg { type: postgres }

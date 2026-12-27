@@ -2434,7 +2434,8 @@ language Domain { term Order { plural: Orders } }
           context T has handlers {
             aggregate Order is optimisticallyConcurrent { customerId: string }
             criterion Mine of Order = customerId == currentUser.id
-            queryHandler GetMine(): Order {
+            query GetMine { }
+            queryHandler GetMine(q: GetMine): Order {
               if let x = Order.find(Mine) { return x } else { notFound "not_found" }
             }
           }

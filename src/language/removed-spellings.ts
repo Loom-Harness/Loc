@@ -183,6 +183,11 @@ const SPELLINGS: readonly Spelling[] = [
     message: (g) => diagMessage("loom.removed-extern-last", { name: g.name }),
   },
   {
+    code: "loom.removed-route-arrow",
+    pattern: /\broute\s+[A-Z]+\s*(?<word>->)\s*(?<ctx>\w+)\s*\.\s*(?<handler>\w+)/dg,
+    message: (g) => diagMessage("loom.removed-route-arrow", { ctx: g.ctx, handler: g.handler }),
+  },
+  {
     code: "loom.api-from-removed",
     pattern: /\bapi\s+(?<name>\w+)\b[^{}]*?\b(?<word>from)\s+(?<sub>\w+)/dg,
     message: (g) => diagMessage("loom.api-from-removed", { name: g.name, sub: g.sub }),

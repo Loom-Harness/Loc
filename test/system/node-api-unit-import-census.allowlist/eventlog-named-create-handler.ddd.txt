@@ -1,2 +1,1 @@
-eventlog-named-create-handler.ddd d/ledger-api/routes.ts host-repository-ports host/repository-ports
 eventlog-named-create-handler.ddd d/ledger-api/routes.ts repository accounts/account.repository

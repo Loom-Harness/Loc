@@ -23,10 +23,13 @@ system ReadAuditCommand {
         observe onRead { Opened.create(what: served.id) }
       }
       error Sealed { why: string }
-      commandHandler Refill(box: Box id, label: string): Box extern;
-      commandHandler Reseal(box: Box id, label: string): Box or Sealed extern;
-      queryHandler LabelOf(box: Box id): string {
-        let b = Box.get(box)
+      command Refill { box: Box id  label: string }
+      commandHandler Refill(cmd: Refill): Box extern;
+      command Reseal { box: Box id  label: string }
+      commandHandler Reseal(cmd: Reseal): Box or Sealed extern;
+      query LabelOf { box: Box id }
+      queryHandler LabelOf(q: LabelOf): string {
+        let b = Box.get(q.box)
         return b.label
       }
       workflow Restock transactional {
@@ -40,9 +43,9 @@ system ReadAuditCommand {
   }
   api VaultApi has routes(of: Stock) {
     httpStatus Sealed -> 409
-    route POST "/boxes/{box}/refill" -> Vault.Refill
-    route POST "/boxes/{box}/reseal" -> Vault.Reseal
-    route GET "/boxes/{box}/label" -> Vault.LabelOf
+    route POST "/boxes/{box}/refill" send Vault.Refill
+    route POST "/boxes/{box}/reseal" send Vault.Reseal
+    route GET "/boxes/{box}/label" send Vault.LabelOf
   }
   storage pg { type: postgres }
   resource state { for: Vault, kind: state, use: pg }

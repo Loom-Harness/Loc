@@ -82,19 +82,21 @@ system Clinic {
         seen: int
         on(e: Admitted) by e.patient { seen := 1 }
       }
-      queryHandler OverviewRows(): Overview[] {
+      query OverviewRows { }
+      queryHandler OverviewRows(q: OverviewRows): Overview[] {
         let r = Overview.all()
         return r
       }
-      queryHandler HowMany(): int {
+      query HowMany { }
+      queryHandler HowMany(q: HowMany): int {
         let r = Overview.all()
         return r.count()
       }
     }
   }
   api A has routes(of: Care) {
-    route GET "/overview-rows" -> Wards.OverviewRows
-    route GET "/how-many" -> Wards.HowMany
+    route GET "/overview-rows" send Wards.OverviewRows
+    route GET "/how-many" send Wards.HowMany
   }
   storage pg { type: postgres }
   resource st { for: Wards, kind: state, use: pg }

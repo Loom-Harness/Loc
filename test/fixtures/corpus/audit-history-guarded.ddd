@@ -74,8 +74,9 @@ system AuditHistoryGuarded {
       // never names `currentUser` — and must find the call at any depth.
       // The same gated operation called from a routed command handler: the
       // handler renders the hoisted gate too, so it binds the principal.
-      commandHandler PromoteNow(employee: Employee id) {
-        let e = Employee.get(employee)
+      command PromoteNow { employee: Employee id }
+      commandHandler PromoteNow(cmd: PromoteNow) {
+        let e = Employee.get(cmd.employee)
         e.promote()
       }
 
@@ -107,7 +108,7 @@ system AuditHistoryGuarded {
     }
   }
   api OpsApi has routes(of: Ops) {
-    route POST "/employees/{employee}/promote-now" -> Staff.PromoteNow
+    route POST "/employees/{employee}/promote-now" send Staff.PromoteNow
   }
   storage primary { type: postgres }
   resource staffState { for: Staff, kind: state, use: primary }

@@ -32,30 +32,33 @@ system CrossTenantWrite {
       criterion ByCode(c: string) of Job = this.code == c
 
       // Every tenant's row, each written in its own tenant.
-      commandHandler CloseEverywhere(c: string): int {
-        let js = Job.all(ByCode(c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
+      command CloseEverywhere { c: string }
+      commandHandler CloseEverywhere(cmd: CloseEverywhere): int {
+        let js = Job.all(ByCode(cmd.c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
         for j in js { with currentTenant = j.tenantId { j.close() } }
         return 1
       }
       // The block names one tenant: a row of any other refuses.
-      commandHandler CloseAs(c: string, org: string): int {
-        let js = Job.all(ByCode(c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
-        for j in js { with currentTenant = org { j.close() } }
+      command CloseAs { c: string  org: string }
+      commandHandler CloseAs(cmd: CloseAs): int {
+        let js = Job.all(ByCode(cmd.c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
+        for j in js { with currentTenant = cmd.org { j.close() } }
         return 1
       }
       // The same for a row narrowed from a local that holds the read.
-      commandHandler CloseFoundAs(c: string, org: string): int {
-        let found = Job.find(ByCode(c)) ignoring tenantOwned
-        if let j = found { with currentTenant = org { j.close() } }
+      command CloseFoundAs { c: string  org: string }
+      commandHandler CloseFoundAs(cmd: CloseFoundAs): int {
+        let found = Job.find(ByCode(cmd.c)) ignoring tenantOwned
+        if let j = found { with currentTenant = cmd.org { j.close() } }
         return 1
       }
     }
   }
 
   api DeskApi has routes(of: Core) {
-    route POST "/close_everywhere" -> Desk.CloseEverywhere
-    route POST "/close_as" -> Desk.CloseAs
-    route POST "/close_found_as" -> Desk.CloseFoundAs
+    route POST "/close_everywhere" send Desk.CloseEverywhere
+    route POST "/close_as" send Desk.CloseAs
+    route POST "/close_found_as" send Desk.CloseFoundAs
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

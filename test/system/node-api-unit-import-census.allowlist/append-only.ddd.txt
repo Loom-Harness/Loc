@@ -1,2 +1,1 @@
-append-only.ddd d/books-api/routes.ts handler-impl ledger/amend-handler-impl
 append-only.ddd d/books-api/routes.ts repository ledger/entry.repository

@@ -23,18 +23,20 @@ system SaveOutboxSys {
       }
       published event CartTouched { cart: Cart id }
       published event WishlistTouched { wishlist: Wishlist id }
-      commandHandler Stocked(): Cart id {
+      command Stocked { }
+      commandHandler Stocked(cmd: Stocked): Cart id {
         let cart = Cart.create()
         emit CartTouched { cart: cart.id }
         return cart.id
       }
-      commandHandler Imported(): Cart id extern;
+      command Imported { }
+      commandHandler Imported(cmd: Imported): Cart id extern;
       channel Lifecycle { carries: [CartTouched, WishlistTouched]  delivery: queue  retention: work }
     }
   }
   api ShoppingApi has routes(of: Sales) {
-    route POST "/stocked"  -> Shopping.Stocked
-    route POST "/imported" -> Shopping.Imported
+    route POST "/stocked"  send Shopping.Stocked
+    route POST "/imported" send Shopping.Imported
   }
   storage pg { type: postgres }
   storage rabbit { type: rabbitmq }

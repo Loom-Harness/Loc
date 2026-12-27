@@ -38,11 +38,13 @@ system RowRulesWithoutTenant {
       criterion AnyOrder of Order = this.note != ""
       criterion Known of Refund = exists Order as o where o.id == this.order
 
-      queryHandler OrdersUnfiltered(): Order[] {
+      query OrdersUnfiltered { }
+      queryHandler OrdersUnfiltered(q: OrdersUnfiltered): Order[] {
         let xs = Order.all(AnyOrder()) ignoring *
         return xs
       }
-      queryHandler KnownRefunds(): Refund[] {
+      query KnownRefunds { }
+      queryHandler KnownRefunds(q: KnownRefunds): Refund[] {
         let xs = Refund.all(Known())
         return xs
       }
@@ -72,8 +74,8 @@ system RowRulesWithoutTenant {
     }
   }
   api ShopApi has routes(of: Shop) {
-    route GET "/orders/unfiltered" -> Sales.OrdersUnfiltered
-    route GET "/refunds/known" -> Sales.KnownRefunds
+    route GET "/orders/unfiltered" send Sales.OrdersUnfiltered
+    route GET "/refunds/known" send Sales.KnownRefunds
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary, shape: { Memo: document } }

@@ -98,8 +98,9 @@ system PolicyDeny {
       // A named find on the read-denied aggregate: the deny term must be
       // AND-ed into the author's own `where`, not just the auto findAll.
       criterion SecretsByCode(c: string) of Secret = this.code == c
-      queryHandler ListSecretsByCode(c: string): Secret[] {
-        let r = Secret.all(SecretsByCode(c))
+      query ListSecretsByCode { c: string }
+      queryHandler ListSecretsByCode(q: ListSecretsByCode): Secret[] {
+        let r = Secret.all(SecretsByCode(q.c))
         return r
       }
 
@@ -111,7 +112,7 @@ system PolicyDeny {
   }
 
   api VaultApi has routes(of: Core) {
-    route GET "/secrets/by_code/{c}" -> Vault.ListSecretsByCode
+    route GET "/secrets/by_code/{c}" send Vault.ListSecretsByCode
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

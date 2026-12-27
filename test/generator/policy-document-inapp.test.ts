@@ -47,8 +47,9 @@ const system = (platform: string) => `
           body: string
         }
         criterion Labelled(l: string) of Thing = this.label == l
-        queryHandler GetLabelled(l: string): Thing {
-          if let t = Thing.find(Labelled(l)) { return t } else { notFound }
+        query GetLabelled { l: string }
+        queryHandler GetLabelled(q: GetLabelled): Thing {
+          if let t = Thing.find(Labelled(q.l)) { return t } else { notFound }
         }
         policy {
           allow local on Thing
@@ -62,7 +63,7 @@ const system = (platform: string) => `
         policy { write Org requires currentUser.role == admin }
       }
     }
-    api DocApi has routes(of: S) { route GET "/things/labelled" -> C.GetLabelled }
+    api DocApi has routes(of: S) { route GET "/things/labelled" send C.GetLabelled }
     storage primarySql { type: postgres }
     resource cState { for: C, kind: state, use: primarySql, shape: { Thing: document, Note: document } }
     resource rState { for: R, kind: state, use: primarySql }

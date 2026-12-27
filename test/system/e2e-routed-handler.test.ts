@@ -1,4 +1,4 @@
-// A call on a hand-written route (`route <METHOD> <PATH> -> <Context>.<Handler>`)
+// A call on a hand-written route (`route <METHOD> <PATH> send <Context>.<Record>`)
 // from a `test e2e`: `A.sum(a: 2, b: 3)`.
 //
 // What these tests pin, and why each matters:
@@ -22,15 +22,18 @@ const head = (extra = "") => `
         aggregate Order has crud {
           code: string
         }
-        commandHandler Echo(text: string): string { return text }
-        queryHandler Sum(a: int, b: int): int { return a + b }
-        commandHandler Note(sku: string, memo: string): string { return memo }
+        command Echo { text: string }
+        commandHandler Echo(cmd: Echo): string { return cmd.text }
+        query Sum { a: int  b: int }
+        queryHandler Sum(q: Sum): int { return q.a + q.b }
+        command Note { sku: string  memo: string }
+        commandHandler Note(cmd: Note): string { return cmd.memo }
       }
     }
     api A has routes(of: D) {
-      route POST "/echo/{text}" -> Sales.Echo
-      route GET  "/sum/{a}/{b}" -> Sales.Sum
-      route POST "/notes/{sku}" -> Sales.Note
+      route POST "/echo/{text}" send Sales.Echo
+      route GET  "/sum/{a}/{b}" send Sales.Sum
+      route POST "/notes/{sku}" send Sales.Note
     }
     storage pg { type: postgres }
     resource s { for: Sales, kind: state, use: pg }
@@ -79,7 +82,7 @@ async function diagsOf(src: string): Promise<{ code: string; message: string }[]
 describe("e2e routed handlers — the request", () => {
   it("takes the METHOD from the route, not from the verb name", async () => {
     const e2e = await e2eOf(SYS);
-    expect(e2e).toContain('await route("POST", `${base}/api/echo/');
+    expect(e2e).toContain("await post(`${base}/api/echo/");
     expect(e2e).toContain("await get(`${base}/api/sum/");
   });
 
@@ -148,14 +151,14 @@ describe("e2e routed handlers — the refusals", () => {
     }
 `)
         .replace(
-          "commandHandler Note(sku: string, memo: string): string { return memo }",
-          `commandHandler Note(sku: string, memo: string): string { return memo }
+          "commandHandler Note(cmd: Note): string { return cmd.memo }",
+          `commandHandler Note(cmd: Note): string { return cmd.memo }
         query FindSku { sku: string }
         queryHandler Lookup(q: FindSku): string { return q.sku }`,
         )
         .replace(
-          `route POST "/notes/{sku}" -> Sales.Note`,
-          `route POST "/notes/{sku}" -> Sales.Note
+          `route POST "/notes/{sku}" send Sales.Note`,
+          `route POST "/notes/{sku}" send Sales.Note
       route GET  "/lookup" send Sales.FindSku`,
         );
     expect(await codesOf(withRecord(`A.lookup(q: "SKU-1")`))).toEqual(["loom.e2e-call-argument"]);
@@ -163,7 +166,7 @@ describe("e2e routed handlers — the refusals", () => {
   });
 
   it("sends a bodyless method's unbound param on the query string", async () => {
-    // `GET /quote` + `queryHandler Quote(sku: string)`: a GET carries no body,
+    // `GET /quote` + `query Quote { sku: string }`: a GET carries no body,
     // so every backend reads `sku` from the query string and the call sends it
     // there — the wire a declared find's `GET /<aggs>/<find>?<param>=…` has.
     const bodyless = `
@@ -171,10 +174,11 @@ describe("e2e routed handlers — the refusals", () => {
     subdomain D {
       context Sales has handlers {
         aggregate Order is optimisticallyConcurrent, has crud { code: string }
-        queryHandler Quote(sku: string): string { return sku }
+        query Quote { sku: string }
+        queryHandler Quote(q: Quote): string { return q.sku }
       }
     }
-    api A has routes(of: D) { route GET "/quote" -> Sales.Quote }
+    api A has routes(of: D) { route GET "/quote" send Sales.Quote }
     storage pg { type: postgres }
     resource s { for: Sales, kind: state, use: pg }
     deployable d {

@@ -68,18 +68,21 @@ system PolicyRowRules {
       // a row rule's column, and an `or` beside the row rules' own `or`.  The
       // filter narrows the caller's scope; it never stands in for it.
       criterion NotesOfTenant(tenant: string) of Note = this.tenantId == tenant
-      queryHandler ListNotesOfTenant(tenant: string): Note[] {
-        let r = Note.all(NotesOfTenant(tenant))
+      query ListNotesOfTenant { tenant: string }
+      queryHandler ListNotesOfTenant(q: ListNotesOfTenant): Note[] {
+        let r = Note.all(NotesOfTenant(q.tenant))
         return r
       }
       criterion SharesTo(grantee: string) of CategoryShare = this.grantee == grantee
-      queryHandler ListSharesTo(grantee: string): CategoryShare[] {
-        let r = CategoryShare.all(SharesTo(grantee))
+      query ListSharesTo { grantee: string }
+      queryHandler ListSharesTo(q: ListSharesTo): CategoryShare[] {
+        let r = CategoryShare.all(SharesTo(q.grantee))
         return r
       }
       criterion CategoriesAbout(text: string) of Category = this.tenantId == text || this.name == text
-      queryHandler ListCategoriesAbout(text: string): Category[] {
-        let r = Category.all(CategoriesAbout(text))
+      query ListCategoriesAbout { text: string }
+      queryHandler ListCategoriesAbout(q: ListCategoriesAbout): Category[] {
+        let r = Category.all(CategoriesAbout(q.text))
         return r
       }
 
@@ -104,9 +107,9 @@ system PolicyRowRules {
     }
   }
   api CatalogApi has routes(of: Core) {
-    route GET "/categories/about/{text}" -> Catalog.ListCategoriesAbout
-    route GET "/category_shares/to/{grantee}" -> Catalog.ListSharesTo
-    route GET "/notes/of_tenant/{tenant}" -> Catalog.ListNotesOfTenant
+    route GET "/categories/about/{text}" send Catalog.ListCategoriesAbout
+    route GET "/category_shares/to/{grantee}" send Catalog.ListSharesTo
+    route GET "/notes/of_tenant/{tenant}" send Catalog.ListNotesOfTenant
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

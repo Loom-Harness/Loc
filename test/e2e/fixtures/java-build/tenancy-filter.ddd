@@ -23,8 +23,9 @@ system JavaTenancy {
         filter this.tenantId == currentUser.tenantId
       }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
-      queryHandler ListByMinBalance(min: int): Account paged {
-        let r = Account.all(AccountsByMinBalance(min))
+      query ListByMinBalance { min: int }
+      queryHandler ListByMinBalance(q: ListByMinBalance): Account paged {
+        let r = Account.all(AccountsByMinBalance(q.min))
         return r
       }
     }

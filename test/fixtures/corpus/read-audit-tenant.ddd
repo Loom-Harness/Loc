@@ -37,7 +37,8 @@ system ReadAuditTenant {
         orderId: Order id
         create(p: Packed) by p.order { }
       }
-      queryHandler ShipmentPage(): ShipmentInstance paged {
+      query ShipmentPage { }
+      queryHandler ShipmentPage(q: ShipmentPage): ShipmentInstance paged {
         let r = Shipment.instances()
         return r
       }
@@ -68,14 +69,16 @@ system ReadAuditTenant {
 
       // Any tenant's order, read without leaving one's own.
       criterion Titled(wanted: string) of Order = title == wanted
-      queryHandler OrderAnywhere(title: string): Order {
-        let found = Order.find(Titled(title)) ignoring tenantOwned
+      query OrderAnywhere { title: string }
+      queryHandler OrderAnywhere(q: OrderAnywhere): Order {
+        let found = Order.find(Titled(q.title)) ignoring tenantOwned
         if let o = found { return o } else { notFound }
       }
 
       criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
-      queryHandler Trail(row: string): AuditEntryResponse paged {
-        let r = AuditEntries.all(ReadsOf(row))
+      query Trail { row: string }
+      queryHandler Trail(q: Trail): AuditEntryResponse paged {
+        let r = AuditEntries.all(ReadsOf(q.row))
         return r
       }
     }
@@ -83,9 +86,9 @@ system ReadAuditTenant {
   api ShopApi has routes(of: Shop) {
     route POST "/orders/peek-as-janitor" send Sales.PeekJanitor
     route POST "/orders/peek-into" send Sales.PeekInto
-    route GET "/orders/anywhere/{title}" -> Sales.OrderAnywhere
-    route GET "/trail/{row}" -> Sales.Trail
-    route GET "/shipment-page" -> Sales.ShipmentPage
+    route GET "/orders/anywhere/{title}" send Sales.OrderAnywhere
+    route GET "/trail/{row}" send Sales.Trail
+    route GET "/shipment-page" send Sales.ShipmentPage
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

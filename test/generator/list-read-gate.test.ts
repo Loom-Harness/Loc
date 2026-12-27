@@ -63,7 +63,7 @@ async function fileEndingWith(
 const BACKENDS = [
   {
     name: "node",
-    file: "sales-api/routes.ts",
+    file: "orders/dispatch.ts",
     guard: (): string =>
       'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError(',
     read: "await orders.",

@@ -76,8 +76,9 @@ system IdempotentCreate {
         }
       }
       // The same from the arms of a `match`.
-      queryHandler Standing(key: string): Kept or Fresh or Taken {
-        let found = Order.findBy(key: key)
+      query Standing { key: string }
+      queryHandler Standing(q: Standing): Kept or Fresh or Taken {
+        let found = Order.findBy(key: q.key)
         match found {
           Order o => {
             let graded = Desk.grade(o.customer)
@@ -115,7 +116,7 @@ system IdempotentCreate {
     route POST "/open" send Sales.OpenOrder
     route POST "/claim" send Sales.ClaimOrder
     route POST "/settle" send Sales.SettleOrder
-    route GET "/standing/{key}" -> Sales.Standing
+    route GET "/standing/{key}" send Sales.Standing
     route POST "/annotate" send Sales.NoteOrder
     httpStatus Taken -> 409
   }

@@ -1,3 +1,2 @@
-can-write-scope.ddd d/care-api/routes.ts host-repository-ports host/repository-ports
 can-write-scope.ddd d/care-api/routes.ts repository cases/case.repository
 can-write-scope.ddd d/care-api/routes.ts repository directory/org.repository

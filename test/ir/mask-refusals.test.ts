@@ -68,7 +68,7 @@ async function findings(shape: Shape): Promise<{ refused: string[]; exposed: num
 
 const NOTHING = { refused: [], exposed: 0 };
 const handler = (body: string, header = "") => ({
-  ctx: `commandHandler Q(p: P id, by: int): int ${header} { let x = P.get(p)  ${body}  return 1 }`,
+  ctx: `command Q { p: P id  by: int }  commandHandler Q(cmd: Q): int ${header} { let x = P.get(cmd.p)  ${body}  return 1 }`,
 });
 
 describe("a body's refusal that a masked value decides", () => {
@@ -125,16 +125,16 @@ describe("a body's refusal that a masked value decides", () => {
   });
 
   it.each<[string, string, string]>([
-    ["a precondition", "precondition by > x.cost", "P.cost"],
+    ["a precondition", "precondition cmd.by > x.cost", "P.cost"],
     [
       "`.first` of rows it selected",
-      "let y = x.lines.where(l => l.floor > by).first",
+      "let y = x.lines.where(l => l.floor > cmd.by).first",
       "Line.floor",
     ],
     ["a load by a masked id", "let b = Boss.get(x.boss)", "P.boss"],
     [
       "a precondition behind another principal's gate",
-      `with currentUser = cause { precondition ${HR} && by > x.cost }`,
+      `with currentUser = cause { precondition ${HR} && cmd.by > x.cost }`,
       "P.cost",
     ],
   ])("in a handler: %s", async (_, body, via) => {
@@ -174,7 +174,7 @@ describe("a body's refusal that a masked value decides", () => {
   it("is told of once, not by each body that calls the operation", async () => {
     const shape = {
       members: "operation go(to: int) { precondition to > cost }",
-      ...handler("x.go(by)"),
+      ...handler("x.go(cmd.by)"),
     };
     expect((await findings(shape)).refused).toEqual([refused("P.go", "P.cost")]);
   });
@@ -228,12 +228,12 @@ describe("a rule of the entity that a masked value decides", () => {
   it("is refused where a handler calls the operation as another principal", async () => {
     const members = `invariant above: price >= cost when ${HR}
       operation reprice(to: int) requires ${HR} { price := to }`;
-    const calls = { members, ...handler("with currentUser = cause { x.reprice(by) }") };
+    const calls = { members, ...handler("with currentUser = cause { x.reprice(cmd.by) }") };
     const unit = "Q";
     expect((await findings(calls)).refused).toContain(broken(unit, "P.cost", "price >= cost"));
     const held = {
       members,
-      ...handler("with currentUser = cause { x.reprice(by) }", `requires ${HR}`),
+      ...handler("with currentUser = cause { x.reprice(cmd.by) }", `requires ${HR}`),
     };
     expect(await findings(held)).toEqual(NOTHING);
   });
