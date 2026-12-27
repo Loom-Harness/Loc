@@ -83,26 +83,12 @@ function findNodeDeployable(genDir) {
 /** Synthesise the boot entry: PGlite + the generated app, served on a real
  *  ephemeral port.  Schemathesis is an out-of-process client, so unlike run.mjs
  *  the app cannot stay behind `app.fetch`. */
-function entrySource({ deplDir, authMode }) {
+function entrySource({ deplDir }) {
   const J = JSON.stringify;
-  // Same verifier re-registration run.mjs does: `createApp` (host/app.ts) does
-  // NOT register one — only the generated boot module (host/index.ts) does — so an
-  // `auth: required` deployable would throw "No user verifier is registered" on
-  // the first request and every finding would collapse into that one 500.
-  let authImport = "";
-  let authRegister = "";
-  if (authMode === "devstub") {
-    // The GENERATED registrar (#2548) — same reason as run.mjs: a hand-written
-    // identity is one this backend never actually serves, and here it would
-    // also mean fuzzing `/api/auth/me` against a shape the emitter never emits.
-    authImport = `import { registerDevStubVerifier } from ${J(join(deplDir, "platform", "auth", "dev-stub.ts"))};`;
-    authRegister = "registerDevStubVerifier(true);";
-  }
   return `
 ${MIGRATOR_IMPORT}
 import { createApp } from ${J(join(deplDir, "host/app.ts"))};
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
-${authImport}
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import { serve } from "@hono/node-server";
@@ -111,7 +97,6 @@ export async function boot() {
   const pglite = new PGlite();
   const db = drizzle(pglite, { schema });
   ${applyMigrationsStmt(deplDir)}
-  ${authRegister}
   const app = createApp(db);
   const server = await new Promise((res, rej) => {
     const s = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, () => res(s));
@@ -174,20 +159,13 @@ async function boot(c) {
     { stdio: "pipe" },
   );
   const deplDir = findNodeDeployable(genDir);
-  const authMode = existsSync(join(deplDir, "platform", "auth", "oidc.ts"))
-    ? "oidc"
-    : existsSync(join(deplDir, "platform", "auth", "verifier.ts"))
-      ? "devstub"
-      : "none";
-  if (authMode === "oidc") {
+  if (existsSync(join(deplDir, "platform", "auth", "verifier.ts"))) {
     rmSync(genDir, { recursive: true, force: true });
-    throw new Error(
-      `${c.name}: OIDC deployables are not fuzzed yet (the bearer material would have to be fed to schemathesis) — pick an auth-less or dev-stub fixture`,
-    );
+    throw new Error(`${c.name}: a deployable that signs callers in is not fuzzed (schemathesis sends no token)`);
   }
   const entry = join(workDir, "entry.mts");
   const bundle = join(workDir, "bundle.mjs");
-  writeFileSync(entry, entrySource({ deplDir, authMode }));
+  writeFileSync(entry, entrySource({ deplDir }));
   await build({
     entryPoints: [entry],
     outfile: bundle,

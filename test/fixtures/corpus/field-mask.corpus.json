@@ -47,7 +47,7 @@
           "salary": 1
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -60,7 +60,7 @@
           "name": "Ladder"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 204,
           "authorized": 204
         }
@@ -70,7 +70,7 @@
         "method": "GET",
         "path": "/api/employees/by_national_id?nid=NID-L",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -80,7 +80,7 @@
         "method": "GET",
         "path": "/api/ranking?grade=1",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -90,18 +90,17 @@
         "method": "GET",
         "path": "/api/employees/{id}/history",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 200,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   },
   "behavioural": {
     "xfail": {

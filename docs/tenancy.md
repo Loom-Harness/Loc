@@ -864,11 +864,18 @@ event PlanNoted is tenantOwned { plan: Plan id }   // a tenant event: the raiser
 { "openapi": "3.1.0", "info": { … }, "x-shared-contexts": ["Catalog"], "paths": { … } }
 ```
 
+### A tenant that cannot be entered
+
+Two rules decide what becomes of an event's delivery when a tenant is closed:
+
+- **An event raised in a closed tenant is dropped.** It is logged (`delivery_dropped`) and no listener gets it.
+- **A delivery that is refused entry to a tenant parks.** A reaction's `with currentTenant = x` block refuses a tenant that is closed or has no registry row. After its retries the delivery parks and is logged (`delivery_tenant_blocked`: tenant id, delivery id, event name). If the delivery had no tenant (its event is shared), it parks as `x`'s dead letter; one that had a tenant keeps it.
+
 ### Erasing a person across tenants
 
-`membership using` erases a person tenant by tenant: each tenant's erasure is delivered on its own, as an event of that tenant. The request answers as soon as it is stored, so it says the erasure was accepted, not done: the erasure is complete only when no delivery of it is parked, and each tenant's parked delivery is in that tenant's dead-letter list.
+`membership using` erases a person tenant by tenant: one shared event for each of the person's tenants, so each tenant's part succeeds or parks on its own. The request answers as soon as it is stored, so it says the erasure was accepted, not done: the erasure is complete only when no delivery of it is parked.
 
-A tenant that cannot be entered (closed, or with no registry row) keeps its delivery parked, and nobody can see it while the tenant is closed. When the tenant is reopened its admins see the parked erasure and retry it; when it is purged, the purge job removes the person's rows with the rest. Plan the purge when you close a tenant, and before answering the person look for the log line `erasure_tenant_blocked` (tenant id, delivery id and event name, nothing of the person).
+A tenant that cannot be entered keeps its part parked, and nobody can see it while the tenant is closed. When the tenant is reopened its admins see the parked erasure in their dead-letter list and retry it; when it is purged, the purge job removes the person's rows with the rest. Plan the purge when you close a tenant, and before answering the person look for `delivery_tenant_blocked` with the erasure's event name (`<Member>EraseDue`).
 
 ## Reactors and timers — the system principal's tenant
 
@@ -1752,9 +1759,8 @@ workflow remind {
 Inside `with currentTenant = o.tenantId { … }` the body runs in `o`'s tenant — `o.id` for a registry row, `o.tenantId` for a tenant-owned row — and what it creates or changes is saved at the block's end, in that tenant. A tenant-less body already runs as the system principal, so the block gives it a tenant and audits the entry. On node:
 
 ```ts
-await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
-  void currentUser;
-  await dispatchCreateReminder(db, events, { invoice: o.number, note: "repriced" });
+await inTenant(work, o.tenantId, { site: "Billing:1584" }, async (work) => {
+  await dispatchCreateReminder(work, { invoice: o.number, note: "repriced" });
 });
 ```
 
@@ -2023,7 +2029,7 @@ them in every past entry. In a tenancy that binds no membership, or on a
 deployable that does not host its context, nobody can be named and only the
 `pseudonym` arm below applies: another tenant's actor is hidden all the same,
 and every other entry keeps the stored copy, with no `kind` and no `name`.
-The reads of the audit store (`GET /audit_entries`, `AuditEntries.all(…)`) show
+The reads of the audit store (`GET /audit_entries`, `AuditEntry.all(…)`) show
 their `actor` by the same rule, for the tenant each entry belongs to.
 
 ```ddd

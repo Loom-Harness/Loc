@@ -44,12 +44,10 @@ export const messages = {
     "auth block requires a `user { … }` block to define the identity shape.",
   "loom.auth-unknown-provider": (p: { provider: unknown; knownProviders: unknown }) =>
     `unknown auth provider '${p.provider}'.  Known providers: ${p.knownProviders} (or omit \`provider:\` and supply a raw \`oidc { issuer }\`).`,
-  "loom.auth-missing-issuer": (p: { selfHosted: unknown; provider: unknown }) =>
-    p.selfHosted
-      ? `provider '${p.provider}' is self-hosted and requires an \`oidc { issuer: … }\` block.`
-      : 'oidc requires an `issuer` (env-bound).  Add an `oidc { issuer: env("OIDC_ISSUER") }` block.',
+  "loom.auth-missing-issuer":
+    "`auth` names no `provider:` and no issuer. Write `auth { provider: keycloak }`, which reads the issuer, client and audience from OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_AUDIENCE, or add `issuer:` to the `oidc { … }` block.",
   "loom.auth-missing-client-id":
-    'oidc requires a `clientId` (env-bound).  Add `clientId: env("OIDC_CLIENT_ID")` to the `oidc { … }` block.',
+    "`auth` names no `provider:` and no client. Write `provider: keycloak`, which reads the client from OIDC_CLIENT_ID, or add `clientId:` to the `oidc { … }` block.",
   "loom.auth-unknown-claim-field": (p: { field: unknown }) =>
     `claim mapping targets unknown user field '${p.field}'.`,
   "loom.auth-oidc-no-audience":

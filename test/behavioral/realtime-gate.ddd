@@ -4,6 +4,7 @@
 system RealtimeGateSys {
   roles { agent }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Orders has handlers {
       aggregate Order is optimisticallyConcurrent {

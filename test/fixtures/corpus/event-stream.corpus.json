@@ -63,7 +63,7 @@
         "method": "GET",
         "path": "/api/accounts/00000000-0000-0000-0000-000000000000/events",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
@@ -80,18 +80,17 @@
         "method": "GET",
         "path": "/api/cards/{id}/events",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "authorized": 200
         }
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   },
   "behavioural": {
     "xfail": {
@@ -136,7 +135,11 @@
           "the stream's second page — authorized → 200": "expected 200, got 404",
           "an ABSENT row's stream: the gate runs first — authenticated-but-unauthorized → 403": "expected 403, got 404",
           "masked event field: an ungated stream, both principals read it — authenticated-but-unauthorized → 200": "expected 200, got 404",
-          "masked event field: an ungated stream, both principals read it — authorized → 200": "expected 200, got 404"
+          "masked event field: an ungated stream, both principals read it — authorized → 200": "expected 200, got 404",
+          "the stream behind the read gate — unauthenticated → 401": "expected 401, got 404",
+          "the stream's second page — unauthenticated → 401": "expected 401, got 404",
+          "an ABSENT row's stream: the gate runs first — unauthenticated → 401": "expected 401, got 404",
+          "masked event field: an ungated stream, both principals read it — unauthenticated → 401": "expected 401, got 404"
         },
         "reason": "frozen target: no scaffolded event-stream read (a listed known difference); the stream route answers 404"
       },

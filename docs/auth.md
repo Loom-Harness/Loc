@@ -212,6 +212,10 @@ declares none is refused under every `enforcement`
 `requires true` to publish it on purpose. The same holds for a projection over
 a projection, or over a workflow's instances, that carries a gate. A source of
 a sibling context brings its producer's gate along (see `projection`s above).
+A folded projection reads no aggregate: it keeps the fields its events carry,
+which the author chose. One whose events come only from read-gated aggregates,
+and that declares no `requires`, gets a warning
+(`loom.projection-folds-gated-events`).
 
 ```ddd
 projection OrderBook requires currentUser.role == clerk { … from Order as o … }
@@ -432,8 +436,7 @@ operation close() requires currentUser.permissions.contains(ordersClose) { open 
 // node, auth/middleware.ts (membership system)
 const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = {"admin":["shop.membersAdd"],"manager":["shop.ordersClose","shop.ordersRead"],"clerk":["shop.ordersRead"]};
 // after the membership lookup:
-(user as { role?: string | null }).role = role;
-applyRolePermissions(user, role); // role's grants, or the token's when role is null
+const member = withRole(user, role); // role's grants, or the token's when role is null
 ```
 
 A clerk whose token carries `shop.ordersClose` is refused `close` (403); a manager whose token carries nothing is admitted (corpus `effective-permissions`, and `role-grants-token` for the system without membership). Rendered on `platform: node`; the frozen backends refuse the fixtures.
@@ -613,7 +616,7 @@ A request on an aggregate row is refused in one order, decided once in
 | 5 | leading `requires` that reads the row (a field, a derived, a call to the aggregate's own function); the write scope | 403 / 404 |
 | 6 | version (`If-Match`) | 409 |
 | 7 | `when` | 409 |
-| 8 | preconditions, invariants | 409 / 422 |
+| 8 | preconditions, invariants | 422; 500 for an invariant an operation body breaks |
 
 On a merge-patch `update` (RS-47 in `conformance-semantics.md`) a `requires`
 that reads a parameter reads the merged value — the stored one when the body
@@ -656,7 +659,7 @@ too.  The order is:
 | 6 | leading `requires` that reads the row | 403 |
 | 7 | version (`If-Match`) | 409 |
 | 8 | `when` | 409 |
-| 9 | preconditions, invariants | 409 / 422 |
+| 9 | preconditions, invariants | 422; 500 for an invariant an operation body breaks |
 
 ```ddd
 policy { read Item requires currentUser.role == manager }
@@ -1310,9 +1313,9 @@ workflow touchLedgers {
 ```ts
 // node / Hono — the body's changes run in one transaction; each handler
 // loads its row through `getById` (the write-scope load) before the mutation
-await db.transaction(async (tx) => {
+await work.transaction(async (work) => {
   for (const l of rows) {
-    await dispatchTouchLedger(tx, deferredEvents, { id: l.id });
+    await dispatchTouchLedger(work, { id: l.id });
   }
 });
 ```
@@ -1533,11 +1536,11 @@ in phase ⑦:
 | Sink | What happens |
 | --- | --- |
 | a `derived` that reads a masked field (directly, through another derived, or through a `function` it calls) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
-| the `params` of a broken invariant or `precondition` that reads a masked field or derived | on node, the key is left out for a caller the mask refuses (and when there is no caller), whatever the value; the refusal itself is unchanged.  The caller is the one the answer goes to: a rule that breaks inside `with currentUser = Janitor { … }` is judged for the caller of the request, not for `Janitor`.  A refusal raised inside `with currentTenant = x { … }` carries no `params` at all, masked or not: what its rule read may be `x`'s.  A `fail` with a declared error answers the fields the model gives it there too, so a field filled from a row of `x` is the author's disclosure |
+| the `params` of a broken invariant or `precondition` that reads a masked field or derived | on node, the key is left out for a caller the mask refuses (and when there is no caller), whatever the value; the refusal itself is unchanged.  A refusal raised inside `with currentTenant = x { … }` or inside a block that runs as a service principal (`with currentUser = Janitor { … }`) carries no `params` at all, masked or not and whoever asks: the block may read what its caller may not.  A `fail` with a declared error answers the fields the model gives it there too, so a field filled from such a row is the author's disclosure |
 | a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls or answers with, an `exists` over the masked aggregate in any of these (from another aggregate or another context), or a capability `filter` the read, or such an `exists`, runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
 | a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or accept the one answer with `exposed(…)`.  The value is followed through `let`, functions, domain services and called operations |
 | an argument computed from a masked field, passed to an operation, or to the constructor of a value object, whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
-| an operation that writes a caller-supplied value into a masked field (the generic `update` among them), or anything it chose on such a value | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key.  The value is followed through `let`, functions, another field written first, private operations and the events an event-sourced operation raises.  A constant is the author's own write and is not gated |
+| an operation that writes a caller-supplied value into a masked field (the generic `update` among them), or anything it chose on such a value | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key.  The value is followed through `let`, functions, another field written first, private operations and the events an event-sourced operation raises, and into the parts the body builds: a part put in the place of another (`main := Line { … }`, a part inside it, a whole list) writes its masked fields, the first time too.  A stored part the caller chose to put there (`main := x > 0 ? spare : main`) writes all of its masked fields.  A part added to a list, or left where it is stored, writes over nothing and is not gated, nor is a constant, which is the author's own write |
 | the `requires` or `when` of an operation, `create` or `destroy` that looks a row up by a masked field: `requires exists Badge as b where b.code == guess` | inherits the mask as a leading `requires` (403): the mask runs first, before the lookup, so a right guess and a wrong one get the same answer.  `exposed(…)` around the lookup, or around the comparison in it, accepts it.  It applies to the whole gate, also where another arm of an "or" would admit the caller.  A rule on the row itself (`requires this.code == guess`) is a refusal, which [may depend on the value](#accepting-that-a-masked-value-leaves--exposed) |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
@@ -2476,9 +2479,21 @@ contract classes those variables as `boot`, so compose and the k8s chart must
 wire them.
 <!-- gate: `test/e2e/lifecycle-e2e.test.ts` -->
 
+The one-line block binds all three to their canonical variables:
+
 ```ddd
-auth { oidc { issuer: env("OIDC_ISSUER") clientId: "gate" audience: env("OIDC_AUDIENCE") } }
+user { id: string  role: string }
+auth { provider: keycloak }
 ```
+
+| Variable | What it is |
+| -------- | ---------- |
+| `OIDC_ISSUER` | the provider's issuer URL, as it stands in a token's `iss` |
+| `OIDC_CLIENT_ID` | the client this system signs in as |
+| `OIDC_AUDIENCE` | the audience a token must name (`aud`) |
+
+The generated `docker-compose.yml` sets them for the bundled dev Keycloak.
+Without one the server does not start:
 
 ```json
 {"ts":"2026-11-13T05:30:00.000Z","level":"error","event":"config_missing","setting":"issuer","vars":"OIDC_ISSUER"}

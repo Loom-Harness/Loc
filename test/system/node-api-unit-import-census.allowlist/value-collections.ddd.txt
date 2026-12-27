@@ -1,3 +1,1 @@
-value-collections.ddd d/invoicing-api/invoice.routes.ts repository invoicing/invoice.repository
-value-collections.ddd d/invoicing-api/routes.ts host-schema host/schema
 value-collections.ddd d/invoicing-api/routes.ts repository invoicing/invoice.repository

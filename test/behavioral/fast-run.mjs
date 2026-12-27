@@ -12,7 +12,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEV_CLAIMS } from "./cases.mjs";
+import { RUNNER_CLAIMS } from "./principals.mjs";
 
 const out = (p) => new URL(`../../out/${p}`, import.meta.url).href;
 const { createFastHost } = await import(out("cli/fast/host.js"));
@@ -32,7 +32,7 @@ export const FAST_CASES = new Set([
 
 export const comparesFast = (name) => process.env.LOOM_BH_FAST === "all" || FAST_CASES.has(name);
 
-/** What the leg's OIDC principal carries beyond the development claims
+/** What the leg's OIDC principal carries beyond the runner's claims
  *  (oidc-mock.mjs), by `user` field: the fast run signs in without an issuer. */
 const OIDC_CLAIMS = {
   "auth-oidc": {
@@ -84,7 +84,7 @@ export async function compareFastRun(c, normal) {
     const own = c.hatches ? join(c.hatches, path) : undefined;
     return { path, content: own && existsSync(own) ? readFileSync(own, "utf8") : h.stub };
   });
-  const claims = { ...JSON.parse(DEV_CLAIMS), ...OIDC_CLAIMS[c.name] };
+  const claims = { ...RUNNER_CLAIMS, ...OIDC_CLAIMS[c.name] };
   const report = await host.run({ ...loaded, emission }, { claims, implementations });
   const results = normal.results.filter((r) => r.tier === "api" || r.tier === "unit");
   const all = verdictDifferences(results, report.results);

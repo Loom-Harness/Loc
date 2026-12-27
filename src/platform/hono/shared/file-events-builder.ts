@@ -5,7 +5,8 @@
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { memberNames } from "../../../generator/typescript/file-keys.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
-import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
 import { bodyRaisedFilePaths, type FilePath } from "../../../ir/plan/file-columns.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
@@ -27,12 +28,11 @@ export function buildFileEvents(
     "/** Refuse an event naming a file its caller neither uploaded nor may read, and",
     " *  write the file's address, type and size into it from the server's own record. */",
   ];
-  const signature = (db: string): string =>
-    `export async function admitEventFiles(event: ${refType(tsNamed(barrel("events"), "DomainEvent"))}, ${db}: ${TT.Db}): Promise<void> {`;
+  const signature = (work: string): string =>
+    `export async function admitEventFiles(event: ${refType(tsNamed(barrel("events"), "DomainEvent"))}, ${work}: ${STORE_WORK}): Promise<void> {`;
   return `${lines(
     "// Auto-generated.",
     tsImportSlot(NODE_MODULES.filesStore),
-    tsImportSlot(NODE_MODULES.store, { inlineType: true }),
     tsImportSlot(barrel("events"), { inlineType: true }),
     tsImportSlot(NODE_MODULES.errors),
     "",
@@ -42,8 +42,8 @@ export function buildFileEvents(
     ...(served
       ? [
           ...doc,
-          signature("db"),
-          `  await ${T.admitFiles}([], { _events: [event] }, async () => null, db, ${T.NoopDomainEventDispatcher}, sent);`,
+          signature("work"),
+          `  await ${T.admitFiles}([], { _events: [event] }, async () => null, work, sent);`,
           "}",
         ]
       : [
@@ -55,7 +55,7 @@ export function buildFileEvents(
           "};",
           "",
           "/** Refuse an event that names a file: this service stores none. */",
-          signature("_db"),
+          signature("_work"),
           "  if ((sent[event.type] ?? []).some((path) => holdsFile(path, event)))",
           `    throw new ${T.DomainError}("a file must be one you uploaded, or one you may read");`,
           "}",

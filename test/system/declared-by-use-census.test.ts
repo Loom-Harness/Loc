@@ -18,7 +18,14 @@ import { expectReach } from "../_helpers/census-reach.js";
 const ROOT = path.resolve(__dirname, "../..");
 
 const DECLARED_BY_USE = [
+  "src/generator/typescript/emit/aggregate.ts",
+  "src/generator/typescript/emit/channels.ts",
+  "src/generator/typescript/emit/domain-service.ts",
+  "src/generator/typescript/emit/events.ts",
+  "src/generator/typescript/emit/schema.ts",
   "src/generator/typescript/emit/value-objects.ts",
+  "src/generator/typescript/extern-builder.ts",
+  "src/generator/typescript/gates-builder.ts",
   "src/platform/hono/shared/explicit-handlers-builder.ts",
   "src/platform/hono/shared/explicit-handlers/dispatch-files.ts",
   "src/platform/hono/shared/explicit-handlers/extern-files.ts",

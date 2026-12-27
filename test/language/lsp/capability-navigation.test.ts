@@ -7,10 +7,10 @@
 //   - find-references:  from a `capability` decl to its use sites (implementors)
 
 import { NodeFileSystem } from "langium/node";
-import { validationHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import type { Position } from "vscode-languageserver";
 import { createDddServices } from "../../../src/language/ddd-module.js";
+import { validationHelper } from "../../_helpers/versioned.js";
 
 // Fresh services per call so the workspace holds exactly one document — the
 // cross-file capability scan would otherwise see leftover docs from sibling

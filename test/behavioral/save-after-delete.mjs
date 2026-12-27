@@ -93,10 +93,14 @@ const entrySource = (dir, database) => {
 ${imports}
 import { createApp } from ${J(join(dir, "host/app.ts"))};
 import { ambientWork } from ${J(join(dir, "platform/ambient-work.ts"))};
-import { pass } from ${J(join(dir, "platform/gate.ts"))};
+import { pass as mark } from ${J(join(dir, "platform/gate.ts"))};
+import { unboundedWork } from ${J(join(dir, "platform/work.ts"))};
 ${Object.keys(SHAPES)
   .map((n) => `import { ${n} } from ${J(join(dir, `bank/${stem(n)}.ts`))};\nimport { ${n}Repository } from ${J(join(dir, `bank/${stem(n)}.repository.ts`))};`)
   .join("\n")}
+
+// A row as its gates module marks it, for a store without an entry.
+const pass = (row, as) => mark(unboundedWork(null, () => null, null), row, as);
 
 export async function run() {
   const checks = [];

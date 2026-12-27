@@ -15,7 +15,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import type { DataSourceKind } from "../../../src/ir/types/loom-ir.js";
 import {
   _unregisterSourceTypeForTests,
@@ -24,6 +23,7 @@ import {
   SURFACE_KIND_MAP,
   supportsSurfaceKind,
 } from "../../../src/util/source-types.js";
+import { validate } from "../../_helpers/versioned.js";
 import { HARNESS_WAITS } from "../../behavioral/registers.mjs";
 import { COVERAGE, type CoverageRow, MAX_PENDING_DAYS, OPEN_TRACKING_ISSUES } from "./coverage.js";
 

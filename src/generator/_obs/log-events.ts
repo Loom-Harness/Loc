@@ -326,11 +326,11 @@ export const LogEvents = {
     level: "warn",
     fields: ["event_type", "tenant_context", "reason"],
   },
-  /** A person's erasure is owed to a tenant that cannot be entered (closed, or
-   *  no registry row): its delivery parked.  The operator reads this before
-   *  answering the person.  Nothing of the person is in it. */
-  erasureTenantBlocked: {
-    event: "erasure_tenant_blocked",
+  /** A delivery parked because its reaction was refused entry to a tenant
+   *  (closed, or no registry row).  A person's erasure owed there is one: the
+   *  operator reads this before answering them.  No payload is in it. */
+  deliveryTenantBlocked: {
+    event: "delivery_tenant_blocked",
     level: "warn",
     fields: ["tenant_context", "delivery_id", "event_type"],
   },

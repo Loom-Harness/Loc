@@ -48,6 +48,9 @@
 
 import type { WireWaiver } from "./wire-record.js";
 
+/** The legs of the frozen backends. */
+const FROZEN_LEGS: readonly string[] = ["dotnet", "dapper", "java", "python", "elixir"];
+
 // 2026-10-11 — #3224 armed `transactional-workflow-event-rollback` on the
 // Dapper and python legs, the first golden to record an optimistic-concurrency
 // 409 off a non-node backend.  Status, `title` and `type` agree; only the `detail`
@@ -63,6 +66,30 @@ export const WIRE_WAIVERS: readonly WireWaiver[] = [
     reason:
       "#7821 — a row a workflow wrote is recorded under the workflow's command on the reference and under the operation's name on a frozen backend",
   },
+  // An operation body that breaks its aggregate's invariant is a bug: node
+  // answers 500 and names no rule, a frozen backend the domain-floor 422.
+  ...(
+    [
+      ["domain-floor-messages", "POST /api/accounts/*/overdraw", FROZEN_LEGS],
+      ["domain-floor-messages", "POST /api/accounts/*/deposit", FROZEN_LEGS],
+      ["event-sourcing", "POST /api/accounts/*/deposit", FROZEN_LEGS],
+      ["op-persist-field-invariant", "POST /api/counters/*/set_qty", FROZEN_LEGS],
+      ["op-persist-field-invariant", "POST /api/counters/*/rename", FROZEN_LEGS],
+      // The other frozen backends do not pass this case (#4662), so nothing
+      // of theirs is compared.
+      ["returning-op-invariants", "POST /api/counters/*/shrink", ["elixir"]],
+      ["returning-op-invariants", "POST /api/counters/*/shrink_and_read", ["elixir"]],
+    ] as const
+  ).map(
+    ([id, request, backends]): WireWaiver => ({
+      backends,
+      cases: [id],
+      request,
+      path: "**",
+      reason:
+        "#8638 — RS-15: a frozen backend answers 422 when an operation body breaks an invariant",
+    }),
+  ),
   // MikroORM's outbox holds one row per event, not one per listener, so a parked
   // row names no destination.  Everything else of the dead letter agrees.
   ...(["$.parked[*].destination", "$.items[*].destination"] as const).map(

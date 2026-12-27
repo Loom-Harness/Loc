@@ -1,7 +1,7 @@
 // A workflow or handler may use only the resources its deployable lists, and a
 // listed resource something uses is not called unused.
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 const model = (body: string, listed: string, extra = ""): string => `system S {
   subdomain Sub { context C has handlers { ${body} }

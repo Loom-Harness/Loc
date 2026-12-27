@@ -17,24 +17,16 @@
       "path": "/api/products/reprice-as-payroll",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
-            "params": {
-              "cost": 412,
-              "to": 1
-            },
             "pointer": ""
           }
         ],
         "instance": "/api/products/reprice-as-payroll",
-        "params": {
-          "cost": 412,
-          "to": 1
-        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -46,11 +38,11 @@
       "path": "/api/products/reprice-there",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -67,11 +59,11 @@
       "path": "/api/products/reprice-there-as-payroll",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -88,11 +80,11 @@
       "path": "/api/products/reprice-as-payroll-there",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -122,22 +114,16 @@
       "path": "/api/products/reprice-as-payroll",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
-            "params": {
-              "to": 1
-            },
             "pointer": ""
           }
         ],
         "instance": "/api/products/reprice-as-payroll",
-        "params": {
-          "to": 1
-        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -149,11 +135,11 @@
       "path": "/api/products/reprice-there",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -170,11 +156,11 @@
       "path": "/api/products/reprice-there-as-payroll",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -191,11 +177,11 @@
       "path": "/api/products/reprice-as-payroll-there",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -292,11 +278,11 @@
       "path": "/api/products/reprice-there",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -313,11 +299,11 @@
       "path": "/api/products/reprice-there-as-payroll",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -334,11 +320,11 @@
       "path": "/api/products/reprice-as-payroll-there",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -395,10 +381,24 @@
       "seq": 22,
       "method": "GET",
       "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "role": "admin",
+        "role": "agent",
         "tenantId": "<volatile:key>"
       }
     }

@@ -7,9 +7,9 @@
 // the catalog entries behind each label have no rendered effect in English.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const system = (body: string, design = "shadcn") =>
   bindUiApis(`

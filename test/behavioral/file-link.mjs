@@ -6,6 +6,8 @@
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
+import { bearer } from "../support/bearer.mjs";
 import { pathToFileURL } from "node:url";
 import { runPerTenantSource } from "./tenant-gate.mjs";
 
@@ -24,7 +26,7 @@ async function run(mod, source) {
     const booted = await mod.boot(pglite);
     stop = booted.stop;
     const signIn = (id) => ({
-      "x-dev-claims": Buffer.from(JSON.stringify({ id, tenantId: ACME, permissions: [] })).toString("base64"),
+      authorization: bearer({ id, tenantId: ACME, permissions: [] }),
     });
     /** A call of the app's client, which names the tenant. */
     const call = async (who, org, method, path, body) => {
@@ -78,6 +80,7 @@ async function run(mod, source) {
 export const runFileLinkChecks = () => runPerTenantSource("file-link", SOURCES, run);
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runFileLinkChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

@@ -1,3 +1,1 @@
-union-match-arms.ddd d/desk-api/routes.ts host-schema host/schema
 union-match-arms.ddd d/desk-api/routes.ts repository desk/ticket.repository
-union-match-arms.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository

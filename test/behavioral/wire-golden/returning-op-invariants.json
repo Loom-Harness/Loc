@@ -29,13 +29,16 @@
       "seq": 3,
       "method": "POST",
       "path": "/api/counters/{id}/shrink",
-      "status": 422,
+      "status": 500,
       "body": {
-        "code": "problem.domain-floor",
-        "detail": "Business rule violated",
+        "code": "problem.internal",
+        "detail": "internal",
         "instance": "/api/counters/{id}/shrink",
-        "status": 422,
-        "title": "Unprocessable Entity",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
         "type": "about:blank"
       }
     },
@@ -43,13 +46,16 @@
       "seq": 4,
       "method": "POST",
       "path": "/api/counters/{id}/shrink_and_read",
-      "status": 422,
+      "status": 500,
       "body": {
-        "code": "problem.domain-floor",
-        "detail": "Business rule violated",
+        "code": "problem.internal",
+        "detail": "internal",
         "instance": "/api/counters/{id}/shrink_and_read",
-        "status": 422,
-        "title": "Unprocessable Entity",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
         "type": "about:blank"
       }
     },

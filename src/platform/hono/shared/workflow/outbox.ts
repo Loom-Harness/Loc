@@ -6,6 +6,7 @@ import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../../generator/_obs/log-events.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../../generator/typescript/emit/mikroorm.js";
 import { authModule, barrel } from "../../../../generator/typescript/layout.js";
+import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
@@ -21,29 +22,50 @@ import {
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
 import type { SystemTables } from "../../../../ir/plan/system-tables.js";
-import type { BoundedContextIR, ExprIR, SystemIR } from "../../../../ir/types/loom-ir.js";
-import { membershipAggregateOf } from "../../../../ir/util/membership-aggregate.js";
+import type { BoundedContextIR, ExprIR, SystemIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import { walkExprDeep } from "../../../../ir/util/walk.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../../util/channels.js";
-import { membershipEraseDueEvent } from "../../../../util/principal.js";
 import { pgIsolationLevel } from "../command-entry.js";
 import { reviveTs } from "../json-revive.js";
 import { OUTBOX, renderExprWithParams, settlingUnit } from "./shared.js";
 
-/** `json` (an event a reaction run saved) as the event `event`: its fields
- *  revived by type, its `type` tag kept. */
+/** `json` (a stored event) as the event `event`: its fields revived by type, its
+ *  `type` tag kept.  A field with a default reads it where the event was stored
+ *  before the field existed, as the event log's fold does; a row that lacks any
+ *  other required field fails (`holding`). */
 function reviveEventTs(event: string, json: string, contexts: readonly BoundedContextIR[]): string {
-  const ev = contexts.flatMap((c) => c.events).find((e) => e.name === event);
+  const declared = contexts.flatMap((c) => c.events).find((e) => e.name === event)?.fields ?? [];
+  const needed = declared.filter((f) => !f.optional && f.type.kind !== "optional" && !f.default);
+  const stored = `holding(${JSON.stringify(event)}, ${json}, [${needed.map((f) => JSON.stringify(f.name)).join(", ")}])`;
   const o = `(${json} as Record<string, unknown>)`;
-  const fields = (ev?.fields ?? []).map(
-    (f) =>
-      `${f.name}: ${reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)}`,
-  );
-  return `({ ...${o}${fields.map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
+  const fields = declared.map((f) => {
+    const at = `${o}[${JSON.stringify(f.name)}]`;
+    const read = reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, at, contexts);
+    return `${f.name}: ${f.default ? `${at} === undefined ? ${renderModuleExpr(f.default)} : ${read}` : read}`;
+  });
+  return `({ ...${needed.length > 0 ? stored : o}${fields.map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
+}
+
+/** The checks a stored event passes before a listener sees it.  A row of an
+ *  older version of the app can hold an event in a shape no listener reads:
+ *  its delivery fails, so it is retried, parks and shows among the dead
+ *  letters. */
+function storedEventChecks(declared: readonly string[]): string[] {
+  return [
+    `/** \`payload\` as stored, or an error naming the first of \`needed\` it lacks. */`,
+    `function holding(type: string, payload: Record<string, unknown>, needed: readonly string[]): Record<string, unknown> {`,
+    `  const lacks = needed.find((f) => payload[f] === undefined || payload[f] === null);`,
+    `  if (lacks !== undefined) throw new Error(\`the stored \${type} has no '\${lacks}': it was written in an older shape\`);`,
+    `  return payload;`,
+    `}`,
+    "",
+    `const DECLARED_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${declared.map((t) => JSON.stringify(t)).join(", ")}]);`,
+    "",
+  ];
 }
 
 /** The relay's knobs, defaulting to the shared relay policy. */
@@ -116,6 +138,30 @@ function outboxPurgeStep(del: string): string[] {
   ];
 }
 
+/** Whether a durable event can hold a number that is not finite: a `decimal` or a
+ *  `money`, on its own or in a list or value object. */
+function durableEventsHoldFractions(
+  durable: ReadonlySet<string>,
+  contexts: readonly BoundedContextIR[],
+): boolean {
+  const valueObjects = contexts.flatMap((c) => c.valueObjects);
+  const entered = new Set<string>();
+  const inside = (t: TypeIR): TypeIR => {
+    const held = "inner" in t ? t.inner : "element" in t ? t.element : undefined;
+    return held ? inside(held) : t;
+  };
+  const holds = (type: TypeIR): boolean => {
+    const t = inside(type);
+    if (t.kind === "primitive") return t.name === "decimal" || t.name === "money";
+    if (t.kind !== "valueobject" || entered.has(t.name)) return false;
+    entered.add(t.name);
+    return valueObjects.some((v) => v.name === t.name && v.fields.some((f) => holds(f.type)));
+  };
+  return contexts.some((c) =>
+    c.events.some((e) => durable.has(e.name) && e.fields.some((f) => holds(f.type))),
+  );
+}
+
 /** Transactional-outbox tier (docs/channels.md): events carried
  *  by a channel with `retention: log | work` are recorded in `_outbox`
  *  (same control-flow point the inline dispatch sat at) instead of being
@@ -149,22 +195,16 @@ export function emitOutboxMachinery(
   // A tenant-less event carries no tenant: its relayed reaction runs tenant-less.
   const orgless = carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set<string>();
   const shared = [...durable].filter((t) => orgless.has(t)).sort();
-  const framed =
+  const originOf =
     shared.length === 0
       ? raised
       : `(${JSON.stringify(shared)}.includes(event.type) ? ${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(${raised}) : ${raised})`;
-  // The erasure of a person is raised tenant by tenant from one tenant-less
-  // reaction: each event is delivered in the tenant its `tenant` field names, so
-  // a delivery that parks is that tenant's dead letter.
-  const member = carriesOrigin && sys !== undefined ? membershipAggregateOf(sys) : undefined;
-  const erasure = member && membershipEraseDueEvent(member.aggregate.name);
-  const originOf =
-    erasure !== undefined && durable.has(erasure)
-      ? `(event.type === ${JSON.stringify(erasure)} ? { causedBy: null, ...${framed}, tenant: event.tenant } : ${framed})`
-      : framed;
+  // Checked while the write is open, so the caller of an event that cannot be
+  // stored is refused.
+  const event = durableEventsHoldFractions(durable, contexts) ? `${T.storable}(event)` : "event";
   const captured = carriesOrigin
-    ? `{ ...event, ${DELIVERY_ENVELOPE.originKey}: ${originOf} }`
-    : "event";
+    ? `{ ...${event}, ${DELIVERY_ENVELOPE.originKey}: ${originOf} }`
+    : event;
   // The relay's delivery of one drained row: the origin is split back off the
   // payload and the dispatch runs inside its system principal's frame.
   const redeliver = (indent: string): string[] =>
@@ -185,7 +225,9 @@ export function emitOutboxMachinery(
   // A drained row's payload is the event as JSON: its datetimes, money and
   // value objects come back as their wire form, so each durable event is
   // revived to its declared field types before a listener sees it.
+  const declared = [...new Set(contexts.flatMap((c) => c.events.map((e) => e.name)))].sort();
   out.push(
+    ...storedEventChecks([...new Set([...declared, ...durable])].sort()),
     `function reviveRelayed(type: string, payload: Record<string, unknown>): Record<string, unknown> {`,
     `  switch (type) {`,
     ...[...durable]
@@ -194,7 +236,9 @@ export function emitOutboxMachinery(
         (t) =>
           `    case ${JSON.stringify(t)}: return ${reviveEventTs(t, "payload", contexts)} as unknown as Record<string, unknown>;`,
       ),
-    `    default: return payload;`,
+    `    default:`,
+    `      if (!DECLARED_EVENT_TYPES.has(type)) throw new Error(\`the stored event \${type} is no longer declared\`);`,
+    `      return payload;`,
     `  }`,
     `}`,
     "",
@@ -209,7 +253,7 @@ export function emitOutboxMachinery(
     out.push(...emitMikroOutboxMachinery(captured, redeliver, settles));
     return out;
   }
-  out.push(...emitDeliveryTable(delivery, carriesOrigin, originOf));
+  out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf));
   out.push(``);
   out.push(`export function createOutboxDispatcher(`);
   out.push(`  db: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`);
@@ -249,7 +293,7 @@ export function emitOutboxMachinery(
       carriesOrigin,
       relayIsolations(delivery, contexts, sys),
       settles,
-      erasure !== undefined && durable.has(erasure) ? erasure : undefined,
+      carriesOrigin && !!sys?.tenancy,
     ),
   );
   return out;
@@ -263,6 +307,8 @@ export function emitOutboxMachinery(
 function emitDeliveryTable(
   delivery: ReadonlyMap<string, readonly DeliveryRow[]>,
   carriesOrigin: boolean,
+  /** The event as the outbox stores it. */
+  stored: string,
   /** The expression reading a captured event's origin. */
   originOf = `${T.currentEventOrigin}()`,
 ): string[] {
@@ -300,9 +346,9 @@ function emitDeliveryTable(
   out.push(`  const messageId = ${T.randomUUID}();`);
   if (carriesOrigin) {
     out.push(`  const origin = ${originOf};`);
-    out.push(`  const payload = { ...event, ${DELIVERY_ENVELOPE.originKey}: origin };`);
+    out.push(`  const payload = { ...${stored}, ${DELIVERY_ENVELOPE.originKey}: origin };`);
   } else {
-    out.push(`  const payload = event;`);
+    out.push(`  const payload = ${stored};`);
   }
   out.push(`  return (DELIVERY_TARGETS[event.type] ?? []).map((t) => {`);
   out.push(`    const key = t.key?.(event);`);
@@ -384,8 +430,8 @@ function emitDeliveryRelay(
   carriesOrigin: boolean,
   isolations: ReadonlyMap<string, string>,
   settles: boolean,
-  /** The membership erasure's event, when the deployable delivers it. */
-  erasure: string | undefined,
+  /** Under a tenancy: a delivery can be refused entry to a tenant. */
+  entersTenants: boolean,
 ): string[] {
   const out: string[] = [];
   out.push(`type OutboxClaim = {`);
@@ -464,22 +510,28 @@ function emitDeliveryRelay(
   out.push(`      const dead = attempts >= maxAttempts;`);
   out.push(`      const retryDelayMs = ${T.backoffMs}(intervalMs, attempts);`);
   out.push(`      const error = err instanceof Error ? err.message : String(err);`);
+  // A tenant-less delivery refused entry to a tenant parks as that tenant's
+  // dead letter; one that has a tenant keeps it.
+  if (entersTenants) {
+    out.push(
+      `      const refused = (err as { refusedTenant?: string } | null)?.refusedTenant;`,
+      `      const parkedUnder = dead && refused !== undefined ? { tenant: ${T.sql}\`coalesce(\${${T.schema}.${OUTBOX}.tenant}, \${refused})\` } : {};`,
+    );
+  }
   out.push(
-    `      await tx.update(${T.schema}.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: error }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
+    `      await tx.update(${T.schema}.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: error${entersTenants ? ", ...parkedUnder" : ""} }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
   );
   out.push(`      if (dead) {`);
   out.push(
     `        ${T.baseLogger}.warn({ event: "event_dead_lettered", id: row.id, type: row.type, destination: row.destination, attempts, error });`,
   );
-  out.push(`      }`);
-  if (erasure !== undefined) {
-    // The listener's tenant block is the only thing that refuses this delivery.
+  if (entersTenants) {
+    const e = LogEvents.deliveryTenantBlocked;
     out.push(
-      `      if (dead && row.type === ${JSON.stringify(erasure)} && err instanceof ${T.ForbiddenError}) {`,
-      `        ${T.baseLogger}.${LogEvents.erasureTenantBlocked.level}({ event: "${LogEvents.erasureTenantBlocked.event}", tenant_context: row.payload.tenant, delivery_id: row.id, event_type: row.type });`,
-      `      }`,
+      `        if (refused !== undefined) ${T.baseLogger}.${e.level}({ event: "${e.event}", tenant_context: refused, delivery_id: row.id, event_type: row.type });`,
     );
   }
+  out.push(`      }`);
   out.push(`    }`);
   out.push(`    return undefined;`);
   out.push(`  };`);
