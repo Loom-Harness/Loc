@@ -2,7 +2,7 @@
 system Acme {
   subdomain Sales { context S has handlers { aggregate Order is optimisticallyConcurrent { sku: string } } }
   api SalesApi has routes(of: Sales)
-  ui Admin has scaffold(subdomains: [Sales]) {
+  ui Admin {
     page Confirm {
       route: "/confirm"
       title: "Confirm"

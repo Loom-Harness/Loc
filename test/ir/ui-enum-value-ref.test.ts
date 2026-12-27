@@ -67,7 +67,7 @@ async function pageRefs(pageDecls: string) {
 
 describe("ui body — bare enum-value reference", () => {
   it("stamps `enum-value` + the owning enum on a page-body ref", async () => {
-    const found = (await pageRefs(`      body: Stack { Text(Public) }`)).find(
+    const found = (await pageRefs(`      body: Stack { Text { Public } }`)).find(
       (r) => r.name === "Public",
     );
     expect(found).toBeDefined();
@@ -79,7 +79,7 @@ describe("ui body — bare enum-value reference", () => {
   it("resolves it in a comparison against an enum-typed state field", async () => {
     const cmp = (
       await pageRefs(`      state { vis: Visibility = Public }
-      body: Stack { Text(vis == Public ? "pub" : "priv") }`)
+      body: Stack { Text { vis == Public ? "pub" : "priv" } }`)
     ).filter((r) => r.name === "Public");
     expect(cmp.length).toBeGreaterThan(0);
     for (const r of cmp) expect(r.refKind).toBe("enum-value");
@@ -88,7 +88,7 @@ describe("ui body — bare enum-value reference", () => {
   it("still lets a same-named page binding shadow the enum member", async () => {
     const found = (
       await pageRefs(`      state { Public: bool = false }
-      body: Stack { Text(Public) }`)
+      body: Stack { Text { Public } }`)
     ).find((r) => r.name === "Public");
     // A page `state` field binds as a local, resolved BEFORE any enum scan.
     expect(found?.refKind).toBe("let");

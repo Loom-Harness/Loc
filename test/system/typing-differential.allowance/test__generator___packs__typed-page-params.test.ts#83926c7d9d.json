@@ -1,5 +1,4 @@
 {
-  "test/generator/_packs/typed-page-params.test.ts#83926c7d9d :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"},
   "test/generator/_packs/typed-page-params.test.ts#83926c7d9d :: nobody-knows": {"n": 1, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components", "issue": "#6138"},
   "test/generator/_packs/typed-page-params.test.ts#83926c7d9d :: unknown{unresolved-name}": {"n": 1, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components", "issue": "#6138"}
 }

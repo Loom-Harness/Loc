@@ -15,7 +15,7 @@
     ui DemoUi {
       page Landing(tid: string) {
         route: "/:tid"
-        body: EnumBadge(Status.Open, testid: tid)
+        body: EnumBadge { Status.Open, testid: tid }
       }
     }
     storage loomDb { type: postgres }

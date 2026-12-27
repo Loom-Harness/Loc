@@ -104,7 +104,12 @@ export function portMembersFromSource(src: string, rows: PortRowTypes): RepoPort
     const [, name, params, answer] = match;
     const taken = [rows.changed, rows.fresh, rows.removed].find((t) => params!.includes(t));
     if (taken !== undefined) {
-      // A write of several rows at once is for the store that observes a save.
+      // `saveAll` takes the rows themselves; `insertAll` is for the store that observes
+      // a save.
+      if (params!.startsWith("rows: readonly (")) {
+        writes.push(`  ${tsSignatureName(name!)}(${params}): ${answer};`);
+        continue;
+      }
       if (!params!.startsWith("row: ")) continue;
       const row = params!.replace(/^row: [^,]*/, () => `row: ${taken}`);
       writes.push(`  ${tsSignatureName(name!)}(${row}): ${answer};`);

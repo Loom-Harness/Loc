@@ -15,14 +15,7 @@
     api CatalogApi has routes(of: Sales)
     ui WebApp {
       framework: angular
-      page ProductNew {
-        route: "/"
-        body: CreateForm { of: Product, testid: "products-new" }
-      }
-      page ProductDetail {
-        route: "/products/:id"
-        body: OperationForm { of: Product, op: restock, testid: "products-restock" }
-      }
+      page Home { route: "/" body: Heading { "WebApp", level: 1 } }
     }
     storage primary { type: postgres }
     resource productsState { for: Catalog, kind: state, use: primary }

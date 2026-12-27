@@ -32,7 +32,13 @@ import {
 } from "../_helpers/emitted-scope.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
-import { reactBuildExamples, reactBuildPacks, reactPackId } from "../e2e/react-build-cases.js";
+import {
+  REFUSED_CELL,
+  reactBuildExamples,
+  reactBuildPacks,
+  reactPackId,
+  rendersOn,
+} from "../e2e/react-build-cases.js";
 
 /** React page files, as the emitted tree names them.  Taken from the shared
  *  spec rather than re-spelled here, so the vue/svelte/angular matrices can
@@ -56,13 +62,17 @@ describe("emitted pages never call `t(` without binding it — the full react ma
   // One `it` per EXAMPLE (packs looped inside): 20 cases rather than 160 keeps
   // the reporter readable, while a failure still names the exact pack and file.
   for (const example of reactBuildExamples) {
-    it(`${example.ddd}: every pack emits pages with \`t\` in scope`, async () => {
+    it(`${example.ddd}: every pack that renders it emits pages with \`t\` in scope`, async () => {
       const source = readFileSync(example.ddd, "utf8");
       const offenders: string[] = [];
 
       for (const pack of reactBuildPacks) {
         const id = reactPackId(pack);
         const injected = forReferencePair(injectDesign(source, id));
+        if (!rendersOn(example, pack)) {
+          await expect(generateSystemFiles(injected)).rejects.toThrow(REFUSED_CELL);
+          continue;
+        }
         const files = await generateSystemFiles(injected);
 
         // Per-cell floor: a cell that emitted nothing would contribute an
@@ -84,11 +94,10 @@ describe("emitted pages never call `t(` without binding it — the full react ma
   // An example with i18n off emits no `t(` at all, so a green per-example case
   // does not by itself prove the sweep reached the translate runtime — and if
   // the walker stopped emitting `t(` everywhere, all 20 cases would still pass.
-  // This anchors the whole sweep against the exact cell that was red on main
-  // for ten consecutive sweeps: it must translate, and it must bind.
+  // This anchors the sweep on one cell: it must translate, and it must bind.
   it("the sweep actually reaches translated pages (else all 20 cases are vacuous)", async () => {
     const source = readFileSync("web/src/examples/expression-showcase.ddd", "utf8");
-    const files = await generateSystemFiles(injectDesign(source, "mantine@v9"));
+    const files = await generateSystemFiles(injectDesign(source, "shadcn@v4"));
     const translating = translatingPages(files, REACT_PAGES);
 
     expect(
