@@ -43,7 +43,7 @@ export class DddNodeKindProvider extends DefaultNodeKindProvider {
         return SymbolKind.Package;
       case "Deployable":
         // A deployable is a runnable deployment unit grouping contexts +
-        // dataSources — module-like, not a Constructor (which implies
+        // resources — module-like, not a Constructor (which implies
         // instantiation).
         return SymbolKind.Module;
       default:

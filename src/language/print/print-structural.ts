@@ -530,7 +530,7 @@ function printDeployable(node: Deployable): string {
     items.push(`contexts: [${node.contextRefs.map((r) => r.$refText).join(", ")}]`);
   }
   if (node.dataSourceRefs.length > 0) {
-    items.push(`dataSources: [${node.dataSourceRefs.map((r) => r.$refText).join(", ")}]`);
+    items.push(`resources: [${node.dataSourceRefs.map((r) => r.$refText).join(", ")}]`);
   }
   if (node.adapters.length > 0) {
     items.push(`adapters: [${node.adapters.map((r) => r.$refText).join(", ")}]`);

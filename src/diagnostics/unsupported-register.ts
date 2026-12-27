@@ -135,7 +135,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#8376",
   },
   {
-    code: "loom.datasource-several-databases-unsupported",
+    code: "loom.resource-several-databases-unsupported",
     kind: "gap",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",
     what:

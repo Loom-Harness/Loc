@@ -395,18 +395,18 @@ Deployable:
             // Contexts the deployable hosts (refs are BoundedContext, not the
             // subdomain wrappers).
             ('contexts' ':' ('[' contextRefs+=[BoundedContext:ID] (',' contextRefs+=[BoundedContext:ID])* ','? ']' | contextRefs+=[BoundedContext:ID]) ','?)
-            // The deployable's dataSource ↔ context bindings.  Each ref points
-            // at a system-level `dataSource { for: …, kind: …, use: … }`
-            // declaration. Validator enforces (a) every listed dataSource's
+            // The deployable's resource ↔ context bindings.  Each ref points
+            // at a system-level `resource { for: …, kind: …, use: … }`
+            // declaration. Validator enforces (a) every listed resource's
             // `for:` is one of `contexts:`; (b) per (context, kind) uniqueness;
-            // (c) every aggregate's required kind has a matching dataSource for
+            // (c) every aggregate's required kind has a matching resource for
             // its hosting context.
-          | ('dataSources' ':' ('[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' | dataSourceRefs+=[Resource:LooseName]) ','?)
+          | ('resources' ':' ('[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' | dataSourceRefs+=[Resource:LooseName]) ','?)
             // The hand-written adapter bound to each port of the hosted
             // contexts, one per port (target-language.md §10).
           | ('adapters' ':' ('[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' | adapters+=[Adapter:ID]) ','?)
             // The deployable's channelSource bindings — the messaging twin of
-            // `dataSources:` (channels.md §"Surface — transport binding",
+            // `resources:` (channels.md §"Surface — transport binding",
             // M-T4.4).  Each ref points at a system-level `channelSource`
             // declaration; listing one wires this deployable onto that
             // channel's broker transport (producer and/or consumer side —
@@ -434,7 +434,7 @@ Deployable:
             // form was removed — set `framework:` on the `ui` declaration.)
           | (uiSugar=UiSugarBinding | uiCompose=UiComposeBinding)
             // `hosts:` is the host↔ui relation. Bracketed multi form mirrors
-            // `contexts:`/`dataSources:`; the bare single form takes one ref.
+            // `contexts:`/`resources:`; the bare single form takes one ref.
             // (The bracketed form avoids the unbracketed-comma swallow where
             // `hosts: A, design` would read `design` as another ref.)
           | ('hosts' ':' (
@@ -764,8 +764,8 @@ HttpMethod returns string:
 // ---- storage declaration (system-level) ------------------------
 //
 // First-class declaration of a storage instance — a typed slot the deployable
-// composition picks up via the `dataSources:` clause (a deployable lists the
-// system-level `dataSource { for:, kind:, use: }` bindings it hosts).
+// composition picks up via the `resources:` clause (a deployable lists the
+// system-level `resource { for:, kind:, use: }` bindings it hosts).
 // Reusable across deployables (one Postgres serves the api server + worker
 // service).
 //
@@ -2436,7 +2436,7 @@ SoftKeywordsExceptSort returns string:
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'
        | 'covers' | 'criterion' | 'cron'
-      | 'dataSources' | 'date' | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
+      | 'date' | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
       | 'design'  | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'exposed'
        | 'enforcement' | 'entitles' | 'env'  | 'error' | 'event'
       | 'eventLog' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
@@ -2451,7 +2451,7 @@ SoftKeywordsExceptSort returns string:
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  
       | 'readonly'     | 'reply'
-       | 'requirement' | 'resource' | 'response' | 'retention'
+       | 'requirement' | 'resource' | 'resources' | 'response' | 'retention'
       | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select'
       | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'sessions' | 'share'
       | 'shape'   | 'slot' 

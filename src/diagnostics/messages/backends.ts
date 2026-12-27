@@ -355,7 +355,7 @@ export const messages = {
     binding: unknown;
     asked: unknown;
   }) =>
-    `Deployable '${p.name}' selects 'persistence: dapper', but its dataSource binding ` +
+    `Deployable '${p.name}' selects 'persistence: dapper', but its resource binding ` +
     `'${p.binding}' declares '${p.asked}'. The Dapper repositories name every table ` +
     `UNQUALIFIED and unprefixed, so the migrations would create prefixed tables that no ` +
     `statement ever reads. Use 'persistence: efcore' on this deployable, or drop the clause.`,
@@ -364,7 +364,7 @@ export const messages = {
     binding: unknown;
     asked: unknown;
   }) =>
-    `Deployable '${p.name}' selects 'persistence: mikroorm', but its dataSource binding ` +
+    `Deployable '${p.name}' selects 'persistence: mikroorm', but its resource binding ` +
     `'${p.binding}' declares '${p.asked}'. The MikroORM entities name every table ` +
     `UNQUALIFIED and unprefixed, so the migrations would create prefixed tables that no ` +
     `statement ever reads. Use 'persistence: drizzle' on this deployable, or drop the clause.`,

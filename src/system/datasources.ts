@@ -13,11 +13,11 @@ import { isRelational } from "../util/source-types.js";
 // `docs/datasources.md` — a derived markdown view of how `dataSource`
 // declarations route domain contexts to physical storage.
 //
-// The dataSource validators (`src/ir/validate/validate.ts` +
+// The resource validators (`src/ir/validate/validate.ts` +
 // `src/language/validators/datasource.ts`) catch errors against this
 // graph; this artifact catches *intent drift* — a reviewer skimming
 // a PR diff can see "before" vs. "after" of the resolved routing
-// without crawling individual deployable / dataSource declarations.
+// without crawling individual deployable / resource declarations.
 //
 // Two sections per system:
 //
@@ -67,7 +67,7 @@ export function renderDataSourcesMd(sys: DeclaredSystemIR): string {
       out.push("");
       const rows = collectRows(dep, dsByName, storageByName);
       if (rows.length === 0) {
-        out.push("_No dataSource bindings._");
+        out.push("_No resource bindings._");
       } else {
         out.push("| Context | Kind | Resource | Storage | Storage type | Schema | TablePrefix |");
         out.push("| --- | --- | --- | --- | --- | --- | --- |");
@@ -98,12 +98,12 @@ export function renderDataSourcesMd(sys: DeclaredSystemIR): string {
     out.push("");
   }
 
-  // ---- Unused dataSources ----
+  // ---- Unused resources ----
   const referenced = new Set<string>();
   for (const dep of backends) for (const n of dep.dataSourceNames ?? []) referenced.add(n);
   const unused = sys.dataSources.filter((ds) => !referenced.has(ds.name));
   if (unused.length > 0) {
-    out.push("## Unused dataSources");
+    out.push("## Unused resources");
     out.push("");
     out.push(
       "Declared at system scope but not listed on any deployable — generates no routing config:",

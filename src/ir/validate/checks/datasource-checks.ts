@@ -84,8 +84,8 @@ export function validateDataSourceCoverage(sys: DeclaredSystemIR, diags: LoomDia
         if (covered.has(key)) continue;
         diags.push({
           severity: "error",
-          code: "loom.datasource-binding-missing",
-          message: diagMessage("loom.datasource-binding-missing", {
+          code: "loom.resource-binding-missing",
+          message: diagMessage("loom.resource-binding-missing", {
             name: dep.name,
             ctxName,
             aggName: agg.name,
@@ -126,8 +126,8 @@ export function validateDataSourceCoverage(sys: DeclaredSystemIR, diags: LoomDia
       if (!reason) continue;
       diags.push({
         severity: "warning",
-        code: "loom.datasource-unused",
-        message: diagMessage("loom.datasource-unused", {
+        code: "loom.resource-unused",
+        message: diagMessage("loom.resource-unused", {
           name: dep.name,
           dsName: ds.name,
           kind: ds.kind,
@@ -183,8 +183,8 @@ export function validateSingleStoragePerType(sys: DeclaredSystemIR, diags: LoomD
       if (storages.size < 2) continue;
       diags.push({
         severity: "error",
-        code: "loom.datasource-multiple-storages",
-        message: diagMessage("loom.datasource-multiple-storages#context", {
+        code: "loom.resource-multiple-storages",
+        message: diagMessage("loom.resource-multiple-storages#context", {
           name: dep.name,
           context,
           storages: [...storages.keys()].map((n) => `'${n}'`).join(" and "),
@@ -201,8 +201,8 @@ export function validateSingleStoragePerType(sys: DeclaredSystemIR, diags: LoomD
       const names = [...storages.keys()];
       diags.push({
         severity: "error",
-        code: "loom.datasource-multiple-storages",
-        message: diagMessage("loom.datasource-multiple-storages", {
+        code: "loom.resource-multiple-storages",
+        message: diagMessage("loom.resource-multiple-storages", {
           name: dep.name,
           type,
           storages: names.map((n) => `'${n}'`).join(" and "),
@@ -771,7 +771,7 @@ export function validateVanillaDocumentScope(sys: SystemIR, diags: LoomDiagnosti
 
 /** `loom.resource-op-unlisted`: a workflow or handler of a hosted context calls a
  *  resource the deployable does not list.  A backend writes a client for each
- *  resource in `dataSources:`, so the call would name one that is not there.  A
+ *  resource in `resources:`, so the call would name one that is not there.  A
  *  call outside those bodies is `loom.resource-op-outside-workflow`'s. */
 function checkBodiesResourcesListed(
   dep: DeployableIR,

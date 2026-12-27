@@ -15,7 +15,7 @@
 // `sendOnce`, `claimDelivery` and `countCall` have one shape: each makes its own system
 // scope and hands its caller the answer, never the scope.
 // Drizzle only: on MikroORM such a send is refused
-// (`loom.datasource-several-databases-unsupported`).
+// (`loom.resource-several-databases-unsupported`).
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";

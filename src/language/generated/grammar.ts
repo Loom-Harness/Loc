@@ -2999,7 +2999,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 "elements": [
                   {
                     "$type": "Keyword",
-                    "value": "dataSources"
+                    "value": "resources"
                   },
                   {
                     "$type": "Keyword",
@@ -17829,10 +17829,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           },
           {
             "$type": "Keyword",
-            "value": "dataSources"
-          },
-          {
-            "$type": "Keyword",
             "value": "date"
           },
           {
@@ -18238,6 +18234,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "resource"
+          },
+          {
+            "$type": "Keyword",
+            "value": "resources"
           },
           {
             "$type": "Keyword",

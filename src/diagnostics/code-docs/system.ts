@@ -65,10 +65,10 @@ export const anchors: Readonly<Record<string, string>> = {
     "14-apis-storage-resources-channels.md#the-knobs-and-their-guards",
 
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
-  "loom.datasource-context-unlisted": "14-apis-storage-resources-channels.md#resource",
-  "loom.datasource-duplicate": "14-apis-storage-resources-channels.md#resource",
-  "loom.datasource-multiple-storages": "14-apis-storage-resources-channels.md#resource",
-  "loom.datasource-several-databases-unsupported": "14-apis-storage-resources-channels.md#resource",
+  "loom.resource-context-unlisted": "14-apis-storage-resources-channels.md#resource",
+  "loom.resource-duplicate": "14-apis-storage-resources-channels.md#resource",
+  "loom.resource-multiple-storages": "14-apis-storage-resources-channels.md#resource",
+  "loom.resource-several-databases-unsupported": "14-apis-storage-resources-channels.md#resource",
   "loom.deployable-shares-context": "02-systems-and-topology.md#deployable",
   "loom.serves-on-frontend":
     "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",
