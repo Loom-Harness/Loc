@@ -595,18 +595,19 @@ describe("what a probe expects of a server that is right", () => {
   const checksOf = (set: ProbeSet) =>
     set.probes.flatMap((p) => p.steps.flatMap((s) => s.expect.map((c) => ({ p, s, c }))));
 
+  // A foreign row's refusal is compared by its problem code, `/code` too.
   it("reads no `secret` field back", async () => {
     const source = readFileSync("test/behavioral/leaks/secret-exits.ddd", "utf8");
     for (const m of [await loadSource(source), await loadFixture("secret-flow")]) {
       const pointers = checksOf(probesOf(m)).flatMap(({ c }) =>
-        c.kind === "json" ? [c.pointer] : [],
+        c.kind === "json" && c.value !== "{{foreign}}" ? [c.pointer] : [],
       );
       for (const secret of ["/hash", "/spare", "/code", "/tokenHash", "/previous"]) {
         expect(pointers).not.toContain(secret);
       }
     }
     const pointers = checksOf(probesOf(await loadSource(source))).flatMap(({ c }) =>
-      c.kind === "json" ? [c.pointer] : [],
+      c.kind === "json" && c.value !== "{{foreign}}" ? [c.pointer] : [],
     );
     expect(pointers).toContain("/name");
   });
