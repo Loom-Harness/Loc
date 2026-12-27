@@ -119,5 +119,16 @@
     "explicitHandler GET /api/memos": "sharedTenancyIdentity",
     "explicitHandler GET /api/sheets": "sharedTenancyIdentity",
     "explicitHandler GET /api/crates": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    },
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
   }
 }
