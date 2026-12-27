@@ -52,7 +52,7 @@ immutable slug: string sensitive(pii) of this = "" check slug != ""`),
       command K { secret pin: string }
       port P { read ask(q: string): string }
     } }
-    adapter Http(secret key: string, retries: int?) for C.P;
+    adapter Http(secret key: string, retries: int?) for C.P
     }`);
     expect(r.fields).toEqual(["city", "secret phone", "note", "internal batch", "secret pin"]);
     expect(printStructural(r.model.members[0]!)).toContain(
