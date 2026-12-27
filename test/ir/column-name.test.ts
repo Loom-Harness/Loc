@@ -17,6 +17,8 @@ const text: TypeIR = { kind: "primitive", name: "string" };
 const ROWS: readonly [name: string, type: TypeIR, live: string, frozen: string][] = [
   ["customer", id, "customer_id", "customer"],
   ["customerId", id, "customer_id", "customer_id"],
+  ["customerID", id, "customer_id", "customer_id"],
+  ["customer_id", id, "customer_id", "customer_id"],
   ["customer", optionalId, "customer_id", "customer"],
   ["customerId", optionalId, "customer_id", "customer_id"],
   ["billTo", id, "bill_to_id", "bill_to"],
