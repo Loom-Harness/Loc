@@ -92,6 +92,7 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
             ...(args.deployable.persistence === "mikroorm"
               ? []
               : [RUNTIME_ENV.dbPoolMax, RUNTIME_ENV.dbPoolTimeoutMs]),
+            RUNTIME_ENV.outboxMaxAttempts,
             RUNTIME_ENV.maxBodyBytes,
             RUNTIME_ENV.maxUploadBytes,
           ],
