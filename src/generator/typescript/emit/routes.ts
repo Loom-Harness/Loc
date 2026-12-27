@@ -25,6 +25,7 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
+import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
@@ -516,7 +517,8 @@ export function renderHttpIndex(
   const checkSchema = !usingMikro && options.checkSchema === true;
   // Abstract bases (aggregate-inheritance.md) own only the shared TPH table —
   // no domain module, repository, or routes — so they're never mounted here.
-  const aggregates = ctx.aggregates.filter((a) => !a.isAbstract);
+  // A built-in each context holds has written routes only.
+  const aggregates = ctx.aggregates.filter((a) => !a.isAbstract && !servedPerContext(a));
   // Polymorphic base reads (aggregate-inheritance.md) — the paged
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
   // persistence adapter.

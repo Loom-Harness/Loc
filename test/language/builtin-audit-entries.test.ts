@@ -129,7 +129,7 @@ describe("built-in AuditEntry", () => {
     for (const name of ["AuditEntryRepository", "AuditEntryResponse", "AuditKind"]) {
       const { diagnostics } = await parseString(`context X { valueObject ${name} { v: int } }`);
       expect(diagnostics.map((d) => d.message).join("\n"), name).toMatch(
-        /is a Loom keyword|reserved/,
+        /is a declaration Loom provides/,
       );
     }
   });
@@ -151,7 +151,7 @@ describe("built-in AuditEntry", () => {
     const files = await generateSystemFiles(system());
     const schema = nodeFile(files, "d/db/schema.ts") ?? "";
     const table =
-      /export const auditEntries = \w+Schema\.table\("audit_entries", \{([\s\S]*?)\n\}(?:\)|, \(table\) => )/.exec(
+      /export const auditEntriesOf\w+ = \w+Schema\.table\("audit_entries", \{([\s\S]*?)\n\}(?:\)|, \(table\) => )/.exec(
         schema,
       );
     expect(table, "audit_entries table in the drizzle schema").not.toBeNull();

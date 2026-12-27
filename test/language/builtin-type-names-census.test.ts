@@ -7,7 +7,7 @@
 //     the list;
 //   - no other source file keeps its own set of reserved built-in names;
 //   - every listed name, declared by an author, is refused with
-//     `loom.parse-error#reserved-name`.
+//     `loom.parse-error#built-in-name`.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -137,7 +137,8 @@ describe("built-in type names census", () => {
       const refused = diagnostics.filter(
         (d) =>
           String(d.message).startsWith(`'${name}' is a Loom keyword`) ||
-          String(d.message).startsWith(`'${name}' is a built-in type`),
+          String(d.message).startsWith(`'${name}' is a built-in type`) ||
+          String(d.message).startsWith(`'${name}' is a declaration Loom provides`),
       );
       expect(refused.length, diagnostics.map((d) => d.message).join("\n")).toBeGreaterThan(0);
     });
