@@ -1683,8 +1683,9 @@ the conforming backends, and the fix that established it.
   changed. .NET / Java / Elixir are unchanged.
 - **Historical rows.** Values node and python persisted before this rule are
   NOT rewritten — see [`migrations.md`](migrations.md).
-- **Not part of the guarantee (named, handed off).** node computes at decimal.js's
-  default 20 significant digits (python/.NET/Elixir 28; Java exact for `+ - *`,
+- **Not part of the guarantee (named, handed off).** node computes with
+  76 significant digits, enough for a product of two of the largest
+  `decimal(p, s)` (python/.NET/Elixir 28; Java exact for `+ - *`,
   34 digits for `/`) — every value above agrees after the narrowing, and a
   result that differs only in its 18th–28th digit is the precision-alignment
   follow-up, not a conformance claim here. The wire-boundary zod `.refine` node

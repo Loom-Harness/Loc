@@ -8,6 +8,7 @@
 // src/generator/react/api-builder.ts.
 // ---------------------------------------------------------------------------
 
+import { isNumberSized, sizeOf } from "../../ir/enrich/codec.js";
 import type { FormTextKind } from "../../ir/plan/form-text.js";
 import { unionInstanceName } from "../../ir/stdlib/unions.js";
 import type { InvariantIR, OperationIR, TypeIR } from "../../ir/types/loom-ir.js";
@@ -270,6 +271,22 @@ export function formTextZod(kind: FormTextKind, optional: boolean): string {
   return `${optional ? "formNumberOpt" : "formNumber"}(${JSON.stringify(kind)})`;
 }
 
+/** The request schema of a `decimal(p, s)` with a size of its own: `exactText` /
+ *  `exactTextOpt` from `lib/schemas`, which also read what the server answers, since
+ *  a value object has one schema for both. */
+export function exactTextZod(t: TypeIR, optional: boolean): string | undefined {
+  if (t.kind !== "primitive" || t.precision === undefined) return undefined;
+  const { precision, scale } = sizeOf(t);
+  return `${optional ? "exactTextOpt" : "exactText"}(${precision}, ${scale})`;
+}
+
+/** The schema of a `decimal(p, s)` the server answers as a JSON number. */
+export function exactValueZod(t: TypeIR): string | undefined {
+  if (t.kind !== "primitive" || t.precision === undefined) return undefined;
+  const size = sizeOf(t);
+  return isNumberSized(size) ? `exactValue(${size.scale})` : undefined;
+}
+
 /** A request field the client may omit: its rules skip the absent value. */
 export function isOptionalRequest(t: TypeIR): boolean {
   return wireTypeInfo(t, "request").isNullable;
@@ -298,7 +315,7 @@ export function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): s
   if (info.isNullable) {
     const inner = peelNullable(t);
     const text = parsedTextKind(inner);
-    if (text) return formTextZod(text, true);
+    if (text) return exactTextZod(inner, true) ?? formTextZod(text, true);
     const base = `${zodForRequest(inner, isRecord)}.nullish()`;
     // A cleared optional text-like input (a text box, a date, a picker or an
     // enum select left on "") means ABSENT: the form submits `null`, never
@@ -316,7 +333,7 @@ export function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): s
   }
   switch (info.refKind) {
     case "primitive":
-      return REQUEST_PRIMITIVE[info.primitive!];
+      return exactTextZod(t, false) ?? REQUEST_PRIMITIVE[info.primitive!];
     case "id":
       // Mirrors the server's request-side rule (`zodFor` in the Hono
       // routes-builder): a reference is a uuid on the wire, so the FORM
@@ -354,8 +371,9 @@ function valueObjectFieldZod(t: TypeIR): string {
   // A parsed-text kind holds the typed text in a form; a read's number or
   // money string parses through the same rule unchanged.
   const info = wireTypeInfo(t, "request");
-  const text = parsedTextKind(info.isNullable ? peelNullable(t) : t);
-  if (text) return formTextZod(text, info.isNullable);
+  const held = info.isNullable ? peelNullable(t) : t;
+  const text = parsedTextKind(held);
+  if (text) return exactTextZod(held, info.isNullable) ?? formTextZod(text, info.isNullable);
   const base = zodForResponseInner(t);
   if (!info.isNullable) return base;
   return emptyIsAbsent(peelNullable(t)) ? `z.literal("").transform(() => null).or(${base})` : base;
@@ -386,7 +404,7 @@ export function zodForResponseInner(t: TypeIR): string {
   if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t))})`;
   switch (info.refKind) {
     case "primitive":
-      return RESPONSE_PRIMITIVE[info.primitive!];
+      return exactValueZod(t) ?? RESPONSE_PRIMITIVE[info.primitive!];
     case "id":
       return "z.string()";
     case "enum":

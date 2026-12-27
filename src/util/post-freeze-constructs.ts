@@ -157,6 +157,9 @@ const SORTED = [
    *  body runs before an answer is sent (`readObserversAt`,
    *  `src/ir/plan/read-observers.ts`). */
   "member:observeRead@context",
+  /** `money * money`, `rate / money`: a product or quotient of two exact decimals,
+   *  whose digits outrun a frozen backend's working precision. */
+  "op:exactProduct@body",
   /** A member named by a word only the one name rule admits: an operation,
    *  function, `create` or enum value called by a grammar keyword or a
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live
@@ -328,6 +331,9 @@ const SORTED = [
   /** A `bytes(max: N)` field on a request record: the request door reads it
    *  as a raw body or a base64 JSON string and refuses one over its maximum. */
   "type:bytes@record",
+  /** A `decimal(p, s)` with a size of its own (`src/util/exact-decimal.ts`): its
+   *  column, its wire form and its check against the declared digits. */
+  "type:exactDecimal@model",
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */

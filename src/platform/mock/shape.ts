@@ -10,6 +10,7 @@
 // that description from the IR, once, at emit time.
 // ---------------------------------------------------------------------------
 
+import { isNumberSized, sizeOf } from "../../ir/enrich/codec.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -69,8 +70,9 @@ export function specForType(t: TypeIR, ctx: BoundedContextIR, depth = 0): MockTy
           return { k: "text" };
         case "int":
         case "long":
-        case "decimal":
         case "money":
+          return { k: isNumberSized(sizeOf(t)) ? "decimal" : "money" };
+        case "decimal":
         case "bool":
         case "datetime":
         case "date":

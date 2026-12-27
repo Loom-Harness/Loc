@@ -23,7 +23,13 @@ import { clientAggregates, clientFinds } from "./contract.js";
 import { payloadTypeName, typeBlankBlocks, typeFormText } from "./form-spec.js";
 import { withFormTextImports } from "./form-text-runtime.js";
 import { contractUsesMoney } from "./usage-flags.js";
-import { emitEnumSchema, emitValueObjectSchema, formTextZod, schemaRef } from "./zod-schemas.js";
+import {
+  emitEnumSchema,
+  emitValueObjectSchema,
+  exactTextZod,
+  formTextZod,
+  schemaRef,
+} from "./zod-schemas.js";
 
 // ---------------------------------------------------------------------------
 // Workflow API module + Playwright page object emission.
@@ -348,7 +354,7 @@ function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
         case "long":
         case "decimal":
         case "money":
-          return formTextZod(t.name, false);
+          return exactTextZod(t, false) ?? formTextZod(t.name, false);
         case "string":
         case "guid":
           return "z.string()";
@@ -385,7 +391,9 @@ function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
       return `z.array(${zodForRequest(t.element, isRecord)})`;
     case "optional": {
       const text = typeFormText(t.inner);
-      return text ? formTextZod(text, true) : `${zodForRequest(t.inner, isRecord)}.nullish()`;
+      return text
+        ? (exactTextZod(t.inner, true) ?? formTextZod(text, true))
+        : `${zodForRequest(t.inner, isRecord)}.nullish()`;
     }
     case "action":
     case "slot":

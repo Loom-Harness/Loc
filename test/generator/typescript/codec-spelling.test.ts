@@ -22,21 +22,21 @@ import type { TypeIR } from "../../../src/ir/types/loom-ir.js";
 
 describe("drizzle columns", () => {
   it("spells each scalar column as the schema emitter always has", () => {
-    expect(spellMarkers(drizzleScalarColumn("int", "n"))).toBe('integer("n")');
-    expect(spellMarkers(drizzleScalarColumn("long", "n"))).toBe('bigint("n", { mode: "number" })');
-    expect(spellMarkers(drizzleScalarColumn("decimal", "n"))).toBe('numeric("n")');
-    expect(spellMarkers(drizzleScalarColumn("money", "n"))).toBe(
+    expect(spellMarkers(drizzleScalarColumn(prim("int"), "n"))).toBe('integer("n")');
+    expect(spellMarkers(drizzleScalarColumn(prim("long"), "n"))).toBe('bigint("n", { mode: "number" })');
+    expect(spellMarkers(drizzleScalarColumn(prim("decimal"), "n"))).toBe('numeric("n")');
+    expect(spellMarkers(drizzleScalarColumn(prim("money"), "n"))).toBe(
       'numeric("n", { precision: 19, scale: 4 })',
     );
-    expect(spellMarkers(drizzleScalarColumn("string", "n"))).toBe('text("n")');
-    expect(spellMarkers(drizzleScalarColumn("bool", "n"))).toBe('boolean("n")');
-    expect(spellMarkers(drizzleScalarColumn("date", "n"))).toBe('date("n", { mode: "string" })');
-    expect(spellMarkers(drizzleScalarColumn("datetime", "n"))).toBe(
+    expect(spellMarkers(drizzleScalarColumn(prim("string"), "n"))).toBe('text("n")');
+    expect(spellMarkers(drizzleScalarColumn(prim("bool"), "n"))).toBe('boolean("n")');
+    expect(spellMarkers(drizzleScalarColumn(prim("date"), "n"))).toBe('date("n", { mode: "string" })');
+    expect(spellMarkers(drizzleScalarColumn(prim("datetime"), "n"))).toBe(
       'timestamp("n", { withTimezone: true })',
     );
-    expect(spellMarkers(drizzleScalarColumn("guid", "n"))).toBe('uuid("n")');
-    expect(spellMarkers(drizzleScalarColumn("json", "n"))).toBe('jsonb("n")');
-    expect(spellMarkers(drizzleScalarColumn("File", "n"))).toBe('jsonb("n")');
+    expect(spellMarkers(drizzleScalarColumn(prim("guid"), "n"))).toBe('uuid("n")');
+    expect(spellMarkers(drizzleScalarColumn(prim("json"), "n"))).toBe('jsonb("n")');
+    expect(spellMarkers(drizzleScalarColumn(prim("File"), "n"))).toBe('jsonb("n")');
   });
 
   it("spells an id column as the guid's uuid", () => {

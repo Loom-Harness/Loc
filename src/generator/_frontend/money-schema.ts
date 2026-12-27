@@ -12,6 +12,8 @@
 // decimal.js instances (a computed sum has no stored scale to keep), and a form
 // value the money input built is passed through untouched.
 
+import { MAX_NUMBER_DIGITS, MAX_PRECISION } from "../../util/exact-decimal.js";
+
 /** `src/lib/schemas.ts` money block — framework-neutral TypeScript. */
 export const MONEY_SCHEMA_TS = `// Auto-generated.  Do not edit by hand.
 import Decimal from "decimal.js";
@@ -96,4 +98,65 @@ function keepScale(d: Decimal, wire: string): Decimal {
   Object.defineProperty(d, "toJSON", { value: text });
   return d;
 }
+`;
+
+/** The block of `src/lib/schemas.ts` a page with a `decimal(p, s)` adds: the same
+ *  parse as `money`'s, held to the declared size, so a form refuses the digits the
+ *  server would refuse.  A size a JSON number carries is sent as one. */
+export const EXACT_DECIMAL_SCHEMAS_TS = `
+// A product of two exact decimals has up to ${2 * MAX_PRECISION} digits; decimal.js keeps 20 by default.
+Decimal.set({ precision: ${2 * MAX_PRECISION} });
+
+/** Why \`text\` is no \`decimal(precision, scale)\`, or undefined when it is one. */
+function misfit(text: string, precision: number, scale: number): string | undefined {
+  const [whole = "", fraction = ""] = text.replace(/^-/, "").split(".");
+  if (whole.replace(/^0+/, "").length > precision - scale)
+    return \`At most \${precision - scale} digits before the point\`;
+  if (fraction.replace(/0+$/, "").length > scale) return \`At most \${scale} digits after the point\`;
+  return undefined;
+}
+
+/** Pin a typed value to its text: it renders as typed, and is sent as that text, or as
+ *  the number the text spells when \`precision\` fits a JSON number. */
+function asSized(text: string, precision: number): Decimal {
+  const d = asTyped(new Decimal(text), text);
+  if (precision <= ${MAX_NUMBER_DIGITS}) Object.defineProperty(d, "toJSON", { value: () => Number(text) });
+  return d;
+}
+
+function readSized(
+  v: Decimal | string | number,
+  precision: number,
+  scale: number,
+  ctx: z.RefinementCtx,
+): Decimal {
+  if (v instanceof Decimal) return v;
+  if (typeof v === "number") return keepScale(new Decimal(v), new Decimal(v).toFixed(scale));
+  const parsed = parseFormText("money", v, false);
+  if (!parsed.ok) return refuseFormText(ctx, parsed.refusal);
+  const text = parsed.value as string;
+  const why = misfit(text, precision, scale);
+  if (why === undefined) return asSized(text, precision);
+  ctx.addIssue({ code: z.ZodIssueCode.custom, message: why });
+  return z.NEVER;
+}
+
+/** A form field of a \`decimal(precision, scale)\`: the text the user typed. */
+export const exactText = (precision: number, scale: number) =>
+  z
+    .union([z.instanceof(Decimal), z.string(), z.number()])
+    .transform((v, ctx): Decimal => readSized(v, precision, scale, ctx));
+
+/** An optional one: a blank is \`null\`, a key the form does not carry stays absent. */
+export const exactTextOpt = (precision: number, scale: number) =>
+  z
+    .union([z.instanceof(Decimal), z.string(), z.number(), z.null()])
+    .transform((v, ctx): Decimal | null =>
+      v === null || (typeof v === "string" && v.trim() === "") ? null : readSized(v, precision, scale, ctx),
+    )
+    .optional();
+
+/** A \`decimal(p, scale)\` the server answers as a number, shown with its own digits. */
+export const exactValue = (scale: number) =>
+  z.number().transform((n) => keepScale(new Decimal(n), new Decimal(n).toFixed(scale)));
 `;

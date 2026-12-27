@@ -84,9 +84,9 @@ describe("RS-37 — node computes decimal arithmetic through decimal.js", () => 
     expect(Object.keys(pkg.dependencies)).toContain("decimal.js");
   });
 
-  it("configures 28 significant digits at boot and in the vitest setup", async () => {
+  it("configures the significant digits of a product of two exact decimals at boot and in the vitest setup", async () => {
     const setup = await file("node", "d/platform/lib/decimal-setup.ts");
-    expect(setup).toContain("Decimal.set({ precision: 28 });");
+    expect(setup).toContain("Decimal.set({ precision: 76 });");
     expect(await file("node", "d/host/index.ts")).toContain(
       'import "../platform/lib/decimal-setup";',
     );

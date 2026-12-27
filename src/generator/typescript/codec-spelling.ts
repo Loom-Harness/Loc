@@ -10,7 +10,6 @@
 // anywhere else.
 
 import {
-  type CodecPrimitive,
   envelopeInstantWire,
   idColumn,
   instantWire,
