@@ -1036,8 +1036,7 @@ export function emitUserComponent(
     }
   }
   // Another record is another instance: what was typed for one is not carried to
-  // the next.  No other argument counts, or a text typed on the page would start
-  // the component anew on every keystroke.
+  // the next.
   if (records.length > 0 && isReferencePair(ctx))
     attrs.unshift(
       `key={${records.length === 1 ? records[0] : `[${records.join(", ")}].join("/")`}}`,
@@ -1057,7 +1056,10 @@ export function emitUserComponent(
 }
 
 /** The id of the record an argument hands to a component: an `X id`, or an
- *  aggregate's own. */
+ *  aggregate's own.  A page starts anew for every parameter of its path, but a path
+ *  does not change while the user types.  A text argument does, and would clear the
+ *  component on every keystroke, so it names no record here: a component told its
+ *  record by a text key keeps its state when that key changes. */
 function recordOf(arg: ExprIR, type: TypeIR | undefined, ctx: WalkContext): string | undefined {
   const t = type?.kind === "optional" ? type.inner : type;
   if (t?.kind === "id") return emitArgument(asPropValue(arg, t), ctx);

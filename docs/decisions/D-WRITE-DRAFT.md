@@ -24,7 +24,8 @@ them until the write has its answer.
   store's two are told apart by their code, and a bare 403 or 409 leaves the first
   request open: the user is told that it may have been saved, and nothing is sent.
 - A page is mounted anew per path, and its `navigate` ends with it. A component is
-  mounted anew per record it is given.
+  mounted anew per record it is given: per `X id` or aggregate argument, not per
+  text argument, which may change while the user types.
 - Every loaded read is refreshed after a write, answered or not. A handler saves
   other aggregates and projections fold its events, so the page cannot tell which
   reads a write changed; and one without an answer may have changed as much.
@@ -43,6 +44,7 @@ repeat would run the write again. The generated app knows its server
 that the write may have been saved, and the one after it is a new write. What the
 draft promises there is the record, the version, one send at a time and the screen.
 
-**Not covered.** A call of the api client by hand is an attempt of its own.
+**Not covered.** A component told its record by a text key keeps its `state` when
+that key changes. A call of the api client by hand is an attempt of its own.
 
 **Enforced by:** `test/kit/react-draft.test.ts`, `test/generator/react/write-census.test.ts`
