@@ -56,7 +56,7 @@ describe("validation — Phase B top-level function", () => {
   it("rejects mutual recursion — loom.function-recursive", async () => {
     const { diagnostics } = await parseString(
       wrap(
-        `function even(n: int): bool = n == 0 || odd(n - 1)
+        `function even(n: int): bool = n == 0 or odd(n - 1)
          function odd(n: int): bool = n == 1 || even(n - 1)`,
         `derived e: bool = even(quantity)`,
       ),

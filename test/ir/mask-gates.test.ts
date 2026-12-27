@@ -136,7 +136,7 @@ describe("mask write gate", () => {
       ["a part inside a part", 'box := Box { note: "n", inner: x > 0 ? spare : main }'],
       [
         "the same out of another part",
-        'box := Box { note: "n", inner: x > 0 && twin != null ? twin.inner : null }',
+        'box := Box { note: "n", inner: x > 0 and twin != null ? twin.inner : null }',
       ],
       [
         "the same, where a branch chose",

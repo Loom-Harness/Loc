@@ -71,7 +71,7 @@ describe("a form an `if` condition leaves out", () => {
     ["b ? b : false", "(b ? b : false)"],
     ["(b) ? b : false", "((b) ? b : false)"],
     ["match { b => true else => false }", "(match { b => true else => false })"],
-    ["b && match { b => true else => false }", "b && (match { b => true else => false })"],
+    ["b and match { b => true else => false }", "b and (match { b => true else => false })"],
     ["p == P { n: 1 }", "p == (P { n: 1 })"],
     ["P { n: 1 } == p", "(P { n: 1 }) == p"],
   ])("says to parenthesise it: `%s`", async (form, fixed) => {

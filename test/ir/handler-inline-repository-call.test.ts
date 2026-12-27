@@ -30,11 +30,11 @@ language Domain { term Item { plural: Items } }
 describe(CODE, () => {
   it.each([
     [
-      "a `&&` right operand",
+      "a `and` right operand",
       "query Q { n: int }  queryHandler Q(q: Q): bool { return q.n > 0 and Item.all(Big(q.n)).count > 0 }",
     ],
     [
-      "a `||` right operand",
+      "a `or` right operand",
       "query Q { n: int }  queryHandler Q(q: Q): bool { return q.n > 0 or Item.all(Big(q.n)).count > 0 }",
     ],
     [
@@ -65,7 +65,7 @@ describe(CODE, () => {
       "query Q { n: int }  queryHandler Q(q: Q): int { return Item.all(Big(q.n)).count > 0 ? 1 : 0 }",
     ],
     [
-      "a `&&` left operand",
+      "a `and` left operand",
       "query Q { n: int }  queryHandler Q(q: Q): bool { return Item.all(Big(q.n)).count > 0 and q.n > 0 }",
     ],
     [

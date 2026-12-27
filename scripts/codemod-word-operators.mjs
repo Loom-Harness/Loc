@@ -153,7 +153,7 @@ export const rewrite = (source) => apply(source, operatorEdits(source));
 // Is a piece of text Loom?
 // ---------------------------------------------------------------------------
 
-const hasOperator = (s) => /&&|\|\||(?:^|[\s([{!])!(?=[\w(!])/.test(s);
+const hasOperator = (s) => /&&|\|\||(?:^|[\s([{!])!(?=[\w$(!])/.test(s);
 /** Marks of a language that is not Loom. */
 const CODE =
   /===|!==|\bconst\b|\bawait [a-z]\w*\.|\bfunction\b[^:]*\)\s*\{|\bif \(|=> \{|;\s*$|;\n|\bdef(?:p|module)?\b|\bpublic\b|\bvar\b|\breturn \(|<\/|\{!|\bnpm\b|\bcd |\bgit\b|\bgenerate system\b|(?:^|(?:&&|\|\|) )(?:node|npx|curl|docker|mix|dotnet|rm|mkdir|test) |\?\.|\bsql`|\$\d|::|\b(?:select|SELECT)\b[^{]*\b(?:from|FROM)\b|information_schema|\bList\.|\buv run\b|\bisSystem\(\)|\bdbError\b|\bUPDATE \w+/m;

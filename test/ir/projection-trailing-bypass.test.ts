@@ -55,8 +55,8 @@ const PREDICATES: ReadonlyArray<readonly [string, string]> = [
   ["an enum value", "o.status == OrderStatus.Confirmed"],
   ["a member path", "o.code == o.box.label"],
   ["a trailing call", "o.code == o.box.label.trim()"],
-  ["the right side of `&&`", `o.code == "x" && o.box.open`],
-  ["the operand of `!`", "!o.box.open"],
+  ["the right side of `and`", `o.code == "x" and o.box.open`],
+  ["the operand of `not`", "not o.box.open"],
 ];
 
 /** Placement errors raised for `slot`. */

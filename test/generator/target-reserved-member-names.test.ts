@@ -364,7 +364,7 @@ const TS_RESERVED_SRC = `
         valueObject Span {
           yield: int
           label: string
-          function within(new: int, default: int): bool = new <= yield && default >= 0
+          function within(new: int, default: int): bool = new <= yield and default >= 0
         }
 
         criterion InClass(class: string) of Thing = this.class == class

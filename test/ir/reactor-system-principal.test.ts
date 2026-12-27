@@ -205,7 +205,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
   it("is not satisfied when `isSystem` stands beside a claim test it cannot satisfy", async () => {
     // The claim is absent for the system principal, so neither conjunct order
     // nor a negation lets it through; mentioning `isSystem` is not enough.
-    for (const gate of [`currentUser.isSystem and not ${CLAIMS_GATE}`, `!${CLAIMS_GATE}`]) {
+    for (const gate of [`currentUser.isSystem and not ${CLAIMS_GATE}`, `not ${CLAIMS_GATE}`]) {
       const { ir } = await diags(reactor(gate));
       expect(ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable")).toHaveLength(1);
     }
@@ -222,7 +222,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
     expect(hit).toHaveLength(1);
     expect(hit[0]!.message).toContain("the command 'FinishOrder'");
-    expect(hit[0]!.message).toContain(`\`requires currentUser.isSystem || ${CLAIMS_GATE}\``);
+    expect(hit[0]!.message).toContain(`\`requires currentUser.isSystem or ${CLAIMS_GATE}\``);
     const admitted = await diags(src(`currentUser.isSystem or ${CLAIMS_GATE}`));
     expect(admitted.ast).toEqual([]);
     expect(admitted.ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable")).toEqual([]);

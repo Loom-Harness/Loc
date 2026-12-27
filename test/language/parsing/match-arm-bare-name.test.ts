@@ -84,7 +84,7 @@ describe("a bare-name condition in a predicate match", () => {
   it("still parses a negated bare name", async () => {
     expect(
       await errorsFor(`match {
-        !pwOk => Text { "no" }
+        not pwOk => Text { "no" }
         else => Badge { "ok" }
       }`),
     ).toEqual([]);

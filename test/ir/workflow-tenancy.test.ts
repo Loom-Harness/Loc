@@ -88,13 +88,13 @@ describe("workflow instance row scope", () => {
   });
   it.each([
     ["a permission", OPS, true],
-    ["two permissions", `${OPS} || ${OPS}`, true],
+    ["two permissions", `${OPS} or ${OPS}`, true],
     ["no gate", undefined, false],
     ["a role", "currentUser.role == admin", false],
     ["a permission or a role", `${OPS} or currentUser.role == admin`, false],
     ["the caller's org claim", `currentUser.tenantId == "acme"`, false],
     ["the current tenant", `currentTenant == "acme"`, false],
-    ["the absence of a permission", `!${OPS}`, false],
+    ["the absence of a permission", `not ${OPS}`, false],
     ["a constant", "true", false],
   ])("admits tenant-less rows through %s: %s", async (_name, gate, readable) => {
     expect((await scope({ gate }))?.tenantlessReadable).toBe(readable);

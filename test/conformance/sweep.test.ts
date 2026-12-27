@@ -325,7 +325,7 @@ describe("what the sweep asks about gated rows", () => {
 
   it("the columns the two rows must share", async () => {
     const equal = [{ asked: "name", about: "name" }];
-    expect(await asked(`name != "" && !(${ROW})`)).toEqual([
+    expect(await asked(`name != "" and not (${ROW})`)).toEqual([
       { asked: "Emp", about: "Org", equal, sent: [] },
     ]);
   });

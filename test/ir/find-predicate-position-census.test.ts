@@ -105,7 +105,7 @@ const SHAPES: readonly Shape[] = [
   },
   // ---- admitted: connectives over the above -------------------------------
   {
-    name: "&& / || / ! / parens over predicates",
+    name: "and / or / not / parens over predicates",
     find: "find c1(q: int): Order? where (this.live and this.qty > q) or not this.flags.active",
     admitted: true,
   },
