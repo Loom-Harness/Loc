@@ -4,7 +4,6 @@
 // deployables against the same documents.
 
 import type { EnrichedDeclaredSystemIR } from "../ir/types/loom-ir.js";
-import { deployableView } from "../ir/util/tenancy-view.js";
 import { viewForEmission } from "../system/deployable-view.js";
 import { renderSystemOpenApi } from "../system/openapi.js";
 import { inLanguageOf } from "../util/naming.js";
@@ -28,7 +27,7 @@ function backendProbeSetsIn(sys: EnrichedDeclaredSystemIR): BackendProbes[] {
     const doc = docs.get(serviceSlug(d.name));
     if (doc === undefined) return [];
     const openapi = JSON.parse(doc) as OpenApiDoc;
-    const view = viewForEmission(deployableView(sys, d), d);
+    const view = viewForEmission(sys, d);
     const contexts = view.subdomains
       .flatMap((s) => s.contexts)
       .filter((c) => d.contextNames.includes(c.name));

@@ -56,6 +56,7 @@ import {
   isObserveDecl,
   isPolicyDecl,
   isPostfixChain,
+  isProperty,
   isRetrieval,
   isSubdomain,
   isSystem,
@@ -96,7 +97,7 @@ import {
   NOT_BLANK_SHAPE,
 } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
-import { DEFAULT_TENANT_CLAIM } from "../util/tenant-names.js";
+import { DEFAULT_TENANT_CLAIM, TENANT_FIELD } from "../util/tenant-names.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type {
   MacroDefinition,
@@ -1287,12 +1288,11 @@ function expandCapability(
       .map((m) => AstUtils.copyAstNode(m, buildRef));
     for (const m of cloned) {
       resolveSelfTypes(m as AstNode, agg.name, buildRef);
-      if (cap.name === "tenantOwned")
-        resolveTenancyAnchor(
-          m as AstNode,
-          tenancyAt(agg, inv.tenancies)?.claim,
-          inv.tenancies.length > 0,
-        );
+      if (cap.name === "tenantOwned") {
+        const tenancy = tenancyAt(agg, inv.tenancies);
+        typeTenantField(m as AstNode, tenancy?.registry);
+        resolveTenancyAnchor(m as AstNode, tenancy?.claim, inv.tenancies.length > 0);
+      }
       // Tag a spliced `filter` / `stamp` / save-time `precondition` / `observe` member with the
       // capability that contributed it, so lowering can populate
       // `contextFilterOrigins` (the provenance the `ignoring <Cap>` bypass
@@ -1337,6 +1337,20 @@ function resolveSelfTypes(root: AstNode, hostName: string, buildRef: BuildRef): 
   }
 }
 
+/** Type the field `tenantOwned` declares by the registry of the host's tenancy, as
+ *  `<Registry> id unchecked`: sign-in checks that a tenant is a well-formed id, and
+ *  one that names no registry row owns no rows, so no save looks it up.  The
+ *  prelude is built with no project in sight, so it declares a `string` there; a
+ *  project with no tenancy keeps it and is refused
+ *  (`loom.tenant-owned-without-tenancy`). */
+function typeTenantField(member: AstNode, registry: string | undefined): void {
+  if (!registry || !isProperty(member) || member.name !== TENANT_FIELD) return;
+  const type = idRef(registry);
+  Object.assign(type, { $container: member, $containerProperty: "type" });
+  member.type = type;
+  member.unchecked = true;
+}
+
 /** Bind `tenantOwned`'s anchor to the system.  Under a tenancy, the
  *  prelude's `currentTenant` stays (the operating tenant), and an
  *  author-declared `tenantOwned` that spells `currentUser.tenantId` reads the
@@ -1344,8 +1358,7 @@ function resolveSelfTypes(root: AstNode, hostName: string, buildRef: BuildRef): 
  *  whose deployables all name the tenant by header or path has no claim, and
  *  the anchor stays `currentTenant`.  With no tenancy there is no
  *  operating tenant, so `currentTenant` falls back to
- *  `currentUser.tenantId`.  The ROW column stays `tenantId`: the capability
- *  owns that name. */
+ *  `currentUser.tenantId`. */
 function resolveTenancyAnchor(root: AstNode, claim: string | undefined, tenancy: boolean): void {
   const swaps: AstNode[] = [];
   for (const node of [root, ...AstUtils.streamAllContents(root)]) {

@@ -124,13 +124,14 @@ function buildSoftDeletable(): Capability {
   ] as CapabilityMember[]);
 }
 
-/** `capability tenantOwned { tenantId (internal) + onCreate stamp from the
- * operating tenant + filter this.tenantId == currentTenant }` — the
+/** `capability tenantOwned { tenant (internal) + onCreate stamp from the
+ * operating tenant + filter this.tenant == currentTenant }` — the
  * tenant-data marker.  Combines `attributed`'s principal-stamp shape with
  * `softDeletable`'s filter shape: every read is scoped to the tenant the request
- * operates in, every create is stamped with it, and `internal` keeps `tenantId`
- * out of client create/update inputs.  Rows carry `tenantId` only
- * (D-TENANCY-FLAT).
+ * operates in, every create is stamped with it, and `internal` keeps `tenant`
+ * out of client create/update inputs.  Rows carry `tenant` only
+ * (D-TENANCY-FLAT).  Its type is the id of the tenancy's registry, which the
+ * expander writes (`typeTenantField`).
  *
  * Both sides anchor on `currentTenant` — the operating tenant: the
  * caller's home tenant (the `tenant: user.<claim>` claim) unless the request's
@@ -142,7 +143,7 @@ function buildSoftDeletable(): Capability {
  * is no operating tenant to anchor on, and the expander rebinds both sides to
  * `currentUser.tenantId` (`resolveTenancyAnchor` in `src/macros/expander.ts`).
  *
- * The `tenantId` on the LEFT of the filter (and the stamp's target field) is
+ * The `tenant` on the LEFT of the filter (and the stamp's target field) is
  * the ROW column this capability provides; it never changes. */
 function buildTenantOwned(): Capability {
   return capability("tenantOwned", [
@@ -162,7 +163,7 @@ function buildTenantOwned(): Capability {
  * membership, a share record or the registry rule (D-TENANCY-FLAT).
  *
  * The registry is self-keyed (stance `"registry"`, never `tenantOwned`), so it
- * carries no `tenantId` column and receives no tenant stamp/filter — only the
+ * carries no `tenant` column and receives no tenant stamp/filter — only the
  * derived self-scope read filter (enrichments.ts).  `tenantRegistry` is
  * verified structurally by the phase-⑦ tenancy checks (exactly one, on the
  * `of` target, only under a system with a tenancy). */

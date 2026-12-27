@@ -14,8 +14,8 @@
 //   response DeadLetterResponse { …the same fields… }
 //
 // Under a system with a tenancy the aggregate is tenant-owned, exactly as
-// `is tenantOwned` would make it: an internal `tenantId` (the row's tenant)
-// and the tenant floor `this.tenantId == currentTenant`.
+// `is tenantOwned` would make it: an internal `tenant` (the row's tenant)
+// and the tenant floor `this.tenant == currentTenant`.
 //
 // None of this is Loom source.  The operations' bodies are empty because their
 // effect is the runtime's, and the rows are the relay's: nothing here can be
@@ -28,6 +28,7 @@ import {
   binaryExpr,
   contextFilter,
   field,
+  idRef,
   memberAccess,
   namedType,
   nameRef,
@@ -72,13 +73,15 @@ function typeOf(f: BuiltinField): TypeRef {
   return primType(f.type as Parameters<typeof primType>[0], { optional: f.optional });
 }
 
-/** The declarations of `b`, tenant-owned or not, built fresh. */
-export function builtinAggregateMembers(b: BuiltinAggregate, tenant: boolean): AstNode[] {
+/** The declarations of `b`, built fresh: tenant data of `registry`'s tenants, or
+ *  without one the data of no tenant. */
+export function builtinAggregateMembers(b: BuiltinAggregate, registry?: string): AstNode[] {
+  const tenant = registry !== undefined;
   const fields = b.fields.map((f) => field(f.name, typeOf(f)));
   const members: AstNode[] = [...fields, ...b.operations.map((o) => operation(o.name, [], []))];
   if (b.capabilities.includes(APPEND_ONLY)) members.push(...appendOnlyMembers());
   if (tenant) {
-    members.unshift(field(TENANT_FIELD, primType("string"), { access: "internal" }));
+    members.unshift(field(TENANT_FIELD, idRef(registry), { access: "internal" }));
     const filter = contextFilter(
       binaryExpr(memberAccess(thisRef(), TENANT_FIELD), "==", nameRef(CURRENT_TENANT_ACCESSOR)),
     );

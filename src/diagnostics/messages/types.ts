@@ -564,6 +564,9 @@ export const messages = {
     `Operator '${p.op}' cannot compare '${p.lt}' with '${p.rt}'. ` +
     `Operands must be the same type, both numeric (int / long / decimal), both money, ` +
     `or one a null literal against an optional.`,
+  "loom.compare-type-mismatch#id-text": (p: { id: unknown; text: unknown }) =>
+    `'${p.id}' cannot be compared with the text "${p.text}", which is not an id. ` +
+    `Write an id ("00000000-0000-4000-8000-000000000001"), or test for a value with '!= null' and for none with '== null'.`,
   // The same failure, when the reason is that a same-named declaration won a
   // bare enum case.  Without this the author reads "cannot compare 'Status'
   // with 'bool'" about a line that says `status == Open` and has no way to

@@ -36,14 +36,12 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { nullComparison, orientComparison } from "../../ir/util/comparison-operands.js";
-import { idColumnVsOperatingTenant, idColumnVsTenantColumn } from "../../ir/util/current-tenant.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { listMembership } from "../../ir/util/list-membership.js";
 import { isParamTerm } from "../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
-import { guidFromStringSelfScope } from "../../ir/util/tenant-stance.js";
 import { runtimeTableStore, servedPerContext } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
 import { nestedKey } from "../../util/naming.js";
@@ -289,26 +287,6 @@ export function lowerToDrizzle(
         }
       }
     }
-    // Registry self-scope against a `string` tenancy claim (M-T3.7(c)).  The
-    // claim is raw token text bound straight into a `uuid` column, so a
-    // malformed one ("not-a-guid") makes Postgres reject the whole statement
-    // (`invalid input syntax for type uuid`) → 500 on an ordinary bad token.
-    // Branch in JS instead: a well-formed claim compares as before, anything
-    // else falls back to the always-false term the `deny` arm uses, so the read
-    // is the same EMPTY result a foreign-but-well-formed claim already gives.
-    // Self-contained (a literal regex + standard Drizzle ops), so no repository
-    // gains an import — the `deny` arm's reasoning.
-    {
-      const selfScope = guidFromStringSelfScope(e);
-      if (selfScope) {
-        const idCol = `${T.schema}.${tableName}.id`;
-        const claim = `${principal}.${selfScope.claim}`;
-        return (
-          `(${GUID_CLAIM_RE_LITERAL}.test(${claim}) ? ${op("eq")}(${idCol}, ${claim}) ` +
-          `: ${noRow(idCol)})`
-        );
-      }
-    }
     // A leaf the parameters alone decide (`type == null`) is decided in JS and
     // enters the query as a constant.
     if (isParamTerm(e)) {
@@ -330,28 +308,6 @@ export function lowerToDrizzle(
         if (l === null || r === null) return null;
         const fn = e.op === "&&" ? "and" : "or";
         return `${op(fn)}(${l}, ${r})`;
-      }
-      // An id column against the operating tenant compares as text (see
-      // `idColumnVsOperatingTenant`).
-      {
-        const orgCmp = idColumnVsOperatingTenant(e);
-        if (orgCmp) {
-          const col = renderColumnRef(orgCmp.column);
-          const org = renderValue(orgCmp.org);
-          if (col === null || org === null) return null;
-          return `${T.sql}\`\${${col}}::text ${orgCmp.negated ? "<>" : "="} \${${org}}\``;
-        }
-      }
-      // An id column against a row's `tenantId` compares as text too (see
-      // `idColumnVsTenantColumn`).
-      {
-        const tenantCmp = idColumnVsTenantColumn(e);
-        if (tenantCmp) {
-          const col = renderColumnRef(tenantCmp.column);
-          const tenant = renderColumnRef(tenantCmp.tenant);
-          if (col === null || tenant === null) return null;
-          return `${T.sql}\`\${${col}}::text ${tenantCmp.negated ? "<>" : "="} \${${tenant}}\``;
-        }
       }
       // A principal term (`currentUser.role == agent`) reads no column: its
       // truth is fixed for the request, so it is decided in JS against the

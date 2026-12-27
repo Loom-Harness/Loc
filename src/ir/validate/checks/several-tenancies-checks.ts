@@ -368,8 +368,8 @@ function checkServedTenancies(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): v
   }
 }
 
-/** A deployable of shared contexts names no tenant, and two tenancies read from
- *  one claim are worth a warning. */
+/** A deployable of shared contexts names no tenant, and two tenancies read
+ *  from one claim are an error: a claim is the id of one registry. */
 function checkSources(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const byClaim = new Map<string, { deployable: string; tenancy: TenancyIR }>();
   for (const d of sys.deployables) {
@@ -391,7 +391,7 @@ function checkSources(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
     if (!first) byClaim.set(d.tenant.claim, { deployable: d.name, tenancy });
     else if (first.tenancy !== tenancy)
       diags.push({
-        severity: "warning",
+        severity: "error",
         code: "loom.tenancy-claim-shared",
         message: diagMessage("loom.tenancy-claim-shared", {
           claim: d.tenant.claim,

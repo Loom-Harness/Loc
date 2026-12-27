@@ -40,7 +40,7 @@ export const MEMBERSHIP_ACTIVE_PREDICATE = "status = 'active'";
 /** The one-active-membership index of the membership aggregate `agg`
  *  (`AggregateIR.activeUniqueKey`). */
 export function membershipActiveKey(
-  agg: Pick<AggregateIR, "name" | "fields">,
+  agg: Pick<AggregateIR, "name" | "fields" | "capabilities">,
 ): NonNullable<AggregateIR["activeUniqueKey"]> {
   return { fields: [tenantFieldName(agg), "user"], where: MEMBERSHIP_ACTIVE_PREDICATE };
 }

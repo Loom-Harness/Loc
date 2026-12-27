@@ -206,6 +206,7 @@ import { originOf } from "../macro-origin.js";
 import { resolvePageLink } from "../page-link.js";
 import { sendAnswer } from "../send-result.js";
 import { stdFunction } from "../stdlib.js";
+import { tenantIdTargetAt } from "../tenant-type.js";
 import type { DeclIndex } from "./decl-index.js";
 import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.js";
 import { primitiveFieldType } from "./primitive-fields.js";
@@ -1112,7 +1113,7 @@ export class Elaborator {
         };
     }
     if (name === "currentUser") return Ty.record({ of: "principal", ref: user });
-    if (name === CURRENT_TENANT_ACCESSOR) return Ty.prim("string");
+    if (name === CURRENT_TENANT_ACCESSOR) return tenantTy(node);
     // A bare role / permission of the catalogues is its wire string.
     if (catalogueEntry(name, node) || (!isPermissionPosition(node) && this.index.hasRole(name)))
       return Ty.prim("string");
@@ -2508,7 +2509,7 @@ export class Elaborator {
         );
       }
       case "principal": {
-        if (name === PRINCIPAL_OPERATING_TENANT) return Ty.prim("string");
+        if (name === PRINCIPAL_OPERATING_TENANT) return tenantTy(ms);
         // `currentUser.isSystem` — the built-in system-principal flag (ruling D1).
         if (name === PRINCIPAL_IS_SYSTEM) return Ty.prim("bool");
         // `currentUser.copy` in an `observe` body: the copy of the caller.
@@ -2923,6 +2924,15 @@ function joinEnums(a: Ty & { kind: "enum" }, b: Ty & { kind: "enum" }): Ty | und
     name: first.name,
     ...(shared.length > 1 ? { candidates: shared } : {}),
   };
+}
+
+/** The operating tenant's type at `node`: the id of its tenancy's registry.  A model
+ *  without a tenancy has no operating tenant (`loom.tenant-owned-without-tenancy`,
+ *  `loom.tenant-context-surface` refuse the read), and `string` keeps the read from
+ *  a second report. */
+function tenantTy(node: AstNode): Ty {
+  const registry = tenantIdTargetAt(node);
+  return registry ? { kind: "id", target: registry.ref, name: registry.name } : Ty.prim("string");
 }
 
 function declOf(t: Ty): unknown {

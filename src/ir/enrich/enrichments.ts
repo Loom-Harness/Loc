@@ -95,9 +95,9 @@ import {
   buildRegistryMemberRead,
   buildRegistrySelfScopeFilter,
   buildRegistrySystemRead,
+  claimNamesRegistry,
   isDenyFilter,
   TENANCY_SELF_SCOPE_ORIGIN,
-  tenancyClaimBinding,
 } from "../util/tenant-stance.js";
 import { readsTokenPermissionsOnly } from "../util/tenantless-gate.js";
 import {
@@ -615,9 +615,7 @@ function assignMigrationsOwner(
 // claim-less signup bootstrap (`POST /<registries>` with no or a foreign
 // tenant claim) stays open by construction.
 //
-// The id-vs-claim type link is enforced by `tenancyClaimBinding`: same-typed
-// claims compare directly; a `string` claim against an a guid id registry is
-// bound as a guid at each backend's accessor site; anything else derives NO
+// The claim is the registry's id (`claimNamesRegistry`); any other type derives NO
 // filter here and errors in IR validation (`loom.tenancy-claim-type-mismatch`).
 //
 // Idempotent: the origin marker makes a second enrichment pass a no-op.
@@ -685,7 +683,7 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
   const member = tenancy.claimField || PRINCIPAL_OPERATING_TENANT;
   const claimType: TypeIR | undefined = tenancy.claimField
     ? sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type
-    : { kind: "primitive", name: "string" };
+    : { kind: "id", targetName: tenancy.registryName };
   // No user block / unknown claim → the AST validator already errors
   // (`loom.tenancy-unknown-claim`); nothing to derive from.
   if (!claimType) return m;
@@ -704,7 +702,7 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
           return agg;
         // Incompatible claim type: derive nothing — IR validation rejects
         // the model (`loom.tenancy-claim-type-mismatch`).
-        if (tenancy.claimField && tenancyClaimBinding(claimType) === "mismatch") return agg;
+        if (!claimNamesRegistry(claimType, tenancy.registryName)) return agg;
         // The system principal in a frame with no tenant reads (and writes) every
         // registry row (#7368 Q14); it renders where every host of the registry
         // is a live target, so a frozen host keeps the scope it was locked with.

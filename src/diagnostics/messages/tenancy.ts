@@ -386,9 +386,9 @@ export const messages = {
     firstTenancy: unknown;
   }) =>
     `deployables '${p.first}' (tenancy '${p.firstTenancy}') and '${p.deployable}' (tenancy '${p.tenancy}') both ` +
-    `read their tenant from \`user.${p.claim}\`, so one token claim is read as the id of two registries.  A ` +
-    `tenancy with a \`membership using …\` entry refuses a caller of the other (403); one without lets them in as ` +
-    `an empty tenant.  Give each tenancy a claim of its own to keep them apart.`,
+    `read their tenant from \`user.${p.claim}\`, and one claim cannot be the id of two registries.  Give each ` +
+    `tenancy a claim of its own, \`<claim>: ${p.tenancy} id?\`, and name it in '${p.deployable}': ` +
+    `\`tenant: user.<claim>\`.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/tenancy.ts
@@ -539,12 +539,8 @@ export const messages = {
     claimType: unknown;
     registryName: unknown;
   }) =>
-    `system '${p.name}': tenancy claim 'user.${p.claimField}' is typed '${p.claimType}' but registry '${p.registryName}' has a guid id. The derived registry self-scope filter compares ${p.registryName}.id to the claim, so declare the claim as '${p.claimField}: string' (it is bound as a guid at the accessor site).`,
-  "loom.tenant-owned-claim-type": (p: { name: unknown; claimField: unknown; claimType: unknown }) =>
-    `system '${p.name}': tenancy claim 'user.${p.claimField}' is typed ` +
-    `'${p.claimType}' but 'tenantOwned' provides 'tenantId: string' — the ` +
-    `stamp/filter comparison mis-compiles typed backends.  Declare the claim as ` +
-    `'${p.claimField}: string' (guid values round-trip as text).`,
+    `the claim 'user.${p.claimField}' names the tenant, a row of '${p.registryName}', but it is typed ` +
+    `'${p.claimType}'.  Declare it as '${p.claimField}: ${p.registryName} id'.`,
   "loom.tenant-owned-without-tenancy": (p: { name: unknown; sysName: unknown }) =>
     `aggregate '${p.name}' implements 'tenantOwned' but system '${p.sysName}' ` +
     `declares no 'tenancy using <Registry>' block.  Add the tenancy ` +

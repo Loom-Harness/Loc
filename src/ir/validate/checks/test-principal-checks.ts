@@ -20,6 +20,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { PRINCIPAL_ROLE } from "../../../util/principal.js";
+import { isIdText } from "../../../util/uuid-wire.js";
 import { type MembershipRolePlan, membershipRole } from "../../plan/membership-role.js";
 import { seatFills } from "../../plan/test-members.js";
 import { e2ePrincipalsOfTest } from "../../plan/test-principal.js";
@@ -36,8 +37,6 @@ import { allContexts } from "../../types/loom-ir.js";
 import { catalogueRoleNames } from "../../util/role-names.js";
 import { deployableView } from "../../util/tenancy-view.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The value shape a claim of this field type takes, or undefined when a test
  *  principal cannot set it. */
@@ -101,7 +100,7 @@ function checkClaims(
         : shape === "string"
           ? isText
           : shape === "uuid"
-            ? isText && UUID.test(claim.value as string)
+            ? isText && isIdText(claim.value as string)
             : shape === "bool"
               ? // A `test e2e` sends a bool claim as JSON; a context
                 // integration test spells its principal per target.

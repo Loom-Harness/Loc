@@ -70,6 +70,7 @@ import {
   isEnumDecl,
   type Model,
 } from "./generated/ast.js";
+import { setLibraryRegistry, tenantRegistryAt } from "./tenant-type.js";
 
 interface LibrarySpec {
   /** The name of the context holding the declarations. */
@@ -77,8 +78,11 @@ interface LibrarySpec {
   /** The document a declaration's scope description names.  A library is never
    *  a workspace document, so this is an address, not a file. */
   readonly document: LangiumDocument;
-  /** The declarations, built fresh. */
-  members(): AstNode[];
+  /** The declarations, built fresh.  `registry` is the registry whose tenants own
+   *  the rows of a tenant-owned library, which is built once per registry. */
+  members(registry: string): AstNode[];
+  /** Its aggregates are tenant data. */
+  readonly tenantOwned?: true;
   /** Does `ctx` use the library, and so see its declarations? */
   usedBy(ctx: BoundedContext): boolean;
 }
@@ -127,31 +131,34 @@ const SPECS: readonly LibrarySpec[] = [
   {
     name: "LoomDeadLetters",
     document: builtinDocument("dead-letters.ddd"),
-    members: () => builtinAggregateMembers(DEAD_LETTER_AGGREGATE, false),
+    members: () => builtinAggregateMembers(DEAD_LETTER_AGGREGATE),
     usedBy: (ctx) => declaresDurableChannel(ctx) && !underTenancy(ctx),
   },
   {
     name: "LoomTenantDeadLetters",
     document: builtinDocument("tenant-dead-letters.ddd"),
-    members: () => builtinAggregateMembers(DEAD_LETTER_AGGREGATE, true),
+    tenantOwned: true,
+    members: (registry) => builtinAggregateMembers(DEAD_LETTER_AGGREGATE, registry),
     usedBy: (ctx) => declaresDurableChannel(ctx) && underTenancy(ctx),
   },
   {
     name: "LoomAuditEntries",
     document: builtinDocument("audit-entries.ddd"),
-    members: () => auditStoreMembers(false),
+    members: () => auditStoreMembers(),
     usedBy: (ctx) => usesAuditStore(ctx) && !underTenancy(ctx),
   },
   {
     name: "LoomTenantAuditEntries",
     document: builtinDocument("tenant-audit-entries.ddd"),
-    members: () => auditStoreMembers(true),
+    tenantOwned: true,
+    members: (registry) => auditStoreMembers(registry),
     usedBy: (ctx) => usesAuditStore(ctx) && underTenancy(ctx),
   },
   {
     name: "LoomAccessRecords",
     document: builtinDocument("access-records.ddd"),
-    members: () => builtinAggregateMembers(ACCESS_RECORD_AGGREGATE, true),
+    tenantOwned: true,
+    members: (registry) => builtinAggregateMembers(ACCESS_RECORD_AGGREGATE, registry),
     usedBy: recordsAccess,
   },
 ];
@@ -161,26 +168,33 @@ interface Library {
   readonly ctx: BoundedContext;
 }
 
-let libraries: readonly Library[] | undefined;
+/** The libraries built so far: a tenant-owned one per registry name, every other
+ *  one once. */
+const builtLibraries = new Map<string, Library>();
+/** The library a built context belongs to. */
+const libraryOf = new WeakMap<BoundedContext, Library>();
 
-/** Every library, built once.  Each sits in a model of its own, so its bodies
- *  type against each other and nothing else.  The first use may come from inside
- *  a macro expansion; the declarations belong to no model, so they are built
- *  with no macro origin, or every later model would be traced to that call. */
-function allLibraries(): readonly Library[] {
-  if (libraries) return libraries;
-  libraries = _withOrigin(undefined, () =>
-    SPECS.map((spec) => {
-      const ctx = mkAst<BoundedContext>({
-        $type: "BoundedContext",
-        name: spec.name,
-        members: spec.members() as BoundedContext["members"],
-      });
-      const root = mkAst<Model>({ $type: "Model", members: [ctx] } as never);
-      return { spec, ctx: wire(root).members[0] as BoundedContext };
-    }),
-  );
-  return libraries;
+/** `spec`'s library, built on first use.  Each sits in a model of its own, so its
+ *  bodies type against each other and nothing else.  The first use may come from
+ *  inside a macro expansion; the declarations belong to no model, so they are
+ *  built with no macro origin, or every later model would be traced to that call. */
+function library(spec: LibrarySpec, registry: string): Library {
+  const key = spec.tenantOwned ? `${spec.name} ${registry}` : spec.name;
+  const known = builtLibraries.get(key);
+  if (known) return known;
+  const built = _withOrigin(undefined, (): Library => {
+    const ctx = mkAst<BoundedContext>({
+      $type: "BoundedContext",
+      name: spec.name,
+      members: spec.members(registry) as BoundedContext["members"],
+    });
+    const root = mkAst<Model>({ $type: "Model", members: [ctx] } as never);
+    return { spec, ctx: wire(root).members[0] as BoundedContext };
+  });
+  if (spec.tenantOwned) setLibraryRegistry(built.ctx, registry);
+  builtLibraries.set(key, built);
+  libraryOf.set(built.ctx, built);
+  return built;
 }
 
 const usedLibraries = new WeakMap<BoundedContext, readonly Library[]>();
@@ -188,12 +202,13 @@ const usedLibraries = new WeakMap<BoundedContext, readonly Library[]>();
 /** The libraries `ctx` sees: the one it is, or the ones it uses. */
 function librariesSeenFrom(ctx: BoundedContext | undefined): readonly Library[] {
   if (!ctx) return [];
-  const all = allLibraries();
-  const self = all.find((l) => l.ctx === ctx);
+  const self = libraryOf.get(ctx);
   if (self) return [self];
   let used = usedLibraries.get(ctx);
   if (!used) {
-    used = all.filter((l) => l.spec.usedBy(ctx));
+    used = SPECS.filter((s) => s.usedBy(ctx)).map((s) =>
+      library(s, s.tenantOwned ? (tenantRegistryAt(ctx) ?? "") : ""),
+    );
     usedLibraries.set(ctx, used);
   }
   return used;
@@ -208,7 +223,7 @@ export function redecideBuiltins(ctx: BoundedContext): void {
 /** The built-in declarations `ctx` sees from the libraries it uses (none for a
  *  library itself: its declarations are already its members). */
 export function builtinsFor(ctx: BoundedContext | undefined): readonly AstNode[] {
-  if (!ctx || allLibraries().some((l) => l.ctx === ctx)) return [];
+  if (!ctx || libraryOf.has(ctx)) return [];
   return librariesSeenFrom(ctx).flatMap((l) => l.ctx.members);
 }
 
@@ -222,7 +237,7 @@ export function contextMembers(ctx: BoundedContext): readonly AstNode[] {
 /** The document a built-in declaration's scope description names. */
 export function builtinDocumentOf(node: AstNode): LangiumDocument | undefined {
   const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
-  return allLibraries().find((l) => l.ctx === ctx)?.spec.document;
+  return ctx && libraryOf.get(ctx)?.spec.document;
 }
 
 /** The built-in declaration named `name` visible from `from`: from inside its
