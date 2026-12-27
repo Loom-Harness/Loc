@@ -284,6 +284,8 @@ const TS_SYM = {
   widenedFirst: tsNamed(NODE_MODULES.gate, "widenedFirst"),
   mayWrite: tsNamed(NODE_MODULES.gate, "mayWrite"),
   admitted: tsNamed(NODE_MODULES.gate, "admitted"),
+  readingAside: tsNamed(NODE_MODULES.gate, "readingAside"),
+  saved: tsNamed(NODE_MODULES.gate, "saved"),
   asLoaded: tsNamed(NODE_MODULES.gate, "asLoaded"),
   pass: tsNamed(NODE_MODULES.gate, "pass"),
   change: tsNamed(NODE_MODULES.gate, "change"),

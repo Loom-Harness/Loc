@@ -9,7 +9,7 @@
 //   - the WRITE-TIME guard: the save is conditioned on the version the saving
 //     handle was loaded at (`UPDATE … WHERE version = $expected` for a row, the
 //     `(stream_type, stream_id, version)` key for an event stream — RS-41), so
-//     two handles that both loaded version N cannot both land.
+//     two copies that both loaded version N cannot both land.
 //
 // Which guard a write path runs used to be decided in each backend's emitter,
 // and the backends disagreed: node and elixir read `If-Match` only on the

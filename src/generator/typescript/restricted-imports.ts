@@ -198,9 +198,9 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // An act takes a row its own request loaded.
     from: kit("gate"),
-    names: ["asLoaded", "admitted"],
+    names: ["asLoaded", "admitted", "readingAside", "saved"],
     only: ["store"],
-    why: "only a store module (`*.store.ts`, `*.repository.ts`) loads a row",
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) loads or stores a row",
   },
   {
     // A body that made its own caller could pass for a reaction, whose creates run no

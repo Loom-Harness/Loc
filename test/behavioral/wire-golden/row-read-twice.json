@@ -1,0 +1,981 @@
+{
+  "case": "row-read-twice",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/bins",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/twice_bin",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/bins/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 2
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/bins/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 2
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/listed_bin",
+      "status": 200,
+      "body": 4
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/bins/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 3,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 4,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 4
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/found_bin",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/bins/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "5",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 3,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 4,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 5
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/bins/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "5",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 3,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 4,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 5
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/racks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/twice_rack",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 2,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 2,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/listed_rack",
+      "status": 200,
+      "body": 4
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 3,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 4,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 4,
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/found_rack",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "5",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 3,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 4,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 5,
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "5",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 3,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 4,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 5,
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/sheets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/twice_sheet",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/sheets/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 2
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/sheets/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 2
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/listed_sheet",
+      "status": 200,
+      "body": 4
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/sheets/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 3,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 4,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 4
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/found_sheet",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/sheets/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "5",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 3,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 4,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 5
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/sheets/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "5",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 3,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 4,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 5
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/crates",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/twice_crate",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/crates/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 2
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/crates/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 2
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/listed_crate",
+      "status": 200,
+      "body": 4
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/crates/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 3,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 4,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 4
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/found_crate",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/crates/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "5",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 3,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 4,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 5
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/crates/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "5",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 3,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 4,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 5
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/bins",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/in_block",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/bins/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 2
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/in_block",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Bin {id} not found",
+        "instance": "/api/in_block",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/bins/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          },
+          {
+            "at": 2,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 2
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/bins",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/fill_refused",
+      "status": 200,
+      "body": 0
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/bins/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "full",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 1
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/bins/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "full",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 1
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/bins/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "full",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 1
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/bins",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/workflows/watching",
+      "status": 200,
+      "body": "0 1"
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/removed_then_read",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Bin {id} not found",
+        "instance": "/api/removed_then_read",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/bins/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "x",
+        "marks": [
+          {
+            "at": 1,
+            "id": "<volatile:key>"
+          }
+        ],
+        "n": 1
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/memos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "GET",
+      "path": "/api/memos/{id}",
+      "status": 200,
+      "body": {
+        "createdBy": "ann",
+        "id": "<volatile:key>",
+        "n": 0,
+        "updatedBy": "ann"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
+      "path": "/api/twice_memo",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Memo {id} not found",
+        "instance": "/api/twice_memo",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/memos/{id}",
+      "status": 200,
+      "body": {
+        "createdBy": "ann",
+        "id": "<volatile:key>",
+        "n": 0,
+        "updatedBy": "ann"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/twice_memo",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/twice_account",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "n": 2,
+        "owner": "ann"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "PATCH",
+      "path": "/api/bins",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/bins",
+        "instance": "/api/bins",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 59,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "POST",
+      "path": "/api/bins",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/bins",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
+      }
+    }
+  ]
+}

@@ -140,6 +140,8 @@ async function load(): Promise<Store> {
       stampedBy: () => ({ currentUser: current }),
       userOf: () => current,
     },
+    // The rows of this store are never held by a body, so every read is apart.
+    "../platform/gate": { readingAside: (on: unknown) => on },
     "../platform/store": { sqlOf: (handle: unknown) => handle },
     "../platform/wire": { release: (object: unknown) => object },
     // Every upload is young here; the time limits are `upload-cleanup.mjs`'s.

@@ -18,14 +18,21 @@
 // loaded the row or a gate made it.  That was for the entry's own caller, so a row kept
 // until a later entry is refused there, by its acts and by its stores.
 //
+// A body holds one copy of a row (`copyOf`): a second read answers the copy the first
+// one made, whatever asked for it.  With two, each would be saved whole, and the later
+// save would undo what was changed on the other.  A handler it sends to is a body of its
+// own, so what the sender read before stays as it was.
+//
 // One entry can work in several tenants (`with currentTenant = …`), so a row that belongs
 // to a tenant is changed and stored by a caller of that tenant only (`ownRow`).
 import {
   afterwards,
+  bodyOf,
   entryOf,
   type HandedWork,
   hasStored,
   noteStored,
+  type Work,
 } from "./work";
 
 /** What a store may do with a row: `insert`, `save` or `remove` it. */
@@ -40,19 +47,25 @@ interface RowRecord {
   readonly owner?: Owner | undefined;
   /** The caller the write rules of its aggregate admitted it for. */
   admits?: unknown;
-  /** Undefined on a row as it was loaded. */
-  passed?: Passed | undefined;
+  /** The body that loaded or made it, if one did. */
+  readonly body: object | undefined;
+  /** Undefined on a row as it was loaded, and "saved" once a changed one is stored. */
+  passed?: Passed | "saved" | undefined;
+  /** Stored since it was read: the database may have filled in columns. */
+  behind?: boolean;
   /** The act that failed partway through changing the row. */
   partway?: string;
   /** The work a store last took it on (`onceSettled`). */
   takenOn?: HandedWork<unknown>;
+  /** The operation of the running act answered an error, and its changes are undone. */
+  undone?: boolean;
 }
 
 interface Owner {
   /** The tenant the row names; empty on a row that is not stored yet. */
   readonly tenant: () => unknown;
-  /** The tenant of the caller it was loaded or made for. */
-  readonly takenIn: string | null;
+  /** The tenants of the callers it was loaded or made for. */
+  readonly takenIn: Set<string | null>;
   /** The write rules of its aggregate admit rows of another tenant; each act asks them
    *  (`mayWrite`). */
   readonly shared: boolean;
@@ -86,7 +99,7 @@ const ownerOf = <Row extends object>(
 ): Owner | undefined =>
   field === undefined
     ? undefined
-    : { tenant: () => row[field], takenIn: tenantOf(work), shared };
+    : { tenant: () => row[field], takenIn: new Set([tenantOf(work)]), shared };
 
 /** Refuses a row of another tenant than the caller of `work` works in.  A caller without a
  *  tenant, such as the system in a timer's tick, is held to none. */
@@ -97,7 +110,7 @@ function ownRow(work: HandedWork<unknown>, { owner, passed }: RowRecord, what: s
   const fresh = passed === "new" || named == null || named === "";
   // An id reads the same in either case.
   if (!fresh && String(named).toLowerCase() === here.toLowerCase()) return;
-  if ((fresh || owner.shared) && (owner.takenIn === here || (fresh && owner.takenIn === null))) return;
+  if ((fresh || owner.shared) && (owner.takenIn.has(here) || (fresh && owner.takenIn.has(null)))) return;
   throw new UngatedRow(
     `${what}: this row belongs to another tenant than the one the caller works in`,
   );
@@ -113,15 +126,79 @@ function heldBy(work: HandedWork<unknown>, row: object, act: string): RowRecord 
   return record;
 }
 
-/** Records that a store on `work` loaded `row`; `field` names its tenant.  Only a store may
+/** The copies a body holds, by class and id.  Weakly: one the body has let go of holds
+ *  nothing that is still to be saved. */
+const copies = new WeakMap<object, Map<unknown, Map<string, WeakRef<object>>>>();
+
+const idOf = (row: object): string => String((row as { id: unknown }).id);
+
+function keep({ body }: RowRecord, row: object): void {
+  if (body === undefined || !("id" in row)) return;
+  let classes = copies.get(body);
+  if (classes === undefined) copies.set(body, (classes = new Map()));
+  let ids = classes.get(row.constructor);
+  if (ids === undefined) classes.set(row.constructor, (ids = new Map()));
+  ids.set(idOf(row), new WeakRef(row));
+}
+
+/** The copy of `row` that `body` holds already. */
+const copyOf = <Row extends object>(body: object | undefined, row: Row): Row | undefined =>
+  body && copies.get(body)?.get(row.constructor)?.get(idOf(row))?.deref() as Row | undefined;
+
+/** The `work` of a read whose rows are copies apart. */
+const aside = new WeakSet<object>();
+
+/** `work` for a read of a row as the database holds it, beside the copy the body has
+ *  changed: what an observer sees as the row before the write.  Only a store may
  *  import it. */
+export function readingAside<Caller>(work: Work<Caller>): Work<Caller> {
+  const apart = work.as(work.caller);
+  aside.add(apart);
+  return apart;
+}
+
+/** Whether two copies hold the same.  An object without fields of its own, such as an
+ *  instant, is compared as text. */
+function same(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (a.constructor !== b.constructor) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  if (keys.length === 0) return Array.isArray(a) || String(a) === String(b);
+  return keys.every((key) => Object.hasOwn(b, key) && same(a[key as never], b[key as never]));
+}
+
+/** Records that a store on `work` loaded `row`; `field` names its tenant.  Answers the
+ *  copy the body holds of it: with its changes, where some are not stored yet, and as
+ *  the database has it now, where the body stored it since.  A row somebody else
+ *  changed in between is a new copy, and saving the first is still a version conflict.
+ *  Only a store may import it. */
 export function asLoaded<Row extends object>(
   work: HandedWork<unknown>,
   row: Row,
   field?: keyof Row,
   shared = false,
 ): Row {
-  records.set(row, { entry: entryOf(work), acts: [], owner: ownerOf(work, row, field, shared) });
+  const body = bodyOf(work);
+  const alone = aside.has(work);
+  const held = alone ? undefined : copyOf(body, row);
+  const record = held && records.get(held);
+  // One an act left half changed is no longer of use, and "load it again" is the way on.
+  if (held !== undefined && record !== undefined && record.partway === undefined) {
+    const settled = record.acts.length === 0 && (record.passed === undefined || record.passed === "saved");
+    if (settled && record.behind) {
+      Object.assign(held, row);
+      record.behind = false;
+    }
+    if (!settled || same(held, row)) {
+      record.owner?.takenIn.add(tenantOf(work));
+      return held;
+    }
+  }
+  const made = { entry: entryOf(work), body, acts: [], owner: ownerOf(work, row, field, shared) };
+  records.set(row, made);
+  if (!alone) keep(made, row);
   return row;
 }
 
@@ -135,7 +212,7 @@ export function pass<Row extends object>(
   shared = false,
 ): Row {
   if (as === "new")
-    records.set(row, { entry: entryOf(work), acts: [], owner: ownerOf(work, row, field, shared), admits: work.caller, passed: as });
+    records.set(row, { entry: entryOf(work), body: bodyOf(work), acts: [], owner: ownerOf(work, row, field, shared), admits: work.caller, passed: as });
   else heldBy(work, row, `no gate makes it ${as}`).passed = as;
   return row;
 }
@@ -178,7 +255,8 @@ export function gatedAsync<Result>(
   acts.push(act);
   const result = run()
     .then((answer) => {
-      if (record.passed !== "new") record.passed = "changed";
+      if (record.passed !== "new" && !record.undone) record.passed = "changed";
+      record.undone = false;
       return answer;
     })
     .finally(() => acts.splice(acts.indexOf(act), 1));
@@ -187,26 +265,60 @@ export function gatedAsync<Result>(
   return result;
 }
 
-/** Runs the operation of an act whose gates have passed.  One that throws may have
- *  assigned some of its fields, so its row is not stored any more.  Only a gates module
- *  may import it. */
-export function change<Result>(row: object, act: string, operation: () => Result): Result {
+/** Runs the operation of an act whose gates have passed.  One that answers one of its
+ *  `errors` leaves no trace: the row, which another read of the body may hold too, is as
+ *  it was before.  One that throws may have assigned some of its fields, so its row is not
+ *  stored any more.  Only a gates module may import it. */
+export function change<Result>(
+  row: object,
+  act: string,
+  operation: () => Result,
+  errors: readonly string[] = [],
+): Result {
+  const undo = errors.length > 0 ? undoOf(row) : undefined;
   try {
-    return operation();
+    const result = operation();
+    if (undo !== undefined && errors.includes((result as { type: string }).type)) {
+      undo();
+      records.get(row)!.undone = true;
+    }
+    return result;
   } catch (err) {
     records.get(row)!.partway = act;
     throw err;
   }
 }
 
+/** Notes what `row` and everything in it hold, and answers what puts that back.  In
+ *  place, so that a part the body holds is still the row's. */
+function undoOf(row: object): () => void {
+  const were = new Map<object, object>();
+  const note = (held: unknown): void => {
+    if (typeof held !== "object" || held === null || were.has(held)) return;
+    were.set(held, { ...held });
+    Object.values(held).forEach(note);
+  };
+  note(row);
+  return () => {
+    for (const [held, was] of were) {
+      if (Object.isFrozen(held)) continue;
+      if (Array.isArray(held)) held.length = 0;
+      for (const key of Object.keys(held)) if (!Object.hasOwn(was, key)) delete held[key as never];
+      Object.assign(held, was);
+    }
+  };
+}
+
 /** Refuses a row of `aggregate` a store on `work` may not take: an act is still running on it,
- *  one failed partway, none made it what `as` says, or its gates ran in another entry. */
+ *  one failed partway, none made it what `as` says, or its gates ran in another entry.
+ *  Answers whether there is something to store: not on a row that is saved again with no
+ *  act since, as where two reads answered one copy and the body saves both. */
 export function assertPassed(
   work: HandedWork<unknown>,
   row: object,
   as: Passed,
   aggregate: string,
-): void {
+): boolean {
   const entry = entryOf(work);
   const record = records.get(row);
   const act = record?.acts[0];
@@ -215,14 +327,17 @@ export function assertPassed(
     throw new UngatedRow(
       `${record.partway} failed partway through this ${aggregate}: load it again to change it`,
     );
-  if (record?.passed !== as)
+  const again = as === "changed" && record?.passed === "saved";
+  if (record?.passed !== as && !again)
     throw new UngatedRow(
       `a store takes a ${as} ${aggregate}, and this one is ${record?.passed ?? "as it was loaded"}: only the functions of its gates module change a row`,
     );
   if (record.entry !== entry) throw elsewhere(`a store does not take this ${aggregate}`);
   ownRow(work, record, `a store does not take this ${aggregate}`);
+  if (again) return false;
   noteStored(work);
   record.takenOn = work;
+  return true;
 }
 
 /** `repository` for a hand-written body: the finds in `widened` answer the rows of every
@@ -266,5 +381,15 @@ export function onceSettled(row: object, body: () => Promise<void>): Promise<voi
 
 /** The new row is stored: the next act on it makes it a changed one. */
 export function stored(row: object): void {
-  records.get(row)!.passed = undefined;
+  const record = records.get(row)!;
+  record.passed = undefined;
+  record.behind = true;
+  keep(record, row);
+}
+
+/** The changed row is stored: until the next act there is nothing to save. */
+export function saved(row: object): void {
+  const record = records.get(row)!;
+  record.passed = "saved";
+  record.behind = true;
 }

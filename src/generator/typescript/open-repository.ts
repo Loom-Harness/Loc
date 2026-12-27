@@ -27,6 +27,13 @@ export function openOnWork(repository: string, work = "work"): string {
   return `new ${repository}(${work})`;
 }
 
+/** Open `repository` for a look at rows as the database holds them, beside the copies a
+ *  body has changed: what a check compares a changed row with.  A plain read would
+ *  answer the changed copy itself, and the check would find no difference. */
+export function openAside(repository: string, work = "work"): string {
+  return openOnWork(repository, `${T.readingAside}(${work})`);
+}
+
 /** The type of the `work` a repository is opened on. */
 export const STORE_WORK = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${refType(tsNamed(authModule("callers"), "StoreCaller"))}>`;
 

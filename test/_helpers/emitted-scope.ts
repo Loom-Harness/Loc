@@ -327,6 +327,7 @@ export const AMBIENT_TS_NAMES: ReadonlySet<string> = new Set([
   "Uppercase",
   "Lowercase",
   "WeakMap",
+  "WeakRef",
   "WeakSet",
 ]);
 

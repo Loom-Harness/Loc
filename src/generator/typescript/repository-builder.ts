@@ -297,7 +297,7 @@ function deleteObserve(
   return {
     before: [
       // The observers run on the class: a store may, on a row nobody else holds.
-      `    const persisted = (await this.${storedRowRead(agg, ctx)}(id)) as unknown as ${domainClassType(agg)} | null;`,
+      `    const persisted = (await ${storedRowRead(agg, ctx)}(id)) as unknown as ${domainClassType(agg)} | null;`,
     ],
     inTx: [
       `      if (persisted !== null) {`,
