@@ -100,6 +100,8 @@ export function renderChannelsModule(
   /** The deployable's merged context: the records and value objects the
    *  envelope's `data` is encoded through. */
   ctx?: EnrichedBoundedContextIR,
+  /** Every RabbitMQ consumer queue of the system, with its address. */
+  consumerQueues: ReadonlyMap<string, string> = new Map(),
 ): string {
   const topo = topologyOf(bindings);
   const sharedCarried = carriedEvents
@@ -140,6 +142,12 @@ export function renderChannelsModule(
   const relayedLossy = unique
     .filter((b) => b.retention === "ephemeral" && b.events.some((ev) => captured.has(ev)))
     .map((b) => b.address);
+  // A channel that keeps an event for a consumer that has never run: its queues are
+  // there before the first publish.
+  const awaited = unique
+    .filter((b) => b.transport === "rabbitmq" && b.retention === "work")
+    .map((b) => [b.address, [...consumerQueues].flatMap(([q, a]) => (a === b.address ? [q] : []))])
+    .filter(([, queues]) => queues!.length > 0);
   const carried = carriedEvents.filter((e) => routed.has(e.name));
   const dataEncoders = ctx
     ? eventWireEncoders(
@@ -364,6 +372,10 @@ export function renderChannelsModule(
             " * DLQ (mirrors the outbox relay's maxAttempts). */",
             `const CHANNEL_MAX_ATTEMPTS = ${CHANNEL_CONSUMER.maxAttempts};`,
             "",
+            "/** The queues that must hold an event of a channel although their consumer may",
+            " *  never have run: an exchange drops what no queue is bound for, and confirms it. */",
+            `const AWAITED_QUEUES: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(Object.fromEntries(awaited))};`,
+            "",
             "/** RabbitMQ driver — amqplib over AMQP 0-9-1 (design §4 topology):",
             " * a durable fanout exchange per channel address; one durable queue",
             " * per consuming deployable (the consumer group) so replicas compete;",
@@ -404,12 +416,16 @@ export function renderChannelsModule(
             "    });",
             "    return Promise.race([work, refusal]).finally(() => clearTimeout(late));",
             "  };",
+            "  /** The ids of messages the broker has sent back. */",
+            `  const returned = new ${jsGlobal("Set")}<unknown>();`,
             "  /** Publish, and resolve once the broker has confirmed the message.  A socket write",
             "   *  is no proof: a broker that dies then loses the message without a word. */",
             `  const send = (ch: ${TT.amqp}.ConfirmChannel, exchange: string, key: string, content: Buffer, options: ${TT.amqp}.Options.Publish): Promise<void> =>`,
             "    new Promise((resolve, reject) => {",
             "      ch.publish(exchange, key, content, options, (err: unknown) => {",
-            "        if (err) reject(err instanceof Error ? err : new Error(String(err)));",
+            "        // A message no queue took comes back before its confirm.",
+            "        if (returned.delete(options.messageId)) reject(new Error(`no queue is bound to ${exchange}`));",
+            "        else if (err) reject(err instanceof Error ? err : new Error(String(err)));",
             "        else resolve();",
             "      });",
             "    });",
@@ -430,6 +446,7 @@ export function renderChannelsModule(
             "        });",
             "        const created = await c.createConfirmChannel();",
             '        created.on("error", () => {});',
+            '        created.on("return", (msg) => returned.add(msg.properties.messageId));',
             "        // The broker can close the channel alone (a refused declare, a handler that",
             "        // outlasts its consumer timeout), and it stays closed.",
             '        created.on("close", () => {',
@@ -450,8 +467,8 @@ export function renderChannelsModule(
             "    }",
             "    return chPromise;",
             "  };",
-            `  const attach = async (ch: ${TT.amqp}.ConfirmChannel, sub: Subscription): Promise<void> => {`,
-            "    const { address, queue, handler } = sub;",
+            "  /** Declare a consumer's queue, its dead-letter queue and their bindings. */",
+            `  const declareQueue = async (ch: ${TT.amqp}.Channel, address: string, queue: string): Promise<void> => {`,
             '    await ch.assertExchange(address, "fanout", { durable: true });',
             `    await ch.assertExchange("${topo.deadLetterExchange}", "direct", { durable: true });`,
             `    const dlq = \`${topo.deadLetterQueuePrefix}\${address}\`;`,
@@ -468,6 +485,30 @@ export function renderChannelsModule(
             `    // \`${topo.deadLetterExchange}\`; it does not grant the default exchange, which would let`,
             "    // a service publish into any queue by name.",
             `    await ch.bindQueue(queue, "${topo.deadLetterExchange}", \`${topo.retryPrefix}\${queue}\`);`,
+            "  };",
+            "  /** The addresses whose queues are known to be there, by connection. */",
+            `  const held = new WeakMap<${TT.amqp}.ChannelModel, ${jsGlobal("Set")}<string>>();`,
+            "  /** Declare every awaited queue of `address`.  A service with rights of its own may not",
+            "   *  declare another's: the broker's definitions hold that one.  A refusal closes the",
+            "   *  channel, so each queue has its own. */",
+            "  const holdQueues = async (address: string): Promise<void> => {",
+            "    const conn = await connPromise;",
+            "    if (!conn || held.get(conn)?.has(address)) return;",
+            "    for (const queue of AWAITED_QUEUES[address] ?? []) {",
+            "      const ch = await conn.createChannel();",
+            '      ch.on("error", () => {});',
+            "      try {",
+            "        await declareQueue(ch, address, queue);",
+            "        await ch.close();",
+            "      } catch (err) {",
+            "        if ((err as { code?: unknown }).code !== 403) throw err;",
+            "      }",
+            "    }",
+            `    held.set(conn, new ${jsGlobal("Set")}([...(held.get(conn) ?? []), address]));`,
+            "  };",
+            `  const attach = async (ch: ${TT.amqp}.ConfirmChannel, sub: Subscription): Promise<void> => {`,
+            "    const { address, queue, handler } = sub;",
+            "    await declareQueue(ch, address, queue);",
             "    await ch.prefetch(1);",
             "    const { consumerTag } = await ch.consume(queue, (msg) => {",
             "      if (!msg || sub.cancelled) return;",
@@ -551,9 +592,12 @@ export function renderChannelsModule(
             "      await inTime((async () => {",
             "        const ch = await channel();",
             '        await ch.assertExchange(address, "fanout", { durable: true });',
+            "        await holdQueues(address);",
             '        await send(ch, address, "", Buffer.from(JSON.stringify(envelope)), {',
             "          persistent: true,",
             '          contentType: "application/json",',
+            "          messageId: envelope.id,",
+            "          mandatory: (AWAITED_QUEUES[address] ?? []).length > 0,",
             "        });",
             "      })());",
             "    },",

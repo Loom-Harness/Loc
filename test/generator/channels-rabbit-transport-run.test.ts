@@ -31,6 +31,7 @@ system Acme {
 
 type Deliver = (msg: unknown) => void;
 type Confirm = (err: unknown) => void;
+type Sent = { messageId?: string; mandatory?: boolean };
 
 /** One broker: it can be down, and it hands each connection's consume
  *  callbacks back to the test, run in that connection's async context. */
@@ -47,6 +48,11 @@ function fakeAmqp() {
     attached: 0,
     /** Close the channel alone; its connection lives on. */
     closeChannel: () => {},
+    /** The queues there are, and whether this service may declare one. */
+    queues: new Set<string>(),
+    mayDeclare: true,
+    /** Messages an exchange had a queue for. */
+    kept: 0,
     /** What a declare does. */
     declare: async (): Promise<unknown> => ({}),
   };
@@ -54,14 +60,23 @@ function fakeAmqp() {
     broker.dials++;
     if (!broker.up) throw new Error("ECONNREFUSED");
     const socket = new AsyncResource("socket");
+    let sendBack: (msg: unknown) => void = () => {};
     const channel = new Proxy(
       {
-        on: (event: string, fn: () => void) => {
+        on: (event: string, fn: (msg?: unknown) => void) => {
           if (event === "close") broker.closeChannel = fn;
+          if (event === "return") sendBack = fn;
         },
         assertExchange: () => broker.declare(),
-        publish: (_ex: string, _key: string, _body: Buffer, _options: unknown, done: Confirm) =>
-          broker.confirm(done),
+        assertQueue: async (queue: string) => {
+          if (!broker.mayDeclare) throw Object.assign(new Error("ACCESS_REFUSED"), { code: 403 });
+          broker.queues.add(queue);
+        },
+        publish: (_ex: string, _key: string, _body: Buffer, options: Sent, done: Confirm) => {
+          if (broker.queues.has(QUEUE)) broker.kept++;
+          else if (options.mandatory) sendBack({ properties: options });
+          broker.confirm(done);
+        },
         ack: () => broker.settled.push("ack"),
         nack: (_msg: unknown, _all: boolean, requeue: boolean) =>
           broker.settled.push(requeue ? "back to the queue" : "dead letter"),
@@ -78,11 +93,19 @@ function fakeAmqp() {
         if (event === "close") broker.drop = fn;
       },
       createConfirmChannel: async () => channel,
+      createChannel: async () => channel,
       close: async () => {},
     };
   };
   return { broker, connect };
 }
+
+/** The consumer's queue on the model's one channel. */
+const QUEUE = "acme.Orders.Lifecycle.api";
+const ADDRESS = "acme.Orders.Lifecycle";
+
+const awaitedIn = (source: string): unknown =>
+  JSON.parse(/const AWAITED_QUEUES[^=]*= (.*);/.exec(source)![1]!);
 
 /** The generated transport over the fake broker. */
 async function transportOver(connect: unknown) {
@@ -98,8 +121,9 @@ async function transportOver(connect: unknown) {
     "AsyncLocalStorage",
     "baseLogger",
     "CHANNEL_MAX_ATTEMPTS",
+    "AWAITED_QUEUES",
     `${code}\nreturn createRabbitTransport;`,
-  )({ connect }, AsyncLocalStorage, { info: () => {}, warn: () => {} }, 5);
+  )({ connect }, AsyncLocalStorage, { info: () => {}, warn: () => {} }, 5, awaitedIn(source));
   return create("amqp://broker");
 }
 
@@ -177,6 +201,46 @@ describe("rabbitmq transport: a message the broker has not confirmed", () => {
     broker.confirm = (done) => done(new Error("channel closed"));
     broker.deliver!(message);
     await expect.poll(() => broker.settled).toEqual(["back to the queue"]);
+  });
+});
+
+describe("rabbitmq transport: an event whose consumer has never run", () => {
+  it("is held by the consumer's queue, which the publisher declares", async () => {
+    const { broker, connect } = fakeAmqp();
+    const transport = await transportOver(connect);
+    await transport.publish(ADDRESS, {});
+    expect(broker.kept).toBe(1);
+  });
+
+  it("needs no right to declare a queue that is there", async () => {
+    const { broker, connect } = fakeAmqp();
+    broker.mayDeclare = false;
+    broker.queues.add(QUEUE);
+    const transport = await transportOver(connect);
+    await transport.publish(ADDRESS, {});
+    expect(broker.kept).toBe(1);
+  });
+
+  it("is not published while the queue is missing and may not be declared", async () => {
+    const { broker, connect } = fakeAmqp();
+    broker.mayDeclare = false;
+    const transport = await transportOver(connect);
+    await expect(transport.publish(ADDRESS, { id: "1" })).rejects.toThrow("no queue is bound");
+    // Its queue is there by the next try.
+    broker.queues.add(QUEUE);
+    await transport.publish(ADDRESS, { id: "1" });
+    expect(broker.kept).toBe(1);
+  });
+
+  it("awaits nobody on a channel that keeps nothing for a new consumer", async () => {
+    const source = async (s: string) =>
+      [...(await generateSystemFiles(s))].find(([p]) => /^api\/.*channels\.ts$/.test(p))![1];
+    expect(awaitedIn(await source(SOURCE))).toEqual({ [ADDRESS]: [QUEUE] });
+    const lossy = SOURCE.replace(
+      "delivery: queue  retention: work",
+      "delivery: queue  retention: ephemeral",
+    );
+    expect(awaitedIn(await source(lossy))).toEqual({});
   });
 });
 

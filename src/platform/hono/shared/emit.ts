@@ -1,3 +1,4 @@
+import { rabbitConsumerQueues } from "../../../generator/_channels/auth.js";
 import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
@@ -2960,6 +2961,7 @@ export function generateTypeScriptForContexts(
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
         merged,
+        rabbitConsumerQueues(system.sys),
       ),
     );
   }

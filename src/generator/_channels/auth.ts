@@ -191,6 +191,20 @@ export function renderRabbitDefinitions(
   )}\n`;
 }
 
+/** Each queue a deployable consumes a RabbitMQ channel from, and the address it is
+ *  bound to. */
+export function rabbitConsumerQueues(sys: DeclaredSystemIR): Map<string, string> {
+  const ctxByName = contextsByName(sys);
+  const queues = new Map<string, string>();
+  for (const d of sys.deployables) {
+    const consumed = consumedEventNames(d, ctxByName);
+    for (const b of brokerChannelBindings(d, sys))
+      if (b.transport === "rabbitmq" && b.events.some((e) => consumed.has(e)))
+        queues.set(b.group, b.address);
+  }
+  return queues;
+}
+
 /** The RabbitMQ topology this storage needs, declared UP FRONT in the
  *  definitions file rather than left to whichever client connects first.
  *
@@ -236,19 +250,15 @@ function rabbitTopology(
   }[];
 } {
   const topo = topologyOfSystem(sys);
-  const ctxByName = contextsByName(sys);
   const addresses = new Set<string>();
   // queue name -> the address it binds to, so a deployable consuming two
   // channels contributes two distinct queues and neither is emitted twice.
-  const consumerQueues = new Map<string, string>();
-  for (const d of sys.deployables) {
-    const consumed = consumedEventNames(d, ctxByName);
-    for (const b of brokerChannelBindings(d, sys)) {
-      if (b.storageName !== storageName || b.transport !== "rabbitmq") continue;
-      addresses.add(b.address);
-      if (b.events.some((e) => consumed.has(e))) consumerQueues.set(b.group, b.address);
-    }
-  }
+  for (const d of sys.deployables)
+    for (const b of brokerChannelBindings(d, sys))
+      if (b.storageName === storageName && b.transport === "rabbitmq") addresses.add(b.address);
+  const consumerQueues = new Map(
+    [...rabbitConsumerQueues(sys)].filter(([, address]) => addresses.has(address)),
+  );
   if (addresses.size === 0) return { exchanges: [], queues: [], bindings: [] };
   const sortedAddresses = [...addresses].sort();
   const exchanges = [
