@@ -20,6 +20,7 @@ const source = (framework: string) => `
 system Cu {
   roles { admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S { context C has handlers {
     aggregate Note has crud { body: string }
     policy { read Note requires true }
@@ -102,9 +103,11 @@ describe("currentUser.<claim> read in a ui body — JSX-family frontends", () =>
       // Plain read (Text child and Stat value) …
       expect(page).toContain(`${c.access}role`);
       // … a `match` value (folded to a ternary) …
-      expect(page).toContain(`(${c.access}role === "admin") ? "boss" : "peon"`);
+      // Its texts, and the ternary's, are catalog messages on the reference pair.
+      const plain = page.replace(/\bt\("[\w.]+", ("[^"]*")\)/g, "$1");
+      expect(plain).toContain(`(${c.access}role === "admin") ? "boss" : "peon"`);
       // … and an explicit ternary.
-      expect(page).toContain(`(${c.access}id === "u1") ? "A" : "B"`);
+      expect(plain).toContain(`(${c.access}id === "u1") ? "A" : "B"`);
     });
 
     it(`${c.framework}: component body resolves the claim and binds the session user`, async () => {

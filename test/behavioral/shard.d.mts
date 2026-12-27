@@ -28,3 +28,6 @@ export declare function coverageProblems(
   cases: readonly NamedCase[],
   slices: readonly (readonly NamedCase[])[],
 ): string[];
+
+/** Whether this shard runs the run-level check it is asked about, by the order of asking. */
+export declare function checkDealer(shard: { index: number; count: number }): () => boolean;

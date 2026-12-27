@@ -54,6 +54,7 @@ describe("top-level subdomain composition", () => {
         system Acme {
           roles { hr }
           user { id: string  role: string }
+          auth { provider: keycloak  enforcement: opt }
           storage primary { type: postgres }
           resource salesState  { for: Sales,  kind: state, use: primary }
           resource peopleState { for: People, kind: state, use: primary }
@@ -193,6 +194,7 @@ describe("top-level subdomain composition", () => {
       `,
       "extra.ddd": `
         user { id: string  role: string }
+        auth { provider: keycloak  enforcement: opt }
       `,
     });
     const services = createDddServices(NodeFileSystem);

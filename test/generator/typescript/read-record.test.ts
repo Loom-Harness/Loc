@@ -12,6 +12,7 @@ const model = (ctx: string, visit: string, body = "") => `
 system Clinic {
   roles { medic, auditor }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Care {
     sensitivity { pii, phi }
     context Wards ${ctx} has handlers {

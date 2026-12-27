@@ -121,8 +121,9 @@ describe("state + onClick mutations in walker pages", () => {
       }
     `);
     const content = files.get("web/src/pages/greet.tsx")!;
-    expect(content).toMatch(/const \[who, setWho\] = useState<string>\(""\);/);
-    expect(content).toMatch(/setWho\("world"\);/);
+    expect(content).toMatch(/const \[who, setWho2\] = useState<string>\(""\);/);
+    // The action has the setter's word, so the setter is numbered.
+    expect(content).toMatch(/const setWho = \(\) => \{ setWho2\("world"\); \};/);
   });
 
   it("bool state with init = true → useState<boolean>(true)", async () => {

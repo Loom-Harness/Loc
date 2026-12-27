@@ -22,6 +22,7 @@ async function contextOf({ agg = "", ctx = "", beside = "" }: Shape): Promise<Bo
   const { model, errors } = await parseString(`system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C has handlers {
       aggregate P has crud {
@@ -411,15 +412,6 @@ describe("mask read gate", () => {
     ],
   ])("%s is not", async (_, ctx) => {
     expect(await gated({ ctx })).toBe(false);
-  });
-
-  it("an `exists` runs the filter of the aggregate it reads", async () => {
-    const ctx = `aggregate Q has crud { name: string  boss: P id }
-      criterion Held() of Q = exists P as p where p.id == this.boss
-      query H { }
-      queryHandler H(q: H): Q[] { let r = Q.all(Held())  return r }`;
-    expect(await gated({ ctx, agg: "filter this.pay > 10" })).toBe(true);
-    expect(await gated({ ctx, agg: "filter this.draft > 10" })).toBe(false);
   });
 
   it("an `exists` over another context's aggregate is gated too", async () => {

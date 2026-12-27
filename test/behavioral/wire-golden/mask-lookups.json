@@ -492,6 +492,20 @@
       "seq": 37,
       "method": "POST",
       "path": "/api/badges/{id}/enter",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/badges/{id}/enter",
+        "instance": "/api/badges/{id}/enter",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/badges/{id}/enter",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
@@ -503,14 +517,28 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 39,
       "method": "POST",
       "path": "/api/badges/{id}/enter",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 39,
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/badges/{id}/pair",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/badges/{id}/pair",
+        "instance": "/api/badges/{id}/pair",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
       "method": "POST",
       "path": "/api/badges/{id}/pair",
       "status": 403,
@@ -524,63 +552,35 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 42,
       "method": "POST",
       "path": "/api/badges/{id}/pair",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 41,
-      "method": "POST",
-      "path": "/api/badges/{id}/hint",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/badges/{id}/hint",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 42,
-      "method": "POST",
-      "path": "/api/badges/{id}/hint",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/badges/{id}/hint",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 43,
       "method": "POST",
-      "path": "/api/badges/{id}/greet",
-      "status": 403,
+      "path": "/api/badges/{id}/hint",
+      "status": 401,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/badges/{id}/greet",
-        "status": 403,
-        "title": "Forbidden",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/badges/{id}/hint",
+        "instance": "/api/badges/{id}/hint",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
       "seq": 44,
       "method": "POST",
-      "path": "/api/badges/{id}/greet",
+      "path": "/api/badges/{id}/hint",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/badges/{id}/greet",
+        "instance": "/api/badges/{id}/hint",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -588,6 +588,76 @@
     },
     {
       "seq": 45,
+      "method": "POST",
+      "path": "/api/badges/{id}/hint",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/badges/{id}/hint",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/badges/{id}/greet",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/badges/{id}/greet",
+        "instance": "/api/badges/{id}/greet",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/badges/{id}/greet",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/badges/{id}/greet",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/badges/{id}/greet",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/badges/{id}/greet",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/lockers",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/lockers",
+        "instance": "/api/lockers",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
       "method": "POST",
       "path": "/api/lockers",
       "status": 403,
@@ -601,7 +671,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 51,
       "method": "POST",
       "path": "/api/lockers",
       "status": 201,
@@ -610,7 +680,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 52,
       "method": "POST",
       "path": "/api/lockers",
       "status": 201,
@@ -619,7 +689,21 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 53,
+      "method": "DELETE",
+      "path": "/api/lockers/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/lockers/{id}",
+        "instance": "/api/lockers/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
       "method": "DELETE",
       "path": "/api/lockers/{id}",
       "status": 403,
@@ -633,7 +717,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 55,
       "method": "DELETE",
       "path": "/api/lockers/{id}",
       "status": 204,

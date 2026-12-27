@@ -32,7 +32,6 @@ import type { BundleResult } from "../bundle/protocol.js";
 import {
   RUNTIME_VERSIONS,
   bootEntryFor,
-  devStubEntryFor,
   makeEntryStdin,
   schemaEntryFor,
 } from "../bundle/plugin.js";
@@ -313,9 +312,6 @@ export class NpmInstallBundleEngine implements RuntimeEngine {
       stdinContents: makeEntryStdin(
         entry,
         schema,
-        // Registered by the entry only when there is no `boot.ts` (whose
-        // `bootApp` registers the verifier itself).
-        devStubEntryFor(generatedFiles, entry),
         bootEntryFor(generatedFiles, entry),
       ),
       // Backend-only: the React run never sets this.
@@ -394,7 +390,6 @@ export class NpmInstallBundleEngine implements RuntimeEngine {
         synthDdl: wantsDdl,
         env: b.env,
         serviceHosts: plan.backends.map((o) => o.slug).filter((h) => h !== b.slug),
-        ...(b.verifier ? { verifier: b.verifier } : {}),
       });
       if (!res.ok) return this.failed(res, b.slug);
       if (wantsDdl && st) synthDdl.set(st.key, res.ddl ?? "");
@@ -464,7 +459,6 @@ export class NpmInstallBundleEngine implements RuntimeEngine {
       synthDdl: false,
       env: b.env,
       serviceHosts: (this.booted?.backends ?? []).map((o) => o.slug).filter((h) => h !== slug),
-      ...(b.verifier ? { verifier: b.verifier } : {}),
     });
     if (!loaded.ok) return loaded;
     const storagePort = b.storage === undefined ? null : await this.infra.attachStorage(b.storage, slug);

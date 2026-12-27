@@ -114,19 +114,10 @@ export interface LoadRequest {
   serviceHosts?: string[];
   /** ESM bundle source produced by the bundler worker. */
   bundleCode: string;
-  /** The user verifier `bootApp` registers (see `Verifier`).  Default
-   *  `"dev-stub"`. */
-  verifier?: Verifier;
   /** Also derive the schema from the bundle's Drizzle tables — the schema of
    *  a source without a system, which its storage then applies. */
   synthDdl: boolean;
 }
-
-/** `"configured"`: the verifier the model declares — under `auth { oidc }` the
- *  generated OIDC verifier, checking tokens the infra worker's fake identity
- *  provider signs.  `"dev-stub"`: the dev stub and its `x-dev-claims`
- *  header. */
-export type Verifier = "configured" | "dev-stub";
 
 export type LoadResult = { ok: true; ddl?: string } | { ok: false; message: string };
 
@@ -171,8 +162,6 @@ export interface BootPlan {
      *  `environment:`.  Per worker, so two deployables never see each
      *  other's values. */
     env?: Record<string, string>;
-    /** Default `"dev-stub"`. */
-    verifier?: Verifier;
   }>;
   /** The fake identity provider's realms and personas — set for a system with
    *  `auth { oidc }`. */
