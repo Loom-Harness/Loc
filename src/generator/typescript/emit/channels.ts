@@ -730,7 +730,7 @@ export function renderChannelsModule(
             "        unnamedSenders.add(envelope.source);",
             `        ${ref(tsNamed(obsModule("log"), "baseLogger"))}.${LogEvents.envelopeSenderUnknown.level}({ event: "${LogEvents.envelopeSenderUnknown.event}", tenant_context: tenantid, source: envelope.source, type: envelope.type, id: envelope.id });`,
             "      }",
-            "      // \"\" is the unknown sender: no tenant has that id, so it is nobody's own.",
+            '      // "" is the unknown sender: no tenant has that id, so it is nobody\'s own.',
             `      return { tenant: tenantid, causedBy: null, sentFrom: "" };`,
             "    }",
             "    // Between two tenants only the system and the sending one cross.",
