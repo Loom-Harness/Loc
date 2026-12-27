@@ -9,6 +9,7 @@
 system TenancyRegistrySplit {
   roles { admin }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Net {
     tenancy using Org

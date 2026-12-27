@@ -1250,6 +1250,7 @@ describe("dapper principal stamps + filters (auth)", () => {
   const AUTH_SRC = `
 system D {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     tenancy using Org
     context O has handlers {
@@ -1462,6 +1463,7 @@ describe("dapper — authorization read scope", () => {
   const scoped = `
 system H {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   api A has routes(of: S)
   subdomain S {
     tenancy using Org

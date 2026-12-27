@@ -17,8 +17,7 @@ import { bearer } from "../support/bearer.mjs";
 const OUT = (p) => import(new URL(`../../out/${p}`, import.meta.url).href);
 const { parseProject } = await OUT("cli/project.js");
 const { claimPathFor } = await OUT("generator/_auth/claim-types.js");
-const { e2ePrincipals, principalClaimObject, testPrincipal, testPrincipalShape } = await OUT("ir/plan/test-principal.js");
-const { deployableView } = await OUT("ir/util/tenancy-view.js");
+const { declaredE2ePrincipals, principalClaimObject, testPrincipal, testPrincipalShape } = await OUT("ir/plan/test-principal.js");
 
 /** The claims the runner's principal sets, where a model's `user { … }` block
  *  declares them as text or a list of text.  A tenancy fixture's own rows are
@@ -60,8 +59,7 @@ export async function signIns(srcPath, source, issuer) {
   const tier = (set) =>
     token({ ...base, ...Object.fromEntries(shape.fields.filter((f) => f.name in set && takes(f, set[f.name])).map((f) => [f.name, set[f.name]])) });
   const byPrincipal = {};
-  const views = sys.deployables.map((d) => deployableView(sys, d));
-  for (const [key, p] of views.flatMap((v) => [...e2ePrincipals(v)])) byPrincipal[key] = token(principalClaimObject(testPrincipal(shape, p, enums)));
+  for (const [key, p] of declaredE2ePrincipals(sys)) byPrincipal[key] = token(principalClaimObject(testPrincipal(shape, p, enums)));
 
   const own = /\boidc\s*\{/.test(source);
   const runner = own ? issuer.token : tier(RUNNER_CLAIMS);

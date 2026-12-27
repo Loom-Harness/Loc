@@ -20,6 +20,7 @@ const system = (
 system S {
   roles { support name }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
     context C has handlers {

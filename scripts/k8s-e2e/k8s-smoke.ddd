@@ -7,7 +7,7 @@
 // across backends — scripts/k8s-e2e/k8s-smoke.smoke.json).
 //
 // Deliberately no auth / permissions / rich types: those make a generic write
-// round-trip fragile (showcase needs an injected dev-claims header, a heavy
+// round-trip fragile (showcase needs an signed token, a heavy
 // datetime/decimal create body, and per-backend parsing parity).  A bare
 // `Widget { name, quantity }` keeps the create body trivial and uniform.  The
 // vanilla-Elixir backend is covered by a separate matrix cell over the proven

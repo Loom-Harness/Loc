@@ -4,6 +4,7 @@
 // them can ride the request schema as a constant.
 system NodeFieldDefaults {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Desk {
     context Support has handlers {

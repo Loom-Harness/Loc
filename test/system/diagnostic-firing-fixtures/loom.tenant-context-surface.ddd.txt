@@ -3,6 +3,7 @@
 // derivable from a submitted path without a registry read).
 system OrgCtx {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Books has handlers {

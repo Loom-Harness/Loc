@@ -40,6 +40,7 @@ system StubShop {
     // The #2869 shape beside it — still null in every stub.
     referrerId: Customer id?
   }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Shopping has handlers {
       aggregate Customer is optimisticallyConcurrent, has crud {

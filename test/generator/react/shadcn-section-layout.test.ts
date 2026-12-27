@@ -29,6 +29,8 @@ system S {
 describe("shadcn v4 Section", () => {
   it("stacks its children with a gap", async () => {
     const tsx = (await generateSystemFiles(SRC)).get("web/src/pages/p.tsx")!;
-    expect(tsx).toContain('<section className="flex flex-col gap-4" id="fmt">');
+    expect(tsx).toContain(
+      '<section className="flex flex-col gap-4 [&>button]:self-start" id="fmt">',
+    );
   });
 });

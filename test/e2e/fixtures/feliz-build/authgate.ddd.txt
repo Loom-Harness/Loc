@@ -1,5 +1,6 @@
 system GateShop {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin }
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {

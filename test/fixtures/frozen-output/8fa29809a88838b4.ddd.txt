@@ -1,6 +1,7 @@
 
 system Denials2 {
   user { id: string  level: int }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Sales has handlers {
       error Refused { message: string }

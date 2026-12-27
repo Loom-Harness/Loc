@@ -9,6 +9,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SOURCE = `system Vault {
   roles { hr }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Work has handlers {
@@ -328,10 +329,7 @@ describe("node file store, where a holder is gated or elsewhere", () => {
     const source = SOURCE.replace(
       "policy { write Org requires currentUser.role == hr }",
       "policy { write Org requires currentUser.role == hr\n write Doc requires currentUser.role == hr\n read Org requires false\n read Doc requires false }",
-    ).replace(
-      "  subdomain Core {",
-      '  auth {\n    enforcement: denyByDefault\n    oidc { issuer: env("I")  clientId: env("C") }\n  }\n  subdomain Core {',
-    );
+    ).replace("enforcement: opt", "enforcement: denyByDefault");
     expect(await store(source)).toContain("if (!(false)) return null;");
     expect(await store(SOURCE)).not.toContain("if (!(false))");
   });

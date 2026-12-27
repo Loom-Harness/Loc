@@ -1,5 +1,6 @@
 system S {
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     permissions { readOrders }
     context Orders has handlers {

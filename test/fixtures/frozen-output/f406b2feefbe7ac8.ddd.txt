@@ -2,6 +2,7 @@
 system WfGate {
   roles { agent ops }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context C has handlers {
       aggregate Ticket is optimisticallyConcurrent, has crud {

@@ -20,6 +20,7 @@
 system PrincipalCopy {
   roles { admin clerk }
   user { id: string  tenantId: string  role: string  permissions: string[]  email: string?  nickname: string? }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

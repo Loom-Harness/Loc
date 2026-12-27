@@ -1,6 +1,7 @@
 system S {
   roles { medic }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sub { sensitivity { phi }  context C has handlers {
     policy { read AuditEntry requires currentUser.role == medic }
     aggregate Note is disclosureAudited has crud {

@@ -13,6 +13,7 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const system = (body: string) => `
   system Shop {
     user { id: string  role: string  permissions: string[] }
+    auth { provider: keycloak  enforcement: opt }
     subdomain Sales {
       permissions { approve, manage }
       context Orders has handlers {
