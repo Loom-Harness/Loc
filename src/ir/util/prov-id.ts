@@ -49,7 +49,7 @@ export function stmtHasProv(s: StmtIR): s is ProvStmt {
  *  `match` arm included: a write that runs only on some paths captures its
  *  lineage on those paths.  The save's flush and the captured snapshot both read
  *  this list, so no write stamps an id the capture does not hold. */
-export function opProvWrites(op: { statements: readonly StmtIR[] }): ProvStmt[] {
+function opProvWrites(op: { statements: readonly StmtIR[] }): ProvStmt[] {
   const writes: ProvStmt[] = [];
   for (const s of op.statements)
     walkBranchStmts(s, (n) => {

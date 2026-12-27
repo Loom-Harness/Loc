@@ -10,5 +10,11 @@
     "python",
     "vanilla"
   ],
-  "note": "A `create` body that changes the row is rendered on node only; the frozen backends refuse it (`loom.target-frozen-unsupported`)."
+  "note": "A `create` body that changes the row is rendered on node only; the frozen backends refuse it (`loom.target-frozen-unsupported`).",
+  "authzGate": {
+    "//": "`desk` is what the create gate reads, off the request; a read mask redacts inside a 200.  The fixture's own `test e2e` drives both.",
+    "create POST /api/quotes": "requestDataGate",
+    "find GET /api/quotes": "maskIsNotAStatus",
+    "getById GET /api/quotes/{id}": "maskIsNotAStatus"
+  }
 }

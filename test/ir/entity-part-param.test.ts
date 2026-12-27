@@ -15,6 +15,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/index.js";
 
@@ -177,6 +178,12 @@ describe("loom.entity-part-param-unsupported on an action a macro writes", () =>
     const source = order(`operation update(ref: string) { this.ref := ref }
       operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }`);
     expect(await errorsFor(source)).toEqual([]);
+  });
+
+  it("leaves the parts out of the `create` the macro writes", async () => {
+    const { model } = await parseString(order("operation update() { }"));
+    const agg = allContexts(lowerModel(model)).flatMap((c) => c.aggregates)[0]!;
+    expect(agg.creates?.[0]?.params.map((p) => p.name)).toEqual(["ref"]);
   });
 
   it("advises an empty `update` when the parts are the only fields", async () => {
