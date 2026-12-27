@@ -20,6 +20,7 @@ const model = (o: Shape): string => `
 system S {
   roles { admin grants [manage] }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     permissions { manage }
     sensitivity { pii }

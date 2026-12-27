@@ -128,6 +128,8 @@ describe("chainHistories — a chain that moves a table in applies after its sou
 
 // `generate system` refuses such a chain before any backend renders it.
 describe("loom.migration-move-cycle", () => {
+  // A frozen backend: its runner applies each chain whole.  Node applies them in
+  // passes (`test/system/migration-context-split.test.ts`).
   const model = (where: { note: "A" | "B" }, move?: string) => `
 system S {
   subdomain One { context A has handlers {
@@ -141,7 +143,7 @@ system S {
   storage pg { type: postgres }
   resource aState { for: A, kind: state, use: pg }
   resource bState { for: B, kind: state, use: pg }
-  deployable api { platform: node, contexts: [A, B], dataSources: [aState, bState], port: 3000, serves: none }
+  deployable api { platform: python, contexts: [A, B], dataSources: [aState, bState], port: 3000, serves: none }
 }
 ${move ? `migration "${move}" { ${move === "to-b" ? "A.Note -> B.Note" : "B.Note -> A.Note"} }` : ""}
 `;

@@ -17,6 +17,7 @@ const shop = (policy: string, opts: { tenancy?: boolean } = {}): string => `
   system Shop {
     roles { buyer  admin }
     user { id: string  tenantId: string  role: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain S {
       ${opts.tenancy ? "tenancy using Org" : ""}
       context C has handlers {

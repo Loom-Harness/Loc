@@ -622,6 +622,7 @@ const tenantSourceSys = (opts: {
   `
 system T {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D { ${opts.tenancy === false ? "" : "tenancy using Org "}context C has handlers {
     aggregate Org has crud { name: string }
     aggregate Note is tenantOwned has crud { text: string }
@@ -756,6 +757,7 @@ system EnumAmbiguity {
   "loom.anonymous-route-tenant-data": `
 system S {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { tenancy using Org context C has handlers {
     aggregate Org has crud { name: string }
     aggregate Note is tenantOwned has crud { text: string }
@@ -793,6 +795,7 @@ system S {
   "loom.api-call-principal-unsupported": `
 system S {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Net { context Orgs has handlers { aggregate Org has crud { name: string } } }
   subdomain Shop { context Sales has handlers {
     aggregate Sale has crud { label: string }
@@ -983,10 +986,9 @@ system S {
   "loom.audit-entry-position":
     repoOnly(`    aggregate Order has crud { code: string  trail: AuditEntry[] }
    `),
-  // `auth: required` + a `user { … }` block with no `auth { oidc }`: the
-  // generated verifier is the dev stub (on only under DEV_AUTH=1, header-
-  // forgeable) — a development login, which the warning says.
-  "loom.auth-dev-login-only": `
+  // `auth: required` + a `user { … }` block with no `auth` block: no identity
+  // provider to sign its callers in.
+  "loom.auth-block-required": `
 system S {
   user { id: string  role: string }
   subdomain Sub { context C has handlers {
@@ -998,22 +1000,15 @@ system S {
 }
 }`,
 
-  // An `oidc { … }` block with no `audience:` — the verifier then validates
-  // signature / iss / exp and accepts ANY token that issuer minted, for any of
-  // its clients.  Warning, not error: single-client deployments are legitimate
-  // and every backend can still be switched on with OIDC_AUDIENCE at deploy
-  // time.  What was not legitimate is the silence (CR1-b / P0-4).
-  "loom.auth-oidc-no-audience": `
+  "loom.auth-provider-unsupported": `
 system S {
   user { id: string }
-  auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain Sub { context C has handlers {
-    aggregate Thing has crud { name: string }
-  } }
+  auth { provider: google }
 }`,
   "loom.auth-ui-missing": `
 system P {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D { context Orders has handlers { aggregate Order { total: int } } }
   ui W { }
   deployable api { platform: node contexts: [Orders] auth: required port: 3000 serves: none }
@@ -1076,6 +1071,7 @@ system S {
   "loom.cache-read-uncached": `
 system S {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D { tenancy using Org context C has handlers {
     aggregate Org has crud { name: string }
     aggregate Share is tenantOwned has crud { grantee: string }
@@ -1575,6 +1571,23 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
   deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
+  // A hand-written handler whose route takes the page from its path: a grid
+  // cannot walk its pages.
+  "loom.datagrid-paged-read": `
+system S {
+  subdomain D { context C has handlers {
+    aggregate Order has crud { name: string qty: int }
+    criterion Big of Order = this.qty > 1
+    query BigPage { page: int? pageSize: int? }
+    queryHandler BigPage(q: BigPage): Order paged extern;
+  } }
+  api Api { route GET "/big/{page}" send C.BigPage }
+  ui App { page M { route: "/m" body: DataGrid { rows: Api.bigPage(), Column { "N", o => o.name } } } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 4000 }
+  deployable web { platform: web targets: api ui: App { Api: api } design: mantine port: 3000 }
+}`,
   "loom.datasource-context-unlisted": topology(
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st, other] port: 3002  serves: none }",
     { secondContext: true },
@@ -1914,16 +1927,26 @@ system S {
   }
 }`),
 
-  "loom.e2e-principal-claim-not-carried": principalSys({
-    e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001" } { let n = A.createNote(text: "a") }`,
-  }),
   "loom.e2e-principal-ui": principalSys({
     extra: `  ui WebApp {
     page Home { route: "/"  body: Stack { } }
   }`,
     e2e: `  deployable web { platform: web design: shadcn targets: d ui: WebApp { A: d } port: 3001 }
   test e2e "e" against web as { role: "agent" } { expect(1).toBe(1) }`,
-  }),
+  }), // `as { … }` in a system that signs nobody in.
+  "loom.e2e-principal-without-auth": `
+system S {
+  user { id: string  role: string }
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
+  } }
+  api A has routes(of: Sub)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] port: 3000 serves: A }
+  test e2e "e" against d as { role: "a" } { expect(A.listThings().total).toBe(0) }
+}
+language Domain { term Thing { plural: Things } }`,
 
   //
   // Each fixture is minimal and ISOLATING — it raises its own code and no
@@ -2276,6 +2299,7 @@ system S {
 system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud {
       name: string
@@ -2297,6 +2321,7 @@ system S {
 system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate T has crud {
       contains lines: Line[]
@@ -2317,6 +2342,7 @@ system S {
 system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud { name: string }
     response PView { name: string mask unless currentUser.role == hr }
@@ -2331,6 +2357,7 @@ system S {
 system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     valueObject Addr { city: string mask unless currentUser.role == hr }
     aggregate P has crud { home: Addr }
@@ -2351,6 +2378,7 @@ system S {
 system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud {
       ssn: string mask unless currentUser.role == hr
@@ -2965,6 +2993,7 @@ system P {
   "loom.mask-flow": `
 system S {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud { cost: int? mask unless currentUser.role == "a" }
     query Q { p: P id }
@@ -3338,6 +3367,7 @@ system P {
   "loom.page-gate-not-client-evaluable": `
 system S {
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Warehouse {
     permissions { manage }
     context Stock has handlers {
@@ -3555,6 +3585,7 @@ system S {
   "loom.payload-response-field": `
 system S {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud { name: string }
     response PResponse { name: string  nickname: string }
@@ -3614,6 +3645,7 @@ system S {
 system S {
   roles { admin }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context A has handlers {
       policy IsAdmin(): bool = currentUser.role == admin
@@ -3940,6 +3972,7 @@ system S {
   "loom.projection-document-source-capability-filtered": `
 system S {
   user { id: guid  org: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales { tenancy using Tenant context Orders has handlers {
     aggregate Tenant has crud { slug: string }
     aggregate Order is tenantOwned, softDeletable has crud { code: string }
@@ -4015,6 +4048,7 @@ system KeyAssign {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C has handlers {
       aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
@@ -4149,28 +4183,6 @@ system P {
   "loom.published-root-level": `
 published enum CurrencyCode { EUR, USD }
 system P { context Orders has handlers { aggregate Order has crud { c: CurrencyCode } } }`,
-  // A context calling `stats()` that declares its own `QueueStats`.
-  "loom.queue-stats-name-reserved": `
-system S {
-  user { id: string  role: string }
-  subdomain D {
-    context C has handlers {
-      aggregate N has crud { t: string }
-      payload QueueStats { depth: int }
-      query Depth { }
-      queryHandler Depth(q: Depth): int {
-        let s = jobs.stats()
-        return 1
-      }
-    }
-  }
-  api A has routes(of: D)
-  storage pg { type: postgres }
-  storage mq { type: rabbitmq }
-  resource st { for: C, kind: state, use: pg }
-  resource jobs { for: C, kind: queue, use: mq }
-  deployable d { platform: node, contexts: [C], dataSources: [st, jobs], serves: A, port: 4000 }
-}`,
   "loom.reactor-gate-unsatisfiable": `
 system ReactorGate {
   user { id: guid  permissions: string[] }
@@ -4348,6 +4360,26 @@ system S {
     "    } }\n" +
     "}",
 
+  "loom.removed-table-key-expr": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string  price: money }
+  } }
+  api Api has routes(of: Sub)
+  ui WebApp {
+    page Home {
+      route: "/"
+      body: QueryView {
+        of: Api.Thing.all(1, 5),
+        data: rows => Table { rows: rows, keyExpr: "row.name", Column { "Name", o => Text { o.name } } }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { Api: api } port: 3001 }
+}`,
   // The `|` union spelling is the point of this fixture, so keep it as written.
   // The removed system-level tenancy line.
   "loom.removed-tenancy-by": `
@@ -5041,6 +5073,7 @@ system S {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
     context A has handlers {
@@ -5273,6 +5306,28 @@ system S {
   deployable web { platform: web design: shadcn targets: api ui: WebApp { Api: api } port: 3001 }
 }`,
 
+  // A row key is text, a whole number, an enum value or an id: money is none.
+  "loom.table-key-invalid": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string  price: money }
+  } }
+  api Api has routes(of: Sub)
+  ui WebApp {
+    page Home {
+      route: "/"
+      body: QueryView {
+        of: Api.Thing.all(1, 5),
+        data: rows => Table { rows: rows, key: r => r.price, Column { "Name", o => Text { o.name } } }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { Api: api } port: 3001 }
+}`,
+
   // A `Table` binding the rows of a paged read, with no pager: the rows after
   // the first page cannot be reached.
   "loom.table-paged-read": `
@@ -5409,37 +5464,6 @@ system S {
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
-  // A folded projection over a shared event AND a tenant event: the
-  // fold row cannot be both shared and tenant-keyed.
-  "loom.tenancy-folded-projection-mixed": `
-system S {
-  user { id: guid  tenantId: string }
-  subdomain D { tenancy using Org context C has handlers {
-    event Paid is tenantOwned { ref: string, amount: int }
-    event Booked { ref: string, amount: int }
-    aggregate Org has crud { name: string }
-    aggregate Acct is tenantOwned has crud {
-      owner: string
-      operation pay(amount: int) { emit Paid { ref: owner, amount: amount } }
-    }
-    aggregate Ledger has crud {
-      code: string
-      operation book(amount: int) { emit Booked { ref: code, amount: amount } }
-    }
-    projection Totals keyed by ref {
-      ref: string
-      paid: int
-      on(e: Paid) { paid := e.amount }
-      on(e: Booked) { paid := e.amount }
-    }
-    policy { write Org requires currentUser.isSystem }
-  } }
-  api Api has routes(of: D)
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
-}`,
-
   "loom.tenancy-join-unknown":
     "system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab), handlers { aggregate T { name: string } } } }",
   // A query-time projection over a tenant-scoped fold: the raw-table query
@@ -5447,6 +5471,7 @@ system S {
   "loom.tenancy-projection-over-scoped-fold": `
 system S {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D { tenancy using Org context C has handlers {
     event Paid is tenantOwned { acct: Acct id, amount: int }
     aggregate Org has crud { name: string }
@@ -5476,6 +5501,7 @@ system S {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
     context D has handlers {
@@ -5521,6 +5547,7 @@ system S {
   "loom.tenancy-registry-remote-unsupported": `
 system T {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain R { tenancy using Org context Reg has handlers {
     aggregate Org has crud { name: string }
     policy { write Org requires currentUser.tenantId == "root" }
@@ -5538,6 +5565,7 @@ system T {
   "loom.tenancy-root-create-ungated": `
 system S {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops { tenancy using Org context Work has handlers {
     aggregate Org has crud { name: string }
   } }
@@ -5575,6 +5603,7 @@ system S {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
     context D has handlers {
@@ -5602,6 +5631,7 @@ language D { term Org { plural: Orgs }  term P { plural: Ps }  term W { plural: 
   "loom.tenant-membership-erase-gate": `
 system S {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin grants [membersManage] }
   subdomain M {
     tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
@@ -5703,6 +5733,7 @@ system S {
   "loom.tenant-registry-not-constructible": `
 system Billder {
   user { id: guid  email: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Billing {
     tenancy using Organization
     context Accounts has handlers {
@@ -6129,6 +6160,7 @@ system S {
   "loom.ui-gate-expr-unsupported": `
 system P {
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D { context C has handlers {
     aggregate Order has crud { customerId: string }
   } }
@@ -6514,6 +6546,7 @@ system S {
 system UpdateGate {
   roles { admin }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Billing has handlers {
     enum InvoiceStatus { Draft, Approved }
     aggregate Invoice has crud {
@@ -6580,6 +6613,7 @@ system NoRequired {
 system VanillaActor {
   roles { admin }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Billing has handlers {
     aggregate Invoice has crud {
       total: int
@@ -6784,6 +6818,7 @@ system S {
   "loom.workflow-gate-not-current-user": `
 system S {
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales { context Orders has handlers {
     aggregate Order { code: string }
     workflow Fulfilment requires stage == "started" {
@@ -6968,6 +7003,7 @@ system S {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C has handlers {
       aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }

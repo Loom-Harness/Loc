@@ -110,7 +110,7 @@ const ACTION_CASES: { target: string; disabled: string; ungated: RegExp }[] = [
   {
     target: "react",
     // …and while its own call is under way.
-    disabled: "disabled={ (canCompleteTask.data?.allowed === false) || completeTask.isPending }",
+    disabled: "disabled={(canCompleteTask.data?.allowed === false) || completeTask.isPending}",
     ungated: /canArchive|can_archive/,
   },
   {

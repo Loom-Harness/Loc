@@ -15,6 +15,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system Acme {
   roles { manager }
+  auth { provider: keycloak  enforcement: opt }
   user { id: string  role: string }
   subdomain Sales {
     context Sales has handlers {

@@ -35,6 +35,7 @@ import type { FormFieldVM } from "../_frontend/view-models.js";
 import { showsPicker } from "./form-fields-vm.js";
 import { localizedModelText } from "./i18n-emit.js";
 import type { MessageEntry } from "./i18n-extract.js";
+import { isReferencePair } from "./reference-pair.js";
 import type { WalkContext } from "./walker-core.js";
 import type { WalkerAggregate, WalkerHome, WalkerModel } from "./walker-model.js";
 
@@ -142,20 +143,28 @@ export function opDefaultText(typeName: string, opName: string): string {
     .defaultText;
 }
 
+/** The English default of a workflow's run button: what it starts, by name, on
+ *  the reference frontend and pack; a frozen one keeps "Run". */
+export function workflowRunDefault(wfName: string, live: boolean): string {
+  return live ? humanize(wfName) : "Run";
+}
+
 /** The key and English default of a workflow's run button,
- *  `<Ctx>.<Workflow>.op.run` → "Run" — the one spelling every target's
- *  `WorkflowForm` submit reads. */
+ *  `<Ctx>.<Workflow>.op.run` — the one spelling every target's `WorkflowForm`
+ *  submit reads. */
 export function workflowRunEntry(
   wfName: string,
   home: WalkerHome,
   model: WalkerModel,
+  live = false,
 ): { key: string; defaultText: string } {
-  return modelTextEntry({
+  const entry = modelTextEntry({
     ctx: model.modelTextOwner(wfName, home),
     type: wfName,
     facet: "op",
     member: "run",
   });
+  return live ? { ...entry, defaultText: workflowRunDefault(wfName, true) } : entry;
 }
 
 /** A workflow form's run button as a target-native expression; undefined when
@@ -166,7 +175,7 @@ export function workflowRunExpr(
   wfName: string,
 ): string | undefined {
   if (!implicitModelTextOn(ctx)) return undefined;
-  const { key, defaultText } = workflowRunEntry(wfName, home, ctx.model);
+  const { key, defaultText } = workflowRunEntry(wfName, home, ctx.model, isReferencePair(ctx));
   return localizedModelText(ctx, key, defaultText);
 }
 
@@ -375,8 +384,9 @@ function namedRef(call: ExprIR & { kind: "call" }, name: string): string | undef
 
 /** Every implicit model-text catalog entry a UI's forms and badges render,
  *  read off its page and component bodies against `model`.  Enum values are
- *  catalogued for every enum the model's contexts declare: an `EnumBadge`'s
- *  enum is a property of the row it reads, not of the call. */
+ *  catalogued for every enum the model's contexts declare: the enum of an
+ *  `EnumBadge`, or of a live frontend's `Chart` axis, is a property of the row
+ *  it reads, not of the call. */
 export function implicitModelTextEntries(
   ui: UiIR,
   model: WalkerModel,
@@ -422,7 +432,7 @@ export function implicitModelTextEntries(
       } else if (e.name === "WorkflowForm") {
         const hit = workflows.get(namedRef(e, "runs") ?? "");
         if (!hit) return;
-        const run = workflowRunEntry(hit.wf.name, hit.home, model);
+        const run = workflowRunEntry(hit.wf.name, hit.home, model, opts.pickerLabels !== undefined);
         out.push({ key: run.key, message: run.defaultText });
         for (const p of hit.wf.params)
           fieldEntries(hit.wf.name, p, hit.home, model, out, opts.pickerLabels);
@@ -450,7 +460,7 @@ export function implicitModelTextEntries(
           const shown = kind.kind === "money" ? { name: f.name, type: STRING } : f;
           fieldEntries(read.workflow, shown, read.home, model, out, undefined);
         }
-      } else if (e.name === "EnumBadge") {
+      } else if (e.name === "EnumBadge" || (e.name === "Chart" && opts.pickerLabels)) {
         rendersBadge = true;
       }
     });

@@ -28,6 +28,7 @@ const CODE = "loom.tenant-registry-not-constructible";
 const sys = (registry: string, extra = "") => `
 system Billder {
   user { id: guid  email: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Billing {
     tenancy using Organization
     context Invoicing {

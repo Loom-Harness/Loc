@@ -53,7 +53,6 @@ export const WALKER_PRIMITIVE_ARG_FORMS: Readonly<
     onClick: { form: "handler" },
   },
   Table: {
-    keyExpr: STRING,
     onRowClick: { form: "handler" },
     pageSize: count(1),
     striped: BOOL,

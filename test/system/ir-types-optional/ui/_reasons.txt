@@ -1,0 +1,9 @@
+`RouteIR.sends`: present only on a `send <Ctx>.<Record>` route;
+`UiIR.frames`: absent when the ui declares no `frame:`; `FrameIR.markup`:
+absent for `frame: none` (which removes the inherited frame) and for an
+extern frame; `FrameIR.externPath`: present only on
+`frame: extern from "<path>"`; `UiIR.subframes`: absent when the ui declares
+no `subframe:`; `RouteIR.origin`: present only on a route a macro wrote.
+`UiIR.readModelListeners`: absent when the ui listens to no read model.
+`ApiIR.baseReadSlots`: present only on an emission's view that dropped a
+written base read from `routes`.

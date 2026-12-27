@@ -263,9 +263,9 @@ typed surface over an *external* OpenAPI spec is still only proposed —
 
 `jobs.stats()` reads a queue's counters and touches no message. It answers the
 built-in record `QueueStats` — `depth` (messages ready for delivery) and
-`consumers` (consumers attached). The record is spliced into a context that
-calls the verb, so it is typed like any payload (`s.depth`) and a handler may
-return it; the name is reserved there (`loom.queue-stats-name-reserved`).
+`consumers` (consumers attached). A context that calls the verb sees the
+record, so it is typed like any payload (`s.depth`) and a handler may return
+it. The name is reserved, like every built-in's (`loom.parse-error`).
 `files.list(prefix)` answers the keys of an object store under a prefix.
 
 Both are reads, so `policy { read <resource> requires … }` gates them — the
@@ -480,6 +480,14 @@ Finding the rows that hold a key reads an index in every table except one with a
 `File[]` field, which is read whole
 ([`migrations.md`](migrations.md#how-ir-maps-to-tables)). For many files on a
 large table, use a contained part with one `File` each.
+
+A file keeps the `name` it was uploaded under, as part of its value: a mask hides
+it with the file, and it goes when the file does. The name comes from the
+uploader, so the server keeps its last path part without control or
+direction-changing characters, 255 characters at most, and builds no key, path or
+header from it. A later save does not rename a file the row already holds; one
+stored without a name has none.
+<!-- gate: `test/behavioral/file-access.mjs` -->
 
 The save is where a new key is checked, before anything is written. A field keeps
 the keys it already stores, whoever saves the row; a key moved to another field is

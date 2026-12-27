@@ -167,7 +167,9 @@ the runner's RSS.
   it is copied into the generated `e2e/` dir as `paged-ui.spec.ts` (the
   committed file is named `.pw.ts` so the repo's vitest run never discovers
   it). Gates in `behavioral-ui-e2e.yml` after the emitted round-trips; run:
-  `node paged-ui.mjs`.
+  `node paged-ui.mjs`. Its `WidgetGrid` page proves a `DataGrid` sorts, filters
+  and counts all 1000 rows, and that a list whose later page fails shows the
+  error instead of a shorter table.
 - **route-read-ui** — a page that reads an api route, in a browser
   (`route-read-ui.mjs`, fixture `route-read-ui.ddd`, spec `route-read-ui.pw.ts`,
   copied in as `route-read-ui.spec.ts`). `pages(of: [DeskApi])` writes the Detail

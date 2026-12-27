@@ -224,7 +224,7 @@ test("editor → generate → bundle → boot → dispatch", async ({ page }) =>
     const rows = page.getByTestId("runtime-table-rows");
     await expect(rows.getByTestId("sql-result")).toBeVisible({ timeout: 30_000 });
     await expect(rows).toContainText("PW-1");
-    // The Users strip names the dev stub's built-in identity beside it.
+    // The Users strip says whom requests are signed in as, beside it.
     await expect(page.getByTestId("runtime-users")).toBeVisible();
   });
 
