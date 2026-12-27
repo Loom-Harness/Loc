@@ -1439,6 +1439,8 @@ export function storeActionLocalUseSite(
  *  `renderStoreWiring` computes the same name from the same reserved set, so the
  *  binding and the use-site always agree. */
 export function storeLocalFor(ctx: WalkContext, storeName: string, member: string): string {
+  const direct = ctx.target.renderStoreMember?.(storeName, member);
+  if (direct !== undefined) return direct;
   const reserved =
     ctx.storeReserved ??
     new Set<string>([...ctx.stateNames, ...ctx.paramNames, ...ctx.derivedNames]);
@@ -2566,7 +2568,9 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
       // The callee is a MODEL name (a sibling `action`, an extern ui function),
       // so it takes the target's identifier spelling — the same one the binding
       // site gets from `renderNamedHandler` (F-022).
-      return `${targetIdent(ctx, stmt.name)}(${args});`;
+      const sibling =
+        stmt.target === "action" ? ctx.target.renderSiblingAction?.(stmt.name) : undefined;
+      return `${sibling ?? targetIdent(ctx, stmt.name)}(${args});`;
     }
     case "variant-match":
       return emitVariantMatch(stmt, ctx);
