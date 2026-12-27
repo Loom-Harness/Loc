@@ -400,13 +400,17 @@ system SaaSOvation {
       // GroupMemberService.isMemberGroup: the recursive "Group recurrsion."
       // walk loads Group aggregates by name, recursively.  No Loom body can
       // recurse over a repository, so the whole command is hand-written.
-      commandHandler AddGroupToGroup(group: Group id, nestedGroup: Group id) extern;
-      commandHandler AssignGroupToRole(role: Role id, group: Group id) extern;
+      command AddGroupToGroup { group: Group id  nestedGroup: Group id }
+      commandHandler AddGroupToGroup(cmd: AddGroupToGroup) extern;
+      command AssignGroupToRole { role: Role id  group: Group id }
+      commandHandler AssignGroupToRole(cmd: AssignGroupToRole) extern;
 
       // AuthorizationService.isUserInRole / Group.isMember / Role.isInRole:
       // enabled user, direct member or member of a nested group (recursive).
-      queryHandler IsUserInRole(username: string, roleName: string): bool extern;
-      queryHandler IsGroupMember(group: Group id, username: string): bool extern;
+      query IsUserInRole { username: string  roleName: string }
+      queryHandler IsUserInRole(q: IsUserInRole): bool extern;
+      query IsGroupMember { group: Group id  username: string }
+      queryHandler IsGroupMember(q: IsGroupMember): bool extern;
 
       // TenantProvisioningService.provisionTenant: create the tenant,
       // offer+consume an "init" invitation, register "admin" INSIDE the new

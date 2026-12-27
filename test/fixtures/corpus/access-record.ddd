@@ -31,8 +31,9 @@ system AccessRecords {
       // The built-in access record, read through the ordinary repository: the
       // rows for one reason.
       criterion ForReason(r: string) of AccessRecord = this.reason == r
-      queryHandler Accesses(reason: string): AccessRecordResponse paged {
-        let rows = AccessRecord.all(ForReason(reason))
+      query Accesses { reason: string }
+      queryHandler Accesses(q: Accesses): AccessRecordResponse paged {
+        let rows = AccessRecord.all(ForReason(q.reason))
         return rows
       }
 
@@ -51,7 +52,7 @@ system AccessRecords {
   }
 
   api BooksApi has routes(of: Core) {
-    route GET "/access" -> Directory.Accesses
+    route GET "/access" send Directory.Accesses
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
