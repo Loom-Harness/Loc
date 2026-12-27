@@ -185,7 +185,7 @@ system BankingSystem {
 
 solution SOL-001 for US-001 {
   title: "Transfers are orchestrated by transferFunds over the Account aggregate"
-  entitles [
+  entitles: [
     Banking.Banking.Account.deposit,
     Banking.Banking.Account.withdraw,
     Banking.Banking.transferFunds
@@ -194,12 +194,12 @@ solution SOL-001 for US-001 {
 
 testCase TC-001 verifies AC-001 {
   title: "Withdrawing more than the balance is rejected"
-  covers [ Banking.Banking.Account.withdraw ]
+  covers: [ Banking.Banking.Account.withdraw ]
 }
 
 testCase TC-002 verifies AC-002 {
   title: "Operations on a frozen account are rejected"
-  covers [
+  covers: [
     Banking.Banking.Account.deposit,
     Banking.Banking.Account.withdraw,
     Banking.Banking.Account.freeze

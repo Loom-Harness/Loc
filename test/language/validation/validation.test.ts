@@ -2964,8 +2964,8 @@ language Domain { term A { plural: As } }
         system S {
           subdomain M { context C has handlers { aggregate A { operation go() {} } } }
         }
-        solution SOL-001 for US-001 { title: "x"  entitles [ M.C.A.go ] }
-        testCase TC-001 verifies AC-001 { title: "t"  covers [ M.C.A.go ] }
+        solution SOL-001 for US-001 { title: "x"  entitles: [ M.C.A.go ] }
+        testCase TC-001 verifies AC-001 { title: "t"  covers: [ M.C.A.go ] }
       
 language Domain { term A { plural: As } }
 `);
@@ -2997,7 +2997,7 @@ language Domain { term A { plural: As } }
       const { errors } = await parse(`
         requirement US-001 { type: UserStory  title: "x" }
         system S { subdomain M { context C has handlers { aggregate A { operation go() {} } } } }
-        solution SOL-001 for US-001 { entitles [ M.C.A.missing ] }
+        solution SOL-001 for US-001 { entitles: [ M.C.A.missing ] }
       
 language Domain { term A { plural: As } }
 `);

@@ -173,7 +173,7 @@ export function onBackend(
 
 /** Rename deployable `from` to `to` in every position that names a deployable:
  *  its declaration, `targets:`, `against`, a ui binding's values and an
- *  `entitles [ … ]` list.  Nowhere else — `kind: api` is a resource kind. */
+ *  `entitles: [ … ]` list.  Nowhere else — `kind: api` is a resource kind. */
 export function renameDeployable(source: string, from: string, to: string): string {
   if (from === to) return source;
   const word = new RegExp(`\\b${from}\\b`, "g");

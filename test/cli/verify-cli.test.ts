@@ -25,7 +25,7 @@ const DDL = `
     serves: none
     }
   }
-  testCase TC-001 verifies AC-001 { covers [ M.C.A.go ] }
+  testCase TC-001 verifies AC-001 { covers: [ M.C.A.go ] }
 
 language Domain { term A { plural: As } }
 `;
@@ -267,7 +267,7 @@ describe("ddd verify — missing evidence fails the gate", () => {
         }
         test e2e "creates a widget" against api verifies TC-001 { expect(1 + 1).toBe(2) }
       }
-      testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }
+      testCase TC-001 verifies R-001 { covers: [ Core.Core.Widget.touch ] }
       
 language Domain { term Widget { plural: Widgets } }
 `),
@@ -459,8 +459,8 @@ describe("ddd verify — several runner reports (N6)", () => {
       test e2e "lifecycle round-trips" against api verifies TC-002 { expect(1 + 1).toBe(2) }
       test e2e "no technician" against api {}
     }
-    testCase TC-001 verifies R-001 { covers [ Core.Ops.WorkOrder.complete ] }
-    testCase TC-002 verifies R-002 { covers [ Core.Ops.WorkOrder.complete ] }
+    testCase TC-001 verifies R-001 { covers: [ Core.Ops.WorkOrder.complete ] }
+    testCase TC-002 verifies R-002 { covers: [ Core.Ops.WorkOrder.complete ] }
   
 language Domain { term WorkOrder { plural: WorkOrders } }
 `;
@@ -558,7 +558,7 @@ language Domain { term WorkOrder { plural: WorkOrders } }
 describe("ddd verify --from-conform", () => {
   const SOURCE = `${corpusSourceFor("tenancy-gated", "node")}
 requirement US-1 { type: UserStory title: "Only an agent writes an invoice off" }
-solution SOL-1 for US-1 { title: "gated write-off" entitles [Core.Billing.Invoice.writeOff] }
+solution SOL-1 for US-1 { title: "gated write-off" entitles: [Core.Billing.Invoice.writeOff] }
 `;
   let model: string;
   let results: string;

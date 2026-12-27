@@ -178,7 +178,7 @@ system SalesSystem {
 
 solution SOL-001 for US-001 {
   title: "Ordering flows through the Order aggregate and the placeOrder workflow"
-  entitles [
+  entitles: [
     Sales.Sales.Order.addLine,
     Sales.Sales.Order.confirm,
     Sales.Sales.placeOrder
@@ -187,7 +187,7 @@ solution SOL-001 for US-001 {
 
 testCase TC-001 verifies AC-001 {
   title: "Add a line then confirm the order"
-  covers [
+  covers: [
     Sales.Sales.Order.addLine,
     Sales.Sales.Order.confirm
   ]
@@ -195,12 +195,12 @@ testCase TC-001 verifies AC-001 {
 
 testCase TC-002 verifies AC-002 {
   title: "Adding a line to a confirmed order is rejected"
-  covers [ Sales.Sales.Order.addLine ]
+  covers: [ Sales.Sales.Order.addLine ]
 }
 
 testCase TC-003 verifies AC-003 {
   title: "Place and confirm an order end-to-end"
-  covers [
+  covers: [
     Sales.Sales.Order.addLine,
     Sales.Sales.Order.confirm,
     Sales.Sales.placeOrder

@@ -4492,7 +4492,7 @@ system S {
   } }
 }
 requirement R12 { type: UserStory title: "t" }
-testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
+testCase T12 verifies R12 { covers: [ D.C.Order.ship ] }`,
   "loom.requirement-title-not-string": requirements("requirement R5 { type: UserStory title: 7 }"),
   "loom.requirement-type-invalid": requirements('requirement R3 { type: Nonsense title: "t" }'),
   "loom.requirement-value-invalid": requirements(

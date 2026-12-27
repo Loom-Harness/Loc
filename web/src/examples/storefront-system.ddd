@@ -413,7 +413,7 @@ system StorefrontSystem {
 
 solution SOL-001 for US-001 {
   title: "Checkout orchestrates the Order tree and the Wallet balance in one transaction"
-  entitles [
+  entitles: [
     Storefront.Storefront.Order.addLine,
     Storefront.Storefront.Order.confirm,
     Storefront.Storefront.Wallet.debit,
@@ -423,7 +423,7 @@ solution SOL-001 for US-001 {
 
 testCase TC-001 verifies AC-001 {
   title: "Add a line then confirm the order"
-  covers [
+  covers: [
     Storefront.Storefront.Order.addLine,
     Storefront.Storefront.Order.confirm
   ]
@@ -431,7 +431,7 @@ testCase TC-001 verifies AC-001 {
 
 testCase TC-002 verifies AC-002 {
   title: "A wallet top-up and debit keep the balance non-negative"
-  covers [
+  covers: [
     Storefront.Storefront.Wallet.topUp,
     Storefront.Storefront.Wallet.debit
   ]
