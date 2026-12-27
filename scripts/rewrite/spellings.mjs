@@ -6,6 +6,7 @@
 // to the file's own text.
 
 import * as fs from "node:fs";
+import { FIELD_ACCESS_FORMS, readsAccessInFront } from "../codemod-field-access.mjs";
 import { HEADER_FORMS } from "../codemod-header-settings.mjs";
 
 const grammar = fs.readFileSync(
@@ -31,6 +32,7 @@ const PASSES = [
   ...removed,
   resources,
   ...(reads("keyed") ? HEADER_FORMS.back : HEADER_FORMS.forth),
+  readsAccessInFront(grammar) ? FIELD_ACCESS_FORMS.forth : FIELD_ACCESS_FORMS.back,
 ];
 
 export function parseView(text) {

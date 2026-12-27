@@ -4,7 +4,7 @@
 //   node scripts/rewrite-pass.mjs list <step>      the files it would change
 //   node scripts/rewrite-pass.mjs dry-run <step>   its full report, writes nothing
 //   node scripts/rewrite-pass.mjs apply <step|all>
-//   node scripts/rewrite-pass.mjs check-order [n]  apply every step to n files in
+//   node scripts/rewrite-pass.mjs check-order [n] [file…]  apply every step to n files in
 //                                                  two orders and compare
 //
 // A step is a script that takes `[--dry-run] <file>…`, prints `write <file>` or
@@ -77,9 +77,22 @@ export const STEPS = [
         /\btablePrefix\b|kind:\s*eventLog\b.*\bschema:/,
       ),
   },
+  {
+    id: "access-word",
+    script: "scripts/codemod-field-access.mjs",
+    files: () =>
+      mentions(
+        tracked(/\.(ddd|ddd\.txt|md|mjs|tsx?)$/),
+        /\b(immutable|managed|token|internal|secret)\b/,
+      ),
+  },
 ];
 
 const ready = () => STEPS.filter((s) => s.script);
+
+/** A line two steps write: the order check always reads the files that hold one. */
+const SHARED_LINE =
+  /^(?=.*\b(tenantId|resources|dataSources)\b)(?=.*\b(immutable|managed|token|internal|secret)\b)/m;
 
 function run(step, files, { dryRun, cwd = ROOT }) {
   let out = "";
@@ -101,12 +114,13 @@ function run(step, files, { dryRun, cwd = ROOT }) {
 function sample(n) {
   const sets = ready().map((s) => new Set(s.files()));
   const all = [...new Set(sets.flatMap((s) => [...s]))].sort();
-  const shared = all.filter((f) => sets.every((s) => s.has(f)));
+  const shared = all.filter((f) => sets.filter((s) => s.has(f)).length > 2);
   const spread = (list, k) =>
     k >= list.length
       ? list
       : Array.from({ length: k }, (_, i) => list[Math.floor((i * list.length) / k)]);
-  const first = spread(shared, n);
+  const touching = spread(mentions(all, SHARED_LINE), Math.ceil(n / 4));
+  const first = [...new Set([...touching, ...spread(shared, n - touching.length)])];
   return [
     ...first,
     ...spread(
@@ -116,8 +130,8 @@ function sample(n) {
   ];
 }
 
-function checkOrder(n) {
-  const files = sample(n);
+function checkOrder(n, named) {
+  const files = named.length ? named : sample(n);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rewrite-order-"));
   const trees = ["forward", "backward"].map((name) => {
     const tree = path.join(dir, name);
@@ -159,7 +173,7 @@ function checkOrder(n) {
   }
 }
 
-const [command, arg] = process.argv.slice(2);
+const [command, arg, ...rest] = process.argv.slice(2);
 const chosen = () => {
   if (arg === "all") return ready();
   const step = STEPS.find((s) => s.id === arg);
@@ -168,7 +182,7 @@ const chosen = () => {
   return [step];
 };
 
-if (command === "check-order") checkOrder(Number(arg ?? 50));
+if (command === "check-order") checkOrder(Number(arg ?? 50), rest);
 else if (["list", "dry-run", "apply"].includes(command)) {
   for (const step of chosen()) {
     const { out, code } = run(step, step.files(), { dryRun: command !== "apply" });
@@ -178,6 +192,6 @@ else if (["list", "dry-run", "apply"].includes(command)) {
     process.exitCode ||= code;
   }
 } else {
-  console.error("usage: rewrite-pass.mjs list|dry-run|apply <step|all> | check-order [n]");
+  console.error("usage: rewrite-pass.mjs list|dry-run|apply <step|all> | check-order [n] [file…]");
   process.exitCode = 1;
 }
