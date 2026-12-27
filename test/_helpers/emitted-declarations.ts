@@ -1,5 +1,5 @@
 // Generated-name extraction for the name-uniqueness census
-// (test/system/generated-name-uniqueness.test.ts).
+// (test/system/generated-name-uniqueness-gate.ts).
 //
 // Two naming rules minting ONE symbol is a recurring silent defect here:
 // #2983 (an operation and a workflow both minting `<Wf>Request`), #3015/#3046/
