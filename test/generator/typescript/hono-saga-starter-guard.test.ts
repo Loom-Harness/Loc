@@ -29,9 +29,6 @@ async function gen(src: string): Promise<Map<string, string>> {
   return await generateSystemFiles(src);
 }
 
-const file = (files: Map<string, string>, suffix: string): string =>
-  [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
-
 const fn = (src: string, name: string): string => {
   const start = src.indexOf(`export async function ${name}(`);
   if (start < 0) return "";
