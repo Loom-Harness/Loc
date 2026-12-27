@@ -83,7 +83,8 @@ interface Entry {
 }
 
 interface Apart {
-  readonly caller: SystemScope;
+  /** Undefined for a step that is no write (`Work.afterwards`). */
+  readonly caller: SystemScope | undefined;
   readonly write: () => Promise<void>;
 }
 
@@ -346,6 +347,7 @@ class Work<out Caller> extends Handed<Caller> {
       try {
         await write();
       } catch (error) {
+        if (caller === undefined) continue;
         if (answered || lost !== undefined) this.#delivery.unwritten(caller, error);
         else lost = { error };
       }
@@ -428,6 +430,17 @@ class Work<out Caller> extends Handed<Caller> {
     if (within.level === undefined) return write();
     within.apart.push({ caller, write });
   }
+
+  /** Run `body` once the outermost transaction has settled, committed or not, and at
+   *  once outside one.  It is handed nothing to read or write rows with, and its error
+   *  is nobody's: it is for a copy kept elsewhere, as the by-id cache, which may
+   *  forget a row only when everyone can read the new one. */
+  async afterwards(body: () => Promise<void>): Promise<void> {
+    const write = (): Promise<void> => body().catch(() => undefined);
+    const within = this.#unit;
+    if (within.level === undefined) return write();
+    within.apart.push({ caller: undefined, write });
+  }
 }
 
 // The types only: a `work` is made by an entry (`withWork`) or by a `work`.
@@ -458,6 +471,9 @@ export function own<Caller>(work: Handed<Caller>): Work<Caller> {
 /** The entry `work` belongs to: the same object for every `work` of one request, one
  *  reaction or one run of a timer, whatever its transaction, database or caller. */
 export const entryOf = (work: Handed<unknown>): object => Work.entry(own(work), "a row was used after the work it was loaded or made in ended");
+
+/** Runs `body` once the transaction `work` stands in has settled (`Work.afterwards`). */
+export const afterwards = (work: Handed<unknown>, body: () => Promise<void>): Promise<void> => own(work).afterwards(body);
 
 /** Refuses an event raised after `work` ended: nobody would hear it. */
 export const mayRaiseOn = (work: Handed<unknown>): void => void Work.entry(own(work), "an event was raised after the work of its handler ended");

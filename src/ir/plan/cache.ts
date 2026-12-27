@@ -46,7 +46,8 @@
 // EVICTION.  Every write of an aggregate reaches its repository's `save` (a
 // create, an update, an operation, a workflow / handler / reactor write, a
 // soft delete — which is an update) or `delete`.  Both evict the whole entry
-// for that id, so every fingerprint's answer goes at once.
+// for that id, so every fingerprint's answer goes at once.  On node that follows
+// the commit, and `CACHE_MARK` keeps out an answer read before it.
 //
 // The prefix carries a hash of the aggregate's wire shape and of the read's
 // stance — which restrictions apply (the tenancy floor, `softDeletable`, a
@@ -108,11 +109,29 @@ export const DEFAULT_CACHE_TTL_SECONDS = 60;
  * miss's write replaces the unreadable value (a whole entry that does not
  * parse is replaced by a fresh one).  An unreadable entry never fails a
  * request.
+ *
+ * A node backend adds a third field, `mark`, which another backend leaves alone.
  */
 export const CACHE_ENTRY = {
   body: "body",
   etag: "etag",
+  mark: "mark",
 } as const;
+
+/**
+ * How a node backend keeps an old answer from coming back.  Dropping the entry on
+ * a write is not enough: a read that loaded the row before the write committed
+ * may store its answer after the drop.  So each id has a MARK, a value of its own
+ * under `<entry key><suffix>` that every write replaces once it has committed.  A
+ * read takes the mark before it loads the row and stores it in its answer; an
+ * answer counts only while its mark is the id's.  No mark reads as the empty one,
+ * and a mark outlives every answer stored before it (`ttlFactor` times the ttl).
+ */
+export const CACHE_MARK = { suffix: ":mark", ttlFactor: 2 } as const;
+
+/** How long a node backend waits for the cache server to answer a command.  One
+ *  that is frozen or cut off is then treated like one that is away. */
+export const CACHE_COMMAND_TIMEOUT_MS = 500;
 
 /** The response header a hit replays a stored non-null tag on. */
 export const CACHE_ETAG_HEADER = "etag";
