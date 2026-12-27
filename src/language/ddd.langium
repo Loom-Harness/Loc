@@ -1159,7 +1159,7 @@ ContextMember returns ContextMember:
 // grammar.
 CommandHandler:
     CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        (':' returnType=TypeRef)? ('isolation' '(' isolation=IsolationLevel ')')?
+        (':' returnType=TypeRef)? ('isolationLevel' ':' isolationLevel=IsolationLevel)?
         CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
@@ -1733,19 +1733,16 @@ fragment IgnoringClause:
 // body reuses operation-body Statement rules (precondition, let, emit,
 // call) but the validator restricts mutation forms (`:=`, `+=`, `-=`)
 // to operation bodies only.
+// `persistedAs:` and `transactional:` are header settings, written `key: value` in any
+// order (D-HEADER-MODIFIER-PLACEMENT).  `transactional: default` names no level.
 Workflow:
-    'workflow' name=ID ('persistedAs' ':' eventSourced?='eventLog')?
-        (transactional?='transactional' ('(' isolation=IsolationLevel ')')?)?
-    // The instance-READ gate, on the declaration header like every other gate
-    // in the language (`operation … requires`, `projection … requires`).  It guards `GET /workflows/<wf>/instances` and
-    // `.../instances/{id}` — the compiler-derived reads that publish every
-    // instance's correlation id and state, and which had no author surface to
-    // gate until this clause existed.
-    //
-    // It does NOT gate the command entries: a `create` carries its own
-    // `requires` in its body, and "who may start this workflow" is a different
-    // question from "who may read its state" — which is the entire reason the
-    // read needs a gate of its own.
+    'workflow' name=ID
+        (
+            ('persistedAs' ':' eventSourced?='eventLog' ','?)
+          | ('transactional' ':' transactional=TransactionLevel ','?)
+        )*
+    // The instance-READ gate: it guards `GET /workflows/<wf>/instances` and
+    // `.../instances/{id}`, not the command entries, whose `create` carries its own.
     ('requires' gate=Expression)?
     '{'
         members+=WorkflowMember*
@@ -1820,25 +1817,29 @@ OnDecl:
 CorrelationExpr infers Expression:
     NameRef ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+)?;
 
-// SQL-92 isolation levels, for `transactional(<level>)` on a workflow and
-// `isolation(<level>)` on a command handler.  The default (when omitted) is
+// SQL-92 isolation levels, for `transactional: <level>` on a workflow and
+// `isolationLevel: <level>` on a command handler.  The default (when omitted, or
+// `transactional: default`) is
 // the state dataSource's `isolationLevel:`, else the connection's level
 // (Postgres = read committed; SQL Server = read committed).
 IsolationLevel returns string:
+    Word;
+
+TransactionLevel returns string:
     Word;
 
 // Projection — a read model folded from FOREIGN events.  The passive
 // read-half of an event-sourced workflow: declared state fields (`Property`)
 // + pure `on(e: Event)` folds, keyed by a correlation column.  No command
 // side (no create/emit, no operations) — a projection originates
-// nothing, it only reflects.  `keyed by` is REQUIRED (no inference, unlike a
+// nothing, it only reflects.  A fold's `key:` is REQUIRED (no inference, unlike a
 // workflow's derived correlation field): a read-model schema routinely
 // carries several foreign ids, so a single-id rule would be ambiguous.  `key`
 // is a plain name (like `Channel`'s `key:`), resolved to a declared state
 // field by the validator (`loom.projection-key-*`).
 Projection:
     'projection' name=ID ('(' (params+=Parameter (',' params+=Parameter)* ','?)? ')')?
-    ('keyed' 'by' key=LooseName)?
+    ('key' ':' key=LooseName)?
     // The authorization gate rides the DECLARATION HEADER, like every other
     // gate in the language (`operation … requires`, `create … requires`,
     // `commandHandler … requires`) — not inside the body among the
@@ -2437,7 +2438,7 @@ SoftKeywordsExceptSort returns string:
       | 'eventLog' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
       | 'flutter'  | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'
       | 'i18n' | 'immutable' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
-      | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join'  | 'key' | 'keyed'
+      | 'internal' | 'is' | 'isolationLevel' | 'issuer' | 'java' | 'join'  | 'key'
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' 
  | 'managed' | 'mask' | 'migration' | 'mock'
  | 'money' | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'

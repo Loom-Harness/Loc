@@ -637,7 +637,7 @@ export function eventStreamRoutePath(aggName: string): string {
   return `${collectionPath(aggName)}/{${ID_PARAM}}/events`;
 }
 
-/** Every folded projection of the context (a `keyed by` key and an `on`
+/** Every folded projection of the context (a `key:` key and an `on`
  *  fold), with its key property.  Its rows are read with `P.all()` and
  *  `P.get(key)`; a query-time projection has no handler read and keeps its
  *  derived route. */
@@ -654,7 +654,7 @@ export function projectionReadTargets(
   return out;
 }
 
-/** A `keyed by` query-time projection (a source, no fold): rows, read with
+/** A `key:` query-time projection (a source, no fold): rows, read with
  *  `P.all()`. */
 function isKeyedQueryTime(p: Projection): boolean {
   return p.key !== undefined && p.source !== undefined && !p.members.some(isProjectionOn);

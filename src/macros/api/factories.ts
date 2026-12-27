@@ -2352,7 +2352,6 @@ export function workflowDecl(
       $type: "Workflow",
       name,
       eventSourced: false,
-      transactional: false,
       members,
       ...(gate ? { gate } : {}),
     }),

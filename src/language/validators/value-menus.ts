@@ -48,8 +48,8 @@ export const VALUE_MENUS: Readonly<Record<string, Readonly<Record<string, Menu>>
       values: ["react", "svelte", "vue", "angular", "feliz", "flutter", "phoenixLiveView"],
     },
   },
-  Workflow: { isolation: { label: "transactional", values: ISOLATION } },
-  CommandHandler: { isolation: { label: "isolation", values: ISOLATION } },
+  Workflow: { transactional: { label: "transactional", values: ["default", ...ISOLATION] } },
+  CommandHandler: { isolationLevel: { label: "isolationLevel", values: ISOLATION } },
 };
 
 /** The `resource` kinds that once existed; refused with their own message. */

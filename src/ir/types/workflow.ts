@@ -31,7 +31,7 @@ export interface WorkflowIR extends Sourced, Correlating {
    *  the A2-S5f reshape; they migrate to `creates` in a later slice. */
   params: ParamIR[];
   transactional: boolean;
-  /** Set only when the source declared `transactional(<level>)`.
+  /** Set only when the source declared `transactional: <level>`.
    *  Bare `transactional` leaves this undefined and the backend
    *  emits a transaction without an explicit level (connection
    *  default applies). */
@@ -169,7 +169,7 @@ export interface CommandHandlerIR extends Answering {
   /** The body answers from the branches of its last statement in a form only
    *  the live targets render (`result:branchReturn@entry`). */
   branchAnswer?: true;
-  /** `isolation(<level>)`: the level the handler's own transaction pins.  Read
+  /** `isolationLevel: <level>`: the level the handler's own transaction pins.  Read
    *  through `bodyIsolation` (src/ir/plan/workflow-transaction.ts). */
   isolation?: IsolationLevel;
 }
@@ -287,7 +287,7 @@ export interface Correlated {
 /** The single id-shaped state field the runtime routes inbound events to.  On
  *  a workflow it is inferred — set only when exactly one id-shaped state field
  *  exists (absence / ambiguity are diagnosed by the IR validator); on a
- *  projection it is the explicit `keyed by` field, and its absence is the
+ *  projection it is the explicit `key:` field, and its absence is the
  *  singleton discriminant (`isSingletonProjection`). */
 export interface Correlating {
   correlationField?: string;

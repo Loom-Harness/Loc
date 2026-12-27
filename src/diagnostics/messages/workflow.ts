@@ -561,7 +561,7 @@ export const messages = {
     level: unknown;
     joined: unknown;
   }) =>
-    `${p.owner}: 'send ${p.record}' reaches '${p.handler}', which names 'isolation(${p.level})', but the send joins the block's transaction, which runs at ${p.joined}.  Declare the workflow 'transactional(${p.level})', or drop the handler's 'isolation'.`,
+    `${p.owner}: 'send ${p.record}' reaches '${p.handler}', which names 'isolationLevel: ${p.level}', but the send joins the block's transaction, which runs at ${p.joined}.  Declare the workflow 'transactional(${p.level})', or drop the handler's 'isolation'.`,
   "loom.workflow-send-isolation#data-source": (p: {
     owner: unknown;
     record: unknown;

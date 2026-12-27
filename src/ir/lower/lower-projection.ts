@@ -4,13 +4,13 @@
 // A projection is a derived read model.  Two flavors share one declaration:
 //
 //   • FOLDED (today's projection) — declared state fields + pure `on(e: Event)`
-//     folds over FOREIGN events, `keyed by` a correlation column.  Materialized.
+//     folds over FOREIGN events, `key:` a correlation column.  Materialized.
 //   • QUERY-TIME (the query-time projection read) — a LINQ/SQL-shaped comprehension:
 //     `from <Source> [as a]` / `where <criterion>` / `join <Agg> as c on <idRef>`
 //     / `select field = …`.  Computed per read, always-current.
 //
 // Every "mode" fact is DERIVED from clause presence (never stamped): folds
-// present ⇒ materialized (`isMaterializedProjection`); no `keyed by` ⇒ singleton
+// present ⇒ materialized (`isMaterializedProjection`); no `key:` ⇒ singleton
 // (`isSingletonProjection`); a `from` with no folds ⇒ query-time.  The fold body
 // is lowered PURE (`lowerStatement`, like an aggregate `apply`); the query
 // expressions are Loom's one candidate-rooted language (the same `criterion`
@@ -66,7 +66,7 @@ import {
 } from "./lower-types.js";
 import { originFor } from "./origin.js";
 
-/** Lower a `projection <Name>[(params)] [keyed by <field>] { … }` declaration.
+/** Lower a `projection <Name>[(params)] [key: <field>] { … }` declaration.
  *  The env arrives at context scope; `inProjection` binds `this` to the row so
  *  bare state-field names (`status := Shipped`, or a hybrid `join … on customer`)
  *  resolve as `this`-props. */
@@ -81,7 +81,7 @@ export function lowerProjection(p: Projection, env: Env): LoweredProjectionIR {
     name: p.name,
     params: p.params.map((param) => ({ name: param.name, type: lowerType(param.type) })),
     stateFields,
-    // `keyed by` is OPTIONAL now: present ⇒ keyed (validation confirms it names
+    // `key:` is OPTIONAL now: present ⇒ keyed (validation confirms it names
     // a declared id-shaped state field, `loom.projection-key-*`); absent ⇒ a
     // SINGLETON (one row) — `correlationField` stays undefined.
     ...(p.key ? { correlationField: p.key } : {}),
