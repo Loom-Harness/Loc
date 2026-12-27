@@ -39,7 +39,7 @@ root-mount stop-gap that kept a colliding route out of `/api` is gone.
 
 **Consequences.** `routes`'s routes are real, reachable code that `unfold`
 ejects and the user can customise. The generated-name uniqueness census
-(`test/system/generated-name-uniqueness.test.ts`) is the ratchet: it carries no
+(`test/system/generated-name-uniqueness-gate.ts`) is the ratchet: it carries no
 waiver for the scaffold shape and fails if a derived route and an explicit one
 share a slot again. Not covered: the aggregate-scoped route the derivation does
 not lift (`GET <base>/{id}/history`) — an explicit route on that slot still

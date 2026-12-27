@@ -105,9 +105,16 @@ export interface BuiltinAggregate {
   readonly seenBy: string;
   /** Where its rows live. */
   readonly store: BuiltinStore;
+  /** Whether several contexts of a project can hold it, each with its own rows and
+   *  its own read gate.  Its served names and paths then say whose rows they are:
+   *  `GET /audit_entries/<context>`, `List<Context>AuditEntries`. */
+  readonly perContext: boolean;
   /** Capabilities its declaration carries (prelude names): `appendOnly` makes
    *  its save refuse every update and delete. */
   readonly capabilities: readonly string[];
+  /** Set where a stored row is a record nobody may alter, yet the runtime moves some
+   *  of its fields: these, and nothing else of the row.  The database holds it. */
+  readonly movedFields?: readonly string[];
   readonly fields: readonly BuiltinField[];
   readonly operations: readonly BuiltinOperation[];
 }
@@ -126,6 +133,7 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
     eventField: "type",
     tenantColumn: "tenant",
   },
+  perContext: true,
   capabilities: [],
   fields: [
     {
@@ -212,6 +220,7 @@ export const AUDIT_STORE: BuiltinAggregate = {
       ["subjectType", "subjectId"],
     ],
   },
+  perContext: true,
   capabilities: ["appendOnly"],
   fields: [
     {
@@ -329,7 +338,9 @@ export const ACCESS_RECORD_AGGREGATE: BuiltinAggregate = {
   seenBy:
     "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant",
   store: { kind: "context", indexes: [["actor", "reason"]] },
+  perContext: false,
   capabilities: [],
+  movedFields: ["lastSeen", "count"],
   fields: [
     {
       name: "actor",
@@ -419,6 +430,17 @@ export function builtinDescriptor(name: string): BuiltinAggregate {
   const b = builtinAggregate(name);
   if (!b) throw new Error(`'${name}' is marked built-in but no built-in aggregate is named so`);
   return b;
+}
+
+/** Whether several contexts can hold `agg` (`BuiltinAggregate.perContext`): it is
+ *  served at each holder's own address by written routes alone, since the address
+ *  an aggregate's routes are derived from (`/audit_entries`) names no one
+ *  context's rows. */
+export function servedPerContext(agg: {
+  readonly name: string;
+  readonly builtin?: boolean;
+}): boolean {
+  return agg.builtin === true && builtinDescriptor(agg.name).perContext;
 }
 
 /** The indexes a built-in aggregate with a table of its own declares, as the
