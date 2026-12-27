@@ -92,8 +92,8 @@ export async function run() {
     for (const [path, want] of [
       ["/api/shop", '{"text":"slug shop"}'],
       ["/api/shop/orders", '{"text":"area shop"}'],
-      ["/api/shop/other", '{"text":"place shop other"}'],
-      ["/api/shop/other/part", '{"text":"deep shop"}'],
+      ["/api/orders/shop/other", '{"text":"place shop other"}'],
+      ["/api/orders/shop/other/part", '{"text":"deep shop"}'],
     ]) {
       const got = await told(path);
       check("written pattern: " + path + " is its own", got.includes(want), { got, want });
