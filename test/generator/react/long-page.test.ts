@@ -1,5 +1,8 @@
 import fs from "node:fs";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { LONG_MODULE_TS } from "../../../src/generator/_frontend/long-module.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { errorsIn } from "../../_helpers/generated-tsc.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
@@ -59,5 +62,23 @@ describe("a page that holds a `long`", () => {
       'import { useListSeenAtLeast } from "./api/routes";\nuseListSeenAtLeast(1n, 7n);\n',
     );
     expect(errorsIn(web, ["src/call.ts"])).toEqual([]);
+  });
+});
+
+describe("the schema of a `long` in the api client", () => {
+  const { outputText } = ts.transpileModule(LONG_MODULE_TS.replace(/^import .*$/gm, ""), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  });
+  const native = Object.getOwnPropertyDescriptor(BigInt.prototype, "toJSON");
+  const exported: { longSchema?: z.ZodType<bigint> } = {};
+  new Function("z", "exports", outputText)(z, exported);
+  if (native) Object.defineProperty(BigInt.prototype, "toJSON", native);
+  else delete (BigInt.prototype as { toJSON?: unknown }).toJSON;
+  const longSchema = exported.longSchema!;
+
+  it("reads the digits of a response, and the bigint a form was filled with", () => {
+    expect(longSchema.parse("9007199254740993")).toBe(9007199254740993n);
+    expect(longSchema.parse(9007199254740993n)).toBe(9007199254740993n);
+    expect(longSchema.safeParse(120).success).toBe(false);
   });
 });

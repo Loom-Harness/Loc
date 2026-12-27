@@ -21,11 +21,11 @@ Object.defineProperty(BigInt.prototype, "toJSON", {
   writable: true,
 });
 
-/** A 64-bit integer in a response: its digits, read into a \`bigint\`. */
+/** A 64-bit integer: its digits in a response, read into a \`bigint\`.  A value
+ *  object's schema is the form's too, which holds the \`bigint\` already read. */
 export const longSchema = z
-  .string()
-  .regex(/^-?[0-9]+$/)
-  .transform((s): bigint => BigInt(s));
+  .union([z.bigint(), z.string().regex(/^-?[0-9]+$/)])
+  .transform((v): bigint => BigInt(v));
 
 const held = z.union([z.bigint(), z.string()]);
 
