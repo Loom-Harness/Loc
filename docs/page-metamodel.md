@@ -257,7 +257,7 @@ To embed a list in a larger custom body, compose `QueryView` + `Table` directly
 | `derived <n>: T = <expr>` | Named computed binding over params / state (§6). |
 | `action <n>(…) { … }` | Named effect handler — the only place effects may live (§8). |
 | `body:` | Single expression. May be a `match`, a ternary, a component invocation, anything. |
-| `description:` / `ogImage:` / `canonical:` | Static SEO / social-graph metadata (string literals), projected into the generated `index.html` shell. |
+| `description:` / `ogImage:` / `canonical:` | Static SEO / social-graph metadata (string literals), projected into the generated `index.html` shell. Only on the landing page (`loom.page-metadata-misplaced`). |
 
 ---
 
@@ -781,7 +781,7 @@ Split the problem by where the rule lives:
       PasswordField { "Hint",    bind: hint },
       PasswordField { "Confirm", bind: confirmHint,
                       error: hintsMatch ? "" : "The two must match" },
-      Button { "Save", disabled: !hintsMatch, onClick: save }  // confirmHint never sent
+      Button { "Save", disabled: not hintsMatch, onClick: save }  // confirmHint never sent
     }
   }
   ```
@@ -905,7 +905,7 @@ page OrderDetail(id: Order id) {
 
 It renders the same form as `OperationForm { SalesApi.shipOrder }`. Inside a `QueryView` whose `data`
 is a record of the write's aggregate, the form acts on that record and opens on its current values, as
-`OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: !can SalesApi.shipOrder(id: id)` is
+`OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: not can SalesApi.shipOrder(id: id)` is
 the form's gate; a form that names an api write adds no probe of its own. Naming an operation without
 calling it anywhere else, or naming a read, is `loom.api-call-argument`.
 
@@ -994,7 +994,7 @@ A write that carries a `when` has a permission probe. `can SalesApi.shipOrder(id
 trigger gates on it explicitly:
 
 ```ddd
-Button { "Ship", onClick: ship, disabled: !(can SalesApi.shipOrder(id: order.id)) }
+Button { "Ship", onClick: ship, disabled: not (can SalesApi.shipOrder(id: order.id)) }
 ```
 
 ```tsx
@@ -1548,7 +1548,7 @@ page PlaceOrderWizard {
     step == 0 => Stack {
       Field         { "Customer", bind: customerName },
       MultilineField { "Note",    bind: note },
-      Button { "Continue", onClick: toReview, disabled: !canContinue }
+      Button { "Continue", onClick: toReview, disabled: not canContinue }
     }
     step == 1 => Stack {
       KeyValueRow { "Customer", customerName },

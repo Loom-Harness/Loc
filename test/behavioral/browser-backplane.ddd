@@ -20,7 +20,7 @@ system BrowserBackplane {
       // No channel carries it: one replica folds it.
       event OrderCounted { order: Order id }
       // A folded row a ui listens to: its notice reaches every replica too.
-      projection OrderBoard keyed by order {
+      projection OrderBoard key: order {
         order: Order id
         placed: int
         // `placed` counts an event the outbox relays, `broadcast` one that redis

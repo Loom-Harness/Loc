@@ -222,10 +222,6 @@ function seedBuiltins(): void {
         interfaces: set<LoomInterface>("amqp"),
       },
     },
-    configKeys: [
-      { name: "vhost", type: "string" },
-      { name: "exchange", type: "string" },
-    ],
   });
   registerSourceType({
     name: "restApi",

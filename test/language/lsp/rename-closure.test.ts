@@ -44,7 +44,7 @@ const MODEL = `system Shop {
         derived display: string = title
         function ready(): bool = state == Open
         operation touch() requires currentUser.role == admin { title := title }
-        operation open() { precondition !ready()  state := Status.Open  touch() }
+        operation open() { precondition not ready()  state := Status.Open  touch() }
         operation waive() { price := price with { amount: 0 } }
         operation add(qty: int) { lines += Line { qty: qty } }
       }
@@ -97,9 +97,9 @@ const MODEL = `system Shop {
   }
 }
 requirement R_1 { type: UserStory  title: "items" }
-solution S_1 for R_1 { title: "s"  entitles [ Core.Sales.Item, SalesApi ] }
+solution S_1 for R_1 { title: "s"  entitles: [ Core.Sales.Item, SalesApi ] }
 language Shop { term Item { plural: Items } term Receipt { plural: Receipts } term Glossary { plural: Glossaries } }
-testCase TC_1 verifies R_1 { title: "t"  covers [ Core.Sales.Item.touch, Core.Sales.Price.amount, Core.Sales.Status.Open, Core.Sales.Pricing.quote ] }
+testCase TC_1 verifies R_1 { title: "t"  covers: [ Core.Sales.Item.touch, Core.Sales.Price.amount, Core.Sales.Status.Open, Core.Sales.Pricing.quote ] }
 `;
 
 const services = createDddServices(EmptyFileSystem);

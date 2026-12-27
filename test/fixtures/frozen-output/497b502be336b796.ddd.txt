@@ -37,7 +37,7 @@ system Sharing {
 
       // A tenant-scoped fold: a rename made through a write share folds
       // under the ROW's tenant, the owner's, never the grantee's.
-      projection Renames keyed by category {
+      projection Renames key: category {
         category: Category id
         name: string
         on(e: CategoryRenamed) {
@@ -53,7 +53,7 @@ system Sharing {
         allow write own on Category when currentUser.role == manager
       }
       // Who may found a tenant: the registry's create is the root-tenant create.
-      policy { write Org requires currentUser.role == admin || currentUser.role == manager }
+      policy { write Org requires currentUser.role == admin or currentUser.role == manager }
     }
   }
 

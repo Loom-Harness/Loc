@@ -438,7 +438,7 @@ function validateWorkflowFunctions(wf: WorkflowIR, diags: LoomDiagnostic[], ctxN
 //
 // Hoisting is only sound where the statement evaluates the read
 // unconditionally.  Inside a lambda (whose parameter the read may name), on the
-// right of `&&` / `||` / `??`, in a `?:` branch or in a `match` arm, running
+// right of `and` / `or` / `??`, in a `?:` branch or in a `match` arm, running
 // the read ahead of the statement would run it where the source does not — a
 // `get` that throws on a miss.  Such a read is left in the expression, where
 // the repository name resolves to nothing (`ref` with `refKind: "unknown"`):
@@ -934,7 +934,7 @@ function validateInlineRepoReads(
 // WHOLE expression was such a bare ref, so the common shape — an unresolved
 // RECEIVER, deep inside a `let` — went through.  Claims eval D3:
 //
-//     projection Seen keyed by p { … }
+//     projection Seen key: p { … }
 //     workflow W { create(p: P id) { let s = Seen.byKey(p)  precondition s.at < now() + days(1) } }
 //
 // validated with zero diagnostics and emitted an undefined receiver on all five
@@ -1809,23 +1809,6 @@ function validateWorkflowBody(
       severity: "warning",
       code: "loom.transactional-no-effect",
       message: diagMessage("loom.transactional-no-effect", { name: wf.name }),
-      source: `${ctx.name}/${wf.name}`,
-      origin: wf.origin,
-    });
-  }
-
-  // Defence-in-depth: the grammar already gates the isolation level
-  // behind the `transactional` keyword, but if a future grammar
-  // change drops the gating we'd silently accept a meaningless
-  // setting.  Surface it as an error here too.
-  if (wf.isolation && !wf.transactional) {
-    diags.push({
-      severity: "error",
-      code: "loom.isolation-requires-transactional",
-      message: diagMessage("loom.isolation-requires-transactional", {
-        name: wf.name,
-        isolation: wf.isolation,
-      }),
       source: `${ctx.name}/${wf.name}`,
       origin: wf.origin,
     });

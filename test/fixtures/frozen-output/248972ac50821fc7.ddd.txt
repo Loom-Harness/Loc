@@ -1,13 +1,12 @@
 system TargetReservedWords {
   subdomain Words {
     context Lexicon has handlers {
-      enum Keyword { after, alias, and, any, arguments, assert, async, atomic, base, begin, boolean, break, byte, bytes, case, catch, char, checked, class, classmethod, cls, cond, const, constraint, constructor, continue, copy, covariant, data, debugger, declare, def, default, deferred, defmodule, defp, del, delegate, delete, dict, do, done, double, downcast, downto, dynamic, eager, elif, end, eval, except, exception, exec, explicit, export, extension, external, factory, final, finally, fixed, float, fn, foreach, fun, functor, get, global, goto, hide, implicit, include, infer, inherit, init, inline, input, instanceof, interface, is, keyof, lambda, late, lazy, len, library, list, lock, map, member, method, mixin, module, mutable, namespace, native, never, new, nil, nonlocal, not, object, open, operator, out, override, package, parallel, params, part, pass, permits, print, process, property, protected, public, pure, quote, raise, rec, receive, record, ref, require, rescue, rethrow, sbyte, sealed, self, set, short, show, sizeof, stackalloc, static, staticmethod, str, strictfp, struct, super, switch, synchronized, tailcall, then, throw, throws, to, trait, transient, try, typedef, typeof, uint, ulong, unchecked, unknown, unquote, unsafe, upcast, ushort, using, val, value, var, virtual, void, volatile, while, yield }
+      enum Keyword { after, alias, any, arguments, assert, async, atomic, base, begin, boolean, break, byte, bytes, case, catch, char, checked, class, classmethod, cls, cond, const, constraint, constructor, continue, copy, covariant, data, debugger, declare, def, default, deferred, defmodule, defp, del, delegate, delete, dict, do, done, double, downcast, downto, dynamic, eager, elif, end, eval, except, exception, exec, explicit, export, extension, external, factory, final, finally, fixed, float, fn, foreach, fun, functor, get, global, goto, hide, implicit, include, infer, inherit, init, inline, input, instanceof, interface, is, keyof, lambda, late, lazy, len, library, list, lock, map, member, method, mixin, module, mutable, namespace, native, never, new, nil, nonlocal, object, open, operator, out, override, package, parallel, params, part, pass, permits, print, process, property, protected, public, pure, quote, raise, rec, receive, record, ref, require, rescue, rethrow, sbyte, sealed, self, set, short, show, sizeof, stackalloc, static, staticmethod, str, strictfp, struct, super, switch, synchronized, tailcall, then, throw, throws, to, trait, transient, try, typedef, typeof, uint, ulong, unchecked, unknown, unquote, unsafe, upcast, ushort, using, val, value, var, virtual, void, volatile, while, yield }
 
       aggregate Keywords is optimisticallyConcurrent, has crud {
         abstract: string
         after: string
         alias: string
-        and: string
         any: string
         arguments: string
         assert: string
@@ -110,12 +109,10 @@ system TargetReservedWords {
         new: string
         nil: string
         nonlocal: string
-        not: string
         object: string
         of: string
         open: string
         operator: string
-        or: string
         out: string
         override: string
         package: string
@@ -199,7 +196,6 @@ system TargetReservedWords {
         tally: int
         operation after(after: int) { tally := after }
         operation alias(alias: int) { tally := alias }
-        operation and(and: int) { tally := and }
         operation any(any: int) { tally := any }
         operation arguments(arguments: int) { tally := arguments }
         operation assert(assert: int) { tally := assert }
@@ -295,7 +291,6 @@ system TargetReservedWords {
         operation new(new: int) { tally := new }
         operation nil(nil: int) { tally := nil }
         operation nonlocal(nonlocal: int) { tally := nonlocal }
-        operation not(not: int) { tally := not }
         operation object(object: int) { tally := object }
         operation open(open: int) { tally := open }
         operation operator(operator: int) { tally := operator }
@@ -366,7 +361,7 @@ system TargetReservedWords {
         operation volatile(volatile: int) { tally := volatile }
         operation while(while: int) { tally := while }
         operation yield(yield: int) { tally := yield }
-        operation withReservedParams(abstract: int, component: int, event: int, extern: int, filter: int, global: int, implements: int, internal: int, of: int, or: int, readonly: int, required: int, select: int, state: int, type: int, use: int) { tally := abstract }
+        operation withReservedParams(abstract: int, component: int, event: int, extern: int, filter: int, global: int, implements: int, internal: int, of: int, readonly: int, required: int, select: int, state: int, type: int, use: int) { tally := abstract }
         operation takeEnum(enum: int) { tally := enum }
         operation takeExtends(extends: int) { tally := extends }
         operation takeImport(import: int) { tally := import }

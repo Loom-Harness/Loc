@@ -69,13 +69,13 @@ describe("a read shaped by a row of a read-gated aggregate", () => {
     ],
     [
       "a negated one",
-      `criterion Free() of Desk = !(exists Booking as b where b.room == this.label)
+      `criterion Free() of Desk = not (exists Booking as b where b.room == this.label)
        query Q { }
        queryHandler Q(q: Q): Desk[] { let t = Desk.all(Free())  return t }`,
     ],
     [
       "one inside another",
-      `criterion Worn() of Desk = exists Badge as g where g.room == this.label &&
+      `criterion Worn() of Desk = exists Badge as g where g.room == this.label and
          exists Booking as b where b.room == g.room
        query Q { }
        queryHandler Q(q: Q): Desk[] { let t = Desk.all(Worn())  return t }`,

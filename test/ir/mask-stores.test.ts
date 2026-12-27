@@ -63,7 +63,7 @@ async function leaks(context: string, members?: string): Promise<string[]> {
 }
 
 const flow = (body: string, trigger = "emp: Emp id, note: Note id") =>
-  `workflow W transactional { create(${trigger}) { ${body} } }`;
+  `workflow W transactional: default { create(${trigger}) { ${body} } }`;
 const LOAD = "let e = Emp.get(emp)  let n = Note.get(note)";
 
 describe("the audit trail", () => {
@@ -166,7 +166,7 @@ describe("a masked value left where its mask does not follow is refused", () => 
     const event = `event Paid { emp: Emp id  v: int ${MASK} }`;
     const emit = "operation go() { emit Paid { emp: id, v: pay } }";
     const fold = (mask: string) =>
-      `${event} projection P keyed by emp { emp: Emp id  last: int ${mask}  on(p: Paid) { last := p.v } }`;
+      `${event} projection P key: emp { emp: Emp id  last: int ${mask}  on(p: Paid) { last := p.v } }`;
     expect(await leaks(event, emit)).toEqual([]);
     expect(
       await leaks(
@@ -190,7 +190,7 @@ describe("a value whose mask follows it is admitted", () => {
     [
       "a field with that mask and more",
       "",
-      `sick: int ${MASK} && currentUser.role == staff  operation go() { sick := pay }`,
+      `sick: int ${MASK} and currentUser.role == staff  operation go() { sick := pay }`,
     ],
     ["an unmasked value", flow(`${LOAD} n.amend(e.rate)`), ""],
     ["the caller's own input", "", "operation go(v: int) { rate := v }"],
@@ -298,7 +298,7 @@ describe("an exit in another deployable, or on a broker", () => {
 
 describe("a migration that copies a masked value", () => {
   const BOARD = `event Paid { emp: Emp id  amount: int ${MASK} }
-    projection Overview keyed by emp { emp: Emp id  total: int  held: int ${MASK}
+    projection Overview key: emp { emp: Emp id  total: int  held: int ${MASK}
       on(p: Paid) { held := p.amount } }`;
   const run = async (step: string) => {
     const { model: ast, errors } = await parseString(

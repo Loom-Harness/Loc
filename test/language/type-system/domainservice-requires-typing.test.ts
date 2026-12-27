@@ -66,7 +66,7 @@ const systemWithAndTrue = (): string => `
   context Sales {
     aggregate Order {
       qty: int
-      operation cancel() requires Rules.isCancellable(this.qty) && true {
+      operation cancel() requires Rules.isCancellable(this.qty) and true {
       }
     }
     domainService Rules {
@@ -91,7 +91,7 @@ describe("requires <DomainService>.<operation>(...) typing (F2-CB-C9)", () => {
     expect(errors.join("\n")).not.toMatch(/got 'unknown'/);
   });
 
-  it("the `&& true` form behaves identically to the bare form (both clean, not just the `&&` one)", async () => {
+  it("the `and true` form behaves identically to the bare form (both clean, not just the `and` one)", async () => {
     const { errors } = await parseString(systemWithAndTrue());
     expect(errors).toEqual([]);
   });

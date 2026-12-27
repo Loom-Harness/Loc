@@ -92,7 +92,7 @@ const SHAPES: readonly Shape[] = [
   },
   // ---- admitted: a column-rooted bool standing alone ----------------------
   { name: "bare bool column", find: "find b1(): Order? where this.live", admitted: true },
-  { name: "negated bool column", find: "find b2(): Order? where !this.live", admitted: true },
+  { name: "negated bool column", find: "find b2(): Order? where not this.live", admitted: true },
   {
     name: "bare bool VO sub-property",
     find: "find b3(): Order? where this.flags.active",
@@ -100,13 +100,13 @@ const SHAPES: readonly Shape[] = [
   },
   {
     name: "negated bool VO sub-property",
-    find: "find b4(): Order? where !this.flags.active",
+    find: "find b4(): Order? where not this.flags.active",
     admitted: true,
   },
   // ---- admitted: connectives over the above -------------------------------
   {
-    name: "&& / || / ! / parens over predicates",
-    find: "find c1(q: int): Order? where (this.live && this.qty > q) || !this.flags.active",
+    name: "and / or / not / parens over predicates",
+    find: "find c1(q: int): Order? where (this.live and this.qty > q) or not this.flags.active",
     admitted: true,
   },
   // ---- admitted: a bool-returning queryable intrinsic ---------------------

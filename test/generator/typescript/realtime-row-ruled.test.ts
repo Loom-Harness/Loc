@@ -119,7 +119,7 @@ describe("what the model may do with it", () => {
   });
 
   it("refuses a folded projection over it", async () => {
-    const projection = `projection Overview keyed by quote {
+    const projection = `projection Overview key: quote {
         quote: Quote id
         total: int = 0
         on(e: QuoteAccepted) { total := e.amount }

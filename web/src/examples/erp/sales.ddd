@@ -140,13 +140,13 @@ subdomain Sales {
     }
 
     // ── Criterion — named, reusable predicates (Specification Pattern).
-    criterion OpenOrder of SalesOrder = status == Draft || status == Confirmed
+    criterion OpenOrder of SalesOrder = status == Draft or status == Confirmed
     criterion ForCustomer(c: Customer id) of SalesOrder = customerId == c
 
     // ── Retrieval — a named query bundle (predicate + sort); pagination
     // is supplied at the call site, not here.
     retrieval OpenOrdersFor(c: Customer id) of SalesOrder {
-      where OpenOrder && ForCustomer(c)
+      where OpenOrder and ForCustomer(c)
       sort:  [placedAt desc]
     }
 
@@ -173,7 +173,7 @@ subdomain Sales {
 
     // ── Transactional workflow: create + confirm an order atomically.
     // If `confirm`'s precondition throws, the whole creation rolls back.
-    workflow placeOrder transactional {
+    workflow placeOrder transactional: default {
       create(
         customerId: Customer id,
         reference: string,

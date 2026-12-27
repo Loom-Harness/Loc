@@ -26,7 +26,6 @@ system SaaSOvation {
       audience: "saasovation-api"
       scopes: ["openid", "profile"]
     }
-    sessions: jwt
     claims: { role: "role", permissions: "realm_access.roles", tenantId: "tenant_id", username: "preferred_username" }
   }
 
@@ -48,13 +47,13 @@ system SaaSOvation {
         read DeadLetter requires currentUser.role == ops
         write DeadLetter requires currentUser.role == ops
         read Tenant requires currentUser.permissions.contains(permissions.administerPlatform)
-        write Tenant requires currentUser.isSystem || currentUser.permissions.contains(permissions.administerPlatform)
+        write Tenant requires currentUser.isSystem or currentUser.permissions.contains(permissions.administerPlatform)
         read User requires currentUser.permissions.contains(permissions.viewIdentity)
-        write User requires currentUser.isSystem || currentUser.permissions.contains(permissions.administerTenant)
+        write User requires currentUser.isSystem or currentUser.permissions.contains(permissions.administerTenant)
         read Group requires currentUser.permissions.contains(permissions.viewIdentity)
-        write Group requires currentUser.isSystem || currentUser.permissions.contains(permissions.administerTenant)
+        write Group requires currentUser.isSystem or currentUser.permissions.contains(permissions.administerTenant)
         read Role requires currentUser.permissions.contains(permissions.viewIdentity)
-        write Role requires currentUser.isSystem || currentUser.permissions.contains(permissions.administerTenant)
+        write Role requires currentUser.isSystem or currentUser.permissions.contains(permissions.administerTenant)
       }
 
 
@@ -66,7 +65,7 @@ system SaaSOvation {
         // "The start date must be provided." / "The end date must be provided."
         invariant enablementWindowIsBothOrNeither: (startDate == null) == (endDate == null)
         // "Enablement start and/or end date is invalid."
-        invariant enablementStartNotAfterEnd: startDate == null || endDate == null || startDate <= endDate
+        invariant enablementStartNotAfterEnd: startDate == null or endDate == null or startDate <= endDate
       }
 
       published enum GroupMemberType { UserMember, GroupMember }
@@ -79,29 +78,29 @@ system SaaSOvation {
       published event TenantDeactivated is tenantOwned { tenant: Tenant id }
 
       aggregate Tenant is optimisticallyConcurrent {
-        name: string check tenantNameRequiredAtMost100: name.trim().length >= 1 && name.length <= 100
-        description: string check tenantDescriptionRequiredAtMost100: description.trim().length >= 1 && description.length <= 100
+        name: string check tenantNameRequiredAtMost100: name.trim().length >= 1 and name.length <= 100
+        description: string check tenantDescriptionRequiredAtMost100: description.trim().length >= 1 and description.length <= 100
         active: bool = true
         contains invitations: RegistrationInvitation[]
         derived display: string = name
         unique (name)   // iam.sql: UNIQUE KEY k_name
 
         entity RegistrationInvitation {
-          invitationId: string check invitationIdRequiredAtMost36: invitationId.length >= 1 && invitationId.length <= 36
-          description: string check invitationDescriptionRequiredAtMost100: description.length >= 1 && description.length <= 100
+          invitationId: string check invitationIdRequiredAtMost36: invitationId.length >= 1 and invitationId.length <= 36
+          description: string check invitationDescriptionRequiredAtMost100: description.length >= 1 and description.length <= 100
           startingOn: datetime?
           until: datetime?
           // assertValidInvitationDates
           invariant invitationIsOpenEndedOrBounded: (startingOn == null) == (until == null)
-          invariant invitationStartsBeforeUntil: startingOn == null || until == null || startingOn <= until
+          invariant invitationStartsBeforeUntil: startingOn == null or until == null or startingOn <= until
         }
 
         // RegistrationInvitation.isIdentifiedBy + isAvailable
         function isRegistrationAvailableThrough(identifier: string, at: datetime): bool =
-          invitations.any(i => (i.invitationId == identifier || i.description == identifier)
-            && (i.startingOn == null || i.until == null || (i.startingOn <= at && i.until >= at)))
+          invitations.any(i => (i.invitationId == identifier or i.description == identifier)
+            and (i.startingOn == null or i.until == null or (i.startingOn <= at and i.until >= at)))
         function hasInvitation(identifier: string): bool =
-          invitations.any(i => i.invitationId == identifier || i.description == identifier)
+          invitations.any(i => i.invitationId == identifier or i.description == identifier)
 
         // Tenant(...) constructor.  Founding a tenant must be gated
         // (loom.tenancy-root-create-ungated); `requires` is only legal as a
@@ -111,7 +110,7 @@ system SaaSOvation {
         }
 
         operation activate() {
-          if !active {
+          if not active {
             active := true
             emit TenantActivated { tenant: id }
           }
@@ -129,7 +128,7 @@ system SaaSOvation {
         // by the description; invitationId is caller-supplied (no UUID
         // generator in the language).
         operation offerRegistrationInvitation(invitationId: string, description: string) when active {
-          precondition invitationAlreadyExists: !isRegistrationAvailableThrough(description, now())
+          precondition invitationAlreadyExists: not isRegistrationAvailableThrough(description, now())
           invitations += RegistrationInvitation {
             invitationId: invitationId, description: description, startingOn: null, until: null
           }
@@ -137,7 +136,7 @@ system SaaSOvation {
 
         // redefineRegistrationInvitationAs(id).openEnded()
         operation redefineRegistrationInvitationAsOpenEnded(identifier: string) when active {
-          invitations := invitations.map(i => (i.invitationId == identifier || i.description == identifier)
+          invitations := invitations.map(i => (i.invitationId == identifier or i.description == identifier)
             ? RegistrationInvitation { invitationId: i.invitationId, description: i.description, startingOn: null, until: null }
             : i)
         }
@@ -145,8 +144,8 @@ system SaaSOvation {
         // RegistrationInvitation.startingOn(date): "Cannot set starting-on
         // date after until date."; sets until = date + 1 day as a placeholder.
         operation invitationStartingOn(identifier: string, startingOn: datetime) when active {
-          precondition cannotSetStartingOnAfterUntil: !invitations.any(i => (i.invitationId == identifier || i.description == identifier) && i.until != null)
-          invitations := invitations.map(i => (i.invitationId == identifier || i.description == identifier)
+          precondition cannotSetStartingOnAfterUntil: not invitations.any(i => (i.invitationId == identifier or i.description == identifier) and i.until != null)
+          invitations := invitations.map(i => (i.invitationId == identifier or i.description == identifier)
             ? RegistrationInvitation { invitationId: i.invitationId, description: i.description, startingOn: startingOn, until: startingOn + days(1) }
             : i)
         }
@@ -154,15 +153,15 @@ system SaaSOvation {
         // RegistrationInvitation.until(date): "Cannot set until date before
         // setting starting-on date."
         operation invitationUntil(identifier: string, until: datetime) when active {
-          precondition cannotSetUntilBeforeStartingOn: !invitations.any(i => (i.invitationId == identifier || i.description == identifier) && i.startingOn == null)
-          invitations := invitations.map(i => (i.invitationId == identifier || i.description == identifier)
+          precondition cannotSetUntilBeforeStartingOn: not invitations.any(i => (i.invitationId == identifier or i.description == identifier) and i.startingOn == null)
+          invitations := invitations.map(i => (i.invitationId == identifier or i.description == identifier)
             ? RegistrationInvitation { invitationId: i.invitationId, description: i.description, startingOn: i.startingOn, until: until }
             : i)
         }
 
         // withdrawInvitation: NOT gated on active upstream.
         operation withdrawInvitation(identifier: string) {
-          invitations := invitations.where(i => i.invitationId != identifier && i.description != identifier)
+          invitations := invitations.where(i => i.invitationId != identifier and i.description != identifier)
         }
       }
 
@@ -179,7 +178,7 @@ system SaaSOvation {
       published event PersonContactInformationChanged is tenantOwned { user: User id, username: string, contactInformation: ContactInformation, occurredOn: datetime }
 
       aggregate User is tenantOwned, optimisticallyConcurrent {
-        username: string immutable check usernameIs3To250: username.length >= 3 && username.length <= 250
+        username: string immutable check usernameIs3To250: username.length >= 3 and username.length <= 250
         enablement: Enablement
         // Person is a separate entity upstream (with its own tenantId and a
         // back-pointer to User); here its two value objects sit on the root.
@@ -190,8 +189,8 @@ system SaaSOvation {
 
         // Enablement.isEnablementEnabled: enabled and not time-expired.
         function isEnabled(at: datetime): bool =
-          enablement.enabled && (enablement.startDate == null || enablement.endDate == null
-            || (enablement.startDate <= at && enablement.endDate >= at))
+          enablement.enabled and (enablement.startDate == null or enablement.endDate == null
+            or (enablement.startDate <= at and enablement.endDate >= at))
 
         create(username: string, enablement: Enablement, name: FullName, contactInformation: ContactInformation) {
           emit UserRegistered { user: id, username: username, name: name, email: contactInformation.emailAddress }
@@ -218,7 +217,7 @@ system SaaSOvation {
       // Group — a set of GroupMembers (users or nested groups).
       // ----------------------------------------------------------------
       valueobject GroupMember {
-        name: string check memberNameRequiredAtMost100: name.trim().length >= 1 && name.length <= 100
+        name: string check memberNameRequiredAtMost100: name.trim().length >= 1 and name.length <= 100
         type: GroupMemberType
       }
 
@@ -229,18 +228,18 @@ system SaaSOvation {
       published event GroupGroupRemoved is tenantOwned { group: Group id, groupName: string, nestedGroupName: string }
 
       aggregate Group is tenantOwned, optimisticallyConcurrent {
-        name: string check groupNameRequiredAtMost100: name.trim().length >= 1 && name.length <= 100
-        description: string check groupDescriptionRequiredAtMost250: description.trim().length >= 1 && description.length <= 250
+        name: string check groupNameRequiredAtMost100: name.trim().length >= 1 and name.length <= 100
+        description: string check groupDescriptionRequiredAtMost250: description.trim().length >= 1 and description.length <= 250
         members: GroupMember[]
         unique (tenantId, name)
         // "The group name has an invalid format." — an internal (role
         // backing) group name must end in a UUID.
-        invariant internalGroupNameEndsInUuid: !name.startsWith("ROLE-INTERNAL-GROUP: ")
-          || name.matches("^ROLE-INTERNAL-GROUP: [0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+        invariant internalGroupNameEndsInUuid: not name.startsWith("ROLE-INTERNAL-GROUP: ")
+          or name.matches("^ROLE-INTERNAL-GROUP: [0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
         derived display: string = name
         function isInternalGroup(): bool = name.startsWith("ROLE-INTERNAL-GROUP: ")
         function hasMember(memberName: string, type: GroupMemberType): bool =
-          members.any(m => m.name == memberName && m.type == type)
+          members.any(m => m.name == memberName and m.type == type)
 
         // Tenant.provisionGroup — "Tenant is not active." is checked by the
         // workflow `provisionGroup` (the tenant is another aggregate).
@@ -250,9 +249,9 @@ system SaaSOvation {
         // group." need the User — checked by workflow `addUserToGroup`
         // (the tenant check is reference admission there).
         operation addUser(username: string) {
-          if !hasMember(username, UserMember) {
+          if not hasMember(username, UserMember) {
             members += GroupMember { name: username, type: UserMember }
-            if !isInternalGroup() {
+            if not isInternalGroup() {
               emit GroupUserAdded { group: id, groupName: name, username: username }
             }
           }
@@ -261,7 +260,7 @@ system SaaSOvation {
         operation removeUser(username: string) {
           if hasMember(username, UserMember) {
             members -= GroupMember { name: username, type: UserMember }
-            if !isInternalGroup() {
+            if not isInternalGroup() {
               emit GroupUserRemoved { group: id, groupName: name, username: username }
             }
           }
@@ -272,9 +271,9 @@ system SaaSOvation {
         // `AddGroupToGroup` runs it, then calls this operation.
         operation addGroup(nestedGroupName: string) {
           precondition groupCannotContainItself: nestedGroupName != name
-          if !hasMember(nestedGroupName, GroupMember) {
+          if not hasMember(nestedGroupName, GroupMember) {
             members += GroupMember { name: nestedGroupName, type: GroupMember }
-            if !isInternalGroup() {
+            if not isInternalGroup() {
               emit GroupGroupAdded { group: id, groupName: name, nestedGroupName: nestedGroupName }
             }
           }
@@ -283,7 +282,7 @@ system SaaSOvation {
         operation removeGroup(nestedGroupName: string) {
           if hasMember(nestedGroupName, GroupMember) {
             members -= GroupMember { name: nestedGroupName, type: GroupMember }
-            if !isInternalGroup() {
+            if not isInternalGroup() {
               emit GroupGroupRemoved { group: id, groupName: name, nestedGroupName: nestedGroupName }
             }
           }
@@ -309,8 +308,8 @@ system SaaSOvation {
       published event GroupUnassignedFromRole is tenantOwned { role: Role id, roleName: string, groupName: string }
 
       aggregate Role is tenantOwned, optimisticallyConcurrent {
-        name: string check roleNameRequiredAtMost250: name.trim().length >= 1 && name.length <= 250
-        description: string check roleDescriptionRequiredAtMost250: description.trim().length >= 1 && description.length <= 250
+        name: string check roleNameRequiredAtMost250: name.trim().length >= 1 and name.length <= 250
+        description: string check roleDescriptionRequiredAtMost250: description.trim().length >= 1 and description.length <= 250
         supportsNesting: bool = false
         // Upstream Role OWNS a Group object ("ROLE-INTERNAL-GROUP: <uuid>")
         // persisted inside the Role.  A Loom aggregate cannot hold another
@@ -324,7 +323,7 @@ system SaaSOvation {
         // "User must not be null." / "Wrong tenant for this user." — the
         // User is loaded by the workflow (reference admission scopes it).
         operation assignUser(username: string, firstName: string, lastName: string, emailAddress: string) {
-          if !members.any(m => m.name == username && m.type == UserMember) {
+          if not members.any(m => m.name == username and m.type == UserMember) {
             members += GroupMember { name: username, type: UserMember }
           }
           emit UserAssignedToRole {
@@ -335,7 +334,7 @@ system SaaSOvation {
         }
 
         operation unassignUser(username: string) {
-          members := members.where(m => !(m.name == username && m.type == UserMember))
+          members := members.where(m => not (m.name == username and m.type == UserMember))
           emit UserUnassignedFromRole { role: id, roleName: name, username: username, occurredOn: now() }
         }
 
@@ -343,14 +342,14 @@ system SaaSOvation {
         // The internal group's own "Group recurrsion." check is the extern
         // handler's job (see AssignGroupToRole).
         operation assignGroup(groupName: string) when supportsNesting {
-          if !members.any(m => m.name == groupName && m.type == GroupMember) {
+          if not members.any(m => m.name == groupName and m.type == GroupMember) {
             members += GroupMember { name: groupName, type: GroupMember }
           }
           emit GroupAssignedToRole { role: id, roleName: name, groupName: groupName }
         }
 
         operation unassignGroup(groupName: string) when supportsNesting {
-          members := members.where(m => !(m.name == groupName && m.type == GroupMember))
+          members := members.where(m => not (m.name == groupName and m.type == GroupMember))
           emit GroupUnassignedFromRole { role: id, roleName: name, groupName: groupName }
         }
       }
@@ -491,11 +490,11 @@ system SaaSOvation {
     context Team has handlers {
       policy {
         read ProductOwner requires currentUser.permissions.contains(permissions.scrumTeamMember)
-        write ProductOwner requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumProductOwner)
+        write ProductOwner requires currentUser.isSystem or currentUser.permissions.contains(permissions.scrumProductOwner)
         read TeamMember requires currentUser.permissions.contains(permissions.scrumTeamMember)
-        write TeamMember requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumProductOwner)
+        write TeamMember requires currentUser.isSystem or currentUser.permissions.contains(permissions.scrumProductOwner)
         read Team requires currentUser.permissions.contains(permissions.scrumTeamMember)
-        write Team requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumProductOwner)
+        write Team requires currentUser.isSystem or currentUser.permissions.contains(permissions.scrumProductOwner)
       }
 
 
@@ -514,10 +513,10 @@ system SaaSOvation {
       // abstract base (loom.abstract-aggregate-behavior), so the four change
       // operations are written out twice, once per subtype.
       abstract aggregate Member is tenantOwned, optimisticallyConcurrent {
-        username: string check usernameIsValid: username.trim().length > 0 && username.length <= 250
-        firstName: string? check firstNameIsShort: firstName == null || firstName.length <= 50
-        lastName: string? check lastNameIsShort: lastName == null || lastName.length <= 50
-        emailAddress: string? check emailIsShort: emailAddress == null || emailAddress.length <= 100
+        username: string check usernameIsValid: username.trim().length > 0 and username.length <= 250
+        firstName: string? check firstNameIsShort: firstName == null or firstName.length <= 50
+        lastName: string? check lastNameIsShort: lastName == null or lastName.length <= 50
+        emailAddress: string? check emailIsShort: emailAddress == null or emailAddress.length <= 100
         enabled: bool = true
         changeTracker: MemberChangeTracker
         unique (tenantId, username)
@@ -528,7 +527,7 @@ system SaaSOvation {
         create(username: string, firstName: string?, lastName: string?, emailAddress: string?, changeTracker: MemberChangeTracker)
 
         operation changeEmailAddress(emailAddress: string, asOf: datetime) {
-          if changeTracker.canChangeEmailAddress(asOf) && this.emailAddress != emailAddress {
+          if changeTracker.canChangeEmailAddress(asOf) and this.emailAddress != emailAddress {
             this.emailAddress := emailAddress
             changeTracker := MemberChangeTracker { emailAddressChangedOn: asOf, enablingOn: changeTracker.enablingOn, nameChangedOn: changeTracker.nameChangedOn }
           }
@@ -558,7 +557,7 @@ system SaaSOvation {
         create(username: string, firstName: string?, lastName: string?, emailAddress: string?, changeTracker: MemberChangeTracker)
 
         operation changeEmailAddress(emailAddress: string, asOf: datetime) {
-          if changeTracker.canChangeEmailAddress(asOf) && this.emailAddress != emailAddress {
+          if changeTracker.canChangeEmailAddress(asOf) and this.emailAddress != emailAddress {
             this.emailAddress := emailAddress
             changeTracker := MemberChangeTracker { emailAddressChangedOn: asOf, enablingOn: changeTracker.enablingOn, nameChangedOn: changeTracker.nameChangedOn }
           }
@@ -586,7 +585,7 @@ system SaaSOvation {
 
       // team/Team.java
       aggregate Team is tenantOwned, optimisticallyConcurrent {
-        name: string check teamNameRequiredAtMost100: name.trim().length > 0 && name.length <= 100
+        name: string check teamNameRequiredAtMost100: name.trim().length > 0 and name.length <= 100
         productOwner: ProductOwner id?
         teamMembers: TeamMember id[]
         derived display: string = name
@@ -672,16 +671,16 @@ system SaaSOvation {
         read DeadLetter requires currentUser.role == ops
         write DeadLetter requires currentUser.role == ops
         read Product requires currentUser.permissions.contains(permissions.scrumTeamMember)
-        write Product requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumProductOwner)
+        write Product requires currentUser.isSystem or currentUser.permissions.contains(permissions.scrumProductOwner)
         read BacklogItem requires currentUser.permissions.contains(permissions.scrumTeamMember)
-        write BacklogItem requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumTeamMember)
+        write BacklogItem requires currentUser.isSystem or currentUser.permissions.contains(permissions.scrumTeamMember)
         read Release requires currentUser.permissions.contains(permissions.scrumTeamMember)
-        write Release requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumProductOwner)
+        write Release requires currentUser.isSystem or currentUser.permissions.contains(permissions.scrumProductOwner)
         read Sprint requires currentUser.permissions.contains(permissions.scrumTeamMember)
         // Team members commit items to a sprint (commitBacklogItemToSprint calls
         // Sprint.commit), so the Sprint write gate admits them; scheduling a
         // sprint stays product-owner-only through the scheduleSprint workflow.
-        write Sprint requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumTeamMember)
+        write Sprint requires currentUser.isSystem or currentUser.permissions.contains(permissions.scrumTeamMember)
       }
 
 
@@ -703,10 +702,10 @@ system SaaSOvation {
 
       // BusinessPriorityRatings: four 1..9 ratings (assertArgumentRange).
       valueobject BusinessPriorityRatings {
-        benefit: int check benefitBetween1And9: benefit >= 1 && benefit <= 9
-        penalty: int check penaltyBetween1And9: penalty >= 1 && penalty <= 9
-        cost: int check costBetween1And9: cost >= 1 && cost <= 9
-        risk: int check riskBetween1And9: risk >= 1 && risk <= 9
+        benefit: int check benefitBetween1And9: benefit >= 1 and benefit <= 9
+        penalty: int check penaltyBetween1And9: penalty >= 1 and penalty <= 9
+        cost: int check costBetween1And9: cost >= 1 and cost <= 9
+        risk: int check riskBetween1And9: risk >= 1 and risk <= 9
         function totalValue(): int = benefit + penalty
       }
 
@@ -733,12 +732,12 @@ system SaaSOvation {
       event ProductSprintScheduled is tenantOwned { product: Product id, sprint: Sprint id, name: string, goals: string, begins: datetime, ends: datetime }
 
       aggregate Product is tenantOwned, optimisticallyConcurrent, timestamped, attributed {
-        name: string check nameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
-        description: string check descriptionMustBeProvidedAndAtMost500: description.trim().length > 0 && description.length <= 500
+        name: string check nameMustBeProvidedAndAtMost100: name.trim().length > 0 and name.length <= 100
+        description: string check descriptionMustBeProvidedAndAtMost500: description.trim().length > 0 and description.length <= 500
         // "The productOwner must have the same tenant." — reference admission.
         productOwner: Team.ProductOwner id
         discussion: DiscussionRef
-        discussionInitiationId: string? check initiationIdAtMost100: discussionInitiationId == null || discussionInitiationId.length <= 100
+        discussionInitiationId: string? check initiationIdAtMost100: discussionInitiationId == null or discussionInitiationId.length <= 100
         // TimeConstrainedProcessTracker state, folded onto the product.
         discussionInitiatedAt: datetime?
         contains backlogItems: ProductBacklogItem[]
@@ -763,7 +762,7 @@ system SaaSOvation {
         }
 
         operation requestDiscussion(availability: DiscussionAvailability) {
-          if !discussion.isReady() {
+          if not discussion.isReady() {
             precondition requestedDiscussionCannotBeReady: availability != Ready
             discussion := DiscussionRef { availability: availability, descriptor: "UNDEFINED" }
             emit ProductDiscussionRequested {
@@ -774,14 +773,14 @@ system SaaSOvation {
         }
 
         operation startDiscussionInitiation(initiationId: string) {
-          if !discussion.isReady() {
+          if not discussion.isReady() {
             discussionInitiationId := initiationId
             discussionInitiatedAt := now()
           }
         }
 
         operation failDiscussionInitiation() {
-          if !discussion.isReady() {
+          if not discussion.isReady() {
             discussionInitiationId := null
             discussion := DiscussionRef { availability: Failed, descriptor: "UNDEFINED" }
           }
@@ -801,7 +800,7 @@ system SaaSOvation {
         // workflow, which has the BacklogItem loaded).
         operation plannedProductBacklogItem(item: BacklogItem id) {
           // upstream holds a Set: adding an item twice is a no-op
-          if !backlogItems.any(b => b.backlogItem == item) {
+          if not backlogItems.any(b => b.backlogItem == item) {
             backlogItems += ProductBacklogItem { backlogItem: item, ordering: backlogItems.count + 1 }
           }
         }
@@ -840,9 +839,9 @@ system SaaSOvation {
 
       aggregate BacklogItem is tenantOwned, optimisticallyConcurrent, timestamped, attributed {
         product: Product id immutable
-        summary: string check summaryMustBeProvidedAndAtMost100: summary.trim().length > 0 && summary.length <= 100
-        story: string? check storyAtMost65000: story == null || story.length <= 65000
-        category: string check categoryMustBeProvidedAndAtMost25: category.trim().length > 0 && category.length <= 25
+        summary: string check summaryMustBeProvidedAndAtMost100: summary.trim().length > 0 and summary.length <= 100
+        story: string? check storyAtMost65000: story == null or story.length <= 65000
+        category: string check categoryMustBeProvidedAndAtMost25: category.trim().length > 0 and category.length <= 25
         type: BacklogItemType
         status: BacklogItemStatus = Planned
         storyPoints: StoryPoints
@@ -854,7 +853,7 @@ system SaaSOvation {
         // and a create body cannot assign, so the VO is flattened.
         discussionAvailability: DiscussionAvailability = NotRequested
         discussionDescriptor: string = "UNDEFINED"
-        discussionInitiationId: string? check itemInitiationIdAtMost100: discussionInitiationId == null || discussionInitiationId.length <= 100
+        discussionInitiationId: string? check itemInitiationIdAtMost100: discussionInitiationId == null or discussionInitiationId.length <= 100
         release: Release id?
         sprint: Sprint id?
         contains tasks: Task[]
@@ -871,8 +870,8 @@ system SaaSOvation {
         entity Task {
           taskKey: string
           volunteer: Team.TeamMember id
-          name: string check taskNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
-          description: string check taskDescriptionMustBeProvidedAndAtMost65000: description.trim().length > 0 && description.length <= 65000
+          name: string check taskNameMustBeProvidedAndAtMost100: name.trim().length > 0 and name.length <= 100
+          description: string check taskDescriptionMustBeProvidedAndAtMost65000: description.trim().length > 0 and description.length <= 65000
           hoursRemaining: int
           status: TaskStatus
         }
@@ -970,7 +969,7 @@ system SaaSOvation {
         // admission; "Release must be of same product." needs the Release
         // loaded, so it is a precondition of the calling workflow.
         operation scheduleFor(target: Release id) {
-          if release != null && release != target {
+          if release != null and release != target {
             // inline unscheduleFromRelease()
             precondition mustFirstUncommit: sprint == null
             status := Planned
@@ -993,7 +992,7 @@ system SaaSOvation {
         // ---- commitment (sprint) ----
         operation commitTo(target: Sprint id) {
           precondition mustBeScheduledForRelease: release != null
-          if sprint != null && sprint != target {
+          if sprint != null and sprint != target {
             // inline uncommitFromSprint()
             emit BacklogItemUncommitted { backlogItem: id, sprint: sprint }
             status := Scheduled
@@ -1033,7 +1032,7 @@ system SaaSOvation {
         // ---- tasks ----
         // "The volunteer must be of the same tenant." — reference admission.
         operation defineTask(key: string, volunteer: Team.TeamMember id, name: string, description: string, hoursRemaining: int) {
-          precondition taskKeyMustBeUnique: !hasTask(key)
+          precondition taskKeyMustBeUnique: not hasTask(key)
           tasks += Task {
             taskKey: key, volunteer: volunteer, name: name, description: description,
             hoursRemaining: hoursRemaining, status: NotStarted
@@ -1089,8 +1088,8 @@ system SaaSOvation {
           precondition hoursRemainingIsIllegal: hours >= 0
           let task = tasks.where(t => t.taskKey == key).first
           if hours != task.hoursRemaining {
-            let newStatus = hours == 0 && task.status != TaskStatus.Done ? TaskStatus.Done
-              : (hours > 0 && task.status != TaskStatus.InProgress ? TaskStatus.InProgress : task.status)
+            let newStatus = hours == 0 and task.status != TaskStatus.Done ? TaskStatus.Done
+              : (hours > 0 and task.status != TaskStatus.InProgress ? TaskStatus.InProgress : task.status)
             tasks := tasks.map(t => t.taskKey == key
               ? Task { taskKey: t.taskKey, volunteer: t.volunteer, name: t.name, description: t.description, hoursRemaining: hours, status: newStatus }
               : t)
@@ -1099,8 +1098,8 @@ system SaaSOvation {
               emit TaskStatusChanged { backlogItem: id, task: key, status: newStatus }
             }
             // logEstimation: update today's entry for this task, else append.
-            if estimationLog.any(l => l.taskKey == key && l.date == today()) {
-              estimationLog := estimationLog.map(l => l.taskKey == key && l.date == today()
+            if estimationLog.any(l => l.taskKey == key and l.date == today()) {
+              estimationLog := estimationLog.map(l => l.taskKey == key and l.date == today()
                 ? EstimationLogEntry { taskKey: l.taskKey, date: l.date, hoursRemaining: hours }
                 : l)
             } else {
@@ -1108,7 +1107,7 @@ system SaaSOvation {
             }
           }
           if hours == 0 {
-            if !anyTaskHoursRemaining() {
+            if not anyTaskHoursRemaining() {
               status := Done
               emit BacklogItemStatusChanged { backlogItem: id, status: Done }
             }
@@ -1129,7 +1128,7 @@ system SaaSOvation {
       // ================= Release / Sprint =================
       aggregate Release is tenantOwned, optimisticallyConcurrent {
         product: Product id immutable
-        name: string check releaseNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
+        name: string check releaseNameMustBeProvidedAndAtMost100: name.trim().length > 0 and name.length <= 100
         description: string check releaseDescriptionAtMost500: description.length <= 500
         begins: datetime
         ends: datetime
@@ -1155,7 +1154,7 @@ system SaaSOvation {
         // products." — precondition in the calling workflow.
         operation schedule(item: BacklogItem id) {
           // upstream holds a Set: adding an item twice is a no-op
-          if !backlogItems.any(b => b.backlogItem == item) {
+          if not backlogItems.any(b => b.backlogItem == item) {
             backlogItems += ScheduledBacklogItem { backlogItem: item, ordering: backlogItems.count + 1 }
           }
         }
@@ -1172,9 +1171,9 @@ system SaaSOvation {
 
       aggregate Sprint is tenantOwned, optimisticallyConcurrent {
         product: Product id immutable
-        name: string check sprintNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
+        name: string check sprintNameMustBeProvidedAndAtMost100: name.trim().length > 0 and name.length <= 100
         goals: string check goalsAtMost500: goals.length <= 500
-        retrospective: string? check retrospectiveAtMost5000: retrospective == null || retrospective.length <= 5000
+        retrospective: string? check retrospectiveAtMost5000: retrospective == null or retrospective.length <= 5000
         begins: datetime
         ends: datetime
         contains backlogItems: CommittedBacklogItem[]
@@ -1195,7 +1194,7 @@ system SaaSOvation {
         operation nowEndsOn(ends: datetime) { this.ends := ends }
         operation commit(item: BacklogItem id) {
           // upstream holds a Set: adding an item twice is a no-op
-          if !backlogItems.any(b => b.backlogItem == item) {
+          if not backlogItems.any(b => b.backlogItem == item) {
             backlogItems += CommittedBacklogItem { backlogItem: item, ordering: backlogItems.count + 1 }
           }
         }
@@ -1213,7 +1212,7 @@ system SaaSOvation {
 
       // BacklogItemRepository.allOutstandingProductBacklogItems
       criterion OutstandingForProduct(p: Product id) of BacklogItem =
-        this.product == p && this.status != Done && this.status != Removed
+        this.product == p and this.status != Done and this.status != Removed
 
       // BusinessPriorityCalculator — a READING domain service.
       domainService BusinessPriorityCalculator {
@@ -1273,7 +1272,7 @@ system SaaSOvation {
       }
 
       // BacklogItem.scheduleFor(release) + Release.schedule(item).
-      workflow scheduleBacklogItemForRelease transactional {
+      workflow scheduleBacklogItemForRelease transactional: default {
         create(item: BacklogItem id, release: Release id) requires currentUser.permissions.contains(permissions.scrumProductOwner) {
           let b = BacklogItem.get(item)
           let r = Release.get(release)
@@ -1284,7 +1283,7 @@ system SaaSOvation {
       }
 
       // BacklogItem.commitTo(sprint) + Sprint.commit(item).
-      workflow commitBacklogItemToSprint transactional {
+      workflow commitBacklogItemToSprint transactional: default {
         create(item: BacklogItem id, sprint: Sprint id) requires currentUser.permissions.contains(permissions.scrumTeamMember) {
           let b = BacklogItem.get(item)
           let s = Sprint.get(sprint)
@@ -1295,7 +1294,7 @@ system SaaSOvation {
       }
 
       // Sprint.uncommit(item) + BacklogItem.uncommitFromSprint().
-      workflow uncommitBacklogItemFromSprint transactional {
+      workflow uncommitBacklogItemFromSprint transactional: default {
         create(item: BacklogItem id, sprint: Sprint id) requires currentUser.permissions.contains(permissions.scrumTeamMember) {
           let b = BacklogItem.get(item)
           let s = Sprint.get(sprint)
@@ -1330,7 +1329,7 @@ system SaaSOvation {
       event DiscussionTimeoutTick is tenantOwned { at: datetime }
       channel Ticks { carries: DiscussionTimeoutTick  retention: ephemeral }
       criterion DiscussionInitiationTimedOut(before: datetime) of Product =
-        this.discussion.availability == Requested && this.discussionInitiatedAt != null && this.discussionInitiatedAt < before
+        this.discussion.availability == Requested and this.discussionInitiatedAt != null and this.discussionInitiatedAt < before
       retrieval TimedOutDiscussions(before: datetime) of Product { where: DiscussionInitiationTimedOut(before) }
 
       workflow DiscussionTimeoutSweep {
@@ -1399,21 +1398,21 @@ system SaaSOvation {
           precondition forumDescriptionRequired: description.trim().length > 0
           emit ForumStarted { forum: id, creator: creator, moderator: moderator, subject: subject, description: description, exclusiveOwner: exclusiveOwner }
         }
-        operation assignModerator(moderator: Collaborator) requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when !closed {
+        operation assignModerator(moderator: Collaborator) requires currentUser.isSystem or currentUser.permissions.contains(permissions.moderate) when not closed {
           emit ForumModeratorChanged { forum: id, moderator: moderator }
         }
-        operation changeDescription(description: string) requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when !closed {
+        operation changeDescription(description: string) requires currentUser.isSystem or currentUser.permissions.contains(permissions.moderate) when not closed {
           precondition changedDescriptionRequired: description.trim().length > 0
           emit ForumDescriptionChanged { forum: id, description: description }
         }
-        operation changeSubject(subject: string) requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when !closed {
+        operation changeSubject(subject: string) requires currentUser.isSystem or currentUser.permissions.contains(permissions.moderate) when not closed {
           precondition changedSubjectRequired: subject.trim().length > 0
           emit ForumSubjectChanged { forum: id, subject: subject }
         }
-        operation close() requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when !closed {
+        operation close() requires currentUser.isSystem or currentUser.permissions.contains(permissions.moderate) when not closed {
           emit ForumClosed { forum: id }
         }
-        operation reopen() requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when closed {
+        operation reopen() requires currentUser.isSystem or currentUser.permissions.contains(permissions.moderate) when closed {
           emit ForumReopened { forum: id }
         }
 
@@ -1450,10 +1449,10 @@ system SaaSOvation {
           precondition discussionSubjectRequired: subject.trim().length > 0
           emit DiscussionStarted { discussion: id, forum: forum, author: author, subject: subject, exclusiveOwner: exclusiveOwner }
         }
-        operation close() requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when !closed {
+        operation close() requires currentUser.isSystem or currentUser.permissions.contains(permissions.moderate) when not closed {
           emit DiscussionClosed { discussion: id }
         }
-        operation reopen() requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when closed {
+        operation reopen() requires currentUser.isSystem or currentUser.permissions.contains(permissions.moderate) when closed {
           emit DiscussionReopened { discussion: id }
         }
 
@@ -1488,7 +1487,7 @@ system SaaSOvation {
         }
         // alterPostContent is `protected` upstream: only Forum.moderatePost
         // calls it.  Loom has no package-private operation; see moderatePost.
-        operation alterPostContent(subject: string, bodyText: string) requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) {
+        operation alterPostContent(subject: string, bodyText: string) requires currentUser.isSystem or currentUser.permissions.contains(permissions.moderate) {
           precondition alteredSubjectRequired: subject.trim().length > 0
           precondition alteredBodyRequired: bodyText.trim().length > 0
           emit PostContentAltered { post: id, subject: subject, bodyText: bodyText, occurredOn: now() }
@@ -1531,7 +1530,7 @@ system SaaSOvation {
       workflow startDiscussion {
         create(forum: Forum id, author: Collaborator, subject: string): Discussion id requires currentUser.permissions.contains(permissions.collaborate) {
           let f = Forum.get(forum)
-          precondition forumIsClosed: !f.closed
+          precondition forumIsClosed: not f.closed
           // startDiscussion(...) delegates to startDiscussionFor(..., null).
           let d = Discussion.create(forum: string(forum), author: author, subject: subject, exclusiveOwner: null)
           return d.id
@@ -1552,7 +1551,7 @@ system SaaSOvation {
         create(forum: Forum id, post: Post id, moderator: Collaborator, subject: string, bodyText: string) requires currentUser.permissions.contains(permissions.moderate) {
           let f = Forum.get(forum)
           let p = Post.get(post)
-          precondition forumIsClosedForModeration: !f.closed
+          precondition forumIsClosedForModeration: not f.closed
           precondition notAPostOfThisForum: p.forum == string(forum)
           precondition notTheModerator: f.isModeratedBy(moderator)
           p.alterPostContent(subject, bodyText)

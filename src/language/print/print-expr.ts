@@ -170,7 +170,7 @@ export function printExpr(node: Expression): string {
     case "ParenExpr":
       return `${node.exposed ? "exposed" : ""}(${printExpr(node.inner)})`;
     case "UnaryExpr":
-      return `${node.op}${printExpr(node.operand)}`;
+      return node.op === "not" ? `not ${printExpr(node.operand)}` : `-${printExpr(node.operand)}`;
     case "AwaitExpr":
       return `await ${printExpr(node.inner)}`;
     case "BinaryChain":
@@ -254,9 +254,13 @@ function escapeTemplateSegment(s: string): string {
 }
 
 function printBinaryChain(node: Extract<Expression, { $type: "BinaryChain" }>): string {
-  let out = printExpr(node.head);
+  // `not` binds weaker than a comparison, so beside one it needs its own parentheses.
+  const joins = node.ops.every((op) => op === "and" || op === "or" || op === "??");
+  const operand = (e: Expression): string =>
+    !joins && e.$type === "UnaryExpr" && e.op === "not" ? `(${printExpr(e)})` : printExpr(e);
+  let out = operand(node.head);
   for (let i = 0; i < node.ops.length; i++) {
-    out = `${out} ${node.ops[i]} ${printExpr(node.rest[i]!)}`;
+    out = `${out} ${node.ops[i]} ${operand(node.rest[i]!)}`;
   }
   return out;
 }

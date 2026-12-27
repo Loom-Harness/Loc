@@ -1264,11 +1264,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
 
   "src/generator/java/emit/projection-reads.ts#corrValueType": {
     guardedBy: ["loom.projection-key-not-id"],
-    note: "Whenever the id-source wire row exists it is the `keyed by` field, which validateKey requires to be type kind 'id' (enrichments.ts:1268-1279 builds the row from that field).",
+    note: "Whenever the id-source wire row exists it is the `key:` field, which validateKey requires to be type kind 'id' (enrichments.ts:1268-1279 builds the row from that field).",
   },
   "src/generator/java/emit/projection-reads.ts#corrWire": {
     guardedBy: ["loom.projection-event-unkeyed"],
-    note: "A folded projection with no `keyed by` is refused for every handler, with or without an explicit `by` (loom.projection-event-unkeyed#singleton), so every folded projection reaching the read emitter has an id-source wire field.",
+    note: "A folded projection with no `key:` is refused for every handler, with or without an explicit `by` (loom.projection-event-unkeyed#singleton), so every folded projection reaching the read emitter has an id-source wire field.",
   },
   "src/generator/java/emit/projection-reads.ts#guardProjectionField": {
     invariant:

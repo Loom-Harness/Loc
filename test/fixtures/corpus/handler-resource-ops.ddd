@@ -60,13 +60,13 @@ system HandlerResourceOps {
       // transaction leg: a resource call inside a `transactional` workflow is
       // legal.  The read is not flagged; the mail is the
       // `loom.effect-in-transaction` advisory, because it does not roll back.
-      workflow ReadArchived transactional {
+      workflow ReadArchived transactional: default {
         create(name: string) {
           salesFiles.get("orders/" + name)
           send CreateOrder { name: "read:" + name }
         }
       }
-      workflow NotifyArchived transactional {
+      workflow NotifyArchived transactional: default {
         create(name: string) {
           mail.send(name, "Order archived", "Your order " + name + " is archived.")
           send CreateOrder { name: "mailed:" + name }

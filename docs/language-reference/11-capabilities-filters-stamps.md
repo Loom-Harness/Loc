@@ -291,7 +291,7 @@ aggregate Order is optimisticallyConcurrent, has crud {
 }
 ```
 
-The row is created by the [system principal](../auth.md#the-system-principal--currentuserissystem), not by the user whose write it follows: `currentUser.isSystem` is true in `X`'s `create` and its `requires` gate, and `causedBy` names the user. So a gate has to admit it, `requires currentUser.isSystem || …`; one that never does is refused (`loom.observe-gate-unsatisfiable`), and one that refuses for the row's own values fails the command with 403. The stamps of the row name the user whose save caused it. So `createdBy` on an observed row can name someone the gate would refuse if they created the row themselves: it says whose change led to the row, not that they were allowed to write one.
+The row is created by the [system principal](../auth.md#the-system-principal--currentuserissystem), not by the user whose write it follows: `currentUser.isSystem` is true in `X`'s `create` and its `requires` gate, and `causedBy` names the user. So a gate has to admit it, `requires currentUser.isSystem or …`; one that never does is refused (`loom.observe-gate-unsatisfiable`), and one that refuses for the row's own values fails the command with 403. The stamps of the row name the user whose save caused it. So `createdBy` on an observed row can name someone the gate would refuse if they created the row themselves: it says whose change led to the row, not that they were allowed to write one.
 
 On node the observer method returns what to create, and the repository creates and inserts it in the save's transaction:
 
@@ -611,7 +611,7 @@ Seven capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — u
 |---|---|---|
 | **`timestamped`** | `createdAt` / `updatedAt` (`managed datetime`) | `stamp onCreate { createdAt := now()  updatedAt := now() }`, `stamp onUpdate { updatedAt := now() }` |
 | **`attributed`** | `createdBy` / `updatedBy` (`managed User id` — the principal-id type; prelude-only, a hand-written `User id` does not resolve, and the columns emit as `string`) | `stamp onCreate { createdBy := currentUser  updatedBy := currentUser }`, `stamp onUpdate { updatedBy := currentUser }`. Needs a principal (`loom.stamp-principal-without-auth`) |
-| **`softDeletable`** | `isDeleted` (`internal bool`), `deletedAt` (`managed datetime?`) | `filter !this.isDeleted` — the `softDelete()` / `restore()` **operations** are the separate `softDelete` macro; compose `is softDeletable has softDelete`. A user field named `isDeleted` of another type is `loom.softdelete-field-collision` |
+| **`softDeletable`** | `isDeleted` (`internal bool`), `deletedAt` (`managed datetime?`) | `filter not this.isDeleted` — the `softDelete()` / `restore()` **operations** are the separate `softDelete` macro; compose `is softDeletable has softDelete`. A user field named `isDeleted` of another type is `loom.softdelete-field-collision` |
 | **`tenantOwned`** | `tenantId` (`internal string`) — the only column tenancy adds to a row | `stamp onCreate { tenantId := currentUser.<claim> }`, `filter this.tenantId == currentUser.<claim>` — the principal side is rebound to the system's tenant claim (the deployables' `tenant: user.<claim>`) in enrichment; without one it is `loom.tenant-owned-without-tenancy`, and a non-`string` claim is `loom.tenant-owned-claim-type` ([`../tenancy.md`](../tenancy.md)) |
 | **`tenantRegistry`** | none | none — marks the registry aggregate named by `tenancy using <Registry>`, a flat list of tenants; the registry is self-scoped, never `tenantOwned`; the block writes it, and an authored `is tenantRegistry` is refused (`loom.tenant-registry-authored`) |
 | **`optimisticallyConcurrent`** | `rowVersion: int token = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). Opt-in: no aggregate has it unless the model applies it. Refused on `persistedAs: eventLog` (`loom.target-unsupported`). `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
@@ -626,7 +626,7 @@ context Inventory {
 }
 ```
 
-The `softDeletable` `filter !this.isDeleted` is **non-principal**, so no auth is needed and all five backends emit it:
+The `softDeletable` `filter not this.isDeleted` is **non-principal**, so no auth is needed and all five backends emit it:
 
 ::: tabs backend
 == node

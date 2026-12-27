@@ -19,7 +19,6 @@ system Demo {
   auth {
     enforcement: opt
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }
-    sessions: cookie
     claims: { role: "realm_access.roles" }
   }
   subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }

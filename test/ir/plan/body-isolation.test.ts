@@ -19,10 +19,10 @@ system S {
       credit: int
       operation add(n: int) { credit := credit + n  emit Credited { customer: id } }
     }
-    workflow ser transactional(serializable) {
+    workflow ser transactional: serializable {
       create(c: Customer id) { let x = Customer.get(c)  x.add(1) }
     }
-    workflow dflt transactional {
+    workflow dflt transactional: default {
       create(c: Customer id) { let x = Customer.get(c)  x.add(1) }
     }
     workflow plain {

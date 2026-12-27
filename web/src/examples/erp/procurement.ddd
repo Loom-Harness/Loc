@@ -108,7 +108,7 @@ subdomain Procurement {
       receivedAt: datetime managed
       notes: string?
       derived display: string = warehouseRef
-      invariant notesAreTooLong: notes == null || notes.length <= 2000
+      invariant notesAreTooLong: notes == null or notes.length <= 2000
     }
 
     criterion PendingApproval of PurchaseOrder = status == Draft
@@ -131,7 +131,7 @@ subdomain Procurement {
     // Transactional receipt: create the receipt row AND flip the PO to
     // Received atomically — if `markReceived` throws, the receipt rolls
     // back too.
-    workflow receiveGoods transactional {
+    workflow receiveGoods transactional: default {
       create(poId: PurchaseOrder id, warehouseRef: string) {
         send RecordReceipt { poId: poId, warehouseRef: warehouseRef }
         send ReceivePurchaseOrder { id: poId }

@@ -174,7 +174,7 @@ one module, `src/generator/typescript/layout.ts`.
 - `<find>(...)` — one method per user-declared `find`; a `where`
   clause lowers to a Drizzle predicate (`lowerToDrizzle` in
   `repository-find-predicate.ts`) over the queryable subset
-  (comparisons, `&&`/`||`, `!`, bare-boolean columns, value-object
+  (comparisons, `and`/`or`, `not`, bare-boolean columns, value-object
   sub-columns, `currentUser.<field>`, enum values, and
   `<refColl>.contains(x)` join-table subqueries); a paramless find
   falls back to convention-matching its params to columns. The IR

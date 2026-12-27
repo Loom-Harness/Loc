@@ -46,7 +46,7 @@
         }
       },
       {
-        "label": "create behind `isSystem || role`",
+        "label": "create behind `isSystem or role`",
         "method": "POST",
         "path": "/api/badges",
         "body": {

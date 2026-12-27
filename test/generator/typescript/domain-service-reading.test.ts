@@ -30,7 +30,7 @@ const READING_SRC = `
         return Cost { amount: amount.amount, currency: amount.currency }
       }
     }
-    workflow RegisterAccount transactional {
+    workflow RegisterAccount transactional: default {
       create(holder: string, balance: Cost) {
         precondition Registration.isEmailAvailable(holder)
         send CreateAccount { holder: holder, balance: balance }

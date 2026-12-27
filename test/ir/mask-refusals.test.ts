@@ -134,7 +134,7 @@ describe("a body's refusal that a masked value decides", () => {
     ["a load by a masked id", "let b = Boss.get(x.boss)", "P.boss"],
     [
       "a precondition behind another principal's gate",
-      `with currentUser = cause { precondition ${HR} && cmd.by > x.cost }`,
+      `with currentUser = cause { precondition ${HR} and cmd.by > x.cost }`,
       "P.cost",
     ],
   ])("in a handler: %s", async (_, body, via) => {
@@ -148,7 +148,7 @@ describe("a body's refusal that a masked value decides", () => {
       `operation go(to: int) requires ${HR} { precondition to > cost }`,
     ],
     ["the refusal reads a clear field", "operation go(to: int) { precondition to > price }"],
-    ["a guard in the rule holds it", `operation go(to: int) { precondition ${HR} && to > cost }`],
+    ["a guard in the rule holds it", `operation go(to: int) { precondition ${HR} and to > cost }`],
     ["the masked branch ends in no refusal", `operation go() { if cost > 5 { cost := 5 } }`],
   ])("is none where %s", async (_, members) => {
     expect(await findings({ members })).toEqual(NOTHING);
@@ -295,7 +295,7 @@ describe("a command a body sends", () => {
     ctx: `command In { p: P id  v: int }
       commandHandler Inn(cmd: In) { let x = P.get(cmd.p)  x.raise(cmd.v) }
       command Go { p: P id  to: int }
-      workflow Going transactional { create(cmd: Go) ${header} { ${body} } }`,
+      workflow Going transactional: default { create(cmd: Go) ${header} { ${body} } }`,
   });
 
   it("is refused where it runs as another principal", async () => {

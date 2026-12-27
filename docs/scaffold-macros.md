@@ -124,7 +124,7 @@ its gate as the api's probe:
 Modal {
   OperationForm { SalesApi.shipOrder, testid: "orders-op-ship" },
   title: label(Order.ship),
-  trigger: Button { label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id: id) }
+  trigger: Button { label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: not can SalesApi.shipOrder(id: id) }
 }
 ```
 
@@ -157,9 +157,9 @@ aggregate Ticket is timestamped, attributed {
   status: TicketStatus = Open
   customer: Customer id
   derived display: string = number + " " + subject
-  derived isOpen: bool = status != Resolved && status != Closed
+  derived isOpen: bool = status != Resolved and status != Closed
   operation assign(agent: Agent id) requires currentUser.role == agent when (isOpen) { … }
-  operation close() requires currentUser.role == agent || currentUser.customerId == customer when (isOpen) { … }
+  operation close() requires currentUser.role == agent or currentUser.customerId == customer when (isOpen) { … }
 }
 policy { read Ticket requires currentUser.role == agent }
 ```
@@ -530,7 +530,7 @@ for an absent key. A workflow's `List<W>Instances` is paged the same way. The ke
 422.
 
 A query-time projection is read the same way, at its derived path: a
-projection answering rows, `keyed by` or not, by `List<P>` (`P.all()`; a keyed
+projection answering rows, `key:` or not, by `List<P>` (`P.all()`; a keyed
 query-time projection has no read by key), one answering a single
 aggregate row by `Get<P>` (`P.get()`), and a parameterised one through a
 record named like the handler, carrying its parameters (`P(query.max).all()`).  Its
@@ -802,7 +802,7 @@ aggregate Order is optimisticallyConcurrent, has crud {
 ### `crud` delete under `softDeletable` — `loom.crud-hard-delete`
 
 `softDeletable` is a pure mixin: it adds `isDeleted`/`deletedAt` and the
-`!this.isDeleted` read filter, and **no operation**. It does not change what
+`not this.isDeleted` read filter, and **no operation**. It does not change what
 `crud`'s `destroy` does, so on a `is softDeletable has crud` aggregate
 `DELETE /{id}` is still a **hard delete** on every backend: the row is gone,
 not flagged. This is deliberate. A capability never rewrites another macro's
@@ -914,14 +914,14 @@ context Sales {
 
 Capability group: `"softDeletable"`.  The **state + filter** ship as
 the builtin `capability softDeletable` (`isDeleted` + `deletedAt?` +
-`filter !this.isDeleted`, co-located in `src/macros/prelude.ts`); the
+`filter not this.isDeleted`, co-located in `src/macros/prelude.ts`); the
 `softDelete` **macro** adds the two **operations**, and applies the
 capability when the aggregate, its context or its base does not have it.
 `is softDeletable has softDelete` writes the pair out and generates the same.
 
 | Macro / capability | Target | What it adds |
 |---|---|---|
-| `softDeletable` (builtin **capability**) | aggregate | `isDeleted: bool`, `deletedAt: datetime?`, and the `!this.isDeleted` read filter. **No operations.** |
+| `softDeletable` (builtin **capability**) | aggregate | `isDeleted: bool`, `deletedAt: datetime?`, and the `not this.isDeleted` read filter. **No operations.** |
 | `softDelete` (**macro**) | aggregate | The `softDelete()` and `restore()` mutations, and `is softDeletable` when it is missing. |
 | `softDelete` (**macro**) | context | Applies `is softDeletable` to the context and `has softDelete` to every aggregate in it. |
 
@@ -1006,9 +1006,9 @@ aggregate CategoryShare is tenantOwned, optimisticallyConcurrent {
 event CategoryShared { share: CategoryShare id  category: Category id }
 event CategoryUnshared { share: CategoryShare id  category: Category id }
 policy CategoryGranteeIsMe(s: CategoryShare): bool =
-  !s.revoked && (s.user == currentUser.id && s.tenantId == currentTenant)
+  not s.revoked and (s.user == currentUser.id and s.tenantId == currentTenant)
 policy CategorySharedWithMe(x: Category): bool =
-  exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
+  exists CategoryShare as s where s.category == x.id and CategoryGranteeIsMe(s)
 ```
 
 `unfold` replaces the `has sharing` with `is shareable`

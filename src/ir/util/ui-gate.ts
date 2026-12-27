@@ -18,6 +18,7 @@
 // `generator → ir` is a forward edge, `ir → generator` is not.
 
 import type { ExprIR } from "../types/loom-ir.js";
+import { sourceOperator } from "./source-operator.js";
 
 /** Why a gate sub-expression is not client-evaluable.  The validator turns this
  *  into the steer it prints; nothing else reads it. */
@@ -121,9 +122,9 @@ export function printGateExpr(e: ExprIR): string {
     case "call":
       return `${e.name}(${e.args.map(printGateExpr).join(", ")})`;
     case "binary":
-      return `${printGateExpr(e.left)} ${e.op} ${printGateExpr(e.right)}`;
+      return `${printGateExpr(e.left)} ${sourceOperator(e.op)} ${printGateExpr(e.right)}`;
     case "unary":
-      return `${e.op}${printGateExpr(e.operand)}`;
+      return e.op === "!" ? `not ${printGateExpr(e.operand)}` : `-${printGateExpr(e.operand)}`;
     case "paren":
       return `(${printGateExpr(e.inner)})`;
     default:

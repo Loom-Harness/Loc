@@ -3,7 +3,7 @@
 // command, or re-checks a held row's write scope) holds one from its start on a
 // frozen backend (`workflowRunsInTransaction`), at the connection's level: only
 // `transactional` pins one.  A live backend opens it late (`workflowWritePoint`).
-// `isolation(<level>)` is the command handler's own level.
+// `isolationLevel: <level>` is the command handler's own level.
 
 import * as fs from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -109,7 +109,7 @@ describe("isolation(<level>) on a command handler", () => {
 
   it("is the handler's level, else the data source's, else the connection's", async () => {
     const own = ", isolationLevel: repeatableRead";
-    expect(await levelOf(sending(" isolation(serializable)", "", own))).toBe("serializable");
+    expect(await levelOf(sending(" isolationLevel: serializable", "", own))).toBe("serializable");
     expect(await levelOf(sending("", "", own))).toBe("repeatableRead");
     expect(await levelOf(sending("", ""))).toBeUndefined();
   });
@@ -120,12 +120,12 @@ describe("isolation(<level>) on a command handler", () => {
       .map((d) => d.message);
 
   it("is refused in a send that joins a transaction at another level", async () => {
-    const plain = await refusals(sending(" isolation(serializable)", ""));
+    const plain = await refusals(sending(" isolationLevel: serializable", ""));
     expect(plain).toHaveLength(2);
     expect(plain[0]).toContain("workflow 'Hold' create");
     expect(plain[0]).toContain("the connection's default level");
     const other = await refusals(
-      sending(" isolation(serializable)", " transactional(repeatableRead)"),
+      sending(" isolationLevel: serializable", " transactional: repeatableRead"),
     );
     expect(other).toHaveLength(2);
     expect(other[0]).toContain("'repeatableRead'");
@@ -139,16 +139,20 @@ describe("isolation(<level>) on a command handler", () => {
         .map((d) => d.severity);
     expect(await said("")).toEqual(["warning", "warning"]);
     // A `transactional` workflow has the data source's level too.
-    expect(await said(" transactional")).toEqual([]);
+    expect(await said(" transactional: default")).toEqual([]);
   });
 
   it("is accepted where the transaction has that level", async () => {
     expect(
-      await refusals(sending(" isolation(serializable)", " transactional(serializable)")),
+      await refusals(sending(" isolationLevel: serializable", " transactional: serializable")),
     ).toEqual([]);
     expect(
       await refusals(
-        sending(" isolation(serializable)", " transactional", ", isolationLevel: serializable"),
+        sending(
+          " isolationLevel: serializable",
+          " transactional: default",
+          ", isolationLevel: serializable",
+        ),
       ),
     ).toEqual([]);
     expect(await refusals(sending("", ""))).toEqual([]);

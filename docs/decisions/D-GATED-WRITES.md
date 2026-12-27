@@ -78,7 +78,7 @@ aggregate Order {
   code: string
   carrier: string?
   create(code: string) requires currentUser.role == agent { }
-  operation ship(carrier: string) requires currentUser.role == agent && code != "hold" {
+  operation ship(carrier: string) requires currentUser.role == agent and code != "hold" {
     this.carrier := carrier
   }
 }
@@ -91,7 +91,7 @@ export type LoadedOrder = Loaded<ReadOnlyOrder>;
 
 export function shipOrder<Row$ extends LoadedOrder | ChangedOrder | NewOrder>(work: HandedWork<Actor<User>>, order: Row$, carrier: string, onAllowed?: () => void | Promise<void>): Promise<Acted<Row$, NewOrder, ChangedOrder>> {
   return gatedAsync(order, "shipOrder", async () => {
-    if (!(…)) throw new ForbiddenError("Forbidden: currentUser.role == \"agent\" && code != \"hold\"");
+    if (!(…)) throw new ForbiddenError("Forbidden: currentUser.role == \"agent\" and code != \"hold\"");
     await onAllowed?.();
     … // the log line and the counter
     writable(order).ship(carrier);

@@ -106,8 +106,8 @@ const SITES: readonly [string, string, string, string][] = [
   ],
   [
     "an assignment in a fold",
-    "projection P keyed by item { item: Item id  n: int  on(e: Added) { n := e.n } }",
-    'projection P keyed by item { item: Item id  n: int  on(e: Added) { n := "a" } }',
+    "projection P key: item { item: Item id  n: int  on(e: Added) { n := e.n } }",
+    'projection P key: item { item: Item id  n: int  on(e: Added) { n := "a" } }',
     "loom.assign-type-mismatch",
   ],
   [
@@ -136,8 +136,8 @@ const SITES: readonly [string, string, string, string][] = [
   ],
   [
     "a total a fold adds to",
-    "projection Tally keyed by item { item: Item id  n: money  on(e: Paid) { n += e.amount } } event Paid { item: Item id  amount: money }",
-    "projection Tally keyed by item { item: Item id  n: int  on(e: Paid) { n += e.amount } } event Paid { item: Item id  amount: money }",
+    "projection Tally key: item { item: Item id  n: money  on(e: Paid) { n += e.amount } } event Paid { item: Item id  amount: money }",
+    "projection Tally key: item { item: Item id  n: int  on(e: Paid) { n += e.amount } } event Paid { item: Item id  amount: money }",
     "loom.operator-operand-mismatch",
   ],
   [
@@ -214,8 +214,8 @@ const SITES: readonly [string, string, string, string][] = [
   ],
   [
     "the operand of a not",
-    "domainService Q { operation f(a: bool): bool { return !a } }",
-    "domainService Q { operation f(a: int): bool { return !a } }",
+    "domainService Q { operation f(a: bool): bool { return not a } }",
+    "domainService Q { operation f(a: int): bool { return not a } }",
     "loom.operator-operand-mismatch",
   ],
   [

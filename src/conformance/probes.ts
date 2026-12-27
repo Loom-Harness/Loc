@@ -79,6 +79,13 @@ import {
 } from "./eval.js";
 import { isMarker, resalted, runText, runTextLike } from "./run-text.js";
 
+/** A term of an `and` list; grouped, so it reads the same alone and joined. */
+const printWant = (w: Want): string => {
+  const text = printGateExpr(w.expr);
+  if (!w.want) return `not (${text})`;
+  return w.expr.kind === "binary" ? `(${text})` : text;
+};
+
 // ── The probe language ──────────────────────────────────────────────────────
 
 /** The kind of model rule a probe tests. */
@@ -743,7 +750,7 @@ class Generator {
     }
     if (!found) {
       throw new NotDerivable(
-        `no claim values satisfy ${wants.map((w) => `${w.want ? "" : "not "}${printGateExpr(w.expr)}`).join(" and ")}`,
+        `no claim values satisfy ${wants.map((w) => printWant(w)).join(" and ")}`,
       );
     }
     const claims: Record<string, unknown> = { ...base };
@@ -795,7 +802,7 @@ class Generator {
     };
     const unsatisfied = () =>
       new NotDerivable(
-        `no member of any role satisfies ${wants.map((w) => `${w.want ? "" : "not "}${printGateExpr(w.expr)}`).join(" and ")}`,
+        `no member of any role satisfies ${wants.map((w) => printWant(w)).join(" and ")}`,
       );
     const token = onToken.length > 0 ? solveFor(onToken, { [PRINCIPAL_ROLE]: null }) : {};
     if (!token) throw unsatisfied();

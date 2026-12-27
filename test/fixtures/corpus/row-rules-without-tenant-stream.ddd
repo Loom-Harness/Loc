@@ -36,7 +36,7 @@ system RowRulesWithoutTenantStream {
       policy {
         deny on Secret
         allow local on Entry when currentUser.role == admin
-        allow local on Entry as e when currentUser.role == buyer where !e.hidden
+        allow local on Entry as e when currentUser.role == buyer where not e.hidden
         allow write local on Entry when currentUser.role == admin
       }
     }

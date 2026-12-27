@@ -364,7 +364,7 @@ const TS_RESERVED_SRC = `
         valueObject Span {
           yield: int
           label: string
-          function within(new: int, default: int): bool = new <= yield && default >= 0
+          function within(new: int, default: int): bool = new <= yield and default >= 0
         }
 
         criterion InClass(class: string) of Thing = this.class == class
@@ -410,7 +410,7 @@ const TS_RESERVED_SRC = `
           }
         }
 
-        workflow MakeThing transactional {
+        workflow MakeThing transactional: default {
           create(class: string, new: int) {
             precondition new >= 0
             send CreateThing { class: class, new: new, default: true, interface: "i", yield: 2, span: Span { yield: 3, label: "x" } }

@@ -22,7 +22,7 @@ are **evaluated against it** — never skipped.
   by accident. `causedBy` is for audit and logs only: it is not a language
   member and no gate can read it.
 - **Language surface.** `currentUser.isSystem` (bool). A gate that admits a
-  reactor says so: `requires currentUser.isSystem || …`. `isSystem` and
+  reactor says so: `requires currentUser.isSystem or …`. `isSystem` and
   `causedBy` are reserved claim names (`loom.user-reserved-field`).
 - **Gates.** A gate admits the system principal only through
   `currentUser.isSystem`: every claim it reads is absent, so a test that is

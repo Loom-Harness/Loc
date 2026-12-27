@@ -6,7 +6,7 @@
 // node's `documentCapabilityBody` `.filter(...)` — NOT a SQL `where` like the
 // relational / embedded paths.  This fixture exercises BOTH wired cases on one
 // document aggregate:
-//   - a NON-PRINCIPAL filter (`filter !this.archived`) → `not x.archived`
+//   - a NON-PRINCIPAL filter (`filter not this.archived`) → `not x.archived`
 //   - a PRINCIPAL filter (`filter this.tenantId == currentUser.tenantId`) →
 //     `current_user.tenant_id`, with `current_user = require_current_user()`
 //     bound once before each read (the ambient ContextVar accessor; no read-
@@ -30,7 +30,7 @@ system DocTenancy {
         entity Section { heading: string  body: string }
         // Always-on row scoping: hide archived articles AND restrict to the
         // requesting principal's tenant.
-        filter !this.archived
+        filter not this.archived
         filter this.tenantId == currentUser.tenantId
         operation addSection(heading: string, body: string) {
           sections += Section { heading: heading, body: body }

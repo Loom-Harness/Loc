@@ -78,7 +78,7 @@ system BankingSystem {
 
         invariant balanceCannotBeNegative: balance.amount >= 0
         invariant everyTransactionAmountMustBePositive: transactions.all(t => t.amount.amount > 0)
-        invariant closedAtCannotPrecedeOpenedAt: closedAt == null || closedAt >= openedAt
+        invariant closedAtCannotPrecedeOpenedAt: closedAt == null or closedAt >= openedAt
 
         operation deposit(amount: Money) {
           precondition accountMustBeOpenToDeposit: isMutable()
@@ -154,7 +154,7 @@ system BankingSystem {
       criterion CustomersByEmail(email: string) of Customer = this.email == email
 
       criterion AccountsByHolder(holder: Customer id) of Account = this.holder == holder
-      criterion AccountsOpenByHolder(holder: Customer id) of Account = this.holder == holder && this.status == Open
+      criterion AccountsOpenByHolder(holder: Customer id) of Account = this.holder == holder and this.status == Open
 
       // Workflow: atomically move funds between two accounts.
       // `transactional` keeps the withdraw + deposit in one DB
@@ -162,7 +162,7 @@ system BankingSystem {
       // thing rolls back.  Both accounts must already exist.
       // Invoke via POST /workflows/transfer_funds with body
       //   { fromAccount, toAccount, amount: { amount, currency } }
-      workflow transferFunds transactional {
+      workflow transferFunds transactional: default {
         create(fromAccount: Account id, toAccount: Account id, amount: Money) {
           precondition transferAmountMustBePositive: amount.amount > 0
           precondition transferMustBeBetweenTwoDifferentAccounts: fromAccount != toAccount
@@ -190,7 +190,7 @@ system BankingSystem {
 
 solution SOL-001 for US-001 {
   title: "Transfers are orchestrated by transferFunds over the Account aggregate"
-  entitles [
+  entitles: [
     Banking.Banking.Account.deposit,
     Banking.Banking.Account.withdraw,
     Banking.Banking.transferFunds
@@ -199,12 +199,12 @@ solution SOL-001 for US-001 {
 
 testCase TC-001 verifies AC-001 {
   title: "Withdrawing more than the balance is rejected"
-  covers [ Banking.Banking.Account.withdraw ]
+  covers: [ Banking.Banking.Account.withdraw ]
 }
 
 testCase TC-002 verifies AC-002 {
   title: "Operations on a frozen account are rejected"
-  covers [
+  covers: [
     Banking.Banking.Account.deposit,
     Banking.Banking.Account.withdraw,
     Banking.Banking.Account.freeze

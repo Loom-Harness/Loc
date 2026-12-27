@@ -59,9 +59,9 @@ async function diags(body: string): Promise<{ code: string; message: string }[]>
 const codes = async (body: string): Promise<string[]> => (await diags(body)).map((d) => d.code);
 
 describe("loom.workflow-inline-repository-call (IR, phase ⑦)", () => {
-  it("flags a repository read on the right of `||` inside a precondition", async () => {
+  it("flags a repository read on the right of `or` inside a precondition", async () => {
     const body = `let job = Jobs.get(jobId)
-        precondition job.skill == "" || job.skill == Assets.get(job.assetId).requiredSkill`;
+        precondition job.skill == "" or job.skill == Assets.get(job.assetId).requiredSkill`;
     expect(await codes(body)).toContain(CODE);
   });
 
@@ -80,7 +80,7 @@ describe("loom.workflow-inline-repository-call (IR, phase ⑦)", () => {
 
   it("names the repository and spells out the let-bound rewrite", async () => {
     const body = `let job = Jobs.get(jobId)
-        precondition job.skill == "" || job.skill == Assets.get(job.assetId).requiredSkill`;
+        precondition job.skill == "" or job.skill == Assets.get(job.assetId).requiredSkill`;
     const msg = (await diags(body)).find((d) => d.code === CODE)?.message ?? "";
     expect(msg).toContain("'Assets'");
     // The suggested rewrite is the exact shape that DOES compile — echoing the
@@ -104,20 +104,20 @@ describe("loom.workflow-inline-repository-call (IR, phase ⑦)", () => {
     // The nesting is the point: a shallow scan of `wf.statements` would miss
     // this, which is exactly the dead-zone `walkWorkflowStmtExprsDeep` closes.
     const body = `let jobs = Jobs.all(AnyJob)
-        for j in jobs { precondition j.skill == "" || j.skill == Assets.get(j.assetId).requiredSkill }`;
+        for j in jobs { precondition j.skill == "" or j.skill == Assets.get(j.assetId).requiredSkill }`;
     expect(await codes(body)).toContain(CODE);
   });
 
   it("flags a criterion-shaped read the same way", async () => {
     const body = `let job = Jobs.get(jobId)
-        precondition job.skill == "" || Assets.all(AnySkill).count > 0`;
+        precondition job.skill == "" or Assets.all(AnySkill).count > 0`;
     expect(await codes(body)).toContain(CODE);
   });
 
   it("reports one diagnostic per repository per body, not one per mention", async () => {
     const body = `let job = Jobs.get(jobId)
-        precondition job.skill == "" || Assets.get(job.assetId).requiredSkill != ""
-        precondition job.skill == "" || Assets.get(job.assetId).requiredSkill != "n/a"`;
+        precondition job.skill == "" or Assets.get(job.assetId).requiredSkill != ""
+        precondition job.skill == "" or Assets.get(job.assetId).requiredSkill != "n/a"`;
     expect((await codes(body)).filter((c) => c === CODE)).toHaveLength(1);
   });
 

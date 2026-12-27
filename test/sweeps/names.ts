@@ -238,7 +238,7 @@ export const LOWERED: Readonly<Record<string, Lowered>> = {
   foldedProjection: {
     shared: { body: HOST },
     one: (n) => ({
-      body: `projection ${n} keyed by h { h: H id c: int = 0 on(e: E) { c := c + 1 } }`,
+      body: `projection ${n} key: h { h: H id c: int = 0 on(e: E) { c := c + 1 } }`,
     }),
   },
   queryProjection: {
@@ -356,7 +356,7 @@ export const LANDINGS: Readonly<Record<string, (name: string) => Point>> = {
     body: `${MOVED(n)} workflow W { h: H id f: ${n} create(e: E) by e.h { f := e.f } } command Make { v: ${n} } commandHandler MakeH(cmd: Make) { let o = H.create(f: cmd.v) } workflow Run { create(v: ${n}) { send Make { v: v } } }`,
   }),
   folded: (n) => ({
-    body: `${ENUM(n)} event E { h: H id } aggregate H has crud { name: string operation go() { emit E { h: id } } } projection Pj keyed by h { h: H id f: ${n} = Red on(e: E) { f := Blue } }`,
+    body: `${ENUM(n)} event E { h: H id } aggregate H has crud { name: string operation go() { emit E { h: id } } } projection Pj key: h { h: H id f: ${n} = Red on(e: E) { f := Blue } }`,
   }),
   queried: (n) => ({
     body: `${ENUM(n)} aggregate H has crud { f: ${n} } projection Pq { f: ${n} c: int from H as x group by x.f select f = x.f, c = count() }`,

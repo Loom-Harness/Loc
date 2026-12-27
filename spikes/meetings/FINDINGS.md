@@ -45,7 +45,7 @@ Legend: F = FITS, W = WORKAROUND, M = MISSING. "Status" notes are wire differenc
 |---|---|---|---|
 | MeetingGroupProposalCannotBeAcceptedMoreThanOnceRule | `accept() requires IsSystem() when status != Accepted` | F | |
 | MeetingCanBeOrganizedOnlyByPayedGroupRule | `workflow createMeeting`: `precondition …: g.isPaid()` | F | Upstream: `MeetingGroup.CreateMeeting`. |
-| MeetingGroupMemberCannotBeAddedTwiceRule | `MeetingGroupMember` is its own aggregate with `unique (group, member)`; `rejoin() when !isActive`; `workflow joinMeetingGroup` does find, then rejoin or create | **W** | **Upstream:** each join is a new row (PK includes `JoinedDate`, `Structure/meetings/Tables/MeetingGroupMembers.sql`), checked against active members. **Modelled:** one row per (group, member), reactivated on re-join. **Lost:** the history of earlier membership periods. Members moved out of `MeetingGroup` because `exists` cannot look into parts (papercut 5). |
+| MeetingGroupMemberCannotBeAddedTwiceRule | `MeetingGroupMember` is its own aggregate with `unique (group, member)`; `rejoin() when not isActive`; `workflow joinMeetingGroup` does find, then rejoin or create | **W** | **Upstream:** each join is a new row (PK includes `JoinedDate`, `Structure/meetings/Tables/MeetingGroupMembers.sql`), checked against active members. **Modelled:** one row per (group, member), reactivated on re-join. **Lost:** the history of earlier membership periods. Members moved out of `MeetingGroup` because `exists` cannot look into parts (papercut 5). |
 | MeetingHostMustBeAMeetingGroupMemberRule | creator: `createMeeting` precondition; extra hosts: `seatHost(m)` with `requires exists MeetingGroupMember …` | **W** | **Upstream:** `CreateNew` checks every id in the host list in one call. **Modelled:** the creator is checked at creation; each further host takes a separate `seatHost` call. **Lost:** atomic creation with all hosts, because a list parameter cannot be iterated (see "hosts list" below). |
 | NotActualGroupMemberCannotLeaveGroupRule | `leave() when isActive` + `requires IsMe(member)` | F | |
 
@@ -63,7 +63,7 @@ Legend: F = FITS, W = WORKAROUND, M = MISSING. "Status" notes are wire differenc
 | MeetingGuestsNumberIsAboveLimitRule | `precondition` on `addAttendee` | F | |
 | MeetingCannotBeChangedAfterStartRule | `when notStarted()` on the 9 operations upstream guards | F | 409. |
 | MeetingMustHaveAtLeastOneHostRule | `precondition` in `setAttendeeRole` (counts the hosts other than the one being demoted) | F | Placed where upstream checks it (`Meeting.cs:273`). See the defect under "Where Loom adds quality". |
-| MemberCannotBeAnAttendeeOfMeetingMoreThanOnceRule | `precondition` | F | Keeps upstream's `IsActiveAttendee` semantics (only `!decisionChanged`). |
+| MemberCannotBeAnAttendeeOfMeetingMoreThanOnceRule | `precondition` | F | Keeps upstream's `IsActiveAttendee` semantics (only `not decisionChanged`). |
 | MemberCannotBeMoreThanOnceOnMeetingWaitlistRule | `precondition` | F | |
 | MemberCannotBeNotAttendeeTwiceRule | `precondition` | F | |
 | MemberCannotHaveSetAttendeeRoleMoreThanOnceRule | `precondition` | F | The rule fits; the part update it guards is a workaround (below). |
@@ -121,7 +121,7 @@ Kept out of the counts.
 | `addMonths` | "Date arithmetic (`addDays`, `addMonths`, `startOfMonth`, `toDays()`)…" | coming |
 | Not serving a generated route (event-sourced `create`, `can_*`) | "`api X { route … }` An api is exactly its lines… The form `api X from <Subdomain>`… goes away"; "an api serves only the routes it lists" | coming |
 | `requires` on an event-sourced `create` (node) | Not addressed. Row 120 "`X.create(…)` on an event-sourced aggregate — Always runs the create action" covers only the workflow-create refusal. | partly, coming |
-| Check-then-act across rows (`joinMeetingGroup`, `createMeeting`) | "`transactional(serializable)` is the documented answer for check-then-act across rows" | coming |
+| Check-then-act across rows (`joinMeetingGroup`, `createMeeting`) | "`transactional: serializable` is the documented answer for check-then-act across rows" | coming |
 | Money sign rule | "There is no built-in sign rule: a model that needs one writes `invariant total.amount >= 0`" | decided: not built in |
 | Cross-context id sharing | "Holding another context's id (`Catalog.Product id`) — Allowed with no marker, and checked…" (references, not shared identity) | coming (partly relevant) |
 | `if let` over an optional event field | Not addressed. | not addressed |
@@ -175,7 +175,7 @@ What changed and why:
 - **Named policies** (`IsMe`, `IsSystem`, `IsGroupMember`, `IsGroupOrganizer`, `IsMemberOfMeetingGroup`, `IsOrganizerOfMeetingGroup`, `CommentingEnabled`, `PaysFor`, `Verifier`). Inline `exists MeetingGroupMember` expressions dropped from 13 to 6, all now inside policies. The gates read like upstream rule names.
 - **Nested-`exists` policies** removed the redundant `meetingGroup` fields from `MeetingComment` and `MeetingCommentingConfiguration`, and the check that callers pass a matching group. That check was a v1 bypass risk.
 - **`is auditable`** replaced hand-written `createDate` stamps. Created and updated timestamps and actors now come for free.
-- **`unique (group, member)` + `rejoin()` + `joinMeetingGroup` workflow** replaced the v1 `!exists` check-then-act on create, which was racy.
+- **`unique (group, member)` + `rejoin()` + `joinMeetingGroup` workflow** replaced the v1 `not exists` check-then-act on create, which was racy.
 - **`observe onCreate when …`** gives the comment/reply event split. `observe onDelete` emits `MeetingCommentUnliked` on like removal.
 - **Closed creation paths.** Creations that upstream runs only from reactions are closed to clients: `create { requires IsSystem() }`, or no declared `create`. In v1 the Administration proposal's create route was open to anyone.
 - **Payments expanded** from Payer + Subscription to the price list, two payment kinds, subscription and meeting-fee flows, five workflows, and the price-list rules. This growth accounts for the larger line count.

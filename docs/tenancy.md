@@ -718,7 +718,7 @@ floor, so another tenant lists none and reads 404. An instance a tenant-less
 frame started (a shared event, a timer tick) has no tenant. A caller the
 workflow's header gate admits reads it only when that gate reads token
 permissions alone: `currentUser.permissions.contains(…)` of permissions no
-`roles { }` entry grants, joined by `&&` / `||`. With no gate, or a gate that
+`roles { }` entry grants, joined by `and` / `or`. With no gate, or a gate that
 reads anything else, nobody reads it: a role belongs to one tenant.
 
 ```ddd
@@ -751,7 +751,7 @@ that a frozen backend and `node` both host is refused
 
 ## Folded projections — rows carry the event's tenant
 
-A folded projection (`projection P keyed by k { on(e: Ev) { … } }`) writes
+A folded projection (`projection P key: k { on(e: Ev) { … } }`) writes
 rows no tenant command owns. In a tenant system, a fold over tenant events
 (see [An event's tenant and shared data](#an-events-tenant-and-shared-data)) is
 **tenant-scoped**:
@@ -777,7 +777,7 @@ aggregate Acct is tenantOwned, optimisticallyConcurrent has crud {
   owner: string
   operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
 }
-projection Totals keyed by acct {
+projection Totals key: acct {
   acct: Acct id
   paid: int
   on(e: Paid) { paid := e.amount }
@@ -811,7 +811,7 @@ every tenant, in a table of its own, and each read lays it beside the tenant's r
 by key:
 
 ```ddd
-projection StockBoard keyed by product {
+projection StockBoard key: product {
   product: Catalogue.Product id
   units: int
   price: money
@@ -1027,8 +1027,8 @@ row is visible to its own tenant only, plus a registry rule an author writes (se
 [the access reason](#the-access-reason-and-the-access-record)). Where the
 tenancy binds a membership, a caller also reads (never writes) the row of every
 tenant they hold an active membership in, from any operating tenant: the registry's read filter is
-`this.id == <operating tenant> || exists Member as m where m.user ==
-currentUser.id && m.tenantId == this.id && m.status == active`, and that
+`this.id == <operating tenant> or exists Member as m where m.user ==
+currentUser.id and m.tenantId == this.id and m.status == active`, and that
 `exists` looks past the membership's own tenant floor. The system principal
 in a frame with no tenant (a timer tick, a reaction to a shared event) reads every
 registry row: the self-scope also admits `currentUser.isSystem` with an empty
@@ -1514,7 +1514,7 @@ subdomain Ops {
 ```
 
 - **A tenant grantee must be a partner.** The share's `create` requires
-  `granteeKind != ShareGranteeKind.Org || exists Partner as l where l.other == tenant`:
+  `granteeKind != ShareGranteeKind.Org or exists Partner as l where l.other == tenant`:
   the sharer's tenant holds a partner row naming the grantee, or the share is
   refused (403).
 - **A tenant share counts only while the tenants are partners.** `DocGranteeIsMe`
@@ -1668,12 +1668,12 @@ context Catalog has handlers {
 
   policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
   policy SharedWithMe(p: Product): bool =
-    exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId && GranteeIsMe(s)
+    exists CategoryShare as s where s.category == p.category and s.tenantId == p.tenantId and GranteeIsMe(s)
 
   policy {
     allow read on CategoryShare as s where GranteeIsMe(s)
-    allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
-    allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
+    allow on Category as c where exists CategoryShare as s where s.category == c.id and s.tenantId == c.tenantId and s.grantee == currentUser.tenantId
+    allow write on Category as c where exists CategoryShare as s where s.category == c.id and s.tenantId == c.tenantId and s.grantee == currentUser.tenantId and s.write
     allow on Product as p where SharedWithMe(p)   // products follow their category
     allow local on Note when currentUser.role == manager
     allow own on Note when currentUser.role == clerk
@@ -2014,7 +2014,7 @@ nothing is declared, and the author writes only its read gate.
 aggregate Org is optimisticallyConcurrent, has crud { name: string }
 policy {
   allow on Org when currentUser.role == support
-  read AccessRecord requires currentUser.role == admin || currentUser.role == support
+  read AccessRecord requires currentUser.role == admin or currentUser.role == support
 }
 query Accesses { }
 queryHandler Accesses(q: Accesses): AccessRecordResponse paged {

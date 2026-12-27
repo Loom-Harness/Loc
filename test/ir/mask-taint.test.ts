@@ -195,7 +195,7 @@ describe("visibility taint — read sinks", () => {
     const { ctx } = await enriched(
       sys(
         "",
-        `criterion Both(s: string, n: decimal) of P = this.ssn == s && this.salary > n
+        `criterion Both(s: string, n: decimal) of P = this.ssn == s and this.salary > n
       query GetBoth { s: string  n: decimal }
       queryHandler GetBoth(q: GetBoth): P {
         if let p = P.find(Both(q.s, q.n)) { return p } else { notFound }

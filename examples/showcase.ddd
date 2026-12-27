@@ -101,7 +101,6 @@ system DevPlatform {
             audience: "loom-api"
             scopes: ["openid", "profile"]
         }
-        sessions: jwt
         claims: {
             role: "role",
             permissions: "realm_access.roles"
@@ -158,7 +157,7 @@ system DevPlatform {
             // Query cluster — reusable predicate + named retrieval bundle.
             // (Explicit `loads:` is intentionally omitted: it's gated at IR
             // validation, loom.retrieval-loads-unsupported.)
-            criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
+            criterion ActiveNamed(needle: string) of Project = this.active == true and this.name == needle
             criterion EveryProject of Project = true
 
             retrieval ByActiveName(needle: string) of Project {
@@ -220,7 +219,7 @@ system DevPlatform {
 
                 // Top-level function call (stdlib Phase B) — `isBlank` inlines
                 // to `name.trim().length == 0` here (no emitted function).
-                derived hasName: bool = !isBlank(name)
+                derived hasName: bool = not isBlank(name)
 
                 // TemplateStr — A6 string interpolation (backtick + `{hole}`);
                 // multi-hole to exercise START / MIDDLE / END segments.
@@ -228,7 +227,7 @@ system DevPlatform {
 
                 function isActive(): bool = active == true
 
-                function badge(): string = !active ? "off" : "on"
+                function badge(): string = not active ? "off" : "on"
 
                 operation rename(newName: string) requires currentUser.role == admin {
                     precondition newNameIsRequired: newName.length > 0
@@ -406,7 +405,7 @@ system DevPlatform {
                 // in examples/provenance.ddd.
                 // `immutable`: only the gated `promote` moves it after creation.
                 total: int immutable
-                cost: money? check costCannotBeNegative: cost == null || cost >= 0
+                cost: money? check costCannotBeNegative: cost == null or cost >= 0
                 startedAt: datetime
 
                 invariant commitShaIsRequired: commitSha.length > 0
@@ -437,7 +436,7 @@ system DevPlatform {
             }
 
             // Transactional workflow with explicit isolation level.
-            workflow promoteToProduction transactional(serializable) {
+            workflow promoteToProduction transactional: serializable {
               create(buildId: Build id) requires currentUser.role == admin {
                   send PromoteBuild { id: buildId, env: "production" }
               }
@@ -456,13 +455,13 @@ system DevPlatform {
 
             aggregate Engineer has crud is ownerStamped, optimisticallyConcurrent {
                 handle: string
-                  check handleMustBeThreeToThirtyTwoCharacters: handle.length >= 3 && handle.length <= 32
+                  check handleMustBeThreeToThirtyTwoCharacters: handle.length >= 3 and handle.length <= 32
                 // SensitivityClause — PII tagging on a field, redacted on the
                 // wire for every caller but an admin (`mask unless`).
                 email: string sensitive(pii) of this
-                  check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") && email.length <= 120
+                  check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") and email.length <= 120
                   mask unless currentUser.role == admin
-                level: int check levelMustBeBetweenOneAndTen: level >= 1 && level <= 10
+                level: int check levelMustBeBetweenOneAndTen: level >= 1 and level <= 10
                 onCall: bool
 
                 // ImplementsDecl — explicit capability application.
@@ -483,7 +482,7 @@ system DevPlatform {
             criterion ByHandle(handle: string) of Engineer = this.handle == handle
             // ExistsExpr — an engineer on call whose handle names a live squad:
             // a correlated EXISTS that carries Squad's own softDeletable scope.
-            criterion OnCallSquadLead of Engineer = this.onCall && exists Squad as s where s.name == this.handle
+            criterion OnCallSquadLead of Engineer = this.onCall and exists Squad as s where s.name == this.handle
         }
     }
 
@@ -719,14 +718,10 @@ system DevPlatform {
             }
         }
 
-        // Kitchen-sink page — the remaining walker primitives + the page
-        // metadata props (description / ogImage / canonical) + Sticky.
+        // Kitchen-sink page — the remaining walker primitives + Sticky.
         page Kitchen(id: Project id) {
             route: "/kitchen/:id"
             title: "Kitchen sink"
-            description: "Every remaining primitive on one page"
-            ogImage: "/og-kitchen.png"
-            canonical: "https://console.example.com/kitchen"
             state {
                 notes: string = ""
                 vis: string = "Private"
@@ -767,9 +762,13 @@ system DevPlatform {
     // ----- UI 2: no api params.  A plain page body
     //             with no api dependency, mounted via `ui:` sugar. -----
     ui Ops {
+        // The landing page carries the app's metadata.
         page BuildBoard {
             route: "/builds"
             title: "Builds"
+            description: "Build status overview"
+            ogImage: "/og-builds.png"
+            canonical: "https://ops.example.com/builds"
             body: Stack {
                 Heading { "Build board", level: 2 },
                 Text { "Build status overview" },
@@ -958,7 +957,7 @@ system DevPlatform {
     // Each payload is valid except the single field under test, so the
     // `handle != email` invariant and the other checks stay satisfied.
 
-    // level out of range: `check level >= 1 && level <= 10`.
+    // level out of range: `check level >= 1 and level <= 10`.
     test e2e "registering an engineer with an out-of-range level is rejected" against api {
         expect(AccountsApi.createEngineer(handle: "ada", email: "ada@example.com", level: 0, onCall: false)).toThrow(422)
     }
@@ -974,7 +973,7 @@ system DevPlatform {
 // ---------------------------------------------------------------------------
 solution SOL-001 for US-001 {
     title: "Projects own their pipelines; registerProject orchestrates setup"
-    entitles [
+    entitles: [
         Projects.Catalog.Project.rename,
         Projects.Catalog.Project.archive,
         Projects.Catalog.registerProject,
@@ -984,7 +983,7 @@ solution SOL-001 for US-001 {
 
 solution SOL-002 for US-002 {
     title: "Builds promote through the Delivery context"
-    entitles [
+    entitles: [
         Delivery.Builds.Build.promote,
         DeliveryApi
     ]
@@ -992,12 +991,12 @@ solution SOL-002 for US-002 {
 
 testCase TC-001 verifies AC-001 {
     title: "Renaming a project to empty is rejected"
-    covers [ Projects.Catalog.Project.rename ]
+    covers: [ Projects.Catalog.Project.rename ]
 }
 
 testCase TC-002 verifies US-002 {
     title: "Promote a passing build"
-    covers [
+    covers: [
         Delivery.Builds.Build.promote
     ]
 }

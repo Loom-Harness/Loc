@@ -156,7 +156,7 @@ describe("an answer that keeps the masked value from the caller is admitted", ()
     ["a gate on the mask", query("int", "return e.pay", `requires ${HR}`)],
     ["a branch on the mask", query("int?", `return match { ${HR} => e.pay else => null }`)],
     ["a ternary on the mask", query("int", `return ${HR} ? e.pay : 0`)],
-    ["a comparison behind the mask", query("bool", `return ${HR} && e.pay > 100`)],
+    ["a comparison behind the mask", query("bool", `return ${HR} and e.pay > 100`)],
     ["an unmasked member of a part", query("int", "return e.slips.sum(s => s.no)")],
     [
       "a service that ignores the argument",
@@ -307,7 +307,7 @@ describe("a masked column of a projection's row", () => {
   // No aggregate here carries a mask: the column's own is enough.
   const context = `aggregate Desk has crud { name: string  operation use() { emit Used { desk: id, n: 1 } } }
     event Used { desk: Desk id  n: int }
-    projection Overview keyed by desk { desk: Desk id  uses: int  cost: int mask unless ${HR}
+    projection Overview key: desk { desk: Desk id  uses: int  cost: int mask unless ${HR}
       on(u: Used) { uses := uses + 1  cost := cost + u.n } }`;
   const refusals = async (handler: string) => {
     const source = `system S {

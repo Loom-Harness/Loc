@@ -139,7 +139,7 @@ export interface StorageIR {
    *  `secret(handle)` for a future secrets-manager binding, or
    *  `literal("…")` for a hard-coded URL.  Optional in v1. */
   connection?: ConnectionSourceIR;
-  /** Generic vendor-parameter map (region, bucket, vhost, …), validated
+  /** Generic vendor-parameter map (region, bucket, baseUrl, …), validated
    *  per sourceType against the registry config schema.  Empty when the
    *  storage declares no `config { … }`. */
   config: readonly ConfigEntryIR[];
@@ -300,8 +300,6 @@ export interface AuthIR {
   provider?: string;
   /** Resolved endpoints (preset ⊕ explicit `oidc { ... }` overrides). */
   oidc: OidcConfigIR;
-  /** How the app holds the post-login session. */
-  sessions: "cookie" | "jwt";
   /** IdP-claim → user-field projections. */
   claims: ClaimMappingIR[];
   /** Default-deny posture.  `denyByDefault` (the language default since

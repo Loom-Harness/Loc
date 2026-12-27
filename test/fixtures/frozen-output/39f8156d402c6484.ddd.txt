@@ -22,7 +22,6 @@ system Helpdesk {
       issuer: env("OIDC_ISSUER")
       clientId: env("OIDC_CLIENT_ID")
     }
-    sessions: cookie
     claims: { role: "realm_access.roles" }
   }
   subdomain Support {
@@ -59,7 +58,7 @@ system Helpdesk {
         operation reassign() requires currentUser.permissions.contains(close) {
           open := true
         }
-        operation triage() requires currentUser.levels.count == 0 && currentUser.role == agent {
+        operation triage() requires currentUser.levels.count == 0 and currentUser.role == agent {
           open := true
         }
       }

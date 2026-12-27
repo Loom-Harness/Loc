@@ -27,7 +27,7 @@ describe("`matches` on a non-string receiver is the user's member", () => {
   aggregate Rule has crud {
     kind: Kind
     city: string
-    function matches(k: Kind, c: string): bool = kind == k && city == c
+    function matches(k: Kind, c: string): bool = kind == k and city == c
   }
   workflow pick {
     create(rid: Rule id, city: string): bool {
@@ -65,7 +65,7 @@ describe("`transactional-no-effect` and a refused statement", () => {
     ctx(`
   aggregate Claim has crud { city: string  n: int  operation bump() { n := n + 1 } }
   criterion InCity(c: string) of Claim = this.city == c
-  workflow sweep transactional {
+  workflow sweep transactional: default {
     create(c: string) {
       ${body}
     }

@@ -129,7 +129,7 @@ import { modelContents } from "./model-contents.js";
 //     `comparable`.  typeOf always returns bool for these (no
 //     "unknown" signal); without this rule, `string == int` would
 //     silently typecheck.
-//   • Logical (`&& ||`) — both operands must be bool.
+//   • Logical (`and or`) — both operands must be bool.
 //
 // Cascade prevention: skips when either operand type is already
 // unknown (an upstream checker has reported it; the second
@@ -165,11 +165,11 @@ export function checkBinaryOperands(model: Model, accept: ValidationAcceptor): v
   }
 }
 
-/** `!x` takes a `bool`, `-x` a number, a `money` or a `Money`. */
+/** `not x` takes a `bool`, `-x` a number, a `money` or a `Money`. */
 function checkUnaryOperand(node: UnaryExpr, accept: ValidationAcceptor): void {
   const numeric = ["int", "long", "decimal", "money", "duration"];
   const bad = misfit(node.operand, envForNode(node), (t) =>
-    node.op === "!"
+    node.op === "not"
       ? t.kind === "primitive" && t.name === "bool"
       : (t.kind === "primitive" && numeric.includes(t.name)) || moneyOperand(t) === "money",
   );
@@ -179,7 +179,7 @@ function checkUnaryOperand(node: UnaryExpr, accept: ValidationAcceptor): void {
     diagMessage("loom.operator-operand-mismatch#unary", {
       op: node.op,
       actual: typeToString(bad.type),
-      expected: node.op === "!" ? "a 'bool'" : "a number",
+      expected: node.op === "not" ? "a 'bool'" : "a number",
     }),
     { node, property: "operand", code: "loom.operator-operand-mismatch" },
   );
@@ -1122,7 +1122,7 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
       leftExprForPromotion = undefined;
       continue;
     }
-    if (op === "&&" || op === "||") {
+    if (op === "and" || op === "or") {
       const lBool = lt.kind === "primitive" && lt.name === "bool";
       const rBool = rt.kind === "primitive" && rt.name === "bool";
       if (!lBool || !rBool) {

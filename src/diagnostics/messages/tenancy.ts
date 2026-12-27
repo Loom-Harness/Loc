@@ -238,7 +238,7 @@ export const messages = {
   }) =>
     `workflow '${p.workflow}' erases a person's '${p.member}' rows in every tenant.  It runs as the system ` +
     `principal, whose claims are all absent, and ${p.where} is gated by \`requires ${p.gate}\`, which refuses it: ` +
-    `no row would be erased.  Admit it in that gate: \`requires currentUser.isSystem || …\`.`,
+    `no row would be erased.  Admit it in that gate: \`requires currentUser.isSystem or …\`.`,
   "loom.tenant-membership-user-fields": (p: { name: unknown; missing: unknown }) =>
     `aggregate '${p.name}' is a \`tenantMembership\`, but the \`user { … }\` block has no ${p.missing}: a member is ` +
     `invited by e-mail, the invite binds on the first request whose token carries that e-mail, verified, and ` +

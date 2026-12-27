@@ -248,7 +248,6 @@ AuthBlock:
         (
             ('provider' ':' provider=ID ','?)
           | ('oidc' oidc=OidcConfig ','?)
-          | ('sessions' ':' sessions=SessionMode ','?)
           | ('claims' ':' claims=ClaimsMap ','?)
           | ('enforcement' ':' enforcement=Enforcement ','?)
         )*
@@ -282,9 +281,6 @@ ClaimsMap:
 // admissible.
 ClaimEntry:
     field=LooseName ':' path=STRING;
-
-SessionMode returns string:
-    Word;
 
 Enforcement returns string:
     Word;
@@ -703,8 +699,7 @@ Api:
     'api' name=ID header=DeclHeader?
         ('{'
             (
-                ('urlStyle' ':' urlStyle=('literal' | 'resource') ','?)
-              | (statuses+=ApiStatus ','?)
+                (statuses+=ApiStatus ','?)
               | (routes+=Route ','?)
             )*
         '}')?;
@@ -1049,8 +1044,7 @@ Solution:
     'solution' name=TraceId 'for' requirement=[Requirement:TraceId] '{'
         (
             ('title' ':' title=STRING ','?)
-          | ('entitles' '[' (entitles+=[Targetable:QualifiedName]
-                         (',' entitles+=[Targetable:QualifiedName])* ','?)? ']' ','?)
+          | ('entitles' ':' ('[' (entitles+=[Targetable:QualifiedName] (',' entitles+=[Targetable:QualifiedName])* ','?)? ']' | entitles+=[Targetable:QualifiedName]) ','?)
         )*
     '}';
 
@@ -1058,8 +1052,7 @@ TestCase:
     'testCase' name=TraceId 'verifies' requirement=[Requirement:TraceId] '{'
         (
             ('title' ':' title=STRING ','?)
-          | ('covers' '[' (covers+=[Targetable:QualifiedName]
-                       (',' covers+=[Targetable:QualifiedName])* ','?)? ']' ','?)
+          | ('covers' ':' ('[' (covers+=[Targetable:QualifiedName] (',' covers+=[Targetable:QualifiedName])* ','?)? ']' | covers+=[Targetable:QualifiedName]) ','?)
         )*
     '}';
 
@@ -1164,7 +1157,7 @@ ContextMember returns ContextMember:
 // grammar.
 CommandHandler:
     CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        (':' returnType=TypeRef)? ('isolation' '(' isolation=IsolationLevel ')')?
+        (':' returnType=TypeRef)? ('isolationLevel' ':' isolationLevel=IsolationLevel)?
         CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
@@ -1738,19 +1731,16 @@ fragment IgnoringClause:
 // body reuses operation-body Statement rules (precondition, let, emit,
 // call) but the validator restricts mutation forms (`:=`, `+=`, `-=`)
 // to operation bodies only.
+// `persistedAs:` and `transactional:` are header settings, written `key: value` in any
+// order (D-HEADER-MODIFIER-PLACEMENT).  `transactional: default` names no level.
 Workflow:
-    'workflow' name=ID ('persistedAs' ':' eventSourced?='eventLog')?
-        (transactional?='transactional' ('(' isolation=IsolationLevel ')')?)?
-    // The instance-READ gate, on the declaration header like every other gate
-    // in the language (`operation … requires`, `projection … requires`).  It guards `GET /workflows/<wf>/instances` and
-    // `.../instances/{id}` — the compiler-derived reads that publish every
-    // instance's correlation id and state, and which had no author surface to
-    // gate until this clause existed.
-    //
-    // It does NOT gate the command entries: a `create` carries its own
-    // `requires` in its body, and "who may start this workflow" is a different
-    // question from "who may read its state" — which is the entire reason the
-    // read needs a gate of its own.
+    'workflow' name=ID
+        (
+            ('persistedAs' ':' eventSourced?='eventLog' ','?)
+          | ('transactional' ':' transactional=TransactionLevel ','?)
+        )*
+    // The instance-READ gate: it guards `GET /workflows/<wf>/instances` and
+    // `.../instances/{id}`, not the command entries, whose `create` carries its own.
     ('requires' gate=Expression)?
     '{'
         members+=WorkflowMember*
@@ -1825,25 +1815,29 @@ OnDecl:
 CorrelationExpr infers Expression:
     NameRef ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+)?;
 
-// SQL-92 isolation levels, for `transactional(<level>)` on a workflow and
-// `isolation(<level>)` on a command handler.  The default (when omitted) is
+// SQL-92 isolation levels, for `transactional: <level>` on a workflow and
+// `isolationLevel: <level>` on a command handler.  The default (when omitted, or
+// `transactional: default`) is
 // the state dataSource's `isolationLevel:`, else the connection's level
 // (Postgres = read committed; SQL Server = read committed).
 IsolationLevel returns string:
+    Word;
+
+TransactionLevel returns string:
     Word;
 
 // Projection — a read model folded from FOREIGN events.  The passive
 // read-half of an event-sourced workflow: declared state fields (`Property`)
 // + pure `on(e: Event)` folds, keyed by a correlation column.  No command
 // side (no create/emit, no operations) — a projection originates
-// nothing, it only reflects.  `keyed by` is REQUIRED (no inference, unlike a
+// nothing, it only reflects.  A fold's `key:` is REQUIRED (no inference, unlike a
 // workflow's derived correlation field): a read-model schema routinely
 // carries several foreign ids, so a single-id rule would be ambiguous.  `key`
 // is a plain name (like `Channel`'s `key:`), resolved to a declared state
 // field by the validator (`loom.projection-key-*`).
 Projection:
     'projection' name=ID ('(' (params+=Parameter (',' params+=Parameter)* ','?)? ')')?
-    ('keyed' 'by' key=LooseName)?
+    ('key' ':' key=LooseName)?
     // The authorization gate rides the DECLARATION HEADER, like every other
     // gate in the language (`operation … requires`, `create … requires`,
     // `commandHandler … requires`) — not inside the body among the
@@ -1974,7 +1968,7 @@ SeedRow:
 // A criterion reference in any boolean-expression position (`view ...
 // where`, repository `find ... where`, an `invariant`, an operation
 // guard) is inlined at lowering time into the host expression — so
-// composition (`ActiveCustomer && InRegion("EU")`) falls out of the
+// composition (`ActiveCustomer and InRegion("EU")`) falls out of the
 // ordinary boolean operators with no extra machinery and no per-backend
 // query-engine change.  The lowered predicate flows through the same
 // where→SQL path the inline filter does today.
@@ -1994,7 +1988,7 @@ Criterion:
 //
 //   retrieval AllActive of Customer = ActiveCustomer
 //   retrieval HighValueInRegion(region: string) of Order {
-//     where InRegion(region) && OrderTotalAtLeast(1000)
+//     where InRegion(region) and OrderTotalAtLeast(1000)
 //     sort:  [total desc, createdAt asc]
 //     loads: [this.lines[].product]
 //   }
@@ -2123,7 +2117,7 @@ DomainServiceOperation:
 // "a guarded soft keyword immediately followed by `:` is an ID, never a
 // keyword" is enforced in the LEXER by `soft-keyword-colon-guard.ts` (wired
 // into `DddTokenBuilder`).  The same guard covers the other trailing clauses
-// with the same shape: the `TypeRef` union/carrier words (`or` / `paged`).
+// with the same shape: the `TypeRef` union/carrier word (`paged`).
 //
 // CONSEQUENCE FOR GRAMMAR AUTHORS: do not write a guarded keyword immediately
 // before a `':'` in any rule — it would no longer lex as that keyword.  The
@@ -2442,22 +2436,22 @@ SoftKeywordsExceptSort returns string:
       | 'eventLog' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
       | 'flutter'  | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'
       | 'i18n' | 'immutable' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
-      | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join'  | 'key' | 'keyed'
+      | 'internal' | 'is' | 'isolationLevel' | 'issuer' | 'java' | 'join'  | 'key'
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' 
  | 'managed' | 'mask' | 'migration' | 'mock'
  | 'money' | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'own'  | 'paged' | 'parent'
+      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'origins' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  
       | 'readonly'     | 'reply'
        | 'requirement' | 'resource' | 'response' | 'retention'
       | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select'
-      | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'sessions' | 'share'
+      | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'share'
       | 'shape'   | 'slot' 
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain'  | 'tablePrefix' | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
-      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'updated' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
+      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'updated' | 'ui' | 'unchecked' | 'use' | 'user' | 'using'
  | 'valueObject' | 'verifies'   | 'workflow' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final' | 'version';
@@ -2836,7 +2830,7 @@ LValueTail returns string:
 // membership in this rule, so a word moving between the two lists is
 // invisible to it.
 PluralSlugKeyword returns string:
-    'as' | 'requires' | 'this';
+    'as' | 'requires' | 'this' | 'and' | 'or' | 'not';
 
 LValueIdent returns string:
     NameCore | 'sort' | 'id';
@@ -2941,8 +2935,8 @@ TernaryExpr infers Expression:
     )?;
 
 // `a ?? b` — nullish coalescing: the left operand unless it is null, else the
-// right one.  Its own precedence band, binding LOOSER than `||` and TIGHTER
-// than `?:`, so `x ?? y || z` is `x ?? (y || z)` and `a ?? b ? c : d` is
+// right one.  Its own precedence band, binding LOOSER than `or` and TIGHTER
+// than `?:`, so `x ?? y or z` is `x ?? (y or z)` and `a ?? b ? c : d` is
 // `(a ?? b) ? c : d`.  It is pure SUGAR: `lowerBinaryChain` rewrites it to the
 // existing `ternary` IR (`a == null ? b : a`), right-associatively, so no
 // backend or frontend renderer learns a new node — the operator works
@@ -2954,10 +2948,14 @@ CoalesceExpr infers Expression:
     OrExpr ({infer BinaryChain.head=current} (ops+='??' rest+=OrExpr)+)?;
 
 OrExpr infers Expression:
-    AndExpr ({infer BinaryChain.head=current} (ops+='||' rest+=AndExpr)+)?;
+    AndExpr ({infer BinaryChain.head=current} (ops+='or' rest+=AndExpr)+)?;
 
 AndExpr infers Expression:
-    EqualityExpr ({infer BinaryChain.head=current} (ops+='&&' rest+=EqualityExpr)+)?;
+    NotExpr ({infer BinaryChain.head=current} (ops+='and' rest+=NotExpr)+)?;
+
+NotExpr infers Expression:
+    {infer UnaryExpr} op='not' operand=NotExpr
+  | EqualityExpr;
 
 EqualityExpr infers Expression:
     ComparisonExpr ({infer BinaryChain.head=current} (ops+=('=='|'!=') rest+=ComparisonExpr)+)?;
@@ -2972,7 +2970,7 @@ MultiplicativeExpr infers Expression:
     UnaryExpr ({infer BinaryChain.head=current} (ops+=('*'|'/'|'%') rest+=UnaryExpr)+)?;
 
 UnaryExpr infers Expression:
-    {infer UnaryExpr} op=('!'|'-') operand=PostfixExpr
+    {infer UnaryExpr} op='-' operand=PostfixExpr
   | PostfixExpr;
 
 PostfixExpr infers Expression:
@@ -3021,10 +3019,14 @@ CondExpr infers Expression:
     CondOrExpr ({infer BinaryChain.head=current} (ops+='??' rest+=CondOrExpr)+)?;
 
 CondOrExpr infers Expression:
-    CondAndExpr ({infer BinaryChain.head=current} (ops+='||' rest+=CondAndExpr)+)?;
+    CondAndExpr ({infer BinaryChain.head=current} (ops+='or' rest+=CondAndExpr)+)?;
 
 CondAndExpr infers Expression:
-    CondEqualityExpr ({infer BinaryChain.head=current} (ops+='&&' rest+=CondEqualityExpr)+)?;
+    CondNotExpr ({infer BinaryChain.head=current} (ops+='and' rest+=CondNotExpr)+)?;
+
+CondNotExpr infers Expression:
+    {infer UnaryExpr} op='not' operand=CondNotExpr
+  | CondEqualityExpr;
 
 CondEqualityExpr infers Expression:
     CondComparisonExpr ({infer BinaryChain.head=current} (ops+=('=='|'!=') rest+=CondComparisonExpr)+)?;
@@ -3039,7 +3041,7 @@ CondMultiplicativeExpr infers Expression:
     CondUnaryExpr ({infer BinaryChain.head=current} (ops+=('*'|'/'|'%') rest+=CondUnaryExpr)+)?;
 
 CondUnaryExpr infers Expression:
-    {infer UnaryExpr} op=('!'|'-') operand=CondPostfixExpr
+    {infer UnaryExpr} op='-' operand=CondPostfixExpr
   | CondPostfixExpr;
 
 CondPostfixExpr infers Expression:
@@ -3169,7 +3171,7 @@ PrimaryExpr infers Expression:
     | NameRef;
 
 // Existential quantifier over an aggregate's rows —
-// `exists CategoryShare as s where s.category == c && s.grantee == currentUser.id`.
+// `exists CategoryShare as s where s.category == c and s.grantee == currentUser.id`.
 // `binding` names one row of `aggregate` inside `where`; the enclosing row is
 // still `this` (or its own binding), and params / `currentUser` stay in scope.
 // It is a QUERY predicate: it lowers to a SQL `EXISTS (SELECT 1 …)` on every
@@ -3177,7 +3179,7 @@ PrimaryExpr infers Expression:
 // (`criterion`, a find / retrieval `where`, a row `filter`); everywhere else
 // `loom.exists-outside-query` refuses it.  `where` takes a whole
 // `Expression`, so the predicate runs to the end of the enclosing expression —
-// parenthesise the quantifier to combine it (`(exists … where p) && q`).
+// parenthesise the quantifier to combine it (`(exists … where p) and q`).
 // `exists` is soft (see `SoftKeywordsExceptSort`): it starts this form only
 // when an aggregate name and `as` follow.
 // `for write` quantifies over the rows the caller may WRITE (the quantified

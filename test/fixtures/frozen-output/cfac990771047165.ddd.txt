@@ -23,7 +23,7 @@ system Fixture {
     criterion InvoicesByAbsQty(n: int) of Invoice = this.qty.abs() > n
     criterion InvoicesCappedAt(q: money) of Invoice = this.amount.min(q) == q
     criterion InvoicesByMaxBig(l: long) of Invoice = this.big.max(l) == l
-    criterion InvoicesByRateBand(r: decimal) of Invoice = this.rate.floor() <= r && this.rate.ceil() >= r
+    criterion InvoicesByRateBand(r: decimal) of Invoice = this.rate.floor() <= r and this.rate.ceil() >= r
   }
 
   }

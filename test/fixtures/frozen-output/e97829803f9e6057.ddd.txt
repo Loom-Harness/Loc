@@ -53,7 +53,7 @@ system TransactionalWorkflowEventRollback {
       }
 
       // Commits: its `Debited` reaches the reactor once, after the commit.
-      workflow debitOnce transactional {
+      workflow debitOnce transactional: default {
         create(src: Acct id) {
           send DebitAcct { id: src, amount: 10 }
         }
@@ -61,7 +61,7 @@ system TransactionalWorkflowEventRollback {
 
       // Always rolls back: the second handle's save is stale (409), after the
       // first handle's save has already drained its `Debited`.
-      workflow debitTwice transactional {
+      workflow debitTwice transactional: default {
         create(src: Acct id) {
           send DebitAcct { id: src, amount: 10 }
           send DebitAcct { id: src, amount: 10 }

@@ -20,7 +20,7 @@ system EmbFilter {
       aggregate Wishlist is optimisticallyConcurrent {
         label: string
         archived: bool
-        filter !this.archived
+        filter not this.archived
         contains items: WishItem[]
         operation archive() { archived := true }
         entity WishItem { sku: string }
@@ -76,7 +76,7 @@ describe("node embedded capability filter (DEBT-02 slice 2)", () => {
   });
 
   it("leaves a filter-free embedded aggregate's reads byte-identical", async () => {
-    const noFilter = SOURCE.replace("        filter !this.archived\n", "");
+    const noFilter = SOURCE.replace("        filter not this.archived\n", "");
     const r = await repo(noFilter);
     expect(r).toContain("where(eq(schema.wishlists.id, id))");
     expect(r).not.toContain("archived, true");

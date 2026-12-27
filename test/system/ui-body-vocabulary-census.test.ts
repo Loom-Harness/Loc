@@ -83,7 +83,7 @@ const PROBES: readonly Probe[] = [
     host: {
       page:
         's := s.trim().toUpper().toLower().substring(0, 1).replace("a", "b")  ' +
-        'b := s.startsWith("a") && s.endsWith("b") && s.contains("c")  n := s.split(",").count',
+        'b := s.startsWith("a") and s.endsWith("b") and s.contains("c")  n := s.split(",").count',
     },
     expect: { renders: true },
   },

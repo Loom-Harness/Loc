@@ -177,7 +177,7 @@ const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
     routes: 'route GET "/r/{h}" send C.R',
   }),
   foldedProjection: (t) => ({
-    body: `event E { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } } projection Pj keyed by h { h: H id f: ${t} on(e: E) { f := e.f } }`,
+    body: `event E { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } } projection Pj key: h { h: H id f: ${t} on(e: E) { f := e.f } }`,
   }),
   queryProjection: (t) => ({
     body: `aggregate H is optimisticallyConcurrent { f: ${t} } projection Pq { f: ${t} from H as x select f = x.f }`,
@@ -284,11 +284,11 @@ const RETURN_ENTRIES: Readonly<Record<string, (type: string, value: string) => P
     routes: 'route GET "/r/{h}" send C.R',
   }),
   workflow: (type, value) => ({
-    body: `workflow W transactional { create(h: H id): ${type} { let o = H.get(h) return ${value} } }`,
+    body: `workflow W transactional: default { create(h: H id): ${type} { let o = H.get(h) return ${value} } }`,
   }),
   /** The same workflow, started by a route that sends its record. */
   startedWorkflow: (type, value) => ({
-    body: `command Go { h: H id } workflow W transactional { create(c: Go): ${type} { let o = H.get(c.h) return ${value} } }`,
+    body: `command Go { h: H id } workflow W transactional: default { create(c: Go): ${type} { let o = H.get(c.h) return ${value} } }`,
     routes: 'route POST "/go" send C.Go',
   }),
 };
@@ -309,7 +309,7 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
   }).map(([kind, [type, read, answer]]) => [
     kind,
     {
-      body: `event E { h: H id n: int } aggregate H is changeAudited, optimisticallyConcurrent { name: string n: int operation go() { emit E { h: id, n: n } } operation tag(v: string) { name := v } } criterion Named(v: string) of H = name == v projection Overview keyed by h { h: H id n: int on(e: E) { n := e.n } } projection Rows { name: string c: int from H as x group by x.name select name = x.name, c = count() } workflow Saga { h: H id n: int create(e: E) by e.h { n := e.n } } query R { h: H id }  queryHandler R(q: R): ${type} { let r = ${read} return ${answer ?? "r"} }`,
+      body: `event E { h: H id n: int } aggregate H is changeAudited, optimisticallyConcurrent { name: string n: int operation go() { emit E { h: id, n: n } } operation tag(v: string) { name := v } } criterion Named(v: string) of H = name == v projection Overview key: h { h: H id n: int on(e: E) { n := e.n } } projection Rows { name: string c: int from H as x group by x.name select name = x.name, c = count() } workflow Saga { h: H id n: int create(e: E) by e.h { n := e.n } } query R { h: H id }  queryHandler R(q: R): ${type} { let r = ${read} return ${answer ?? "r"} }`,
       routes: 'route GET "/r/{h}" send C.R',
       cached: kind === "byIdCached",
     },
@@ -335,7 +335,7 @@ const TWO_CONTEXTS: Readonly<Record<string, (field: string) => Point["body"]>> =
   projection: (f) =>
     `aggregate @ is optimisticallyConcurrent { n: int } projection Same { ${f} from @ as x select ${f.split(":")[0]} = x.n }`,
   foldedProjection: (f) =>
-    `event E@ { h: @ id n: int } aggregate @ is optimisticallyConcurrent { n: int operation go() { emit E@ { h: id, n: n } } } projection Same keyed by h { h: @ id ${f} on(e: E@) { ${f.split(":")[0]} := e.n } }`,
+    `event E@ { h: @ id n: int } aggregate @ is optimisticallyConcurrent { n: int operation go() { emit E@ { h: id, n: n } } } projection Same key: h { h: @ id ${f} on(e: E@) { ${f.split(":")[0]} := e.n } }`,
   handler: (f) =>
     `aggregate @ is optimisticallyConcurrent { n: int } payload P@ { ${f} } query Same { }  queryHandler Same(q: Same): P@ { return P@ { ${f.split(":")[0]}: 1 } }`,
   workflow: (f) =>
@@ -520,7 +520,7 @@ export function pageCells(): Cell[] {
      ${at(`state { n: int = 0  setT: int = 0  s: string = ""  lit: bool = false  pw: string = ""  memo: string = ""  open: bool = false }
        derived setPw: int = n + 1
        action setN(v: int) { n := v }
-       action setLit() { lit := !lit  setT := setT + 1  open := true }
+       action setLit() { lit := not lit  setT := setT + 1  open := true }
        action keep(setMemo: string) { memo := setMemo }
        action all() { setN(setPw)  keep("x") }
        body: Stack { NumberField { "N", bind: n }, Field { "S", bind: s }, Toggle { "On", bind: lit }, PasswordField { "Pw", bind: pw }, MultilineField { "M", bind: memo }, Button { "a", onClick: setLit }, Button { "b", onClick: all }, Pick { setM: 3 }, Modal { open: open, title: "x", Text { "in" } } }`)}`,

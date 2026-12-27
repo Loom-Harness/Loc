@@ -21,7 +21,7 @@ system S {
 
       // A FOLDED projection drives the other emitter that annotates read-model
       // fields (`projections-builder.ts`), and it had the same gap.
-      projection OrderBoard keyed by orderRef {
+      projection OrderBoard key: orderRef {
         orderRef: Order id
         units: int
         at: datetime?

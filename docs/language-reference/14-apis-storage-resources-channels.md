@@ -20,7 +20,7 @@ Everything below is verbatim from two `generate system` runs over scratch models
 
 ```
 Api:        'api' name=ID header=DeclHeader? ('from' source=[Subdomain:ID])?
-                ('{' ('urlStyle' ':' ('literal'|'resource'))? ApiStatus* Route* '}')?
+                ('{' (ApiStatus | Route)* '}')?
 ApiStatus:  'httpStatus' error=ID '->' code=INT
 Route:      'route' method=HttpMethod path=STRING 'send' sends=RecordRef
 HttpMethod: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -31,7 +31,6 @@ An `api` is a contract over a *subdomain*: `has routes(of: Sales)` prints the ro
 
 ```ddd
 api OrdersApi has routes(of: Sales) {
-  urlStyle: resource     // route segments use the plural noun (default: literal → the op name)
   httpStatus NotFound -> 404 // map an `error NotFound` variant to 404 (default for unmapped: 500)
 }
 ```
@@ -156,7 +155,7 @@ Handler gates (all `src/ir/validate/checks/api-checks.ts` unless noted): a `quer
 
 A routed handler returning a single-row `T?` over an aggregate (`query ByCode { c: string }  queryHandler ByCode(q: ByCode): Order?`) answers a miss as the find-absence 404 (`not_found` ProblemDetails) on all five backends, the status a `getBy` miss and a remote api call's `T?` read treat as absence ([D-ABSENCE-MODEL](../decisions/D-ABSENCE-MODEL.md)); a hit is the `<Agg>Response` at 200. A scalar `T?` return and an `extern` handler keep their value as-is. `src/ir/util/handler-contracts.ts` (`routedAbsenceAnswers404`) is the one predicate every backend's routed route reads.
 
-`urlStyle` only changes the **route segment of custom operations** — `op.routeSlug` is `op.name` under `literal` and `plural(op.name)` under `resource` (`src/platform/hono/shared/routes-builder.ts`, enriched per-subdomain in `enrichments.ts`). The base CRUD paths above are identical either way; the operationId, request DTO names, and extern-handler keys always stay keyed on the op name.
+A named operation, create or destroy is routed under its own name (`operation cancel()` is `POST /orders/{id}/cancel`); another address is a `route` line.
 
 `httpStatus <Error> -> <Code>` overrides the HTTP status the RFC-7807 ProblemDetails translator emits for an exception-less operation returning that `error` variant. It only surfaces on an operation that actually returns the named error (`operation cancel(): Order or NotFound`); with no such operation it emits nothing, and the validator (`structural-checks.ts`) warns when a returned custom error has neither a stdlib default nor an `httpStatus` mapping (it would default to 500). The per-error → status map carries into every backend's error translator (`errorStatuses` in the IR; consumed by the .NET `[ProducesResponseType]`, Python `errors.py`, Java/Hono ProblemDetails emitters).
 
@@ -558,7 +557,7 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 | `schema` / `tablePrefix` | relational namespace / table-name prefix | relational storage only |
 | `keyPrefix` | key-value namespace | redis / inMemory only |
 | `ttl` | cache expiry, a duration literal (`60s`, `5m`, `1h`, `1d`) | `kind: cache` only |
-| `isolationLevel` | `readUncommitted` … `serializable` | relational, non-`cache` |
+| `isolationLevel` | `readUncommitted` … `serializable` | relational, `kind: state` |
 | `readonly` | read-only binding | — |
 | `shape` | per-aggregate saving shape, `{ Cart: document }` — [below](#per-aggregate-layout-shape-and-inheritanceusing) | `kind: state` only |
 | `inheritanceUsing` | per-aggregate inheritance table layout, `{ Party: ownTable }` | `kind: state` only |

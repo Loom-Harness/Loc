@@ -1,0 +1,6 @@
+system S {
+  ui Web {
+    page Home { route: "/"  body: Text { "Home" } }
+    page About { route: "/about"  description: "Who we are"  body: Text { "About" } }
+  }
+}

@@ -32,7 +32,7 @@ system X {
     aggregate Product has crud { price: money  name: string }
     criterion CheaperThan(limit: money, offset: int) of Product = this.price < limit
     criterion HasPoke(p: Pokemon id) of Trainer = this.party.contains(p)
-    criterion NamedWith(p: Pokemon id, n: string) of Trainer = this.party.contains(p) && this.name == n
+    criterion NamedWith(p: Pokemon id, n: string) of Trainer = this.party.contains(p) and this.name == n
     query Cheap { limit: money  offset: int }
     queryHandler Cheap(q: Cheap): Product[] { let r = Product.all(CheaperThan(q.limit, q.offset)) return r }
     query Owners { p: Pokemon id }

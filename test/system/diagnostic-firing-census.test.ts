@@ -858,7 +858,7 @@ system S {
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
   ui Web { page Overview { route: "/overview"
     state { blocked: bool = true }
-    action go() { blocked := !(can NotesApi.createNote(id: "x")) }
+    action go() { blocked := not (can NotesApi.createNote(id: "x")) }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
 }
@@ -1740,7 +1740,8 @@ system P {
     { ui: true },
   ),
   "loom.design-pack-ignored": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] design: shadcn port: 3002  serves: none }",
+    'deployable web { platform: flutter targets: api ui: PhoneApp design: shadcn port: 3001 }  ui PhoneApp { framework: flutter  page Home { route: "/"  body: Text { "h" } } }',
+    { ui: true },
   ),
   // Driven with the CLI's disk-backed pack reader (see FIXTURE_HOST_OPTIONS):
   // the path names no directory, so the pack has no `pack.json`.
@@ -2506,9 +2507,6 @@ system P {
   "loom.frame-subframe-value": uiMembers("area A { subframe: none }"),
   "loom.frame-subframe-with-frame": uiMembers("area A { frame: none  subframe: Subframe { } }"),
   "loom.frame-value": uiMembers('frame: Text { "x" }'),
-  "loom.frontend-contexts-ignored": topology(
-    "deployable web { platform: web design: shadcn targets: api contexts: [Orders] port: 3001 }",
-  ),
 
   // A `component` param whose declared type the shared TypeScript prop layer
   // has no spelling for.  This USED to be `amount: money` — wave C2 packet 2k
@@ -3335,7 +3333,7 @@ system S {
   // The expression type-checker's own refusals: the two operator arms, the
   // three `string(x)` / `decimal(x)` conversion arms, and the six leaf checks
   // on a property / invariant / derived / default.
-  "loom.operator-non-bool-operands": orderTypes("derived bad: bool = total && name"),
+  "loom.operator-non-bool-operands": orderTypes("derived bad: bool = total and name"),
   "loom.operator-operand-mismatch": orderTypes("derived bad: string = total + flag"),
   // Two `CreateForm`s on ONE page, over DIFFERENT aggregates.  React/Svelte
   // emit the pack's bare `create` / `form` / `register` / `handleSubmit` twice
@@ -3637,7 +3635,7 @@ system S {
       aggregate Doc is tenantOwned has crud { title: string }
       aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string }
       policy {
-        allow on Doc as d where exists DocShare as s where s.doc == d.id && s.grantee == currentUser.tenantId
+        allow on Doc as d where exists DocShare as s where s.doc == d.id and s.grantee == currentUser.tenantId
       }
       policy { write Org requires currentUser.role == admin }
     }
@@ -3794,7 +3792,7 @@ system S {
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned has crud { title: string }
-      policy { allow local on Doc when currentUser.role == a && 1 > 0 }
+      policy { allow local on Doc when currentUser.role == a and 1 > 0 }
       policy { write Org requires currentUser.role == admin }
     }
   }
@@ -3885,7 +3883,7 @@ system AccumOptional {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id, n: int }
-    projection Overview keyed by order {
+    projection Overview key: order {
       order: Order id
       seen: int?
       on(e: OrderPlaced) { seen += e.n }
@@ -3997,7 +3995,7 @@ system NoStart {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
-    projection Overview keyed by order {
+    projection Overview key: order {
       order: Order id
       placedAt: datetime
       on(e: OrderPlaced) { placedAt := e.at }
@@ -4016,7 +4014,7 @@ system S {
     channel Bookings { carries: Booked  delivery: broadcast  retention: ephemeral }
     aggregate Booking { guest: string  create(guest: string) { guest := guest  emit Booked { booking: id, guest: guest } } }
     policy { read Booking requires currentUser.role == clerk }
-    projection Seen keyed by booking { booking: Booking id  guest: string  on(e: Booked) { guest := e.guest } }
+    projection Seen key: booking { booking: Booking id  guest: string  on(e: Booked) { guest := e.guest } }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -4039,7 +4037,7 @@ system KeyAssign {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id }
-    projection Overview keyed by order {
+    projection Overview key: order {
       order: Order id
       placed: bool
       on(e: OrderPlaced) { order := e.order  placed := true }
@@ -4056,7 +4054,7 @@ system S {
     context C has handlers {
       aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
       event Went { p: P id }
-      projection Seen keyed by p {
+      projection Seen key: p {
         p: P id mask unless currentUser.role == admin
         on(w: Went) { p := w.p }
       }
@@ -4080,7 +4078,7 @@ system S {
     repoOnly(`    aggregate Thing has crud { name: string  operation tag() { emit Tagged { thing: id } } }
     event Tagged is tenantOwned { thing: Thing id }
     channel L { carries: Tagged  delivery: broadcast  retention: ephemeral }
-    projection Tags keyed by thing {
+    projection Tags key: thing {
       thing: Thing id
       count: int
       on(e: Tagged) { count += 1 }
@@ -4116,7 +4114,7 @@ system S {
       published event Accepted { quote: Quote id }
       channel L { carries: Accepted  delivery: broadcast  retention: ephemeral }
       policy { allow local on Quote as q when currentUser.role == customer where q.customerId == currentUser.customerId }
-      projection Overview keyed by quote {
+      projection Overview key: quote {
         quote: Quote id
         on(e: Accepted) { }
       }
@@ -4529,7 +4527,7 @@ system S {
   } }
 }
 requirement R12 { type: UserStory title: "t" }
-testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
+testCase T12 verifies R12 { covers: [ D.C.Order.ship ] }`,
   "loom.requirement-title-not-string": requirements("requirement R5 { type: UserStory title: 7 }"),
   "loom.requirement-type-invalid": requirements('requirement R3 { type: Nonsense title: "t" }'),
   "loom.requirement-value-invalid": requirements(
@@ -4893,7 +4891,7 @@ system S {
   "loom.save-precondition-token-ambiguous": repoOnly(`    aggregate Order has crud {
       a: int token = 1
       b: int token = 1
-      precondition onUpdate persisted.a == a && persisted.b == b
+      precondition onUpdate persisted.a == a and persisted.b == b
     }`),
   // `else` naming an error nothing declares.
   "loom.save-precondition-unknown-error": repoOnly(`    aggregate Order has crud {
@@ -5065,7 +5063,7 @@ system S {
       aggregate Doc is tenantOwned has crud { title: string }
       aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string }
       policy {
-        allow write on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
+        allow write on Doc as d where exists DocShare as s where s.doc == d.id and s.tenantId == d.tenantId and s.grantee == currentUser.tenantId
       }
       policy { write Org requires currentUser.role == admin }
     }
@@ -5482,7 +5480,7 @@ system S {
       owner: string
       operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
     }
-    projection Totals keyed by acct {
+    projection Totals key: acct {
       acct: Acct id
       paid: int
       on(e: Paid) { paid := e.amount }
@@ -6784,7 +6782,7 @@ system S {
         status: string
         operation assign() { status := "Assigned" }
       }
-      workflow scheduleWorkOrder transactional {
+      workflow scheduleWorkOrder transactional: default {
         create(workOrderId: WorkOrder id, assignTo: Technician id) {
           let tech = Technician.get(assignTo)
           precondition tech.skills.count > 0
@@ -6854,7 +6852,7 @@ system S {
     workflow W {
       create(tid: Thing id) {
         let t = Thing.get(tid)
-        precondition t.name == "" || t.name == Other.get(t.otherId).label
+        precondition t.name == "" or t.name == Other.get(t.otherId).label
       }
     }`),
   "loom.workflow-mutation-result-unmatched": repoOnly(`    error Held { reason: string }
@@ -6962,14 +6960,18 @@ system S {
   // nothing, which is what makes the fixture's single diagnostic meaningful.
   "loom.workflow-run-unknown-retrieval":
     repoOnly(`    aggregate Order has crud { code: string  archived: bool }
-    criterion Active of Order = !this.archived
+    criterion Active of Order = not this.archived
     retrieval ActiveOrders() of Order { where Active  sort: [code asc] }
     workflow W {
       create(n: string) { let batch = Order.all(Nope()) }
     }`),
   // A workflow `send` (D-WORKFLOW-STEPS).  Each fixture is the `sendModel`
   // system with one defect in the create body or the topology.
-  "loom.workflow-send-handler": sendModel(`send Audit { qty: 1 }`, false, " transactional"),
+  "loom.workflow-send-handler": sendModel(
+    `send Audit { qty: 1 }`,
+    false,
+    " transactional: default",
+  ),
   // A send joins the block's transaction, so the handler cannot run at a level
   // of its own there.
   "loom.workflow-send-isolation": `
@@ -6977,7 +6979,7 @@ system S {
   subdomain M { context C has handlers {
     aggregate Stock has crud { qty: int  operation take(n: int) { qty := qty - n } }
     command Take { stock: Stock id }
-    commandHandler Take(cmd: Take) isolation(serializable) {
+    commandHandler Take(cmd: Take) isolationLevel: serializable {
       let s = Stock.get(cmd.stock)
       s.take(1)
     }
@@ -6991,16 +6993,16 @@ system S {
   "loom.workflow-send-placement": sendModel(
     `send Release { qty: 1 }`,
     false,
-    " transactional",
+    " transactional: default",
   ).replace(
     "commandHandler ReleaseHandler(cmd: Release) { }",
     "commandHandler ReleaseHandler(cmd: Release) { send Audit { qty: 1 } }",
   ),
-  "loom.workflow-send-record": sendModel(`send Nope { }`, false, " transactional"),
+  "loom.workflow-send-record": sendModel(`send Nope { }`, false, " transactional: default"),
   "loom.workflow-send-result-unmatched": sendModel(
     `let r = send Reserve { qty: 1 }`,
     false,
-    " transactional",
+    " transactional: default",
   ),
   // A workflow's instance reads apply no field mask.
   "loom.workflow-state-mask": `
@@ -7027,7 +7029,7 @@ system S {
   "loom.workflow-step-cross-storage": sendModel(
     `send Billing.Charge { amount: 1 }`,
     true,
-    " transactional",
+    " transactional: default",
   ),
   // `step`, `undo` and `final` come in a later language version.
   "loom.workflow-steps-later-version": `
@@ -7036,7 +7038,7 @@ system S {
     context Ordering {
       command Release { qty: int }
       commandHandler ReleaseHandler(cmd: Release) { }
-      workflow Place transactional {
+      workflow Place transactional: default {
         create(qty: int) {
           step release { send Release { qty: qty } } final
         }
@@ -7177,12 +7179,6 @@ const UNREACHABLE_PINS: Record<string, string> = {
     "`Missing.run(ActiveOrders())` raises `loom.unknown-name` and never lowers to a `repo-run`, " +
     "so the repository half of that arm is unreachable — while its RETRIEVAL half is drivable " +
     "(`Orders.all(Nope())`) and has a fixture.  Both halves driven; only this one is dead.",
-  "loom.isolation-requires-transactional":
-    "The gate calls itself defence-in-depth against a future grammar change, and the grammar " +
-    "still gates `isolation:` behind `transactional`: a workflow carrying `isolation:` alone is " +
-    "a PARSE error, so no model reaches the IR with `wf.isolation && !wf.transactional`.  " +
-    "Driven and confirmed: the only code out of `validate()` is `loom.parse-error`.  Re-test by " +
-    "ungating `isolation:` in `ddd.langium`.",
 
   // --- the last singletons ------------------------------------------------
   "loom.ir-internal":

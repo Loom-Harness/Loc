@@ -30,7 +30,7 @@ describe("validator — retrieval", () => {
   it("accepts a well-formed retrieval (composed where + valid sort)", async () => {
     const diags = await diagsFor(`
       retrieval ActiveInRegion(region: string) of Customer {
-        where ActiveCustomer && InRegion(region)
+        where ActiveCustomer and InRegion(region)
         sort:  [name asc]
       }
     `);

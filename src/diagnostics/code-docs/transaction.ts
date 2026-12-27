@@ -5,7 +5,6 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
-  "loom.isolation-requires-transactional": "13-workflows.md#transactional--isolation",
   "loom.transactional-no-effect": "13-workflows.md#transactional--isolation",
   "loom.effect-in-query": "../resources.md#resource-calls-inside-a-transaction",
   "loom.effect-in-transaction": "../resources.md#resource-calls-inside-a-transaction",

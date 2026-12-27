@@ -55,8 +55,8 @@ const PREDICATES: ReadonlyArray<readonly [string, string]> = [
   ["an enum value", "o.status == OrderStatus.Confirmed"],
   ["a member path", "o.code == o.box.label"],
   ["a trailing call", "o.code == o.box.label.trim()"],
-  ["the right side of `&&`", `o.code == "x" && o.box.open`],
-  ["the operand of `!`", "!o.box.open"],
+  ["the right side of `and`", `o.code == "x" and o.box.open`],
+  ["the operand of `not`", "not o.box.open"],
 ];
 
 /** Placement errors raised for `slot`. */
@@ -105,7 +105,7 @@ describe("a projection's `ignoring` after a `where` ending in a postfix chain", 
 
   it.each([
     ["inside parentheses", "where (o.status == OrderStatus.Confirmed ignoring softDeletable)"],
-    ["before the end of the slot", `where o.box.open ignoring softDeletable && o.code == "x"`],
+    ["before the end of the slot", `where o.box.open ignoring softDeletable and o.code == "x"`],
     [
       "beside a clause the slot already has",
       "where o.box.open ignoring softDeletable ignoring tenantOwned",

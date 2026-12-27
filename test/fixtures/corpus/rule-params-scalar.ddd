@@ -22,7 +22,7 @@ system RuleParamsScalar {
         }
 
         operation placeHold(reason: string, nights: int) {
-          precondition noDuplicateHold: !holds.any(h => h.reason == reason)
+          precondition noDuplicateHold: not holds.any(h => h.reason == reason)
           holds += Hold { reason: reason, nights: nights }
         }
       }

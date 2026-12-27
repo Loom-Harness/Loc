@@ -22,7 +22,7 @@ system PySales {
         isDeleted: bool
         // Non-principal relational capability filter (W1a) — soft-delete
         // scoping AND-ed into every root read on the python backend.
-        filter !this.isDeleted
+        filter not this.isDeleted
         // Explicit canonical create (create-input = name + isDeleted) — the
         // REST create surface is gated on a declared create, so this keeps the
         // POST /customers route the create tests exercise.
@@ -101,7 +101,7 @@ system PySales {
 
       // Command workflow — load, mutate via an operation, save at exit
       // (one transaction per request).
-      workflow renameCustomer transactional {
+      workflow renameCustomer transactional: default {
         create(customerId: Customer id, newName: string) {
           send RenameCustomer { id: customerId, newName: newName }
         }

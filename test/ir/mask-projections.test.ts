@@ -32,7 +32,7 @@ const model = (projection: string, members: string) => `system S {
         ${members}
       }
       event Hired { who: Emp id  start: int ${MASK} }
-      projection Overview keyed by who {
+      projection Overview key: who {
         who: Emp id
         start: int ${MASK}
         on(h: Hired) { start := h.start }

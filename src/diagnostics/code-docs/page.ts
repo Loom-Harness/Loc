@@ -22,6 +22,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.table-key-invalid": "16-ui-walker-primitives.md#table-column-and-datagrid",
   "loom.datagrid-paged-read": "../page-metamodel.md#91-datagrid--the-interactive-grid",
   "loom.table-paged-read": "../page-metamodel.md#a-table-over-a-paged-read-declares-its-pager",
+  "loom.page-metadata-misplaced": "15-ui-pages-structure.md#page--route-title-body",
   "loom.page-unlinked": "15-ui-pages-structure.md#frames",
 
   // --- src/language/validators/deployable.ts (M-T9.56 drain) ---------------

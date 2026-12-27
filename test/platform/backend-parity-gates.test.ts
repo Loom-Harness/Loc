@@ -57,7 +57,7 @@ system Crit {
       aggregate Order {
         code: string
         archived: bool
-        filter !this.archived
+        filter not this.archived
       }
     }
   }
@@ -93,8 +93,8 @@ const embeddedFilterDdd = (platform: string): string =>
   filterDdd(platform)
     .replace("use: primary }", "use: primary, shape: { Order: embedded } }")
     .replace(
-      "        filter !this.archived",
-      "        filter !this.archived\n        contains lines: Line[]\n        entity Line { sku: string }",
+      "        filter not this.archived",
+      "        filter not this.archived\n        contains lines: Line[]\n        entity Line { sku: string }",
     );
 
 const provenanceDdd = (platform: string): string => `
@@ -310,7 +310,7 @@ system PSP {
   subdomain D { context C has handlers {
     aggregate Order { total: int  operation place() { emit OrderPlaced { order: id, total: 1 } } }
     event OrderPlaced { order: Order id  total: int }
-    projection OrderTotals keyed by orderId {
+    projection OrderTotals key: orderId {
       orderId: Order id
       total: int
       on(e: OrderPlaced) by e.order { total := e.total }

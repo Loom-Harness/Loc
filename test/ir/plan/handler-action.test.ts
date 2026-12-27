@@ -23,7 +23,7 @@ system Shop {
       aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         code: string
         closed: bool = false
-        operation close() requires currentUser.role == agent when !closed { closed := true }
+        operation close() requires currentUser.role == agent when not closed { closed := true }
       }
       policy { read Order requires currentUser.role == clerk }
       ${handlers}

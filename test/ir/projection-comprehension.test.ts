@@ -58,10 +58,10 @@ async function projectionErrorCodes(body: string): Promise<string[]> {
 }
 
 const QUERY_TIME = `
-  projection OrdersInRegion(region: string) keyed by orderId {
+  projection OrdersInRegion(region: string) key: orderId {
     orderId: Order id  lineCount: int  customerName: string
     from Order as o
-    where InRegion(region) && o.status == Confirmed
+    where InRegion(region) and o.status == Confirmed
     join Customer as c on o.customerId
     select orderId = o.id, lineCount = o.lineCount, customerName = c.name
   }
@@ -101,7 +101,7 @@ describe("projection comprehension — lowering", () => {
   it("reifies a named-criterion `where` (criterionRef), like a retrieval", async () => {
     const p = await lowerProjection(
       "ByRegion",
-      `projection ByRegion(region: string) keyed by orderId {
+      `projection ByRegion(region: string) key: orderId {
         orderId: Order id
         from Order as o where InRegion(region)
         select orderId = o.id
@@ -128,7 +128,7 @@ describe("projection comprehension — lowering", () => {
 
     const folded = await lowerProjection(
       "OrderBook",
-      `projection OrderBook keyed by order {
+      `projection OrderBook key: order {
         order: Order id  status: OrderStatus
         on(e: OrderPlaced) { status := Confirmed }
       }`,
@@ -150,7 +150,7 @@ system S {
       aggregate Order { status: OrderStatus  customerId: Customer id  lineCount: int
         create() {} }
       criterion IsConfirmed of Order = status == Confirmed
-      projection OrdersView keyed by orderId {
+      projection OrdersView key: orderId {
         orderId: Order id  lineCount: int  customerName: string
         from Order as o
         where IsConfirmed
@@ -184,7 +184,7 @@ describe("projection comprehension — validation gates", () => {
 
   it("rejects a `from` source AND `on(e)` folds together (reserved combo)", async () => {
     const codes = await projectionErrorCodes(`
-      projection Hybrid keyed by orderId {
+      projection Hybrid key: orderId {
         orderId: Order id  status: OrderStatus
         on(e: OrderPlaced) { }
         from Order as o where o.status == Confirmed
@@ -237,7 +237,7 @@ describe("projection comprehension — validation gates", () => {
       projection ConfirmedBig(min: int) {
         code: string
         from Order as o
-        where o.status == Confirmed && o.lineCount > min
+        where o.status == Confirmed and o.lineCount > min
         select code = o.status
       }
     `);
@@ -308,7 +308,7 @@ describe("projection comprehension — validation gates", () => {
 
   it("leaves today's folded projection untouched (no comprehension diagnostics)", async () => {
     const codes = await projectionErrorCodes(`
-      projection OrderBook keyed by order {
+      projection OrderBook key: order {
         order: Order id  status: OrderStatus
         on(e: OrderPlaced) { status := Confirmed }
       }

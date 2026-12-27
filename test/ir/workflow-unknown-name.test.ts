@@ -2,7 +2,7 @@
 //
 // Claims eval D3: a workflow body that "reads a projection"
 //
-//     projection Seen keyed by p { … }
+//     projection Seen key: p { … }
 //     workflow W { create(p: P id) { let s = Seen.byKey(p)  precondition s.at < now() + days(1) } }
 //
 // validated with ZERO diagnostics, and every backend emitted the unresolved
@@ -26,7 +26,7 @@ const src = (extra: string, body: string) => `
   system S { subdomain M { context C {
     aggregate P has crud { name: string  operation go() { emit Went { p: id, at: now() } } }
     event Went { p: P id, at: datetime }
-    projection Seen keyed by p { p: P id  at: datetime?  on(e: Went) { at := e.at } }
+    projection Seen key: p { p: P id  at: datetime?  on(e: Went) { at := e.at } }
     ${extra}
     workflow W {
       create(p: P id) {
@@ -88,7 +88,7 @@ describe("loom.workflow-unknown-name (IR, phase ⑦)", () => {
   });
 
   it("leaves an inline repository read to its own, more specific gate", async () => {
-    const ds = await diags("", 'precondition false || P.get(p).name != ""');
+    const ds = await diags("", 'precondition false or P.get(p).name != ""');
     const codes = ds.map((d) => d.code);
     expect(codes).toContain("loom.workflow-inline-repository-call");
     expect(codes).not.toContain(CODE);

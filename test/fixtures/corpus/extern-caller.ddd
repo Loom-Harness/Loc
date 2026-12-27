@@ -21,7 +21,7 @@ system ExternCaller {
         item: string
         shipped: bool = false
         create(item: string) { item := item }
-        operation ship() requires currentUser.role == admin || currentUser.permissions.contains(ship) {
+        operation ship() requires currentUser.role == admin or currentUser.permissions.contains(ship) {
           shipped := true
         }
       }
@@ -59,7 +59,7 @@ system ExternCaller {
   test e2e "a hand-written body stores a row for its caller" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
     let p = PostApi.put(item: "plain", how: "make")
-    expect(PostApi.listParcels().items.where(x => x.item == "plain" && !x.shipped).count).toBe(1)
+    expect(PostApi.listParcels().items.where(x => x.item == "plain" and not x.shipped).count).toBe(1)
     expect(PostApi.put(item: "refused", how: "ship")).toThrow(403)
     let r = PostApi.createParcel(item: "routed")
     expect(PostApi.getParcelById(id: r.id).item).toBe("routed")
@@ -86,7 +86,7 @@ system ExternCaller {
     expect(PostApi.put(item: "tenant", how: "tenant")).toThrow(500)
     expect(PostApi.put(item: "scope", how: "scope")).toThrow(500)
     expect(PostApi.put(item: "caller", how: "caller")).toThrow(500)
-    expect(PostApi.listParcels().items.where(x => x.item == "role" || x.item == "work" || x.item == "permissions" || x.item == "tenant" || x.item == "scope" || x.item == "caller").count).toBe(0)
+    expect(PostApi.listParcels().items.where(x => x.item == "role" or x.item == "work" or x.item == "permissions" or x.item == "tenant" or x.item == "scope" or x.item == "caller").count).toBe(0)
     as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk", permissions: [] }
     expect(PostApi.listParcels().total).toBe(0)
   }

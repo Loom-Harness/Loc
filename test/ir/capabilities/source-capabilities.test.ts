@@ -42,14 +42,14 @@ function stripOrigin<T>(value: T): T {
 }
 
 describe("source-level capabilities (hand-written, no macro)", () => {
-  it("`filter !this.isDeleted` produces contextFilters[0]", async () => {
+  it("`filter not this.isDeleted` produces contextFilters[0]", async () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
           aggregate Doc is optimisticallyConcurrent {
             subject: string
             isDeleted: bool
-            filter !this.isDeleted
+            filter not this.isDeleted
           }
         }}
       }
@@ -95,7 +95,7 @@ describe("source-level capabilities (hand-written, no macro)", () => {
             subject: string
             isDeleted: bool internal
             deletedAt: datetime? managed
-            filter !this.isDeleted
+            filter not this.isDeleted
           }
         }}
       }
@@ -126,7 +126,7 @@ describe("context-level propagation", () => {
       system Demo {
         subdomain M {
           context C {
-            filter !this.isDeleted
+            filter not this.isDeleted
             aggregate Order is optimisticallyConcurrent {
               subject: string
               isDeleted: bool
@@ -150,12 +150,12 @@ describe("context-level propagation", () => {
       system Demo {
         subdomain M {
           context C {
-            filter !this.isDeleted
+            filter not this.isDeleted
             aggregate Order is optimisticallyConcurrent {
               subject: string
               isDeleted: bool
               archived: bool
-              filter !this.archived
+              filter not this.archived
             }
           }
         }
@@ -173,7 +173,7 @@ describe("context-level filter propagation", () => {
       system Demo {
         subdomain M {
           context C {
-            filter !this.isDeleted
+            filter not this.isDeleted
             aggregate Order is optimisticallyConcurrent {
               subject: string
               isDeleted: bool

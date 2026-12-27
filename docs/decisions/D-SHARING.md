@@ -85,7 +85,7 @@ already renders.
 6. **Who may share, and what a share opens.**
    - Creating or revoking a share needs `allow share on X [when …]` **and**
      write access to that row in the sharer's operating tenant — the unfold's
-     `requires exists X for write as x where x.id == <x> && x.tenantId ==
+     `requires exists X for write as x where x.id == <x> and x.tenantId ==
      currentTenant` (403). A grantee cannot re-share.
    - A grant opens the row only: `mask unless` still applies by the grantee's
      own principal.
@@ -134,10 +134,10 @@ context Catalog {
     user: guid                // the system's `user { id: … }` type: the principal has no aggregate to name
     write: bool
     revoked: bool = false
-    create(category: Category id, user: guid, write: bool) requires exists Category for write as x where x.id == category && x.tenantId == currentTenant {
+    create(category: Category id, user: guid, write: bool) requires exists Category for write as x where x.id == category and x.tenantId == currentTenant {
       emit CategoryShared { share: id, category: category }
     }
-    operation revoke() requires exists Category for write as x where x.id == category && x.tenantId == currentTenant {
+    operation revoke() requires exists Category for write as x where x.id == category and x.tenantId == currentTenant {
       revoked := true
       emit CategoryUnshared { share: id, category: category }
     }
@@ -145,21 +145,21 @@ context Catalog {
   event CategoryShared { share: CategoryShare id  category: Category id }
   event CategoryUnshared { share: CategoryShare id  category: Category id }
   policy CategoryGranteeIsMe(s: CategoryShare): bool =
-    !s.revoked && (s.user == currentUser.id && s.tenantId == currentTenant)
+    not s.revoked and (s.user == currentUser.id and s.tenantId == currentTenant)
   policy CategorySharedWithMe(x: Category): bool =
-    exists CategoryShare as s where s.category == x.id && s.tenantId == x.tenantId && CategoryGranteeIsMe(s)
+    exists CategoryShare as s where s.category == x.id and s.tenantId == x.tenantId and CategoryGranteeIsMe(s)
   policy CategorySharing {
     allow read on CategoryShare as s where CategoryGranteeIsMe(s)   // a grantee sees the shares addressed to it
     allow read on Category as x where CategorySharedWithMe(x)
     allow write on Category as x where
-      exists CategoryShare as s where s.category == x.id && s.tenantId == x.tenantId && s.write && CategoryGranteeIsMe(s)
+      exists CategoryShare as s where s.category == x.id and s.tenantId == x.tenantId and s.write and CategoryGranteeIsMe(s)
   }
 
   // authored:
   policy {
     allow share on Category when currentUser.role == manager
     allow read on Product as p where exists Category as c
-      where c.id == p.category && CategorySharedWithMe(c)             // products follow their category
+      where c.id == p.category and CategorySharedWithMe(c)             // products follow their category
     allow own on Note when currentUser.role == clerk
   }
 }

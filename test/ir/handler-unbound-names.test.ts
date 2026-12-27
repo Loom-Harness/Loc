@@ -32,7 +32,7 @@ const src = (handlers: string, extra = "") => `
         skill: string
         operation assign(s: string) { skill := s }
       }
-      projection Seen keyed by jobId {
+      projection Seen key: jobId {
         jobId: Job id
         n: int
         on(e: Assigned) { n := n + 1 }

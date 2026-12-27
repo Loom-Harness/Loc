@@ -8,7 +8,7 @@ system WfGate {
       aggregate Ticket is optimisticallyConcurrent, has crud {
         subject: string
         open: bool
-        operation close(note: string) requires currentUser.role == agent && note != "x" {
+        operation close(note: string) requires currentUser.role == agent and note != "x" {
           open := false
         }
       }

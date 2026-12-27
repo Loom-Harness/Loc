@@ -390,7 +390,7 @@ The mutating route evaluates the same predicate post-load before the body runs; 
 
 ### A loop over a read that the gate does not cover
 
-A sweep that loops over a list read and calls a `when`-gated operation on each row — directly, or by sending the command whose handler runs it — aborts with 409 on the first row the gate refuses. When the read's predicate does not carry every `&&` conjunct of the gate, Loom suggests adding them (`loom.loop-gate-not-implied`, on the advisory `Suggestions:` channel — the check is syntactic, so the data may still satisfy the gate):
+A sweep that loops over a list read and calls a `when`-gated operation on each row — directly, or by sending the command whose handler runs it — aborts with 409 on the first row the gate refuses. When the read's predicate does not carry every `and` conjunct of the gate, Loom suggests adding them (`loom.loop-gate-not-implied`, on the advisory `Suggestions:` channel — the check is syntactic, so the data may still satisfy the gate):
 
 ```ddd
 operation close() when status == Resolved { status := Closed }   // on Ticket
@@ -402,7 +402,7 @@ commandHandler Sweep(cmd: Sweep) {
 }
 ```
 
-`criterion StaleResolved() of Ticket = this.age > 30 && this.status == Resolved` carries the gate and is silent. Only a loop over a `let`-bound `Agg.all(<Criterion | Retrieval>)` is checked.
+`criterion StaleResolved() of Ticket = this.age > 30 and this.status == Resolved` carries the gate and is silent. Only a loop over a `let`-bound `Agg.all(<Criterion | Retrieval>)` is checked.
 
 ## `let` & `emit`
 
@@ -1576,7 +1576,7 @@ system Shop {
         operation withTax(base: int): int { return base + base.divTrunc(5) }
       }
 
-      workflow checkout transactional {
+      workflow checkout transactional: default {
         orderId: Order id
         create(target: Order id) by target {
           send PlaceOrder { id: target }

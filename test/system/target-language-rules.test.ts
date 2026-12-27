@@ -142,7 +142,7 @@ language Domain { term Order { plural: Orders } }`;
 };
 const parseErrors = async (source: string): Promise<string[]> =>
   (await validate(source)).diagnostics
-    .filter((d) => d.code === "loom.parse-error")
+    .filter((d) => d.code === "loom.parse-error" || d.code === "loom.lex-error")
     .map((d) => d.message);
 
 describe("the rules of docs/target-language.md", () => {
@@ -256,8 +256,8 @@ describe("the update", () => {
 
 /** Grammar words the page does not name; the language reference documents them. */
 const UNNAMED_WORDS =
-  "PATCH PUT abstract clientId clientSecret dotnet elixir env favicon feliz flutter java keyPrefix " +
-  "ogImage python readonly sessions sql tablePrefix urlStyle";
+  "PATCH PUT clientId clientSecret dotnet elixir env favicon feliz flutter java keyPrefix " +
+  "ogImage python readonly sql tablePrefix";
 
 describe("the words of the grammar", () => {
   it("are on the page, or listed here and in the language reference", () => {

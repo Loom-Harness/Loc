@@ -19,7 +19,6 @@ system Helpdesk {
       issuer: env("OIDC_ISSUER")
       clientId: env("OIDC_CLIENT_ID")
     }
-    sessions: cookie
     claims: { role: "realm_access.roles" }
   }
   subdomain S {

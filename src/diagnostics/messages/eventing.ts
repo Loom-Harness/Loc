@@ -369,7 +369,7 @@ export const messages = {
     `\`currentUser.isSystem\` is true), but ${p.where} is gated by \`requires ${p.gate}\`, which reads ` +
     `\`currentUser\` and admits the system principal only through \`isSystem\` — so every '${p.event}' this reactor ` +
     `handles will be refused with 403.  If the reactor is allowed to do this, say so in the gate: ` +
-    `\`requires currentUser.isSystem || ${p.gate}\`; otherwise call an ungated operation, or move the ` +
+    `\`requires currentUser.isSystem or ${p.gate}\`; otherwise call an ungated operation, or move the ` +
     `check onto the command that emits '${p.event}'.`,
   "loom.reactor-gate-unsatisfiable#reference": (p: {
     reactor: unknown;
@@ -382,7 +382,7 @@ export const messages = {
     `\`currentUser.isSystem\` is true). The save checks that the '${p.target}' it names exists by reading it, and ` +
     `that read is gated by \`requires ${p.gate}\`, which never admits the system principal — so every ` +
     `'${p.event}' this reactor handles will be refused as a reference to a missing row, though the row exists.  ` +
-    `Let it read the row: \`requires currentUser.isSystem || ${p.gate}\`; or store the id as given: declare ` +
+    `Let it read the row: \`requires currentUser.isSystem or ${p.gate}\`; or store the id as given: declare ` +
     `'${p.field}' \`unchecked\`.`,
 
   "loom.reactor-cause-claim": (p: { record: unknown; gate: unknown; claim: unknown }) =>

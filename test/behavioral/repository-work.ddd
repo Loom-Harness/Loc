@@ -26,7 +26,7 @@ system RepositoryWork {
       }
       event DocumentAnnounced is tenantOwned { of: Document id }
       aggregate Tag is tenantOwned, optimisticallyConcurrent has crud { title: string }
-      criterion Tagged(t: string) of Plain = this.title == t && exists Tag as g where g.title == t
+      criterion Tagged(t: string) of Plain = this.title == t and exists Tag as g where g.title == t
       aggregate Document is tenantOwned, attributed, optimisticallyConcurrent has crud {
         title: string
         operation announce() { emit DocumentAnnounced { of: id } }
@@ -41,7 +41,7 @@ system RepositoryWork {
         apply(e: Opened) { title := e.title }
         apply(e: Noted) { notes += e.note }
       }
-      criterion MineTitled(t: string) of Plain = this.title == t && this.createdBy == currentUser.id
+      criterion MineTitled(t: string) of Plain = this.title == t and this.createdBy == currentUser.id
       policy {
         write Org requires currentUser.role == hr
         read Ledger requires currentUser.isSystem

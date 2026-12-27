@@ -501,8 +501,6 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   const idParam = isVueQuery ? "id: MaybeRefOrGetter<string>" : "id: string";
   const ID = isVueQuery ? "toValue(id)" : "id";
   for (const op of publicOps) {
-    // URL segment from routeSlug (D-URLSTYLE); the hook name + request
-    // type stay keyed on op.name.
     const opSnake = op.segment;
     const u = op.union;
     const emitOpHook = (perCall: boolean): void => {

@@ -24,7 +24,7 @@ system Shop {
           }
         }
       }
-      workflow confirmById transactional {
+      workflow confirmById transactional: default {
         create(orderId: Order id) {
           if let o = Order.find(orderId) {
             send ConfirmOrder { id: o.id }

@@ -182,7 +182,7 @@ describe("save-time precondition — lowering", () => {
 
   it("lowers a bare field and `this.f` as the writer's value", async () => {
     const { agg } = await load({
-      aggExtra: "precondition onDelete this.lockVersion == persisted.lockVersion && n > 0",
+      aggExtra: "precondition onDelete this.lockVersion == persisted.lockVersion and n > 0",
     });
     const [p] = agg.savePreconditions;
     expect(p).toMatchObject({ event: "delete", error: "ConcurrencyConflict" });
@@ -272,7 +272,7 @@ describe("save-time precondition — validation", () => {
   it("refuses two token fields read through `persisted`", async () => {
     const { codes } = await load({
       aggExtra:
-        "precondition onUpdate persisted.lockVersion == lockVersion && persisted.etag == etag",
+        "precondition onUpdate persisted.lockVersion == lockVersion and persisted.etag == etag",
     });
     expect(codes).toContain("loom.save-precondition-token-ambiguous");
   });

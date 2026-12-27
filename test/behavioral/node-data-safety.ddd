@@ -17,7 +17,7 @@ system NodeDataSafety {
         rank: int?
         derived after: bool = note > other
         derived low: bool = rank < 5
-        operation pair() when exists Stage as s where s.other == this.other && s.id != this.id { note := "paired" }
+        operation pair() when exists Stage as s where s.other == this.other and s.id != this.id { note := "paired" }
       }
       // --- shorthand-projection-rows ---
       projection Listed { from Stage as s where s.note == "listed" }
@@ -96,7 +96,7 @@ system NodeDataSafety {
       }
       channel Payments { carries: Paid  retention: ephemeral }
       channel Asks { carries: Asked  retention: ephemeral }
-      projection Totals keyed by acct {
+      projection Totals key: acct {
         acct: Account id
         paid: money
         rates: decimal
@@ -131,7 +131,7 @@ system NodeDataSafety {
       // --- projection-fold-reads-value-object ---
       valueObject Mark { n: int  note: string? }
       event Hit { acct: Account id, m: Mark }
-      projection Last keyed by acct {
+      projection Last key: acct {
         acct: Account id
         mark: Mark = Mark { n: 0 }
         seen: Mark?

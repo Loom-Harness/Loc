@@ -3,7 +3,7 @@
 //
 //   aggregate XShare is tenantOwned { x, user, write, revoked,
 //     create (emits XShared), operation revoke() (emits XUnshared); both require
-//     `exists X for write as x where x.id == <x> && x.tenantId == currentTenant` }
+//     `exists X for write as x where x.id == <x> and x.tenantId == currentTenant` }
 //   event XShared / XUnshared
 //   policy XGranteeIsMe(s: XShare): bool    — the share is addressed to the caller
 //   policy XSharedWithMe(x: X): bool         — X has a live share for the caller
@@ -12,7 +12,7 @@
 // A plain share names one person and counts only while the grantee operates
 // in the row's tenant, so it never takes a row out of its tenant.  With a
 // membership aggregate H, the create also requires the person to be an
-// active member of the sharing tenant (`exists H as m where m.user == user &&
+// active member of the sharing tenant (`exists H as m where m.user == user and
 // m.status == HStatus.active`).  With `partners: P` the share names a grantee
 // by kind (`granteeKind`: one tenant, or one person), and a tenant share counts
 // only while the two tenants are partners.
@@ -144,7 +144,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
         "x",
         binaryExpr(
           binaryExpr(memberAccess(nameRef("x"), "id"), "==", nameRef(n.field)),
-          "&&",
+          "and",
           binaryExpr(memberAccess(nameRef("x"), "tenantId"), "==", nameRef("currentTenant")),
         ),
         { forWrite: true },
@@ -167,7 +167,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
           "tenantGrantee",
           binaryExpr(
             binaryExpr(nameRef("granteeKind"), "==", userKind()),
-            "||",
+            "or",
             binaryExpr(nameRef("tenant"), "!=", nullLit()),
           ),
         ),
@@ -175,7 +175,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
           "userGrantee",
           binaryExpr(
             binaryExpr(nameRef("granteeKind"), "!=", userKind()),
-            "||",
+            "or",
             binaryExpr(nameRef("user"), "!=", nullLit()),
           ),
         ),
@@ -187,7 +187,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
       "m",
       binaryExpr(
         binaryExpr(memberAccess(nameRef("m"), "user"), "==", nameRef("user")),
-        "&&",
+        "and",
         binaryExpr(
           memberAccess(nameRef("m"), "status"),
           "==",
@@ -196,7 +196,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
       ),
     );
     return partners
-      ? binaryExpr(binaryExpr(nameRef("granteeKind"), "!=", userKind()), "||", member)
+      ? binaryExpr(binaryExpr(nameRef("granteeKind"), "!=", userKind()), "or", member)
       : member;
   };
   const shareMembers: AggregateMember[] = [
@@ -217,7 +217,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
             requiresStmt(
               binaryExpr(
                 binaryExpr(nameRef("granteeKind"), "!=", orgKind()),
-                "||",
+                "or",
                 partnerOf(partners, nameRef("tenant")),
               ),
             ),
@@ -246,8 +246,8 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
       "==",
       nameRef("currentTenant"),
     );
-    const arm = binaryExpr(addressed, "&&", inSharersOrg);
-    return partners ? binaryExpr(kindIs("s", "User"), "&&", arm) : arm;
+    const arm = binaryExpr(addressed, "and", inSharersOrg);
+    return partners ? binaryExpr(kindIs("s", "User"), "and", arm) : arm;
   };
   // A tenant share (`partners: P` only) addressed to the caller's tenant, and
   // only while the caller's tenant holds a partner row naming the sharer's tenant, so
@@ -256,10 +256,10 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
     binaryExpr(
       binaryExpr(
         kindIs("s", "Org"),
-        "&&",
+        "and",
         binaryExpr(memberAccess(nameRef("s"), "tenant"), "==", nameRef("currentTenant")),
       ),
-      "&&",
+      "and",
       partnerOf(partners as string, memberAccess(nameRef("s"), "tenantId")),
     );
 
@@ -269,8 +269,8 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
     [param("s", namedType(n.share))],
     binaryExpr(
       not(memberAccess(nameRef("s"), "revoked")),
-      "&&",
-      paren(partners ? binaryExpr(paren(orgArm()), "||", paren(userArm())) : userArm()),
+      "and",
+      paren(partners ? binaryExpr(paren(orgArm()), "or", paren(userArm())) : userArm()),
     ),
   );
 
@@ -278,7 +278,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   const shareOf = (x: string, extra: Expression[]): Expression => {
     let where: Expression = binaryExpr(
       binaryExpr(memberAccess(nameRef("s"), n.field), "==", memberAccess(nameRef(x), "id")),
-      "&&",
+      "and",
       binaryExpr(
         memberAccess(nameRef("s"), "tenantId"),
         "==",
@@ -286,7 +286,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
       ),
     );
     for (const e of [...extra, callExpr(n.granteeIsMe, [{ value: nameRef("s") }])]) {
-      where = binaryExpr(where, "&&", e);
+      where = binaryExpr(where, "and", e);
     }
     return existsExpr(n.share, "s", where);
   };

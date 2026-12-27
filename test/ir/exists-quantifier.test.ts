@@ -24,7 +24,7 @@ system S {
         target: Doc id
         grantee: string
         revoked: bool
-        filter !this.revoked
+        filter not this.revoked
       }
       aggregate Doc has crud {
         title: string
@@ -49,7 +49,7 @@ async function codes(src: string): Promise<string[]> {
 describe("exists quantifier", () => {
   it("is admitted in a row filter", async () => {
     const c = await codes(
-      sys(`filter exists Share as s where s.target == this.id && s.grantee == this.title`),
+      sys(`filter exists Share as s where s.target == this.id and s.grantee == this.title`),
     );
     expect(c.filter((x) => x.startsWith("loom.exists"))).toEqual([]);
     expect(c).not.toContain("loom.criterion-not-selectable");
@@ -113,7 +113,7 @@ describe("exists quantifier", () => {
 
   it("is admitted in a public operation's requires and when, as a synthesized read", async () => {
     const src = sys(`operation touch(by: string) when exists Share as s where s.target == this.id {
-          requires exists Share as s where s.target == this.id && s.grantee == by
+          requires exists Share as s where s.target == this.id and s.grantee == by
           title := by
         }`);
     expect((await codes(src)).filter((x) => x.startsWith("loom.exists"))).toEqual([]);
@@ -132,7 +132,7 @@ describe("exists quantifier", () => {
   it("is admitted in a create gate over a create-input argument, and over its own aggregate", async () => {
     const c = await codes(
       sys(`create(title: string) {
-          requires !exists Doc as d where d.title == title
+          requires not exists Doc as d where d.title == title
         }`),
     );
     expect(c.filter((x) => x.startsWith("loom.exists") || x.startsWith("loom.lifecycle"))).toEqual(
@@ -165,7 +165,7 @@ describe("exists quantifier", () => {
   it("names a derived read's parameters after the fields, then after the values", async () => {
     const { model } = await parseString(
       sys(`operation rename(first: string, last: string)
-          requires !exists Share as s where s.grantee >= first && s.grantee < last && s.target == this.id
+          requires not exists Share as s where s.grantee >= first and s.grantee < last and s.target == this.id
         { title := first }`),
       { validate: false },
     );
@@ -262,7 +262,7 @@ describe("exists quantifier", () => {
       sys(`friends: Share id[]`, host("node")).replace(
         "context C {",
         `context C has handlers {
-      criterion Friendly(who: string) of Doc = exists Share as s where s.grantee == who && this.friends.contains(s.id)
+      criterion Friendly(who: string) of Doc = exists Share as s where s.grantee == who and this.friends.contains(s.id)
       ${handler}`,
       );
     const listRead = read(`query Read { who: string }  queryHandler Read(q: Read): Doc[] {

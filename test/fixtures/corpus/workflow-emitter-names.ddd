@@ -84,7 +84,7 @@ system WorkflowEmitterNames {
         }
       }
 
-      workflow Fetch transactional {
+      workflow Fetch transactional: default {
         create(title: string): SingleArticle or NoArticle {
           precondition title != ""
           return SingleArticle { title: title, author: ProfileView { name: title } }

@@ -53,7 +53,7 @@ Access is denied unless something grants it. An absent claim grants nothing. Row
 
 ```ddd
 policy {
-  allow on Category as c where exists CategoryShare as s where s.category == c.id && s.grantee == currentTenant
+  allow on Category as c where exists CategoryShare as s where s.category == c.id and s.grantee == currentTenant
 }
 ```
 

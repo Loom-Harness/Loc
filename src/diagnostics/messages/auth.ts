@@ -420,7 +420,7 @@ export const messages = {
     `${p.aggregate}\` per \`when\` condition.`,
   "loom.policy-duplicate-target#read-gate": (p: GateRule) =>
     `policy in context '${p.name}' declares \`${p.verb} ${p.aggregate} requires …\` more than ` +
-    `once; keep exactly one ${p.verb} gate per aggregate (combine the conditions with \`||\` / \`&&\`).`,
+    `once; keep exactly one ${p.verb} gate per aggregate (combine the conditions with \`or\` / \`and\`).`,
   "loom.policy-duplicate-target#write": (p: {
     name: unknown;
     aggregate: unknown;
@@ -499,7 +499,7 @@ export const messages = {
   "loom.policy-when-not-caller-only": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: a \`when\` condition is decided per caller before the query runs, so it ` +
     `may only test \`currentUser\` claims: a bool claim by itself, or claims compared with each ` +
-    `other, literals or enum values (\`==\` / \`!=\`), combined with \`&&\` / \`||\` / \`!\` — ${p.why}.  A condition on ` +
+    `other, literals or enum values (\`==\` / \`!=\`), combined with \`and\` / \`or\` / \`not\` — ${p.why}.  A condition on ` +
     `the row is a row rule: \`allow local on <Aggregate> as x where …\`.`,
   "loom.policy-rung-not-registry": (p: { source: unknown; target: unknown }) =>
     `\`${p.source}\`: a rule with no level and no row (\`allow [write] on X when …\`) is the registry ` +
@@ -509,7 +509,7 @@ export const messages = {
     `rows says so in code: \`let xs = ${p.target}.all(Every) ignoring tenantOwned\` (\`criterion Every of ${p.target} = true\`), behind a permission.`,
   "loom.policy-cross-tenant-unanchored": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: a row rule outside the caller's level must go through a share record its row's ` +
-    `tenant wrote for this caller (\`exists S as s where s.tenantId == x.tenantId && s.<grantee> == ` +
+    `tenant wrote for this caller (\`exists S as s where s.tenantId == x.tenantId and s.<grantee> == ` +
     `currentUser.<claim>\`, S \`tenantOwned\`), but ${p.why}.  Every tenant's registry row is reached through the registry rung ` +
     `instead (\`allow on <Registry> when …\`).  To narrow the caller's own rows, write ` +
     `a level rule: \`allow local on X as x where …\`.`,

@@ -97,16 +97,16 @@ describe("ternary null-narrowing — what must NOT narrow", () => {
     expect(stillOptional(errors), JSON.stringify(errors)).toBe(true);
   });
 
-  it("an `&&` condition narrows the THEN branch through its operand", async () => {
+  it("an `and` condition narrows the THEN branch through its operand", async () => {
     const { errors } = await parseString(
-      agg(`derived a: string = path != null && label != "" ? path + "." : ""`),
+      agg(`derived a: string = path != null and label != "" ? path + "." : ""`),
     );
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
 
   it('…but not the ELSE branch, which a false `label != ""` reaches too', async () => {
     const { errors } = await parseString(
-      agg(`derived a: string = path != null && label != "" ? "" : path + "."`),
+      agg(`derived a: string = path != null and label != "" ? "" : path + "."`),
     );
     expect(stillOptional(errors), JSON.stringify(errors)).toBe(true);
   });

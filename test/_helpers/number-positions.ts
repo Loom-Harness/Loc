@@ -226,7 +226,7 @@ export const NUMBER_POSITIONS: readonly NumberPosition[] = [
   {
     what: "a sum into a fold's total",
     admittedBy: "checkAssignment",
-    ctx: "projection Pr keyed by h { h: H id  t: T = 0  on(e: Paid) { t += N } }",
+    ctx: "projection Pr key: h { h: H id  t: T = 0  on(e: Paid) { t += N } }",
   },
   {
     what: "an event's field",

@@ -62,7 +62,7 @@ system StoredNumberRange {
           pay := pay / by
         }
       }
-      projection Totals keyed by employee {
+      projection Totals key: employee {
         employee: Employee id
         rate: decimal
         paid: money

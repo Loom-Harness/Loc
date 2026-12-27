@@ -25,7 +25,7 @@ describe("validation — Phase B top-level function", () => {
       wrap(
         `function isBlank(s: string): bool = s.trim().length == 0
          function dbl(n: int): int = n * 2`,
-        `invariant !isBlank(customerName)
+        `invariant not isBlank(customerName)
          derived twice: int = dbl(quantity)`,
       ),
     );
@@ -56,8 +56,8 @@ describe("validation — Phase B top-level function", () => {
   it("rejects mutual recursion — loom.function-recursive", async () => {
     const { diagnostics } = await parseString(
       wrap(
-        `function even(n: int): bool = n == 0 || odd(n - 1)
-         function odd(n: int): bool = n == 1 || even(n - 1)`,
+        `function even(n: int): bool = n == 0 or odd(n - 1)
+         function odd(n: int): bool = n == 1 or even(n - 1)`,
         `derived e: bool = even(quantity)`,
       ),
     );

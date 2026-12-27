@@ -295,14 +295,14 @@ describe("F3 — `??` nullish coalescing", () => {
     expect(v.fallback.fallback).toMatchObject({ kind: "ref", name: "fallback" });
   });
 
-  it("binds LOOSER than `||` — `a ?? b || c` groups as `a ?? (b || c)`", async () => {
+  it("binds LOOSER than `or` — `a ?? b or c` groups as `a ?? (b or c)`", async () => {
     const op = await opOf(
       SYS(`    aggregate Task {
       flag: bool
       p: bool?
       q: bool
       operation run(r: bool) {
-        flag := p ?? q || r
+        flag := p ?? q or r
       }
     }`),
       "Task",

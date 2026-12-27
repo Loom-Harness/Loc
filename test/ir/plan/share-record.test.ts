@@ -36,7 +36,7 @@ const GUARDED_SHARE = `aggregate DocShare is tenantOwned has crud(updateOnly: tr
   }
   destroy { }
 }`;
-const SHARED = "exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId";
+const SHARED = "exists DocShare as s where s.doc == d.id and s.tenantId == d.tenantId";
 
 async function errors(members: string, policy: string): Promise<string[]> {
   const r = await validate(system(members, policy));
@@ -46,7 +46,10 @@ async function errors(members: string, policy: string): Promise<string[]> {
 describe("share rules (row 698)", () => {
   it("admits a share anchored to the row's tenant and addressed to the caller", async () => {
     expect(
-      await errors(SHARE, `allow on Doc as d where ${SHARED} && s.grantee == currentUser.tenantId`),
+      await errors(
+        SHARE,
+        `allow on Doc as d where ${SHARED} and s.grantee == currentUser.tenantId`,
+      ),
     ).toEqual([]);
   });
 
@@ -54,7 +57,7 @@ describe("share rules (row 698)", () => {
     expect(
       await errors(
         SHARE,
-        `allow on Doc as d where ${SHARED} && s.grantee == currentUser.tenantId
+        `allow on Doc as d where ${SHARED} and s.grantee == currentUser.tenantId
          allow on DocShare as s where s.grantee == currentUser.tenantId`,
       ),
     ).toEqual([]);
@@ -69,20 +72,20 @@ describe("share rules (row 698)", () => {
   it("refuses a share not tied to the shared row's tenant", async () => {
     const e = await errors(
       SHARE,
-      "allow on Doc as d where exists DocShare as s where s.doc == d.id && s.grantee == currentUser.tenantId",
+      "allow on Doc as d where exists DocShare as s where s.doc == d.id and s.grantee == currentUser.tenantId",
     );
     expect(e[0]).toMatch(/^loom.policy-cross-tenant-unanchored .*'DocShare' is not tied/);
   });
 
   it("refuses a share that names no caller", async () => {
-    const e = await errors(SHARE, `allow on Doc as d where ${SHARED} && s.write`);
+    const e = await errors(SHARE, `allow on Doc as d where ${SHARED} and s.write`);
     expect(e[0]).toMatch(/'DocShare' names no caller/);
   });
 
   it("refuses a share whose record another tenant may write", async () => {
     const e = await errors(
       SHARE,
-      `allow on Doc as d where ${SHARED} && s.grantee == currentUser.tenantId
+      `allow on Doc as d where ${SHARED} and s.grantee == currentUser.tenantId
        allow write on DocShare as s where s.grantee == currentUser.tenantId`,
     );
     expect(e.some((m) => /'DocShare' may be written outside its own tenant/.test(m))).toBe(true);
@@ -91,14 +94,14 @@ describe("share rules (row 698)", () => {
   it("refuses an alternative that goes through no share record", async () => {
     const e = await errors(
       SHARE,
-      `allow on Doc as d where d.reader == currentUser.tenantId || (${SHARED} && s.grantee == currentUser.tenantId)`,
+      `allow on Doc as d where d.reader == currentUser.tenantId or (${SHARED} and s.grantee == currentUser.tenantId)`,
     );
     expect(e[0]).toMatch(/without an `exists`/);
   });
 });
 
 describe("write shares guard their record's create (row 699)", () => {
-  const rule = `allow write on Doc as d where ${SHARED} && s.grantee == currentUser.tenantId && s.write`;
+  const rule = `allow write on Doc as d where ${SHARED} and s.grantee == currentUser.tenantId and s.write`;
 
   it("refuses a write share whose record any member may create", async () => {
     const e = await errors(SHARE, rule);
@@ -118,7 +121,10 @@ describe("write shares guard their record's create (row 699)", () => {
 
   it("asks nothing of a read share's record", async () => {
     expect(
-      await errors(SHARE, `allow on Doc as d where ${SHARED} && s.grantee == currentUser.tenantId`),
+      await errors(
+        SHARE,
+        `allow on Doc as d where ${SHARED} and s.grantee == currentUser.tenantId`,
+      ),
     ).toEqual([]);
   });
 });
@@ -138,7 +144,7 @@ describe("widening is a share record or the registry rung (rows 997, 1004)", () 
   it("refuses the removed `crossTenant` word on a policy rule", async () => {
     const e = await errors(
       SHARE,
-      `allow crossTenant read on Doc as d where ${SHARED} && s.grantee == currentUser.tenantId`,
+      `allow crossTenant read on Doc as d where ${SHARED} and s.grantee == currentUser.tenantId`,
     );
     expect(e).toHaveLength(1);
     expect(e[0]).toMatch(/^loom.removed-cross-tenant .*a share record/);

@@ -39,7 +39,7 @@ const DOMAIN = `
       operation retitle(subject: string) requires currentUser.role == agent when isOpen {
         this.subject := subject
       }
-      operation close() requires currentUser.role == agent || currentUser.customerId == customer when isOpen {
+      operation close() requires currentUser.role == agent or currentUser.customerId == customer when isOpen {
         status := Closed
       }
     }

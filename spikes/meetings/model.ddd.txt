@@ -18,7 +18,6 @@ system MyMeetings {
       clientId: env("OIDC_CLIENT_ID")
       audience: env("OIDC_AUDIENCE")
     }
-    sessions: cookie
     claims: { memberId: "member_id" }
   }
 
@@ -44,7 +43,7 @@ system MyMeetings {
       valueobject Term {
         startDate: datetime?
         endDate: datetime?
-        function isInTerm(d: datetime): bool = (startDate == null || startDate <= d) && (endDate == null || endDate >= d)
+        function isInTerm(d: datetime): bool = (startDate == null or startDate <= d) and (endDate == null or endDate >= d)
       }
 
       valueobject MeetingTerm {
@@ -56,9 +55,9 @@ system MyMeetings {
       valueobject MeetingLimits {
         attendeesLimit: int?
         guestsLimit: int
-        invariant meetingAttendeesLimitCannotBeNegative: attendeesLimit == null || attendeesLimit >= 0
+        invariant meetingAttendeesLimitCannotBeNegative: attendeesLimit == null or attendeesLimit >= 0
         invariant meetingGuestsLimitCannotBeNegative: guestsLimit >= 0
-        invariant meetingAttendeesLimitMustBeGreaterThanGuestsLimit: attendeesLimit == null || attendeesLimit > guestsLimit
+        invariant meetingAttendeesLimitMustBeGreaterThanGuestsLimit: attendeesLimit == null or attendeesLimit > guestsLimit
       }
 
       // ------------------------------------------------------------- events
@@ -109,15 +108,15 @@ system MyMeetings {
       policy IsMe(m: Member id): bool = m == currentUser.memberId
       policy IsSystem(): bool = currentUser.isSystem
       policy IsGroupMember(g: MeetingGroup id): bool =
-        exists MeetingGroupMember as gm where gm.group == g && gm.member == currentUser.memberId && gm.isActive
+        exists MeetingGroupMember as gm where gm.group == g and gm.member == currentUser.memberId and gm.isActive
       policy IsGroupOrganizer(g: MeetingGroup id): bool =
-        exists MeetingGroupMember as gm where gm.group == g && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer
+        exists MeetingGroupMember as gm where gm.group == g and gm.member == currentUser.memberId and gm.isActive and gm.role == Organizer
       policy IsMemberOfMeetingGroup(mt: Meeting id): bool =
-        exists Meeting as m where m.id == mt && (exists MeetingGroupMember as gm where gm.group == m.meetingGroup && gm.member == currentUser.memberId && gm.isActive)
+        exists Meeting as m where m.id == mt and (exists MeetingGroupMember as gm where gm.group == m.meetingGroup and gm.member == currentUser.memberId and gm.isActive)
       policy IsOrganizerOfMeetingGroup(mt: Meeting id): bool =
-        exists Meeting as m where m.id == mt && (exists MeetingGroupMember as gm where gm.group == m.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer)
+        exists Meeting as m where m.id == mt and (exists MeetingGroupMember as gm where gm.group == m.meetingGroup and gm.member == currentUser.memberId and gm.isActive and gm.role == Organizer)
       policy CommentingEnabled(mt: Meeting id): bool =
-        exists MeetingCommentingConfiguration as c where c.meeting == mt && c.isCommentingEnabled
+        exists MeetingCommentingConfiguration as c where c.meeting == mt and c.isCommentingEnabled
 
       // ---------------------------------------------------------------- Member
       // Upstream: created from UserAccess' NewUserRegistered.  With OIDC there is
@@ -171,7 +170,7 @@ system MyMeetings {
         paymentDateTo: datetime? managed
         derived display: string = name
         // MeetingCanBeOrganizedOnlyByPayedGroupRule's predicate.
-        function isPaid(): bool = paymentDateTo != null && paymentDateTo >= now()
+        function isPaid(): bool = paymentDateTo != null and paymentDateTo >= now()
         // No `create`: only the AcceptProposal reactor founds a group.
 
         operation editGeneralAttributes(name: string, description: string, location: GroupLocation) requires IsGroupOrganizer(this.id) {
@@ -189,7 +188,7 @@ system MyMeetings {
 
       // One row per (group, member): a leave flips it, a re-join reactivates it.
       // MeetingGroupMemberCannotBeAddedTwiceRule is the unique index plus the
-      // `when !isActive` gate on rejoin.
+      // `when not isActive` gate on rejoin.
       aggregate MeetingGroupMember is timestamped, attributed, optimisticallyConcurrent {
         group: MeetingGroup id immutable
         member: Member id immutable
@@ -204,7 +203,7 @@ system MyMeetings {
           role := Organizer
         }
 
-        operation rejoin() requires IsMe(member) when !isActive {
+        operation rejoin() requires IsMe(member) when not isActive {
           isActive := true
           role := Member
           joinedDate := now()
@@ -242,7 +241,7 @@ system MyMeetings {
         derived display: string = title
         // Upstream SetRsvpTerm clips the RSVP window to end at the meeting start.
         derived effectiveRsvpTerm: Term =
-          (rsvpTerm.endDate == null || rsvpTerm.endDate > term.startDate)
+          (rsvpTerm.endDate == null or rsvpTerm.endDate > term.startDate)
             ? Term { startDate: rsvpTerm.startDate, endDate: term.startDate }
             : rsvpTerm
 
@@ -259,8 +258,8 @@ system MyMeetings {
           isRemoved: bool
           fee: Money?
           isFeePaid: bool
-          function isActive(): bool = !decisionChanged && !isRemoved
-          function isActiveHost(): bool = isActive() && role == Host
+          function isActive(): bool = not decisionChanged and not isRemoved
+          function isActiveHost(): bool = isActive() and role == Host
           function withGuests(): int = 1 + guestsNumber
         }
 
@@ -278,18 +277,18 @@ system MyMeetings {
           signOffDate: datetime?
           isMovedToAttendees: bool
           movedToAttendeesDate: datetime?
-          function isActive(): bool = !isSignedOff && !isMovedToAttendees
+          function isActive(): bool = not isSignedOff and not isMovedToAttendees
         }
 
         // Upstream's IsActiveAttendee reads only _decisionChanged (a removed
         // attendee still counts); kept as is.
-        function isActiveAttendee(m: Member id): bool = attendees.any(a => a.attendee == m && !a.decisionChanged)
-        function isActiveNotAttendee(m: Member id): bool = notAttendees.any(n => n.member == m && !n.decisionChanged)
-        function isActiveOnWaitlist(m: Member id): bool = waitlist.any(w => w.member == m && w.isActive())
+        function isActiveAttendee(m: Member id): bool = attendees.any(a => a.attendee == m and not a.decisionChanged)
+        function isActiveNotAttendee(m: Member id): bool = notAttendees.any(n => n.member == m and not n.decisionChanged)
+        function isActiveOnWaitlist(m: Member id): bool = waitlist.any(w => w.member == m and w.isActive())
         function activeAttendeesWithGuests(): int = attendees.where(a => a.isActive()).sum(a => a.withGuests())
-        function isActiveHost(m: Member id): bool = attendees.any(a => a.attendee == m && a.isActiveHost())
+        function isActiveHost(m: Member id): bool = attendees.any(a => a.attendee == m and a.isActiveHost())
         // MeetingCannotBeChangedAfterStartRule, as the state gate of every change (409).
-        function notStarted(): bool = !term.isAfterStart()
+        function notStarted(): bool = not term.isAfterStart()
 
         // IsSystem() keeps the create route closed: createMeeting is the creator.
         create(meetingGroup: MeetingGroup id, title: string, term: MeetingTerm, description: string,
@@ -299,7 +298,7 @@ system MyMeetings {
         // Upstream CreateNew seats every host (or the creator) inside the
         // constructor.  A list cannot be iterated, so the workflow seats the
         // creator and further hosts are seated one call at a time.
-        operation seatFirstHost(m: Member id) requires IsSystem() || IsMe(m) when attendees.count == 0 {
+        operation seatFirstHost(m: Member id) requires IsSystem() or IsMe(m) when attendees.count == 0 {
           attendees += MeetingAttendee {
             attendee: m, decisionDate: now(), role: Host, guestsNumber: 0,
             decisionChanged: false, isRemoved: false, isFeePaid: false
@@ -308,8 +307,8 @@ system MyMeetings {
         }
 
         // MeetingHostMustBeAMeetingGroupMemberRule, per host.
-        operation seatHost(m: Member id) requires IsMe(creator) requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == m && gm.isActive when notStarted() {
-          precondition hostCannotBeSeatedTwice: !isActiveAttendee(m)
+        operation seatHost(m: Member id) requires IsMe(creator) requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup and gm.member == m and gm.isActive when notStarted() {
+          precondition hostCannotBeSeatedTwice: not isActiveAttendee(m)
           attendees += MeetingAttendee {
             attendee: m, decisionDate: now(), role: Host, guestsNumber: 0,
             decisionChanged: false, isRemoved: false, isFeePaid: false
@@ -319,9 +318,9 @@ system MyMeetings {
 
         // Upstream's handler has no authorization; the organizer gate is added.
         operation changeMainAttributes(title: string, term: MeetingTerm, description: string, location: MeetingLocation,
-                                       limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?) requires IsGroupOrganizer(this.meetingGroup) || isActiveHost(currentUser.memberId) {
+                                       limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?) requires IsGroupOrganizer(this.meetingGroup) or isActiveHost(currentUser.memberId) {
           precondition attendeesLimitCannotBeChangedToSmallerThanActiveAttendees:
-            limits.attendeesLimit == null || limits.attendeesLimit >= activeAttendeesWithGuests()
+            limits.attendeesLimit == null or limits.attendeesLimit >= activeAttendeesWithGuests()
           this.title := title
           this.term := term
           this.description := description
@@ -337,12 +336,12 @@ system MyMeetings {
         operation addAttendee(guestsNumber: int) requires IsGroupMember(this.meetingGroup) when notStarted() {
           // MeetingAttendeeMustBeAMemberOfGroupRule (403)
           precondition attendeeCanBeAddedOnlyInRsvpTerm: effectiveRsvpTerm.isInTerm(now())
-          precondition memberCannotBeAnAttendeeOfMeetingMoreThanOnce: !isActiveAttendee(currentUser.memberId)
-          precondition meetingGuestsNumberIsAboveLimit: !(limits.guestsLimit > 0 && limits.guestsLimit < guestsNumber)
+          precondition memberCannotBeAnAttendeeOfMeetingMoreThanOnce: not isActiveAttendee(currentUser.memberId)
+          precondition meetingGuestsNumberIsAboveLimit: not (limits.guestsLimit > 0 and limits.guestsLimit < guestsNumber)
           precondition meetingAttendeesNumberIsAboveLimit:
-            limits.attendeesLimit == null || limits.attendeesLimit >= activeAttendeesWithGuests() + 1 + guestsNumber
+            limits.attendeesLimit == null or limits.attendeesLimit >= activeAttendeesWithGuests() + 1 + guestsNumber
           // An active "not attending" decision flips: the part is replaced.
-          let na = notAttendees.where(x => x.member == currentUser.memberId && !x.decisionChanged).firstOrNull
+          let na = notAttendees.where(x => x.member == currentUser.memberId and not x.decisionChanged).firstOrNull
           if na != null {
             notAttendees -= na
             notAttendees += MeetingNotAttendee { member: na.member, decisionDate: na.decisionDate, decisionChanged: true, decisionChangeDate: now() }
@@ -358,10 +357,10 @@ system MyMeetings {
         }
 
         operation addNotAttendee() when notStarted() {
-          precondition memberCannotBeNotAttendeeTwice: !isActiveNotAttendee(currentUser.memberId)
+          precondition memberCannotBeNotAttendeeTwice: not isActiveNotAttendee(currentUser.memberId)
           notAttendees += MeetingNotAttendee { member: currentUser.memberId, decisionDate: now(), decisionChanged: false }
           emit MeetingNotAttendeeAdded { meeting: id, member: currentUser.memberId }
-          let a = attendees.where(x => x.attendee == currentUser.memberId && !x.decisionChanged).firstOrNull
+          let a = attendees.where(x => x.attendee == currentUser.memberId and not x.decisionChanged).firstOrNull
           if a != null {
             attendees -= a
             attendees += MeetingAttendee {
@@ -389,7 +388,7 @@ system MyMeetings {
 
         operation changeNotAttendeeDecision() when notStarted() {
           precondition notActiveNotAttendeeCannotChangeDecision: isActiveNotAttendee(currentUser.memberId)
-          let n = notAttendees.where(x => x.member == currentUser.memberId && !x.decisionChanged).first
+          let n = notAttendees.where(x => x.member == currentUser.memberId and not x.decisionChanged).first
           notAttendees -= n
           notAttendees += MeetingNotAttendee { member: n.member, decisionDate: n.decisionDate, decisionChanged: true, decisionChangeDate: now() }
           emit MeetingNotAttendeeChangedDecision { meeting: id, member: n.member }
@@ -398,14 +397,14 @@ system MyMeetings {
         operation signUpMemberToWaitlist() requires IsGroupMember(this.meetingGroup) when notStarted() {
           // MemberOnWaitlistMustBeAMemberOfGroupRule (403)
           precondition waitlistSignUpOnlyInRsvpTerm: effectiveRsvpTerm.isInTerm(now())
-          precondition memberCannotBeMoreThanOnceOnMeetingWaitlist: !isActiveOnWaitlist(currentUser.memberId)
+          precondition memberCannotBeMoreThanOnceOnMeetingWaitlist: not isActiveOnWaitlist(currentUser.memberId)
           waitlist += MeetingWaitlistMember { member: currentUser.memberId, signUpDate: now(), isSignedOff: false, isMovedToAttendees: false }
           emit MeetingWaitlistMemberAdded { meeting: id, member: currentUser.memberId }
         }
 
         operation signOffMemberFromWaitlist() when notStarted() {
           precondition notActiveMemberOfWaitlistCannotBeSignedOff: isActiveOnWaitlist(currentUser.memberId)
-          let w = waitlist.where(x => x.member == currentUser.memberId && x.isActive()).first
+          let w = waitlist.where(x => x.member == currentUser.memberId and x.isActive()).first
           waitlist -= w
           waitlist += MeetingWaitlistMember {
             member: w.member, signUpDate: w.signUpDate, isSignedOff: true, signOffDate: now(),
@@ -414,10 +413,10 @@ system MyMeetings {
           emit MemberSignedOffFromMeetingWaitlist { meeting: id, member: currentUser.memberId }
         }
 
-        operation setHostRole(newHost: Member id) requires isActiveHost(currentUser.memberId) || IsGroupOrganizer(this.meetingGroup) when notStarted() {
+        operation setHostRole(newHost: Member id) requires isActiveHost(currentUser.memberId) or IsGroupOrganizer(this.meetingGroup) when notStarted() {
           // OnlyMeetingOrGroupOrganizerCanSetMeetingMemberRolesRule (403)
           precondition onlyMeetingAttendeeCanHaveChangedRole: isActiveAttendee(newHost)
-          let a = attendees.where(x => x.attendee == newHost && !x.decisionChanged).first
+          let a = attendees.where(x => x.attendee == newHost and not x.decisionChanged).first
           attendees -= a
           attendees += MeetingAttendee {
             attendee: a.attendee, decisionDate: a.decisionDate, role: Host, guestsNumber: a.guestsNumber,
@@ -427,13 +426,13 @@ system MyMeetings {
           emit NewMeetingHostSet { meeting: id, host: newHost }
         }
 
-        operation setAttendeeRole(member: Member id) requires isActiveHost(currentUser.memberId) || IsGroupOrganizer(this.meetingGroup) when notStarted() {
+        operation setAttendeeRole(member: Member id) requires isActiveHost(currentUser.memberId) or IsGroupOrganizer(this.meetingGroup) when notStarted() {
           precondition onlyMeetingAttendeeCanBeSetAsAttendee: isActiveAttendee(member)
-          let a = attendees.where(x => x.attendee == member && !x.decisionChanged).first
+          let a = attendees.where(x => x.attendee == member and not x.decisionChanged).first
           precondition memberCannotHaveSetAttendeeRoleMoreThanOnce: a.role != Attendee
           // MeetingMustHaveAtLeastOneHostRule: upstream checks it here only, after
           // the demotion (a RemoveAttendee or a decline can still leave zero hosts).
-          precondition meetingMustHaveAtLeastOneHost: attendees.where(x => x.isActiveHost() && x.attendee != member).count > 0
+          precondition meetingMustHaveAtLeastOneHost: attendees.where(x => x.isActiveHost() and x.attendee != member).count > 0
           attendees -= a
           attendees += MeetingAttendee {
             attendee: a.attendee, decisionDate: a.decisionDate, role: Attendee, guestsNumber: a.guestsNumber,
@@ -444,8 +443,8 @@ system MyMeetings {
         }
 
         // Upstream's handler has no authorization; the organizer/host gate is added.
-        operation cancel() requires IsGroupOrganizer(this.meetingGroup) || isActiveHost(currentUser.memberId) when notStarted() {
-          if !isCanceled {
+        operation cancel() requires IsGroupOrganizer(this.meetingGroup) or isActiveHost(currentUser.memberId) when notStarted() {
+          if not isCanceled {
             isCanceled := true
             cancelDate := now()
             cancelMember := currentUser.memberId
@@ -453,10 +452,10 @@ system MyMeetings {
           }
         }
 
-        operation removeAttendee(attendee: Member id, reason: string) requires IsGroupOrganizer(this.meetingGroup) || isActiveHost(currentUser.memberId) when notStarted() {
+        operation removeAttendee(attendee: Member id, reason: string) requires IsGroupOrganizer(this.meetingGroup) or isActiveHost(currentUser.memberId) when notStarted() {
           precondition onlyActiveAttendeeCanBeRemovedFromMeeting: isActiveAttendee(attendee)
           precondition reasonOfRemovingAttendeeFromMeetingMustBeProvided: reason.trim().length > 0
-          let a = attendees.where(x => x.attendee == attendee && !x.decisionChanged).first
+          let a = attendees.where(x => x.attendee == attendee and not x.decisionChanged).first
           attendees -= a
           attendees += MeetingAttendee {
             attendee: a.attendee, decisionDate: a.decisionDate, role: a.role, guestsNumber: a.guestsNumber,
@@ -468,7 +467,7 @@ system MyMeetings {
 
         // Driven by Payments' MeetingFeePaid.
         operation markAttendeeFeeAsPayed(m: Member id) requires IsSystem() {
-          let a = attendees.where(x => x.attendee == m && !x.decisionChanged).first
+          let a = attendees.where(x => x.attendee == m and not x.decisionChanged).first
           attendees -= a
           attendees += MeetingAttendee {
             attendee: a.attendee, decisionDate: a.decisionDate, role: a.role, guestsNumber: a.guestsNumber,
@@ -489,7 +488,7 @@ system MyMeetings {
         }
         operation enableCommenting() requires IsOrganizerOfMeetingGroup(this.meeting) {
           // MeetingCommentingCanBeEnabledOnlyByGroupOrganizerRule (403)
-          if !isCommentingEnabled {
+          if not isCommentingEnabled {
             isCommentingEnabled := true
             emit MeetingCommentingEnabled { meeting: meeting }
           }
@@ -518,7 +517,7 @@ system MyMeetings {
         invariant commentTextMustBeProvided: comment.trim().length > 0
 
         // AddMeetingComment and AddMeetingCommentReply in one create.
-        create(meeting: Meeting id, author: Member id, inReplyTo: MeetingComment id?, comment: string) requires IsMe(author) requires IsMemberOfMeetingGroup(meeting) requires CommentingEnabled(meeting) requires inReplyTo == null || (exists MeetingComment as p where p.id == inReplyTo && p.meeting == meeting) {
+        create(meeting: Meeting id, author: Member id, inReplyTo: MeetingComment id?, comment: string) requires IsMe(author) requires IsMemberOfMeetingGroup(meeting) requires CommentingEnabled(meeting) requires inReplyTo == null or (exists MeetingComment as p where p.id == inReplyTo and p.meeting == meeting) {
           // CommentCanBeAddedOnlyByMeetingGroupMemberRule (403)
           // CommentCanBeCreatedOnlyIfCommentingForMeetingEnabledRule (403, upstream 409-ish)
           // A reply answers a comment of the same meeting.
@@ -538,7 +537,7 @@ system MyMeetings {
           emit MeetingCommentEdited { comment: id, text: editedComment }
         }
 
-        operation remove(reason: string?) requires IsMe(author) || IsOrganizerOfMeetingGroup(this.meeting) requires reason == null || reason == "" || IsOrganizerOfMeetingGroup(this.meeting) {
+        operation remove(reason: string?) requires IsMe(author) or IsOrganizerOfMeetingGroup(this.meeting) requires reason == null or reason == "" or IsOrganizerOfMeetingGroup(this.meeting) {
           // MeetingCommentCanBeRemovedOnlyByAuthorOrGroupOrganizerRule (403)
           // RemovingReasonCanBeProvidedOnlyByGroupOrganizerRule (403)
           isRemoved := true
@@ -553,7 +552,7 @@ system MyMeetings {
         member: Member id immutable
         // CommentCannotBeLikedByTheSameMemberMoreThanOnceRule — set-level, 409.
         unique (comment, member)
-        create(comment: MeetingComment id, member: Member id) requires IsMe(member) requires exists MeetingComment as c where c.id == comment && (exists Meeting as m where m.id == c.meeting && (exists MeetingGroupMember as gm where gm.group == m.meetingGroup && gm.member == currentUser.memberId && gm.isActive)) {
+        create(comment: MeetingComment id, member: Member id) requires IsMe(member) requires exists MeetingComment as c where c.id == comment and (exists Meeting as m where m.id == c.meeting and (exists MeetingGroupMember as gm where gm.group == m.meetingGroup and gm.member == currentUser.memberId and gm.isActive)) {
           // CommentCanBeLikedOnlyByMeetingGroupMemberRule (403)
           emit MeetingCommentLiked { comment: comment, member: member }
         }
@@ -579,9 +578,9 @@ system MyMeetings {
       }
 
 
-      criterion Membership(g: MeetingGroup id, m: Member id) of MeetingGroupMember = this.group == g && this.member == m
-      criterion ActiveMembership(g: MeetingGroup id, m: Member id) of MeetingGroupMember = this.group == g && this.member == m && this.isActive
-      criterion OrganizerRolesOf(m: Member id) of MeetingGroupMember = this.member == m && this.isActive && this.role == Organizer
+      criterion Membership(g: MeetingGroup id, m: Member id) of MeetingGroupMember = this.group == g and this.member == m
+      criterion ActiveMembership(g: MeetingGroup id, m: Member id) of MeetingGroupMember = this.group == g and this.member == m and this.isActive
+      criterion OrganizerRolesOf(m: Member id) of MeetingGroupMember = this.member == m and this.isActive and this.role == Organizer
       retrieval OrganizerRoles(m: Member id) of MeetingGroupMember { where: OrganizerRolesOf(m) }
       criterion SubscriptionOf(m: Member id) of MemberSubscription = this.member == m
 
@@ -789,7 +788,7 @@ system MyMeetings {
         operation deactivate() requires PriceListManager() { isActive := false }
       }
       criterion ActivePrice(c: string, p: SubscriptionPeriod, k: PriceListItemCategory) of PriceListItem =
-        this.countryCode == c && this.period == p && this.category == k && this.isActive
+        this.countryCode == c and this.period == p and this.category == k and this.isActive
 
       // Upstream event-sources SubscriptionPayment, SubscriptionRenewalPayment,
       // Subscription and MeetingFee.  Here they are state-stored: on node a
@@ -798,7 +797,7 @@ system MyMeetings {
       // so an event-sourced Subscription could be POSTed by anyone, skipping
       // payment and the price-list rules.  The first draft (model.v1-translation.ddd)
       // kept Subscription event-sourced with appliers.
-      policy PaysFor(p: Payer id): bool = exists Payer as x where x.id == p && x.member == currentUser.memberId
+      policy PaysFor(p: Payer id): bool = exists Payer as x where x.id == p and x.member == currentUser.memberId
 
       aggregate SubscriptionPayment is optimisticallyConcurrent {
         payer: Payer id immutable
@@ -863,7 +862,7 @@ system MyMeetings {
           emit SubscriptionRenewed { subscription: id, payer: payer, period: p, expirationDate: expirationDate }
         }
         // Upstream Expire() is a silent no-op before the date; here a 409.
-        operation expire() requires currentUser.isSystem when status == Active && expirationDate < now() {
+        operation expire() requires currentUser.isSystem when status == Active and expirationDate < now() {
           status := Expired
           emit SubscriptionExpired { subscription: id }
         }

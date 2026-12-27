@@ -1,6 +1,6 @@
 # 10. Repositories, queries & projections
 
-Reading data: the aggregate's read contract (`Order.get(id)`), the natural-key reads `getBy` / `findBy` over a declared `unique (…)` key, the restricted "queryable subset" a `where` clause admits, reusable `criterion` predicate specifications, `Agg.find(<Criterion>)` / `Agg.all(<Criterion>, sort:)` and `retrieval` query bundles with `sort`/`loads`, the `paged` read shape, the `ignoring` capability-filter bypass, and — the read-model surface that replaced the removed `view` — `projection` in its two flavours: **query-time** (`from … where … join … group by … select …`, computed on every read) and **folded** (`keyed by` + `on(e: Event) { … }`, a materialized read-model table). Reach for it when you need to know exactly what SQL a read lowers to on each backend, why a `where` is rejected, or which read shape (contract verb / criterion / retrieval / projection) to pick.
+Reading data: the aggregate's read contract (`Order.get(id)`), the natural-key reads `getBy` / `findBy` over a declared `unique (…)` key, the restricted "queryable subset" a `where` clause admits, reusable `criterion` predicate specifications, `Agg.find(<Criterion>)` / `Agg.all(<Criterion>, sort:)` and `retrieval` query bundles with `sort`/`loads`, the `paged` read shape, the `ignoring` capability-filter bypass, and — the read-model surface that replaced the removed `view` — `projection` in its two flavours: **query-time** (`from … where … join … group by … select …`, computed on every read) and **folded** (`key:` + `on(e: Event) { … }`, a materialized read-model table). Reach for it when you need to know exactly what SQL a read lowers to on each backend, why a `where` is rejected, or which read shape (contract verb / criterion / retrieval / projection) to pick.
 
 > **Grammar:** `IgnoringClause` (fragment), `Criterion`, `Retrieval`, `SortItem` (also the `sort:` slot of a member call), `LoadPath`, `Projection`, `ProjectionMember`, `ProjectionOn`, `ProjectionJoin`, `ProjectionSelect`, `QueryHandler` · **Validators:** `loom.repo-get-criterion`, `loom.repo-find-retrieval`, `loom.repo-all-arg`, `loom.repo-sort-placement`, `loom.repo-key-not-unique`, `loom.repo-key-incomplete`, `loom.policy-read-gate-not-current-user`, `loom.index-suggestion`, `loom.findall-*`, `loom.criterion-*` (incl. `loom.criterion-retrieval-name-clash`), `loom.retrieval-*`, `loom.filter-bypass-*`, `loom.ignoring-clause-placement`, `loom.projection-*` (30 codes), `loom.mask-flow`, `loom.read-context-repo-write`, `loom.paged-query-handler-shape`, `loom.paged-param-reserved` (queryable oracle: `firstNonQueryableNode` + `firstNonQueryablePredicate` in `src/ir/validate/checks/shared.ts`) · **Docs:** [`../criterion.md`](../criterion.md), [`../scaffold-macros.md`](../scaffold-macros.md) (`getHandler`, `pagedHandler`, `dashboard`)
 
@@ -323,7 +323,7 @@ end
 
 ## The queryable subset
 
-A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capability `filter`) is **not** a general expression — it must lower to SQL. The oracle `firstNonQueryableNode` admits exactly: comparisons (`== != < <= > >=`), `&& || !`, parenthesised groups, `this.<column>` (or the projection alias `o.<column>`) and one-level `this.<vo>.<sub>` flattened value-object refs (a whole value object — `this.<vo> == v`, `this.<vo> == null`, or one nested in a value object, `this.<vo>.<inner> == v` — is refused: it is stored as its fields, not one column), `currentUser.<field>`, parameter refs, literals and enum values, a named `criterion` reference, membership over a reference collection (`this.<refColl>.contains(x)` — a subquery on the join table), membership in a list parameter (`ids.contains(this.<column>)` — `<column> IN (…)`, node only), and the bool-returning queryable intrinsics with the **column as receiver** (`this.path.startsWith(p)` → a prefix filter). On an optional column these text tests need no null guard: a row with an empty value does not match `this.nick.contains(q)` and matches `!this.nick.contains(q)`. Everything richer is rejected — lambdas, collection projections (`.count` / `.first`), arithmetic, value-object construction, calls, ternaries, `match`, conversions, and column-vs-column comparisons.
+A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capability `filter`) is **not** a general expression — it must lower to SQL. The oracle `firstNonQueryableNode` admits exactly: comparisons (`== != < <= > >=`), `and` / `or` / `not`, parenthesised groups, `this.<column>` (or the projection alias `o.<column>`) and one-level `this.<vo>.<sub>` flattened value-object refs (a whole value object — `this.<vo> == v`, `this.<vo> == null`, or one nested in a value object, `this.<vo>.<inner> == v` — is refused: it is stored as its fields, not one column), `currentUser.<field>`, parameter refs, literals and enum values, a named `criterion` reference, membership over a reference collection (`this.<refColl>.contains(x)` — a subquery on the join table), membership in a list parameter (`ids.contains(this.<column>)` — `<column> IN (…)`, node only), and the bool-returning queryable intrinsics with the **column as receiver** (`this.path.startsWith(p)` → a prefix filter). On an optional column these text tests need no null guard: a row with an empty value does not match `this.nick.contains(q)` and matches `not this.nick.contains(q)`. Everything richer is rejected — lambdas, collection projections (`.count` / `.first`), arithmetic, value-object construction, calls, ternaries, `match`, conversions, and column-vs-column comparisons.
 
 ```ddd
 // rejected: `.count` on a list is a projection needing a subquery
@@ -334,13 +334,13 @@ criterion Busy of Order = this.lines.count > 0
 ```
 error  loom.retrieval-where-not-queryable
 retrieval 'findAllByBusy': where-clause is not queryable (collection projection '.count' on a
-list). Allowed: comparisons, &&/||/!, parens, 'this.<column>' / 'this.<vo>.<sub>' refs,
+list). Allowed: comparisons, and/or/not, parens, 'this.<column>' / 'this.<vo>.<sub>' refs,
 parameter refs, literals.
 ```
 
 Sibling codes: `loom.criterion-not-selectable`, the `loom.retrieval-where-*` twins and `loom.projection-where-not-queryable` for the other positions. There is no per-backend escape hatch: rejecting at the IR layer means no backend silently emits broken SQL, and every relational adapter lowers the same subset.
 
-The oracle comes in two halves, because a predicate and a value are different questions. `firstNonQueryableNode` asks "could this node reach SQL at all", which is right for a comparison OPERAND. `firstNonQueryablePredicate` (same file) asks the PREDICATE question: every leaf must TEST a column — a comparison with a column-rooted operand, a bare boolean column (`this.active`, `this.flags.active`), a `.contains(<value>)` membership, a bool-returning queryable intrinsic (`this.path.startsWith(p)`), or an authorization sentinel — combined with `&&` / `||` / `!`. So `where true`, `where f` (a `bool` parameter), `where currentUser.isAdmin` and `where 1 == 1` are refused: every relational lowerer's output vocabulary is `<fn>(<column>, <value>)`, with no bare-value position for them to land in.
+The oracle comes in two halves, because a predicate and a value are different questions. `firstNonQueryableNode` asks "could this node reach SQL at all", which is right for a comparison OPERAND. `firstNonQueryablePredicate` (same file) asks the PREDICATE question: every leaf must TEST a column — a comparison with a column-rooted operand, a bare boolean column (`this.active`, `this.flags.active`), a `.contains(<value>)` membership, a bool-returning queryable intrinsic (`this.path.startsWith(p)`), or an authorization sentinel — combined with `and` / `or` / `not`. So `where true`, `where f` (a `bool` parameter), `where currentUser.isAdmin` and `where 1 == 1` are refused: every relational lowerer's output vocabulary is `<fn>(<column>, <value>)`, with no bare-value position for them to land in.
 
 A column the queries filter on with no covering index is listed under `Suggestions:` (`loom.index-suggestion`); it never affects the exit code.
 
@@ -371,7 +371,7 @@ On an optional column the generated SQL is null-safe, so a query answers as the 
 const otherCriterion = (v: string) => or(isNull(schema.orders.note), ne(schema.orders.note, v));
 ```
 
-A method call on an optional column needs a null guard (`this.note == null || …`, `this.note != null && …`), as anywhere else.
+A method call on an optional column needs a null guard (`this.note == null or …`, `this.note != null and …`), as anywhere else.
 
 ## `exists` — quantifying over another aggregate
 
@@ -382,15 +382,15 @@ aggregate CategoryShare is optimisticallyConcurrent, has crud {
   category: Category id
   grantee: guid
   revoked: bool
-  filter !this.revoked
+  filter not this.revoked
 }
 aggregate Product is optimisticallyConcurrent, has crud {
   name: string
   category: Category id
   // the policy position: a product is readable while a live share grants its category to the caller
-  filter exists CategoryShare as s where s.category == this.category && s.grantee == currentUser.id
+  filter exists CategoryShare as s where s.category == this.category and s.grantee == currentUser.id
 }
-criterion SharedWith(g: guid) of Product = exists CategoryShare as s where s.category == this.category && s.grantee == g
+criterion SharedWith(g: guid) of Product = exists CategoryShare as s where s.category == this.category and s.grantee == g
 ```
 
 ```sql
@@ -400,9 +400,9 @@ WHERE EXISTS (SELECT 1 FROM category_shares q_s
                 AND NOT q_s.revoked)
 ```
 
-**The quantified aggregate's own read scope applies inside the subquery.** Its tenant floor, its capability filters and any `policy` deny are ANDed into the `EXISTS`, so an `exists` never sees a row its caller could not read. Above, a revoked share grants nothing, because `CategoryShare`'s own `filter !this.revoked` is part of the subquery.
+**The quantified aggregate's own read scope applies inside the subquery.** Its tenant floor, its capability filters and any `policy` deny are ANDed into the `EXISTS`, so an `exists` never sees a row its caller could not read. Above, a revoked share grants nothing, because `CategoryShare`'s own `filter not this.revoked` is part of the subquery.
 
-`where` takes a whole expression, so the predicate runs to the end of the enclosing expression. Parenthesise the quantifier to combine it: `(exists S as s where s.a == this.b) || this.public`.
+`where` takes a whole expression, so the predicate runs to the end of the enclosing expression. Parenthesise the quantifier to combine it: `(exists S as s where s.a == this.b) or this.public`.
 
 ### `for write` — the rows the caller may write
 
@@ -417,10 +417,10 @@ aggregate Rack is optimisticallyConcurrent {
   label: string
   category: Category id
   // 403 unless the category is shared with the caller
-  create(label: string, category: Category id) requires exists CategoryShare as s where s.category == category && s.grantee == currentUser.id {
+  create(label: string, category: Category id) requires exists CategoryShare as s where s.category == category and s.grantee == currentUser.id {
   }
   // 409 while no live share of the rack's category exists; 403 when another rack has the label
-  operation relabel(to: string) requires !exists Rack as o where o.label == to && o.category == this.category && o.id != this.id when exists CategoryShare as s where s.category == this.category {
+  operation relabel(to: string) requires not exists Rack as o where o.label == to and o.category == this.category and o.id != this.id when exists CategoryShare as s where s.category == this.category {
     label := to
   }
 }
@@ -550,7 +550,7 @@ A read of another aggregate that asks whether a row of this one `exists` takes t
 
 ## `criterion`
 
-A `criterion` is a named, parameterised, **pure boolean predicate** over a candidate type (the Specification pattern). `of <Agg>` names the candidate; inside the body, bare field names (and `this`) resolve against it — the same convention as `invariant`/`derived`. `of <Agg> as <alias>` binds an explicit candidate name instead (an alias that shadows a parameter is `loom.criterion-alias-collision`); `of bool` is an ambient predicate with no candidate — those two are the only admitted targets (`loom.criterion-unsupported-target`), and a criterion may only filter the aggregate it is declared `of` (`loom.criterion-target-mismatch` when a `find`/`retrieval`/`filter` on another aggregate names it). Criteria compose with `&& || !` (the boolean operators *are* the composition), must be pure (`loom.criterion-impure`), acyclic (`loom.criterion-cycle`), and called with the right arity (`loom.criterion-arity`).
+A `criterion` is a named, parameterised, **pure boolean predicate** over a candidate type (the Specification pattern). `of <Agg>` names the candidate; inside the body, bare field names (and `this`) resolve against it — the same convention as `invariant`/`derived`. `of <Agg> as <alias>` binds an explicit candidate name instead (an alias that shadows a parameter is `loom.criterion-alias-collision`); `of bool` is an ambient predicate with no candidate — those two are the only admitted targets (`loom.criterion-unsupported-target`), and a criterion may only filter the aggregate it is declared `of` (`loom.criterion-target-mismatch` when a `find`/`retrieval`/`filter` on another aggregate names it). Criteria compose with `and` / `or` / `not` (the boolean operators *are* the composition), must be pure (`loom.criterion-impure`), acyclic (`loom.criterion-cycle`), and called with the right arity (`loom.criterion-arity`).
 
 ```ddd
 criterion ActiveOrder of Order = status != OrderStatus.Closed
@@ -881,12 +881,12 @@ Naming a capability the aggregate does not implement is `loom.filter-bypass-unkn
 
 ## `projection` — the read model
 
-A `projection` is a named read model served at `GET /projections/<snake_name>` (and `/{key}` for a folded one; a `keyed by` query-time projection answers its rows only, read in a handler with `P.all()`). It comes in two flavours, decided by which clauses the body carries — never both (`loom.projection-query-and-fold-invalid`):
+A `projection` is a named read model served at `GET /projections/<snake_name>` (and `/{key}` for a folded one; a `key:` query-time projection answers its rows only, read in a handler with `P.all()`). It comes in two flavours, decided by which clauses the body carries — never both (`loom.projection-query-and-fold-invalid`):
 
 | Flavour | Body | Storage | Serves |
 |---|---|---|---|
 | **query-time** | `from <Source> [as <alias>] [where …] [ignoring …] [join …]* [group by …] [select …]` | none — computed on every read | a list of rows (or one object for the whole-table aggregation) |
-| **folded** | `keyed by <field>` + `on(e: <Event>) [by <expr>] { … }` folds | a materialized `<proj>` table, one row per key | the row list + `/{key}` |
+| **folded** | `key: <field>` + `on(e: <Event>) [by <expr>] { … }` folds | a materialized `<proj>` table, one row per key | the row list + `/{key}` |
 
 Both may declare row fields (`name: type`), take parameters (`projection OrdersInRegion(region: string) { … }`), and carry a `requires` gate (`currentUser`-only — `loom.projection-gate-not-current-user`). The wire row is the declared fields (`wireShape`), so every backend serves the same JSON.
 
@@ -1083,7 +1083,7 @@ The shape discipline (each its own diagnostic):
 - **At least one aggregate `select`** — a `group by` with only per-row selects is just DISTINCT (`loom.projection-groupby-no-aggregate`).
 - **Per-row selects must be grouping columns** (`loom.projection-groupby-select-not-grouped`).
 - **Grouping keys are source columns** — optionally bucketed by the one supported transform, `startOfDay()` on a `datetime` (`GroupKeyTransform` in `src/ir/util/projection-aggregate.ts`); any other computed key (arithmetic, another intrinsic) is `loom.projection-groupby-key-not-columnar`, and a key `select` must repeat the grouping expression exactly (`select day = o.placedAt` against `group by o.placedAt.startOfDay()` is per-row, not per-group).
-- **No `join`, no `keyed by`** — a join is an app-level by-id load after the query (`loom.projection-groupby-join-invalid`), and grouped rows are the groups, not id-keyed entities (`loom.projection-groupby-keyed-invalid`).
+- **No `join`, no `key:`** — a join is an app-level by-id load after the query (`loom.projection-groupby-join-invalid`), and grouped rows are the groups, not id-keyed entities (`loom.projection-groupby-keyed-invalid`).
 
 The transform renders as the same `date_trunc('day', …)` in SELECT, GROUP BY and ORDER BY on every backend — a daily series:
 
@@ -1232,15 +1232,15 @@ One more condition bites the surviving document `count()`: a capability-filtered
 
 **An abstract base as a source.** A projection `from <Base>`, or a `join` onto one, reads through the base's polymorphic read ([`../inheritance.md`](../inheritance.md)), so each concrete's own restrictions (tenancy, soft delete, its `filter`) apply to its rows. The select-less form answers the base's own fields. Only the root of a `sharedTable` hierarchy, or an `ownTable` base, with at least one concrete has such a read; any other abstract source is refused (`loom.projection-abstract-source-unsupported`). The frozen dotnet, java and python backends refuse the per-row read and the `join` under the same code.
 
-### Folded — `keyed by` + `on(e: Event)`
+### Folded — `key:` + `on(e: Event)`
 
-A projection with no query clauses and one or more `on(e: <Event>) { … }` handlers is a **materialized read model**: a table with one row per `keyed by` key, updated by a pure fold on each event. `keyed by` must name a declared id-shaped field (`loom.projection-key-unknown` / `-key-not-id`); the routing key is `e.<key>` unless `by <expr>` says otherwise (an event without the key field and no `by` is `loom.projection-event-unkeyed`, and one whose key may be absent is `loom.event-key-optional`). The grammar makes `keyed by` optional — but a *fold* without it has no key to route by and is refused by that same `loom.projection-event-unkeyed`; the keyless ("singleton") projection is the query-time whole-table aggregation above, not a fold. Each event type folds in exactly one handler (`loom.projection-duplicate-on`), and the body is a **pure fold** — `:=` assignments, `+=` / `-=` and `let` only; an `emit`, a call, a guard or a `return` is `loom.projection-fold-impure` (use a workflow `on(e)` reactor instead). The statements apply in order, each reading the row as the ones before it left it; a collection `+=` appends one element and a collection `-=` removes every equal element. The key field is never assigned (`loom.projection-key-assign`): the row is created with the key the fold routes by (**D-PROJECTION-FOLD**). A fresh row starts each column at its declared default, else a required column at its type's neutral zero (`0`, `false`, `""`, the empty list), else (an optional column) null; a required column whose type has no zero (a datetime, an enum, an id, a value object) must declare a default (`loom.projection-field-no-start`) (**D-PROJECTION-ROW-SEED**); a `+=` / `-=` on an optional field with no default has nothing to start from and is refused (`loom.projection-accumulate-optional`). A fold runs after the command that raised its event commits, isolated per handler: a failing fold is logged `reactor_failed` and never fails the command (**D-PROJECTION-FOLD-AFTER-COMMIT**). A durably delivered event folds once: the fold claims the event in the consumer inbox in the transaction that saves the row, so a redelivery changes nothing (**D-CONSUMER-INBOX**). An `on(e: E)` handler IS the subscription (**D-PROJECTION-IMPLICIT-SUB**): a fold whose event no `channel` carries still dispatches in-process on all five backends, so no carrying channel is required. The warning that once demanded one, `loom.projection-event-uncarried`, was retired with the decision; folding an event that carries a `mask unless` field would launder the masked value into an unredacted row, so it is refused too (`loom.field-mask-projection-source` — see [chapter 17](17-auth.md)). In a tenant system a fold over `tenantOwned` producers' events is tenant-scoped: each row is stamped with the event's tenant (read from the event metadata), keyed by `(tenant_id, <key>)`, and every read applies the tenant floor; a fold over only shared (tenant-less) events is exempt. In a fold over both, what the shared events write is stored once for every tenant and read beside each tenant's row by key; a field both sides write, or a handler that reads the other side's field, is refused (`loom.projection-shared-field`), and the frozen backends refuse the fold — see [`../tenancy.md`](../tenancy.md#folded-projections--rows-carry-the-events-tenant).
+A projection with no query clauses and one or more `on(e: <Event>) { … }` handlers is a **materialized read model**: a table with one row per `key:` key, updated by a pure fold on each event. `key:` must name a declared id-shaped field (`loom.projection-key-unknown` / `-key-not-id`); the routing key is `e.<key>` unless `by <expr>` says otherwise (an event without the key field and no `by` is `loom.projection-event-unkeyed`, and one whose key may be absent is `loom.event-key-optional`). The grammar makes `key:` optional — but a *fold* without it has no key to route by and is refused by that same `loom.projection-event-unkeyed`; the keyless ("singleton") projection is the query-time whole-table aggregation above, not a fold. Each event type folds in exactly one handler (`loom.projection-duplicate-on`), and the body is a **pure fold** — `:=` assignments, `+=` / `-=` and `let` only; an `emit`, a call, a guard or a `return` is `loom.projection-fold-impure` (use a workflow `on(e)` reactor instead). The statements apply in order, each reading the row as the ones before it left it; a collection `+=` appends one element and a collection `-=` removes every equal element. The key field is never assigned (`loom.projection-key-assign`): the row is created with the key the fold routes by (**D-PROJECTION-FOLD**). A fresh row starts each column at its declared default, else a required column at its type's neutral zero (`0`, `false`, `""`, the empty list), else (an optional column) null; a required column whose type has no zero (a datetime, an enum, an id, a value object) must declare a default (`loom.projection-field-no-start`) (**D-PROJECTION-ROW-SEED**); a `+=` / `-=` on an optional field with no default has nothing to start from and is refused (`loom.projection-accumulate-optional`). A fold runs after the command that raised its event commits, isolated per handler: a failing fold is logged `reactor_failed` and never fails the command (**D-PROJECTION-FOLD-AFTER-COMMIT**). A durably delivered event folds once: the fold claims the event in the consumer inbox in the transaction that saves the row, so a redelivery changes nothing (**D-CONSUMER-INBOX**). An `on(e: E)` handler IS the subscription (**D-PROJECTION-IMPLICIT-SUB**): a fold whose event no `channel` carries still dispatches in-process on all five backends, so no carrying channel is required. The warning that once demanded one, `loom.projection-event-uncarried`, was retired with the decision; folding an event that carries a `mask unless` field would launder the masked value into an unredacted row, so it is refused too (`loom.field-mask-projection-source` — see [chapter 17](17-auth.md)). In a tenant system a fold over `tenantOwned` producers' events is tenant-scoped: each row is stamped with the event's tenant (read from the event metadata), keyed by `(tenant_id, <key>)`, and every read applies the tenant floor; a fold over only shared (tenant-less) events is exempt. In a fold over both, what the shared events write is stored once for every tenant and read beside each tenant's row by key; a field both sides write, or a handler that reads the other side's field, is refused (`loom.projection-shared-field`), and the frozen backends refuse the fold — see [`../tenancy.md`](../tenancy.md#folded-projections--rows-carry-the-events-tenant).
 
 ```ddd
 event OrderConfirmed { orderRef: Order id, at: datetime }
 channel Lifecycle { carries: OrderConfirmed  delivery: broadcast  retention: ephemeral }
 
-projection OrderBoard keyed by orderRef {
+projection OrderBoard key: orderRef {
   orderRef: Order id
   confirmedAt: datetime?
   on(e: OrderConfirmed) { confirmedAt := e.at }

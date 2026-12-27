@@ -1827,11 +1827,11 @@ export function workflowsIn(
 // AST nodes (`UnaryExpr`, `NameRef`, etc.) that the IR layer
 // lowers through `lowerExpr` after the linker runs.
 
-/** Boolean negation: `!operand`.  Builds a `UnaryExpr` matching
- * the grammar's `(op='!' | op='-') operand=Expression` shape. */
+/** Boolean negation: `not operand`.  Builds a `UnaryExpr` matching
+ * the grammar's `(op='not' | op='-') operand=Expression` shape. */
 export function not(operand: Expression): UnaryExpr {
   const origin = currentOrigin();
-  const u: UnaryExpr = tag(mkUnaryExpr({ $type: "UnaryExpr", op: "!", operand }), origin);
+  const u: UnaryExpr = tag(mkUnaryExpr({ $type: "UnaryExpr", op: "not", operand }), origin);
   setContainer(operand, u, "operand");
   return u;
 }
@@ -2373,7 +2373,6 @@ export function workflowDecl(
       $type: "Workflow",
       name,
       eventSourced: false,
-      transactional: false,
       members,
       ...(gate ? { gate } : {}),
     }),

@@ -102,7 +102,7 @@ describe("validator — the lifecycle body no backend renders", () => {
       aggregate Order {
         code: string
         status: string
-        destroy() requires currentUser.role == admin && status == "draft" { }
+        destroy() requires currentUser.role == admin and status == "draft" { }
       }`);
     expect(codes).toEqual([]);
   });
