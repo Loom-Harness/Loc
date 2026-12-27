@@ -64,7 +64,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Data | `Table` | container (`Column` children) | `rows`, `key`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
 | Data | `DataGrid` | container (`Column` children) | `rows`, `multiSort`, `columnVisibility`, `pageSize`, `selection` | TanStack Table; not on HEEx / Flutter |
 | Data | `Column` (sub) | 2 — header, cell accessor | `field`, `sortable`, `filterable` | only inside `Table` / `DataGrid` |
-| Data | `Chart` | 0 | `of`, `kind`, `x`, `y` | grouped projection → `"line"` / `"bar"` |
+| Data | `Chart` | 0 | `of`, `kind`, `x`, `y`, `label` | grouped projection → `"line"` / `"bar"`; `label:` names it for screen readers |
 | Data | `For` | 2 — collection, item lambda | `each`, `empty`, `render` | |
 | Control | `Button` | 1 — label | `label`, `onClick`, `to`, `disabled`, `loading`, `variant`, `icon`, `iconSvg`, `iconPosition`, `emphasis`, `type` | |
 | Control | `Action` | 1 — the operation ref | `then` | one-button operation invocation |
@@ -599,6 +599,8 @@ Flutter follows the same verbatim contract (`Money.display` in the generated `li
 
 `IdLink { o.id, of: Product }` renders the short id as a link to the aggregate's detail route (`<RouterLink to={`/products/${row.id}`}><IdValue id={row.id} /></RouterLink>` on React, `shortId(row.id)` in a `router-link` on Vue, `[routerLink]='"/products/" + row.id'` on Angular).
 
+On React with `shadcn` an `Anchor` whose text is a reference (`Anchor { i.order, to: … }`) reads as the record's `display` too, while it links where `to:` says. A `Text` shows the id.
+
 When the linked aggregate ships a `display` (a `derived display` or a plain `display` field) and the id is a **reference** rather than the row's own `id`, the link text is that record's `display` instead of the short id. The label is read by a small per-cell child — `RefLabel` (`src/lib/ref-label.tsx` on React, `RefLabel.vue` / `.svelte`, the `app-ref-label` standalone component on Angular, a `RefLabel` module in `App.fs` on Feliz, `lib/ref_label.dart` on Flutter) — so the hook runs inside the child, never once per row in the page, and the framework's query cache issues **one** `GET /<plural>/{id}` per distinct id. The short id stays as the fallback while loading, on error, and when `display` is empty; the link target is unchanged.
 
 ```ddd
@@ -768,6 +770,8 @@ Feliz (`Html.orderedList … (productHistory |> List.map (fun (__e: AuditEntry) 
 
 Each is a **controlled** input bound to a `state` field through `bind:`; `error:` is any expression rendered in the pack's inline error slot (an empty string means no error), and because it is walked in page scope it can read `derived` values — the idiom for client-only validation ([page-metamodel.md §8.2](../page-metamodel.md)). `FileUpload` must bind a `File` state field (`loom.file-upload-not-file-field`); it uploads to the api's `/files` endpoint and writes the returned `FileRef` back.
 
+On React with `shadcn` a `SelectField` shows each option under a label and stores the option itself. An option written as text (`options: ["Small", "Large"]`) is its own label, translated through the catalog; enum values (`options: [Size.Small, Size.Large]`) show the enum's labels. Options read from data are shown as they are.
+
 ```ddd
 page Inputs {
   route: "/inputs"
@@ -866,6 +870,8 @@ Pack inventory: `ls designs/` — React `mantine` (v7/v9), `shadcn` (v3/v4), `mu
 ## `Chart` — grouped-projection series (every frontend)
 
 A `Chart` plots a **grouped** query-time projection (`group by`) as a line or bar series. `kind:` is `"line"` or `"bar"` (kind-discriminated — there is no `LineChart`; `loom.chart-kind-invalid` otherwise), `of:` names the projection through an api handle, `x:`/`y:` are plain accessor lambdas over the declared row (`loom.chart-accessor-not-field`); a singleton projection has one row and nothing to chart (`loom.chart-of-not-grouped`).
+
+On React with `shadcn` a chart's name for screen readers is `label:` (`Chart { …, label: "Revenue by region" }`), or "Bar chart: Revenue by Visibility", made of the labels of its two fields; the tooltip names the series by its field's label. All of them are catalog texts. A frozen target refuses `label:` (`loom.target-frozen-unsupported`) and keeps the name shown below.
 
 ```ddd
 projection SalesByVisibility {

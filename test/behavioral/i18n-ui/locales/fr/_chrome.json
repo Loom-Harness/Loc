@@ -1,9 +1,12 @@
 {
+  "chrome.barChart": "Barres : {y} par {x}",
   "chrome.forbiddenBody": "Vous n'avez pas accès à cette page.",
   "chrome.forbiddenTitle": "Interdit",
+  "chrome.notifications": "Annonces",
   "chrome.provenanceHowComputed": "Comment cette valeur a été calculée",
   "chrome.provenanceRule": "Règle",
   "chrome.provenanceValue": "Valeur",
+  "chrome.ruleNotMet": "Non respecté : {rule}",
   "chrome.signIn": "Se connecter",
   "chrome.tableFilterAria": "Filtrer le tableau",
   "chrome.tableFilterPlaceholder": "Filtrer…"
