@@ -74,7 +74,7 @@ describe("hono event-sourced workflows", () => {
     const wf = file(await gen(), "host/workflows.ts");
     expect(wf).toContain("export async function tallyStartOrderPlaced(");
     expect(wf).toContain("const key = p.order;");
-    expect(wf).toContain("const run = openTallyRun(db);");
+    expect(wf).toContain("const run = openTallyRun(work);");
     expect(wf).toContain("const stored = await run.load(key as string);");
     expect(wf).toContain("const state = stored.state;");
     expect(wf).toContain(
@@ -85,7 +85,7 @@ describe("hono event-sourced workflows", () => {
     expect(file(await gen(), "host/workflows.store.ts")).toContain(
       "await appendTallyEvents(conn, key, events.filter((e) => Tally_FOLDED_EVENTS.has(e.type)));",
     );
-    expect(wf).toContain("for (const ev of workflowEvents) await events.dispatch(ev);");
+    expect(wf).toContain("await work.raise(raisedBy(work.caller, workflowEvents));");
   });
 
   it("the on-reactor drops + logs when the saga stream is empty", async () => {
@@ -100,8 +100,8 @@ describe("hono event-sourced workflows", () => {
   it("wires both handlers into the in-process dispatcher", async () => {
     const wf = file(await gen(), "host/workflows.ts");
     expect(wf).toContain("export function createInProcessDispatcher(");
-    expect(wf).toContain("() => tallyStartOrderPlaced(db, raised, event));");
-    expect(wf).toContain("() => tallyOnPaymentReceived(db, raised, event));");
+    expect(wf).toContain("(work) => tallyStartOrderPlaced(work, event)));");
+    expect(wf).toContain("(work) => tallyOnPaymentReceived(work, event)));");
   });
 
   it("types a `string[]` state field as `string[]` so the applier's `+=` compiles", async () => {

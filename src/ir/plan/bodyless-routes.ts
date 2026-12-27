@@ -11,9 +11,8 @@
 
 import { API_BASE_PATH } from "../../util/api-base.js";
 import type { ApiIR, BoundedContextIR } from "../types/loom-ir.js";
-import { servedOperations } from "../util/api-surface.js";
 import { routeReadsBody } from "../util/routed-handler.js";
-import { contextOperations } from "./repo-polymorphic.js";
+import { mountedOperations } from "./repo-polymorphic.js";
 import { resolveRoute } from "./route-handler.js";
 
 /** One route that reads no body: its method (upper case) and its absolute path
@@ -41,7 +40,7 @@ export function bodylessRoutes(
     }
   };
   for (const ctx of contexts) {
-    for (const op of servedOperations(contextOperations(ctx))) {
+    for (const op of mountedOperations(ctx)) {
       if (op.kind === "operation" && !op.params.some((p) => p.location === "body")) {
         add(op.method, op.path);
       }

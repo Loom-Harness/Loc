@@ -12,8 +12,8 @@
 import * as fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
+import { validate } from "../_helpers/versioned.js";
 
 const DIR = fileURLToPath(new URL("./diagnostic-advice/", import.meta.url));
 

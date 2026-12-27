@@ -1364,7 +1364,7 @@ export function writeScopeGuardLines(
   ops.add("and");
   ops.add("eq");
   return [
-    `    const inScope = await this.work.run(async (handle) => ${T.sqlOf}<${DB}>(handle).select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(and(eq(schema.${tableName}.id, id), ${pred})).limit(1));`,
+    `    const inScope = await this.#work.run(async (handle) => ${T.sqlOf}<${DB}>(handle).select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(and(eq(schema.${tableName}.id, id), ${pred})).limit(1));`,
     `    if (inScope.length === 0) ${tsNotFoundThrow(agg.name, "id")}`,
   ];
 }

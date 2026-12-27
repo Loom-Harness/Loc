@@ -1081,7 +1081,7 @@ describe(".NET generator", () => {
 
   describe("auth scaffolding", () => {
     async function emitForAuthSystem(src: string): Promise<Map<string, string>> {
-      const { parseHelper } = await import("langium/test");
+      const { parseHelper } = await import("../../_helpers/versioned.js");
       const services = createDddServices(NodeFileSystem);
       const helper = parseHelper(services.Ddd);
       const doc = await helper(withPlurals(src), { validation: true });
@@ -1367,7 +1367,7 @@ describe(".NET generator", () => {
       // emitTrace was never threaded into the generator in system mode, so
       // the trace artefacts silently vanished off the product path (only
       // the legacy single-context generate entry exercised --trace).
-      const { parseHelper } = await import("langium/test");
+      const { parseHelper } = await import("../../_helpers/versioned.js");
       const services = createDddServices(NodeFileSystem);
       const helper = parseHelper(services.Ddd);
       const doc = await helper(SRC_AUTH_REQUIRED, { validation: true });

@@ -18,7 +18,6 @@
 // Two severities, and the split is measured rather than assumed — see
 // `NON_RUNNING_GIVE_UPS`.
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import {
   collectGiveUps,
   NON_RUNNING_GIVE_UPS,
@@ -30,6 +29,7 @@ import {
   pageReports,
 } from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { validate } from "../_helpers/versioned.js";
 
 /** `ui Web has scaffold(subdomains: [A, B])` where the target backend hosts
  *  only `A` — so every `B` page is emitted against a receiver that resolves to

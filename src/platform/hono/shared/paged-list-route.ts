@@ -19,6 +19,7 @@ import {
   type TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import type { returnedListRead } from "../../../ir/util/paged-run.js";
+import { WORK } from "./body-frame.js";
 import { answeredRow } from "./handler-answer.js";
 import { instanceAnswer, instanceOnRecord } from "./instance-answer.js";
 import {
@@ -83,17 +84,16 @@ export function pagedListCall(
     const wire = record
       ? answeredRow(row, instanceOnRecord("__e", wf, ctx), ctx)
       : instanceAnswer("__e", wf, ctx, ctx.name);
-    return `${ref(tsNamed(NODE_MODULES.wire, "wirePage"))}(await ${reader}(db, ${page}), (__e) => ${wire})`;
+    return `${ref(tsNamed(NODE_MODULES.wire, "wirePage"))}(await ${reader}(${WORK}, ${page}), (__e) => ${wire})`;
   }
   const p = pagedProjection(read.projectionName, ctx);
   if (!isQueryTimeProjection(p))
-    return `await ${ref(tsNamed(NODE_MODULES.projections, projectionPageReaderName(p)))}(db, ${page}${recordsProjection(p, ctx) ? servedArg : ""})`;
+    return `await ${ref(tsNamed(NODE_MODULES.projections, projectionPageReaderName(p)))}(${WORK}, ${page}${recordsProjection(p, ctx) ? servedArg : ""})`;
   const args = (read.args ?? []).map(
     (a, i) => `${projectionQueryParams(p, ctx)[i]!.name}: ${render(a)}`,
   );
-  const call = `await ${ref(tsNamed(NODE_MODULES.queryProjections, queryProjectionPageReaderName(p)))}(${[
-    "db",
-    "events",
+  const call = `await ${ref(tsNamed(NODE_MODULES.queryProjectionStore, queryProjectionPageReaderName(p)))}(${[
+    WORK,
     ...(args.length > 0 ? [`{ ${args.join(", ")} }`] : []),
     `{ page: ${wire}.page, pageSize: ${wire}.pageSize }`,
   ].join(", ")})`;

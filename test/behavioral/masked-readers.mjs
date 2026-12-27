@@ -47,8 +47,8 @@ const READ_PORT = `
     const made = await send("POST", "/api/customers", manager, { name: "Ada", email: "ada@acme.test" });
     const id = JSON.parse(made.body).id;
     const read = (claims) =>
-      runAsUser(claims, async () => {
-        const { rows, hidden } = await customersReadPort.customerByIds([id]);
+      withWork((name) => onDatabase(name, db), principalScope({ isSystem: false, operatingTenant: claims.tenantId, ...claims }, claims.tenantId), quiet, async (work) => {
+        const { rows, hidden } = await customersReadPort.customerByIds(work, [id]);
         return { row: rows.get(id), hidden: [...hidden].sort() };
       });
     const seen = await read(manager);
@@ -67,8 +67,10 @@ const CASES = [
     checks: READ_PORT,
     imports: (dir) => `
 import { customersReadPort } from ${J(join(dir, "customers/read-port.store.ts"))};
-import { runAsUser } from ${J(join(dir, "platform/auth/middleware.ts"))};
-import { registerDatabase } from ${J(join(dir, "platform/databases.ts"))};`,
+import { principalScope } from ${J(join(dir, "platform/store.ts"))};
+import { withWork } from ${J(join(dir, "platform/work.ts"))};
+import { onDatabase, registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
+const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {} };`,
   },
 ];
 

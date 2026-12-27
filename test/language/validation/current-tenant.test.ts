@@ -19,7 +19,6 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel, mergeLoomModels } from "../../../src/ir/lower/lower.js";
 import {
@@ -29,6 +28,7 @@ import {
 } from "../../../src/ir/util/current-tenant.js";
 import { forEachModelExpr } from "../../../src/ir/util/model-exprs.js";
 import { parseValid } from "../../_helpers/parse.js";
+import { validate } from "../../_helpers/versioned.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));

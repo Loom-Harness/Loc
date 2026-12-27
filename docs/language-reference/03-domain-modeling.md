@@ -781,6 +781,9 @@ aggregate Order is optimisticallyConcurrent, has crud {
 }
 ```
 
+The word belongs to the field, not to its type: a declared
+`create(legacy: Catalog.Product id)` names the field without it.
+
 A same-context `unchecked` is a warning (`loom.unchecked-same-context`);
 `unchecked` on anything but an `X id` field is an error
 (`loom.unchecked-position`); a frozen target refuses it
@@ -1159,7 +1162,7 @@ serve(app,
   async (c) => {
     const body = c.req.valid("json");
     const cmd = { orderId: Ids.OrderId(body.orderId) };
-    const orders = new OrderRepository(db, events);
+    const orders = new OrderRepository(work);
     const o = await orders.getById(cmd.orderId);
     o.close();
     await orders.save(o);

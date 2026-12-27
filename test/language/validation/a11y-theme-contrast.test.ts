@@ -1,8 +1,8 @@
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { diagText } from "../../_helpers/diagnostics.js";
+import { parseHelper } from "../../_helpers/versioned.js";
 
 // accessibility.md — a user `theme {}` colour whose fill shade leaves no
 // readable standard text colour (neither white nor near-black clears WCAG-AA)

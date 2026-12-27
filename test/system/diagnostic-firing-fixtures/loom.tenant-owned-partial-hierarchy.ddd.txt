@@ -1,4 +1,3 @@
-version 0
 system S {
   user { id: string tenantId: string }
   auth { provider: keycloak  enforcement: opt }

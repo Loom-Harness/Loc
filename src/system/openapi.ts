@@ -49,7 +49,7 @@ import {
   queryProjectionRouteStatuses,
   workflowInstanceRouteStatuses,
 } from "../ir/plan/read-route-status.js";
-import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
+import { mountedOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
 import { handlerPatchedTypes, routedRequestSlot } from "../ir/plan/request-slot.js";
 import { resolveRoute } from "../ir/plan/route-handler.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
@@ -87,7 +87,6 @@ import {
   type ApiOperationIR,
   aggregateSegment,
   derivedRouteTag,
-  servedOperations,
   successStatus,
 } from "../ir/util/api-surface.js";
 import { bytesType } from "../ir/util/bytes-type.js";
@@ -631,7 +630,7 @@ function aggregateOperations(
   reqName: ReturnType<typeof requestComponentNamer>,
   doc: Document,
 ): void {
-  for (const op of servedOperations(contextOperations(ctx))) {
+  for (const op of mountedOperations(ctx)) {
     const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
     if (!agg) continue;
     if (op.polymorphicBase) {

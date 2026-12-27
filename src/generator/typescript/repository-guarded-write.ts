@@ -151,7 +151,7 @@ export function onHandle(observe: DeleteObserve | undefined, body: string[]): st
     return inWork(DB, "    ", "", indented(body), observe.inTx);
   }
   return [
-    `    await this.work.run(async (handle) => {`,
+    `    await this.#work.run(async (handle) => {`,
     `      const tx = ${T.sqlOf}<${DB}>(handle);`,
     ...body.map((l) => `  ${l}`),
     `    });`,

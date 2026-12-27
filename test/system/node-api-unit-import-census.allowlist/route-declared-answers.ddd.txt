@@ -1,3 +1,1 @@
-route-declared-answers.ddd d/shop-api/article.routes.ts repository sales/article.repository
-route-declared-answers.ddd d/shop-api/routes.ts host-schema host/schema
 route-declared-answers.ddd d/shop-api/routes.ts repository sales/article.repository

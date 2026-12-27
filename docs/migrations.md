@@ -932,6 +932,12 @@ optional; the default of an added field changed or removed; and an event that
 is no longer declared and applied. The fix is a new event name, with the old
 event still declared, with its `apply`, while the log holds it.
 
+The log's rows also name their stream, the event-sourced aggregate or workflow
+(`stream_type`), and the entry records those names (`eventStreams`). An
+aggregate that is renamed without a table step leaves its history unread, so
+that is refused too: write the step `Account -> Wallet` in a migration block,
+which renames the rows.
+
 ```ddd
 // release 1
 event Deposited { account: Account id, amount: int }

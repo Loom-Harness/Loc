@@ -1,12 +1,11 @@
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { parseHelper, validate } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // The `as { … }` test principal (#3759 / #3469): a context integration `test`
