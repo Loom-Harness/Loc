@@ -1,0 +1,67 @@
+{
+  "title": "A replaced part carries its field gates: building a part from what the caller sent, in the place of another, asks for the read right of its masked fields",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": [
+      "Each operation builds a part with a masked `cost` from the caller's value and puts it in the place of another."
+    ],
+    "seed": [
+      {
+        "path": "/api/jobs",
+        "body": {
+          "name": "ladder"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "a replaced part",
+        "method": "POST",
+        "path": "/api/jobs/{id}/price",
+        "body": {
+          "cost": 5
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "a part inside a replaced part",
+        "method": "POST",
+        "path": "/api/jobs/{id}/archive",
+        "body": {
+          "cost": 5
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "a replaced list of parts",
+        "method": "POST",
+        "path": "/api/jobs/{id}/restep",
+        "body": {
+          "cost": 5
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      }
+    ]
+  }
+}

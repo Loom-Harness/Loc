@@ -1,3 +1,1 @@
-principal-named-aggregate.ddd d/accounts-api/routes.ts host-schema host/schema
 principal-named-aggregate.ddd d/accounts-api/routes.ts repository accounts/user.repository
-principal-named-aggregate.ddd d/accounts-api/user.routes.ts repository accounts/user.repository

@@ -10,6 +10,8 @@ system UncheckedReference {
         product: Catalog.Product id unchecked
         backup: Catalog.Product id? unchecked
         pinned: Catalog.Product id?
+        // A declared `create` names an unchecked field by its plain `X id`.
+        create(item: string, product: Catalog.Product id, backup: Catalog.Product id?, pinned: Catalog.Product id?) { }
       }
     }
 

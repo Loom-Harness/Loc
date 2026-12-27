@@ -146,6 +146,12 @@ export const messages = {
     from: unknown;
   }) =>
     `route '${p.label}': handler '${p.handler}' takes '${p.param}: ${p.record}' from the ${p.from}, which carries text, not a record.  Use a method with a body (\`POST\` / \`PUT\` / \`PATCH\`), or take the record's values as scalar parameters.`,
+  "loom.route-param-undecodable#path-list": (p: {
+    label: unknown;
+    handler: unknown;
+    field: unknown;
+  }) =>
+    `route '${p.label}': handler '${p.handler}' takes the list '${p.field}' from the path, whose placeholder holds one value.  Leave '{${p.field}}' out of the path: a \`GET\` or \`DELETE\` route reads a list from a repeated query key, any other from its body.`,
   "loom.route-param-undecodable#value-object": (p: {
     label: unknown;
     handler: unknown;

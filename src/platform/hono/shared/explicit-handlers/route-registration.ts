@@ -43,8 +43,6 @@ import { commandMiddlewareLines } from "../command-entry.js";
 import { requestKeyBase } from "../effect-key-builder.js";
 import { bodyZod } from "../record-body.js";
 import { serverDefaultCoalesce, wireToDomainExpr } from "../routes-builder.js";
-import { sendsNeedUser } from "../workflow-builder.js";
-import type { SentRecord } from "../workflow-send-builder.js";
 import {
   IDENT,
   type Materialised,
@@ -326,10 +324,9 @@ export function requestLocals(at: {
   readonly hostPrincipal: boolean;
   /** The route reaches a workflow start, which binds its own caller. */
   readonly starts: boolean;
-  readonly records: ReadonlyMap<string, SentRecord>;
   readonly emitTrace: boolean;
 }): RequestLocals {
-  const { h, ctx, request, hatchHost, hostPrincipal, starts, records, emitTrace } = at;
+  const { h, ctx, request, hatchHost, hostPrincipal, starts, emitTrace } = at;
   const { pathSlots, querySlots, bodySlots, headerSlots, formSlots, rawBodySlot, formBody } =
     request;
   const { materialised, bodylessCommand } = request;
@@ -442,9 +439,7 @@ export function requestLocals(at: {
   // A body that reads `currentUser` (a `requires` gate — `getHandler` splices
   // the aggregate's read gate in — or an expression) needs it bound, exactly as
   // the workflow and aggregate routes bind it.
-  const passesOn =
-    (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx)) ||
-    sendsNeedUser(h.statements, records);
+  const passesOn = !h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx);
   if (!starts && hostPrincipal && (handlerNeedsCurrentUser(h, ctx) || passesOn) && !principalAtDoor)
     out.push(handlerUserBind(h, passesOn));
   return { lines: out, paramExprs, principalAtDoor };

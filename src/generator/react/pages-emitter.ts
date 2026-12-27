@@ -315,6 +315,7 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
         c.params,
         new Set(ctx.pageNames.aggregateNames),
         valueObjects,
+        !isBuiltinFrozenPack(ctx.pack.manifest.name),
       );
       out.set(propsPath, propsContent);
       ctx.sourcemap?.file(

@@ -115,7 +115,7 @@ import { runAsUser } from ${J(join(dir, "platform/auth/middleware.ts"))};
 import { anonymousScope, principalScope } from ${J(join(dir, "platform/store.ts"))};
 import { unboundedWork } from ${J(join(dir, "platform/work.ts"))};
 import { ambientWork } from ${J(join(dir, "platform/ambient-work.ts"))};
-import { pass } from ${J(join(dir, "platform/gate.ts"))};
+import { pass as mark } from ${J(join(dir, "platform/gate.ts"))};
 ${Object.keys(SHAPES)
   .map((n) => `import { ${n} } from ${J(join(dir, `desk/${stem(n)}.ts`))};\nimport { ${n}Repository } from ${J(join(dir, `desk/${stem(n)}.repository.ts`))};`)
   .join("\n")}
@@ -129,6 +129,9 @@ const GLOBEX = "22222222-2222-4222-8222-222222222222";
 const ann = { id: "ann", tenantId: ACME, role: "staff" };
 const bo = { id: "bo", tenantId: GLOBEX, role: "staff" };
 
+// A row as its gates module marks it, for a store without an entry.
+const pass = (row, as) => mark(unboundedWork(null, () => null, null), row, as);
+
 export async function run() {
   const checks = [];
   const store = await open();
@@ -138,9 +141,8 @@ export async function run() {
     const delivery = { record: async (raised) => raised, deliver: async () => {}, failed: (_r, e) => { throw e; }, unwritten: (_c, e) => { throw e; } };
     const boScope = await runAsUser(bo, async () => principalScope({ ...bo, operatingTenant: GLOBEX }, GLOBEX));
     const opened = (Repository, caller) => {
-      const repo = new Repository(ambientWork(store.db, events));
-      if (caller) repo.work = unboundedWork(store.db, () => caller, delivery);
-      return repo;
+      const work = caller ? unboundedWork(store.db, () => caller, delivery) : ambientWork(store.db, events);
+      return new Repository(work);
     };
     const items = (list) => (Array.isArray(list) ? list : list.items).map((r) => r.id);
     const list = async (repo) => items(await repo.all(1, 50, "", ""));
@@ -330,12 +332,16 @@ ${STORES[adapter](dir, "fleet")}
 import { migrate } from ${J(join(dir, "platform/migrate.ts"))};
 import { DATABASES, registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
 import { ambientWork } from ${J(join(dir, "platform/ambient-work.ts"))};
-import { pass } from ${J(join(dir, "platform/gate.ts"))};
+import { pass as mark } from ${J(join(dir, "platform/gate.ts"))};
+import { unboundedWork } from ${J(join(dir, "platform/work.ts"))};
 import { Car } from ${J(join(dir, "fleet/car.ts"))};
 import { CarRepository } from ${J(join(dir, "fleet/car.repository.ts"))};
 import { Truck } from ${J(join(dir, "fleet/truck.ts"))};
 import { TruckRepository } from ${J(join(dir, "fleet/truck.repository.ts"))};
 import { VehicleRepository } from ${J(join(dir, "fleet/vehicle.repository.ts"))};
+
+// A row as its gates module marks it, for a store without an entry.
+const pass = (row, as) => mark(unboundedWork(null, () => null, null), row, as);
 
 export async function run() {
   const checks = [];

@@ -1,0 +1,3 @@
+{
+  "test/generator/flutter/reserved-local-names.test.ts#f1a629bef5 :: ir-differs": {"n": 13, "why": "UI page-body builder calls lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"}
+}

@@ -1,4 +1,1 @@
-provenance-result-op.ddd d/ledger-api/invoice.routes.ts host-schema host/schema
-provenance-result-op.ddd d/ledger-api/invoice.routes.ts repository ledger/invoice.repository
-provenance-result-op.ddd d/ledger-api/routes.ts host-schema host/schema
 provenance-result-op.ddd d/ledger-api/routes.ts repository ledger/invoice.repository

@@ -101,9 +101,9 @@
       "status": 200,
       "body": [
         {
-          "name": null,
+          "name": "Acme",
           "role": "clerk",
-          "tenant": "acme"
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -138,7 +138,7 @@
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": "fay"
       }
     },

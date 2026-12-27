@@ -42,6 +42,7 @@ toolchain does today.
 | --- | --- | --- |
 | Sign users in | An OIDC provider; the generated app runs the code flow | [`auth.md`](auth.md) |
 | Gate an action by permission | `permissions { }` and `requires` | [`auth.md`](auth.md) |
+| Limit how often a caller may do something | `rateLimited(5, per: hours(1), by: currentUser.id)` after the gates of an operation, a handler or a workflow `create` | [`13-workflows.md`](language-reference/13-workflows.md#rate-limits) |
 | Let users see only some rows | Row rules in `policy { }` | [`auth.md`](auth.md) |
 | Share one row with a person of its organisation, or with a partner organisation | `has sharing`, `has sharing(partners: P)` | [`auth.md`](auth.md), [`tenancy.md`](tenancy.md) |
 | Hide a field from some roles | `mask unless` | [`auth.md`](auth.md) |
@@ -63,7 +64,7 @@ toolchain does today.
 
 | I need to… | Use | Read |
 | --- | --- | --- |
-| Get working pages for an aggregate | `scaffold` | [`scaffold-macros.md`](scaffold-macros.md) |
+| Get working pages | `has pages(of: [Api]), home` on the ui | [`scaffold-macros.md`](scaffold-macros.md) |
 | Change one generated page, then more | Override by name, then `unfold` | [`customization-gradient.md`](customization-gradient.md) |
 | Write a page by hand | The page primitives | [`page-metamodel.md`](page-metamodel.md) |
 | Keep client state across a reload | A `store` with `persist: local` | [`page-metamodel.md`](page-metamodel.md) |
