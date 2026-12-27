@@ -111,6 +111,7 @@ unenforced #8647 until 2027-03-31 @ not built <= There is no list-plus-list, no 
 unenforced #8647 until 2027-03-31 @ not built <= Frozen targets refuse it.
 unenforced #6001 until 2027-03-31 @ not built <= `x with { field: value }` answers a copy of a value object or a payload record with those fields replaced, and there is no `.copy(…)`.
 run time @ 06-behavior-and-statements.md#assignment----- <= A contained part is changed in place and keeps its id: a single part through its path (`bill.city := t`), a part of a list through a reference by its id (`let l = lines.get(line)  l.qty := q`), which answers 404 for an id the list does not hold.
+run time @ 06-behavior-and-statements.md#assignment----- <= A stored part put in a second place, or once more in its own list, is a copy with a new id.
 loom.assign-through-local @ 06-behavior-and-statements.md#assignment----- <= A write through a local that hides a member of the same name is refused.
 loom.assign-through-local loom.assign-to-id @ 06-behavior-and-statements.md#assignment----- <= A write through a selection that is not a reference (`lines.where(…).first`) is refused, and so is a write to an id.
 loom.target-frozen-unsupported @ 06-behavior-and-statements.md#assignment----- <= Frozen targets refuse a part write.

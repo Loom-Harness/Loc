@@ -1,20 +1,25 @@
 // Where a stored part is put in a second place.
 //
 // A body may put a part it already has somewhere else in the aggregate
-// (`quote := spare`, `others += l`).  What it stores there is the part's value
-// at that moment, as the store reads it back: two parts.  In memory it would be
-// one object in two places, and changing one in place would change the other.
+// (`quote := spare`, `others += l`), or in its own list once more (`lines += l`).
+// What it stores there is a part of its own, with the value of the first at that
+// moment and an id of its own: one object in two places would change in both, and
+// two parts under one id could not be told apart, by `get` or by a table's key.
 // So such a store takes a copy.  What stays in its own containment
 // (`lines := lines.where(…)`) is not copied: a reference bound before
-// (`let l = lines.get(id)`) goes on naming the part the aggregate holds.
+// (`let l = lines.get(id)`) goes on naming the part the aggregate holds.  Nor is
+// a part the body built (`let l = Line { … }  lines += l`): the first store takes
+// the part itself, with the id the body may have read off it, and a later one a
+// copy.
 
 import { LIST_PLUS_ITEM, PART_COPY, PART_GET } from "../../util/collection-ops.js";
 import { exprKey } from "../enrich/mask-flow.js";
 import type { AggregateIR, ExprIR, StmtIR, TypeIR } from "../types/loom-ir.js";
 import { walkStmtExprsDeep } from "../util/walk.js";
-import { partWritesOf, partWritingBodies } from "./part-writes.js";
+import { partWritesOf, partWritingBodies, selectsPartById } from "./part-writes.js";
 
-type Host = Pick<AggregateIR, "parts" | "operations" | "creates" | "appliers">;
+type Host = Pick<AggregateIR, "parts" | "operations" | "creates" | "appliers"> &
+  Partial<Pick<AggregateIR, "functions">>;
 
 /** Collection ops whose answer is elements of the receiver. */
 const KEEPS_ELEMENTS: ReadonlySet<string> = new Set([
@@ -35,9 +40,10 @@ function partOf(t: TypeIR | undefined): string | undefined {
   return t?.kind === "entity" && t.declKind === "part" ? t.name : undefined;
 }
 
-/** The parts that change in place, or hold one that does: the ones a shared
- *  object would show in both places. */
+/** The parts a shared object would show in both places: the ones that change in
+ *  place, or hold one that does, and every part where a body selects one by its id. */
 function changeableParts(agg: Host): ReadonlySet<string> {
+  if (selectsPartById(agg)) return new Set(agg.parts.map((p) => p.name));
   const out = new Set(partWritesOf(agg).written.keys());
   for (let grew = out.size > 0; grew; ) {
     grew = false;
@@ -50,11 +56,22 @@ function changeableParts(agg: Host): ReadonlySet<string> {
   return out;
 }
 
+/** What a store of a part is judged by. */
+interface Scope {
+  agg: Host;
+  changeable: ReadonlySet<string>;
+  lets: ReadonlyMap<string, ExprIR>;
+  /** The `let`s that hold a part the body built and has not stored yet. */
+  fresh: Set<string>;
+}
+
 /** `stmts`, with a copy (`PART_COPY`) of each stored part a statement puts in
  *  another place. */
 export function withPartCopies(agg: Host, stmts: readonly StmtIR[]): StmtIR[] {
   const changeable = changeableParts(agg);
-  return changeable.size === 0 ? [...stmts] : inBody(stmts, changeable, new Map());
+  return changeable.size === 0
+    ? [...stmts]
+    : inBody(stmts, { agg, changeable, lets: new Map(), fresh: new Set() });
 }
 
 /** The parts some body copies, and the parts those hold. */
@@ -75,35 +92,47 @@ export function copiedParts(agg: Host): ReadonlySet<string> {
   return out;
 }
 
-function inBody(
-  stmts: readonly StmtIR[],
-  changeable: ReadonlySet<string>,
-  outer: ReadonlyMap<string, ExprIR>,
-): StmtIR[] {
-  const lets = new Map(outer);
-  const nested = (body: readonly StmtIR[]): StmtIR[] => inBody(body, changeable, lets);
+function inBody(stmts: readonly StmtIR[], outer: Scope): StmtIR[] {
+  const lets = new Map(outer.lets);
+  const scope: Scope = { ...outer, lets };
+  /** The bodies of which one runs: a part stored in any of them is stored. */
+  const branches = (...bodies: (readonly StmtIR[] | undefined)[]): (StmtIR[] | undefined)[] => {
+    const before = [...scope.fresh];
+    const left: ReadonlySet<string>[] = [];
+    const out = bodies.map((body) => {
+      if (!body) return undefined;
+      const fresh = new Set(before);
+      left.push(fresh);
+      return inBody(body, { ...scope, fresh });
+    });
+    for (const name of before) if (left.some((f) => !f.has(name))) scope.fresh.delete(name);
+    return out;
+  };
   return stmts.map((s): StmtIR => {
     switch (s.kind) {
       case "let":
         lets.set(s.name, s.expr);
+        if (isBuilt(s.expr, scope)) scope.fresh.add(s.name);
+        else scope.fresh.delete(s.name);
         return s;
       case "assign":
-      case "add": {
-        const place = placeOf(s);
-        return { ...s, value: owned(s.value, place, changeable, lets) };
+        return { ...s, value: owned(s.value, placeOf(s), scope) };
+      // An item added to the list it is in stands there twice.
+      case "add":
+        return { ...s, value: owned(s.value, "", scope) };
+      case "if": {
+        const [thenBody, elseBody] = branches(s.thenBody, s.elseBody);
+        return { ...s, thenBody: thenBody!, ...(elseBody ? { elseBody } : {}) };
       }
-      case "if":
+      case "variant-match": {
+        const bodies = branches(...s.arms.map((a) => a.body), s.elseBody);
+        const elseBody = bodies.at(-1);
         return {
           ...s,
-          thenBody: nested(s.thenBody),
-          ...(s.elseBody ? { elseBody: nested(s.elseBody) } : {}),
+          arms: s.arms.map((a, i) => ({ ...a, body: bodies[i]! })),
+          ...(elseBody ? { elseBody } : {}),
         };
-      case "variant-match":
-        return {
-          ...s,
-          arms: s.arms.map((a) => ({ ...a, body: nested(a.body) })),
-          ...(s.elseBody ? { elseBody: nested(s.elseBody) } : {}),
-        };
+      }
       case "append":
       case "call":
       case "emit":
@@ -122,7 +151,7 @@ function inBody(
 }
 
 /** The containment a statement writes, as the expression that reads it. */
-function placeOf(s: Extract<StmtIR, { kind: "assign" | "add" }>): string {
+function placeOf(s: Extract<StmtIR, { kind: "assign" }>): string {
   const { into, segments } = s.target;
   return into ? `${exprKey(into.ref)}.${into.member}` : segments.join(".");
 }
@@ -166,16 +195,56 @@ function typeOf(e: ExprIR): TypeIR | undefined {
   }
 }
 
-/** `e` as it is stored at `place`. */
-function owned(
-  e: ExprIR,
-  place: string,
-  changeable: ReadonlySet<string>,
-  lets: ReadonlyMap<string, ExprIR>,
-): ExprIR {
-  const at = (x: ExprIR): ExprIR => owned(x, place, changeable, lets);
+/** Whether every part `e` answers was built by evaluating it. */
+function isBuilt(e: ExprIR, scope: Scope): boolean {
+  const all = (...xs: (ExprIR | undefined)[]): boolean => xs.every((x) => !x || isBuilt(x, scope));
+  switch (e.kind) {
+    case "new":
+      return true;
+    case "paren":
+      return isBuilt(e.inner, scope);
+    case "ternary":
+      return all(e.then, e.otherwise);
+    case "list":
+      return all(...e.elements);
+    case "match":
+      return all(...[...e.arms, ...e.variantArms].map((a) => a.value), e.otherwise);
+    case "ref": {
+      const bound = e.refKind === "let" ? scope.lets.get(e.name) : undefined;
+      return bound !== undefined && isBuilt(bound, scope);
+    }
+    case "call": {
+      if (e.callKind !== "function") return false;
+      const body = scope.agg.functions?.find((f) => f.name === e.name)?.body;
+      return (
+        body !== undefined && "expr" in body && isBuilt(body.expr, { ...scope, lets: new Map() })
+      );
+    }
+    case "method-call":
+      if (e.isCollectionOp && e.member === LIST_PLUS_ITEM) return all(e.receiver, ...e.args);
+      if (!e.isCollectionOp || e.member !== "map") return false;
+      return e.args.every((a) => a.kind === "lambda" && a.body && isBuilt(a.body, scope));
+    default:
+      return false;
+  }
+}
+
+/** The `let` whose value `e` names, through any `let` that only renames it. */
+function letOf(e: ExprIR, lets: ReadonlyMap<string, ExprIR>): string | undefined {
+  if (e.kind === "paren") return letOf(e.inner, lets);
+  if (e.kind !== "ref" || e.refKind !== "let") return undefined;
+  const bound = lets.get(e.name);
+  return (bound && letOf(bound, lets)) ?? e.name;
+}
+
+/** `e` as it is stored at `place`; at none (`""`), as a part of its own. */
+function owned(e: ExprIR, place: string, scope: Scope): ExprIR {
+  const at = (x: ExprIR): ExprIR => owned(x, place, scope);
+  // A lambda runs once per element, so a part built outside it is stored more than once.
   const built = (x: ExprIR): ExprIR =>
-    x.kind === "lambda" && x.body ? { ...x, body: owned(x.body, "", changeable, lets) } : x;
+    x.kind === "lambda" && x.body
+      ? { ...x, body: owned(x.body, "", { ...scope, fresh: new Set() }) }
+      : x;
   switch (e.kind) {
     case "paren":
       return { ...e, inner: at(e.inner) };
@@ -197,11 +266,15 @@ function owned(
     case "new":
       return {
         ...e,
-        fields: e.fields.map((f) => ({ ...f, value: owned(f.value, "", changeable, lets) })),
+        fields: e.fields.map((f) => ({ ...f, value: owned(f.value, "", scope) })),
       };
     case "method-call":
       if (e.isCollectionOp && e.member === LIST_PLUS_ITEM)
-        return { ...e, receiver: at(e.receiver), args: e.args.map(at) };
+        return {
+          ...e,
+          receiver: at(e.receiver),
+          args: e.args.map((a) => owned(a, "", scope)),
+        };
       // `others.map(o => Line { …, box: o.box })` answers what its lambda builds.
       if (e.isCollectionOp && e.member === "map") return { ...e, args: e.args.map(built) };
       break;
@@ -210,10 +283,13 @@ function owned(
   }
   const type = typeOf(e);
   const part = partOf(type);
-  if (type && part !== undefined && changeable.has(part)) {
-    return sourceOf(e, lets) === place ? e : copyOf(e, type);
+  if (!type || part === undefined || !scope.changeable.has(part)) return e;
+  if (place !== "" && sourceOf(e, scope.lets) === place) return e;
+  if (isBuilt(e, scope)) {
+    const held = letOf(e, scope.lets);
+    if (held === undefined || scope.fresh.delete(held)) return e;
   }
-  return e;
+  return copyOf(e, type);
 }
 
 const copyOf = (e: ExprIR, type: TypeIR): ExprIR => ({

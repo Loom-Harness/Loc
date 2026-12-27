@@ -782,6 +782,10 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "reads the type a node carries; a kind that carries none can hold no stored part, and nothing is traversed",
   },
+  "src/ir/plan/part-copies.ts#isBuilt": {
+    standing:
+      "answers whether a value was built here; a kind it does not name answers false, which means a copy is taken, the safe answer",
+  },
   "src/ir/plan/part-copies.ts#owned": {
     standing:
       "follows only the positions a value is stored from (branches, `??`, a list's items, a built part's fields); every other kind IS the stored value, judged by its type",

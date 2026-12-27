@@ -4,6 +4,8 @@
 system PartWrites {
   subdomain D {
     context C has handlers {
+      error TooFew { qty: int }
+
       aggregate Rel has crud {
         name: string
         contains lines: RelLine[]
@@ -47,6 +49,24 @@ system PartWrites {
         operation boxed(line: RelLine id, w: money) {
           let l = this.lines.get(line)
           if l.box != null { l.box.width := w } else { l.box := RelBox { width: 1 } }
+        }
+        // The line stands in the list once more, as a line of its own; then it
+        // leaves, and what is written to it after that is stored nowhere.
+        operation again(line: RelLine id) {
+          let l = lines.get(line)
+          lines += l
+          l.qty := 40
+        }
+        operation drop(line: RelLine id) {
+          let l = lines.get(line)
+          lines -= l
+          l.qty := -1
+        }
+        operation tryQty(line: RelLine id, q: int): string or TooFew {
+          let l = lines.get(line)
+          l.qty := q
+          if q < 1 { fail TooFew { qty: q } }
+          return "ok"
         }
         operation moveTo(city: string): string {
           precondition billed: bill != null
@@ -100,6 +120,24 @@ system PartWrites {
           let l = this.lines.get(line)
           if l.box != null { l.box.width := w } else { l.box := EmbBox { width: 1 } }
         }
+        // The line stands in the list once more, as a line of its own; then it
+        // leaves, and what is written to it after that is stored nowhere.
+        operation again(line: EmbLine id) {
+          let l = lines.get(line)
+          lines += l
+          l.qty := 40
+        }
+        operation drop(line: EmbLine id) {
+          let l = lines.get(line)
+          lines -= l
+          l.qty := -1
+        }
+        operation tryQty(line: EmbLine id, q: int): string or TooFew {
+          let l = lines.get(line)
+          l.qty := q
+          if q < 1 { fail TooFew { qty: q } }
+          return "ok"
+        }
         operation moveTo(city: string): string {
           precondition billed: bill != null
           bill.city := city
@@ -152,6 +190,24 @@ system PartWrites {
           let l = this.lines.get(line)
           if l.box != null { l.box.width := w } else { l.box := DocBox { width: 1 } }
         }
+        // The line stands in the list once more, as a line of its own; then it
+        // leaves, and what is written to it after that is stored nowhere.
+        operation again(line: DocLine id) {
+          let l = lines.get(line)
+          lines += l
+          l.qty := 40
+        }
+        operation drop(line: DocLine id) {
+          let l = lines.get(line)
+          lines -= l
+          l.qty := -1
+        }
+        operation tryQty(line: DocLine id, q: int): string or TooFew {
+          let l = lines.get(line)
+          l.qty := q
+          if q < 1 { fail TooFew { qty: q } }
+          return "ok"
+        }
         operation moveTo(city: string): string {
           precondition billed: bill != null
           bill.city := city
@@ -196,6 +252,7 @@ system PartWrites {
       event QtyChanged { log: Log id  line: LogLine id  qty: int }
       event Relabelled { log: Log id  line: LogLine id  mark: LogMark id  label: string }
       event Moved { log: Log id  city: string }
+      event Repeated { log: Log id  line: LogLine id }
       // Event-sourced: an operation raises the event, and `apply` changes the part.
       aggregate Log persistedAs: eventLog {
         name: string
@@ -219,6 +276,7 @@ system PartWrites {
         operation relabel(line: LogLine id, mark: LogMark id, label: string) {
           emit Relabelled { log: id, line: line, mark: mark, label: label }
         }
+        operation again(line: LogLine id) { emit Repeated { log: id, line: line } }
         operation moveTo(city: string) { emit Moved { log: id, city: city } }
         apply(e: Opened) { name := "x" }
         apply(e: Filled) {
@@ -239,6 +297,11 @@ system PartWrites {
           m.tags -= "t"
           l.marks += LogMark { label: "new", tags: [] }
         }
+        apply(e: Repeated) {
+          let l = lines.get(e.line)
+          lines += l
+          l.qty := 40
+        }
         apply(e: Moved) {
           if bill != null {
             bill.city := e.city
@@ -248,7 +311,7 @@ system PartWrites {
       }
     }
   }
-  api A has routes(of: D)
+  api A has routes(of: D) { httpStatus TooFew -> 422 }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Emb: embedded, Doc: document, Swap: document } }
   resource ev { for: C, kind: eventLog, use: pg }
@@ -296,6 +359,21 @@ system PartWrites {
     expect(A.changeQtyRel(id: e.id, line: line.id, q: 0)).toThrow(500)
     expect(A.getRelById(id: e.id).lines.first().qty).toBe(4)
 
+    // The body leaves the line breaking its rule and refuses: the caller sees the refusal.
+    expect(A.tryQtyRel(id: e.id, line: line.id, q: 0)).toThrow(422)
+    expect(A.getRelById(id: e.id).lines.first().qty).toBe(4)
+
+    A.againRel(id: e.id, line: line.id)
+    let two = A.getRelById(id: e.id).lines
+    expect(two.map(x => `{x.qty}`).join("|")).toBe("40|2|4")
+    expect(two.map(x => x.sku).join("|")).toBe("a|b|a")
+    expect(two.where(x => x.id == line.id).count()).toBe(1)
+    let copy = two.where(x => x.qty == 4).first()
+    expect(copy.marks.map(x => x.label).join("|")).toBe("z|y|new")
+    expect(copy.marks.where(x => x.id == mark.id).count()).toBe(0)
+    A.dropRel(id: e.id, line: line.id)
+    expect(A.getRelById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("2|4")
+
     // An id of no line of this row.
     expect(A.changeQtyRel(id: e.id, line: "00000000-0000-4000-8000-000000000001", q: 3)).toThrow(404)
   }
@@ -335,6 +413,21 @@ system PartWrites {
     expect(A.getEmbById(id: e.id).lines.first().qty).toBe(4)
     expect(A.changeQtyEmb(id: e.id, line: line.id, q: 0)).toThrow(500)
     expect(A.getEmbById(id: e.id).lines.first().qty).toBe(4)
+
+    // The body leaves the line breaking its rule and refuses: the caller sees the refusal.
+    expect(A.tryQtyEmb(id: e.id, line: line.id, q: 0)).toThrow(422)
+    expect(A.getEmbById(id: e.id).lines.first().qty).toBe(4)
+
+    A.againEmb(id: e.id, line: line.id)
+    let two = A.getEmbById(id: e.id).lines
+    expect(two.map(x => `{x.qty}`).join("|")).toBe("40|2|4")
+    expect(two.map(x => x.sku).join("|")).toBe("a|b|a")
+    expect(two.where(x => x.id == line.id).count()).toBe(1)
+    let copy = two.where(x => x.qty == 4).first()
+    expect(copy.marks.map(x => x.label).join("|")).toBe("z|y|new")
+    expect(copy.marks.where(x => x.id == mark.id).count()).toBe(0)
+    A.dropEmb(id: e.id, line: line.id)
+    expect(A.getEmbById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("2|4")
 
     // An id of no line of this row.
     expect(A.changeQtyEmb(id: e.id, line: "00000000-0000-4000-8000-000000000001", q: 3)).toThrow(404)
@@ -376,6 +469,21 @@ system PartWrites {
     expect(A.changeQtyDoc(id: e.id, line: line.id, q: 0)).toThrow(500)
     expect(A.getDocById(id: e.id).lines.first().qty).toBe(4)
 
+    // The body leaves the line breaking its rule and refuses: the caller sees the refusal.
+    expect(A.tryQtyDoc(id: e.id, line: line.id, q: 0)).toThrow(422)
+    expect(A.getDocById(id: e.id).lines.first().qty).toBe(4)
+
+    A.againDoc(id: e.id, line: line.id)
+    let two = A.getDocById(id: e.id).lines
+    expect(two.map(x => `{x.qty}`).join("|")).toBe("40|2|4")
+    expect(two.map(x => x.sku).join("|")).toBe("a|b|a")
+    expect(two.where(x => x.id == line.id).count()).toBe(1)
+    let copy = two.where(x => x.qty == 4).first()
+    expect(copy.marks.map(x => x.label).join("|")).toBe("z|y|new")
+    expect(copy.marks.where(x => x.id == mark.id).count()).toBe(0)
+    A.dropDoc(id: e.id, line: line.id)
+    expect(A.getDocById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("2|4")
+
     // An id of no line of this row.
     expect(A.changeQtyDoc(id: e.id, line: "00000000-0000-4000-8000-000000000001", q: 3)).toThrow(404)
   }
@@ -402,8 +510,15 @@ system PartWrites {
     expect(r.bill.zip).toBeNull()
     expect(r.notes.first().id).toBe(b.notes.first().id)
 
+    // The copy a fold makes has the same id each time the stream is folded.
+    A.againLog(id: e.id, line: line.id)
+    let two = A.getLogById(id: e.id).lines
+    expect(two.map(x => `{x.qty}`).join("|")).toBe("40|2|9")
+    expect(two.where(x => x.id == line.id).count()).toBe(1)
+    expect(A.getLogById(id: e.id).lines.map(x => x.id).join("|")).toBe(two.map(x => x.id).join("|"))
+
     // The stream holds the events; the changed part is their fold.
-    expect(A.logEvents(id: e.id).total).toBe(5)
+    expect(A.logEvents(id: e.id).total).toBe(6)
 
     // An id of no line of this row.
     expect(A.changeQtyLog(id: e.id, line: "00000000-0000-4000-8000-000000000001", q: 3)).toThrow(404)

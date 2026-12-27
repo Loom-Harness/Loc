@@ -167,6 +167,8 @@ interface EntityShape {
   /** True when the aggregate is `persistedAs: eventLog` — gates the
    *  fold/rehydrate emission and flips `emit` to push-and-apply. */
   eventSourced?: boolean;
+  /** A part of an event-sourced aggregate, whose folds build it. */
+  foldsParts?: boolean;
   /** True when the event-sourced stream carries tenant metadata
    *  (`stream-tenancy.ts`) — the repository adopts it onto the folded
    *  instance's `tenantOwned` fields. */
@@ -305,6 +307,7 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     contains: p.contains,
     partWrites: partWritesOf(root),
     copied: copiedParts(root).has(p.name),
+    foldsParts: root.persistedAs === "eventLog",
     derived: p.derived,
     invariants: p.invariants,
     functions: p.functions,
@@ -941,8 +944,10 @@ function renderEntity(
       : []),
   ];
   if (e.copied) {
+    // The fold of an event gives a copy the id every fold of it gives.
+    const mints = e.foldsParts;
     const state = [
-      "id: this._id",
+      `id: ${mints ? `${T.Ids}.${e.name}Id(id() ?? ${T.Ids}.new${e.name}Id())` : `${T.Ids}.new${e.name}Id()`}`,
       "parentId: this._parentId",
       ...e.fields.map((f) => `${f.name}: this.${tsBackingSlot(f.name)}`),
       ...provFields.map(
@@ -950,13 +955,13 @@ function renderEntity(
       ),
       ...e.contains.map((c) => {
         const slot = `this.${tsBackingSlot(c.name)}`;
-        return `${c.name}: ${c.collection ? `${slot}.map((part) => part.copy$())` : `${slot}?.copy$() ?? null`}`;
+        return `${c.name}: ${c.collection ? `${slot}.map((part) => part.copy$(${mints ? "id" : ""}))` : `${slot}?.copy$(${mints ? "id" : ""}) ?? null`}`;
       }),
     ].join(", ");
     partWriteBlock.push(
       "",
-      "  /** @internal The part as it stands, for the body that puts it in a second place. */",
-      `  copy$(): ${e.name} {`,
+      "  /** @internal A part of its own with the value of this one, for the body that puts it in a second place. */",
+      `  copy$(${mints ? "id: () => string | undefined" : ""}): ${e.name} {`,
       `    ${checked ? "const copy = " : "return "}${e.name}._rehydrate({ ${state} });`,
       ...(checked ? ["    copy._touched$ = this._touched$;", "    return copy;"] : []),
       "  }",

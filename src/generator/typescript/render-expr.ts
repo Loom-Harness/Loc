@@ -606,8 +606,9 @@ function renderMethodCall(
     return `${T.partOf}(${recv}, ${JSON.stringify(part)}, ${args[0]})`;
   }
   if (e.isCollectionOp && e.member === PART_COPY) {
-    if (e.receiverType.kind === "array") return `${recv}.map((part) => part.copy$())`;
-    return e.receiverType.kind === "optional" ? `(${recv}?.copy$() ?? null)` : `${recv}.copy$()`;
+    const copy = `copy$(${ctx.foldPartIds ? "() => this._foldPartId()" : ""})`;
+    if (e.receiverType.kind === "array") return `${recv}.map((part) => part.${copy})`;
+    return e.receiverType.kind === "optional" ? `(${recv}?.${copy} ?? null)` : `${recv}.${copy}`;
   }
   if (e.isCollectionOp) {
     return renderCollectionOp(collectionReceiver(e.member, recv), e.member, args, e, ctx);
