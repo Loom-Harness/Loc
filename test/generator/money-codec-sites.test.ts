@@ -80,13 +80,13 @@ describe("ui e2e money literals (#3434)", () => {
       aggregate Rate is optimisticallyConcurrent, has crud { label: string  hourly: money }
     }
   }
-  ui WebApp has scaffold(subdomains: [Sales]) { }
+  ui WebApp has pages(of: [SalesApi]), home { }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   api SalesApi has routes(of: Sales)
   deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000, serves: SalesApi
 }
-  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
   test e2e "money round trip" against webApp {
     let r = ui.rates.create({ label: "x", hourly: money("98.7654") })
     let s = ui.rates.create({ label: "y", hourly: money("42.00") })

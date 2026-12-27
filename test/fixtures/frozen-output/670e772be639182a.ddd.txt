@@ -2,7 +2,7 @@
 system Acme {
   subdomain Sales { context S has handlers { aggregate Order is optimisticallyConcurrent { sku: string } } }
   api SalesApi has routes(of: Sales)
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp {
     framework: svelte
     page Confirm {
       route: "/confirm"

@@ -1,6 +1,6 @@
 // Spec sanity-check for the mantine v7 + v9 coexistence in the
 // playground.  After Phase 1.2 of pack versioning ships, both the
-// bareword `Mantine · aggregate-CRUD storybook` (v7) and the pinned
+// bareword `Mantine · component storybook` (v7) and the pinned
 // `Mantine 9 · pinned storybook` (v9) entries must appear in the
 // example picker.  Selecting the pinned entry must generate a
 // `package.json` whose dependencies declare React 19 / Mantine 9 —
@@ -20,7 +20,7 @@ test("playground dropdown lists both Mantine versions", async ({ page }) => {
 
   const options = await page.locator('[role="option"]').allInnerTexts();
   expect(options.some((o) => /Mantine 9 · pinned storybook/.test(o))).toBe(true);
-  expect(options.some((o) => /Mantine · aggregate-CRUD storybook/.test(o))).toBe(
+  expect(options.some((o) => /Mantine · component storybook/.test(o))).toBe(
     true,
   );
 });

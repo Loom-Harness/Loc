@@ -15,10 +15,7 @@ system MoneyApp {
   resource st { for: Ops, kind: state, use: primary }
   ui App {
     framework: flutter
-    page Home {
-      route: "/"
-      body: Stack { CreateForm { of: Product } }
-    }
+    page Home { route: "/" body: Heading { "App", level: 1 } }
   }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: flutter targets: api ui: App port: 3007 }

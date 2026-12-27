@@ -244,7 +244,7 @@ function renderDeployment(
     platform: elixir,
     contexts: [${context}],
     dataSources: [appState],${serves}
-    ui: WebApp { ${api}: app },
+    ui: ${uiBinding(platform, design, api, "app")},
     port: ${BACKEND_PORT.elixir},
     design: ${design}
   }`;
@@ -267,26 +267,52 @@ function renderDeployment(
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp { ${api}: api },
+    ui: ${uiBinding(platform, design, api, "api")},
     port: ${frontendPort(frontendFramework)},
     design: ${design}
   }`;
 }
 
-/** The ui's `framework:` line, when the starter's frontend is a `web`
- *  deployable rendering a framework other than React (the `web` default). */
-/** The macros that write the ui's pages.  A ui a frozen target renders calls no
- *  api, so it still scaffolds them from the domain. */
-function pageItems(design: DesignPack, api: string): string {
-  return hostReadsThroughApis({
-    platform: "web",
-    framework: FRONTEND_FRAMEWORK_FOR_FORMAT[packFormatOf(design)],
-    design,
-  })
-    ? `pages(of: [${api}]), home`
-    : `scaffold(subdomains: [Core], api: [${api}])`;
+/** Whether the starter's frontend renders a page's calls on an api, so its pages
+ *  are built from the api.  A frozen one gets a page of its own instead. */
+function callsApis(platform: StarterPlatform, design: DesignPack): boolean {
+  return (
+    !isLiveView(platform, design) &&
+    hostReadsThroughApis({
+      platform: "web",
+      framework: FRONTEND_FRAMEWORK_FOR_FORMAT[packFormatOf(design)],
+      design,
+    })
+  );
 }
 
+/** The starter's `ui` block. */
+function renderUi(platform: StarterPlatform, design: DesignPack, sys: string, api: string): string {
+  const framework = uiFrameworkLine(platform, design);
+  if (callsApis(platform, design))
+    return `  ui WebApp has pages(of: [${api}]), home {${framework}
+  }`;
+  return `  // The \`${design}\` design is frozen: its pages call no api, so this ui starts
+  // with one static page.  With \`design: shadcn\` on a React
+  // frontend, \`ui WebApp has pages(of: [${api}]), home\` builds the list, form
+  // and detail pages.
+  ui WebApp {${framework}
+    page Home { route: "/" body: Heading { "${sys}", level: 1 } }
+  }`;
+}
+
+/** The deployable's `ui:` clause: it binds the api the ui's pages call. */
+function uiBinding(
+  platform: StarterPlatform,
+  design: DesignPack,
+  api: string,
+  backend: string,
+): string {
+  return callsApis(platform, design) ? `WebApp { ${api}: ${backend} }` : "WebApp";
+}
+
+/** The ui's `framework:` line, when the starter's frontend is a `web`
+ *  deployable rendering a framework other than React (the `web` default). */
 function uiFrameworkLine(platform: StarterPlatform, design: DesignPack): string {
   if (isLiveView(platform, design)) return "";
   const framework = FRONTEND_FRAMEWORK_FOR_FORMAT[packFormatOf(design)];
@@ -421,8 +447,7 @@ ${domain.source}
 
 ${domain.api.source}
 
-  ui WebApp has ${pageItems(opts.design, domain.api.name)} {${uiFrameworkLine(opts.platform, opts.design)}
-  }
+${renderUi(opts.platform, opts.design, sys, domain.api.name)}
 
 ${deployment}
 }

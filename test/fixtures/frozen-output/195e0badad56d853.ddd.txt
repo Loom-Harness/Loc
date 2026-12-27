@@ -9,7 +9,7 @@ system P {
       route: "/s"
       state { until: datetime = now() }
       action push() { until := now() + days(7) }
-      body: Button("go", onClick: push)
+      body: Button { "go", onClick: push }
     }
   }
   storage primary { type: postgres }

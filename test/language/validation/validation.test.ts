@@ -388,10 +388,8 @@ language Domain { term Order { plural: Orders } }
     });
 
     it("rejects the removed `scaffold*` body sentinels (no longer admissible)", async () => {
-      // The hand-written `scaffold*` page-body primitives (and their IR
-      // phase ⑤c expander) were removed — the only scaffold surface is now
-      // the `has scaffold(...)` page macro, which emits full unfoldable
-      // trees.  A bare `scaffoldList { of: X }` in a page body must fail
+      // The page macros write full unfoldable trees, never a placeholder call:
+      // a bare `scaffoldList { of: X }` in a page body must fail
       // validation as an unknown builder type.
       const { errors } = await parse(`
         system S {
@@ -590,55 +588,43 @@ language Domain { term Order { plural: Orders } }
       expect(errors.length).toBeGreaterThan(0);
     });
 
-    it("rejects a scaffold target that is not a declared module", async () => {
+    it("rejects a `pages` target that is not a declared api", async () => {
       const { errors } = await parse(`
         system S {
           subdomain M { context T has handlers { } }
-          ui WebApp has scaffold(subdomains: [NotAModule]) {
-          }
+          ui WebApp has pages(of: [NotAnApi]) { }
         }
       `);
-      // Phase 4: error originates from the macro expander, which
-      // uses the registered macro's arg kind ('Subdomain') in the message.
-      expect(errors.some((e) => /unknown Subdomain 'NotAModule'/.test(e))).toBe(true);
+      expect(errors.some((e) => /unknown Api 'NotAnApi'/.test(e))).toBe(true);
     });
 
-    it("rejects a scaffold target of the wrong kind (aggregate listed as module)", async () => {
+    it("rejects a `pages` target of the wrong kind (a subdomain listed as an api)", async () => {
       const { errors } = await parse(`
         system S {
           subdomain Sales {
-            context Orders {
+            context Orders has handlers {
               aggregate Order is optimisticallyConcurrent { x: int }
             }
           }
-          ui WebApp has scaffold(subdomains: [Order]) {
-          }
+          ui WebApp has pages(of: [Sales]) { }
         }
-      
-language Domain { term Order { plural: Orders } }
-`);
-      // Order is an Aggregate, not a Subdomain — the lookup against
-      // the Subdomain inventory misses, surfacing as 'unknown Subdomain'.
-      expect(errors.some((e) => /unknown Subdomain 'Order'/.test(e))).toBe(true);
+      `);
+      expect(errors.some((e) => /unknown Api 'Sales'/.test(e))).toBe(true);
     });
 
-    it("silently dedupes the same target listed twice within one scaffold call", async () => {
-      // The legacy directive raised an error here.  The macro
-      // version treats duplicate ref-list elements as benign:
-      // the second occurrence emits pages with names that already
-      // exist, which the expander's override-by-name rule drops
-      // silently.  Outcome is the same number of pages either way.
+    it("dedupes the same api listed twice within one call", async () => {
+      // The second occurrence writes pages whose names already exist, which the
+      // expander's override-by-name rule drops.
       const { errors, model } = await parse(`
         system S {
-          subdomain Sales { context Orders { aggregate Order is optimisticallyConcurrent { x: int } } }
-          ui WebApp has scaffold(aggregates: [Order, Order]) {
-          }
+          subdomain Sales { context Orders has handlers { aggregate Order is optimisticallyConcurrent { x: int } } }
+          api OrdersApi has routes(of: Sales)
+          ui WebApp has pages(of: [OrdersApi, OrdersApi]) { }
         }
       
 language Domain { term Order { plural: Orders } }
 `);
       expect(errors).toEqual([]);
-      // Sanity check: one List page (deduped), not two.
       const { isArea, isPage, isSystem, isUi } = await import(
         "../../../src/language/generated/ast.js"
       );
@@ -646,32 +632,13 @@ language Domain { term Order { plural: Orders } }
       type Node = import("langium").AstNode;
       const sys = (model.members ?? []).find(isSystem);
       const ui = (sys?.members ?? []).find(isUi);
-      // Pages nest in the scaffold's per-aggregate `area`, so collect recursively.
+      // Pages nest in the per-aggregate `area`, so collect recursively.
       const collectPages = (members: readonly Node[]): Page[] =>
         (members ?? []).flatMap((m) =>
           isPage(m) ? [m] : isArea(m) ? collectPages(m.members) : [],
         );
       const orderListPages = collectPages(ui?.members ?? []).filter((p) => p.name === "List");
       expect(orderListPages.length).toBe(1);
-    });
-
-    it("accepts well-formed scaffold directives (modules / aggregates)", async () => {
-      const { errors } = await parse(`
-        system S {
-          subdomain Sales {
-            context Orders {
-              aggregate Order is optimisticallyConcurrent { status: string }
-            }
-          }
-          ui WebApp has scaffold(subdomains: [Sales], aggregates: [Order]) {
-          }
-        }
-      
-language Domain { term Order { plural: Orders } }
-`);
-      // Match expressions in body/etc. emit warnings; we only check
-      // for the absence of errors here.
-      expect(errors).toEqual([]);
     });
 
     it("rejects two pages with the same name in the same ui", async () => {
@@ -933,7 +900,7 @@ language Domain { term Order { plural: Orders } }
       bindUiApis(`
       system S {
         subdomain M { context T has handlers { aggregate Item has crud { name: string } } }
-        ui WebApp has scaffold(subdomains: [M]) { }
+        ui WebApp { page Home { route: "/" body: Text { "Items" } } }
         storage primary { type: postgres }
         resource tState { for: T, kind: state, use: primary }
         deployable api { platform: node, contexts: [T], dataSources: [tState], serves: none port: 3000 }

@@ -320,6 +320,9 @@ export const messages = {
     `an expression, not a name the walker can resolve, so the frontend renders nothing ` +
     `for it and in a text slot the content is silently DROPPED. Call the callee by its ` +
     `name: a primitive, a component, or a page \`action\` on a \`Button\`'s \`onClick:\`.`,
+  "loom.unknown-page-element#page-body": (p: { page: unknown }) =>
+    `the body of page \`${p.page}\` is not a page element, so the page is not generated.  ` +
+    `Put the value in one, \`Text { … }\`.`,
   "loom.unresolved-page-ref": (p: { where: unknown; name: unknown }) =>
     `\`${p.name}\` in a rendered slot names no route parameter, \`state\` field, ` +
     `\`derived\` binding, enclosing lambda parameter, or store field, so the frontend has ` +

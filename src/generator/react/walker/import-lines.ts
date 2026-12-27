@@ -63,6 +63,22 @@ export function renderImportLines(
   return groupedImportLines(imports, (a, b) => a.localeCompare(b), srcImportPrefix);
 }
 
+/** `imports` without the names `code` never says.  A pack declares the imports of a
+ *  primitive as a whole (every part of a `Card`), and one use may write only some of
+ *  them.  A name that stands in a comment or a text counts as said, so an import a
+ *  page needs is never dropped. */
+export function importsSaidIn(code: string, imports: ImportMap): ImportMap {
+  const said = (name: string): boolean => {
+    const local = name.replace(/^type /, "").replace(/^.* as /, "");
+    return new RegExp(`(?<![\\w$])${local.replace(/\$/g, "\\$")}(?![\\w$])`).test(code);
+  };
+  return new Map(
+    [...imports]
+      .map(([from, names]) => [from, new Set([...names].filter(said))] as const)
+      .filter(([, names]) => names.size > 0),
+  );
+}
+
 /** Group api-hook imports by source file so multiple ops on one
  *  aggregate (e.g. `useAllCustomers` + `useCreateCustomer`) collapse
  *  to a single import line — matches the existing scaffold output

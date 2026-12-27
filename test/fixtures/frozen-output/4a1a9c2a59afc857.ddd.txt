@@ -36,20 +36,6 @@ system Ledgerfront {
       body: Heading { "Pricing page" }
     }
     page Plain { route: "/plain" body: Heading { "Plain Page" } }
-    page Invoice(id: Invoice id) {
-      route: "/invoices/:id"
-      body: QueryView {
-        of: BillingApi.Invoice.byId(id),
-        single: true,
-        data: i => Stack {
-          Text { i.label },
-          Text { `Total {i.amount, number, ::currency/EUR}` },
-          DateDisplay { i.issuedOn },
-          ProvenanceInfo(of: i, field: "total"),
-          Action { i.reprice }
-        }
-      }
-    }
   }
 
   deployable phoenixApp {
@@ -58,7 +44,7 @@ system Ledgerfront {
     contexts: [Invoicing]
     dataSources: [invoiceState]
     serves: BillingApi
-    ui: WebApp { BillingApi: phoenixApp }
+    ui: WebApp
     port: 4000
   }
 }

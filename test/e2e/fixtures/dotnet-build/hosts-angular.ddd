@@ -20,15 +20,16 @@ system HostsAngular {
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp {
     framework: angular
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
   deployable app {
     platform: dotnet
     contexts: [Orders]
     dataSources: [ordersState]
     serves: SalesApi
-    ui: WebApp { SalesApi: app }
+    ui: WebApp
     port: 8080
     design: angularMaterial
   }
