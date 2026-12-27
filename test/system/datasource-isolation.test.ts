@@ -258,13 +258,13 @@ describe("resource isolationLevel — end-to-end emit", () => {
   };
 
   it("node (drizzle) transactional workflow picks up the dataSource's isolationLevel", async () => {
-    const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional"));
+    const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional: default"));
     expect(body).toMatch(/work\.transaction\(async \(work\) => \{[\s\S]*\}, "serializable"\)/);
   });
 
   it("node (mikroorm) transactional workflow picks up the dataSource's isolationLevel", async () => {
     const body = await nodeWorkflows(
-      nodeModel("node { persistence: mikroorm }", "bumpCredit transactional"),
+      nodeModel("node { persistence: mikroorm }", "bumpCredit transactional: default"),
     );
     expect(body).toMatch(/\}, "serializable"\)/);
   });
@@ -297,7 +297,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
   ];
   for (const [platform, pinned] of cases) {
     it(`${platform}: only a transactional workflow pins the dataSource isolationLevel`, async () => {
-      const tx = await allFiles(platform, "bumpCredit transactional");
+      const tx = await allFiles(platform, "bumpCredit transactional: default");
       expect(tx.some(([, body]) => pinned.test(body))).toBe(true);
       const plain = await allFiles(platform, "bumpCredit");
       expect(plain.filter(([, body]) => pinned.test(body)).map(([k]) => k)).toEqual([]);
