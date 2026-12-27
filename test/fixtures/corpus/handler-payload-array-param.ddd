@@ -1,23 +1,24 @@
-// A routed handler takes an array of payload records, and one that is named
-// `body`: the request is read into a local that never shares a name with a
-// handler parameter.
+// A request record holds an array of value objects, and a field named `body`:
+// the request is read into a local that never shares a name with a field.
 system HandlerPayloadArrayParam {
   subdomain Desk {
     context Support has handlers {
       aggregate Note is optimisticallyConcurrent, has crud { text: string }
-      payload Row { name: string  weight: int }
-      commandHandler Import(rows: Row[]): int {
-        return rows.length
+      valueObject Row { name: string  weight: int }
+      command Import { rows: Row[] }
+      commandHandler Import(cmd: Import): int {
+        return cmd.rows.length
       }
-      queryHandler Echo(body: string): string {
-        return body
+      query Echo { body: string }
+      queryHandler Echo(q: Echo): string {
+        return q.body
       }
     }
   }
 
   api DeskApi has routes(of: Desk) {
-    route POST "/rows" -> Support.Import
-    route POST "/echo" -> Support.Echo
+    route POST "/rows" send Support.Import
+    route POST "/echo" send Support.Echo
   }
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
@@ -29,7 +30,7 @@ system HandlerPayloadArrayParam {
     port: 4000
   }
 
-  test e2e "an array of payload records and a parameter named body reach the handler" against d {
+  test e2e "an array of value objects and a field named body reach the handler" against d {
     expect(DeskApi.import(rows: [{ name: "a", weight: 1 }, { name: "b", weight: 2 }])).toBe(2)
     expect(DeskApi.echo(body: "hi")).toBe("hi")
     // The derived routes of the aggregate that backs the datasource.

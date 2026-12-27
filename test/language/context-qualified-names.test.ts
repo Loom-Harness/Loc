@@ -240,7 +240,8 @@ describe("an unqualified name means the local declaration first", () => {
       `event Seen { k: Feed id }
        aggregate Feed has crud { n: int }
        projection Thing keyed by k { k: Feed id  lm: int  on(e: Seen) { lm := 1 } }
-       queryHandler L1(): Thing[] { let r = Thing.all()  return r }`,
+       query L1 { }
+       queryHandler L1(q: L1): Thing[] { let r = Thing.all()  return r }`,
       ["aggregate", "workflow"],
     ],
     [

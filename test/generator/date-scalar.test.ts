@@ -25,8 +25,9 @@ system Clinic {
         derived gap: int = date.daysUntil(date)
       }
       criterion Before(cutoff: date) of Patient = this.date < cutoff
-      queryHandler ListBefore(cutoff: date): Patient[] {
-        let r = Patient.all(Before(cutoff))
+      query ListBefore { cutoff: date }
+      queryHandler ListBefore(q: ListBefore): Patient[] {
+        let r = Patient.all(Before(q.cutoff))
         return r
       }
     }

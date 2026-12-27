@@ -65,10 +65,10 @@ system RateLimited {
     }
   }
   api DeskApi has routes(of: Ops) {
-    route POST "/desk/import" -> Desk.ImportNotes
-    route POST "/desk/settle" -> Desk.SettleNotes
-    route POST "/desk/stamp" -> Desk.StampNote
-    route GET "/desk/ping/{key}" -> Desk.PingDesk
+    route POST "/desk/import" send Desk.ImportNotesCommand
+    route POST "/desk/settle" send Desk.SettleNotesCommand
+    route POST "/desk/stamp" send Desk.StampNoteCommand
+    route GET "/desk/ping/{key}" send Desk.PingDeskQuery
     httpStatus Closed -> 409
   }
   storage primary { type: postgres }

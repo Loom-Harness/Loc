@@ -10,7 +10,7 @@ import { queryRecordName } from "./_handlers-shared.js";
  *
  *   ↓ ShopApi gains
  *
- *   route GET "/orders/by_code" -> Shop.GetOrderByCode
+ *   route GET "/orders/by_code" send Shop.GetOrderByCode
  *
  *  The path is the one a declared repository `find` named like the read had
  *  (`find byCode(code)` → `GET /orders/by_code?code=…`): the read's params ride
@@ -25,8 +25,8 @@ export default defineMacro({
   target: "api",
   apiVersion: 1,
   description:
-    "Emits the GET route (on the aggregate collection route + the read's name) that binds " +
-    "to the single-row queryHandler getHandler emits for the same criterion or unique key.",
+    "Emits the GET route (on the aggregate collection route + the read's name) that sends " +
+    "the record of the single-row queryHandler getHandler emits for the same criterion or unique key.",
   params: {
     of: { kind: "ref", of: ["Criterion", "Aggregate"] },
     key: { kind: "string", default: "" },

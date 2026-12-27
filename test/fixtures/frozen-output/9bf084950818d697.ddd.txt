@@ -74,8 +74,9 @@ system PolicyDocument {
       criterion ThingsByLabel(l: string) of Thing = this.label == l
       // PAGED: a non-relational repository serves a criterion read through the
       // synthesised paged find; an unpaged `run` has no repository method there.
-      queryHandler ListThingsByLabel(l: string): Thing paged {
-        let r = Thing.all(ThingsByLabel(l))
+      query ListThingsByLabel { l: string }
+      queryHandler ListThingsByLabel(q: ListThingsByLabel): Thing paged {
+        let r = Thing.all(ThingsByLabel(q.l))
         return r
       }
 
@@ -96,7 +97,7 @@ system PolicyDocument {
   }
 
   api MainApi has routes(of: Core) {
-    route GET "/things/by_label/{l}" -> Main.ListThingsByLabel
+    route GET "/things/by_label/{l}" send Main.ListThingsByLabel
   }
   storage primary { type: postgres }
   resource mainState { for: Main, kind: state, use: primary, shape: { Thing: document, Note: document } }

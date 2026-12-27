@@ -24,24 +24,27 @@ system Shop {
       criterion OrdersByStatus(s: Status) of Order = this.status == s
       criterion OrdersPlacedBefore(t: datetime) of Order = this.placedAt < t
       criterion OrdersOver(m: money) of Order = this.total > m
-      queryHandler ListOrdersByStatus(s: Status): Order[] {
-        let r = Order.all(OrdersByStatus(s))
+      query ListOrdersByStatus { s: Status }
+      queryHandler ListOrdersByStatus(q: ListOrdersByStatus): Order[] {
+        let r = Order.all(OrdersByStatus(q.s))
         return r
       }
-      queryHandler ListOrdersPlacedBefore(t: datetime): Order[] {
-        let r = Order.all(OrdersPlacedBefore(t))
+      query ListOrdersPlacedBefore { t: datetime }
+      queryHandler ListOrdersPlacedBefore(q: ListOrdersPlacedBefore): Order[] {
+        let r = Order.all(OrdersPlacedBefore(q.t))
         return r
       }
-      queryHandler ListOrdersOver(m: money): Order[] {
-        let r = Order.all(OrdersOver(m))
+      query ListOrdersOver { m: money }
+      queryHandler ListOrdersOver(q: ListOrdersOver): Order[] {
+        let r = Order.all(OrdersOver(q.m))
         return r
       }
     }
   }
   api ShopApi has routes(of: S) {
-    route GET "/orders/by_status/{s}" -> Sales.ListOrdersByStatus
-    route GET "/orders/placed_before/{t}" -> Sales.ListOrdersPlacedBefore
-    route GET "/orders/over/{m}" -> Sales.ListOrdersOver
+    route GET "/orders/by_status/{s}" send Sales.ListOrdersByStatus
+    route GET "/orders/placed_before/{t}" send Sales.ListOrdersPlacedBefore
+    route GET "/orders/over/{m}" send Sales.ListOrdersOver
   }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
