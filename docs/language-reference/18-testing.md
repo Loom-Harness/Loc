@@ -111,7 +111,7 @@ The test name becomes the vitest `it(...)` label verbatim; on xUnit it is both t
 
 ### Gates and the actor
 
-A unit test runs as the **test principal** ([D-GENERATED-TESTS](../decisions/D-GENERATED-TESTS.md)): one actor built from `user { … }`, with every permission the catalogue declares. An operation's `requires` gates run in the unit test as they run over HTTP: the route checks a leading `requires` before it calls the domain method, so a test that calls the method checks it too, against that actor. The default actor passes; a test about authorization names its actor in the head, `as { … }`, and the gate refuses it with the same rejection a `requires` raises, which a bare `toThrow()` accepts.
+A unit test runs as the **test principal** ([D-GENERATED-TESTS](../decisions/D-GENERATED-TESTS.md)): one actor built from `user { … }`, with every permission the catalogue declares. An operation's `requires` gates run in the unit test as they run over HTTP: the route checks a leading `requires` before it calls the domain method, so a test that calls the method checks it too, against that actor. The default actor holds every permission but no role you declared: its `role` is a placeholder string. So a permission gate passes as it stands, and a gate that reads `currentUser.role` needs an actor in the head: `test "…" as { role: "librarian" } { … }`. A test about a refusal names one too, and the gate refuses it with the same rejection a `requires` raises, which a bare `toThrow()` accepts.
 
 ```ddd
 subdomain Selling {
@@ -308,7 +308,7 @@ current_user = EWeb.Platform.Auth.as_principal(%{id: "00000000-0000-0000-0000-00
 assert is_nil(r)
 ```
 
-A claim names a field of the system's `user { … }` block (`loom.test-principal-unknown-claim`; no block at all is `loom.test-principal-no-user`) and takes fixed data of its type — a string literal for a `string`, `guid` or `<Agg> id` claim (a UUID for the last two), `true` or `false` for a `bool` one in a `test e2e` (`as { email: "hana@x.test", emailVerified: true }`), a list of string literals for a `string[]` one (`loom.test-principal-claim-type`; anything but a literal is `loom.test-principal-value`, a claim set twice `loom.test-principal-duplicate-claim`). The context rung takes a principal in the head and as a body line, an aggregate unit test in the head ([Gates and the actor](#gates-and-the-actor)); anywhere else the clause is `loom.test-principal-placement`. Without `auth: required` nothing reads a principal and none is bound.
+A claim names a field of the system's `user { … }` block (`loom.test-principal-unknown-claim`; no block at all is `loom.test-principal-no-user`) and takes fixed data of its type — a string literal for a `string`, `guid` or `<Agg> id` claim (a UUID for the last two), `true` or `false` for a `bool` one in a `test e2e` (`as { email: "hana@x.test", emailVerified: true }`), a list of string literals for a `string[]` one (`loom.test-principal-claim-type`; anything but a literal is `loom.test-principal-value`, so a claim can't hold the id of a row the test creates: match such a row on a claim you choose yourself, like `id` or `email`; a claim set twice `loom.test-principal-duplicate-claim`). The context rung takes a principal in the head and as a body line, an aggregate unit test in the head ([Gates and the actor](#gates-and-the-actor)); anywhere else the clause is `loom.test-principal-placement`. Without `auth: required` nothing reads a principal and none is bound.
 
 ## `test e2e "…" against <Deployable>` — a live end-to-end test
 
@@ -529,7 +529,7 @@ The rules:
 
 - There is one clock. It is what `now()`, `today()`, stamps, expiry and timer periods read, in generated and hand-written code alike. `now()` in the test body after an `advance` reads it too.
 - An advance is downtime the timers slept through: each timer with a boundary inside it fires **once**, before `advance` returns. `advance 31d` over a daily `cron:` gives one tick, not 31. An event's listeners still run as they normally do.
-- Every block starts back on the wall clock.
+- Every block starts back on the wall clock, but on the same database: it sees the rows the blocks before it wrote, so give each block its own data.
 - Token expiry stays on the wall clock, so advancing never signs the test out. What the database clock measures does not move either: a request-dedupe key's 24 hours.
 - The backend serves the clock only under the test reset's opt-in (`TEST_RESET=1` with a `TEST_RESET_TOKEN`, and the suite holding the same token against a loopback address); without it the block fails and says so. A production process has no way to move time. The entry is `H6-clock` in the [harness contract](../harness-contract.md).
 - `advance` is written in a `test e2e` against a backend. A unit `test` or a ui block is `loom.e2e-advance-placement`, and a frozen backend is `loom.target-frozen-unsupported`.

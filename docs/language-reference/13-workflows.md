@@ -507,14 +507,14 @@ The workflow body draws from a narrowed statement set — distinct from an aggre
 
 | Form | Meaning |
 |---|---|
-| `let x = Agg.create(field: expr, …)` | Factory call, named or positional. Always saved at workflow exit, in declaration order. |
+| `let x = Agg.create(field: expr, …)` | In a `commandHandler` only: a factory call, named or positional, saved at the end of the body, in declaration order. A workflow sends a command instead ([`send`](#send)). |
 | `let x = Agg.get(idExpr)` / `Agg.getBy(col: v)` | Load by id or by a declared `unique (…)` key — throws `AggregateNotFound` → 404 if missing; result is non-nullable. |
 | `let x = Agg.find(<Criterion>)` / `Agg.find(id)` / `Agg.findBy(col: v)` | An optional read: `x` is `T?` (the first match, or none). It is read through a null test (`x == null`, `x ?? y`) or narrowed by `if let`; a member read or an op-call on it un-narrowed is `loom.nullable-receiver`. |
 | `let xs = Agg.all(<Retrieval>(args), page?)` / `Agg.all(<Criterion>, page?)` | Bind an aggregate **array** — consumable only by a `for` loop. |
 | `for x in xs { … }` | Iterate an aggregate array; per-iteration op-calls save inside the loop. |
 | `if let x = Agg.find(<Criterion>) { … } else { … }` / `if let x = Agg.find(id) { … }` / `if let x = y { … }` | Single-result lookup — a criterion, `findById`, `findBy`, or an optional binding already in scope; `x` bound (non-null) only in the then-branch. |
 | `if cond { … } else if cond { … } else { … }` | Branch on a boolean. Each branch is its own scope (a `let` in it does not leak out) and may hold any statement of this table, nested `for` / `if let` / `match` / `if` included. Each branch saves, at its own end, every binding it dirties — the ones it declares and the ones declared before the `if` — so a row the taken branch leaves alone is not written. A `return` in a branch is `loom.workflow-return-not-last` / `loom.handler-return-not-last`. |
-| `name.op(args)` | Invoke a public operation on a let-bound aggregate (its own preconditions / invariants run inside the call). `private` ops are rejected (`loom.workflow-private-operation`). |
+| `name.op(args)` | In a `commandHandler` only, as above: invoke a public operation on a let-bound aggregate (its own preconditions / invariants run inside the call). `private` ops are rejected (`loom.workflow-private-operation`). |
 | `let r = name.op(args)` | The same call, its result bound to `r`. Saved exactly like the statement — except a result with an `error` variant, which must be matched (see [below](#matching-a-mutating-calls-result)). |
 | `precondition Expr` / `requires Expr` | Guard → 400 (`DomainError`) / 403 (`ForbiddenError`). |
 | `emit Event { … }` | Workflow-level event; a durable one writes its outbox rows in the workflow's commit, the rest drain after it. |

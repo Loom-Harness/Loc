@@ -675,8 +675,8 @@ and `DELETE` routes — alongside the `GET /{id}` and list reads every
 aggregate has.  An aggregate without `crud` gets only the read side
 (`get` + `all`); `crud` is what adds the write side.
 
-Which fields become parameters is decided per-surface (see the access
-modifier matrix in [`language.md`](language.md)):
+Which fields become parameters is decided per-surface (see
+[access modifiers](language-reference/03-domain-modeling.md#access-modifiers)):
 
 - `managed` / `token` / `internal` are dropped from both — they're not
   client-supplied.
@@ -699,8 +699,8 @@ The same holds for a `when`-gated transition (`operation close() when status ==
 Resolved { status := Closed }`) and for a `precondition` that reads the field it
 assigns (and no operation parameter).  Loom raises the warning `loom.update-gate-suggestion` when it sees any
 of these shapes (a counted warning, never an error); `managed = <default>`
-additionally keeps the field off `create` (see [`language.md`](language.md) →
-"Field access modifiers").
+additionally keeps the field off `create` (see
+[access modifiers](language-reference/03-domain-modeling.md#access-modifiers)).
 
 ### The `update` body is a merge patch
 
@@ -829,9 +829,8 @@ aggregate Account is softDeletable, optimisticallyConcurrent has crud(updateOnly
 
 ### `requires:` — gating the emitted members
 
-An aggregate `create` / `destroy` has **no header `requires` clause**:
-its gate is a body STATEMENT, and under `has crud` the body belongs
-to the macro.  So under `auth { enforcement: denyByDefault }` a bare
+Under `has crud` the members belong to the macro, so there is no header
+to write a `requires` on.  So under `auth { enforcement: denyByDefault }` a bare
 `has crud` cannot validate — three `loom.default-deny-ungated`
 errors on members you have no surface to edit.
 
@@ -850,8 +849,8 @@ aggregate Product is optimisticallyConcurrent, has crud(requires: CatalogManager
 }
 ```
 
-Source-equivalent — the macro splices exactly the statement you would
-have hand-written, first in each body:
+Source-equivalent — the macro writes the gate you would have written
+in each header:
 
 ```ddd
 create(sku: string) requires CatalogManager() {

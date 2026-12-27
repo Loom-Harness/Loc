@@ -103,7 +103,7 @@ sit side by side so you can compare.
 
 ## A complete example
 
-One context with a value, an event, entity parts, invariants, operations, a test and a criterion:
+One context with a value, an event, entity parts, invariants, operations, a test and a criterion. A file of your own starts with the line `version 1`; the examples in this reference leave it out:
 
 ```ddd
 context Sales {

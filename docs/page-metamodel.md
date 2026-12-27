@@ -1383,7 +1383,7 @@ api routes:
 | `<Api>.get<Agg>ById(id: id)` | the by-id fetch |
 | `<Api>.get<Agg>History(id: id)` | the derived entity trail, on a **change-audited** aggregate ([`audit.md`](audit.md)) |
 | `<Api>.<operation>(args…)` | any other read the api routes, such as the one `pagedHandler` / `pagedRoute` give a criterion |
-| `<Api>.get<Projection>()` / `<Api>.list<Projection>()` | a readable query-time projection ([`projections`](language.md)) |
+| `<Api>.get<Projection>()` / `<Api>.list<Projection>()` | a readable query-time projection ([`projections`](language-reference/10-repositories-and-queries.md#projection--the-read-model)) |
 
 An aggregate, workflow or projection named directly (`X.all`, `X.byId(id)`) is refused with the api call to write
 (`loom.ui-read-api-shaped`, `loom.ui-call-api-shaped`).  Anything else names no declaration, and is refused with

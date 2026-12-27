@@ -3,7 +3,8 @@
 Loom is a language for **Domain-Driven Design**. A `.ddd` file describes a system: its
 bounded contexts, what each one stores and does, the APIs and pages that serve it, and the
 deployables that run it. The compiler generates the backends, frontends and database
-migrations from it.
+migrations from it. A file of your own starts with the line `version 1`; the examples on
+these pages leave it out.
 
 ```ddd
 context Sales {

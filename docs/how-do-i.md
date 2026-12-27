@@ -8,10 +8,11 @@ toolchain does today.
 
 | I need to… | Use | Read |
 | --- | --- | --- |
-| Keep a rule true for one record | An `invariant` on the aggregate, checked after every operation | [`language.md`](language.md) |
-| Validate a value wherever it appears | A `valueObject` with its own `invariant` | [`language.md`](language.md) |
-| Refuse an action in the wrong state | A `when` gate on the operation; a `precondition` for a check that reads the arguments | [`language.md`](language.md) |
-| Forbid two rows with the same key | `unique (a, b)` on the aggregate | [`language.md`](language.md) |
+| Keep a rule true for one record | An `invariant` on the aggregate, checked after every operation | [Invariants](language-reference/07-invariants-derived-functions.md#invariant--a-checked-predicate) |
+| Validate a value wherever it appears | A `valueObject` with its own `invariant` | [`valueObject`](language-reference/03-domain-modeling.md#valueobject) |
+| Refuse an action in the wrong state | A `when` gate on the operation; a `precondition` for a check that reads the arguments | [Guards](language-reference/06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422) |
+| Forbid two rows with the same key | `unique (a, b)` on the aggregate | [`unique`](language-reference/03-domain-modeling.md#unique---the-set-level-invariant) |
+| Allow one open row per key, such as one running loan per tool | `unique (tool, open)` with `open: bool? internal = true`, set to `null` when the row closes: an empty value never collides. A gate `requires not (exists Loan as o where …)` does not hold this rule: it sees only the rows the caller may read | [`unique`](language-reference/03-domain-modeling.md#unique---the-set-level-invariant) |
 | Keep a rule true across rows that share a key, such as no two bookings of one room on one day | Make the key an aggregate and hold the entries as its parts, so the rule is an `invariant` inside one aggregate; or check and write in a `transactional(serializable)` workflow | [`capabilities.md`](capabilities.md), [`workflow.md`](workflow.md) |
 | Stop two people overwriting each other | `is optimisticallyConcurrent`: a write checks the version it read, and a stale write is refused | [`capabilities.md`](capabilities.md) |
 | Change two aggregates together or not at all | A `transactional` workflow | [`workflow.md`](workflow.md) |
@@ -23,7 +24,7 @@ toolchain does today.
 | --- | --- | --- |
 | React when something happens | An `event`, and a workflow entry that listens to it | [`workflow.md`](workflow.md) |
 | Tell another deployable that something happened | A `channel` over a broker | [`channels.md`](channels.md) |
-| Do something at a time (a reminder, an expiry, a nightly job) | A date field on the row, a timer that ticks, and a workflow that picks up the rows that are due | [`language.md`](language.md), [`workflow.md`](workflow.md) |
+| Do something at a time (a reminder, an expiry, a nightly job) | A date field on the row, a timer that ticks, and a workflow that picks up the rows that are due | [`timerSource`](language-reference/13-workflows.md#timersource--time-as-an-event-source), [`workflow.md`](workflow.md) |
 | Run a process of several stages | A `workflow` with state: one block to start it and a reaction per later stage, with compensation as a reaction to the failure event | [`workflow.md`](workflow.md#sequences-and-compensation) |
 
 ## Reading data
@@ -31,7 +32,7 @@ toolchain does today.
 | I need to… | Use | Read |
 | --- | --- | --- |
 | Name a filter and reuse it | A `criterion`, or a `retrieval` with a sort | [`criterion.md`](criterion.md) |
-| Show a joined or aggregated view | A `projection` | [`language.md`](language.md) |
+| Show a joined or aggregated view | A `projection` | [`projection`](language-reference/10-repositories-and-queries.md#projection--the-read-model) |
 | Put counts and sums on a home page | `dashboard` | [`scaffold-macros.md`](scaffold-macros.md) |
 | Return a list in pages | The `paged` carrier | [`payloads.md`](payloads.md) |
 | Read one type through its base | An abstract aggregate and `find all <Base>` | [`inheritance.md`](inheritance.md) |

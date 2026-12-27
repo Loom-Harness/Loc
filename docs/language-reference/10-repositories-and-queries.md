@@ -1112,7 +1112,7 @@ from(order in D.Catalog.Order, where: not order.is_deleted,
 ```
 ::: end
 
-**No paging, no `order by`.** A projection read returns the whole row list — there is no `paged` carrier or sort clause on a projection (the grammar reserves `order by` for a later slice; no `loom.projection-paged-*` code exists). Grouped reads are ordered by their grouping columns; for a paged list, use a paged `queryHandler` ([above](#orderall--the-paged-queryhandler)).
+**No `order by`.** A projection has no sort clause. A grouped read is ordered by its grouping columns. A list read answers one page (`{ items, page, pageSize, total, totalPages }`), so a page shows it in a `QueryView` with `paged: true`.
 
 ### Parameters — the only filter input
 
