@@ -1,3 +1,1 @@
-invariant-formatting.ddd d/invoices-api/invoice.routes.ts repository invoices/invoice.repository
-invariant-formatting.ddd d/invoices-api/routes.ts host-schema host/schema
 invariant-formatting.ddd d/invoices-api/routes.ts repository invoices/invoice.repository

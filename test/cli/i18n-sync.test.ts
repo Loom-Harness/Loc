@@ -10,6 +10,7 @@ import { extractCatalog } from "../../src/cli/i18n/extract.js";
 import { runI18nCheck, runI18nInit, runI18nStatus, runI18nSync } from "../../src/cli/i18n/index.js";
 import { readNamespaceDir, writeNamespaceDir } from "../../src/cli/i18n/tree.js";
 import { joinCatalog, splitCatalog } from "../../src/i18n/namespace.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const SOURCE = `
   system S {
@@ -60,7 +61,7 @@ const writeLock = (flat: Record<string, string>) =>
 
 describe("ddd i18n — extract/init/sync", () => {
   it("extractCatalog surfaces user-visible page text keyed by content hash", async () => {
-    fs.writeFileSync(ddd, SOURCE);
+    fs.writeFileSync(ddd, asRoot(SOURCE));
     const catalog = await extractCatalog(ddd);
     const entries = Object.entries(catalog);
     expect(entries.length).toBeGreaterThan(0);
@@ -81,7 +82,7 @@ describe("ddd i18n — extract/init/sync", () => {
   });
 
   it("init scaffolds an EMPTY locale (untranslated = absent) + a lock snapshot of the source", async () => {
-    fs.writeFileSync(ddd, SOURCE);
+    fs.writeFileSync(ddd, asRoot(SOURCE));
     await runI18nInit(ddd, "fr", { dir });
 
     // Nothing is translated: no `TODO:` values, no entries at all.  One `{}`
@@ -96,7 +97,7 @@ describe("ddd i18n — extract/init/sync", () => {
   });
 
   it("init leaves an existing locale untouched", async () => {
-    fs.writeFileSync(ddd, SOURCE);
+    fs.writeFileSync(ddd, asRoot(SOURCE));
     await runI18nInit(ddd, "fr", { dir });
     const key = Object.keys(await extractCatalog(ddd))[0]!;
     writeLocale("fr", { [key]: "Bienvenue" });
@@ -106,7 +107,7 @@ describe("ddd i18n — extract/init/sync", () => {
   });
 
   it("sync keeps a human translation and reports no new work when source is unchanged", async () => {
-    fs.writeFileSync(ddd, SOURCE);
+    fs.writeFileSync(ddd, asRoot(SOURCE));
     await runI18nInit(ddd, "fr", { dir });
     // Provide a human translation for the page string; every other key stays
     // untranslated (absent).  An unchanged source is then no new work and the
@@ -120,7 +121,7 @@ describe("ddd i18n — extract/init/sync", () => {
   });
 
   it("sync leaves a new source string untranslated (absent) and records it in the lock", async () => {
-    fs.writeFileSync(ddd, SOURCE);
+    fs.writeFileSync(ddd, asRoot(SOURCE));
     await runI18nInit(ddd, "fr", { dir });
     const key = Object.keys(await extractCatalog(ddd))[0]!;
     writeLocale("fr", { [key]: "Bienvenue" });
@@ -129,9 +130,11 @@ describe("ddd i18n — extract/init/sync", () => {
     // Add a second user-visible string, re-extract, re-sync.
     fs.writeFileSync(
       ddd,
-      SOURCE.replace(
-        'Heading { "Welcome" }',
-        'Stack { Heading { "Welcome" }, Text { "Sign in" } }',
+      asRoot(
+        SOURCE.replace(
+          'Heading { "Welcome" }',
+          'Stack { Heading { "Welcome" }, Text { "Sign in" } }',
+        ),
       ),
     );
     await runI18nSync(ddd, { dir });
@@ -182,7 +185,7 @@ const identity = (key: string) => key.split(".").slice(2).join(".");
 
 describe("ddd i18n sync - design-pack family swap", () => {
   it("carries finished translations from shadcn's keys onto mui's on a pack swap", async () => {
-    fs.writeFileSync(ddd, withDesign("shadcn@v4"));
+    fs.writeFileSync(ddd, asRoot(withDesign("shadcn@v4")));
     await runI18nInit(ddd, "de", { dir });
 
     // The pack's chrome really is in the catalog under the shadcn family.
@@ -197,7 +200,7 @@ describe("ddd i18n sync - design-pack family swap", () => {
     await runI18nSync(ddd, { dir });
 
     // Swap the design pack. Nothing else about the model changes.
-    fs.writeFileSync(ddd, withDesign("mui@v7"));
+    fs.writeFileSync(ddd, asRoot(withDesign("mui@v7")));
     const after = await extractCatalog(ddd);
     const muiKeys = packKeys(after, "mui");
     expect(muiKeys.length).toBeGreaterThan(0);
@@ -231,7 +234,7 @@ describe("ddd i18n sync - design-pack family swap", () => {
     // wording. The hash on THEIRS then belongs to a message the translator
     // never saw, and the merge must refuse to move their words onto it - the
     // property that keeps case 5 from becoming "translate once, reuse forever".
-    fs.writeFileSync(ddd, withDesign("shadcn@v4"));
+    fs.writeFileSync(ddd, asRoot(withDesign("shadcn@v4")));
     await runI18nInit(ddd, "de", { dir });
 
     const seeded: Record<string, string> = {};
@@ -244,7 +247,7 @@ describe("ddd i18n sync - design-pack family swap", () => {
     for (const k of shadcnKeys) lock[k] = `REPHRASED ${lock[k]}`;
     writeLock(lock);
 
-    fs.writeFileSync(ddd, withDesign("mui@v7"));
+    fs.writeFileSync(ddd, asRoot(withDesign("mui@v7")));
     await runI18nSync(ddd, { dir });
 
     const de = readLocale("de");
@@ -262,7 +265,7 @@ describe("ddd i18n sync - design-pack family swap", () => {
       return undefined;
     }) as never);
     try {
-      fs.writeFileSync(ddd, withDesign("shadcn@v4"));
+      fs.writeFileSync(ddd, asRoot(withDesign("shadcn@v4")));
       await runI18nInit(ddd, "de", { dir });
 
       // Translate EVERYTHING, so the only thing the swap can disturb is the
@@ -278,7 +281,7 @@ describe("ddd i18n sync - design-pack family swap", () => {
       expect(exits).toEqual([]); // complete + reconciled
 
       // Swap the pack. The keys move, so there IS pending work until sync runs.
-      fs.writeFileSync(ddd, withDesign("mui@v7"));
+      fs.writeFileSync(ddd, asRoot(withDesign("mui@v7")));
       exits.length = 0;
       await runI18nStatus(ddd, { dir });
       await runI18nCheck(ddd, { dir, strict: true });

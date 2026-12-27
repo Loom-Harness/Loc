@@ -50,6 +50,11 @@ system AnonymousListener {
     expect(all.items.where(e => e.who == "queued ann").count).toBe(1)
     expect(all.items.where(e => e.who == "inline ann").count).toBe(1)
   }
+
+  test e2e "no caller writes an entry: only the system does" against d {
+    as { id: "bo", role: "clerk" }
+    expect(DeskApi.createEntry(who: "manual")).toThrow(403)
+  }
 }
 
 language Domain {

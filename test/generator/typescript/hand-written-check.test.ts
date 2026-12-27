@@ -54,9 +54,12 @@ const judge = (files: Record<string, string>): HandWrittenRefusal[] =>
 const inHandler = (text: string): HandWrittenRefusal[] => judge({ [HANDLER]: text });
 
 /** Each restricted name, and a module that declares it. */
-const MODULES = [...Object.values(NODE_FILES), authFile("callers"), "desk/schema.ts"].map((p) =>
-  p.replace(/\.ts$/, ""),
-);
+const MODULES = [
+  ...Object.values(NODE_FILES),
+  authFile("callers"),
+  authFile("middleware"),
+  "desk/schema.ts",
+].map((p) => p.replace(/\.ts$/, ""));
 const RESTRICTED = RESTRICTED_IMPORTS.flatMap((rule) => {
   const module = MODULES.find((m) => rule.from(m));
   if (module === undefined) throw new Error(`no module for ${String(rule.names)}`);

@@ -84,7 +84,7 @@ export interface TsTestUser extends TestPrincipalShape {
 /** The claims of a test's principal as the generated `User` takes them.  The
  *  principal operates in its own tenant, and under a membership the `role` an
  *  `as { … }` names is the role it holds. */
-export function tsPrincipalClaims(
+function tsPrincipalClaims(
   user: TsTestUser,
   overrides: TestPrincipalIR | undefined,
   enums: readonly EnumIR[],

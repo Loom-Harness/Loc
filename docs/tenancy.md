@@ -913,6 +913,30 @@ gives back. Inside a block, a row from outside it that no name holds
 (`Jobs.remove(js.first)`) is refused with the same code, since its tenant cannot be
 checked; bind it first. A name bound in a block does not outlive it.
 
+A block enters a tenant the registry holds and that is open. An id with no registry
+row, and a [closed](#closing-a-tenant) tenant, answer 403 and nothing the body wrote is
+kept, for every caller, the system included (node). The answer says only that the tenant
+cannot be entered; the log says which it was (`org_unknown_denied`,
+`org_closed_denied`). A row the same transaction has just written or removed counts. A
+listener that names no tenant of the registry is retried and parked like any other that
+fails. Only block entry asks this: a token may name a tenant the registry never held, and
+such a caller works in their own empty tenant.
+
+```ddd
+with currentTenant = cmd.org { let note = Note.create(text: cmd.text) }   // 403 when `cmd.org` is no `Org`
+```
+
+```ts
+// node, in runInOrg, before the body runs
+const state = await tenantState(target, handle);
+if (state !== "open") throw new ForbiddenError("Forbidden: the tenant cannot be entered");
+```
+
+A deployable that does not host the registry cannot ask it, so a block there is refused
+(`loom.tenancy-registry-remote-unsupported`). Put its context in the deployable that hosts
+the registry, or make the event `tenantOwned`: the listener then runs in the event's
+tenant and needs no block.
+
 The caller's membership role is read once when the request is admitted, and once at
 each block; a change to the membership counts from the next request or block.
 
@@ -1722,9 +1746,8 @@ workflow remind {
 Inside `with currentTenant = o.tenantId { … }` the body runs in `o`'s tenant — `o.id` for a registry row, `o.tenantId` for a tenant-owned row — and what it creates or changes is saved at the block's end, in that tenant. A tenant-less body already runs as the system principal, so the block gives it a tenant and audits the entry. On node:
 
 ```ts
-await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
-  void currentUser;
-  await dispatchCreateReminder(db, events, { invoice: o.number, note: "repriced" });
+await inTenant(work, o.tenantId, { site: "Billing:1584" }, async (work) => {
+  await dispatchCreateReminder(work, { invoice: o.number, note: "repriced" });
 });
 ```
 

@@ -3,15 +3,18 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type ToolkitOptions, validate } from "../../src/api/index.js";
+import type { ToolkitOptions } from "../../src/api/index.js";
+import * as api from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
 import { fsDesignPackInspector } from "../../src/generator/_packs/loader-fs.js";
 import { TABLE_FILTER_FRAMEWORKS } from "../../src/ir/validate/checks/ui-collection-display-checks.js";
 import { VALUE_MENUS } from "../../src/language/validators/value-menus.js";
 import { FLUTTER_UNRENDERED_PRIMITIVES } from "../../src/util/flutter-deferred-primitives.js";
+import { LANGUAGE_VERSION } from "../../src/util/toolchain-version.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { validate } from "../_helpers/versioned.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 import { COVERED_ELSEWHERE, UNCOVERED } from "./diagnostic-firing-census.data.js";
 
@@ -3940,6 +3943,22 @@ system NoStart {
   // A fill step naming no projection.
   "loom.projection-fill-invalid": `migration "add-overview" { Missing empty }
 ${repoOnly("    aggregate Thing has crud { name: string }")}`,
+  "loom.projection-folds-gated-events": `
+system S {
+  roles { clerk }
+  user { id: string  role: string }
+  subdomain D { context C has handlers {
+    event Booked { booking: Booking id  guest: string }
+    channel Bookings { carries: Booked  delivery: broadcast  retention: ephemeral }
+    aggregate Booking { guest: string  create(guest: string) { guest := guest  emit Booked { booking: id, guest: guest } } }
+    policy { read Booking requires currentUser.role == clerk }
+    projection Seen keyed by booking { booking: Booking id  guest: string  on(e: Booked) { guest := e.guest } }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: none  port: 4000  auth: required }
+}
+`,
   // A projection joining a context of another subdomain (row 504).
   "loom.projection-foreign-source": `
 system P {
@@ -4014,22 +4033,6 @@ system S {
       return xs.count
     }`),
   // A folded projection over an event whose source has a row rule.
-  "loom.projection-folds-gated-events": `
-system S {
-  roles { clerk }
-  user { id: string  role: string }
-  subdomain D { context C has handlers {
-    event Booked { booking: Booking id  guest: string }
-    channel Bookings { carries: Booked  delivery: broadcast  retention: ephemeral }
-    aggregate Booking { guest: string  create(guest: string) { guest := guest  emit Booked { booking: id, guest: guest } } }
-    policy { read Booking requires currentUser.role == clerk }
-    projection Seen keyed by booking { booking: Booking id  guest: string  on(e: Booked) { guest := e.guest } }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: none  port: 4000  auth: required }
-}
-`,
   "loom.projection-row-ruled-source": `
 system S {
   roles { customer }
@@ -6615,8 +6618,8 @@ system VanillaActor {
    `),
   // A source for another language version: read by the pre-scan, ahead of a parse.
   "loom.version-mismatch": "version 999\nsystem S {}\n",
-  "loom.version-misplaced": "system S {}\nversion 0\n",
-  "loom.version-repeated": "version 0\nversion 0\nsystem S {}\n",
+  "loom.version-misplaced": `system S {}\nversion ${LANGUAGE_VERSION}\n`,
+  "loom.version-repeated": `version ${LANGUAGE_VERSION}\nversion ${LANGUAGE_VERSION}\nsystem S {}\n`,
   "loom.web-deployable-missing-ui": spaMissingUi("web"),
   "loom.when-not-bool": orderOps("operation p() when name { total := total + 1 }"),
   "loom.when-private-operation": orderOps(
@@ -7578,7 +7581,9 @@ describe("diagnostic firing census", () => {
   describe("every fixture raises the code it claims", () => {
     for (const [code, source] of Object.entries(ALL_FIXTURES)) {
       it(`${code} fires`, async () => {
-        const raised = (await validate(source, FIXTURE_HOST_OPTIONS[code])).diagnostics.map(
+        // A fixture about the line is the whole source; the helper would write it.
+        const read = code.startsWith("loom.version-") ? api.validate : validate;
+        const raised = (await read(source, FIXTURE_HOST_OPTIONS[code])).diagnostics.map(
           (d) => d.code,
         );
         expect(

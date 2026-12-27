@@ -164,7 +164,7 @@ describe("rule keys — lowering", () => {
         p: Product id
         create(p: Product id, n: int) { precondition some: n > 0 }
         create nightly(p: Product id, n: int) { precondition some: n > 1 }
-        on(l: Low) by l.p { precondition some: l.n > 0 }
+        on(l: Low) by l.p { precondition low: l.n > 0 }
       }
     } } }`);
     const wf = ir.systems[0]!.subdomains[0]!.contexts[0]!.workflows[0]!;
@@ -174,7 +174,7 @@ describe("rule keys — lowering", () => {
     expect(keys).toEqual([
       "Cat.Refill.rule.some",
       "Cat.Refill.nightly.rule.some",
-      "Cat.Refill.rule.some",
+      "Cat.Refill.rule.low",
     ]);
   });
 

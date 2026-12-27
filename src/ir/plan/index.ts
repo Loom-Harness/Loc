@@ -56,8 +56,11 @@ export {
   listenerDurableEvents,
 } from "./channel-plan.js";
 export {
+  type AskedRegistry,
   type ClosableRegistry,
   closableRegistry,
+  entersUnseenTenant,
+  hostedAskedRegistry,
   hostedClosableRegistry,
   servesClosableTenancy,
   servesUnseenClosing,

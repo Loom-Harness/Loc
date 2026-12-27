@@ -1,5 +1,3 @@
-handler-aggregate-ops.ddd d/sales-api/order.routes.ts repository ordering/order.repository
 handler-aggregate-ops.ddd d/sales-api/routes.ts host-repository-ports host/repository-ports
-handler-aggregate-ops.ddd d/sales-api/routes.ts host-schema host/schema
 handler-aggregate-ops.ddd d/sales-api/routes.ts other ordering/order.gates
 handler-aggregate-ops.ddd d/sales-api/routes.ts repository ordering/order.repository

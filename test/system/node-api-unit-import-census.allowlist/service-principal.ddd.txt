@@ -1,5 +1,2 @@
-service-principal.ddd d/shop-api/order.routes.ts repository sales/order.repository
-service-principal.ddd d/shop-api/org.routes.ts repository directory/org.repository
-service-principal.ddd d/shop-api/routes.ts host-schema host/schema
 service-principal.ddd d/shop-api/routes.ts repository directory/org.repository
 service-principal.ddd d/shop-api/routes.ts repository sales/order.repository

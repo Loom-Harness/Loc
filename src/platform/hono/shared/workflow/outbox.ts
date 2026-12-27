@@ -145,9 +145,12 @@ function durableEventsHoldFractions(
 ): boolean {
   const valueObjects = contexts.flatMap((c) => c.valueObjects);
   const entered = new Set<string>();
-  const holds = (t: TypeIR): boolean => {
-    if (t.kind === "optional") return holds(t.inner);
-    if (t.kind === "array") return holds(t.element);
+  const inside = (t: TypeIR): TypeIR => {
+    const held = "inner" in t ? t.inner : "element" in t ? t.element : undefined;
+    return held ? inside(held) : t;
+  };
+  const holds = (type: TypeIR): boolean => {
+    const t = inside(type);
     if (t.kind === "primitive") return t.name === "decimal" || t.name === "money";
     if (t.kind !== "valueobject" || entered.has(t.name)) return false;
     entered.add(t.name);

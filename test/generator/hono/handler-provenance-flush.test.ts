@@ -43,7 +43,7 @@ describe("a handler save inside a branch drains its lineage", () => {
     expect(start, "no retotal dispatch").toBeGreaterThan(-1);
     const fn = src.slice(start, src.indexOf("\nexport ", start + 1));
     const save = fn.indexOf("await parcels.save(changedParcel);");
-    const drain = fn.indexOf("await openParcelHistory(tx).lineage(parcel);");
+    const drain = fn.indexOf("await work.run((db) => openParcelHistory(db).lineage(parcel));");
     expect(save, "the success arm saves").toBeGreaterThan(-1);
     expect(drain, "the save drains no lineage").toBeGreaterThan(save);
   });

@@ -28,7 +28,6 @@ import {
   renderTsExprWithMarks,
   type TsRenderContext,
 } from "./render-expr.js";
-import { renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 
@@ -278,7 +277,7 @@ function tsStmtTarget(
     },
 
     add: (s, ix) => {
-      const path = listPath(s.target, s.elementType);
+      const path = renderPath(s.target);
       // An `X id[]` is a set (its join table is keyed by the pair): appending a
       // member already held changes nothing, in memory as in the store.
       const base =
@@ -289,7 +288,7 @@ function tsStmtTarget(
     },
 
     remove: (s, ix) => {
-      const path = listPath(s.target, s.elementType);
+      const path = renderPath(s.target);
       const value = rx(s.value);
       // `xs -= v` removes every element equal to `v`, in place.
       const eq = s.collection ? removeElementEquals(s.elementType, "__rm") : "e === __rm";
@@ -547,14 +546,6 @@ function withTrace(
     colocated: `${INDENT}this.${tsBackingSlot(tsProvSibling(field))} = ${lin};`,
     sink: `${INDENT}this._provTraces.push(${lin});`,
   });
-}
-
-/** The list a `+=` or `-=` changes.  One of a value object or a part is read-only to
- *  everybody else (`readOnlyListType`); its aggregate's own operation may change it. */
-function listPath(p: PathIR, element: TypeIR): string {
-  const path = renderPath(p);
-  if (p.segments.length < 2) return path;
-  return `(${path} as ${renderModuleType({ kind: "array", element })})`;
 }
 
 function renderPath(p: PathIR): string {

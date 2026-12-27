@@ -20,7 +20,7 @@ import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { insertAllMember, removeMethod, storedRowType } from "./marked-rows.js";
+import { insertAllMember, markAdmitted, removeMethod, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
@@ -234,7 +234,7 @@ export function buildRepositoryFile(
     ...insertAllMember(
       agg,
       ctx,
-      `this.work.run((handle) => ${T.sqlOf}<${DB}>(handle).insert(schema.${repoTableName(agg, ctx)}).values(ROWS))`,
+      `this.#work.run((handle) => ${T.sqlOf}<${DB}>(handle).insert(schema.${repoTableName(agg, ctx)}).values(ROWS))`,
       rootProjection(agg, "entry", ctx),
     ),
     "",
@@ -342,7 +342,7 @@ function getByIdMethod(
     ...writeScopeGuardLines(agg, tableName, ctx, drizzleOps),
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
-    `    return found;`,
+    markAdmitted(agg, ctx),
     `  }`,
   );
 }
@@ -401,7 +401,7 @@ function deleteObserve(
   ctx: EnrichedBoundedContextIR,
 ): DeleteObserve | undefined {
   if (!observesAt(agg, "delete")) return undefined;
-  const principal = `${T.userOf}(this.work.caller)`;
+  const principal = `${T.userOf}(this.#work.caller)`;
   return {
     before: [
       // The observers run on the class: a store may, on a row nobody else holds.

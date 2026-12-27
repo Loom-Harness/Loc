@@ -72,6 +72,8 @@ function refArgName(call: ExprIR & { kind: "call" }, name: string): string | und
 
 /** Do these rows key on their position?  Those with no `id` do. */
 function keysOnIndex(rowsArg: ExprIR | undefined, ctx: WalkContext): boolean {
+  if (rowsArg?.kind === "ref")
+    return ctx.target.framework === "react" && ctx.projectionRows?.has(rowsArg.name) === true;
   if (rowsArg?.kind !== "member") return false;
   // `rows.items` of a paged list is its page of records, even where the
   // aggregate has an `items` of its own.
@@ -285,7 +287,7 @@ export function emitTable(
   // `key: r => r.item` names what tells one row from another.
   //
   // Default key: a record's `id`.  The rows of a value-object array
-  // (`product.breaks`) are plain values with no `id`, and key on the row index;
+  // (`product.breaks`) or of a projection are plain values with no `id`, and key on the row index;
   // a contained part's rows do on a frozen target, whose output is locked.
   const keyLam = lambdaArg(call, "key");
   let keyJs: string | undefined;

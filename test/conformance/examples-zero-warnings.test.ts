@@ -9,9 +9,9 @@
 import { readdirSync } from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { isAdvisoryCode } from "../../src/diagnostics/advisory.js";
 import { loadExample, repoRoot } from "../_helpers/examples.js";
+import { validate } from "../_helpers/versioned.js";
 
 const MODELS = ["examples", "journey"].flatMap((dir) =>
   readdirSync(path.join(repoRoot, dir))
