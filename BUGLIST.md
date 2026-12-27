@@ -20,3 +20,4 @@ claude/bugx-group12 @edf1909cec is held by ARCH1 for train 11 (BUGX closed).
 8713: ARCHA2, planned for train 12.
 To do when train 10 lands on main: tell ARCHA2 (session_01EvP37HDTH8ByrxZt8QgRjZ, #8713); behaviour-check train 10 fixes.
 Train 10 (#8952) checked on 385be40738: 43 hold, 8762 and 8842 (not serious) reopened, both TOOL1. 8954 BUG15; 8963 8965 TOOL1.
+8713 waits for train R (#8959), not only train 10; ARCHA2 merges then. Tell ARCHA2 when R lands.
