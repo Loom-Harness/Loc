@@ -34,13 +34,14 @@ system ListPlusItem {
         // `Friend id[]` is a set.
         operation befriend(f: Friend id) { friends := friends + f }
       }
-      queryHandler TagsWith(card: Card id, t: string): string {
-        let c = Card.get(card)
-        return (c.labels.tags + t).join("|")
+      query TagsWith { card: Card id  t: string }
+      queryHandler TagsWith(q: TagsWith): string {
+        let c = Card.get(q.card)
+        return (c.labels.tags + q.t).join("|")
       }
     }
   }
-  api A has routes(of: D) { route GET "/cards/{card}/tags-with/{t}" -> C.TagsWith }
+  api A has routes(of: D) { route GET "/cards/{card}/tags-with/{t}" send C.TagsWith }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }

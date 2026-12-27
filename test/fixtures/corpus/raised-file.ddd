@@ -19,13 +19,15 @@ system RaisedFile {
         trail: Trail id
         create(e: Kept) by e.trail { send CreateTrail { note: "kept" } }
       }
-      commandHandler KeepIt(trail: Trail id, file: File?) isolation(serializable) { emit Kept { trail: trail, file: file } }
-      commandHandler KeepByHand(trail: Trail id, file: File?) extern;
+      command KeepIt { trail: Trail id  file: File? }
+      commandHandler KeepIt(cmd: KeepIt) isolation(serializable) { emit Kept { trail: cmd.trail, file: cmd.file } }
+      command KeepByHand { trail: Trail id  file: File? }
+      commandHandler KeepByHand(cmd: KeepByHand) extern;
     }
   }
   api DeskApi has routes(of: Work) {
-    route POST "/keep-it" -> Desk.KeepIt
-    route POST "/keep-by-hand" -> Desk.KeepByHand
+    route POST "/keep-it" send Desk.KeepIt
+    route POST "/keep-by-hand" send Desk.KeepByHand
   }
   storage primary { type: postgres }
   storage uploads { type: localDisk }

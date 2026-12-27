@@ -44,10 +44,13 @@ const POSITIONS = [
 ] as const;
 type Position = (typeof POSITIONS)[number];
 
+/** A handler reads `k` off its request record. */
+const recordRead = (s: string, record: string): string => s.replace(/\bk\b/g, `${record}.k`);
+
 function model(pos: Position, s: string): string {
   const inContext: Partial<Record<Position, string>> = {
-    commandHandler: `commandHandler H(k: Item id) { ${s} }`,
-    queryHandler: `queryHandler Q(k: Item id): int { ${s} return 1 }`,
+    commandHandler: `command H { k: Item id }  commandHandler H(cmd: H) { ${recordRead(s, "cmd")} }`,
+    queryHandler: `query Q { k: Item id }  queryHandler Q(q: Q): int { ${recordRead(s, "q")} return 1 }`,
     workflowCreate: `workflow Flow { create(k: Item id) { ${s} } }`,
     workflowOn: `workflow Flow { owner: Item id  on(e: Happened) by e.k { let k = e.k ${s} } create(x: Item id) { owner := x } }`,
     workflowIf: `workflow Flow { create(k: Item id) { if true { ${s} } } }`,

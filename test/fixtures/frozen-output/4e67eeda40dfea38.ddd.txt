@@ -2,12 +2,14 @@
 system S {
   subdomain D { context Shop has handlers {
     aggregate Item is optimisticallyConcurrent, has crud { sku: string }
-    queryHandler All(xs: int[]): bool { return xs.all(x => x > 0) }
-    queryHandler Sum(xs: int[]): int { return xs.sum(x => x) }
+    query All { xs: int[] }
+    queryHandler All(q: All): bool { return q.xs.all(x => x > 0) }
+    query Sum { xs: int[] }
+    queryHandler Sum(q: Sum): int { return q.xs.sum(x => x) }
   }}
   api A has routes(of: D) {
-    route POST "/all" -> Shop.All
-    route POST "/sum" -> Shop.Sum
+    route POST "/all" send Shop.All
+    route POST "/sum" send Shop.Sum
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }

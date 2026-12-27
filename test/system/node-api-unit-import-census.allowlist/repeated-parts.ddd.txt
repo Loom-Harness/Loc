@@ -1,4 +1,1 @@
-repeated-parts.ddd d/a/routes.ts host-repository-ports host/repository-ports
-repeated-parts.ddd d/a/routes.ts repository c/job.repository
 repeated-parts.ddd d/a/routes.ts repository c/log.repository
-repeated-parts.ddd d/a/routes.ts repository c/memo.repository
