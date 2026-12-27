@@ -644,8 +644,13 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
       }
       return `${recv}.${e.member}(${args.join(", ")})`;
     }
-    case "call":
-      return `${e.name}(${e.args.map((a) => renderE2EExpr(a, ctx)).join(", ")})`;
+    case "call": {
+      const args = e.args.map((a) => renderE2EExpr(a, ctx));
+      // A value object crosses the wire as the record of its fields.
+      if (e.callKind === "value-object-ctor")
+        return `{ ${args.map((a, i) => `${e.argNames![i]}: ${a}`).join(", ")} }`;
+      return `${e.name}(${args.join(", ")})`;
+    }
     case "new":
     case "object":
       return `{ ${e.fields.map((f) => `${f.name}: ${renderE2EExpr(f.value, ctx)}`).join(", ")} }`;

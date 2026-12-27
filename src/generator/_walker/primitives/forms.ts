@@ -51,6 +51,7 @@ import {
   localizedText,
   registerI18nImport,
 } from "../i18n-emit.js";
+import { stateSetter } from "../js-target-helpers.js";
 import {
   formFieldModelTextTokens,
   opModelText,
@@ -1329,7 +1330,7 @@ function emitControlledModal(
   if (!ctx.pack.templates.has("primitive-modal-controlled")) return undefined;
   ctx.usesState = true;
   const stateName = openArg.name;
-  const setter = `set${stateName[0]!.toUpperCase()}${stateName.slice(1)}`;
+  const setter = stateSetter(ctx.target, stateName);
   // `hasTitle` gates the title block exactly as before — true only for a literal
   // `title:` (a dynamic/absent title is byte-identical to the pre-i18n path).
   // Presence is the ARG, not a literal — a dynamic `title:` still has text.
