@@ -15,6 +15,7 @@ const MASK = `mask unless ${HR}`;
 const model = (context: string, members = "", system = "", beside = "") => `system S {
   roles { hr staff }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
     aggregate Emp has crud {
       name: string
@@ -234,6 +235,7 @@ describe("an exit in another deployable, or on a broker", () => {
   const two = (value: string) => `system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Orders { context Orders has handlers { aggregate Order has crud { code: string } } }
   subdomain Shipping { context Shipping has handlers {
     aggregate Shipment has crud { note: string  secret: string ${MASK} }
@@ -251,6 +253,7 @@ describe("an exit in another deployable, or on a broker", () => {
   const broker = (operation: string) => `system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud { name: string  ${operation} }
     event Pinged { p: P id  pin: string ${MASK} }
@@ -513,6 +516,7 @@ describe("masked projection columns from event fields", () => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr }
       user { id: guid  role: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain Core { context Src has handlers {
         published event Moved { who: Acct id, pay: int }
         ${aggregate}
@@ -550,6 +554,7 @@ describe("a masked event field of another context", () => {
   const model = (reader: string) => `system S {
     roles { hr }
     user { id: guid  role: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain Core { context Src has handlers {
       published event Moved { who: Acct id, pay: int ${MASK} }
       aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }
@@ -601,6 +606,7 @@ describe("two contexts declaring one event name", () => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr }
       user { id: guid  role: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain Core {
         context Src has handlers {
           published event Moved { who: Acct id, pay: int ${MASK} }
@@ -646,6 +652,7 @@ describe("one event name declared twice with different masks", () => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr staff }
       user { id: guid  role: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain Core {
         ${otherFirst ? `${other}\n${src}` : `${src}\n${other}`}
         context Views has handlers {
