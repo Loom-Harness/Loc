@@ -2,14 +2,15 @@
 system Acme {
   roles { agent }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Tickets has handlers {
       aggregate Ticket is optimisticallyConcurrent { subject: string  open: bool }
     }
   }
   ui Web {
-    page Admin { route: "/admin" requires currentUser.role == agent body: Stack { Heading("Admin", level: 1) } }
-    page Public { route: "/public" body: Stack { Heading("Public", level: 1) } }
+    page Admin { route: "/admin" requires currentUser.role == agent body: Stack { Heading { "Admin", level: 1 } } }
+    page Public { route: "/public" body: Stack { Heading { "Public", level: 1 } } }
   }
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }

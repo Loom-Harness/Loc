@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
 import { platformSource } from "../fixtures/corpus/backends.js";
+import { nodeDatabaseEnv } from "./support/node-roles.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import {
   assertCrossTenantIsolation,
@@ -21,7 +22,7 @@ import {
 // `tenancy-owned.ddd` (`tenancy using Organization` + a
 // `is tenantOwned` aggregate), boots it against a throwaway postgres
 // (migrations apply at boot), then runs the shared isolation + registry
-// bootstrap assertions driving two principals via `x-dev-claims`.
+// bootstrap assertions driving two principals via their signed tokens.
 //
 // The assertion sequence lives in support/tenancy-isolation-harness.ts and is
 // backend-agnostic; the sibling files (…-dotnet / -python / -java / -elixir)
@@ -71,7 +72,7 @@ describe.skipIf(!ENABLED)(
         const port = await freePort();
         child = spawn("npx", ["tsx", "host/index.ts"], {
           cwd: appDir,
-          env: { ...process.env, DATABASE_URL: pgUrl, PORT: String(port) },
+          env: { ...process.env, ...nodeDatabaseEnv(appDir, pgUrl), PORT: String(port) },
           stdio: ["ignore", "pipe", "pipe"],
           detached: true,
         });

@@ -16,6 +16,7 @@ export {
   checkFactoryCreateFieldTypes,
   checkFileUploadBinding,
   checkRecordTypeCalls,
+  checkTableKeys,
   checkUnpagedTables,
 } from "./builder-call.js";
 export { checkBypassPlacement } from "./bypass-placement.js";
@@ -69,6 +70,7 @@ export { checkUnknownNameRefs } from "./names.js";
 export { checkNullableReceivers } from "./nullable-receiver.js";
 export { checkIntegerLiteralPrecision } from "./numeric-literals.js";
 export { checkObserveJoinPoints } from "./observe.js";
+export { checkPageElements } from "./page-elements.js";
 export { checkPageLinks } from "./page-link.js";
 export { checkPageRoutes } from "./page-route.js";
 export { checkPayloads } from "./payload.js";
@@ -77,7 +79,6 @@ export { checkPolicyFns } from "./policy-fn.js";
 export { checkPortOperationKinds } from "./port.js";
 export { checkPrimitiveTargets } from "./primitive-target.js";
 export { checkForeignInternal, checkPublished } from "./published.js";
-export { checkQueueStatsName } from "./queue-stats.js";
 export { checkRateLimits } from "./rate-limit.js";
 export { checkRemovedForms } from "./removed-forms.js";
 export { checkRemovedScaffold } from "./removed-scaffold.js";

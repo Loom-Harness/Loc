@@ -1,7 +1,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { backendPlatformNames, descriptorFor, factsFor } from "../../../platform/metadata.js";
-import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
+import { foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
 import { entersUnseenTenant, servesUnseenClosing } from "../../plan/closed-org.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
 import { admitsNobody } from "../../plan/org-admission.js";
@@ -102,8 +102,8 @@ function validatePolicyReadLevels(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         seen.add(key);
 
         const agg = ctx.aggregates.find((a) => a.name === rule.aggregate);
-        // A rung may open a folded projection's rows (its fold keeps a tenant
-        // floor); any other projection has no floor to open.
+        // A rung on a projection is refused by `loom.policy-rung-not-registry`; one
+        // whose fold keeps no tenant floor has nothing to open either.
         const fold = (ctx.projections ?? []).find((p) => p.name === rule.aggregate);
         if (!agg && fold && rule.level === "crossTenant") {
           if (fold.foldTenantClaim === undefined)
@@ -406,23 +406,7 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
               origin: p.origin,
             });
           }
-          continue;
         }
-        if (foldTenancyVerdict(p, sys) !== "mixed") continue;
-        const events = foldEventOrgs(p, sys);
-        const quote = (xs: string[]): string => xs.map((x) => `'${x}'`).join(", ");
-        diags.push({
-          severity: "error",
-          code: "loom.tenancy-folded-projection-mixed",
-          message: diagMessage("loom.tenancy-folded-projection-mixed", {
-            name: p.name,
-            ctxName: ctx.name,
-            crossTenant: quote(events.none),
-            scoped: quote(events.org),
-          }),
-          source: `${ctx.name}/${p.name}`,
-          origin: p.origin,
-        });
       }
     }
   }

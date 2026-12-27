@@ -8,20 +8,10 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {
     framework: flutter
-    page List {
-      route: "/products"
-      derived viaId: string = id
-      body: Stack {
-        QueryView { of: ShopApi.Product.all,
-          loading: Text { "…" }, error: Text { "e" }, empty: Text { "none" },
-          data: rows => Table(Column("Name", p => p.name), Column("Extra", p => Text { viaId }), rows: rows) },
-        Tabs { Tab { "One", Text { viaId } } },
-        Card { Text { viaId } }
-      }
-    }
+    page Home { route: "/" body: Heading { "App", level: 1 } }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { ShopApi: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: App port: 3006 }
 }
 
 language Domain {

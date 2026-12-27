@@ -29,11 +29,11 @@ const STAGE2 = `
     storage primarySql { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
-      page OrderDetail {
+      page OrderDetail(id: Order id) {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {
-          match await SalesApi.Order.placeOrder() {
+          match await SalesApi.placeOrder(id: id) {
             Order o => { message := o.code }
             Failed f => { message := f.reason }
           }
@@ -50,7 +50,7 @@ const STAGE2 = `
     }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: Web { SalesApi: api }
       port: 3001
@@ -65,16 +65,16 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
     expect(tsx).toBeDefined();
 
     // The handler is async so it can `await`.
-    expect(tsx).toContain("const submit = async () =>");
+    expect(tsx).toContain("const submit = useAction(async () =>");
     // The mutation is hoisted off the route id and awaited.
     expect(tsx).toContain('const placeOrder = usePlaceOrder(id ?? "");');
     expect(tsx).toContain("result = await placeOrder.mutateAsync({});");
     // A caught ApiError is reified into the error variant (its `type` re-stamped
     // to the statically-known error tag — the backend overwrote it with the URI).
-    expect(tsx).toContain("if (e instanceof ApiError) {");
+    expect(tsx).toContain('if (problem?.type === "/errors/failed") {');
     expect(tsx).toContain('type: "Failed" } as PlaceOrderResponse;');
     // Discriminant switch with a case per variant, each binding the narrowed value.
-    expect(tsx).toContain("switch (result.type) {");
+    expect(tsx).toContain("switch (result?.type) {");
     expect(tsx).toContain('case "Order": {');
     expect(tsx).toContain("const o = result;");
     expect(tsx).toContain("setMessage(o.code);");
@@ -127,11 +127,11 @@ const MULTI = `
     storage primarySql { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
-      page OrderDetail {
+      page OrderDetail(id: Order id) {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {
-          match await SalesApi.Order.confirm() {
+          match await SalesApi.confirmOrder(id: id) {
             Order o    => { message := o.name }
             Failed f   => { message := f.reason }
             Declined d => { message := "declined" }
@@ -149,7 +149,7 @@ const MULTI = `
     }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: Web { SalesApi: api }
       port: 3001
@@ -165,9 +165,12 @@ describe("React variant-`match await` — multiple error variants", () => {
 
     // The reify inspects the ProblemDetails `type` URI and selects the tag — NOT
     // a single blind re-stamp — so both error arms route correctly.
-    expect(tsx).toContain("const t = (e.body as Record<string, unknown>)?.type;");
-    expect(tsx).toContain('const tag = t === "/errors/failed" ? "Failed" : "Declined";');
-    expect(tsx).toContain("type: tag } as ConfirmOrderResponse;");
+    expect(tsx).toMatch(
+      /problem\?\.type === "\/errors\/failed"\) \{\s*result = \{ \.\.\.problem, type: "Failed" \} as ConfirmOrderResponse;/,
+    );
+    expect(tsx).toMatch(
+      /problem\?\.type === "\/errors\/declined"\) \{\s*result = \{ \.\.\.problem, type: "Declined" \} as ConfirmOrderResponse;/,
+    );
     // Every variant (success + both errors) gets a switch case.
     expect(tsx).toContain('case "Order": {');
     expect(tsx).toContain('case "Failed": {');

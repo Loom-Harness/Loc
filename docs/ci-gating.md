@@ -162,7 +162,7 @@ At ~300 jobs a merge that repeat was the largest single consumer of the runner p
 The cost is detection latency for one class of break: two PRs that are green
 apart and red together, in a leg the queue does not run, now surfaces at the
 next nightly instead of about an hour after the second merge. Either way it
-surfaces on `main`; `ci-red-alarm` opens the issue, and `flake-budget` reads
+surfaces on `main`; `ci-red-alarm` opens the issue (one for the reference pair, one for frozen targets), and `flake-budget` reads
 both the nightly runs and each queue leg's `merge_group` runs.
 
 `merge-queue-readiness.test.ts` → "post-merge net" pins it: `push: main`
@@ -372,6 +372,12 @@ and only when waiting is cheap:
   on a *specific* future dispatch — only on the one it is already running in.
   Cost is bounded by the SHA-keyed concurrency group (one watcher per SHA) and
   by the budget; median observed tail is ~1 minute.
+
+**Green check runs are not yet a green SHA.** GitHub creates a job's check run only once
+its `needs` have finished, so between a small first job and the real ones behind it a
+workflow shows nothing pending. Before the answer may be success, `pr-gate` therefore
+waits until every other workflow run on the SHA has finished, and then reads the check
+runs once more (`readSnapshot` in `scripts/pr-gate.mjs`).
 
 ### Why the gate parked, measured once (2026-09-10)
 
@@ -924,6 +930,32 @@ smokes, `elixir-vanilla-vo-e2e` and `phoenix-ui-e2e` run per-PR path-scoped
 and are binding through `pr-gate` — they simply have no `merge_group:`
 trigger, so they cannot be required names. Pulling one in is the recipe below.
 
+### The same tree is not tested twice
+
+When a PR's head already contains the `main` it is merged onto, the queue would test
+the tree the PR's own checks just passed. Each of the nine queue gates that also run on
+PRs therefore asks first: job `same-tree` calls `queue-same-tree.yml`, which runs
+`scripts/queue-same-tree.mjs`. The answer is "skip" only when all of this is proven:
+
+1. the group commit merges its base and the PR's current head;
+2. the head contains that base, and the two trees are the same;
+3. the PR was only ever a PR against `main`, and its head belongs to no other PR;
+4. `pr-gate` on the head passed and is not being evaluated again;
+5. this very workflow ran on that head, and the job that tests the tree succeeded.
+
+A missing fact, an API error or a crash means the gate runs. The gates whose only full
+run is the queue (tenancy, channels, api-call, the OIDC compose leg) never ask.
+
+GitHub skips the jobs behind a failed or skipped one, and the `-passed` rollups count a
+skip as a pass, so the wiring matters as much as the decision: a waiting job's `if:`
+starts with `!cancelled()` and compares the answer with `'true'`, and each rollup fails a
+queue run that was skipped without the proof.
+`test/system/queue-same-tree-wiring.test.ts` pins both.
+
+A train gets this from the one merge of `main` its coordinator makes before queueing
+(`docs/agent-runbook.md`, "Trains"), as long as `main` has not moved since. It is no
+reason to sync a PR that would not otherwise need it.
+
 ### The activation runbook (repo settings — the only remaining step)
 
 Nothing below is code; it is an admin action on `github.com/Loom-Harness/Loc`.
@@ -1401,9 +1433,10 @@ separate mission.
 - **`workflow-lint.yml`** — validates every workflow file parses (YAML) and
   runs actionlint, on any `.github/workflows/**` change. Catches the
   `startup_failure` class (the dapper bug) on the PR.
-- **`ci-red-alarm.yml`** — `workflow_run` notifier; opens/updates a single
-  `ci-red`-labelled tracking issue when a monitored gate concludes `failure`
-  on `main`. The red signal that was missing. Add a workflow's `name:` to its
+- **`ci-red-alarm.yml`** — `workflow_run` notifier; keeps two tracking
+  issues when a monitored gate concludes `failure` on `main`: `ci-red` for the
+  reference pair and shared code, `ci-red-frozen` for runs where only jobs of
+  frozen targets failed. The failed jobs decide (`scripts/ci-red-alarm.mjs`). The red signal that was missing. Add a workflow's `name:` to its
   list when you add a new main gate.
 
   **Claim the repair before you make it.** The alarm names the breakage but

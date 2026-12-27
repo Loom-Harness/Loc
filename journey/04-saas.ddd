@@ -19,6 +19,7 @@ system Todo {
     tenantId: string
     permissions: string[]
   }
+  auth { provider: keycloak  enforcement: opt }
 
   // One line turns the app multi-tenant: the tenant id rides `user.tenantId`,
   // and `Organization` is the tenant registry (self-scoped, claim-less signup).
@@ -110,7 +111,7 @@ system Todo {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) { }
+  ui WebApp has pages(of: [CoreApi]), home { }
 
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
@@ -133,7 +134,7 @@ system Todo {
     targets: api,
     ui: WebApp { CoreApi: api },
     port: 3001,
-    design: mantine,
+    design: shadcn,
     auth: ui
   }
 }

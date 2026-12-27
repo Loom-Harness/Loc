@@ -1,3 +1,0 @@
-{
-  "test/generator/money-codec-sites.test.ts#cc20c0f818 :: ir-differs": {"n": 1, "why": "re-keyed: the fixture gained `has handlers` and `routes(of:)` so its frontend has routes to call; a scaffold-synthesised member chain and the spliced records lower differently from the pass"}
-}

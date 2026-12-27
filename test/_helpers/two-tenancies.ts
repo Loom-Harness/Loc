@@ -142,6 +142,7 @@ export function twoTenancies(
   const src = bindUiApis(`
 system Health {
   user { id: string  email: string  emailVerified: bool  permissions: string[]  clinicId: string  labId: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { owner }
 ${all("subdomain")}
   // No tenancy: every clinic and every lab reads the same countries.

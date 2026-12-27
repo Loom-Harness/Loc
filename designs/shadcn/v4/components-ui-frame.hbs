@@ -35,10 +35,12 @@ export function Frame({
   const [opened, setOpened] = React.useState(false);
   // A followed link closes the collapsed navigation, so it does not cover the
   // page it opened.
-  const location = useLocation();
-  React.useEffect(() => {
+  const { pathname } = useLocation();
+  const [shownAt, setShownAt] = React.useState(pathname);
+  if (shownAt !== pathname) {
+    setShownAt(pathname);
     setOpened(false);
-  }, [location.pathname]);
+  }
   const toggle = nav ? (
     <Button
       variant="ghost"

@@ -1,4 +1,3 @@
 {
-  "test/language/validators/fixtures/stmt-placement-allowed.ddd :: ir-differs": 3,
   "test/language/validators/fixtures/stmt-placement-allowed.ddd :: unknown{unresolved-name}": 2
 }

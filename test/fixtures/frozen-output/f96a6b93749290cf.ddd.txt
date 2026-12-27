@@ -44,15 +44,8 @@ system TenancyShopLive {
   resource ledgerState { for: Ledger, kind: state, use: primary, index: [Account.tenantId, Account.balance] }
 
   api LedgerApi has routes(of: Core), pagedRoute(of: AccountsWithMinBalance)
-  ui Web has scaffold(subdomains: [Core]) {
-    page Rich {
-      route: "/rich"
-      state { min: int = 0 }
-      body: QueryView {
-        of: Account.findAllByAccountsWithMinBalance(min),
-        data: rows => Stack { For { each: rows, a => Text { a.tenantId } } }
-      }
-    }
+  ui Web {
+    page Home { route: "/" body: Heading { "Web", level: 1 } }
   }
   deployable api {
     platform: elixir

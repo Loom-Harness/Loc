@@ -9,7 +9,7 @@
 
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { plural } from "../../util/naming.js";
-import type { TranslateSpec, VariantMatchSpec } from "./target.js";
+import type { TranslateSpec, VariantMatchSpec, WalkerTarget } from "./target.js";
 
 /** The JS frontends' call into the generated runtime for a rich-text sentence:
  *  `tRich(key, default, { hole: expr })`, which returns the sentence as HTML. */
@@ -51,6 +51,16 @@ export function queryLocal(aggregate: string, op: string): string {
     );
   };
   return `__${word()}__0`;
+}
+
+/** The function that writes the state cell `name` on `target`, for a pack's input. */
+export const stateSetter = (target: WalkerTarget, name: string): string =>
+  target.stateSetter?.(name) ?? `set${upperFirstName(name)}`;
+
+/** The local that holds every row of an aggregate's list (`allOrders`), beside
+ *  the `orders` a page-by-page read hoists into. */
+export function wholeListLocal(aggregate: string): string {
+  return `__all${plural(upperFirstName(aggregate))}__0`;
 }
 
 /** TanStack-Query hook fn name — the `use<Op><Single>` family shared
@@ -286,6 +296,68 @@ export function renderJsVariantMatch(spec: VariantMatchSpec, mutate: string): st
   }
   lines.push(`  }`);
   lines.push("}");
+  return lines.join("\n");
+}
+
+/** The same statement on the live frontend, where an arm runs only for the
+ *  failure it names.  `else` runs for every failure no arm names: a 500, a 401,
+ *  a version conflict, a request that never reached the server.  Without `else`
+ *  such a failure shows the message a refused button shows, and no arm runs. */
+export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): string {
+  const errs = spec.errorVariants ?? [];
+  const unnamed = spec.elseBody ? [] : ["    showRefusalToast(e);"];
+  if (spec.okBody) {
+    return [
+      "{",
+      "  let done = false;",
+      "  try {",
+      `    await ${mutate};`,
+      "    done = true;",
+      spec.elseBody ? "  } catch {" : "  } catch (e) {",
+      ...(spec.elseBody ? ["    // `else` below answers every failure."] : unnamed),
+      "  }",
+      "  if (done) {",
+      ...spec.okBody.map((s) => `    ${s}`),
+      ...(spec.elseBody ? ["  } else {", ...spec.elseBody.map((s) => `    ${s}`)] : []),
+      "  }",
+      "}",
+    ].join("\n");
+  }
+  const resultType = spec.resultType ?? "{ type: string }";
+  const lines = [
+    "{",
+    `  let result: ${resultType} | undefined;`,
+    "  try {",
+    `    result = await ${mutate};`,
+  ];
+  if (errs.length > 0) {
+    lines.push(
+      "  } catch (e) {",
+      "    const problem = (e instanceof ApiError ? e.body : undefined) as Record<string, unknown> | undefined;",
+    );
+    errs.forEach((v, i) => {
+      lines.push(
+        `    ${i === 0 ? "" : "} else "}if (problem?.type === ${JSON.stringify(v.uri)}) {`,
+        `      result = { ...problem, type: ${JSON.stringify(v.tag)} } as ${resultType};`,
+      );
+    });
+    if (!spec.elseBody) lines.push("    } else {", "      showRefusalToast(e);");
+    lines.push("    }");
+  } else if (spec.elseBody) {
+    lines.push("  } catch {", "    // `else` below answers every failure.");
+  } else {
+    lines.push("  } catch (e) {", ...unnamed);
+  }
+  lines.push("  }", "  switch (result?.type) {");
+  for (const arm of spec.arms) {
+    lines.push(`    case ${JSON.stringify(arm.tag)}: {`);
+    if (arm.binding) lines.push(`      const ${arm.binding} = result;`);
+    lines.push(...arm.body.map((s) => `      ${s}`), "      break;", "    }");
+  }
+  if (spec.elseBody) {
+    lines.push("    default: {", ...spec.elseBody.map((s) => `      ${s}`), "    }");
+  }
+  lines.push("  }", "}");
   return lines.join("\n");
 }
 

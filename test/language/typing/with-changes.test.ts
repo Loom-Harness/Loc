@@ -12,6 +12,7 @@ import { parseString } from "../../_helpers/parse.js";
 const model = (op: string, platform = "node") => `
 system S {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context C has handlers {
       valueObject Geo { lat: int  lng: int }
@@ -142,7 +143,7 @@ describe("x with { … }", () => {
     expect(source).toContain(test);
     const { diagnostics } = await parseString(source, { validate: true });
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.code)).toEqual([
-      "loom.copy-in-e2e-test",
+      "loom.copy-e2e-test-unsupported",
     ]);
   });
 

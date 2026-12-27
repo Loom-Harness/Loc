@@ -1,0 +1,14 @@
+activeUniqueKey
+builtin
+derivedSurface
+derivedSurface.writtenRoutes
+displayDerived
+extendsAggregate
+inheritanceUsing
+inspectDerived
+persistedAs
+reachSlot
+readObservers
+rowScopeSplit
+savingShape
+tenancyFloor

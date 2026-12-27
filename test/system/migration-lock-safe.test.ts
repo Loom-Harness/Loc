@@ -350,12 +350,12 @@ describe("the boot runners apply a no-transaction unit outside a transaction", (
       migrationChain: await recordChain([shop("node", false), shop("node", true)]),
     });
     expect(files.get("api/host/index.ts")).toContain(
-      `import {\n  asMigrator,\n  migrate,\n} from "../platform/migrate";`,
+      `import {\n  asMigrator,\n  migrate,\n  requireRuntimeRole,\n} from "../platform/migrate";`,
     );
     const runner = files.get("api/platform/migrate.ts")!;
     expect(runner).toContain(`."__migrations"`);
     expect(runner).toContain(
-      "await migrateChain(db, config.migrationsFolder, chain.folder, chain.schema);",
+      "await migrateChain(db, config.migrationsFolder, chain.folder, chain.schema, chain.through);",
     );
     expect(runner).toContain(`const NO_TRANSACTION = "-- migrate:no-transaction";`);
     // A marked file runs on `db` directly; the others inside `db.transaction`.

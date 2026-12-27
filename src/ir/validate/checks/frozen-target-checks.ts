@@ -41,6 +41,7 @@ import {
   effectivePermissions,
   isPrincipalPermissionsRead,
 } from "../../plan/effective-permissions.js";
+import { foldParts } from "../../plan/fold-parts.js";
 import { withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
 import {
   readsEventStream,
@@ -112,6 +113,7 @@ import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { forApiRead, isNeverRead } from "../../util/wire-access.js";
 import { commandCreateEntryResult, commandStarts } from "../../util/workflow-command-route.js";
+import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -296,6 +298,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       const uses: ConstructUse[] = [];
       forEachUiExpr(ui, ({ expr, source }) => {
         if (expr.kind === "call" && expr.name === "CreateForm" && expr.argNames?.includes("then"))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "arg:fileLinkLabel@ui": {
+    label: "`FileLink`'s `label:`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && expr.name === "FileLink" && expr.argNames?.includes("label"))
           uses.push({ what: source, source, origin: expr.origin });
       });
       return uses;
@@ -609,13 +622,26 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           (h) =>
             routedPagedRun(h) &&
             h.params.some((p) =>
-              requestRecordFor(p.type, ctx)?.fields.some((f) => pagingControls(h).includes(f.name)),
+              requestRecordFor(p.type, ctx)?.fields.some((f) =>
+                pagingControls(h).some((c) => c === f.name),
+              ),
             ),
         )
         .map((h) => ({
           what: `queryHandler '${ctx.name}.${h.name}'`,
           source: `${ctx.name}/handler/${h.name}`,
           origin: h.origin,
+        })),
+  },
+  "fold:sharedEvents@projection": {
+    label: "a folded projection over both shared and tenant events",
+    backend: (ctx) =>
+      ctx.projections
+        .filter((p) => foldParts(p).shared)
+        .map((p) => ({
+          what: `projection '${ctx.name}.${p.name}'`,
+          source: `${ctx.name}/${p.name}`,
+          origin: p.origin,
         })),
   },
   "gate:lifecycle@sentHandler": {
@@ -1439,7 +1465,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               if (own && !patched.some((a) => a.unsent)) return;
               // A private patch operation is the author's `n.patch(cmd)`.
               const call = record && st.op === `patch${upperFirst(record.name)}` ? "patch" : st.op;
-              uses.push({ what: `'${name}' \`${st.target}.${call}(…)\``, source });
+              uses.push({ what: `'${name}' \`${writtenName(st)}.${call}(…)\``, source });
             });
           }
         }
@@ -1477,7 +1503,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a `for` over every tenant",
     backend: (ctx) =>
       tenantLoopsOf(ctx).map(({ loop, source }) => ({
-        what: `'for ${loop.var} in ${loop.varAggName}.all()' in ${source}`,
+        what: `'for ${writtenName(loop)} in ${loop.varAggName}.all()' in ${source}`,
         source,
         origin: loop.origin,
       })),

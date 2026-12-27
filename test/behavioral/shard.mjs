@@ -32,6 +32,16 @@ export function shardOf(name, names, count) {
   return k < 0 ? 0 : k % count;
 }
 
+/** The run-level checks boot their own systems and are no cases, so they are dealt
+ *  out apart: the function answers whether this shard runs the check it is asked
+ *  about, and the answer goes by the order of asking.  Every shard asks about every
+ *  check in one order, so each check has exactly one owner.  Dealing starts at the
+ *  last shard. */
+export function checkDealer({ index, count }) {
+  let asked = 0;
+  return () => count - 1 - (asked++ % count) === index;
+}
+
 /** Split `cases` (objects with a unique `name`) into `count` slices.  Throws
  *  when a name repeats, since a repeated name could not be owned by one shard. */
 export function partition(cases, count) {

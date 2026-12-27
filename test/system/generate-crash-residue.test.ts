@@ -403,6 +403,7 @@ describe("mikroorm capability filter over a reference collection", () => {
       bindUiApis(`
 system S {
   user { id: guid  member: U id }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sd { context C has handlers {
     aggregate U has crud { label: string }
     aggregate A has crud {

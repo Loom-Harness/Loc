@@ -323,7 +323,7 @@ language Domain { term Account { plural: Accounts } }
     expect(advice).toContain(
       'problem.setProperty("errors", e.getBindingResult().getFieldErrors().stream()',
     );
-    // No dev-stub verifier in this model: the 403 body is the constant (ruling D4, #20).
+    // The 403 body is the constant.
     expect(advice).toContain(
       'problem(403, "Forbidden", "Forbidden", "problem.forbidden", request), 403',
     );

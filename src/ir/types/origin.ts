@@ -15,6 +15,13 @@ export interface OriginSpan {
   end: number;
 }
 
+/** Carried by a binding, and by whatever names it, where the IR's name is not the
+ *  author's: on an `op-call` it is the written name of its `target`.
+ *  `util/written-name.ts` reads it. */
+export interface Written {
+  written?: string;
+}
+
 /** A real span of user-written `.ddd` text. */
 export interface SourceRef {
   kind: "source";

@@ -70,6 +70,7 @@ describe("a stamped non-optional id keeps a type-valid factory placeholder", () 
   const stamped = (platform: string): string => `
 system Stamps {
   user { id: guid  name: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Desk has handlers {
       aggregate Order is timestamped, attributed has crud {

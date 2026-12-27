@@ -554,6 +554,16 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "chain, so declared migration steps and a `schema:` placement are honoured",
     mission: "#4551",
   },
+  {
+    code: "loom.audit-store-persistence-unsupported",
+    kind: "gap",
+    site: "src/ir/validate/checks/table-name-checks.ts#validateHostedTableCollisions",
+    what:
+      "on MikroORM: two contexts of one deployable that both use the audit store — each keeps its " +
+      "own `audit_entries` table in its own schema, and the entities name a table without its " +
+      "schema.  Drizzle names the schema and renders both",
+    mission: "#4551",
+  },
 
   {
     code: "loom.polymorphic-id-ref-unsupported",
@@ -835,6 +845,15 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     verified: true,
   },
   {
+    code: "loom.copy-e2e-test-unsupported",
+    kind: "scope",
+    site: "src/language/validators/value-sites.ts#checkValueSites",
+    what:
+      "`x with { … }` in a `test e2e` body, which reads the JSON the server sent and holds no " +
+      "value of the model; a copy of that JSON would do",
+    mission: "#8790",
+  },
+  {
     code: "loom.e2e-unsupported-statement",
     kind: "scope",
     site: "src/ir/validate/checks/test-checks.ts#validateE2ETest",
@@ -892,6 +911,14 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     site: "src/ir/validate/checks/domain-service-checks.ts#checkOperationBody",
     what: "a repository read used as a MEMBER RECEIVER in a domainService body — v1 binds it first",
     mission: "#3375",
+    verified: true,
+  },
+  {
+    code: "loom.auth-provider-unsupported",
+    kind: "scope",
+    site: "src/language/validators/auth.ts#checkAuthBlock",
+    what: "`provider: cognito` (its access token names the client in `client_id`, not `aud`) and `provider: google` (an opaque access token)",
+    mission: "#8760",
     verified: true,
   },
 ];

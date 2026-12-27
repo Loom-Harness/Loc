@@ -1,8 +1,6 @@
-// A Flutter page reading a SHORTHAND (`select`-less) projection — `from <Agg>
-// where …`, whose read answers the source aggregate's rows as a LIST.  The
-// read provider and the page's binding must both take the list shape;
-// `generated-flutter-build.yml` runs `flutter analyze` + `flutter build web`
-// over the generated project, which is the gate that they agree.
+// A Flutter app beside a context with a shorthand (`select`-less) projection: the
+// backend serves it, and the app's page is static, because Flutter renders no api
+// call.
 system Shop {
   subdomain Sales {
     context Orders has handlers {
@@ -15,17 +13,10 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {
     framework: flutter
-    page Active {
-      route: "/active"
-      body: QueryView {
-        of: ShopApi.ActiveProducts,
-        loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "None." },
-        data: rows => Stack { For { each: rows, p => Card { p.name, Text { p.status } } } }
-      }
-    }
+    page Home { route: "/" body: Heading { "App", level: 1 } }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { ShopApi: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: App port: 3006 }
 }
 
 language Domain {
