@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// The header settings of a declaration, written `key: value` (#5826):
+// The settings of a declaration, written `key: value` (#5826):
 //
 //   workflow W transactional(serializable)     workflow W transactional: serializable
 //   workflow W transactional                   workflow W transactional: default
 //   commandHandler H(c: C) isolation(L)        commandHandler H(c: C) isolationLevel: L
 //   projection P keyed by k                    projection P key: k
+//   testCase T { covers [ X ] }                testCase T { covers: [ X ] }
+//   solution S { entitles [ X ] }              solution S { entitles: [ X ] }
 //
 // A change of spelling only: nothing is parsed, so it reads a file whichever other
 // rewrite ran first, and a second run changes nothing.  Each form is matched behind the
@@ -33,6 +35,10 @@ const ISOLATION = new RegExp(
   "g",
 );
 
+/** The two list clauses of `testCase` / `solution`; not a member read (`x.covers[0]`) or
+ *  a markdown link (`covers [the rest](…)`). */
+const TRACE_LIST = /((?<![.\w])(?:covers|entitles))\s*(?=\[(?![^\]]*\]\())/g;
+
 /** Each form as `{ re, to }`: what follows the first group of a match becomes
  *  `to(match)`.  `back` spells the settings as the grammar before them read them. */
 export const HEADER_FORMS = {
@@ -40,6 +46,7 @@ export const HEADER_FORMS = {
     { re: TRANSACTIONAL, to: (m) => `transactional: ${m[2] ?? "default"}` },
     { re: KEYED, to: () => "key: " },
     { re: ISOLATION, to: (m) => `isolationLevel: ${m[2]}` },
+    { re: TRACE_LIST, to: () => ": " },
   ],
   back: [
     {
@@ -60,6 +67,7 @@ export const HEADER_FORMS = {
       ),
       to: (m) => `isolation(${m[2]})`,
     },
+    { re: /((?<![.\w])(?:covers|entitles)):\s*(?=\[)/g, to: () => " " },
   ],
 };
 

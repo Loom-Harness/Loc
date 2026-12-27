@@ -55,7 +55,7 @@ export const STEPS = [
     files: () =>
       mentions(
         tracked(/\.(ddd|ddd\.txt|md|mjs|tsx?)$/),
-        /transactional|keyed by|keyed-by|\bisolation\s*\(/,
+        /transactional|keyed by|keyed-by|\b(covers|entitles)\s*\[|\bisolation\s*\(/,
       ),
   },
   {
