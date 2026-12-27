@@ -74,7 +74,7 @@ system ReadAuditTenant {
 
       criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
       queryHandler Trail(row: string): AuditEntryResponse paged {
-        let r = AuditEntries.all(ReadsOf(row))
+        let r = AuditEntry.all(ReadsOf(row))
         return r
       }
     }

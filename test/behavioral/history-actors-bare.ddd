@@ -23,7 +23,7 @@ system HistoryActorsBare {
       }
       criterion About(row: string) of AuditEntry = targetId == row
       queryHandler AuditAbout(row: string): AuditEntryResponse[] {
-        let es = AuditEntries.all(About(row))
+        let es = AuditEntry.all(About(row))
         return es
       }
       queryHandler AccountTrail(account: Account id): AuditEntry paged {

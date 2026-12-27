@@ -49,7 +49,7 @@ describe("built-in AuditEntry", () => {
   it("a handler over the repository is use enough", async () => {
     const src = system({
       ctx: `queryHandler Trail(): AuditEntryResponse paged {
-        let r = AuditEntries.all()
+        let r = AuditEntry.all()
         return r
       }`,
     });
@@ -99,8 +99,8 @@ describe("built-in AuditEntry", () => {
         ctx: `policy { read AuditEntry requires true }
         command Wipe { entry: Order id }
         commandHandler Wipe(cmd: Wipe) {
-          let e = AuditEntries.get(cmd.entry)
-          AuditEntries.remove(e)
+          let e = AuditEntry.get(cmd.entry)
+          AuditEntry.remove(e)
         }`,
       }),
     );

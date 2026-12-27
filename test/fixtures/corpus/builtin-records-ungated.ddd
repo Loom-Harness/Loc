@@ -25,7 +25,7 @@ system UngatedBuiltinRecords {
       criterion TrailOf(t: string) of AuditEntry = this.targetId == t
       domainService Peek {
         operation noStuck(t: string): bool { return DeadLetter.find(StuckType(t)) == null }
-        operation noTrail(t: string): bool { return AuditEntries.find(TrailOf(t)) == null }
+        operation noTrail(t: string): bool { return AuditEntry.find(TrailOf(t)) == null }
       }
       queryHandler StuckViaService(id: string): bool {
         return Peek.noStuck(id)
@@ -49,7 +49,7 @@ system UngatedBuiltinRecords {
         return r
       }
       queryHandler Trail(): AuditEntryResponse paged {
-        let r = AuditEntries.all()
+        let r = AuditEntry.all()
         return r
       }
     }

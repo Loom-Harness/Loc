@@ -104,6 +104,7 @@ import {
   isSubdomain,
 } from "../../language/generated/ast.js";
 import { macroCreateNarrows, PRINCIPAL_REF_MARK } from "../../util/principal.js";
+import { repoOpVerb } from "../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import {
   mkApiStatus,
@@ -520,6 +521,25 @@ export function destroy(
 export function nameRef(name: string): NameRef {
   const origin = currentOrigin();
   return tag(mkNameRef({ $type: "NameRef", name }), origin);
+}
+
+/** The receiver of a read of `aggregate`'s rows: a reference to its repository,
+ *  printed as the aggregate's own name, which is how a read is written. */
+export function rowsOf(aggregate: string, repository: string): NameRef {
+  return writtenAs(nameRef(repository), aggregate);
+}
+
+/** `<aggregate>.remove(<local>)`. */
+export function removeRow(aggregate: string, repository: string, local: string): AssignOrCallStmt {
+  const stmt = callStmt([repository, repoOpVerb("remove")], [nameRef(local)]);
+  writtenAs(stmt.target, aggregate);
+  return stmt;
+}
+
+/** `node`, printed with its head spelled `name`. */
+function writtenAs<T extends NameRef | LValue>(node: T, name: string): T {
+  (node as { $sourceName?: string }).$sourceName = name;
+  return node;
 }
 
 /** A dotted member-access expression: `receiver.member`.  Used by

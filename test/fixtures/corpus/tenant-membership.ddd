@@ -100,7 +100,7 @@ system Mem {
       criterion AboutRow(row: string) of AuditEntry = targetId == row
       query TrailQuery { row: string }
       queryHandler Trail(query: TrailQuery): AuditEntryResponse paged {
-        let r = AuditEntries.all(AboutRow(query.row))
+        let r = AuditEntry.all(AboutRow(query.row))
         return r
       }
     }

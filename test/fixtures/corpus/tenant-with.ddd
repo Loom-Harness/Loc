@@ -58,7 +58,7 @@ system TenantWith {
     context Billing has handlers, multitenancy {
       policy { read AuditEntry requires currentUser.role == auditor }
       queryHandler Trail(): AuditEntryResponse paged {
-        let r = AuditEntries.all()
+        let r = AuditEntry.all()
         return r
       }
       aggregate Invoice is optimisticallyConcurrent has handlers {
