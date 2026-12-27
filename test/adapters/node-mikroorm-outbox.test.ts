@@ -86,7 +86,7 @@ describe("MikroORM transactional outbox", () => {
     expect(entities).not.toContain("lastEventId");
     const wf = workflowText(await emit(sys("mikroorm")));
     expect(wf).toContain(
-      "const state: OrderFulfillmentState = (await run.load(key)) ?? { orderId: key, attempts: 0 };",
+      "const state: OrderFulfillmentState = { orderId: key, attempts: 0 };",
     );
     expect(wf).not.toContain("lastEventId");
   });
@@ -169,7 +169,7 @@ describe("MikroORM transactional outbox", () => {
     // The nullable marker column is optional in drizzle's $inferInsert, so the
     // allocate literal omits it (the mikro Row class cannot).
     expect(wf).toContain(
-      "const state: OrderFulfillmentState = (await run.load(key)) ?? { orderId: key, attempts: 0 };",
+      "const state: OrderFulfillmentState = { orderId: key, attempts: 0 };",
     );
   });
 
