@@ -299,8 +299,8 @@ export default function OrderDetail() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    { order.data.lines.map((row, idx) => (
-                      <TableRow key={ idx }>
+                    { order.data.lines.map((row) => (
+                      <TableRow key={ row.id }>
                         <TableCell><RouterLink to={`/products/${ row.productId }`}><RefLabel path="/products/" id={ row.productId }><IdValue id={ row.productId } /></RefLabel></RouterLink></TableCell>
                         <TableCell><p className="text-sm leading-relaxed">{row.quantity}</p></TableCell>
                       </TableRow>
