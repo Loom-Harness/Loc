@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { validate } from "../_helpers/versioned.js";
 
 // `patch(a, b)` makes an `update` a partial update (RS-47).  These are the
 // refusals and the call forms; the wire behaviour is the corpus fixtures'

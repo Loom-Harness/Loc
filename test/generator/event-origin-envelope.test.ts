@@ -128,7 +128,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
         '    tenantId: (origin?.tenant ?? "") as unknown as UserClaims["tenantId"],',
       );
       expect(mw).toContain("export function runAsEventOrigin<T>(");
-      expect(mw).toContain("      currentUser: systemPrincipalFor(origin),");
+      expect(mw).toContain("      currentUser: systemPrincipalFor(origin ?? null),");
     });
 
     it("producer: the outbox row records the origin; the relay re-opens it before publishing", async () => {

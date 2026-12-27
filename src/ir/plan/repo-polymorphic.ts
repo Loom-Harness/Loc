@@ -4,10 +4,11 @@ import { carriesFieldMask } from "../enrich/mask-members.js";
 import { type PolymorphicRead, polymorphicReadFor } from "../enrich/read-scope.js";
 import type { AggregateIR, BoundedContextIR, FindIR, RouteIR } from "../types/loom-ir.js";
 import { type LoweredFindIR, loweredFind } from "../types/lowered.js";
-import { type ApiOperationIR, apiStatusContext } from "../util/api-surface.js";
+import { type ApiOperationIR, apiStatusContext, servedOperations } from "../util/api-surface.js";
 import { deriveContextOperations } from "../util/derived-operations.js";
 import { derivePolymorphicReadOperations } from "../util/operation-shape.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
+import { servesDerivedRoute } from "./derived-surface.js";
 
 /** One concrete's list-read gate, as the base read evaluates it. */
 export interface PolymorphicReadGate {
@@ -103,6 +104,16 @@ export function contextOperations(ctx: BoundedContextIR): ApiOperationIR[] {
     ...deriveContextOperations(ctx),
     ...ctx.aggregates.filter((a) => a.isAbstract).flatMap((a) => polymorphicReadOperations(a, ctx)),
   ];
+}
+
+/** The derived operations a context answers as its deployable mounts it
+ *  (`servesDerivedRoute`).  A live target answers a derived route only where one
+ *  is written, so an operation no route was written for — the permission query
+ *  of a `when` that looks up other rows — is not among them. */
+export function mountedOperations(ctx: BoundedContextIR): ApiOperationIR[] {
+  return servedOperations(contextOperations(ctx)).filter((op) =>
+    servesDerivedRoute(ctx, op.method, op.path),
+  );
 }
 
 /** Every aggregate operation a context's written routes serve: each

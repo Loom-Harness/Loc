@@ -36,7 +36,7 @@
 //     field's wire key must also carry that field's mask predicate.
 //
 // This file is the engine; the gates and the pins are in
-// `authz-emitted-census.test.ts` / `authz-emitted-census-pins.ts`.  It reads
+// `authz-emitted-census-gate.ts` / `authz-emitted-census-pins.ts`.  It reads
 // `generateSystems` output alone — text, and for node the calls the TypeScript
 // checker resolves in it.  No boot, no docker.
 
@@ -77,6 +77,10 @@ import {
   walkStmtsDeep,
   walkWorkflowStmtsDeep,
 } from "../../src/ir/util/walk.js";
+import {
+  queryProjectionPageReaderName,
+  queryProjectionReaderName,
+} from "../../src/platform/hono/shared/projection-query-routes-builder.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../src/util/naming.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
@@ -440,7 +444,7 @@ function carriesClaims(window: string, f: FilterFact, spell: (claim: string) => 
 }
 
 const TS_METHOD =
-  /^[ \t]*(?:(?:public|private|protected|static|async|override)\s+)*(?!(?:if|for|while|switch|catch|return|function|await|const|let|new|else)\b)([A-Za-z_]\w*)\s*\([^)\n]*\)\s*(?::[^\n]*)?\{[ \t]*$/m;
+  /^[ \t]*(?:(?:public|private|protected|static|async|override)\s+)*(?!(?:if|for|while|switch|catch|return|function|await|const|let|new|else)\b)(#stored|[A-Za-z_]\w*)\s*\([^)\n]*\)\s*(?::[^\n]*)?\{[ \t]*$/m;
 const TS_FUNCTION = /^[ \t]*(?:export\s+)?(?:async\s+)?function\s+(\w+)/m;
 const TS_ROUTE_PATH = /^\s*path:\s*"([^"]+)"/m;
 const TS_ROUTE_CALL = /\bapp\.(?:get|post|put|patch|delete)\(\s*"([^"]+)"/m;
@@ -459,6 +463,10 @@ const TS_FILES = (p: string): boolean =>
 /** Node's classification is shared by the two node adapters: the repository
  *  class methods, then the route handlers. */
 function tsClassify(label: string): ReadKind | undefined {
+  // The row an observer sees as it was before a write (`storedRowRead`): read by its
+  // id alone, as the write finds it, and handed to no caller.  Only a private
+  // method counts; the test file holds who calls it.
+  if (label === "#stored") return "write";
   const l = norm(label);
   if (["save", "delete", "insert", "update", "persist", "remove", "saveall"].includes(l))
     return "write";
@@ -507,7 +515,7 @@ function tsClassify(label: string): ReadKind | undefined {
 const NODE_PRINCIPAL = (claim: string): RegExp =>
   // `userOf(…)`: the user of the caller a repository, or a criterion's function, is given.
   new RegExp(
-    `\\b(?:requireCurrentUser\\(\\)|userOf\\((?:this\\.work\\.)?caller\\)|currentUser|__cu|user)\\??\\.${esc(claim)}\\b`,
+    `\\b(?:requireCurrentUser\\(\\)|userOf\\((?:(?:this\\.#?)?work\\.)?caller\\)|currentUser|__cu|user)\\??\\.${esc(claim)}\\b`,
   );
 
 const JAVA_METHOD =
@@ -1781,6 +1789,17 @@ const unescapeLiteral = (s: string): string => s.replace(/\\(.)/g, "$1");
 export const isNodeVariant = (variant: VariantId): boolean =>
   variant === "node" || variant === "mikroorm";
 
+/** The readers of the projections that read past a row filter (`ignoring …`): the read sweep
+ *  holds each to exactly the filters it keeps. */
+const unscopedReaders = (model: LoomModel): ReadonlySet<string> =>
+  new Set(
+    model.systems
+      .flatMap((s) => s.subdomains.flatMap((d) => d.contexts))
+      .flatMap((c) => c.projections ?? [])
+      .filter((p) => p.query !== undefined && (p.query.bypassAll || p.query.bypassCaps?.length))
+      .flatMap((p) => [queryProjectionReaderName(p), queryProjectionPageReaderName(p)]),
+  );
+
 /** The rules only a followed call can tell, over a node emission.  Empty when the
  *  app is sound: every act behind its gate (A), every handler running what it owes
  *  (B), every other refusal the plan decides (R), every scoped store narrowed (O),
@@ -1795,7 +1814,7 @@ export function nodeCallFindings(
     ...handlerGaps(files, model).map((f) => `B ${f}`),
     ...owedRefusals(nodeAppsOf(files), model).findings.map((f) => `R ${f}`),
     ...nodeAppsOf(files).flatMap((app) => [
-      ...storeScopes(app).findings.map((f) => `O ${f}`),
+      ...storeScopes(app, unscopedReaders(model)).findings.map((f) => `O ${f}`),
       ...droppedScopes(app).map((f) => `D ${f}`),
     ]),
   ];

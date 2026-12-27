@@ -26,33 +26,30 @@ import {
   NODE_MODULES,
   repositoryModule,
 } from "../layout.js";
-import { openRepository } from "../open-repository.js";
-import { ownHandle } from "../own-handle.js";
+import { openOnWork, STORE_WORK } from "../open-repository.js";
 import { heldRead, recordsRow, servedArg } from "../read-record.js";
-import { T, TT } from "../ts-symbols.js";
+import { T } from "../ts-symbols.js";
 import { historyWireRef } from "./audit-history.js";
 import { historyStoreName } from "./history-store.js";
 
 const readerName = (agg: { name: string }): string => `read${agg.name}History`;
 
-/** `readOrderHistory(db, id)`: the row's whole history, or null where the entity
+/** `readOrderHistory(work, id)`: the row's whole history, or null where the entity
  *  read answers none. */
 export const historyReaderRef = (agg: { name: string }): string =>
   ref(tsNamed(historyQueryModule(agg.name), readerName(agg)));
 
-/** `readOrderHistoryPage(db, id, page, pageSize)`: one page of it. */
+/** `readOrderHistoryPage(work, id, page, pageSize)`: one page of it. */
 export const historyPageReaderRef = (agg: { name: string }): string =>
   ref(tsNamed(historyQueryModule(agg.name), `${readerName(agg)}Page`));
 
 export function renderHistoryQuery(
   ctx: BoundedContextIR,
   agg: EnrichedAggregateIR,
-  usingMikro: boolean,
   /** The context's database, on a deployable with several. */
   database: string | undefined,
 ): string {
-  const handle = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
-  const db = database === undefined ? "db" : "given";
+  const there = database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
   const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
   const repository = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
   const open = `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName(agg)))}(db)`;
@@ -63,8 +60,7 @@ export function renderHistoryQuery(
     : `(e) => ${historyWireRef(agg)}(e)`;
   const handed = (value: string): string => (recorded ? heldRead(value) : value);
   const row = [
-    ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "given")};`]),
-    `  const row = await ${openRepository(repository, "db", T.NoopDomainEventDispatcher)}.findById(${T.Ids}.${agg.name}Id(id));`,
+    `  const row = await ${openOnWork(repository)}.findById(${T.Ids}.${agg.name}Id(id));`,
     "  if (row === null) return null;",
   ];
   return lines(
@@ -72,18 +68,18 @@ export function renderHistoryQuery(
     "",
     `/** The history of one ${agg.name}, oldest first; null where the row itself would`,
     " *  not be answered. */",
-    `export async function ${readerName(agg)}(${db}: ${handle}, id: string) {`,
+    `export async function ${readerName(agg)}(work: ${STORE_WORK}, id: string) {`,
     ...row,
-    `  const entries = await ${open}.trail(row);`,
+    `  const entries = await ${there}.run((db) => ${open}.trail(row));`,
     `  return ${handed(`${kit("wireList")}(entries.map(${entry}))`)};`,
     "}",
     ...(pagesHistoryOf(ctx, agg.name)
       ? [
           "",
           "/** One page of it, with the counts of the whole. */",
-          `export async function ${readerName(agg)}Page(${db}: ${handle}, id: string, page: number, pageSize: number) {`,
+          `export async function ${readerName(agg)}Page(work: ${STORE_WORK}, id: string, page: number, pageSize: number) {`,
           ...row,
-          `  const { rows: items, total } = await ${open}.trailPage(row, page, pageSize);`,
+          `  const { rows: items, total } = await ${there}.run((db) => ${open}.trailPage(row, page, pageSize));`,
           ...(recorded
             ? [
                 `  return ${handed(`${kit("wirePage")}({ items, page, pageSize, total, totalPages: Math.ceil(total / pageSize) }, ${entry})`)};`,

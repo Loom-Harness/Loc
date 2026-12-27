@@ -41,7 +41,7 @@ import {
   isTextOperandColumn,
   mayBeNull,
 } from "../filter-operand.js";
-import { storedRowType } from "../marked-rows.js";
+import { markAdmitted, storedRowType } from "../marked-rows.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import {
@@ -1095,7 +1095,7 @@ export function mikroGetByIdLines(
     ...guard,
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
-    `    return found;`,
+    markAdmitted(agg, ctx),
     `  }`,
   ];
 }
@@ -1133,7 +1133,7 @@ export function mikroBlobGetByIdLines(
     `    const found = await this.findById(id);`,
     `    if (!found) ${notFound}`,
     ...(pred ? [`    if (!(${pred})) ${notFound}`] : []),
-    `    return found;`,
+    markAdmitted(agg, ctx),
     `  }`,
   ];
 }

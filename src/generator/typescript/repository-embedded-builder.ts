@@ -20,7 +20,7 @@ import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
-import { removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
+import { markAdmitted, removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, queryMember, workMember } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
@@ -45,6 +45,7 @@ import {
   renderCriterionFn,
   runMethod,
 } from "./repository-find-builder.js";
+import { storedLocal } from "./repository-find-hydrate.js";
 import {
   combinePredicate,
   contextFilterPredicate,
@@ -110,29 +111,29 @@ function hydrateLocals(
     if (isRefCollectionType(f.type)) {
       const target = f.type.element.targetName;
       out.push(
-        `${indent}const ${f.name} = ((${rowVar}.${f.name} ?? []) as string[]).map((s) => ${T.Ids}.${target}Id(s));`,
+        `${indent}const ${storedLocal(f.name)} = ((${rowVar}.${f.name} ?? []) as string[]).map((s) => ${T.Ids}.${target}Id(s));`,
       );
     } else if (isValueCollectionType(f.type)) {
       const stored = `(${rowVar}.${f.name} as ${docFieldType(f.type, ctx)})`;
-      out.push(`${indent}const ${f.name} = ${deserializeField(f.type, stored, ctx)};`);
+      out.push(`${indent}const ${storedLocal(f.name)} = ${deserializeField(f.type, stored, ctx)};`);
     }
   }
   for (const c of agg.contains) {
     const fromDoc = `${N.stem(c.partName)}FromDoc`;
     if (c.collection) {
       out.push(
-        `${indent}const ${c.name} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
+        `${indent}const ${storedLocal(c.name)} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
       );
     } else if (c.optional) {
       // Optional single containment: the jsonb cell is NULL when unset, so guard
       // the deserialiser — a null hydrates to `null`, not a `<Part>FromDoc(null)`
       // crash (parity with the nullable column emitted in emit/schema.ts).
       out.push(
-        `${indent}const ${c.name} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
+        `${indent}const ${storedLocal(c.name)} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
       );
     } else {
       out.push(
-        `${indent}const ${c.name} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
+        `${indent}const ${storedLocal(c.name)} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
       );
     }
   }
@@ -276,7 +277,7 @@ export function buildEmbeddedRepositoryFile(
     ...writeScopeGuardLines(agg, tableName, ctx),
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
-    `    return found;`,
+    markAdmitted(agg, ctx),
     `  }`,
     "",
     `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,

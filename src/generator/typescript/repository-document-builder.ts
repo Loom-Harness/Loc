@@ -36,9 +36,15 @@ import {
 } from "./emit/audit-stamp.js";
 import { storedValueObject } from "./emit/value-objects.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
-import { markLoaded, removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
+import {
+  markAdmitted,
+  markLoaded,
+  removeMethod,
+  saveOpening,
+  storedRowType,
+} from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
-import { queryMember, WORK_USER, workMember } from "./open-repository.js";
+import { queryMember, STORE_WORK, WORK_USER, workMember } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import {
@@ -126,8 +132,8 @@ export function buildDocumentRepositoryFile(
   // COLUMN (`<rowVar>.version`), not the stale blob copy (see entityFromDocFn).
   const fromDocOf = (rowVar: string): string =>
     versioned
-      ? `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${docType(agg.name)}, ${rowVar}.${ROW_VERSION_FIELD})`
-      : `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${docType(agg.name)})`;
+      ? `${N.stem(agg.name)}FromDoc(this.#work, ${rowVar}.data as ${docType(agg.name)}, ${rowVar}.${ROW_VERSION_FIELD})`
+      : `${N.stem(agg.name)}FromDoc(this.#work, ${rowVar}.data as ${docType(agg.name)})`;
 
   // Declared finds PLUS the query-time projections sourced from this aggregate.
   // A query-time projection route calls `repo.<projName>()` by name, and it does
@@ -443,7 +449,7 @@ export function blobGetByIdLines(
     `    const found = await this.findById(id);`,
     `    if (!found) ${notFound}`,
     ...(pred ? [`    if (!(${pred})) ${notFound}`] : []),
-    `    return found;`,
+    markAdmitted(agg, ctx),
     `  }`,
   ];
 }
@@ -607,7 +613,7 @@ function documentFindMethod(
     // everywhere else — caught by the wire golden, not by any assertion.  `id`
     // is the primary key, so this is an index scan, not a sort.
     `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).orderBy(${T.schema}.${tableName}.id));`,
-    `    const all = rows.map((r) => ${N.stem(agg.name)}FromDoc(r.data as ${docType(agg.name)}${rowVersionGuarded(agg) ? `, r.${ROW_VERSION_FIELD}` : ""}));`,
+    `    const all = rows.map((r) => ${N.stem(agg.name)}FromDoc(this.#work, r.data as ${docType(agg.name)}${rowVersionGuarded(agg) ? `, r.${ROW_VERSION_FIELD}` : ""}));`,
   ];
   // `find … paged` — the route is built for the paged contract, so the
   // repository has to answer it (F2-CB-C1).  The match set is the same
@@ -716,8 +722,8 @@ export function entityFromDocFn(
   }
   const instance = `${domainClass(agg, entity)}._rehydrate({ ${entries.join(", ")} })`;
   return lines(
-    `function ${fnName}(d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${isRoot ? storedRowType(agg, ctx) : domainClassType(agg, entity)} {`,
-    `  return ${isRoot ? markLoaded(agg, ctx, instance) : instance};`,
+    `function ${fnName}(${isRoot ? `work: ${STORE_WORK}, ` : ""}d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${isRoot ? storedRowType(agg, ctx) : domainClassType(agg, entity)} {`,
+    `  return ${isRoot ? markLoaded(agg, ctx, instance, "work") : instance};`,
     `}`,
   );
 }

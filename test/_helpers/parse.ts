@@ -1,9 +1,9 @@
 import { EmptyFileSystem, type LangiumDocument, type URI } from "langium";
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { type LspDiagnostic as Diagnostic, diagText } from "./diagnostics.js";
+import { parseHelper } from "./versioned.js";
 
 export type ParseResult = {
   model: Model;

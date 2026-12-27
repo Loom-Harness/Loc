@@ -11,20 +11,18 @@ import {
 } from "../../../../generator/_symbols/plan.js";
 import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { PAGE_PARAMS, pageEnvelope } from "../../../../generator/typescript/list-page.js";
+import { STORE_WORK } from "../../../../generator/typescript/open-repository.js";
 import { recordedAnswer } from "../../../../generator/typescript/read-record.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { instanceLadder, ladderPredicates } from "../../../../ir/plan/gate-ladder.js";
-import { workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
 import { exprUsesCurrentUser, type WorkflowIR } from "../../../../ir/types/loom-ir.js";
 import { reasonPhrase } from "../../../../ir/util/wire-policy.js";
 import { snake } from "../../../../util/naming.js";
 import { answerLines } from "../handler-answer.js";
 import { responseKeyZod, zodForResponse } from "../routes-builder.js";
 import { openWorkflowInstances, workflowStateType } from "../workflow-store-builder.js";
-import { wfDbType } from "./shared.js";
-import { tenantOfUser } from "./state.js";
 
 /** The instance-response Zod DTO + its list carrier for an observable
  *  workflow (workflow-instance-visibility.md).  Walks `instanceWireShape` the
@@ -50,42 +48,26 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
 
 /** `read<Wf>Instances` / `read<Wf>Instance` — the module-scope readers both
  *  instance routes and a body's instance read call: what the store
- *  (`host/workflows.store.ts`) lets the frame's principal read.  `paged` adds
+ *  (`host/workflows.store.ts`) lets the caller read.  `paged` adds
  *  `read<Wf>InstancePage`, for a handler that answers the list `paged`. */
-export function emitInstanceReaders(
-  wf: WorkflowIR,
-  usingMikro: boolean,
-  tenantMember: string | undefined,
-  paged: boolean,
-): string[] {
-  const db = wfDbType(usingMikro);
-  const scoped = workflowInstanceRowScope(wf) !== undefined;
-  // No principal, no read.
-  const user = scoped ? [`  const user = ${TS.requireCurrentUser}();`] : [];
-  const store = openWorkflowInstances(
-    wf,
-    "db",
-    scoped ? `${TS.principalScope}(user, ${tenantOfUser(wf, "user", tenantMember)})` : "",
-  );
+export function emitInstanceReaders(wf: WorkflowIR, paged: boolean): string[] {
+  const store = openWorkflowInstances(wf, "work");
   const type = workflowStateType(wf);
   return [
-    `export async function ${instancesReaderName(wf)}(db: ${db}): Promise<${type}[]> {`,
-    ...user,
+    `export function ${instancesReaderName(wf)}(work: ${STORE_WORK}): Promise<${type}[]> {`,
     `  return ${store}.all();`,
     `}`,
     ``,
     ...(paged
       ? [
-          `export async function ${instancePageReaderName(wf)}(db: ${db}, ${PAGE_PARAMS}) {`,
-          ...user,
+          `export async function ${instancePageReaderName(wf)}(work: ${STORE_WORK}, ${PAGE_PARAMS}) {`,
           `  const { rows, total } = await ${store}.page(page, pageSize);`,
           `  return ${pageEnvelope("rows")};`,
           `}`,
           ``,
         ]
       : []),
-    `export async function ${instanceReaderName(wf)}(db: ${db}, id: string): Promise<${type} | undefined> {`,
-    ...user,
+    `export function ${instanceReaderName(wf)}(work: ${STORE_WORK}, id: string): Promise<${type} | undefined> {`,
     `  return ${store}.get(id);`,
     `}`,
   ];
@@ -150,7 +132,7 @@ export function emitInstanceRoutes(
   const slug = snake(wf.name);
   const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
   const answers = (value: string): string[] =>
-    answerLines(recordedAnswer(value, wf.name, "request"), 200);
+    answerLines(recordedAnswer(value, wf.name, `${TS.requestWork}(__c)`), 200);
   const all: string[] = [];
   let out: string[] = [];
   // List.
@@ -169,7 +151,7 @@ export function emitInstanceRoutes(
   out.push(`  }),`);
   out.push(`  async (__c) => {`);
   out.push(...gateLines("    "));
-  out.push(`    const rows = await ${instancesReaderName(wf)}(db);`);
+  out.push(`    const rows = await ${instancesReaderName(wf)}(${TS.requestWork}(__c));`);
   out.push(...answers(`${kit("wireList")}(rows.map((__e) => ${wire("__e")}))`));
   out.push(`  },`);
   out.push(`);`);
@@ -197,7 +179,7 @@ export function emitInstanceRoutes(
   // Gate BEFORE the lookup: a denied caller must not be able to tell an
   // existing correlation id from an absent one.
   out.push(...gateLines("    "));
-  out.push(`    const row = await ${instanceReaderName(wf)}(db, id);`);
+  out.push(`    const row = await ${instanceReaderName(wf)}(${TS.requestWork}(__c), id);`);
   // RS-27: an instance read is addressed by id, so its 404 carries the same
   // sentence the aggregate getById route does.
   out.push(`    if (!row) ${tsNotFoundThrow(T, "id")}`);

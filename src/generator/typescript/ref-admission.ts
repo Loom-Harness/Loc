@@ -313,7 +313,7 @@ export function refPortLines(
         `    if (${values}.length > 0) {`,
         ...(adapter === "drizzle"
           ? [
-              `      const ${held} = await this.work.run(async (handle) => {`,
+              `      const ${held} = await this.#work.run(async (handle) => {`,
               `        const db = ${T.sqlOf}<${DB}>(handle);`,
               ...drizzleHeldLines(ref, agg, ctx, "db", held, "        "),
               `        return ${held};`,
@@ -326,7 +326,7 @@ export function refPortLines(
               `      });`,
             ]),
         `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
-        `      if (${fresh}.length > 0 && !(await ${readPortRef(producer.name)}.${admitsMethod(target)}(${fresh}))) throw ${REFUSE}();`,
+        `      if (${fresh}.length > 0 && !(await ${readPortRef(producer.name)}.${admitsMethod(target)}(this.#work, ${fresh}))) throw ${REFUSE}();`,
         `    }`,
       ];
     });

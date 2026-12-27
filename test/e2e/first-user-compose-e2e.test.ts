@@ -30,6 +30,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 import { hasDocker } from "./support/docker-probe.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { declareRunPrecondition } from "./support/run-precondition.js";
@@ -167,7 +168,7 @@ describe.skipIf(!RUN)("first user: a row survives a model change", () => {
       "$1        note: string?\n",
     );
     expect(after).not.toBe(before);
-    writeFileSync(model, after);
+    writeFileSync(model, asRoot(after));
 
     // An unrecorded change is refused, not folded into the initial migration.
     expect(() => app.ddd("generate system main.ddd -o .")).toThrow(/migrate add/);

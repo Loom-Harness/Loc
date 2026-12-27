@@ -63,6 +63,42 @@ ddd conform model.ddd --config harness.json --json conformance.json
 }
 ```
 
+#### Against a generated stack
+
+The gate also judges the node stack Loom generated. The API has to trust the
+gate's issuer instead of the development Keycloak, and has to reach it, so add a
+compose override beside `docker-compose.yml` (`network_mode: host` needs Linux):
+
+```yaml
+# conform.compose.yml
+services:
+  db:
+    ports: ["5432:5432"]
+  api:
+    network_mode: host
+    ports: !reset []
+    environment:
+      DATABASE_URL: "postgres://api_runtime:api_runtime@127.0.0.1:5432/api"
+      MIGRATOR_DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:5432/api"
+      OIDC_ISSUER: "${OIDC_ISSUER}"
+```
+
+```json
+{
+  "harnessContract": 1,
+  "baseUrl": "http://127.0.0.1:3000",
+  "issuer": { "port": 9400, "audience": "<OIDC_AUDIENCE in docker-compose.yml>" },
+  "server": {
+    "command": "docker compose -f docker-compose.yml -f conform.compose.yml up api",
+    "env": { "OIDC_ISSUER": "{issuer}" },
+    "readyPath": "/ready"
+  }
+}
+```
+
+Build the images first (`docker compose build`), and run
+`docker compose down -v` afterwards.
+
 The gate starts its issuer, starts the server when the config names `server.command` (with the issuer's URL in the variables the config names), runs every probe, and stops both. Exit 0 when every binding tier passes, 1 on a binding failure, 2 when it cannot run.
 
 ### The model's own tests
