@@ -64,8 +64,6 @@ const KINDS = {
   filesStore: (path) => path === NODE_FILES.filesStore,
   /** `*.wire.ts`, `record-wires.ts`: turns a row into an answer. */
   serializer: isSerializerFile,
-  /** Anything but `*.repository.ts`. */
-  notARepository: (path) => !path.endsWith(".repository.ts"),
   /** `*.gates.ts`: acts on an aggregate's row. */
   gates: isGatesFile,
   /** The tables, their barrels, and the row scopes stores filter by. */
@@ -139,14 +137,6 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["release"],
     only: ["filesStore"],
     why: "only the files store (`host/files.store.ts`) releases a stored object",
-  },
-  {
-    // Whoever answers a row serializes it, and so has to name the caller its mask asks
-    // for.  A repository method that did it could hand out the row unmasked.
-    from: (module) => /(^|\/)[^/.]+\.wire$/.test(module),
-    names: "*",
-    only: ["notARepository"],
-    why: "a repository answers rows; the module that shows one to a caller serializes it",
   },
   // The answers that take a raw string: a route that could import one could
   // write `JSON.stringify(row)` past the door.
@@ -308,6 +298,26 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
 ];
 
+/** A module of one kind, and what it may not import. */
+export interface ModuleBound {
+  readonly binds: (path: string) => boolean;
+  /** Whether a project path (no extension) is out of its reach. */
+  readonly from: (module: string) => boolean;
+  readonly why: string;
+}
+
+/** What one kind of module leaves to others.  Any other module may import it, a
+ *  hand-written one included. */
+export const MODULE_BOUNDS: readonly ModuleBound[] = [
+  {
+    // Whoever answers a row serializes it, and so has to name the caller its mask asks
+    // for.  A repository method that did it could hand out the row unmasked.
+    binds: (path) => path.endsWith(".repository.ts"),
+    from: (module) => /(^|\/)[^/.]+\.wire$/.test(module),
+    why: "a repository answers rows; the module that shows one to a caller serializes it",
+  },
+];
+
 /** A module specifier in any quotes; a computed one cannot be read. */
 const SPECIFIER = `["'\`]([^"'\`]+)["'\`]`;
 
@@ -441,6 +451,8 @@ export function assertAllowedImports(path: string, source: string): void {
   let exported: Set<string> | undefined;
   for (const reach of reachesOf(path, text)) {
     const { verb, target } = reach;
+    const bound = MODULE_BOUNDS.find((b) => b.binds(path) && b.from(target));
+    if (bound) throw new Error(`internal: ${path} imports '${target}': ${bound.why}`);
     for (const rule of RESTRICTED_IMPORTS) {
       const taken = takenBy(rule, reach);
       if (taken.length === 0) continue;
