@@ -23,6 +23,7 @@ const model = (p: {
 language Domain { term Job { plural: Jobs } term Org { plural: Orgs } term Tally { plural: Tallies } }
 system S {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sub {
     tenancy using Org
     context Dir has handlers { aggregate Org is optimisticallyConcurrent { name: string } }
