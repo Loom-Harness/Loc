@@ -576,7 +576,9 @@ backend composes a key or an eviction set of its own
   the id a new *mark* (`<entry key>:mark`).  A read stores its answer with the
   mark it saw before it loaded the row, and an answer with an older mark does
   not count.  So once a write has answered, no read answers what was there
-  before it.
+  before it.  The other backends keep no marks: one that shares the redis with
+  node can still serve an answer that was read just before a write, until the
+  entry expires.
 - **ttl** — `ttl:` a duration (`60s`, `5m`, `1h`, `1d`), default `60s`.
 - **Entry** — one envelope on every backend, so backends sharing a redis read
   each other's entries: the value under the key is a JSON object mapping each

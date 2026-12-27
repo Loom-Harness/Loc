@@ -124,10 +124,15 @@ export const CACHE_ENTRY = {
  * may store its answer after the drop.  So each id has a MARK, a value of its own
  * under `<entry key><suffix>` that every write replaces once it has committed.  A
  * read takes the mark before it loads the row and stores it in its answer; an
- * answer counts only while its mark is the id's.  No mark reads as the empty one,
- * and a mark outlives every answer stored before it (`ttlFactor` times the ttl).
+ * answer counts only while its mark is the id's.  A mark outlives every answer
+ * stored before it (`ttlFactor` times the ttl), and an id without one has the mark
+ * `none`: an answer without the field, as another backend stores it, never counts.
+ *
+ * The mark is replaced when the repository has written as well, before the commit:
+ * a process that dies right after the commit then leaves no answer from before the
+ * write.
  */
-export const CACHE_MARK = { suffix: ":mark", ttlFactor: 2 } as const;
+export const CACHE_MARK = { suffix: ":mark", ttlFactor: 2, none: "-" } as const;
 
 /** How long a node backend waits for the cache server to answer a command.  One
  *  that is frozen or cut off is then treated like one that is away. */

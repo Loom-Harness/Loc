@@ -40,18 +40,24 @@ type Cache = {
   read(id: string, scope: string): Promise<{ wire: unknown } | undefined>;
   write(id: string, scope: string, body: string, etag: string | null): Promise<void>;
   module: Module;
+  install(): void;
 };
 
 /** The cache as a route uses it: an answer is stored under the mark of its read. */
-const asRoute = (module: Module): Cache => ({
+const asRoute = (module: Module, install: () => void): Cache => ({
   module,
+  install,
   read: async (id, scope) => (await module.read(id, scope)).answer,
   write: async (id, scope, body, etag) =>
     module.write(id, scope, (await module.read(id, scope)).mark, body, etag),
 });
 
 /** `Redis`: what the module's redis client is, for a cache in a redis storage. */
-async function loadThingCache(src = SRC, Redis?: new () => unknown): Promise<Cache> {
+async function loadThingCache(
+  src = SRC,
+  Redis?: new () => unknown,
+  imports: Record<string, unknown> = {},
+): Promise<Cache> {
   const source = (await generateSystemFiles(src)).get("d/platform/cache/by-id-cache.ts")!;
   // The module's imports (the request logger, the repositories its eviction
   // wraps) are stubbed: the store and the cache are what is under test.
@@ -62,8 +68,12 @@ async function loadThingCache(src = SRC, Redis?: new () => unknown): Promise<Cac
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const exports: Record<string, unknown> = {};
-  new Function("exports", "Redis", js)(exports, Redis);
-  return asRoute(exports.thingCache as Module);
+  new Function("exports", "Redis", ...Object.keys(imports), js)(
+    exports,
+    Redis,
+    ...Object.values(imports),
+  );
+  return asRoute(exports.thingCache as Module, exports.installByIdCacheEviction as () => void);
 }
 
 const fill = async (cache: Cache, from: number, to: number) => {
@@ -140,6 +150,62 @@ describe.each([
     await cache.write("b", "[]", `{"n":1}`, null);
     await cache.module.evict("a");
     expect(await cache.read("b", "[]")).toEqual({ wire: { n: 1 }, etag: null });
+  });
+});
+
+describe("node redis by-id cache: an answer without a mark", () => {
+  it("never counts: another backend on the same redis stores its answers so", async () => {
+    FakeRedis.values.clear();
+    FakeRedis.down = false;
+    const { module } = await loadThingCache(
+      SRC.replace("type: inMemory", "type: redis"),
+      FakeRedis,
+    );
+    await module.write("a", "[]", (await module.read("a", "[]")).mark, `{"n":1}`, null);
+    expect((await module.read("a", "[]")).answer).toBeDefined();
+    const [[key, value]] = [...FakeRedis.values] as [[string, string]];
+    FakeRedis.values.set(key, value.replace(/,?"mark":"[^"]*"/, ""));
+    expect((await module.read("a", "[]")).answer).toBeUndefined();
+  });
+});
+
+describe("node by-id cache: a repository's write", () => {
+  it("drops the answer before the commit and once it has settled", async () => {
+    const steps: string[] = [];
+    let settle: (() => Promise<void>) | undefined;
+    class ThingRepository {
+      async insert() {}
+      async save() {
+        steps.push(`written, answer: ${await answered()}`);
+      }
+      async remove() {}
+    }
+    const { module, install } = await loadThingCache(SRC, undefined, {
+      ThingRepository,
+      onceSettled: async (_row: unknown, body: () => Promise<void>) => {
+        settle = body;
+      },
+    });
+    const answered = async () => (await module.read("a", "[]")).answer !== undefined;
+    const fillFrom = async () =>
+      module.write("a", "[]", (await module.read("a", "[]")).mark, `{"n":"old"}`, null);
+    install();
+    await fillFrom();
+    await new (ThingRepository as unknown as new () => { save(row: object): Promise<void> })().save(
+      {
+        id: "a",
+      },
+    );
+    // A process that died here would leave no old answer.
+    steps.push(`saved, answer: ${await answered()}`);
+    await fillFrom(); // a read in between: the commit is still to come
+    await settle!();
+    steps.push(`settled, answer: ${await answered()}`);
+    expect(steps).toEqual([
+      "written, answer: true",
+      "saved, answer: false",
+      "settled, answer: false",
+    ]);
   });
 });
 
