@@ -42,9 +42,9 @@ export const SHAREABLE_CAPABILITY = "shareable";
 /** The share aggregate's name for the shareable aggregate `x`. */
 export const shareAggregateName = (x: string): string => `${x}Share`;
 
-/** `ShareGranteeKind`'s values: a tenant, a tenant and every tenant below it, or one
- *  user. */
-export const SHARE_GRANTEE_KINDS = ["Org", "User"] as const;
+/** `ShareGranteeKind`'s values, each the share's field that names the grantee: a
+ *  partner tenant (`partner`) or one person (`user`). */
+export const SHARE_GRANTEE_KINDS = ["Partner", "User"] as const;
 
 /** The sharing library's declarations. */
 export const SHARING_DECLARATION_NAMES = [SHARE_GRANTEE_KIND] as const;
