@@ -817,7 +817,7 @@ export function generateReactFromContract(
   // block (money already imports `z`) or, money-free, ships the standalone
   // provenance file.  Emitted only when something in the project uses either.
   // The form text-parse rule every form's request schema parses through.
-  out.set("src/lib/form-text.ts", formTextModuleTs("zod"));
+  out.set("src/lib/form-text.ts", formTextModuleTs("zod", livePack));
   if (usesMoney || usesProvenance) {
     let schemas = usesMoney ? REACT_LIB_SCHEMAS_MONEY_TS : "";
     if (usesProvenance) {

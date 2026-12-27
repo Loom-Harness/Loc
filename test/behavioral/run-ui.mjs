@@ -48,6 +48,7 @@ import { chromiumLaunchOptions, playwrightFallbackArgs } from "./browser-fallbac
 import { copyLocales, localesBeside } from "./case-source.mjs";
 import { pagePerPathProbe } from "./page-per-path-ui.mjs";
 import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
+import { unchangedSaveProbe } from "./unchanged-save-ui.mjs";
 import { uploadTimeProbe } from "./upload-time-ui.mjs";
 import { writeDraftProbe } from "./write-draft-ui.mjs";
 import {
@@ -457,6 +458,22 @@ async function uploadTimeUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "unchanged-save"` — the update form of `unchanged-save-ui.ddd`,
+ *  opened on records of every field type and saved as it is. */
+async function unchangedSaveUiProbe(origin) {
+  const name = "unchanged-save probe: a form saved as it opened leaves the record as it was";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await unchangedSaveProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 /** `textProbe: "reopened-dialog"` — the operation dialogs of
  *  `reopened-dialog-ui.ddd`, opened more than once on one page. */
 async function reopenedDialogUiProbe(origin) {
@@ -815,6 +832,16 @@ async function runCase(c) {
           await writeDraftUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "write-draft probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "unchanged-save") {
+        results.push(
+          await unchangedSaveUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "unchanged-save probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
