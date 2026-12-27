@@ -4,6 +4,7 @@ system S {
     aggregate Order has crud {
       name: string
       }
-    commandHandler Clone(id: Order id) { let o = Order.get(id)  let x = Order.create(name: o.name) }
+    command Clone { id: Order id }
+    commandHandler Clone(cmd: Clone) { let o = Order.get(cmd.id)  let x = Order.create(name: o.name) }
   } }
 }

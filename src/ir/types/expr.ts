@@ -4,6 +4,7 @@ import type { DurationUnit } from "../../util/temporal.js";
 import type { Bypassing, BypassReadIR, KeyLookupIR } from "./context.js";
 import type { DataSourceKind, LoomInterface } from "./deployment.js";
 import type { OriginRef } from "./origin.js";
+import type { PageApiOpIR } from "./page-api.js";
 import type { StmtIR } from "./stmt.js";
 import type { PrimitiveName, Sourced, TypeIR } from "./types.js";
 
@@ -692,49 +693,7 @@ export type CallTarget =
     }
   | {
       callKind: "page-api-op";
-      /** A call a page or component body makes on an api declaration, by the operation's id.  The
-       *  operation is resolved against the api's derived operation set at lowering, so a backend or
-       *  frontend emitter renders it without re-resolving the receiver.  `params` are in the
-       *  operation's declared order; the call's `args` bind to them by `argNames`. */
-      pageApiOp: {
-        apiName: string;
-        /** `ApiOperationIR.id`. */
-        operationId: string;
-        method: string;
-        /** Absolute wire path, `API_BASE_PATH` included. */
-        path: string;
-        params: readonly {
-          name: string;
-          location: "path" | "query" | "body";
-          type: TypeIR;
-          /** The slot's name on the wire: the field's own, or the one an
-           *  explicit route's binding gives it (`text: query "q"`). */
-          wire: string;
-        }[];
-        errorStatuses: readonly number[];
-        /** A link to a link-only route in a ui with a tenant switcher: the URL
-         *  carries the tab's tenant (`src/ir/plan/link-tenant.ts`).  Set in the
-         *  frontend contract. */
-        tenantLink?: true;
-        /** On the subject of a `match await`: the request the route parses and
-         *  what it answers (`awaitedWrite`, `src/ir/plan/awaited-result.ts`).
-         *  Set in the frontend contract. */
-        sent?: PageApiSent;
-        /** The operation's kind (`ApiOperationIR.kind`): a read (`getById`, `find`) or a write. */
-        kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find" | "route";
-        /** The aggregate the operation belongs to; empty for an explicit `route`. */
-        aggregate: string;
-        /** Its name on the aggregate: `create`, `byId`, `delete`, its own, or the find's (`all`: the list). */
-        verb: string;
-        /** The workflow a `route` operand starts (`WorkflowForm { SalesApi.startShip }`). */
-        startsWorkflow?: string;
-        /** What an explicit `route` answers: its handler's return type.  Absent on every other kind. */
-        responseType?: TypeIR;
-        /** NAMED, not called (`OperationForm { SalesApi.shipOrder }`): the form supplies the args. */
-        bare?: true;
-        /** A `find` answering one page: the call also takes `pagingControls` (`ir/plan/page-calls.ts`). */
-        paged?: true;
-      };
+      pageApiOp: PageApiOpIR;
     }
   | {
       callKind: "domain-service";
@@ -810,22 +769,4 @@ export interface PortRefIR {
   port: string;
   op: string;
   kind: "read" | "effect";
-}
-
-/** An awaited write's request and answer, as a client sends and reads them. */
-export interface PageApiSent {
-  /** The context whose names the request and the answer use. */
-  context: string;
-  params: readonly {
-    name: string;
-    location: "path" | "query" | "body";
-    type: TypeIR;
-    wire: string;
-  }[];
-  /** What the route answers; absent when it answers nothing. */
-  answer?: TypeIR;
-  /** The answer crosses as `{ id }`. */
-  idObject?: true;
-  /** The write is guarded by the row version the client read (`If-Match`). */
-  ifMatch?: true;
 }

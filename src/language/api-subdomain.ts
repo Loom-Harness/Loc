@@ -35,7 +35,7 @@ export function apiCoveredSubdomain(api: Api): Subdomain | undefined {
 export function apiContexts(api: Api): BoundedContext[] {
   const out: BoundedContext[] = [...(apiCoveredSubdomain(api)?.contexts ?? [])];
   const named = new Set(
-    (api.routes ?? []).map((r) => (r.target ?? r.sends)?.context?.$refText).filter(Boolean),
+    (api.routes ?? []).map((r) => r.sends?.context?.$refText).filter(Boolean),
   );
   if (named.size === 0) return out;
   for (const node of projectNodes(api)) {

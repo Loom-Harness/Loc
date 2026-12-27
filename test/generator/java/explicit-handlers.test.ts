@@ -59,7 +59,7 @@ system Shop {
     route POST "/orders/{id}/reprice" send Ordering.RepriceOrder
     route POST "/orders/{id}/cancel" send Ordering.CancelOrder
     route DELETE "/orders/{id}" send Ordering.DestroyOrder
-    route GET "/orders" -> Ordering.ListOrders
+    route GET "/orders" send Ordering.ListOrders
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }

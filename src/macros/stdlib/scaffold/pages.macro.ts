@@ -1,11 +1,13 @@
 import { apiContexts, apiCoveredSubdomain } from "../../../language/api-subdomain.js";
-import { type Api, isRecordRef, type UiMember } from "../../../language/generated/ast.js";
+import type { Api, UiMember } from "../../../language/generated/ast.js";
+
 import type { Aggregate, BoundedContext, MacroFacts, Page, Ui, Workflow } from "../../api/index.js";
 import { aggregatesIn, defineMacro, workflowsIn } from "../../api/index.js";
 import { defaultFrame } from "./_frame.js";
 import {
   instanceGetHandlerName,
   instanceListHandlerName,
+  queryRecordName,
   workflowStartTargets,
 } from "./_handlers-shared.js";
 import {
@@ -77,16 +79,19 @@ function routedWorkflowPages(
   const whole = apiCoveredSubdomain(api)?.contexts.includes(ctx) ?? false;
   const listed = new Set(
     (api.routes ?? [])
-      .map((r) => r.target ?? r.sends)
+      .map((r) => r.sends)
       .filter((ref) => ref?.context.$refText === ctx.name)
-      .map((ref) => (isRecordRef(ref) ? ref.record : ref?.handler)),
+      .map((ref) => ref?.record),
   );
   const routes = (...names: string[]): boolean => whole || names.every((n) => listed.has(n));
   const start = workflowStartTargets(ctx).find((t) => t.workflow === wf)?.record;
   return [
     ...(start !== undefined && routes(start) ? [pageForWorkflow(wf, ui, api.name)] : []),
     ...(workflowIsObservable(wf) &&
-    routes(instanceListHandlerName(wf.name), instanceGetHandlerName(wf.name))
+    routes(
+      queryRecordName(instanceListHandlerName(wf.name)),
+      queryRecordName(instanceGetHandlerName(wf.name)),
+    )
       ? pagesForWorkflowInstances(wf, ui, api.name, facts)
       : []),
   ];

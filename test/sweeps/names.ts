@@ -62,39 +62,39 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
     shared: HOST,
     one: (n, i) => ({
       body: `command Do${i} { h: H id } commandHandler DoH${i}(q8: Do${i}) { let ${n} = H.get(q8.h) ${n}.rename("x") }`,
-      route: `route POST "/do${i}" -> C.DoH${i}`,
+      route: `route POST "/do${i}" send C.Do${i}`,
     }),
   },
   handlerParam: {
     unit: "G",
     shared: HOST,
     one: (n, i) => ({
-      body: `commandHandler G${i}(q8: H id, ${n}: string) { let q9 = H.get(q8) q9.rename(${n}) }`,
-      route: `route POST "/g${i}/{q8}" -> C.G${i}`,
+      body: `command Go${i} { h: H id v: string } commandHandler G${i}(${n}: Go${i}) { let q9 = H.get(${n}.h) q9.rename(${n}.v) }`,
+      route: `route POST "/g${i}/{h}" send C.Go${i}`,
     }),
   },
   queryHandlerLet: {
     unit: "R",
     shared: HOST,
     one: (n, i) => ({
-      body: `queryHandler R${i}(q8: H id): string { let ${n} = H.get(q8) return ${n}.name }`,
-      route: `route GET "/r${i}/{q8}" -> C.R${i}`,
+      body: `query Row${i} { h: H id } queryHandler R${i}(q8: Row${i}): string { let ${n} = H.get(q8.h) return ${n}.name }`,
+      route: `route GET "/r${i}/{h}" send C.Row${i}`,
     }),
   },
   listLet: {
     unit: "L",
     shared: HOST,
     one: (n, i) => ({
-      body: `queryHandler L${i}(q8: string): int { let ${n} = H.all(By(q8)) return ${n}.count }`,
-      route: `route GET "/l${i}" -> C.L${i}`,
+      body: `query List${i} { v: string } queryHandler L${i}(q8: List${i}): int { let ${n} = H.all(By(q8.v)) return ${n}.count }`,
+      route: `route GET "/l${i}" send C.List${i}`,
     }),
   },
   pagedHandlerParam: {
     unit: "L",
     shared: HOST,
     one: (n, i) => ({
-      body: `queryHandler L${i}(${n}: string): H paged { let q9 = H.all(By(${n})) return q9 }`,
-      route: `route GET "/l${i}" -> C.L${i}`,
+      body: `query List${i} { v: string } queryHandler L${i}(${n}: List${i}): H paged { let q9 = H.all(By(${n}.v)) return q9 }`,
+      route: `route GET "/l${i}" send C.List${i}`,
     }),
   },
   joinAlias: {
@@ -165,8 +165,8 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
   payloadType: {
     shared: "aggregate Zq8 is optimisticallyConcurrent { name: string }",
     one: (n, i) => ({
-      body: `payload ${n} { x: int } queryHandler Q${i}(): ${n} { return ${n} { x: 1 } }`,
-      route: `route GET "/q${i}" -> C.Q${i}`,
+      body: `payload ${n} { x: int } query Ask${i} { } queryHandler Q${i}(q: Ask${i}): ${n} { return ${n} { x: 1 } }`,
+      route: `route GET "/q${i}" send C.Ask${i}`,
     }),
   },
 };
@@ -205,8 +205,8 @@ const TABLED = (n: string): string =>
 export const LOWERED: Readonly<Record<string, Lowered>> = {
   aggregate: {
     one: (n, i) => ({
-      body: `event E${i} { k: ${n} id } aggregate ${n} is optimisticallyConcurrent has crud { name: string subs: O${i} id[] operation go() { emit E${i} { k: id } } } aggregate O${i} is optimisticallyConcurrent has crud { k: ${n} id } criterion By${i}(v: string) of ${n} = name == v domainService S${i} { operation run(v: string): int { let r = ${n}.all(By${i}(v)) return r.count } } queryHandler Q${i}(v: string): int { return S${i}.run(v) } commandHandler G${i}(k: ${n} id) { let o = ${n}.get(k) o.go() } workflow W${i} { h: ${n} id create(e: E${i}) by e.k { } }`,
-      route: `route GET "/q${i}" -> C.Q${i} route POST "/g${i}/{k}" -> C.G${i}`,
+      body: `event E${i} { k: ${n} id } aggregate ${n} is optimisticallyConcurrent has crud { name: string subs: O${i} id[] operation go() { emit E${i} { k: id } } } aggregate O${i} is optimisticallyConcurrent has crud { k: ${n} id } criterion By${i}(v: string) of ${n} = name == v domainService S${i} { operation run(v: string): int { let r = ${n}.all(By${i}(v)) return r.count } } query Ask${i} { v: string } queryHandler Q${i}(q: Ask${i}): int { return S${i}.run(q.v) } command Go${i} { k: ${n} id } commandHandler G${i}(c: Go${i}) { let o = ${n}.get(c.k) o.go() } workflow W${i} { h: ${n} id create(e: E${i}) by e.k { } }`,
+      route: `route GET "/q${i}" send C.Ask${i} route POST "/g${i}/{k}" send C.Go${i}`,
     }),
   },
   document: { one: (n) => ({ body: TABLED(n), shape: "document" }) },
@@ -254,8 +254,8 @@ export const LOWERED: Readonly<Record<string, Lowered>> = {
   // A repository's variable is the plural its aggregate declares.
   plural: {
     one: (n, i) => ({
-      body: `aggregate T${i} is optimisticallyConcurrent has crud { name: string operation go() { name := "x" } } criterion By${i}(v: string) of T${i} = name == v domainService S${i} { operation run(v: string): int { let r = T${i}.all(By${i}(v)) return r.count } } queryHandler Q${i}(v: string): int { return S${i}.run(v) } queryHandler P${i}(v: string): T${i} paged { let r = T${i}.all(By${i}(v)) return r } commandHandler G${i}(k: T${i} id) { let o = T${i}.get(k) o.go() }`,
-      route: `route GET "/q${i}" -> C.Q${i} route GET "/p${i}" -> C.P${i} route POST "/g${i}/{k}" -> C.G${i}`,
+      body: `aggregate T${i} is optimisticallyConcurrent has crud { name: string operation go() { name := "x" } } criterion By${i}(v: string) of T${i} = name == v domainService S${i} { operation run(v: string): int { let r = T${i}.all(By${i}(v)) return r.count } } query Ask${i} { v: string } queryHandler Q${i}(q: Ask${i}): int { return S${i}.run(q.v) } query Page${i} { v: string } queryHandler P${i}(q: Page${i}): T${i} paged { let r = T${i}.all(By${i}(q.v)) return r } command Go${i} { k: T${i} id } commandHandler G${i}(c: Go${i}) { let o = T${i}.get(c.k) o.go() }`,
+      route: `route GET "/q${i}" send C.Ask${i} route GET "/p${i}" send C.Page${i} route POST "/g${i}/{k}" send C.Go${i}`,
       plural: [`T${i}`, n],
     }),
   },
@@ -263,8 +263,8 @@ export const LOWERED: Readonly<Record<string, Lowered>> = {
     one: (n, i) => {
       const op = usable(lowered(n)) ? lowered(n) : "op";
       return {
-        body: `port P${i} { read ${op}(${op}: string): int } queryHandler Q${i}(): int { let r = P${i}.${op}("x") return r }`,
-        route: `route GET "/q${i}" -> C.Q${i}`,
+        body: `port P${i} { read ${op}(${op}: string): int } query Ask${i} { } queryHandler Q${i}(q: Ask${i}): int { let r = P${i}.${op}("x") return r }`,
+        route: `route GET "/q${i}" send C.Ask${i}`,
         adapter: `${n} for C.P${i}`,
       };
     },
@@ -363,7 +363,7 @@ export const LANDINGS: Readonly<Record<string, (name: string) => Point>> = {
   }),
   command: (n) => ({
     body: `${ENUM(n)} error Bad { why: string } aggregate H has crud { f: ${n} operation set(v: ${n}) { f := v } operation swap(v: ${n}): H or Bad { f := v return this } } command Do { h: H id v: ${n} } commandHandler DoH(cmd: Do) { let o = H.get(cmd.h) o.set(cmd.v) }`,
-    routes: 'route POST "/do" -> C.DoH',
+    routes: 'route POST "/do" send C.Do',
   }),
   valueObject: (n) => ({
     body: `valueObject ${n} { x: int } aggregate H has crud { f: ${n} all: ${n}[] contains lines: Line[] entity Line { g: ${n} } }`,
@@ -376,11 +376,11 @@ export const LANDINGS: Readonly<Record<string, (name: string) => Point>> = {
   }),
   commandRecord: (n) => ({
     body: `aggregate H has crud { f: int operation set(v: int) { f := v } } command ${n} { h: H id v: int } commandHandler DoH(cmd: ${n}) { let o = H.get(cmd.h) o.set(cmd.v) }`,
-    routes: 'route POST "/do" -> C.DoH',
+    routes: `route POST "/do" send C.${n}`,
   }),
   record: (n) => ({
-    body: `response ${n} { x: int } aggregate H has crud { name: string } queryHandler Q(h: H id): ${n} { let o = H.get(h) return ${n} { x: 1 } }`,
-    routes: 'route GET "/q/{h}" -> C.Q',
+    body: `response ${n} { x: int } aggregate H has crud { name: string } query Q { h: H id }  queryHandler Q(q: Q): ${n} { let o = H.get(q.h) return ${n} { x: 1 } }`,
+    routes: 'route GET "/q/{h}" send C.Q',
   }),
 };
 

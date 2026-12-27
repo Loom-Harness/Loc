@@ -59,7 +59,8 @@ describe("a read condition that cannot run in the database", () => {
       aggregate Order { ref: string  lines: Line[]
         entity Line { sku: string } }
       criterion HasLine(s: string) of Order = lines.any(l => l.sku == s)
-      queryHandler Q(s: string): Order paged { let r = Order.all(HasLine(s))  return r }
+      query Q { s: string }
+      queryHandler Q(q: Q): Order paged { let r = Order.all(HasLine(q.s))  return r }
     }`;
 
   it("names the criterion the author wrote, once, where it is written", async () => {
@@ -81,7 +82,8 @@ describe("a read condition that cannot run in the database", () => {
       aggregate Order { ref: string }
       aggregate Line { order: Order id  sku: string }
       criterion HasLine(s: string) of Order = exists Line as l where l.order == this.id && l.sku == s
-      queryHandler Q(s: string): Order paged { let r = Order.all(HasLine(s))  return r }
+      query Q { s: string }
+      queryHandler Q(q: Q): Order paged { let r = Order.all(HasLine(q.s))  return r }
     }`),
     ).toEqual([]);
   });
@@ -103,8 +105,10 @@ describe("a declared `find`", () => {
     context Ops {
       aggregate Order { ref: string }
       criterion ByRef(r: string) of Order = ref == r
-      queryHandler One(r: string): Order? { let o = Order.find(ByRef(r))  return o }
-      queryHandler Many(r: string): Order[] { let xs = Order.all(ByRef(r))  return xs }
+      query One { r: string }
+      queryHandler One(q: One): Order? { let o = Order.find(ByRef(q.r))  return o }
+      query Many { r: string }
+      queryHandler Many(q: Many): Order[] { let xs = Order.all(ByRef(q.r))  return xs }
     }`),
     ).toEqual([]);
   });

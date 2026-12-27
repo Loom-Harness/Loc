@@ -26,18 +26,20 @@ system Shop {
         }
       }
       workflow Ping { create(order: Order id) { } }
-      commandHandler Add(code: string): Order id {
-        let o = Order.create(code: code)
+      command Add { code: string }
+      commandHandler Add(cmd: Add): Order id {
+        let o = Order.create(code: cmd.code)
         return o.id
       }
-      commandHandler Find(code: string): Order id? { return null }
+      command Find { code: string }
+      commandHandler Find(cmd: Find): Order id? { return null }
       command Token { code: string, key: string }
       commandHandler Tokens(cmd: Token): int { return 1 }
     }
   }
   api SalesApi has routes(of: Sales) {
-    route POST "/add" -> Ordering.Add
-    route POST "/find" -> Ordering.Find
+    route POST "/add" send Ordering.Add
+    route POST "/find" send Ordering.Find
     route POST "/token" send Ordering.Token { key: header "X-Key" }
   }
   storage primarySql { type: postgres }

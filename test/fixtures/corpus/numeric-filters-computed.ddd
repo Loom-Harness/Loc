@@ -13,14 +13,16 @@ system NumericFiltersComputed {
       criterion RatioOverWhole(x: int) of Item = ratio > x
       criterion RatioIsAbs(x: decimal) of Item = ratio == x.abs()
 
-      queryHandler OverWhole(x: int): Item paged { let r = Item.all(RatioOverWhole(x))  return r }
-      queryHandler ByAbsRatio(x: decimal): Item paged { let r = Item.all(RatioIsAbs(x))  return r }
+      query OverWhole { x: int }
+      queryHandler OverWhole(q: OverWhole): Item paged { let r = Item.all(RatioOverWhole(q.x))  return r }
+      query ByAbsRatio { x: decimal }
+      queryHandler ByAbsRatio(q: ByAbsRatio): Item paged { let r = Item.all(RatioIsAbs(q.x))  return r }
     }
   }
 
   api ShopApi has routes(of: Core) {
-    route GET "/over-whole" -> Shop.OverWhole
-    route GET "/by-abs-ratio" -> Shop.ByAbsRatio
+    route GET "/over-whole" send Shop.OverWhole
+    route GET "/by-abs-ratio" send Shop.ByAbsRatio
   }
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }

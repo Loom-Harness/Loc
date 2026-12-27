@@ -221,7 +221,7 @@ export function buildRoutesApiModule(
   const dtos = new Map<string, string>();
   for (const w of writes) {
     const lines = emitRouteWrite(w, scope, names, dtos);
-    if (lines.some((l) => l.includes("pathSegment("))) usesSeg = true;
+    if (w.sent.params.some((p) => p.location === "path")) usesSeg = true;
     body.push(...lines, "");
   }
   const text = [...names.declared, ...body].join("\n");
@@ -238,7 +238,7 @@ export function buildRoutesApiModule(
   ];
   const client = [
     "api",
-    ...(/\bifMatch\(/.test(text) ? ["ifMatch"] : []),
+    ...(writes.some((w) => w.guard) ? ["ifMatch"] : []),
     ...(usesSeg ? ["pathSegment"] : []),
   ];
   const lines = [

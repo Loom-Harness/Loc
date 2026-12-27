@@ -9,24 +9,27 @@ system Shop {
         placedAt: datetime
         operation cancel() { code := "x" }
       }
-      queryHandler GetTotal(orderId: Order id): Cost {
-        let o = Order.get(orderId)
+      query GetTotal { orderId: Order id }
+      queryHandler GetTotal(q: GetTotal): Cost {
+        let o = Order.get(q.orderId)
         return o.total
       }
-      queryHandler GetPlacedAt(orderId: Order id): datetime {
-        let o = Order.get(orderId)
+      query GetPlacedAt { orderId: Order id }
+      queryHandler GetPlacedAt(q: GetPlacedAt): datetime {
+        let o = Order.get(q.orderId)
         return o.placedAt
       }
-      queryHandler GetAmount(orderId: Order id): decimal {
-        let o = Order.get(orderId)
+      query GetAmount { orderId: Order id }
+      queryHandler GetAmount(q: GetAmount): decimal {
+        let o = Order.get(q.orderId)
         return o.total.amount
       }
     }
   }
   api SalesApi has routes(of: Sales) {
-    route GET "/orders/{orderId}/total" -> Ordering.GetTotal
-    route GET "/orders/{orderId}/placed" -> Ordering.GetPlacedAt
-    route GET "/orders/{orderId}/amount" -> Ordering.GetAmount
+    route GET "/orders/{orderId}/total" send Ordering.GetTotal
+    route GET "/orders/{orderId}/placed" send Ordering.GetPlacedAt
+    route GET "/orders/{orderId}/amount" send Ordering.GetAmount
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }

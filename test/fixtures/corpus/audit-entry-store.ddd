@@ -15,14 +15,15 @@ system AuditEntryStore {
       policy {
         read AuditEntry requires currentUser.role == agent
       }
-      queryHandler Trail(): AuditEntryResponse paged {
+      query Trail { }
+      queryHandler Trail(q: Trail): AuditEntryResponse paged {
         let r = AuditEntries.all()
         return r
       }
     }
   }
   api OpsApi has routes(of: Ops) {
-    route GET "/audit/trail" -> Vault.Trail
+    route GET "/audit/trail" send Vault.Trail
   }
   storage pg { type: postgres }
   resource vaultState { for: Vault, kind: state, use: pg }

@@ -35,26 +35,29 @@ system ActionUi {
           send CloseSeat { id: seat }
         }
       }
-      commandHandler AddSeat(name: string): Seat id {
-        let s = Seat.create(name: name)
+      command AddSeat { name: string }
+      commandHandler AddSeat(cmd: AddSeat): Seat id {
+        let s = Seat.create(name: cmd.name)
         return s.id
       }
-      commandHandler Count(prefix: string): int or Gone {
-        if prefix == "gone" { fail Gone { why: "no such prefix" } }
+      command Count { prefix: string }
+      commandHandler Count(cmd: Count): int or Gone {
+        if cmd.prefix == "gone" { fail Gone { why: "no such prefix" } }
         return 3
       }
-      commandHandler Rename(seat: Seat id, name: string, loud: bool) {
-        let s = Seat.get(seat)
-        s.update(name: name)
+      command Rename { seat: Seat id, name: string, loud: bool }
+      commandHandler Rename(cmd: Rename) {
+        let s = Seat.get(cmd.seat)
+        s.update(name: cmd.name)
       }
     }
   }
   api DeskApi has routes(of: Core) {
     httpStatus Gone -> 410
     httpStatus Full -> 409
-    route POST "/add-seat" -> Desk.AddSeat
-    route POST "/count" -> Desk.Count
-    route PUT "/rename/{seat}" -> Desk.Rename
+    route POST "/add-seat" send Desk.AddSeat
+    route POST "/count" send Desk.Count
+    route PUT "/rename/{seat}" send Desk.Rename
   }
   ui WebApp {
     store Log { state { last: int = 0 }  action note(n: int) { last := n }  action recount() { Till.count() } }
