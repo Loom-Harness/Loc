@@ -330,7 +330,7 @@ A few shapes render on some frontends only; `loom.ui-body-feature-unsupported` r
 
 ### Effect markers and `match await`
 
-A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <Api>.<operation>(…) { … }`, discriminating the operation's result union. On React with the shadcn pack the call names the api's operation; the other frontends spell it `<Api>.<Agg>.<op>(…)`.
+A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <Api>.<operation>(…) { … }`, whose arms name what comes back. It sends any write an api routes: a create (`Order id o => …`), an operation, a `commandHandler`, a workflow start, or a write that answers nothing (`Ok => …`); [Actions](../actions.md#match-await--awaiting-a-remote-command) lists what each success arm binds. On React with the shadcn pack the call names the api's operation; the other frontends spell it `<Api>.<Agg>.<op>(…)`.
 
 ```ddd
 page OrderDetail(id: Order id) {
@@ -372,6 +372,8 @@ The gates around this shape:
 | Code | Rejects |
 |---|---|
 | `loom.missing-effect-marker` | a remote mutating command called with no `match await` |
+| `loom.async-effect-subject-unsupported` | `match await` on a read, a plain value or an unknown name: there is nothing to send |
+| `loom.match-unknown-variant` | an arm that names something the route does not answer |
 | `loom.effect-in-lambda` | an effect (`#effect`) or remote mutation (`#remote-mutation`) inside a render-tree lambda |
 | `loom.match-await-arg-mismatch` / `loom.match-await-arg-type` | awaited call whose arguments don't match the operation signature |
 | `loom.instance-effect-needs-route-id` | an instance-op `match await` on a page whose route declares no `:id` |
@@ -444,6 +446,7 @@ The store gates:
 | `loom.store-state-inline-write` | a page/component action writing store state directly (`Cart.count := …`) — mutate through a store action |
 | `loom.store-action-view-effect` | a view-scoped effect (`navigate`, `signOut`, …) inside a store action — a store has no router |
 | `loom.store-action-cycle` | store actions that call each other cyclically |
+| `loom.ui-body-feature-unsupported` / `loom.target-frozen-unsupported` | `match await` in a store action on a frozen frontend; React with the shadcn pack runs it |
 | `loom.store-lifetime-liveview-invalid` | any `persist:` tier but `memory` on `phoenixLiveView` (a server-side per-process struct has no browser storage) |
 | `loom.store-cross-store-on-liveview-invalid` | a LiveView store action calling a *different* store's action |
 | `loom.store-lifetime-target-unsupported` | a persisted field whose type the Feliz (`#field`) or Flutter (`#flutter-field`) codec cannot round-trip |

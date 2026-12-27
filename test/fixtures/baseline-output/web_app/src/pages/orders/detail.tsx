@@ -347,7 +347,7 @@ export default function OrderDetail() {
               <UpdateOrderDialog mutation={ update } record={ order.data! } />
     
             </div>
-            <Button onClick={() => { if (!window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) return; const visit = window.history.state?.key; void deleteOrder.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { navigate("/orders"); } }, showRefusalToast); }} disabled={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
+            <Button onClick={() => { if (!window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) return; const visit = window.history.state?.key; void deleteOrder.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { navigate("/orders"); } }, showRefusalToast); }} disabled={deleteOrder.isPending} aria-busy={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
           </div>
         ) }
       </>

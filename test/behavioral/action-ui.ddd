@@ -1,0 +1,252 @@
+// What a page `action` that awaits does, on the built app (`action-ui.mjs`,
+// `textProbe: "action"`): an arm of `match await` runs only for the failure it
+// names, `else` runs for every other one, a failure nothing covers shows a
+// message, and an action that awaits is not started twice.  Page `Writes` awaits
+// every other write an api routes: the success arm binds what the route answers.
+// Page `Shared` awaits in the actions of a store.
+system ActionUi {
+  subdomain Core {
+    context Desk has handlers {
+      error Gone { why: string }
+      error Full { left: int }
+      aggregate Seat has crud {
+        name: string
+        claims: int managed = 0
+        operation claim(mode: string): Seat or Gone or Full {
+          if mode == "gone" { fail Gone { why: "seat withdrawn" } }
+          if mode == "full" { fail Full { left: 2 } }
+          claims := claims + 1
+          return this
+        }
+        operation release() { claims := 0 }
+        operation close() { claims := 0 }
+        operation settle() { claims := 9 }
+        operation widen(by: int): int { claims := claims + by  return claims }
+      }
+      response Ticket { number: int, holder: string }
+      workflow Book {
+        create(seats: int, holder: string): Ticket or Full {
+          if seats > 2 { fail Full { left: 2 } }
+          return Ticket { number: 7, holder: holder }
+        }
+      }
+      workflow Clear {
+        create(seat: Seat id) {
+          send CloseSeat { id: seat }
+        }
+      }
+      command AddSeat { name: string }
+      commandHandler AddSeat(cmd: AddSeat): Seat id {
+        let s = Seat.create(name: cmd.name)
+        return s.id
+      }
+      command Count { prefix: string }
+      commandHandler Count(cmd: Count): int or Gone {
+        if cmd.prefix == "gone" { fail Gone { why: "no such prefix" } }
+        return 3
+      }
+      command Rename { seat: Seat id, name: string, loud: bool }
+      commandHandler Rename(cmd: Rename) {
+        let s = Seat.get(cmd.seat)
+        s.update(name: cmd.name)
+      }
+    }
+  }
+  api DeskApi has routes(of: Core) {
+    httpStatus Gone -> 410
+    httpStatus Full -> 409
+    route POST "/add-seat" send Desk.AddSeat
+    route POST "/count" send Desk.Count
+    route PUT "/rename/{seat}" send Desk.Rename
+  }
+  ui WebApp {
+    store Log { state { last: int = 0 }  action note(n: int) { last := n }  action recount() { Till.count() } }
+    store Till {
+      state { word: string = "ok", said: string = "nothing", runs: int = 0 }
+      action take(id: Seat id) {
+        match await DeskApi.claimSeat(id: id, mode: word) {
+          Seat s => { said := `seat {s.name}` }
+          Gone g => { said := `gone {g.why}` }
+          else => { said := "something else" }
+        }
+        runs += 1
+      }
+      action count() {
+        match await DeskApi.count(prefix: word) {
+          int n => { said := `count {string(n)}`  Log.note(n) }
+        }
+      }
+      action settle(id: Seat id) {
+        match await DeskApi.settleSeat(id: id) { Ok => { said := "settled" } }
+      }
+      action spell(w: string) { word := w }
+    }
+    component Panel(onGo: action) { body: Button { "Panel claim", onClick: onGo, testid: "panel" } }
+    page Claim(id: Seat id) {
+      route: "/claim/:id"
+      state { mode: string = "ok", said: string = "nothing", runs: int = 0 }
+      action named() {
+        match await DeskApi.claimSeat(id: id, mode: mode) {
+          Seat s => { said := `seat {s.name}` }
+          Gone g => { said := `gone {g.why}` }
+          Full f => { said := `full {f.left}` }
+        }
+        runs += 1
+      }
+      action caught() {
+        match await DeskApi.claimSeat(id: id, mode: mode) {
+          Seat s => { said := `seat {s.name}` }
+          Gone g => { said := `gone {g.why}` }
+          else => { said := "something else" }
+        }
+      }
+      action bare() {
+        match await DeskApi.claimSeat(id: id, mode: mode) {
+          Seat s => { said := `seat {s.name}` }
+          else => { said := "refused" }
+        }
+      }
+      action release() {
+        match await DeskApi.releaseSeat(id: id) { Ok => { said := "released" } }
+      }
+      action through() { caught() }
+      body: Stack {
+        Field { "Mode", bind: mode, testid: "mode" },
+        Button { "Named", onClick: named, testid: "named" },
+        Button { "Caught", onClick: caught, testid: "caught" },
+        Button { "Bare", onClick: bare, testid: "bare" },
+        Button { "Release", onClick: release, testid: "release" },
+        Button { "Through", onClick: through, testid: "through" },
+        Panel { onGo: caught },
+        QueryView {
+          of: DeskApi.getSeatById(id: id),
+          single: true,
+          data: s => Action { s.close, testid: "action" }
+        },
+        Text { said, testid: "said" },
+        Text { string(runs), testid: "runs" }
+      }
+    }
+    page Writes(id: Seat id) {
+      route: "/writes/:id"
+      state { word: string = "ok", said: string = "nothing", made: Seat id? = null }
+      action create() {
+        match await DeskApi.createSeat(name: word) {
+          Seat id s => { made := s  said := `made {string(s)}` }
+          else => { said := "not made" }
+        }
+      }
+      action open() {
+        match await DeskApi.createSeat(name: word) { Seat id s => { navigate(Claim(s)) } }
+      }
+      action add() {
+        match await DeskApi.addSeat(name: word) { Seat id s => { said := `added {string(s)}` } }
+      }
+      action count() {
+        match await DeskApi.count(prefix: word) {
+          int n => { said := `count {string(n)}` }
+          Gone g => { said := g.why }
+        }
+      }
+      action rename() {
+        match await DeskApi.rename(seat: id, name: word, loud: true) {
+          Ok => { said := "renamed" }
+          else => { said := "not renamed" }
+        }
+      }
+      action book(seats: int) {
+        match await DeskApi.startBook(seats: seats, holder: word) {
+          Ticket t => { said := `ticket {string(t.number)} for {t.holder}` }
+          Full f => { said := `full {string(f.left)}` }
+        }
+      }
+      action clear() {
+        match await DeskApi.startClear(seat: id) { Ok => { said := "cleared" } }
+      }
+      action widen() {
+        match await DeskApi.widenSeat(id: id, by: 2) { int n => { said := `claims {string(n)}` } }
+      }
+      action close() {
+        match await DeskApi.closeSeat(id: id) { Ok => { said := "closed" } }
+      }
+      action remove() {
+        match await DeskApi.destroySeat(id: id) {
+          Ok => { said := "removed" }
+          else => { said := "not removed" }
+        }
+      }
+      body: Stack {
+        Field { "Word", bind: word, testid: "word" },
+        Button { "Create", onClick: create, testid: "create" },
+        Button { "Open", onClick: open, testid: "open" },
+        Button { "Add", onClick: add, testid: "add" },
+        Button { "Count", onClick: count, testid: "count" },
+        Button { "Rename", onClick: rename, testid: "rename" },
+        Button { "Book one", onClick: book(1), testid: "book-one" },
+        Button { "Book three", onClick: book(3), testid: "book-three" },
+        Button { "Clear", onClick: clear, testid: "clear" },
+        Button { "Widen", onClick: widen, testid: "widen" },
+        Button { "Close", onClick: close, testid: "close" },
+        Button { "Remove", onClick: remove, testid: "remove" },
+        QueryView {
+          of: DeskApi.getSeatById(id: id),
+          single: true,
+          data: s => Stack { Text { s.name, testid: "name" }, Text { string(s.claims), testid: "claims" }, Action { s.close, testid: "action" } }
+        },
+        Text { said, testid: "said" }
+      }
+    }
+    page Shared(id: Seat id) {
+      route: "/shared/:id"
+      action count() { Till.count() }
+      body: Stack {
+        Button { "Full", onClick: Till.spell("full"), testid: "full" },
+        Button { "Gone", onClick: Till.spell("gone"), testid: "gone" },
+        QueryView {
+          of: DeskApi.getSeatById(id: id),
+          single: true,
+          data: s => Stack {
+            Button { "Take", onClick: Till.take(s.id), testid: "take" },
+            Button { "Settle", onClick: Till.settle(s.id), testid: "settle" },
+            Text { string(s.claims), testid: "claims" }
+          }
+        },
+        Button { "Count", onClick: Till.count, testid: "store-count" },
+        Button { "Count through the page", onClick: count, testid: "page-count" },
+        Button { "Recount", onClick: Log.recount, testid: "recount" },
+        Text { Till.said, testid: "said" },
+        Text { string(Till.runs), testid: "runs" },
+        Text { string(Log.last), testid: "last" }
+      }
+    }
+    page Loaded(id: Seat id) {
+      route: "/loaded/:id"
+      use seat = DeskApi.getSeatById(id: id)
+      state { said: string = "nothing" }
+      action take() {
+        match await DeskApi.claimSeat(id: seat.data.id, mode: "ok") {
+          Seat s => { said := `took {s.name}` }
+          else => { said := "refused" }
+        }
+      }
+      body: Stack {
+        Text { seat.data.name, testid: "name" },
+        Button { "Take", onClick: take, testid: "take" },
+        Text { said, testid: "said" }
+      }
+    }
+    page Home { route: "/" body: Text { "desk" } }
+  }
+
+  storage primary { type: postgres }
+  resource deskState { for: Desk, kind: state, use: primary }
+
+  deployable api { platform: node, contexts: [Desk], dataSources: [deskState], serves: DeskApi, port: 3000 }
+  deployable web { platform: web, targets: api, ui: WebApp { DeskApi: api }, port: 3001, design: shadcn }
+}
+
+language Domain {
+  term Seat { plural: Seats }
+  term Book { plural: Books }
+  term Clear { plural: Clears }
+}

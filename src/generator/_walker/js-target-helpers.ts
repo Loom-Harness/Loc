@@ -178,6 +178,19 @@ export function storeHookName(storeName: string): string {
   return `use${upperFirstName(storeName)}`;
 }
 
+/** The hook a store module exports for an action that awaits (`useCartCheckout`). */
+export function storeActionHookName(storeName: string, action: string): string {
+  return `use${upperFirstName(storeName)}${upperFirstName(action)}`;
+}
+
+/** The `usedStores` entry of an action that awaits, which its host binds with
+ *  that hook and not with a selector. */
+export const storeAwaitingMember = (action: string): string => `${action}()`;
+
+/** The action of such an entry; undefined for a member read off the store. */
+export const storeAwaitingAction = (member: string): string | undefined =>
+  member.endsWith("()") ? member.slice(0, -2) : undefined;
+
 /** The local-variable name a JS-family page/component shell binds for a used
  *  store member (Stage 5).  Normally the bare member name (`lines`), so the
  *  body reads it directly and the output matches the approved shape — but when
@@ -293,6 +306,109 @@ export function renderJsVariantMatch(spec: VariantMatchSpec, mutate: string): st
   lines.push(`  }`);
   lines.push("}");
   return lines.join("\n");
+}
+
+/** The same statement on the live frontend, where an arm runs only for the
+ *  failure it names.  `else` runs for every failure no arm names: a 500, a 401,
+ *  a version conflict, a request that never reached the server.  Without `else`
+ *  such a failure shows the message a refused button shows, and no arm runs. */
+export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): string {
+  const errs = spec.errorVariants ?? [];
+  const unnamed = spec.elseBody ? [] : ["    showRefusalToast(e);"];
+  if (spec.okBody) {
+    return [
+      "{",
+      "  let done = false;",
+      "  try {",
+      `    await ${mutate};`,
+      "    done = true;",
+      spec.elseBody ? "  } catch {" : "  } catch (e) {",
+      ...(spec.elseBody ? ["    // `else` below answers every failure."] : unnamed),
+      "  }",
+      "  if (done) {",
+      ...spec.okBody.map((s) => `    ${s}`),
+      ...(spec.elseBody ? ["  } else {", ...spec.elseBody.map((s) => `    ${s}`)] : []),
+      "  }",
+      "}",
+    ].join("\n");
+  }
+  const resultType = spec.resultType ?? "{ type: string }";
+  if (spec.answer) return renderPlainAnswer(spec, spec.answer, resultType, mutate, unnamed);
+  const lines = [
+    "{",
+    `  let result: ${resultType} | undefined;`,
+    "  try {",
+    `    result = await ${mutate};`,
+  ];
+  if (errs.length > 0) {
+    lines.push(
+      "  } catch (e) {",
+      "    const problem = (e instanceof ApiError ? e.body : undefined) as Record<string, unknown> | undefined;",
+    );
+    errs.forEach((v, i) => {
+      lines.push(
+        `    ${i === 0 ? "" : "} else "}if (problem?.type === ${JSON.stringify(v.uri)}) {`,
+        `      result = { ...problem, type: ${JSON.stringify(v.tag)} } as ${resultType};`,
+      );
+    });
+    if (!spec.elseBody) lines.push("    } else {", "      showRefusalToast(e);");
+    lines.push("    }");
+  } else if (spec.elseBody) {
+    lines.push("  } catch {", "    // `else` below answers every failure.");
+  } else {
+    lines.push("  } catch (e) {", ...unnamed);
+  }
+  lines.push("  }", "  switch (result?.type) {");
+  for (const arm of spec.arms) {
+    lines.push(`    case ${JSON.stringify(arm.tag)}: {`);
+    if (arm.binding)
+      lines.push(`      const ${arm.binding} = result${arm.carried ? ".value" : ""};`);
+    lines.push(...arm.body.map((s) => `      ${s}`), "      break;", "    }");
+  }
+  if (spec.elseBody) {
+    lines.push("    default: {", ...spec.elseBody.map((s) => `      ${s}`), "    }");
+  }
+  lines.push("  }", "}");
+  return lines.join("\n");
+}
+
+/** A write that answers one plain value: its arm runs with the value when the
+ *  write succeeds. */
+function renderPlainAnswer(
+  spec: VariantMatchSpec,
+  answer: { path: string; absent: boolean },
+  resultType: string,
+  mutate: string,
+  unnamed: readonly string[],
+): string {
+  const indent = (body: readonly string[], by: string): string[] => body.map((s) => `${by}${s}`);
+  const value = spec.arms[0];
+  const run = (by: string): string[] => [
+    ...(value?.binding ? [`${by}const ${value.binding} = answer.value${answer.path};`] : []),
+    ...indent(value?.body ?? spec.elseBody ?? [], by),
+  ];
+  return [
+    "{",
+    `  let answer: { value: ${resultType} } | undefined;`,
+    "  try {",
+    `    answer = { value: await ${mutate} };`,
+    spec.elseBody ? "  } catch {" : "  } catch (e) {",
+    ...(spec.elseBody ? ["    // `else` below answers every failure."] : unnamed),
+    "  }",
+    "  if (answer) {",
+    ...(answer.absent
+      ? [
+          "    if (answer.value != null) {",
+          ...run("      "),
+          "    } else {",
+          ...indent(spec.elseBody ?? [], "      "),
+          "    }",
+        ]
+      : run("    ")),
+    ...(spec.elseBody ? ["  } else {", ...indent(spec.elseBody, "    ")] : []),
+    "  }",
+    "}",
+  ].join("\n");
 }
 
 /** A `style: { … }` key as a CSS PROPERTY name, for the targets whose style

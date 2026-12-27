@@ -85,18 +85,15 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `ignoring` (only on the registry's derived member read); a `paren`
   // carries `can` only where a permission query `can o.op()` lowered to it (its
   // `row` is absent where the query asks about a lambda's parameter), and
-  // `exposed` only where the author wrote `exposed(…)`; a
-  // page's api call carries `paged` only on a list read that answers one page and
-  // `responseType` only on an explicit route, `answersId` only on a `create` call,
-  // `tenantLink` only on a link to a link-only route in a ui with a tenant
-  // switcher, `startsWorkflow` only on a workflow's start route named as a
-  // `WorkflowForm` operand; a literal carries `origin` only where it is the
+  // `exposed` only where the author wrote `exposed(…)`; `answersId` only on a `create` call; a
+  // store action's reference and call carry `awaits` only where the action
+  // awaits; a literal carries `origin` only where it is the
   // unknown-permission sentinel, and an `object` `absent` only
   // where a constructed command leaves an optional field out.  A
   // variant arm carries `ok` only when it is the `Ok` arm of an operation that
   // answers nothing.  A value object's `call` and an `object` carry `withCopy`
   // only where the author wrote `x with { … }`, which a frozen target refuses.
-  "expr.ts": 50,
+  "expr.ts": 47,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
@@ -127,6 +124,15 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // other forms.
   "model.ts": 11,
 
+  // A page's api call carries `paged` only on a list read that answers one page,
+  // `responseType` only on an explicit route, `tenantLink` only on a link to a
+  // link-only route in a ui with a tenant switcher, `startsWorkflow` only on a
+  // workflow's start route named as a `WorkflowForm` operand, `bare` only where
+  // it is named and not called, and `sent` only on the subject of a `match
+  // await`: its `answer` is absent where the route answers nothing, `idObject`
+  // where the answer is no id, `ifMatch` where no row version guards the write.
+  "page-api.ts": 9,
+
   // `ProjectionQueryIR.rowMasks` and `joinMasks` are absent on every projection
   // no mask nulls in part; the frozen refusal reads the first.
   "projection.ts": 12,
@@ -138,8 +144,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // operation's own tenant).
   // A returned match arm's `arms`: present only where the arm's value is itself
   // a `match`.  A `requires`' `maskLookup`: present only on the gate enrichment
-  // puts ahead of a lookup by a masked field.
-  "stmt.ts": 12,
+  // puts ahead of a lookup by a masked field.  A store action's call carries
+  // `awaits` only where the action awaits.
+  "stmt.ts": 13,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`,
   // `theme`, the service principals — absent keeps a system that declares

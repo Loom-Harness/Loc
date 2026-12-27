@@ -169,7 +169,7 @@ export default function CustomerDetail() {
               <UpdateCustomerDialog mutation={ update } record={ customer.data! } />
     
             </div>
-            <Button onClick={() => { if (!window.confirm(t("chrome.deleteConfirm.Customer", "Delete this customer?"))) return; const visit = window.history.state?.key; void deleteCustomer.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { navigate("/customers"); } }, showRefusalToast); }} disabled={deleteCustomer.isPending} data-testid="customers-destroy">{t("chrome.deleteEntity.Customer", "Delete Customer")}</Button>
+            <Button onClick={() => { if (!window.confirm(t("chrome.deleteConfirm.Customer", "Delete this customer?"))) return; const visit = window.history.state?.key; void deleteCustomer.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { navigate("/customers"); } }, showRefusalToast); }} disabled={deleteCustomer.isPending} aria-busy={deleteCustomer.isPending} data-testid="customers-destroy">{t("chrome.deleteEntity.Customer", "Delete Customer")}</Button>
           </div>
         ) }
       </>

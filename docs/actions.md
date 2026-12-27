@@ -73,9 +73,9 @@ mutation-hook mechanism, not a free effect statement.)
 
 ## `match await` — awaiting a remote command
 
-When an action needs to run a remote, `Result`-returning aggregate operation
-(one declared `operation foo(): Agg or SomeError`), it **awaits** the call as the
-subject of a `match` and discriminates the returned union:
+When an action sends a write, it **awaits** the call as the subject of a `match` and
+names what comes back. An aggregate operation that answers a union (one declared
+`operation foo(): Agg or SomeError`):
 
 ```ddd
 error Rejected { reason: string }
@@ -127,18 +127,85 @@ action cancel(o: Order) {
 }
 ```
 
-```tsx
-let refused = false;
-try {
-  await cancelOrder.mutateAsync({ id: o.id, input: {} });
-} catch (e) {
-  if (!(e instanceof ApiError)) throw e;
-  refused = true;
+- **Any write an api routes can be awaited**: a create, a delete, an operation, a
+  `commandHandler`, a workflow start. The success arm has one rule for all of them: it
+  binds what the route answers per the api contract, nothing more.
+
+  | The route answers | Success arm |
+  |---|---|
+  | a create: `{ id }` | `Order id o => …` |
+  | nothing (204): a delete, a void operation or handler, most workflow starts | `Ok => …` |
+  | a declared value: a handler's or a workflow `create`'s result | `Receipt r => …`, `int n => …` |
+  | a declared union `T or E` | one arm per variant |
+  | `T?` | `T t => …`; `else` also runs when the value is absent |
+
+  Another type is refused (`loom.match-unknown-variant`). A read is not awaited: it goes in
+  a `QueryView`. These run on React with the `shadcn` pack; the frozen frontends await
+  aggregate operations only, and refuse the others (`loom.target-frozen-unsupported`).
+
+```ddd
+action place() {
+  match await SalesApi.createOrder(code: code) {
+    Order id o => { navigate(OrderDetail(o)) }
+    else => { message := "Not placed" }
+  }
 }
-if (refused) { setMessage("Refused"); } else { sonnerToast.success("Cancelled"); }
+action book() {
+  match await SalesApi.startBook(seats: 2) {
+    Receipt r => { message := `Booked {string(r.number)}` }
+    SoldOut s => { message := `{string(s.left)} left` }
+  }
+}
 ```
-- An `else` arm is the catch-all; it may replace the error arms entirely if you
-  don't need to distinguish them.
+
+```tsx
+const place = useAction(async () => {
+  let answer: { value: Awaited<ReturnType<typeof createOrder.mutateAsync>> } | undefined;
+  try {
+    answer = { value: await createOrder.mutateAsync({ code: code }) };
+  } catch {
+    // `else` below answers every failure.
+  }
+  if (answer) {
+    const o = answer.value.id;
+    navigate(("/orders/" + String(o)));
+  } else {
+    setMessage("Not placed");
+  }
+});
+```
+
+  A create and a delete go out through the hooks of the aggregate's api module. Every other
+  one has a `useSend<Operation>` hook in `src/api/routes.ts`, which reads the page's loaded
+  queries again after the write.
+
+- **A store action awaits the same way.** It names the record it acts on, since a store has
+  no route id. A page runs it like any store action (`onClick: Cart.checkout`), and the
+  button waits with it. On React with the `shadcn` pack it is a hook beside the store
+  (`useCartCheckout` in `src/stores/cart.ts`), and its arms write the store's fields as they
+  are when the answer comes back. The frozen frontends refuse it.
+
+```ddd
+store Cart {
+  state { note: string = "" }
+  action checkout(id: Order id) {
+    match await SalesApi.placeOrder(id: id) {
+      Ok => { note := "Placed" }
+      else => { note := "Not placed" }
+    }
+  }
+}
+```
+
+- **An arm runs only for the failure it names.** `else` runs for every failure no arm
+  names: an error of the operation without an arm, a refusal (401, 403, 422), a version
+  conflict, a 500, a request that never reached the server. Without `else`, such a
+  failure shows the message a refused button shows, and no arm runs.
+- `else` may replace the error arms entirely if you don't need to distinguish them.
+- **An action that awaits runs once at a time.** Starting it again while it waits does
+  nothing, and the button that starts it is disabled and marked `aria-busy` until the
+  answer is there. That includes a button that starts it through another action, and one
+  in a component that takes the action as a parameter.
 
 ### Generated output — client-side (React/Vue/Svelte/Angular)
 
@@ -152,21 +219,29 @@ and a result-`Msg` arm branches on the variant tag — the F#/Elmish equivalent 
 the JS try/catch/switch below.
 
 ```tsx
-const confirm = async () => {
-  let result: ConfirmOrderResponse;
+const confirm = useAction(async () => {
+  let result: ConfirmOrderResponse | undefined;
   try {
-    result = await orderConfirm.mutateAsync({});
+    result = await confirmOrder.mutateAsync({});
   } catch (e) {
-    if (e instanceof ApiError) {
-      result = { ...(e.body as Record<string, unknown>), type: "Rejected" } as ConfirmOrderResponse;
-    } else { throw e; }
+    const problem = (e instanceof ApiError ? e.body : undefined) as Record<string, unknown> | undefined;
+    if (problem?.type === "/errors/rejected") {
+      result = { ...problem, type: "Rejected" } as ConfirmOrderResponse;
+    } else {
+      showRefusalToast(e);            // with an `else` arm: nothing here, and a `default:` below
+    }
   }
-  switch (result.type) {
+  switch (result?.type) {
     case "Order":    { const o = result; setMessage(o.code); break; }
     case "Rejected": { const r = result; setMessage(r.reason); break; }
   }
-};
+});
+
+<Button onClick={confirm} disabled={confirm.busy} aria-busy={confirm.busy}>Confirm</Button>
 ```
+
+`useAction` is `src/platform/use-action.ts` in the generated project. This is React on
+the `shadcn` pack; the frozen frontends keep the form they had.
 
 The backend maps an error variant to an RFC-7807 ProblemDetails whose `type` is
 the error URI (the tag is clobbered), but the fields survive — so the caught body
@@ -216,12 +291,12 @@ action confirm() {
 ```
 
 ```tsx
-} catch (e) {
-  if (e instanceof ApiError) {
-    const t = (e.body as Record<string, unknown>)?.type;
-    const tag = t === "/errors/rejected" ? "Rejected" : "Blocked";
-    result = { ...(e.body as Record<string, unknown>), type: tag } as ConfirmOrderResponse;
-  } else { throw e; }
+if (problem?.type === "/errors/rejected") {
+  result = { ...problem, type: "Rejected" } as ConfirmOrderResponse;
+} else if (problem?.type === "/errors/blocked") {
+  result = { ...problem, type: "Blocked" } as ConfirmOrderResponse;
+} else {
+  showRefusalToast(e);
 }
 ```
 

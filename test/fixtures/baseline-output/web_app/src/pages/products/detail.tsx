@@ -184,7 +184,7 @@ export default function ProductDetail() {
               <UpdateProductDialog mutation={ update } record={ product.data! } />
     
             </div>
-            <Button onClick={() => { if (!window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) return; const visit = window.history.state?.key; void deleteProduct.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { navigate("/products"); } }, showRefusalToast); }} disabled={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
+            <Button onClick={() => { if (!window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) return; const visit = window.history.state?.key; void deleteProduct.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { navigate("/products"); } }, showRefusalToast); }} disabled={deleteProduct.isPending} aria-busy={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
           </div>
         ) }
       </>

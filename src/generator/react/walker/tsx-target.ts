@@ -25,7 +25,7 @@ import { numericOpPlan } from "../../../ir/plan/numeric-op.js";
 import type { BinOp, ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
 import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";
-import { routeHookName } from "../../_frontend/routes-module.js";
+import { routeHookName, routeWriteHookName } from "../../_frontend/routes-module.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
 import type { DetectedApiCall } from "../../_walker/api-hook-detector.js";
@@ -45,6 +45,7 @@ import {
   renderJsMatch,
   renderJsNavigate,
   renderJsVariantMatch,
+  renderLiveVariantMatch,
   storeHookName,
   upperFirstName,
 } from "../../_walker/js-target-helpers.js";
@@ -368,6 +369,15 @@ export const tsxTarget: LiveWalkerTarget = {
         hookName: isAll ? `use${wf}InstanceList` : `use${wf}InstanceById`,
         importFrom: "../api/workflows",
         argsRendered: detected.args.map(renderArg),
+      };
+    }
+    if (detected.kind === "route" && detected.operation === "send") {
+      // `match await SalesApi.importOrder(…)` → useSendImportOrder(), in `../api/routes`.
+      return {
+        varName: `__send${upperFirstName(detected.aggregateName)}__0`,
+        hookName: routeWriteHookName(detected.aggregateName),
+        importFrom: "../api/routes",
+        argsRendered: [],
       };
     }
     if (detected.kind === "route") {
@@ -719,6 +729,6 @@ export const tsxTarget: LiveWalkerTarget = {
       : // Degenerate: no detected remote op (walker-core still delegates so the
         // statement is never dropped) — leave a typed placeholder await.
         `Promise.reject(new Error("no remote op for variant-match"))`;
-    return renderJsVariantMatch(spec, mutate);
+    return spec.live ? renderLiveVariantMatch(spec, mutate) : renderJsVariantMatch(spec, mutate);
   },
 };

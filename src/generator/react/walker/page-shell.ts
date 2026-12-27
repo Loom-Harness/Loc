@@ -51,7 +51,12 @@ import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
 import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
-import { storeHookName, storeMemberLocal } from "../../_walker/js-target-helpers.js";
+import {
+  storeActionHookName,
+  storeAwaitingAction,
+  storeHookName,
+  storeMemberLocal,
+} from "../../_walker/js-target-helpers.js";
 import {
   addImportToMap,
   I18N_MODULE,
@@ -60,7 +65,11 @@ import {
 } from "../../_walker/render-primitive.js";
 import { collectStoreReads, storeReservedNames } from "../../_walker/shared/store-reads.js";
 import type { DataBinding } from "../../_walker/target.js";
-import { renderActionHandlers, renderActionMutationArg } from "../../_walker/walker-core.js";
+import {
+  awaitingActions,
+  renderActionHandlers,
+  renderActionMutationArg,
+} from "../../_walker/walker-core.js";
 import {
   emptyWalkerModel,
   operationNameSuffix,
@@ -116,9 +125,13 @@ function aggregateParamTypes(
 function renderActionMutations(
   actionMutations: readonly ActionMutationState[],
   srcImportPrefix: string,
+  /** The file's data bindings: a hook one of them imports is not imported again. */
+  dataBindings: ReadonlyMap<string, DataBinding>,
 ): { imports: string; decls: string } {
   const importsByModule = new Map<string, Set<string>>();
+  const imported = new Set([...dataBindings.values()].map((b) => `${b.importFrom}#${b.hookName}`));
   for (const m of actionMutations) {
+    if (imported.has(`../api/${m.aggCamel}#${m.hookName}`)) continue;
     const mod = `${srcImportPrefix}api/${m.aggCamel}`;
     (importsByModule.get(mod) ?? importsByModule.set(mod, new Set()).get(mod)!).add(m.hookName);
   }
@@ -346,6 +359,7 @@ function renderPageModule(
     i18nPrefix,
     navGates,
     storeReserved,
+    awaitingActions(actions, (store, action) => storeMemberLocal(store, action, storeReserved)),
   );
   // Page-derived bindings → hoisted `useMemo` computeds, in declaration
   // order (a derived may reference state, params, and EARLIER derived).
@@ -580,6 +594,11 @@ function renderPageModule(
   // absorbed here rather than serialized beside the shell's own line.  See
   // `takeDecimalImport`.
   const packDeclaresDecimal = takeDecimalImport(imports);
+  // An action reads the loaded record too, so it is declared below the guard
+  // that narrows it; the hooks of the ones that await stay above it.
+  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
+  let actionRuns = "";
+  if (pending) ({ actionRuns, actionLines } = liftActionRuns(actionLines, imports));
   // One default-import line per user component
   // referenced in the body, sorted alphabetically.
   const userComponentImports = [...usedUserComponents]
@@ -648,7 +667,7 @@ function renderPageModule(
   // emit functions (no textual merge needed; renderImportLines
   // dedupes by module).  Only page-scope decls + module-scope
   // helpers concatenate here.
-  const actionWiring = renderActionMutations(actionMutations, srcImportPrefix);
+  const actionWiring = renderActionMutations(actionMutations, srcImportPrefix, dataBindings);
   const hasParams = params.length > 0;
   // The magic route `id` (`byId(id)`) binds from `useParams` too, even when
   // the page declares no params — synthesize an `id: string` route param.
@@ -756,11 +775,8 @@ function renderPageModule(
   const moduleDecls = (hoistedModuleDecls ?? []).join("\n");
   // Everything below the import block, assembled FIRST so the decimal.js
   // import can be decided by scanning it — see `decimalImportFor`.
-  // An action reads the loaded record too, so it is declared below the guard
-  // that narrows it.
-  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
   const tail = pending
-    ? `${titleEffect}${route.guard}${gate.guard}${pending}${actionLines}`
+    ? `${actionRuns}${titleEffect}${route.guard}${gate.guard}${pending}${actionLines}`
     : `${actionLines}${titleEffect}${route.guard}${gate.guard}`;
   const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${pageName}() {
@@ -851,6 +867,14 @@ function renderPageGate(
   };
 }
 
+/** The names a file imports from a store's module: the store's hook, and the
+ *  hook of each action that awaits. */
+export function storeImports(storeName: string, members: ReadonlySet<string>): string[] {
+  const actions = [...members].flatMap((m) => storeAwaitingAction(m) ?? []);
+  const reads = actions.length < members.size ? [storeHookName(storeName)] : [];
+  return [...reads, ...actions.map((a) => storeActionHookName(storeName, a))].sort();
+}
+
 /** Wire the stores a page/component body references (named-actions-and-
  *  stores.md §3, Stage 5).  For each used store, emit one hook import
  *  (`import { useCart } from "<prefix>stores/cart"`) and one selector binding
@@ -872,9 +896,15 @@ export function renderStoreWiring(
   for (const storeName of [...usedStores.keys()].sort()) {
     const hook = storeHookName(storeName);
     importLines.push(
-      `import { ${hook} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
+      `import { ${storeImports(storeName, usedStores.get(storeName)!).join(", ")} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
     );
     for (const member of [...usedStores.get(storeName)!].sort()) {
+      const hooked = storeAwaitingAction(member);
+      if (hooked !== undefined) {
+        const local = storeMemberLocal(storeName, hooked, reserved);
+        declLines.push(`  const ${local} = ${storeActionHookName(storeName, hooked)}();`);
+        continue;
+      }
       const local = storeMemberLocal(storeName, member, reserved);
       declLines.push(`  const ${local} = ${hook}((s) => s.${member});`);
     }
@@ -1218,6 +1248,7 @@ function renderComponentModule(
     i18nPrefix,
     navGates,
     storeReserved,
+    awaitingActions(actions, (store, action) => storeMemberLocal(store, action, storeReserved)),
   );
   // Component-derived bindings → hoisted `useMemo` computeds (same as the
   // page shell). Body refs resolve to the bare const via `derivedNames`.
@@ -1343,7 +1374,7 @@ function renderComponentModule(
   const compUsesState = usesState || usesStateForDerived || usesStateForActions;
   // Components live at `src/components/<Name>.tsx` (one hop to `src/`),
   // so api imports for Action mutation hooks resolve via `../api/<agg>`.
-  const actionWiring = renderActionMutations(actionMutations, "../");
+  const actionWiring = renderActionMutations(actionMutations, "../", dataBindings);
   // Api-read hoisting — the component twin of the page shell's block above.
   // A read in a component body (`QueryView { of: Sales.Order.all }`) records
   // the same `DataBinding`, so it gets the same `use<Op><Agg>()` import + the
@@ -1392,6 +1423,11 @@ function renderComponentModule(
   if (needsPackChromeT(form.moduleScope)) addImportToMap(imports, I18N_MODULE, "t");
   const bodyReactSpecifiers = takeReactSpecifiers(imports);
   const packDeclaresDecimal = takeDecimalImport(imports);
+  // An action reads the loaded record too, so it is declared below the guard
+  // that narrows it; the hooks of the ones that await stay above it.
+  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
+  let actionRuns = "";
+  if (pending) ({ actionRuns, actionLines } = liftActionRuns(actionLines, imports));
   // Components don't have routes — useNavigate/Link still legal in
   // a component subtree (e.g. Button(to:) inside).
   const routerSpecifiers: string[] = [];
@@ -1465,13 +1501,17 @@ function renderComponentModule(
     if (isSlotShape(p.type)) {
       return "ReactNode";
     }
-    // A live pack types the callback by its declared argument.
-    if (actionShape(p.type) && !isBuiltinFrozenPack(pack.manifest.name)) {
-      return paramPropTsType(p, aggregatesByName, dtoImports, valueObjects);
+    const action = actionShape(p.type);
+    // A live pack types the callback by its declared argument, and the control
+    // that starts it waits with it (`busy`).
+    if (action && cells) {
+      dtoImports.set("ActionHandler", "../platform/use-action");
+      return action.arg
+        ? `ActionHandler<[arg: ${componentPropTsType(action.arg, aggregatesByName, dtoImports, valueObjects)}]>`
+        : "ActionHandler";
     }
     // `action` / `action(Order)` → void callback (Tier 2); the arg
     // maps by the same wire-DTO rule as a data param.
-    const action = actionShape(p.type);
     if (action) {
       if (action.arg?.kind === "entity" && aggregatesByName.has(action.arg.name)) {
         dtoImports.set(`${action.arg.name}Response`, `../api/${lowerFirst(action.arg.name)}`);
@@ -1556,10 +1596,9 @@ function renderComponentModule(
   // the page shell's `belowImports` contract, applied here for the same reason
   // (a `Decimal` can come from a cast or an intrinsic, not just a money state
   // field, and only the rendered text knows).
-  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
   const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${name}(${propDestructure}) {
-${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${pending}${actionLines}  return (
+${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${actionRuns}${pending}${actionLines}  return (
     ${indentJsx(rendered, "    ")}
   );
 }
@@ -1714,6 +1753,27 @@ function collectExprRefs(expr: ExprIR, out: Set<string>): void {
     if (e.kind === "ref" && e.refKind === "store-field") return;
     if (e.kind === "ref") out.add(e.name);
   });
+}
+
+/** Split the hook of each action that awaits off its handler, so the handler can
+ *  stand below an early return: `const __saveRun__0 = useActionRun();` above it
+ *  and `const save = __saveRun__0(async () => …)` below. */
+function liftActionRuns(
+  source: string,
+  imports: Map<string, Set<string>>,
+): { actionRuns: string; actionLines: string } {
+  let actionRuns = "";
+  const actionLines = source.replace(
+    /^( *)const (\w+) = useAction\(/gm,
+    (_line, indent: string, name: string) => {
+      const run = `__${name}Run__0`;
+      actionRuns += `${indent}const ${run} = useActionRun();\n`;
+      return `${indent}const ${name} = ${run}(`;
+    },
+  );
+  if (actionRuns)
+    for (const names of imports.values()) if (names.delete("useAction")) names.add("useActionRun");
+  return { actionRuns, actionLines };
 }
 
 /** A read the body dereferences (`task.data.title`, the handle of a `use`)
