@@ -155,7 +155,7 @@ export function renderChannelsModule(
         [
           b.address,
           consumerQueues
-            .filter((q) => q.address === b.address && q.storageName === b.storageName)
+            .filter((q) => q.address === b.address && q.broker === b.storageName)
             .map((q) => q.queue),
         ] as const,
     )
