@@ -42,11 +42,11 @@ system S {
     page X {
       route: "/x"
       state { ${stateDecl} }
-      body: Stack(
-        Text("n: {picked}"),
-        QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
-          Column("Name", o => o.name, sortable: true),
-          rows: rows, selection: ${bind}) })
+      body: Stack {
+        Text { "n: {picked}" },
+        QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
+          Column { "Name", o => o.name, sortable: true },
+          rows: rows, selection: ${bind}} }}
     }
   }
   deployable api { platform: node, contexts: [Orders], serves: SalesApi, port: 3000 }

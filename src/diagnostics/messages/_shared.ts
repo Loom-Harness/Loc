@@ -16,9 +16,11 @@ export type MessageEntry = string | ((params: never) => string);
 export const spaDeployableMissingUi =
   (label: string) =>
   (p: { name: unknown; callsApis?: boolean }): string =>
-    `${label} deployable '${p.name}' must declare a 'ui:' binding — every page now flows through the page metamodel. Add 'ui: <UiName>' (use 'ui <UiName> has ${
-      p.callsApis ? "pages(of: [...]), home" : "scaffold(subdomains: [...], api: [...])"
-    } { }' for the bulk-CRUD case).`;
+    `${label} deployable '${p.name}' must declare a 'ui:' binding — every page now flows through the page metamodel. Add 'ui: <UiName>'${
+      p.callsApis
+        ? " (use 'ui <UiName> has pages(of: [...]), home { }' for the bulk-CRUD case)"
+        : ""
+    }.`;
 
 /** The " Did you mean 'x'?" tail an unknown-name diagnostic appends when the
  *  call site found a near miss (`nearestName`, `src/util/edit-distance.ts`).

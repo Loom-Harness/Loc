@@ -1,25 +1,15 @@
 // Gate for D-FLUTTER-BEARER (docs/decisions).
-// Flutter's authenticated http client + the native bearer rule — M-T4.12 item
-// (1), under **D-FLUTTER-BEARER**.
-//
-// Repro on the base: a `platform: flutter` deployable with `auth: ui` against
-// an `auth: required` backend emitted BARE top-level `http.get` / `http.post`
-// calls with no client at all — no `withCredentials` on the web, no cookie jar
-// and no bearer on native.  Every request 401'd, `/auth/me` included, so
-// `AuthGate` sat on the sign-in view forever; and the realtime stream had no
-// credential path to INHERIT, which is why D-FLUTTER-BEARER orders the client
-// first and the stream second.
+// Flutter's authenticated http client + the native bearer rule, under
+// **D-FLUTTER-BEARER**.  Every request of an `auth: ui` app goes through one
+// credentialed client; the realtime stream inherits its credential.
 //
 // Two credentials, one per surface, because they genuinely differ: the web
 // build sends the HttpOnly `session` cookie every other frontend sends; the
 // native build cannot hold one and sends `Authorization: Bearer` from the
 // app's own OIDC client.
 //
-// Compile proof (recorded in the packet hand-off, not reproducible here):
-// `flutter analyze` 0 errors / 0 warnings on the generated credentialed app,
-// `flutter test` green, `flutter build web --release` green — the last is the
-// one that actually compiles the WEB half of the conditional import
-// (`BrowserClient`), which `analyze` alone does not reach.
+// `flutter analyze` alone does not reach the WEB half of the conditional import
+// (`BrowserClient`); only `flutter build web` compiles it.
 
 import { describe, expect, it } from "vitest";
 import { realtimeStreamCredential } from "../../../src/ir/util/realtime-rooms.js";
@@ -53,18 +43,12 @@ system Secure {
     page Home {
       route: "/"
       body: Stack {
-        Heading { "Orders", level: 1 },
-        QueryView {
-          of: A.Order.all,
-          loading: Text { "L" }, error: Text { "E" }, empty: Text { "N" },
-          data: rows => Stack { For { each: rows, o => Text { o.code } } }
-        }
+        Heading { "Orders", level: 1 }
       }
     }
-    page New { route: "/new"  body: Stack { Heading { "New", level: 1 }, CreateForm { of: Order } } }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081${authed ? "\n    auth: required" : ""} }
-  deployable app { platform: flutter targets: api1 ui: App { A: api1 } port: 3006${authed ? "\n    auth: ui" : ""} }
+  deployable app { platform: flutter targets: api1 ui: App port: 3006${authed ? "\n    auth: ui" : ""} }
 }`;
 }
 
@@ -75,7 +59,7 @@ async function emit(authed: boolean): Promise<Map<string, string>> {
   return out;
 }
 
-describe("flutter api client — the credential (M-T4.12 / D-FLUTTER-BEARER)", () => {
+describe("flutter api client — the credential (D-FLUTTER-BEARER)", () => {
   it("emits the drop-in facade and BOTH conditional-import halves when gated", async () => {
     const files = await emit(true);
     for (const f of [
@@ -118,9 +102,8 @@ describe("flutter api client — the credential (M-T4.12 / D-FLUTTER-BEARER)", (
 
   it("EVERY api-calling library imports the credentialed drop-in", async () => {
     const files = await emit(true);
-    // reads, forms and the `/auth/me` probe are the three library files; the
-    // page shells import it too when a body POSTs inline.
-    for (const f of ["lib/providers.dart", "lib/forms.dart", "lib/auth.dart"]) {
+    // The `/auth/me` probe is the shell's own api caller.
+    for (const f of ["lib/auth.dart"]) {
       expect(files.get(f), `${f} missing`).toBeDefined();
       expect(files.get(f)!, `${f} still imports package:http directly`).toContain(
         "import 'api_client.dart' as http;",
@@ -159,7 +142,6 @@ describe("flutter api client — the credential (M-T4.12 / D-FLUTTER-BEARER)", (
     expect(facade).not.toContain("apiClient");
     expect(facade).not.toContain("bearer_token");
     expect(facade).not.toContain("withCredentials");
-    expect(files.get("lib/providers.dart")!).toContain("import 'api_client.dart' as http;");
     const rt = files.get("lib/realtime.dart")!;
     expect(rt).toContain("eventSource(apiUri('/realtime/events'), realtimeEvents)");
     expect(rt).not.toContain("withCredentials");

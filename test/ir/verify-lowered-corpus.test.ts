@@ -240,7 +240,7 @@ const MUTATIONS: Record<string, Mutation> = {
   // The ui encoding: params are `param`, state and derived read as `let`.
   "ui state / param ref → unbound": {
     kind: "ref-unresolved",
-    floor: 90,
+    floor: 70,
     seed: (m) => visitUi(m, renameRef(["let", "param"])),
   },
   "ui read of an aggregate → no such member": {

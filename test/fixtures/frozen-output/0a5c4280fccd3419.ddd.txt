@@ -10,7 +10,9 @@ system Fm {
       operation rename(newTitle: string) { precondition isOpen() title := newTitle }
     }
   } }
-  ui App has scaffold(subdomains: [S]) { }
+  ui App {
+    page Home { route: "/" body: Heading { "App", level: 1 } }
+  }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   api SApi has routes(of: S)

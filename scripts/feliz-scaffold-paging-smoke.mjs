@@ -1,77 +1,34 @@
-// Feliz SERVER-paged scaffold smoke (M-T2.6 Feliz leg) — drives the scaffolded
-// list page and asserts the REQUESTS it makes, not just what it renders.
+// Feliz list paging smoke — drives the list page of the CRUD-shaped app and
+// asserts that its pager follows the rows the page holds.
 //
-// That is the whole point of this script.  A pager that renders and a pager that
-// pages look identical in the DOM when the backend is stubbed: both show "Page 2
-// of 3" after a click.  The bug this guards against is the one the M-T1.1 slice
-// had to gate off — a control that writes state nothing refetches on — and it is
-// invisible to a render assertion.  So every assertion here is on the query
-// string the app actually sent.
-//
-// No backend: `page.route` answers `/api/products` with a synthetic envelope
-// whose `totalPages` the pager reads, and records each request.
+// The table is paged in the browser over page state, so the window and the page
+// count are both recomputed from the rows on every render.  What this guards is
+// a pager that captured either one: the rows GROW while a later page is shown,
+// which must raise the count and refill the page without moving it.  It also
+// asserts that the app sends no list request, since its pages name no api.
 import { chromium } from "playwright";
 
-// NB: not named `URL` — this script parses request urls with the global
-// `URL` class, which a same-named const would shadow.
 const BASE = process.env.SMOKE_URL ?? "http://localhost:4175/";
 const browser = await chromium.launch(
   process.env.SMOKE_CHROMIUM ? { executablePath: process.env.SMOKE_CHROMIUM } : {},
 );
 const page = await browser.newPage();
 const errors = [];
-page.on("pageerror", (e) => errors.push(String(e)));
-
-/** Every `/api/products` query string the app has issued, in order. */
-const queries = [];
-
-// Every REQUIRED wire field the scaffold case declares has to be here: the
-// envelope decodes `items` with `Decode.list Decoders.product`, so ONE row
-// missing one required field fails the whole response, the list renders its
-// error arm, and the pager below it never mounts — indistinguishable, from the
-// outside, from a pager that is simply broken. `display` is required because
-// the case's optional self-reference (`related: Product id?`) obliges Product
-// to carry a `derived display` (loom.ui-id-ref-no-display).
-//
-// `related` is deliberately ABSENT: it is the OPTIONAL reference, so leaving it
-// out draws the em-dash arm of the null guard (M-T1.33) on every row here.
-function rowsFor(pageNum) {
-  return [
-    {
-      id: `p${pageNum}a`,
-      name: `Item ${pageNum}A`,
-      display: `Item ${pageNum}A`,
-      price: "1.00",
-      tags: [],
-      rowVersion: 1,
-    },
-    {
-      id: `p${pageNum}b`,
-      name: `Item ${pageNum}B`,
-      display: `Item ${pageNum}B`,
-      price: "2.00",
-      tags: [],
-      rowVersion: 1,
-    },
-  ];
-}
+page.on("pageerror", (e) => errors.push(String(e).split("\n")[0]));
 
 const eq = (got, want, what) => {
-  if (got !== want)
+  if (JSON.stringify(got) !== JSON.stringify(want))
     throw new Error(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
 };
 
-/** Wait until the app has issued `n` list requests (the refetch is a Cmd, so it
- *  lands a tick after the click). */
-async function untilRequests(n) {
-  for (let i = 0; i < 100; i++) {
-    if (queries.length >= n) return;
-    await page.waitForTimeout(50);
-  }
-  throw new Error(`expected ${n} list requests, saw ${queries.length}: ${queries.join(" | ")}`);
-}
+/** Every request to the products api the app has issued. */
+const requests = [];
+page.on("request", (r) => {
+  if (/\/api\/products/.test(r.url())) requests.push(r.url());
+});
 
-const PICKER_PAGE_SIZE = 500;
+const rows = () =>
+  page.locator('[data-testid="products-list"] tbody tr td:first-child').allTextContents();
 
 try {
   // The auth gate probes the session; the preview server's SPA fallback would
@@ -83,74 +40,45 @@ try {
       body: JSON.stringify({ id: "u1", role: "admin" }),
     }),
   );
-  await page.route("**/api/products?*", (r) => {
-    const url = new URL(r.request().url());
-    // A form's reference picker reads every row of the same collection by
-    // walking its pages at the route's largest page size; only the LIST's
-    // requests are the pager's.
-    if (url.searchParams.get("pageSize") !== String(PICKER_PAGE_SIZE)) queries.push(url.search);
-    r.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        items: rowsFor(url.searchParams.get("page") ?? "1"),
-        page: Number(url.searchParams.get("page") ?? 1),
-        pageSize: 10,
-        total: 6,
-        totalPages: 3,
-      }),
-    });
-  });
 
   await page.goto(`${BASE}products`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Products" }).waitFor({ timeout: 10000 });
+  const add = page.getByRole("button", { name: "Add three" });
+  const next = page.getByRole("button", { name: "Next" });
 
-  // 1. The FIRST request already carries the page/sort state, so what the pager
-  //    renders and what the server was asked for cannot disagree.  `sort` is
-  //    absent because no column is selected yet — `?sort=` would ask the backend
-  //    to order by a column that does not exist.
-  await untilRequests(1);
-  eq(queries[0], "?page=1&pageSize=10", "initial query");
+  // 1. No rows: one page.
+  await page.getByText("Page 1 of 1").waitFor({ timeout: 10000 });
 
-  // 2. The page count comes off the ENVELOPE, not off the row count.
-  await page.getByText("Page 1 of 3").waitFor({ timeout: 10000 });
+  // 2. Three rows at two a page: the count comes off the rows.
+  await add.click();
+  await page.getByText("Page 1 of 2").waitFor();
+  eq(await rows(), ["Item A", "Item B"], "page 1");
+  await next.click();
+  await page.getByText("Page 2 of 2").waitFor();
+  eq(await rows(), ["Item C"], "page 2, half full");
 
-  // 3. Next REFETCHES with the new page — the assertion that separates a wired
-  //    pager from a decorative one.
-  await page.getByRole("button", { name: "Next" }).click();
-  await untilRequests(2);
-  eq(queries[1], "?page=2&pageSize=10", "after Next");
+  // 3. Three more while page 2 is shown: it stays, fills up, and a page follows.
+  await add.click();
+  await page.getByText("Page 2 of 3").waitFor();
+  eq(await rows(), ["Item C", "Item A"], "page 2, refilled");
+  await next.click();
+  await page.getByText("Page 3 of 3").waitFor();
+  eq(await rows(), ["Item B", "Item C"], "page 3");
+  if (!(await next.isDisabled())) throw new Error("Next should be disabled on the last page");
+
+  // 4. Prev walks back.
+  await page.getByRole("button", { name: "Prev" }).click();
   await page.getByText("Page 2 of 3").waitFor();
 
-  // 4. A sortable header refetches with the sort — and does so EXACTLY ONCE.
-  //    Selecting a new column dispatches two Msgs (key, then direction); if both
-  //    refetched, two requests would be in flight carrying different sorts and
-  //    the later ARRIVAL would win, not the later request.  The refetch rides
-  //    the direction arm alone, which every header branch dispatches last.
-  await page.getByRole("button", { name: /^Name/ }).click();
-  await untilRequests(3);
-  await page.waitForTimeout(300);
-  eq(queries.length, 3, "requests after selecting a sort column");
-  eq(queries[2], "?page=2&pageSize=10&sort=name&dir=asc", "after header click");
-
-  // 5. Re-clicking the active column flips the direction on the WIRE.
-  await page.getByRole("button", { name: /^Name/ }).click();
-  await untilRequests(4);
-  await page.waitForTimeout(300);
-  eq(queries.length, 4, "requests after flipping the sort");
-  eq(queries[3], "?page=2&pageSize=10&sort=name&dir=desc", "after re-click");
-
-  if (errors.length) throw new Error(`page errors: ${errors.join(" | ")}`);
-  console.log(`feliz scaffold paging smoke OK (${queries.length} list requests)`);
+  eq(requests, [], "requests to the products api");
+  if (errors.length > 0) throw new Error(`page errors: ${errors.join(" | ")}`);
+  console.log("feliz list paging smoke OK");
 } catch (e) {
-  // Report what the PAGE said before re-throwing.  Without this the collected
-  // `errors` are only ever printed by the check at the end of the happy path,
-  // so any failure BEFORE it — in practice a `locator.waitFor` timeout, the
-  // normal shape when the page rendered nothing — loses them entirely and CI
-  // reports "waiting for getByText(...)" with no cause.  A wire-decode failure
-  // is exactly that: one `pageerror`, an empty page, and ten seconds of
-  // waiting for markup that was never coming (M-T1.22 spent a CI round trip
-  // rediscovering this).
+  // Report what the PAGE said before re-throwing.  The collected `errors` are
+  // otherwise only printed by the check at the end of the happy path, so a
+  // failure before it (in practice a `locator.waitFor` timeout, the normal shape
+  // when the page rendered nothing) would lose them, and CI would report
+  // "waiting for getByText(...)" with no cause.
   if (errors.length > 0) {
     e.message += `\n  page errors collected before the failure:\n    ${errors.join("\n    ")}`;
   }

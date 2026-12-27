@@ -5,7 +5,7 @@
 //
 //   level        the handler's writes run at `serializable` inside the key's
 //                transaction                        → the level the route declares
-//   refused      one of the two is refused and answers 500, its key unused
+//   refused      one of the two is refused and answers 409, its key unused
 //   retried      the same key then runs again and applies once
 //   replayed     the winner's key replays without running
 //   alone, sent  a level a handler has from its data source holds when it commits by
@@ -166,7 +166,7 @@ const checkIsolation = (databaseUrl, persistence) =>
 
     const [a, b] = await Promise.all([reserve("a"), reserve("b")]);
     const statuses = [a.status, b.status].sort();
-    check("refused: one of two concurrent serializable requests answers 500", statuses[0] === 200 && statuses[1] === 500 && (await balance()) === 1, { a, b, log: log() });
+    check("refused: one of two concurrent serializable requests answers 409", statuses[0] === 200 && statuses[1] === 409 && (await balance()) === 1, { a, b, log: log() });
     const [winner, loser] = a.status === 200 ? ["a", "b"] : ["b", "a"];
     const won = a.status === 200 ? a : b;
     const retried = await reserve(loser);
@@ -299,6 +299,12 @@ const checkCounted = (databaseUrl, persistence) =>
     check("counted: a replayed key counts nothing", replayed.status === 204 && (await counted()) === 16, { replayed, n: await counted() });
     const refused = await post("/workflows/tick", { seat: seats[1], who: "blocked" }, "tick-blocked");
     check("counted: a request the gate refuses counts nothing", refused.status === 403 && (await counted()) === 16, { refused, n: await counted() });
+    const late = idOf(await post("/seats", { uses: 0 }));
+    await query(url, "update d.__rate_limit set count = 20");
+    const over = await tick(late, "tick-late");
+    await query(url, "delete from d.__rate_limit"); // the window is over
+    const passes = await tick(late, "tick-late");
+    check("counted: a 429 is not stored under its key", over.status === 429 && passes.status === 204, { over, passes, log: log() });
   });
 
 /** A keyed request on a deployable keeping state in two databases. */

@@ -23,6 +23,7 @@
 
 import type { RepoOp } from "../../util/repository-contract.js";
 import type { ExprIR } from "./loom-ir.js";
+import type { Written } from "./origin.js";
 
 /** One level of nesting an effect sits under.  `iteration` is a `for` loop
  *  body (`var` is the loop variable); `branch` is an `if let` or `if` arm
@@ -48,7 +49,7 @@ export type CallTargetIR =
  *  statement shape: `a.withdraw(x)` as a statement and `let r = a.withdraw(x)`
  *  both mutate `a`. */
 export type MutateTargetIR =
-  | {
+  | ({
       kind: "aggregate";
       name: string;
       aggName: string;
@@ -58,7 +59,7 @@ export type MutateTargetIR =
        *  tentative: it persists only in the non-error arms of a `match` over
        *  that local, which carry its saves. */
       result?: string;
-    }
+    } & Written)
   | { kind: "state"; field: string };
 
 interface EffectBase {
