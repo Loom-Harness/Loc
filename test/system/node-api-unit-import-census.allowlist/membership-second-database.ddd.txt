@@ -1,0 +1,5 @@
+membership-second-database.ddd d/board-api/routes.ts repository board/note.repository
+membership-second-database.ddd d/board-api/routes.ts repository directory/accessRecord.repository
+membership-second-database.ddd d/board-api/routes.ts repository directory/member.repository
+membership-second-database.ddd d/board-api/routes.ts repository directory/memberErasure.repository
+membership-second-database.ddd d/board-api/routes.ts repository directory/org.repository

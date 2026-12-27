@@ -1,0 +1,116 @@
+{
+  "title": "the tenancy registry and its memberships in a database that is not the deployable's first: the role, an invite's claim, the switch gate and the access record are read and written there",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The routes the `membership` entry unfolds, and the registry's reads, are driven by `tenant-membership`; here they only have to be served.",
+    "uncalled": {
+      "route:GET /api/me/memberships": "unwritten",
+      "route:GET /api/member_erasures": "autoFindAll",
+      "route:GET /api/member_erasures/{id}": "getById",
+      "route:GET /api/members": "autoFindAll",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/orgs/search": "declaredFind",
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/projections/my_org": "unwritten",
+      "route:GET /api/workflows/member_erase_everywhere/instances": "unwritten",
+      "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
+      "route:POST /api/members/{id}/change_role": "domainOp",
+      "route:POST /api/members/{id}/erase": "domainOp",
+      "route:POST /api/members/{id}/revoke": "domainOp"
+    }
+  },
+  "authzGate": {
+    "//": "The subject is where the sign-in reads and writes, which the `test e2e` blocks state with their own callers; the member, erasure and instance routes are the `membership` entry's and are driven by `tenant-membership`, whose reasons these repeat.  `leave` and the erasure request compare the caller with a row or a field: the ladder drives both.",
+    "create POST /api/members": "sharedTenancyIdentity",
+    "create POST /api/notes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/access_records": "sharedTenancyIdentity",
+    "explicitHandler GET /api/access_records/{id}": "oneSeededId",
+    "explicitHandler GET /api/me/memberships": "signedInGate",
+    "explicitHandler GET /api/member_erasures": "closedErasureRead",
+    "explicitHandler GET /api/members": "sharedTenancyIdentity",
+    "explicitHandler GET /api/members/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler POST /api/members/{id}/change_role": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/erase": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/revoke": "sharedTenancyIdentity",
+    "find GET /api/access_records": "sharedTenancyIdentity",
+    "find GET /api/member_erasures": "closedErasureRead",
+    "find GET /api/members": "maskIsNotAStatus",
+    "find GET /api/notes": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/access_records/{id}": "oneSeededId",
+    "getById GET /api/member_erasures/{id}": "closedErasureRead",
+    "getById GET /api/members/{id}": "maskIsNotAStatus",
+    "getById GET /api/notes/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/change_role": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/erase": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/revoke": "sharedTenancyIdentity",
+    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate"
+  },
+  "authzLadder": {
+    "//": [
+      "`leave` requires the caller to be the member; `create` of an erasure requires the caller to be the data subject.  The seeded member is an invite nobody has bound, and neither harness principal is the data subject, so both arms are 403."
+    ],
+    "seed": [
+      {
+        "path": "/api/members",
+        "body": {
+          "email": "ladder-subject@x.test",
+          "role": "clerk"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "leave is the member's own act",
+        "method": "POST",
+        "path": "/api/members/{id}/leave",
+        "body": {},
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "an erasure request is the data subject's own act",
+        "method": "POST",
+        "path": "/api/member_erasures",
+        "body": {
+          "user": "ladder-subject"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ]
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

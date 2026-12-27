@@ -3,6 +3,7 @@ import {
   BY_ID_CACHE_PATH,
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import { connectionOf, readingBeside } from "../../../generator/typescript/emit/database-handle.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
@@ -1482,6 +1483,7 @@ export function generateTypeScriptForContexts(
       : undefined;
   /** The tenant registry's database, on a deployable with several. */
   const registryDatabase = databaseOfContext(registryContextName(system.sys));
+  const membershipDatabase = databaseOfContext(membershipRole(system.sys)?.context.name);
   /** Repositories, the bodies of handlers and workflows, the reads of a projection and a
    *  request with a key run on a `work`. */
   const usesWork =
@@ -1997,7 +1999,7 @@ export function generateTypeScriptForContexts(
         authRequired && system
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
           : undefined,
-      membershipDatabase: databaseOfContext(membershipRole(system.sys)?.context.name),
+      membershipDatabase,
       // A cross-tenant emit's partner check reads the partner rows where they are
       // hosted; elsewhere it has none to read and refuses (fail-closed).
       partnerLink:
@@ -2595,10 +2597,7 @@ export function generateTypeScriptForContexts(
       crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
       several: allDatabases.length > 1,
       sentFromMember: systemSlots(system.sys.user).sentFrom,
-      doorReads: [
-        registryDatabase,
-        databaseOfContext(membershipRole(system.sys)?.context.name),
-      ].filter((name) => name !== undefined),
+      doorReads: [registryDatabase, membershipDatabase].filter((name) => name !== undefined),
       reacts:
         merged.eventSubscriptions.length > 0 ||
         merged.projections.some((p) => isMaterializedProjection(p) && p.handlers.length > 0),
@@ -3087,6 +3086,7 @@ export function generateTypeScriptForContexts(
     ),
     orgAdmission: admission,
     ...(registryDatabase === undefined ? {} : { registryDatabase }),
+    ...(membershipDatabase === undefined ? {} : { membershipDatabase }),
     dropsClosedOrgs: closable !== undefined,
     ...(databases ? { databases } : {}),
   };
@@ -3681,6 +3681,8 @@ interface ProjectEntryConfig {
   readonly orgAdmission?: OrgAdmission;
   /** The tenant registry's database, on a deployable with several. */
   readonly registryDatabase?: string;
+  /** The memberships' database, likewise. */
+  readonly membershipDatabase?: string;
   /** A tenant can be closed (`hostedClosableRegistry`): every delivery path runs
    *  behind `dropClosedOrgs`. */
   readonly dropsClosedOrgs: boolean;
@@ -3793,11 +3795,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         "// requested tenant's row.",
         `${middleware("registerOrgRegistry")}({`,
         usingMikro
-          ? `  canRead: (org) => ${orgsStore("orgReadable")}(db, org),`
-          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${cfg.registryDatabase === undefined ? "(handle ?? db) as typeof db" : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(cfg.registryDatabase)}, handle)`}, org),`,
+          ? `  canRead: (org) => ${orgsStore("orgReadable")}(${connectionOf(cfg.registryDatabase)}, org),`
+          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${readingBeside(cfg.registryDatabase)}, org),`,
         ...(admission.membership
           ? [
-              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(db, ${T.systemScope}("tenant gate")).isActive(user, org),`,
+              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(${connectionOf(cfg.membershipDatabase)}, ${T.systemScope}("tenant gate")).isActive(user, org),`,
             ]
           : []),
         "});",
@@ -3806,7 +3808,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
               "",
               "// A switch to a tenant other than the home tenant writes the access record.",
               `${middleware("registerAccessRecorder")}({`,
-              `  record: (actor, org, reason) => ${orgsStore("openOrgs")}(db, ${T.systemScope}("access record")).recordEntry(actor, org, reason),`,
+              `  record: (actor, org, reason) => ${orgsStore("openOrgs")}(${connectionOf(cfg.registryDatabase)}, ${T.systemScope}("access record")).recordEntry(actor, org, reason),`,
               "});",
             ]
           : []),
