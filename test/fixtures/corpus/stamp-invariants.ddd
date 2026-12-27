@@ -56,6 +56,9 @@ system StampInvariants {
     // The computed stamp breaks `inTime`, and nothing is stored.
     expect(DeskApi.createTicket(title: "Late", hours: -4)).toThrow(422)
     expect(DeskApi.listTickets().total).toBe(1)
+
+    DeskApi.destroyTicket(id: t.id)
+    expect(DeskApi.listTickets().total).toBe(0)
   }
 
   test e2e "a stamp the rule does not admit refuses the create" against d {

@@ -105,6 +105,26 @@
     },
     {
       "seq": 6,
+      "method": "DELETE",
+      "path": "/api/tickets/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/tickets",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 8,
       "method": "POST",
       "path": "/api/tickets",
       "status": 422,
@@ -131,7 +151,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 9,
       "method": "PATCH",
       "path": "/api/tickets",
       "status": 405,
@@ -145,7 +165,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 10,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -159,7 +179,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 11,
       "method": "POST",
       "path": "/api/tickets",
       "status": 400,
@@ -173,7 +193,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 12,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -187,7 +207,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 13,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,

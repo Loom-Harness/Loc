@@ -44,6 +44,14 @@ system UnionOptionalPart {
     expect(DocsApi.goDoc(id: doc.id, q: 1).bill.city).toBe("Oslo")
     expect(DocsApi.backDoc(id: doc.id).bill.city).toBe("Oslo")
     expect(DocsApi.goDoc(id: doc.id, q: 0)).toThrow(409)
+
+    // The aggregate's own routes carry the part too.
+    DocsApi.updateDoc(id: doc.id, name: "order")
+    expect(DocsApi.getDocById(id: doc.id).name).toBe("order")
+    expect(DocsApi.getDocById(id: doc.id).bill.city).toBe("Oslo")
+    expect(DocsApi.listDocs().total).toBe(1)
+    DocsApi.destroyDoc(id: doc.id)
+    expect(DocsApi.getDocById(id: doc.id)).toThrow(404)
   }
 }
 
