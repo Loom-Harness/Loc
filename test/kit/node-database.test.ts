@@ -2,8 +2,8 @@
 // request a lost connection answers 503, and which stays a 500.
 import { EventEmitter } from "node:events";
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
-import { databaseUnavailable, watchDatabase } from "~/platform/obs/database";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { databaseUnavailable, UNANSWERED_MS, watchDatabase } from "~/platform/obs/database";
 import { requestIdMiddleware } from "~/platform/obs/request-id";
 import { DATABASE_UNAVAILABLE } from "../../src/ir/plan/database-unavailable.js";
 
@@ -15,6 +15,7 @@ class FakePool {
   up = true;
   wait = false;
   readonly parked: (() => void)[] = [];
+  options: { keepAlive?: boolean; keepAliveInitialDelayMillis?: number } = {};
   private readonly listeners: ((client: unknown) => void)[] = [];
   on(_event: "connect", listener: (client: unknown) => void) {
     this.listeners.push(listener);
@@ -127,5 +128,101 @@ describe("node kit: a database connection that is lost", () => {
     expect(() =>
       client.emit("error", new Error("Connection terminated unexpectedly")),
     ).not.toThrow();
+  });
+
+  it("is asked for when it is silent, so a host that vanished is noticed", () => {
+    const { options } = watchDatabase(new FakePool());
+    expect(options.keepAlive).toBe(true);
+    expect(options.keepAliveInitialDelayMillis).toBeLessThanOrEqual(60_000);
+    expect(options.keepAliveInitialDelayMillis).toBeGreaterThan(0);
+  });
+});
+
+/** A server as the watch sees it: what it says of a connection's process, and
+ *  whether the process number it gives a client is its own. */
+class FakeServer {
+  busy = true;
+  pooler = false;
+  asked = 0;
+  ended = 0;
+  /** A pool with one connection, whose statements the test answers. */
+  readonly pool = Object.assign(new EventEmitter(), {
+    // As `pg-pool` keeps it: a copy of the options is without it.
+    options: Object.defineProperty({}, "password", { value: "secret", enumerable: false }),
+    Client: clientAsking(this),
+    connect: async () => undefined,
+  });
+  readonly client = Object.assign(new EventEmitter(), {
+    processID: 41,
+    query: () => new Promise(() => undefined),
+    end: async () => void this.ended++,
+  });
+  constructor() {
+    watchDatabase(this.pool);
+    this.pool.emit("connect", this.client);
+  }
+}
+
+function clientAsking(server: FakeServer) {
+  return class extends EventEmitter {
+    processID = 99;
+    constructor(private readonly config: { password?: string }) {
+      super();
+    }
+    async connect() {
+      if (this.config.password !== "secret") throw new Error("password authentication failed");
+    }
+    async end() {}
+    async query(_text: string, [pids]: [number[]]) {
+      server.asked++;
+      return { rows: [{ self: server.pooler ? 7 : 99, busy: server.busy ? pids : [] }] };
+    }
+  };
+}
+
+describe("node kit: a statement the server does not answer", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** A statement sent, and nothing heard for four times the limit. */
+  const waitFor = async (server: FakeServer) => {
+    void server.client.query();
+    await vi.advanceTimersByTimeAsync(4 * UNANSWERED_MS);
+  };
+
+  it("ends its connection once the server says it does not work on it", async () => {
+    const server = new FakeServer();
+    server.busy = false;
+    await waitFor(server);
+    expect(server.ended).toBe(1);
+  });
+
+  it("is left alone while the server works on it", async () => {
+    const server = new FakeServer();
+    await waitFor(server);
+    expect(server.asked).toBeGreaterThan(0);
+    expect(server.ended).toBe(0);
+  });
+
+  it("is left alone behind a pooler, whose process numbers are not the server's", async () => {
+    const server = new FakeServer();
+    server.busy = false;
+    server.pooler = true;
+    await waitFor(server);
+    expect(server.asked).toBeGreaterThan(0);
+    expect(server.ended).toBe(0);
+  });
+
+  it.each([
+    ["an answered statement", (s: FakeServer) => s.client.emit("drain"), "select 1"],
+    ["an open cursor", () => undefined, { submit: () => undefined }],
+  ])("%s is not asked about", async (_name, answer, text) => {
+    const server = new FakeServer();
+    server.busy = false;
+    (server.client.query as (t: unknown) => unknown)(text);
+    answer(server);
+    await vi.advanceTimersByTimeAsync(4 * UNANSWERED_MS);
+    expect(server.asked).toBe(0);
+    expect(server.ended).toBe(0);
   });
 });
