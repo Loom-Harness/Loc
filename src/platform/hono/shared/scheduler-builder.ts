@@ -167,6 +167,14 @@ export function renderTimerStore(
                 "      });",
               ]),
           "    },",
+          ...(usingMikro
+            ? []
+            : [
+                "    /** Let the app's own role work in the schema pg-boss made as the owner. */",
+                "    async grantQueues(): Promise<void> {",
+                `      await ${T.asMigrator}(conn, (migrator) => ${T.grantRuntimeSchema}(migrator, "pgboss", conn));`,
+                "    },",
+              ]),
           "    /** Record that `queue` fired now. */",
           "    async fired(queue: string): Promise<void> {",
           `      ${run(`${mark} DO UPDATE SET last_fired_at = now()`)};`,
@@ -206,6 +214,7 @@ function cronBlock(
   timers: readonly TimerSourceIR[],
   eventByName: Map<string, EventIR>,
   testClock: boolean,
+  usingMikro: boolean,
 ): string[] {
   const jobs = timers.flatMap((ts) => {
     if (ts.cadence.kind !== "cron") return [];
@@ -264,18 +273,40 @@ function cronBlock(
     ];
   });
 
+  const connection = usingMikro
+    ? "{ connectionString: process.env.DATABASE_URL }"
+    : "{ connectionString: process.env.DATABASE_URL, ...(owner ? { createSchema: false, migrate: false } : {}) }";
+  const logError = (boss: string): string[] => [
+    `  ${boss}.on("error", (err) =>`,
+    '    baseLogger.error({ event: "timer_emit_failed", timer: "(pg-boss)",',
+    "      error: err instanceof Error ? err.message : String(err) }),",
+    "  );",
+  ];
+  // The owner is on the connection only while it makes the tables.
+  const ownerSetup = usingMikro
+    ? []
+    : [
+        "  // pg-boss's tables belong to the owner, like every other: it makes them and",
+        "  // signs out, and the timers run as the app's own role.",
+        '  const owner = opts.infra === "in-process" ? undefined : process.env.MIGRATOR_DATABASE_URL;',
+        "  if (owner) {",
+        `    const setup = new ${T.PgBoss}({ connectionString: owner, supervise: false, schedule: false });`,
+        ...logError("setup").map((l) => `  ${l}`),
+        "    await setup.start();",
+        "    await setup.stop();",
+        "    await rows.grantQueues();",
+        "  }",
+      ];
   return [
     "  // ── cron timers: pg-boss (durable, retried, single-fire across replicas) ──",
+    ...ownerSetup,
     '  // `infra: "in-process"` swaps in the in-memory stand-in: pg-boss',
     "  // opens its own Postgres connection, which not every host has.",
     `  const boss: ${TT.CronBoss} =`,
     '    opts.infra === "in-process"',
     `      ? ${T.createInProcessCronBoss}()`,
-    `      : new ${T.PgBoss}({ connectionString: process.env.MIGRATOR_DATABASE_URL ?? process.env.DATABASE_URL });`,
-    '  boss.on("error", (err) =>',
-    '    baseLogger.error({ event: "timer_emit_failed", timer: "(pg-boss)",',
-    "      error: err instanceof Error ? err.message : String(err) }),",
-    "  );",
+    `      : new ${T.PgBoss}(${connection});`,
+    ...logError("boss"),
     "  await boss.start();",
     "  // Watermark for the coalesce-once catch-up (pg-boss has no missed-window",
     "  // back-fill).  Self-owned — created here like pg-boss creates its own",
@@ -359,7 +390,8 @@ export function renderTimerScheduler(
   testClock: boolean,
   /** The deployable carries auth: a tick has no request, so the dispatch runs as
    *  the system principal with no tenant (D-REACTOR-SYSTEM-PRINCIPAL). */
-  systemFrame = false,
+  systemFrame: boolean,
+  usingMikro: boolean,
 ): string {
   const { cron, interval } = partitionByCadence(timers);
 
@@ -393,7 +425,7 @@ export function renderTimerScheduler(
         ]
       : []),
     "",
-    ...(cron.length > 0 ? cronBlock(cron, eventByName, testClock) : []),
+    ...(cron.length > 0 ? cronBlock(cron, eventByName, testClock, usingMikro) : []),
     cron.length > 0 && interval.length > 0 ? "" : false,
     ...(interval.length > 0 ? intervalBlock(interval, eventByName, tables, testClock) : []),
     "",

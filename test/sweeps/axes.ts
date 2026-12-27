@@ -526,7 +526,7 @@ export function pageCells(): Cell[] {
        body: Stack { NumberField { "N", bind: n }, Field { "S", bind: s }, Toggle { "On", bind: lit }, PasswordField { "Pw", bind: pw }, MultilineField { "M", bind: memo }, Button { "a", onClick: setLit }, Button { "b", onClick: all }, Pick { setM: 3 }, Modal { open: open, title: "x", Text { "in" } } }`)}`,
   );
   // What a page holds for a slot of a route's URL, a page's own parameter included.
-  const routed = ["int", "decimal", "money", "bool", "string", "guid", "date"].map((type) =>
+  const routed = ["int", "long", "decimal", "money", "bool", "string", "guid", "date"].map((type) =>
     cell(
       `route.${type}`,
       `page Own(k: ${type}) { route: "/own/:k" body: QueryView { of: A.byPath(k: k), data: n => Text { \`{n}\` } } }
@@ -539,7 +539,22 @@ export function pageCells(): Cell[] {
       },
     ),
   );
-  return [...slots, ...actions, ...props, setters, ...routed];
+  // The built-in records of two contexts, each read through its own operation.
+  const kept = (a: string): string =>
+    `event ${a}Done { row: ${a} id } channel ${a}Bus { carries: ${a}Done delivery: queue retention: work } aggregate ${a} is optimisticallyConcurrent, changeAudited has crud { name: string operation go() { emit ${a}Done { row: id } } } policy { read AuditEntry requires true read DeadLetter requires true }`;
+  const table = (read: string, column: string): string =>
+    `QueryView { of: A.${read}(), data: rows => Table { rows: rows, Column { "x", e => e.${column} } } }`;
+  const held: Cell = {
+    id: "page/builtinsOfTwoContexts",
+    source: system({
+      ui: true,
+      body: kept("H"),
+      other: kept("K"),
+      plurals: { H: "Hs", K: "Ks" },
+      pages: `page P { route: "/p" body: Stack { ${[table("listCAuditEntries", "action"), table("listC2AuditEntries", "action"), table("listCDeadLetters", "type"), table("listC2DeadLetters", "type")].join(", ")} } }`,
+    }),
+  };
+  return [...slots, ...actions, ...props, setters, ...routed, held];
 }
 
 export const storageCells = (): Cell[] => typed("storage", STORAGE);

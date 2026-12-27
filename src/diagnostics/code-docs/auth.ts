@@ -6,6 +6,7 @@
 
 export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
+  "loom.audit-store-persistence-unsupported": "../audit.md#2-what-a-row-records",
   "loom.audit-actor-compared": "../audit.md#who-may-read-the-trail",
   "loom.audit-history-closed": "../audit.md#who-may-read-the-trail",
   "loom.audit-entry-position": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
