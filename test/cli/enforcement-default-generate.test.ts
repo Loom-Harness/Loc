@@ -67,6 +67,10 @@ function generate(name: string, source: string): { status: number; out: string; 
 }
 
 /** The scaffolded api routes: the route table and its error mapping. */
+const routes = (dir: string): string =>
+  fs.readFileSync(path.join(dir, "api", "support-api", "routes.ts"), "utf8");
+
+/** What the routers answer an error with. */
 const errorAnswers = (dir: string): string =>
   fs.readFileSync(path.join(dir, "api", "platform", "error-answers.ts"), "utf8");
 
@@ -86,7 +90,7 @@ describe("the enforcement default on the node leg (`ddd generate system`)", () =
   it("generates the same model under an explicit `enforcement: opt` — route ungated", () => {
     const r = generate("ungated-opt", model("", false, "enforcement: opt\n    "));
     expect(r.status, r.out).toBe(0);
-    expect(errorAnswers(r.dir)).toContain(`path: "/tickets/{id}/close"`);
+    expect(routes(r.dir)).toContain(`path: "/tickets/{id}/close"`);
     const src = gates(r.dir);
     expect(src).toContain("() => writable(ticket).close());");
     expect(src).not.toContain("throw new ForbiddenError");
@@ -99,7 +103,7 @@ describe("the enforcement default on the node leg (`ddd generate system`)", () =
       'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "agent")) as boolean)) throw new ForbiddenError(',
     );
     // …and the generated handler maps that error to a 403 problem response.
-    expect(errorAnswers(r.dir)).toContain(
+    expect(routes(r.dir)).toContain(
       'return problem(403, "Forbidden", err.detail, "problem.forbidden");',
     );
   });
