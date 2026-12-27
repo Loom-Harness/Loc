@@ -71,7 +71,7 @@ describe("react — bare OperationForm", () => {
     // … and the shell actually binds `id`.  Without `usesRouteId` this is the
     // TS2304: the hook reads a name nothing declares.
     expect(src, "no route-id binding for the op form's id").toMatch(
-      /const \{ id \} = useParams<\{[^}]*id: string[^}]*\}>\(\)/,
+      /const \{ id = "" \} = useParams<\{[^}]*id: string[^}]*\}>\(\)/,
     );
   });
 
