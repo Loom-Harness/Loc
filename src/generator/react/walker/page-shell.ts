@@ -988,6 +988,9 @@ function renderFormOpWiring(
     // reads it (`record.<field>`).  Absent → no record prop (default path).
     recordVar: state.recordVar,
     recordType: state.recordType,
+    // The form sends the record's values back, so it must not send them with a
+    // version it was not filled from.
+    versioned: state.recordVar !== undefined && op.ifMatch,
     aggregateName: operationNameSuffix(op, agg.name),
     aggregateNameCamel: lowerFirst(agg.name),
     opName: op.name,

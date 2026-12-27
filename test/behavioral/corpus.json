@@ -158,6 +158,14 @@
       "textProbe": "upload-time"
     },
     {
+      "name": "reopened-dialog-ui",
+      "ddd": "test/behavioral/reopened-dialog-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "reopened-dialog"
+    },
+    {
       "name": "frame-ui",
       "ddd": "test/behavioral/frame-ui.ddd",
       "api": false,

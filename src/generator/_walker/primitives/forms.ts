@@ -1233,6 +1233,9 @@ function emitFormOfOperation(
   if (wantsRecord && !ctx.paramNames.has(instanceName)) {
     addImport(ctx, `../api/${lowerFirst(agg.name)}`, `${agg.name}Response`);
   }
+  // The dialog refuses a save of values an older version filled in.
+  if (wantsRecord && op.ifMatch && isReferencePair(ctx))
+    addImport(ctx, "../api/client", "ApiError");
   ctx.collectedTestids.add(testidNamespace);
   ctx.collectedTestids.add(`${testidNamespace}-form`);
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
