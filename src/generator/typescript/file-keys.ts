@@ -38,7 +38,6 @@ export function attachCheckLines(
     raised.length === 0
       ? ""
       : `, ${JSON.stringify(Object.fromEntries(raised.map(([event, p]) => [event, memberNames(p)])))}`;
-  const admit = `${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), db, ${T.NoopDomainEventDispatcher}${sent})`;
-  // The check only reads, so it raises nothing.
-  return [`    await this.work.run((db) => ${admit});`];
+  const admit = `${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), this.#work${sent})`;
+  return [`    await ${admit};`];
 }

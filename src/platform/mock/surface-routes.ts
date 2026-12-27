@@ -17,11 +17,11 @@ import {
   opProjection,
   opProjectionGet,
   opProjectionList,
-  opWorkflow,
   opWorkflowInstanceById,
   opWorkflowInstances,
   SCHEMA_NAMES,
 } from "../../generator/_symbols/plan.js";
+import { workflowStartOperation } from "../../ir/plan/command-bus.js";
 import { projectionQueryParams } from "../../ir/plan/projection-params.js";
 import { routedRequestSlot } from "../../ir/plan/request-slot.js";
 import { routeConcurrency } from "../../ir/plan/route-concurrency.js";
@@ -686,7 +686,7 @@ export function buildMockWorkflowsFile(ctx: EnrichedBoundedContextIR): MockRoute
         '      method: "post",',
         `      path: "${workflowRunPath(wf).slice("/workflows".length)}",`,
         '      tags: ["workflows"],',
-        `      operationId: "${camelId(opWorkflow(wf.name, beside))}",`,
+        `      operationId: "${camelId(workflowStartOperation(wf))}",`,
         "      request: {",
         `        body: { content: { "application/json": { schema: ${reqName} } }${workflowRequestParams(wf, ctx).length === 0 ? ", required: false" : ""} },`,
         "      },",

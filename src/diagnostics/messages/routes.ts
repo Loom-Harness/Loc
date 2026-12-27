@@ -31,9 +31,21 @@ export const messages = {
     operationId: unknown;
   }) =>
     `Deployable '${p.name}' serves routes '${p.first}' and '${p.second}', which both reach ` +
-    `'${p.handler}', so its OpenAPI document would publish operationId '${p.operationId}' twice.  ` +
+    `${p.handler}, so its OpenAPI document would publish operationId '${p.operationId}' twice.  ` +
     `An operation is named by the handler its route reaches: keep one of the routes, or give the ` +
     `second its own handler.`,
+  "loom.route-operation-duplicate#start": (p: {
+    name: unknown;
+    first: unknown;
+    second: unknown;
+    other: unknown;
+    handler: unknown;
+    operationId: unknown;
+  }) =>
+    `Deployable '${p.name}' serves routes '${p.first}' and '${p.second}', which reach ${p.other} ` +
+    `and ${p.handler}, so its OpenAPI document would publish operationId '${p.operationId}' twice.  ` +
+    `A workflow's own route is named by the record its create catches, and any other operation by ` +
+    `what its route reaches: rename one of the two.`,
   "loom.route-tenant-param-reserved": (p: { api: unknown; path: unknown }) =>
     `api '${p.api}': route '${p.path}' binds a query parameter named \`tenant\`, which a link-only ` +
     'route reads as the tenant switch.  Give the field another wire name (`query "…"`).',
@@ -146,6 +158,12 @@ export const messages = {
     from: unknown;
   }) =>
     `route '${p.label}': handler '${p.handler}' takes '${p.param}: ${p.record}' from the ${p.from}, which carries text, not a record.  Use a method with a body (\`POST\` / \`PUT\` / \`PATCH\`), or take the record's values as scalar parameters.`,
+  "loom.route-param-undecodable#path-list": (p: {
+    label: unknown;
+    handler: unknown;
+    field: unknown;
+  }) =>
+    `route '${p.label}': handler '${p.handler}' takes the list '${p.field}' from the path, whose placeholder holds one value.  Leave '{${p.field}}' out of the path: a \`GET\` or \`DELETE\` route reads a list from a repeated query key, any other from its body.`,
   "loom.route-param-undecodable#value-object": (p: {
     label: unknown;
     handler: unknown;

@@ -33,6 +33,7 @@ import {
   SCHEMA_NAMES,
 } from "../generator/_symbols/plan.js";
 import { accessRecord, switchLeavesHomeTenant } from "../ir/plan/access-record.js";
+import { workflowStartOperation } from "../ir/plan/command-bus.js";
 import { contractComponents } from "../ir/plan/contract-components.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
@@ -49,7 +50,7 @@ import {
   queryProjectionRouteStatuses,
   workflowInstanceRouteStatuses,
 } from "../ir/plan/read-route-status.js";
-import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
+import { mountedOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
 import { handlerPatchedTypes, routedRequestSlot } from "../ir/plan/request-slot.js";
 import { resolveRoute } from "../ir/plan/route-handler.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
@@ -87,7 +88,6 @@ import {
   type ApiOperationIR,
   aggregateSegment,
   derivedRouteTag,
-  servedOperations,
   successStatus,
 } from "../ir/util/api-surface.js";
 import { bytesType } from "../ir/util/bytes-type.js";
@@ -137,7 +137,6 @@ import {
   opProjection,
   opProjectionGet,
   opProjectionList,
-  opWorkflow,
   opWorkflowInstanceById,
   opWorkflowInstances,
 } from "../util/openapi-ids.js";
@@ -631,7 +630,7 @@ function aggregateOperations(
   reqName: ReturnType<typeof requestComponentNamer>,
   doc: Document,
 ): void {
-  for (const op of servedOperations(contextOperations(ctx))) {
+  for (const op of mountedOperations(ctx)) {
     const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
     if (!agg) continue;
     if (op.polymorphicBase) {
@@ -996,7 +995,7 @@ function workflowRoutes(
       for (const st of workflowRouteErrorStatuses(wf, ctx, contexts)) responses[st] ??= problem(st);
       addOperation(doc, runPath, "post", {
         tags: ["workflows"],
-        operationId: camelId(opWorkflow(wf.name, beside)),
+        operationId: camelId(workflowStartOperation(wf)),
         requestBody: {
           content: json(ref(name)),
           required: !commandBodyOptional(request),

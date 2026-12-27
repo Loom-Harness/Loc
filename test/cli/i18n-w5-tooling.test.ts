@@ -22,6 +22,7 @@ import { readNamespaceDir, writeNamespaceDir } from "../../src/cli/i18n/tree.js"
 import { InvalidModelError } from "../../src/cli/project.js";
 import { joinCatalog } from "../../src/i18n/namespace.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const model = (opts: { order: string; migration?: string; page?: string }) =>
   bindUiApis(`
@@ -67,7 +68,7 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-const write = (src: string) => fs.writeFileSync(ddd, src);
+const write = (src: string) => fs.writeFileSync(ddd, asRoot(src));
 const flat = (...parts: string[]) =>
   joinCatalog(readNamespaceDir<string>(path.join(dir, ...parts)) as never);
 

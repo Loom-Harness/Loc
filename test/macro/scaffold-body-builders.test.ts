@@ -33,6 +33,7 @@ const text = (name: string): ScaffoldColumn => ({
 const links: SiteLinks = {
   to: (_path, value) => ({ name: "to", value }),
   home: (value) => ({ name: "to", value }),
+  workflows: (value) => ({ name: "to", value }),
 };
 
 /** Collapse the printer's wrapped argument lists back to their one-line form.

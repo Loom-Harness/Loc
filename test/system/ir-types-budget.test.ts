@@ -94,8 +94,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // unknown-permission sentinel, and an `object` `absent` only
   // where a constructed command leaves an optional field out.  A
   // variant arm carries `ok` only when it is the `Ok` arm of an operation that
-  // answers nothing.
-  "expr.ts": 48,
+  // answers nothing.  A value object's `call` and an `object` carry `withCopy`
+  // only where the author wrote `x with { … }`, which a frozen target refuses.
+  "expr.ts": 50,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
@@ -112,8 +113,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `keyPrefix` and `ttl` are absent when not declared.  A system's `roles`
   // is absent when it declares no catalogue.  An aggregate's
   // `writeScopeFilter` is absent where nothing narrows its writes beyond its
-  // reads, and its `observers` when it declares no `observe` member.
-  "lowered.ts": 8,
+  // reads, and its `observers` when it declares no `observe` member.  A
+  // workflow's `instanceReadGate` is absent where it declares no `requires`.
+  "lowered.ts": 9,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -182,7 +184,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // in a form the frozen targets refuse;
   // `rateLimit` (command handler, query handler, create):
   // present only on a header with a `rateLimited(…)` clause.
-  "workflow.ts": 19,
+  "workflow.ts": 18,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`), and `op-call`'s `fromRecord` (only `update(cmd)`).

@@ -9,12 +9,12 @@
 //     normal use, so they carry the same "Did you mean" as the IR ones.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import {
   OTHER_LANGUAGE_TYPE_ALIASES,
   primitiveTypeNames,
   typeAliasFor,
 } from "../../src/language/type-catalogue.js";
+import { validate } from "../_helpers/versioned.js";
 
 const sys = (members: string, extra = "") => `
 system S {

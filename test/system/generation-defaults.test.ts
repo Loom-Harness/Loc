@@ -37,6 +37,7 @@ import {
 } from "../../src/generator/python/index.js";
 import { DOCKERFILE_TS as HONO_DOCKERFILE } from "../../src/platform/hono/shared/emit.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 /** Parse + validate + compose, through the shared helper — which asserts
  *  phases ① (syntax), ④ (AST validation) and ⑦ (IR validation) before a
@@ -518,7 +519,7 @@ describe("G9 — no LICENSE is injected into a generated tree", () => {
   it("`generate system` writes no LICENSE to disk", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-gen-license-"));
     const src = path.join(dir, "main.ddd");
-    fs.writeFileSync(src, SYSTEM);
+    fs.writeFileSync(src, asRoot(SYSTEM));
     const out = path.join(dir, "out");
     const r = spawnSync("node", [cli, "generate", "system", src, "-o", out], {
       encoding: "utf8",
@@ -550,7 +551,7 @@ describe("G9 — no LICENSE is injected into a generated tree", () => {
     // unproduced-files summary nor `--prune` can reach the team's own terms.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "prune-license-"));
     const src = path.join(dir, "main.ddd");
-    fs.writeFileSync(src, SYSTEM);
+    fs.writeFileSync(src, asRoot(SYSTEM));
     const out = path.join(dir, "out");
     const gen = (...extra: string[]) =>
       spawnSync("node", [cli, "generate", "system", src, "-o", out, ...extra], {

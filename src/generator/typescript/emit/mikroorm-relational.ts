@@ -51,7 +51,7 @@ import {
 import { domainClassType, renderModuleType } from "../render-module-expr.js";
 import { deserializeField } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
-import { hydrateEntityExpr } from "../repository-find-hydrate.js";
+import { hydrateEntityExpr, storedLocal } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
@@ -129,8 +129,8 @@ function assocMapLoadLines(
     const jc = rowRef(joinRowClassOf(a));
     const oc = joinColumnName(a.ownerFk);
     const tc = joinColumnName(a.targetFk);
-    const rows = `${a.fieldName}JoinRows`;
-    const map = `${a.fieldName}ByOwner`;
+    const rows = `${storedLocal(a.fieldName)}JoinRows`;
+    const map = `${storedLocal(a.fieldName)}ByOwner`;
     return [
       `${indent}const ${rows} = ${ids}.length === 0 ? [] : await ${emVar}.find(${jc}, { ${oc}: { $in: ${ids} } }, { orderBy: { ${oc}: "asc", ${tc}: "asc" } });`,
       `${indent}const ${map} = new Map<string, ${TT.Ids}.${a.targetAgg}Id[]>();`,
@@ -147,7 +147,8 @@ function assocMapLoadLines(
 
 function assocRowDeclLines(agg: EnrichedAggregateIR, rowVar: string, indent: string): string[] {
   return (agg.associations ?? []).map(
-    (a) => `${indent}const ${a.fieldName} = ${a.fieldName}ByOwner.get(${rowVar}.id) ?? [];`,
+    (a) =>
+      `${indent}const ${storedLocal(a.fieldName)} = ${storedLocal(a.fieldName)}ByOwner.get(${rowVar}.id) ?? [];`,
   );
 }
 
@@ -164,7 +165,7 @@ function assocInlineLoadLines(
     const jc = rowRef(joinRowClassOf(a));
     const oc = joinColumnName(a.ownerFk);
     const tc = joinColumnName(a.targetFk);
-    return `${indent}const ${a.fieldName} = (await ${emVar}.find(${jc}, { ${oc}: ${ownerIdExpr} }, { orderBy: { ${tc}: "asc" } })).map((jr) => ${T.Ids}.${a.targetAgg}Id(jr.${tc}));`;
+    return `${indent}const ${storedLocal(a.fieldName)} = (await ${emVar}.find(${jc}, { ${oc}: ${ownerIdExpr} }, { orderBy: { ${tc}: "asc" } })).map((jr) => ${T.Ids}.${a.targetAgg}Id(jr.${tc}));`;
   });
 }
 
@@ -210,7 +211,8 @@ function valueCollRowDeclLines(
   indent: string,
 ): string[] {
   return valueCollFieldsOf(agg).map(
-    (f) => `${indent}const ${f.name} = ${deserializeField(f.type, `${rowVar}.${f.name}`, ctx)};`,
+    (f) =>
+      `${indent}const ${storedLocal(f.name)} = ${deserializeField(f.type, `${rowVar}.${f.name}`, ctx)};`,
   );
 }
 
@@ -337,26 +339,26 @@ function nestedContainMikroLoads(
     const ncPart = partForContainment(agg, nc);
     if (!ncPart) return [];
     const ncRow = partRow(ncPart.name);
-    const rowsLocal = `${nc.name}Rows`;
+    const rowsLocal = `${storedLocal(nc.name)}Rows`;
     const out = [
       `${indent}const ${rowsLocal} = ${rowsVar}.length === 0 ? [] : await ${emVar}.find(${ncRow}, { parentId: { $in: ${rowsVar}.map((r) => r.id) } }, { orderBy: { parentId: "asc", id: "asc" } });`,
       ...nestedContainMikroLoads(ncPart, rowsLocal, emVar, indent, agg, ctx),
     ];
     if (nc.collection) {
       out.push(
-        `${indent}const ${nc.name}ByParent = new Map<string, ${ncPart.name}[]>();`,
+        `${indent}const ${storedLocal(nc.name)}ByParent = new Map<string, ${ncPart.name}[]>();`,
         `${indent}for (const r of ${rowsLocal}) {`,
-        `${indent}  const list = ${nc.name}ByParent.get(r.parentId) ?? [];`,
+        `${indent}  const list = ${storedLocal(nc.name)}ByParent.get(r.parentId) ?? [];`,
         `${indent}  list.push(${mikroHydrateEntity(ncPart, "r", agg, ctx)});`,
-        `${indent}  ${nc.name}ByParent.set(r.parentId, list);`,
+        `${indent}  ${storedLocal(nc.name)}ByParent.set(r.parentId, list);`,
         `${indent}}`,
       );
     } else {
       out.push(
-        `${indent}const ${nc.name}ByParent = new Map<string, ${ncPart.name}>();`,
+        `${indent}const ${storedLocal(nc.name)}ByParent = new Map<string, ${ncPart.name}>();`,
         `${indent}for (const r of ${rowsLocal}) {`,
-        `${indent}  if (${nc.name}ByParent.has(r.parentId)) continue;`,
-        `${indent}  ${nc.name}ByParent.set(r.parentId, ${mikroHydrateEntity(ncPart, "r", agg, ctx)});`,
+        `${indent}  if (${storedLocal(nc.name)}ByParent.has(r.parentId)) continue;`,
+        `${indent}  ${storedLocal(nc.name)}ByParent.set(r.parentId, ${mikroHydrateEntity(ncPart, "r", agg, ctx)});`,
         `${indent}}`,
       );
     }
@@ -386,25 +388,25 @@ function containInlineLoadLines(
     if (c.collection) {
       if (!hasNested)
         return [
-          `${indent}const ${c.name} = (await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} }, { orderBy: { id: "asc" } })).map((r) => ${mikroHydrateEntity(part, "r", agg, ctx)});`,
+          `${indent}const ${storedLocal(c.name)} = (await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} }, { orderBy: { id: "asc" } })).map((r) => ${mikroHydrateEntity(part, "r", agg, ctx)});`,
         ];
-      const rows = `${c.name}Rows`;
+      const rows = `${storedLocal(c.name)}Rows`;
       return [
         `${indent}const ${rows} = await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} }, { orderBy: { id: "asc" } });`,
         ...nestedContainMikroLoads(part, rows, emVar, indent, agg, ctx),
-        `${indent}const ${c.name} = ${rows}.map((r) => ${mikroHydrateEntity(part, "r", agg, ctx)});`,
+        `${indent}const ${storedLocal(c.name)} = ${rows}.map((r) => ${mikroHydrateEntity(part, "r", agg, ctx)});`,
       ];
     }
     if (!hasNested)
       return [
-        `${indent}const ${c.name}Row = await ${emVar}.findOne(${prow}, { parentId: ${ownerIdExpr} });`,
-        `${indent}const ${c.name} = ${c.name}Row === null ? null : ${mikroHydrateEntity(part, `${c.name}Row`, agg, ctx)};`,
+        `${indent}const ${storedLocal(c.name)}Row = await ${emVar}.findOne(${prow}, { parentId: ${ownerIdExpr} });`,
+        `${indent}const ${storedLocal(c.name)} = ${storedLocal(c.name)}Row === null ? null : ${mikroHydrateEntity(part, `${storedLocal(c.name)}Row`, agg, ctx)};`,
       ];
-    const rows = `${c.name}Rows`;
+    const rows = `${storedLocal(c.name)}Rows`;
     return [
       `${indent}const ${rows} = await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} }, { orderBy: { id: "asc" } });`,
       ...nestedContainMikroLoads(part, rows, emVar, indent, agg, ctx),
-      `${indent}const ${c.name} = ${rows}.length === 0 ? null : ${mikroHydrateEntity(part, `${rows}[0]!`, agg, ctx)};`,
+      `${indent}const ${storedLocal(c.name)} = ${rows}.length === 0 ? null : ${mikroHydrateEntity(part, `${rows}[0]!`, agg, ctx)};`,
     ];
   });
 }
@@ -423,8 +425,8 @@ function containMapLoadLines(
     const part = partForContainment(agg, c);
     if (!part) return [];
     const prow = partRow(part.name);
-    const rows = `${c.name}Rows`;
-    const map = `${c.name}ByParent`;
+    const rows = `${storedLocal(c.name)}Rows`;
+    const map = `${storedLocal(c.name)}ByParent`;
     const elemT = c.collection ? `${domainClassType(agg, part)}[]` : domainClassType(agg, part);
     // Load this containment's rows, then (for a part with its OWN nested
     // containments) recursively build the child `<nc>ByParent` maps BEFORE the
@@ -460,7 +462,7 @@ function containMapLoadLines(
 function containRowDeclLines(agg: EnrichedAggregateIR, rowVar: string, indent: string): string[] {
   return (agg.contains ?? []).map(
     (c) =>
-      `${indent}const ${c.name} = ${c.name}ByParent.get(${rowVar}.id) ?? ${c.collection ? "[]" : "null"};`,
+      `${indent}const ${storedLocal(c.name)} = ${storedLocal(c.name)}ByParent.get(${rowVar}.id) ?? ${c.collection ? "[]" : "null"};`,
   );
 }
 

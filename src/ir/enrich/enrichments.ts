@@ -72,7 +72,12 @@ import type {
 } from "../types/loom-ir.js";
 import { isShorthandProjection, PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
 import type { LoweredAggregateIR } from "../types/lowered.js";
-import { loweredAggregate, loweredUniqueKey } from "../types/lowered.js";
+import {
+  loweredAggregate,
+  loweredFind,
+  loweredUniqueKey,
+  loweredWorkflow,
+} from "../types/lowered.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
@@ -655,7 +660,10 @@ function applyWorkflowTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSu
             workflows: c.workflows.map((w) => ({
               ...w,
               instanceTenancy: {
-                tenantlessReadable: readsTokenPermissionsOnly(w.instanceReadGate, sys),
+                tenantlessReadable: readsTokenPermissionsOnly(
+                  loweredWorkflow(w).instanceReadGate,
+                  sys,
+                ),
               },
             })),
           },
@@ -2530,7 +2538,9 @@ function ensureHistoryFind(
     // place must not rewrite the other).
     const history = buildHistoryFind(
       agg,
-      conjoinPredicates([listRead?.requires, trail].filter((g) => g !== undefined)),
+      conjoinPredicates(
+        [listRead && loweredFind(listRead).requires, trail].filter((g) => g !== undefined),
+      ),
     );
     if (listRead?.bypassAll) history.bypassAll = true;
     if (listRead?.bypassCaps) history.bypassCaps = [...listRead.bypassCaps];

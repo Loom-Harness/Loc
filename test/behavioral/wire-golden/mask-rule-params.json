@@ -44,11 +44,11 @@
       "path": "/api/products/{id}/reprice",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "params": {
               "to": 1
@@ -71,11 +71,11 @@
       "path": "/api/products/{id}/discount",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.keepsMargin",
+        "code": "Shop.Product.discount.rule.keepsMargin",
         "detail": "Keeps margin",
         "errors": [
           {
-            "code": "Shop.Product.rule.keepsMargin",
+            "code": "Shop.Product.discount.rule.keepsMargin",
             "message": "Keeps margin",
             "params": {
               "by": 800
@@ -163,11 +163,11 @@
       "path": "/api/products/{id}/reprice",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "params": {
               "cost": 412,
@@ -192,11 +192,11 @@
       "path": "/api/products/{id}/discount",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.keepsMargin",
+        "code": "Shop.Product.discount.rule.keepsMargin",
         "detail": "Keeps margin",
         "errors": [
           {
-            "code": "Shop.Product.rule.keepsMargin",
+            "code": "Shop.Product.discount.rule.keepsMargin",
             "message": "Keeps margin",
             "params": {
               "by": 800,

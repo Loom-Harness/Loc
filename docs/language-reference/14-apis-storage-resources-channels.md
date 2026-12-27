@@ -54,7 +54,7 @@ The routes mount under `/api`, each with its handler's name as operationId. The 
 == node
 ```ts
 // host/app.ts
-app.route("/api", ordersApiRoutes(db, events));
+app.route("/api", ordersApiRoutes());
 
 // orders-api/routes.ts — one createRoute() per listed route
 createRoute({ method: "post", path: "/orders",      operationId: "createOrder",  /* … */ });
@@ -90,7 +90,7 @@ Routes emit only on a deployable that **`serves:` that api**: a deployable that 
 ::: tabs backend
 == node
 ```ts
-// http/ordersApi-routes.ts — mounted at app.route("/api", ordersApiRoutes(db, events))
+// http/ordersApi-routes.ts — mounted at app.route("/api", ordersApiRoutes())
 createRoute({
   method: "post", path: "/orders/place", tags: ["OrdersApi"], operationId: "ordersPlaceOrder",
   request: { body: { content: { "application/json": { schema: z.object({ code: z.string() }) } } } },
@@ -99,7 +99,7 @@ createRoute({
 async (c) => {
   const body = c.req.valid("json");
   const cmd = { code: body.code };
-  const orders = new OrderRepository(db, events);
+  const orders = new OrderRepository(work);
   const order = Order.create({ code: cmd.code, status: "Draft" });
   await orders.save(order);
   return c.json(order.id as unknown, 200);
@@ -158,7 +158,9 @@ A routed handler returning a single-row `T?` over an aggregate (`queryHandler By
 
 `httpStatus <Error> -> <Code>` overrides the HTTP status the RFC-7807 ProblemDetails translator emits for an exception-less operation returning that `error` variant. It only surfaces on an operation that actually returns the named error (`operation cancel(): Order or NotFound`); with no such operation it emits nothing, and the validator (`structural-checks.ts`) warns when a returned custom error has neither a stdlib default nor an `httpStatus` mapping (it would default to 500). The per-error → status map carries into every backend's error translator (`errorStatuses` in the IR; consumed by the .NET `[ProducesResponseType]`, Python `errors.py`, Java/Hono ProblemDetails emitters).
 
-A handler parameter may be a whole record: a `payload` / `response` / `error`, a named union (read off its tagged `type` wire), or a list of records. It rides the JSON body. A route refuses (`loom.route-param-undecodable`) an event, which a caller could otherwise forge; a union arm that no body can rebuild (an aggregate, an entity part, a nested union, a list of records); the `<Agg>Response` / `<Part>Response` projection the server answers with; and a record bound to the path, the query string or a header.
+A handler parameter may be a whole record: a `payload` / `response` / `error`, a named union (read off its tagged `type` wire), or a list of records. It rides the JSON body. A route refuses (`loom.route-param-undecodable`) an event, which a caller could otherwise forge; a union arm that no body can rebuild (an aggregate, an entity part, a nested union, a list of records); the `<Agg>Response` / `<Part>Response` projection the server answers with; a record or value object bound to the path, the query string or a header; and a list bound to a path placeholder.
+
+A `GET` or `DELETE` route reads a list parameter from one repeated query key: `ids: Order id[]` is `?ids=<a>&ids=<b>`, and a single `?ids=<a>` is a list of one. A required list that is left out answers 422, so an empty list needs an optional parameter (`Order id[]?`) or a method with a body.
 
 ### `send` — a route carries a request record
 
@@ -209,11 +211,11 @@ api BankApi has routes(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
 ```ts
 // a/routes.ts
 const cmd = { acct: Ids.AccountId(body.acct), n: body.n };
-const result = await dispatchOpenTab(db, events, cmd);
-return c.json(result as unknown, 200);
+const result = await dispatchOpenTab(work, cmd);
+return httpCtx.json(result as unknown, 200);
 
-// host/workflows.ts — the create's body, on the caller's handle
-export async function dispatchOpenTab(db: NodePgDatabase<typeof schema>, events: DomainEventDispatcher, record: { acct: Ids.AccountId; n: number }): Promise<unknown> {
+// host/workflows.ts — the create's body, on the caller's `work`
+export async function dispatchOpenTab(work: Work<StoreCaller>, record: { acct: Ids.AccountId; n: number }): Promise<unknown> {
   const cmd = record;
   …
   return workflowResult;
@@ -302,7 +304,7 @@ The handler must return a declared `response` or `payload` record; a mismatch is
 // <api>/routes.ts
 responses: { 200: { description: "OK", headers: z.object({ "Content-Disposition": z.string() }), content: { "text/csv": { schema: z.string() } } } },
 // …
-const result = await dispatchExportOrders(db, events, q);
+const result = await dispatchExportOrders(work, q);
 return answerReplyBody(c, result, 200, { field: "content", mediaType: "text/csv", bytes: false, headers: [], attachment: "name" });
 ```
 ::: end
@@ -342,7 +344,7 @@ A handler that is the one catcher of its record is reached through one generated
 
 | backend | entry for `ShipOrder` | route call |
 |---|---|---|
-| node | `dispatchShipOrder(db, events, record, currentUser?)` in `<api>/routes.ts` | `await dispatchShipOrder(db, events, cmd)` |
+| node | `dispatchShipOrder(work, record)` in `<api>/routes.ts` | `await dispatchShipOrder(work, cmd)` |
 | .NET | the Mediator request `ShipOrderHandlerCommand`, fields in record order | `await _mediator.Send(new ShipOrderHandlerCommand(new OrderId(id), body.Carrier))` |
 | java | `OrderingMessageRouter.dispatch(ShipOrder command)` on a `@Service` bean, with `record ShipOrder(OrderId id, String carrier)` | `orderingMessageRouter.dispatch(new ShipOrder(new OrderId(id), body.carrier()))` |
 | python | `dispatch_ship_order(session, record, current_user=None)` with `@dataclass(frozen=True) class ShipOrder` in the handler module | `await dispatch_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier))` |
@@ -378,7 +380,7 @@ api B has routes(of: Sales)
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  … }  // loom.serves-route-duplicate
 ```
 
-The served document names an operation by the handler its route reaches, so two routes of one deployable at different paths cannot reach the same handler: that is refused with **`loom.route-operation-duplicate`**. A workflow start is exempt. Give the second route its own handler, or keep one of the two:
+The served document names an operation by the handler its route reaches, so two routes of one deployable at different paths cannot reach the same handler: that is refused with **`loom.route-operation-duplicate`**. A workflow's own route is named by the record its `create` catches (`startTwice`), so a routed handler called `StartTwice` is refused with the same code. The same start may still be sent from a route of its own at another path, where it is named by the workflow. Give the second route its own handler, or keep one of the two:
 
 ```ddd
 api OrdersApi has routes(of: Sales) {

@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { allContexts } from "../../src/ir/types/loom-ir.js";
+import { loweredProjectionQuery } from "../../src/ir/types/lowered.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
@@ -75,7 +76,10 @@ describe("dashboard — projections inherit the aggregate's read gate", () => {
     for (const enforcement of ["denyByDefault", "opt"]) {
       const { loom } = await analyse(SYSTEM({ enforcement }));
       const ctx = allContexts(loom).find((c) => c.name === "Orders");
-      const gated = (ctx?.projections ?? []).map((p) => [p.name, !!p.query?.requires]);
+      const gated = (ctx?.projections ?? []).map((p) => [
+        p.name,
+        !!(p.query && loweredProjectionQuery(p.query).requires),
+      ]);
       expect(gated).toEqual([
         ["OrderTotals", true],
         ["OrderPerDay", true],

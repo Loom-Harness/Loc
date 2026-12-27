@@ -1,3 +1,1 @@
-projection-computed-stored-rows.ddd d/shop-api/parcel.routes.ts repository shop/parcel.repository
-projection-computed-stored-rows.ddd d/shop-api/routes.ts host-schema host/schema
 projection-computed-stored-rows.ddd d/shop-api/routes.ts repository shop/parcel.repository

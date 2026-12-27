@@ -44,6 +44,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 import { settle } from "../behavioral/case-loop.mjs";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 import {
@@ -70,7 +71,7 @@ type Observed = Parameters<typeof settle>[1];
 
 /** Generate `source` into `<dir>/out`; the CLI's diagnostics when it refuses. */
 function generate(dir: string, source: string): { ok: true } | { ok: false; message: string } {
-  writeFileSync(join(dir, "sys.ddd"), source);
+  writeFileSync(join(dir, "sys.ddd"), asRoot(source));
   try {
     execFileSync("node", [CLI, "generate", "system", "sys.ddd", "-o", "out"], {
       cwd: dir,

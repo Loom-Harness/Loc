@@ -129,21 +129,20 @@ The handler logs `workflow_started`, runs the body — reads, then its sends in 
 == node
 ```ts
 // host/workflows.ts — POST /api/workflows/place_order
-async (c) => {
-  const body = c.req.valid("json");
+async (httpCtx) => {
+  const body = httpCtx.req.valid("json");
+  const work = requestWork(httpCtx);
   const customerId = Ids.CustomerId(body.customerId);
   const placedAt = body.placedAt;
   const workflowEvents: Events.DomainEvent[] = [];
-  const deferredEvents = deferredDispatcher(events);
-  const customers = new CustomerRepository(db, events);
+  const customers = new CustomerRepository(work);
   const customer = await customers.getById(customerId);
-  await db.transaction(async (tx) => {
-    const order = (await dispatchCreateOrder(tx, deferredEvents, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
+  await work.transaction(async (work) => {
+    const order = (await dispatchCreateOrder(work, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
     workflowEvents.push({ type: "OrderPlaced", order: order, at: placedAt });
+    await work.raise(raisedBy(work.caller, workflowEvents)); // sent once this commits
   });
-  await deferredEvents.flush();
-  for (const ev of workflowEvents) await events.dispatch(ev);
-  return c.body(null, 204);
+  return httpCtx.body(null, 204);
 }
 ```
 == dotnet
@@ -249,8 +248,8 @@ responses: { 200: { description: "OK", content: { "application/json": { schema: 
 async (c) => {
   …
   let workflowResult!: string;
-  await db.transaction(async (tx) => {
-    const account = (await dispatchCreateAccount(tx, deferredEvents, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
+  await work.transaction(async (work) => {
+    const account = (await dispatchCreateAccount(work, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
     workflowResult = account;
   });
   return c.json(workflowResult, 200);
@@ -278,7 +277,7 @@ return Ok(result.Value);
 == python
 ```python
 # app/host/workflow_routes.py
-@router.post("/open_account", status_code=200, operation_id="openAccountWorkflow", …)
+@router.post("/open_account", status_code=200, operation_id="startOpenAccount", …)
 async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -> str:
     …
     account = await send_banking(session, CreateAccount(owner=owner, number=number, balance=0))
@@ -385,11 +384,10 @@ Two requests that race on one key leave one row: the later insert breaks the `un
 // host/workflows.ts — POST /api/workflows/pay
 let workflowResult!: { type: string } & Record<string, unknown>;
 const rollback = new Error("expected failure");
-const deferredEvents = deferredDispatcher(events);
 try {
-await db.transaction(async (tx) => {
-  const accounts = new AccountRepository(tx, deferredEvents);
-  const notes = new NoteRepository(tx, deferredEvents);
+await work.transaction(async (work) => {
+  const accounts = new AccountRepository(work);
+  const notes = new NoteRepository(work);
   workflowEvents.push({ type: "Attempted", account: account, amt: amt });
   const a = await accounts.getById(account);
   const r = a.withdraw(amt);
@@ -399,16 +397,15 @@ await db.transaction(async (tx) => {
     case "Insufficient": { const e = r; workflowResult = { type: "PaymentDeclined", ...(({ available: amt - e.needed })) }; break; }
   }
   if (workflowResult.type === "PaymentDeclined") throw rollback;
+  await work.raise(raisedBy(work.caller, workflowEvents));
 });
 } catch (err) {
   if (err !== rollback) throw err;
 }
-if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();
 if (workflowResult.type === "PaymentDeclined") {
   return c.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, detail: "Payment Declined", instance: c.req.path }, 409, { "content-type": "application/problem+json" });
 }
-for (const ev of workflowEvents) await events.dispatch(ev);
-return c.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
+return httpCtx.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
 ```
 == dotnet
 ```csharp
@@ -537,7 +534,7 @@ queryHandler FulfillmentAttempts(orderId: Order id): int {
 == node
 ```ts
 // <api>/routes.ts — readers exported from host/workflows.ts
-const one = await readOrderFulfillmentInstance(db, orderId);
+const one = await readOrderFulfillmentInstance(work, orderId);
 if (!one) throw new AggregateNotFoundError(`OrderFulfillment ${orderId} not found`);
 ```
 == dotnet
@@ -596,7 +593,7 @@ queryHandler ListCheap(): Cheap paged { let r = Cheap.all()  return r }
 
 ```ts
 // node — <context>/dispatch.ts
-const r = await readQueryCheap(db, events, currentUser);
+const r = await readQueryCheap(work);
 ```
 
 ```ddd
@@ -610,7 +607,7 @@ queryHandler BoardRow(accountId: Account id): AccountBoard {
 == node
 ```ts
 // <api>/routes.ts — readers and the wire step exported from host/projections.ts
-const one = await readAccountBoardRow(db, accountId);
+const one = await readAccountBoardRow(work, accountId);
 if (!one) throw new AggregateNotFoundError(`AccountBoard ${accountId} not found`);
 return c.json(accountBoardWire(one) as unknown, 200);
 ```
@@ -668,8 +665,8 @@ workflow Labeller {
 // host/workflows.ts (node)
 const o = (await orders.findByCode(c, { limit: 1 }))[0] ?? null;
 const text = o !== null ? o.status : "missing";
-await db.transaction(async (tx) => {
-  await dispatchCreateNote(tx, deferredEvents, { text: text });
+await work.transaction(async (work) => {
+  await dispatchCreateNote(work, { text: text });
 });
 ```
 
@@ -688,14 +685,14 @@ workflow Bump {
 ```ts
 // host/workflows.ts (node)
 const p = await provs.getById(x);
-await db.transaction(async (tx) => {
-  const provs = new ProvRepository(tx, deferredEvents);
+await work.transaction(async (work) => {
+  const provs = new ProvRepository(work);
   if (p.rank > 0) {
-    await dispatchBumpProv(tx, deferredEvents, { id: x });
+    await dispatchBumpProv(work, { id: x });
   }
   const after = await provs.getById(x);
   if (after.bumps >= 2) {
-    await dispatchCreateNote(tx, deferredEvents, { text: "bumped twice" });
+    await dispatchCreateNote(work, { text: "bumped twice" });
   }
 });
 ```
@@ -809,7 +806,7 @@ workflow fulfil {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
   create(orderId: Order id) {
     let order = Order.get(orderId)
-    send ScheduleShipmentOrder { id: orderId, days: slaDays(order.priority) }
+    send ScheduleShipment { id: orderId, days: slaDays(order.priority) }
   }
 }
 ```
@@ -820,14 +817,14 @@ workflow fulfil {
 // host/workflows.ts
 function fulfilSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // …
-await dispatchScheduleShipmentOrder(tx, deferredEvents, { id: orderId, days: fulfilSlaDays(order.priority) });
+await dispatchScheduleShipment(work, { id: orderId, days: fulfilSlaDays(order.priority) });
 ```
 == dotnet
 ```csharp
 // <Context>/Application/Workflows/FulfilFunctions.cs
 public static int SlaDays(int priority) => priority > 5 ? 1 : 5;
 // FulfilHandler.cs
-await _sender.Send(new ScheduleShipmentOrderCommand(command.OrderId, FulfilFunctions.SlaDays(order.Priority)), cancellationToken);
+await _sender.Send(new ScheduleShipmentCommand(command.OrderId, FulfilFunctions.SlaDays(order.Priority)), cancellationToken);
 ```
 == python
 ```python
@@ -835,14 +832,14 @@ await _sender.Send(new ScheduleShipmentOrderCommand(command.OrderId, FulfilFunct
 def fulfil_sla_days(priority: int) -> int:
     return (1 if priority > 5 else 5)
 # …
-await send_c(session, ScheduleShipmentOrder(id=order_id, days=fulfil_sla_days(order.priority)))
+await send_c(session, ScheduleShipment(id=order_id, days=fulfil_sla_days(order.priority)))
 ```
 == java
 ```java
 // <context>/application/CWorkflows.java
 private int fulfilSlaDays(int priority) { return priority > 5 ? 1 : 5; }
 // …
-cBus.send(new ScheduleShipmentOrder(orderId, this.fulfilSlaDays(order.priority())));
+cBus.send(new ScheduleShipment(orderId, this.fulfilSlaDays(order.priority())));
 ```
 == elixir
 ```elixir
@@ -868,12 +865,14 @@ workflow fulfillment {
     let order = Order.get(placed.order)
   }
   on(paid: PaymentReceived) by paid.order {        // routed by paid.order
-    send MarkSettledOrder { id: orderId }   // orderId = the loaded instance's correlation
+    send MarkSettled { id: orderId }   // orderId = the loaded instance's correlation
   }
 }
 ```
 
-A consumer (`on`, or an event-triggered `create`) of an event that **more than one** channel of the context carries is warned about (`loom.reactor-channel-ambiguous`): in-process dispatch records the first channel by declaration order. Carry the event on one channel.
+A consumer (`on`, or an event-triggered `create`) of an event that **more than one** channel of the context carries is warned about (`loom.reactor-channel-ambiguous`): in-process dispatch records the first channel by declaration order. Carry the event on one channel. One durable channel (`retention: work` or `log`) beside `ephemeral` ones is not warned about: that pair keeps the listener durable while browsers hear the event.
+
+A listener of an event that **only** `ephemeral` channels carry runs at most once, and is warned about (`loom.listener-at-most-once`). Remove the channel if nothing needs it, or add a `retention: work` channel that carries the event.
 
 ```ddd
 channel a { carries: [OrderPlaced]  retention: work }
@@ -896,48 +895,52 @@ workflow Restock {
 
 ```ts
 // host/workflows.ts (node) — one listener, one transaction
-const __found = await loadRestock(db, __key);
+const __found = await run.load(__key);
 if (__found) {
-  await restockOnStockedApply(db, events, e);
+  await restockOnStockedApply(work, e);
   return;
 }
-const state: RestockState = { itemId: __key, restocks: 0 };
+const state: RestockState = { itemId: key, restocks: 0 };
 state.restocks = 1;
-await saveRestock(db, state);
+await run.save(state);
 ```
 
 ::: tabs backend
 == node
 ```ts
 // host/workflows.ts — the on() reactor: load instance by correlation, run, save
-export async function fulfillmentOnPaymentReceived(
-  db: NodePgDatabase<typeof schema>,
-  events: DomainEventDispatcher,
-  paid: Events.PaymentReceived,
-): Promise<void> {
+export async function fulfillmentOnPaymentReceived(work: Work<StoreCaller>, paid: Events.PaymentReceived): Promise<void> {
+  await work.transaction(async (work) => {
+    await fulfillmentOnPaymentReceivedApply(work, paid);
+  });
+}
+
+async function fulfillmentOnPaymentReceivedApply(work: Work<StoreCaller>, paid: Events.PaymentReceived): Promise<void> {
   const key = paid.order;
-  const state = await loadFulfillment(db, key);
+  const run = openFulfillmentRun(work);
+  const state = await run.load(key);
   if (!state) {
     requestLog().warn({ event: "event_unrouted", workflow: "fulfillment", event_type: "PaymentReceived", key: key });
     return;
   }
-  await dispatchMarkSettledOrder(db, events, { id: state.orderId });
-  await saveFulfillment(db, state);
+  await dispatchMarkSettled(work, { id: state.orderId });
+  await run.save(state);
 }
 
-// the per-context dispatcher fans each event to its reactors / starters
+// the per-context dispatcher fans each event to its reactors / starters, each on a
+// `work` of its own: for the system, in the tenant the event was raised in
 export function createInProcessDispatcher(db: NodePgDatabase<typeof schema>): DomainEventDispatcher {
   const dispatcher: DomainEventDispatcher = {
     async dispatch(event: Events.DomainEvent): Promise<void> {
       switch (event.type) {
         case "PaymentReceived": {
-          await fulfillmentOnPaymentReceived(db, dispatcher, event);
-          await settlementOnPaymentReceived(db, dispatcher, event);
+          await reacting(db, dispatcher, "PaymentReceived continues fulfillment", (work) => fulfillmentOnPaymentReceived(work, event));
+          await reacting(db, dispatcher, "PaymentReceived continues settlement", (work) => settlementOnPaymentReceived(work, event));
           break;
         }
         case "OrderPlaced": {
-          await fulfillmentStartOrderPlaced(db, dispatcher, event);
-          await settlementStartOrderPlaced(db, dispatcher, event);
+          await reacting(db, dispatcher, "OrderPlaced starts fulfillment", (work) => fulfillmentStartOrderPlaced(work, event));
+          await reacting(db, dispatcher, "OrderPlaced starts settlement", (work) => settlementStartOrderPlaced(work, event));
           break;
         }
         default: break;
@@ -973,15 +976,13 @@ workflow ShipOnPlacement {
 == node
 ```ts
 // host/workflows.ts — no load, no state save, no unrouted outcome
-export async function shipOnPlacementOnOrderPlaced(db, events, e: Events.OrderPlaced): Promise<void> {
-  const deferredEvents = deferredDispatcher(events);
-  await db.transaction(async (tx) => {
-    await shipOnPlacementOnOrderPlacedApply(tx, deferredEvents, e);
+export async function shipOnPlacementOnOrderPlaced(work: Work<StoreCaller>, e: Events.OrderPlaced): Promise<void> {
+  await work.transaction(async (work) => {
+    await shipOnPlacementOnOrderPlacedApply(work, e);
   });
-  await deferredEvents.flush();
 }
-async function shipOnPlacementOnOrderPlacedApply(db, events, e: Events.OrderPlaced): Promise<void> {
-  await dispatchCreateShipment(db, events, { orderRef: e.ref, status: "Pending" });
+async function shipOnPlacementOnOrderPlacedApply(work: Work<StoreCaller>, e: Events.OrderPlaced): Promise<void> {
+  await dispatchCreateShipment(work, { orderRef: e.ref, status: "Pending" });
 }
 ```
 == java
@@ -1017,7 +1018,6 @@ A `timerSource` is system-scope — the clock twin of `channelSource`: it fires 
 ```ddd
 context Orders {
   event SweepTick { at: datetime }                    // the tick: the fire time and nothing else
-  channel Ticks { carries: SweepTick  retention: ephemeral }
   workflow sweepRun {
     on(t: SweepTick) { … }                            // keyless reaction
   }
@@ -1165,7 +1165,7 @@ function foldSettlement(key: string, events: Events.DomainEvent[]): SettlementSt
   return state;
 }
 
-export async function settlementOnPaymentReceived(db, events, pr): Promise<void> {
+export async function settlementOnPaymentReceived(work: Work<StoreCaller>, pr): Promise<void> {
   const workflowEvents: Events.DomainEvent[] = [];
   const key = pr.order;
   const history = await loadSettlementEvents(db, key as string);
@@ -1181,6 +1181,8 @@ export async function settlementOnPaymentReceived(db, events, pr): Promise<void>
 A full multi-backend `persistedAs: eventLog` workflow lives in [`test/fixtures/corpus/eventsourced-workflow.ddd`](../../test/fixtures/corpus/eventsourced-workflow.ddd); the appliers compile on every backend's build gate. See [`../workflow.md`](../workflow.md) and [`proposals/workflow-and-applier.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/workflow-and-applier.md).
 
 ## `send`
+
+The records `has handlers` writes are named after the operation ([Handler names](../scaffold-macros.md#handler-names)).
 
 A workflow changes aggregates **only** by sending a `command` record to the one handler that catches it (`loom.workflow-changes-aggregate`), and reads through a `query` record the same way. `send Reserve { qty: n }` names a record of the workflow's own context; `send Billing.Charge { amount: n }` names one of another context. `let r = send Reserve { … }` binds the handler's declared result; a result that can be an error (`T or E`) is matched (`loom.workflow-send-result-unmatched`).
 
@@ -1223,7 +1225,7 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
   ```ts
   // node: http/sales-dispatch.ts
-  const p = (await dispatchProductInfo(db, events, { product: q.product })) as unknown as { name: string; price: number };
+  const p = (await dispatchProductInfo(work, { product: q.product })) as unknown as { name: string; price: number };
   return ({ name: p.name, price: p.price }) as unknown;
   ```
 
@@ -1252,7 +1254,7 @@ commandHandler ImportOrders(cmd: Import)
 // node
 if (!(currentUser.role === "manager")) throw new ForbiddenError(…);
 if (__entry) await countCall(db, "Sales.ImportOrders", String(currentUser.id), 5, 3600000);
-const __response = await db.transaction(async (tx) => { … });
+const __response = await work.transaction(async (work) => { … });
 ```
 
 - **What is counted.** Each request, once, where it enters: after every `requires` of the header, so a caller they refuse uses no quota, and ahead of the body's transaction, so a call whose body fails still counts. A handler a workflow reaches with `send` is not counted, because the workflow's own `create` is the entry. That is what `__entry` says: only the route sets it.
@@ -1278,7 +1280,7 @@ aggregate Report rateLimited(20, per: minutes(1), by: currentUser.id) has crud {
 // node, dispatchExportReport
 if (!(currentUser.role === "agent")) throw new ForbiddenError(…);
 if (__entry) await countCall(db, "Ops.Report.export", String(currentUser.id), 5, 3600000);
-const __response = await db.transaction(async (tx) => { … o.export(); … });
+const __response = await work.transaction(async (work) => { … o.export(); … });
 ```
 
 - **The key** reads only `currentUser`, because the call is counted before the row is loaded. To count by a field of the request, put the clause on the handler.
@@ -1296,8 +1298,8 @@ A command handler is one transaction too, and pins its level with `commandHandle
 workflow transferCredit transactional(serializable) {
   create(payer: Customer id, payee: Customer id, amount: int) {
     precondition amount > 0
-    send DeductCreditCustomer { id: payer, amount: amount }
-    send AddCreditCustomer { id: payee, amount: amount }
+    send DeductCredit { id: payer, amount: amount }
+    send AddCredit { id: payee, amount: amount }
   }
 }
 ```
@@ -1308,10 +1310,10 @@ The isolation level is threaded into each backend's native transaction API, for 
 == node
 ```ts
 // host/workflows.ts — POST /api/workflows/transfer_credit
-await db.transaction(async (tx) => {
+await work.transaction(async (work) => {
   if (!(amount > 0)) throw new DomainError("Business rule violated", "precondition");
-  await dispatchDeductCreditCustomer(tx, deferredEvents, { id: payer, amount: amount });
-  await dispatchAddCreditCustomer(tx, deferredEvents, { id: payee, amount: amount });
+  await dispatchDeductCredit(work, { id: payer, amount: amount });
+  await dispatchAddCredit(work, { id: payee, amount: amount });
 }, { isolationLevel: "serializable" });
 ```
 == dotnet
@@ -1321,8 +1323,8 @@ await using var tx = await _unitOfWork.BeginTransactionAsync(IsolationLevel.Seri
 try
 {
     if (!(command.Amount > 0)) throw new DomainException("Invalid value");
-    await _sender.Send(new DeductCreditCustomerCommand(command.Payer, command.Amount), cancellationToken);
-    await _sender.Send(new AddCreditCustomerCommand(command.Payee, command.Amount), cancellationToken);
+    await _sender.Send(new DeductCreditCommand(command.Payer, command.Amount), cancellationToken);
+    await _sender.Send(new AddCreditCommand(command.Payee, command.Amount), cancellationToken);
     await tx.CommitAsync(cancellationToken);
 }
 catch { await tx.RollbackAsync(cancellationToken); throw; }
@@ -1337,8 +1339,8 @@ async def transfer_credit_workflow(body: TransferCreditRequest, session: Session
     amount = body.amount
     if not (amount > 0):
         raise DomainError("Invalid value")
-    await send_sales(session, DeductCreditCustomer(id=payer, amount=amount))
-    await send_sales(session, AddCreditCustomer(id=payee, amount=amount))
+    await send_sales(session, DeductCredit(id=payer, amount=amount))
+    await send_sales(session, AddCredit(id=payee, amount=amount))
     return Response(status_code=204)
 ```
 == java
@@ -1350,8 +1352,8 @@ public void transferCredit(TransferCreditRequest request) {
     var payee = new CustomerId(request.payee());
     var amount = request.amount();
     if (!(amount > 0)) throw new DomainException("Invalid value");
-    salesBus.send(new DeductCreditCustomer(payer, amount));
-    salesBus.send(new AddCreditCustomer(payee, amount));
+    salesBus.send(new DeductCredit(payer, amount));
+    salesBus.send(new AddCredit(payee, amount));
 }
 ```
 ::: end
@@ -1411,7 +1413,7 @@ A `queryHandler` may read through a resource but not change one: an effect verb,
 
 A raw `api` verb (`get` / `post` over a `storage restApi`) sends and receives JSON, appends its path to the base URL, and fails the body on any non-2xx answer. A mail the mailer refuses or cannot deliver answers 502 `problem.upstream-failed`.
 
-A typed call (`resource … { kind: api, use: <Api> }`) is tried again on a network error, a 5xx or a 429, up to five attempts with the same request; any other 4xx is final. In a workflow `create` or `on` block a mutating typed call also carries an `Idempotency-Key` effect key, `<base>:<resource>.<operation>:<position>`, so a repeat of the body sends the same keys in the same order. The base is made from the message's id and the handler in an event-started block; in a command `create` from the request's `Idempotency-Key`, its caller and the workflow, or a fresh id when the request has none. A call that fails for good fails the body: the transaction rolls back, and a reaction's delivery is retried, then dead-letters.
+A typed call (`resource … { kind: api, use: <Api> }`) is tried again on a network error, a 5xx or a 429, up to five attempts with the same request; any other 4xx is final. In a workflow `create` or `on` block a mutating typed call also carries an `Idempotency-Key` effect key, `<base>:<resource>.<operation>:<position>`, so a repeat of the body sends the same keys in the same order. The base is made from the message's id and the handler in an event-started block; in a command `create` from the request's `Idempotency-Key`, its caller and the workflow, or a fresh id when the request has none. A `create` started by a `send` takes the sender's key for that send as its base, so a retry of the sender repeats its keys. A call that fails for good fails the body: the transaction rolls back, and a reaction's delivery is retried, then dead-letters.
 
 ## Reaching a workflow from elsewhere
 

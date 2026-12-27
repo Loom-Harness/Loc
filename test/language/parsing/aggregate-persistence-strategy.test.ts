@@ -6,7 +6,7 @@ import type { Aggregate, Model } from "../../../src/language/generated/ast.js";
 
 describe("aggregate persistedAs (truth kind, D-DOCUMENT-AXIS)", () => {
   async function parse(src: string) {
-    const { parseHelper } = await import("langium/test");
+    const { parseHelper } = await import("../../_helpers/versioned.js");
     const services = createDddServices(NodeFileSystem);
     const helper = parseHelper(services.Ddd);
     const doc = await helper(src, { validation: true });

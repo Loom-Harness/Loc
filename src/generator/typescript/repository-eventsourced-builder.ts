@@ -161,22 +161,12 @@ export function buildEventSourcedRepositoryFile(
     `      .orderBy(${T.schema}.${table}.version));`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: rows.length > 0`)}`,
     `    if (rows.length === 0) return null;`,
-    ...(tenancy
-      ? [
-          `    const inst = ${domainClass(agg)}._fromEvents(`,
-          `      id,`,
-          `      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),`,
-          `    );`,
-          `    inst._adoptStreamTenant(${metaOf("rows[0]")});`,
-          `    return ${rowFilter ? `${rowFilter} ? (${markLoaded(agg, ctx, "inst")}) : null` : markLoaded(agg, ctx, "inst")};`,
-        ]
-      : [
-          `    ${rowFilter ? "const inst =" : "return"} ${domainClass(agg)}._fromEvents(`,
-          `      id,`,
-          `      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),`,
-          `    ${markLoaded(agg, ctx, ")")};`,
-          ...(rowFilter ? [`    return ${rowFilter} ? inst : null;`] : []),
-        ]),
+    `    const inst = ${domainClass(agg)}._fromEvents(`,
+    `      id,`,
+    `      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),`,
+    `    );`,
+    ...(tenancy ? [`    inst._adoptStreamTenant(${metaOf("rows[0]")});`] : []),
+    `    return ${rowFilter ? `${rowFilter} ? (${markLoaded(agg, ctx, "inst")}) : null` : markLoaded(agg, ctx, "inst")};`,
     `  }`,
     "",
     // Command load — carries the write-scope check when the write scope is

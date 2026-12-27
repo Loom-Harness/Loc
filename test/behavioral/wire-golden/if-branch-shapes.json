@@ -121,11 +121,11 @@
       "path": "/api/orders/{id}/restock",
       "status": 422,
       "body": {
-        "code": "Orders.Order.rule.bulkRestockLimit",
+        "code": "Orders.Order.restock.rule.bulkRestockLimit",
         "detail": "Bulk restock limit",
         "errors": [
           {
-            "code": "Orders.Order.rule.bulkRestockLimit",
+            "code": "Orders.Order.restock.rule.bulkRestockLimit",
             "message": "Bulk restock limit",
             "params": {
               "stock": 206
@@ -312,11 +312,11 @@
       "path": "/api/accounts/{id}/withdraw",
       "status": 422,
       "body": {
-        "code": "Ledger.Account.rule.largeWithdrawalCover",
+        "code": "Ledger.Account.withdraw.rule.largeWithdrawalCover",
         "detail": "Large withdrawal cover",
         "errors": [
           {
-            "code": "Ledger.Account.rule.largeWithdrawalCover",
+            "code": "Ledger.Account.withdraw.rule.largeWithdrawalCover",
             "message": "Large withdrawal cover",
             "params": {
               "amount": 400,

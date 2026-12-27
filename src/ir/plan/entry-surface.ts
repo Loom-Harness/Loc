@@ -55,7 +55,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
-import { type ApiOperationIR, aggregateSegment, servedOperations } from "../util/api-surface.js";
+import { type ApiOperationIR, aggregateSegment } from "../util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
 import { commandedOperation, type HandlerAction, handlerAction } from "../util/handler-action.js";
@@ -85,13 +85,14 @@ import {
   instanceLadder,
   type LadderCheck,
   type LadderKind,
+  ladderPredicates,
   operationLadder,
   projectionLadder,
   routedGates,
 } from "./gate-ladder.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
 import { announcedReadModels } from "./read-model-notices.js";
-import { contextOperations } from "./repo-polymorphic.js";
+import { mountedOperations } from "./repo-polymorphic.js";
 import { resolveRoute } from "./route-handler.js";
 import {
   aggregateRouteTargets,
@@ -832,7 +833,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     // stays: the slot is served, and its masks and row scopes are still owed.
     const mounted = !live || ctx.derivedSurface !== "unmounted";
     // Aggregate routes: every hosted context mounts its derived operations.
-    for (const op of servedOperations(contextOperations(ctx))) {
+    for (const op of mountedOperations(ctx)) {
       const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
       http(op.kind, op.method, op.path, {
         tenancy: agg && tenancyOn ? classifyTenantStance(agg, sys) : "none",
@@ -855,7 +856,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (!repo?.historyFind || !mounted) continue;
       http("history", "get", `${API_BASE_PATH}/${aggregateSegment(agg.name)}/{id}/history`, {
         tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
-        gates: repo.historyFind.requires ? [repo.historyFind.requires] : [],
+        gates: ladderPredicates(findLadder(repo.historyFind)),
         owner: { context, aggregate: agg.name },
         rowScopes: aggregateRouteTargets(context, agg.name, "read"),
         checks: findLadder(repo.historyFind),
@@ -890,7 +891,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         });
       }
       if (wf.instanceWireShape && mounted) {
-        const gates = wf.instanceReadGate ? [wf.instanceReadGate] : [];
+        const gates = ladderPredicates(instanceLadder(wf));
         const rowScopes = [workflowInstanceTarget(context, wf.name)];
         const checks = instanceLadder(wf);
         const maskPoints: MaskPoint[] = [{ kind: "workflowInstance", context, workflow: wf.name }];
@@ -916,7 +917,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     for (const p of mounted ? (ctx.projections ?? []) : []) {
       const base = `${API_BASE_PATH}/projections/${snake(p.name)}`;
       const owner = { context, projection: p.name };
-      const gates = p.query?.requires ? [p.query.requires] : [];
+      const gates = ladderPredicates(projectionLadder(p));
       const read = {
         tenancy: callerTenant,
         gates,
@@ -1164,7 +1165,8 @@ function operationEntryGates(
   if (op.kind === "destroy" && agg) {
     return [...readGates, ...lifecycleGates(canonicalDestroy(agg)).map((g) => g.expr)];
   }
-  if (op.find?.requires) return [op.find.requires];
+  const [findGate] = ladderPredicates(findLadder(op.find));
+  if (findGate) return [findGate];
   return [];
 }
 

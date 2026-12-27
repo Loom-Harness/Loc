@@ -4,6 +4,7 @@
 // the booted refusal is the corpus case `tenant-membership`.
 
 import { describe, expect, it } from "vitest";
+import { loweredFind } from "../../src/ir/types/lowered.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
 
 const system = (policy: string): string => `
@@ -31,7 +32,7 @@ async function listGate(policy: string) {
   const ctx = enrichedContexts(await buildLoomModel(system(policy)))[0]!;
   const repo = ctx.repositories.find((r) => r.aggregateName === "MemberErasure")!;
   const all = repo.finds.find((f) => f.name === "all")!;
-  return { closed: all.defaultDenied === true, gated: all.requires !== undefined };
+  return { closed: all.defaultDenied === true, gated: loweredFind(all).requires !== undefined };
 }
 
 describe("the membership erasure request's reads", () => {

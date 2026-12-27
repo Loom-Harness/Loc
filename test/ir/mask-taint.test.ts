@@ -7,6 +7,7 @@ import { applyMaskWriteGates } from "../../src/ir/enrich/mask-gates.js";
 import { carriesFieldMask, maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
+import { loweredFind } from "../../src/ir/types/lowered.js";
 import { snapshotFields } from "../../src/ir/util/audit-history.js";
 import { wireMask } from "../../src/ir/util/mask-of.js";
 import { responseMaskPlan, responseWireFor } from "../../src/ir/util/response-wire.js";
@@ -206,9 +207,9 @@ describe("visibility taint — read sinks", () => {
     const { ctx } = await enriched(sys(`filter this.ssn != ""`));
     const repo = ctx.repositories.find((r) => r.name === "Ps")!;
     const all = repo.finds.find((f) => f.name === "all")!;
-    expect(all.requires).toBeDefined();
+    expect(loweredFind(all).requires).toBeDefined();
     let readsRole = false;
-    walkExprDeep(all.requires, (n) => {
+    walkExprDeep(loweredFind(all).requires, (n) => {
       if (n.kind === "literal" && n.value === "hr") readsRole = true;
     });
     expect(readsRole).toBe(true);

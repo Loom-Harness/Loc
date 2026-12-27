@@ -17,9 +17,11 @@ import type {
   BoundedContextIR,
   EventIR,
   ExprIR,
+  PolicyReadGateIR,
   SystemIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { loweredWorkflow } from "../types/lowered.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { walkStmtsDeep, workflowEmits } from "../util/walk.js";
 import { observersOf } from "./observers.js";
@@ -70,6 +72,31 @@ export function rowRuledEvents(ctx: BoundedContextIR): Map<string, readonly stri
   return out;
 }
 
+/** The gate rows are read under when `event` is raised by read-gated aggregates
+ *  alone (`policy { read X requires … }`), or undefined when anything else in
+ *  `contexts` raises it too, or nothing does. */
+export function gatedRaiser(
+  event: string,
+  contexts: readonly BoundedContextIR[],
+): PolicyReadGateIR | undefined {
+  let gate: PolicyReadGateIR | undefined;
+  for (const ctx of contexts) {
+    const bodies = [...ctx.commandHandlers.map((h) => h.statements)];
+    if (
+      ctx.workflows.some((w) => raisedByWorkflow(w).has(event)) ||
+      bodies.some((b) => workflowEmits(b).some((e) => e.eventName === event))
+    )
+      return undefined;
+    for (const agg of ctx.aggregates) {
+      if (!raisedBy(agg).has(event)) continue;
+      const own = ctx.policyReadGates.find((g) => g.aggregate === agg.name);
+      if (!own) return undefined;
+      gate ??= own;
+    }
+  }
+  return gate;
+}
+
 /** The events a workflow raises, from any of its bodies. */
 function raisedByWorkflow(wf: WorkflowIR): Set<string> {
   const bodies = [
@@ -96,8 +123,9 @@ export function eventReadGates(ctx: BoundedContextIR): Map<string, readonly Expr
     for (const name of raisedBy(agg)) add(name, gate);
   }
   for (const wf of ctx.workflows) {
-    if (!wf.instanceReadGate) continue;
-    for (const name of raisedByWorkflow(wf)) add(name, wf.instanceReadGate);
+    const { instanceReadGate } = loweredWorkflow(wf);
+    if (!instanceReadGate) continue;
+    for (const name of raisedByWorkflow(wf)) add(name, instanceReadGate);
   }
   return out;
 }

@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { WorkflowStmtIR } from "../../src/ir/types/loom-ir.js";
+import { loweredFind } from "../../src/ir/types/lowered.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -141,7 +142,7 @@ it("is asked once of a page, by its handler", async () => {
   const page = `${TAKEN} queryHandler Q(): Desk paged { let t = Desk.all(Taken())  return t }`;
   const ctx = (await load(page)).systems[0]!.subdomains[0]!.contexts[0]!;
   const run = ctx.repositories.flatMap((r) => r.finds).filter((f) => f.synthesized && f.filter);
-  expect(run.map((f) => f.requires)).toEqual([undefined]);
+  expect(run.map((f) => loweredFind(f).requires)).toEqual([undefined]);
 });
 
 it("is taken from the context that declares the aggregate", async () => {
@@ -173,7 +174,7 @@ it("is not asked of a write whose own `requires` looks for the row", async () =>
   const looks = ctx.repositories
     .filter((r) => r.aggregateName === "Booking")
     .flatMap((r) => r.finds.filter((f) => f.synthesized && f.filter));
-  expect(looks.map((f) => f.requires)).toEqual([undefined]);
+  expect(looks.map((f) => loweredFind(f).requires)).toEqual([undefined]);
 });
 
 describe("`exposed(…)` around an `exists`", () => {

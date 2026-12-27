@@ -1292,7 +1292,7 @@ export function writeScopeGuardLines(
   const pred = writeScopePredicate(agg, tableName, ctx);
   if (!pred) return [];
   return [
-    `    const inScope = await this.work.run(async (handle) => ${T.sqlOf}<${DB}>(handle).select({ id: ${T.schema}.${tableName}.id }).from(${T.schema}.${tableName}).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, id), ${pred})).limit(1));`,
+    `    const inScope = await this.#work.run(async (handle) => ${T.sqlOf}<${DB}>(handle).select({ id: ${T.schema}.${tableName}.id }).from(${T.schema}.${tableName}).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, id), ${pred})).limit(1));`,
     `    if (inScope.length === 0) ${tsNotFoundThrow(agg.name, "id")}`,
   ];
 }

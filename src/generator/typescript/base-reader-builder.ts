@@ -66,20 +66,13 @@ import {
 import {
   OWN_CALLER,
   openOnWork,
-  openRepository,
   queryMember,
+  repositoryRef,
   STORE_WORK,
   workMember,
 } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
-import {
-  recordedAnswer,
-  recordsRow,
-  requestWork,
-  servedArg,
-  servedParam,
-  workParam,
-} from "./read-record.js";
+import { recordedAnswer, recordsRow, servedArg, servedParam } from "./read-record.js";
 import { domainClassType, renderModuleExpr } from "./render-module-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
 import { drizzleOrderBy, drizzleScopeCall, repoTableName } from "./repository-find-predicate.js";
@@ -223,7 +216,7 @@ export function buildBaseReaderFile(
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoType(c.name)};`),
     ...workMember(database).slice(0, -1),
     ...concretes.map(
-      (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.work")};`,
+      (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.#work")};`,
     ),
     `  }`,
     "",
@@ -408,7 +401,7 @@ export function buildMikroBaseReaderFile(
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoType(c.name)};`),
     ...workMember(database).slice(0, -1),
     ...concretes.map(
-      (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.work")};`,
+      (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.#work")};`,
     ),
     `  }`,
     "",
@@ -493,7 +486,7 @@ export function buildBaseRoutesFile(
     `export const ${SCHEMA_NAMES.response(B)} = z.discriminatedUnion("type", [${members.join(", ")}]).openapi("${SCHEMA_NAMES.response(B)}");`,
     `export const ${SCHEMA_NAMES.paged(base.name)} = z.object({ items: z.array(${SCHEMA_NAMES.response(B)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${SCHEMA_NAMES.paged(base.name)}");`,
     "",
-    `export function ${N.stem(B)}Routes(repo: ${repoType(B)}${recorded ? workParam() : ""}): ${T.OpenAPIHono} {`,
+    `export function ${N.stem(B)}Routes(): ${T.OpenAPIHono} {`,
     `  const app = ${ref(tsNamed(NODE_MODULES.problemDetails, "newApp"))}();`,
     "",
     ...(mounts("find")
@@ -514,8 +507,8 @@ export function buildBaseRoutesFile(
           `    async (c) => {`,
           ...handlerHead,
           `      const params = c.req.valid("query");`,
-          `      const result = await repo.findPage(params.page, params.pageSize);`,
-          `      return ${kit("answer")}(c, ${recordedAnswer(list, readName("find"), "handed")}, 200);`,
+          `      const result = await ${requestRepository(B)}.findPage(params.page, params.pageSize);`,
+          `      return ${kit("answer")}(c, ${recordedAnswer(list, readName("find"), `${T.requestWork}(c)`)}, 200);`,
           `    },`,
           `  );`,
           "",
@@ -539,14 +532,9 @@ export function buildBaseRoutesFile(
   );
 }
 
-/** The `createApp` imports of a routed polymorphic read: its router and its
- *  reader. */
-export function baseRoutesImports(base: EnrichedAggregateIR): string[] {
-  return [
-    `import { ${N.stem(base.name)}Routes } from "${routesModule(base.name)}";`,
-    `import { ${base.name}Repository } from "${repositoryModule(base.name)}";`,
-  ];
-}
+/** The repository of base `B`, on the request's `work`. */
+const requestRepository = (B: string): string =>
+  openOnWork(repositoryRef(B), `${T.requestWork}(c)`);
 
 /** The base-read handler's opening lines: bind the principal when a gate or a
  *  mask reads it, then every concrete's list-read gate, each with the
@@ -594,9 +582,9 @@ function byIdRouteLines(
     `    async (c) => {`,
     ...handlerHead,
     `      const { id } = c.req.valid("param");`,
-    `      const found = await repo.findById(${T.Ids}.${B}Id(id));`,
+    `      const found = await ${requestRepository(B)}.findById(${T.Ids}.${B}Id(id));`,
     `      if (!found) ${tsNotFoundThrow(B, "id")}`,
-    `      return ${kit("answer")}(c, ${recordedAnswer(`${aggregateWireRef(B)}(found${wireArgs})`, read, "handed")}, 200);`,
+    `      return ${kit("answer")}(c, ${recordedAnswer(`${aggregateWireRef(B)}(found${wireArgs})`, read, `${T.requestWork}(c)`)}, 200);`,
     `    },`,
     `  );`,
     "",
@@ -604,6 +592,6 @@ function byIdRouteLines(
 }
 
 /** The `createApp` mount line for a routed polymorphic read. */
-export function baseRoutesMount(base: EnrichedAggregateIR, records: boolean): string {
-  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(${openRepository(`${base.name}Repository`, "db", "events")}${records ? `, ${requestWork()}` : ""}));`;
+export function baseRoutesMount(base: EnrichedAggregateIR): string {
+  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${ref(tsNamed(routesModule(base.name), `${N.stem(base.name)}Routes`))}());`;
 }

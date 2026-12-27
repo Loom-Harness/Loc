@@ -63,8 +63,10 @@ describe("numericOpPlan", () => {
     expect(numericOpPlan(bin("==", opt(MONEY), opt(MONEY), BOOL)).kind).toBe("absent-equality");
   });
 
-  it("nullable integers alone stay native (the host's own null semantics)", () => {
-    expect(numericOpPlan(bin("<", opt(INT), INT, BOOL)).kind).toBe("native");
+  it("a nullable integer orders as absent too, and its equality is the host's", () => {
+    expect(numericOpPlan(bin("<", opt(INT), INT, BOOL)).kind).toBe("absent-ordering");
+    expect(numericOpPlan(bin(">=", INT, opt(INT), BOOL)).kind).toBe("absent-ordering");
+    expect(numericOpPlan(bin("==", opt(INT), INT, BOOL)).kind).toBe("native");
   });
 
   it("present money names the scalar side to lift", () => {

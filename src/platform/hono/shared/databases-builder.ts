@@ -16,7 +16,7 @@
 //     own code opened on it — is kept, so the context's writes stay in the
 //     transaction that holds them.
 
-import { NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { TT } from "../../../generator/typescript/ts-symbols.js";
 import type { DeployableIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import type { DatabaseBinding } from "../../../ir/util/databases.js";
 import { contextDatabase, databaseEnvs, databasesOf } from "../../../ir/util/databases.js";
@@ -36,18 +36,7 @@ export function renderDatabasesModule(
     "// The databases this deployable keeps state in.  A transaction never spans",
     "// two of them: a context's code runs on its own database (`onDatabase`), and",
     "// a transaction opened there stays on it.",
-    ...(usingMikro
-      ? [
-          `import type { EntityManager } from "@mikro-orm/postgresql";`,
-          "",
-          "type Db = EntityManager;",
-        ]
-      : [
-          `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-          `import type * as schema from "${NODE_MODULES.hostSchema}";`,
-          "",
-          "type Db = NodePgDatabase<typeof schema>;",
-        ]),
+    `type Db = ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`};`,
     "",
     "/** Every database, the first one first, with the variables naming its",
     " *  runtime and migrator connections. */",
@@ -82,11 +71,21 @@ export function renderDatabasesModule(
     "  return handle;",
     "}",
     "",
+    "/** What a body has open, by database: a read beside it runs there.  A second",
+    " *  connection would wait for the pool while the body holds the first. */",
+    "export class OpenHandles {",
+    "  readonly of: ReadonlyMap<string, unknown>;",
+    "  constructor(of: Iterable<readonly [string, unknown]>) {",
+    "    this.of = new Map<string, unknown>(of);",
+    "  }",
+    "}",
+    "",
     "/** The handle a read of database `name` runs on beside a body that holds",
     " *  `handle`: `handle` when it is known to be that database's, else that",
     " *  database's connection.  A transaction a context's own code opened is not",
     " *  known to be any database's. */",
     "export function readingOn(name: DatabaseName, handle: unknown): Db {",
+    "  if (handle instanceof OpenHandles) return (handle.of.get(name) as Db | undefined) ?? databaseHandle(name);",
     '  const known = typeof handle === "object" && handle !== null && owners.get(handle) === name;',
     "  return known ? (handle as Db) : databaseHandle(name);",
     "}",

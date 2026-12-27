@@ -2,20 +2,18 @@
 // Rule names in the builder — the identifier a rule (`invariant`, field
 // `check`, `precondition`) is named with.  The name is the rule's i18n identity
 // (`<Ctx>.<Owner>.rule.<name>`), so the builder validates it the way the
-// language does: a plain identifier, unique across the owner's rule namespace.
+// language does: a plain identifier, unique in the rule's namespace.
 // Keyword clashes are caught by the re-parse every edit goes through.
 // ---------------------------------------------------------------------------
 
 import type { AstNode } from "langium";
-import { declaredRuleName, ruleOwner, rulesOf } from "../../../../src/language/rule-names";
+import { declaredRuleName, rulesBeside } from "../../../../src/language/rule-names";
 import { IDENTIFIER, IDENTIFIER_RULE } from "./rename";
 
-/** Names declared by every rule in `node`'s owner namespace except `node`. */
+/** Names declared by every rule in `node`'s namespace except `node`. */
 export function otherRuleNames(node: AstNode): Set<string> {
-  const owner = ruleOwner(node);
   const out = new Set<string>();
-  if (!owner) return out;
-  for (const r of rulesOf(owner)) {
+  for (const r of rulesBeside(node)) {
     if (r === node) continue;
     const n = declaredRuleName(r);
     if (n !== undefined) out.add(n);
