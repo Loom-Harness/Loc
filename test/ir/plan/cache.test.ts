@@ -105,6 +105,18 @@ describe("cache plan", () => {
     for (const src of clocked) expect(await reasonFor(src), src).toBe("reads-the-clock");
   });
 
+  it("does not cache a read that holds another context's value object with a clock", async () => {
+    const src = SRC.replace("{ code: string }", "{ code: string  term: Terms.Term }").replace(
+      "context Main",
+      "context Terms { published valueObject Term { ends: datetime  derived live: bool = ends > now() } }\n    context Main",
+    );
+    const sys = theSystem(await buildLoomModel(src));
+    const main = sys.subdomains[0]!.contexts.find((c) => c.name === "Main")!;
+    expect(cachePlanFor(sys, main, sys.deployables[0]).uncached).toContainEqual(
+      expect.objectContaining({ aggregate: "Plan", reason: "reads-the-clock" }),
+    );
+  });
+
   it("does not cache a read that reaches other rows through a function", async () => {
     const { uncached } = await plan(
       SRC.replace(
