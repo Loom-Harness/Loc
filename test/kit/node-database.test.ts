@@ -229,6 +229,17 @@ describe("node kit: a statement the server does not answer", () => {
     expect(server.ended).toBe(0);
   });
 
+  it("ends no connection of another pool whose server gave it the same process number", async () => {
+    const [gone, other] = [new FakeServer(), new FakeServer()];
+    gone.busy = false;
+    expect(gone.client.processID).toBe(other.client.processID);
+    void other.client.query();
+    await waitFor(gone);
+    expect(gone.ended).toBe(1);
+    expect(other.asked).toBeGreaterThan(0);
+    expect(other.ended).toBe(0);
+  });
+
   it.each([
     ["an answered statement", (s: FakeServer) => s.client.emit("drain"), "select 1"],
     ["an open cursor", () => undefined, { submit: () => undefined }],
