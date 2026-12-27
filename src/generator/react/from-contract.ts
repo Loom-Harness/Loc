@@ -991,6 +991,7 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
         name: p.name,
         location: p.location as "path" | "query",
         wire: p.wire,
+        type: p.type,
       })),
       returnType: recordRefsToEntities(op.responseType),
     });

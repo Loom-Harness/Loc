@@ -218,6 +218,22 @@ test("a page reads the response record a route answers: one, a list, a page and 
   await expect(page.getByTestId("note-side")).toHaveText("left");
 });
 
+test("a page reads a money answer by a number in the path, and a lambda calls its actions", async ({
+  page,
+}) => {
+  await page.goto("/seat-fees");
+  await expect(page.getByTestId("fee-front")).toHaveText(/12\.75/);
+  const picked = page.getByTestId("fee-picked");
+  await page.getByTestId("fee-near").click();
+  await expect(picked).toHaveText("near");
+  await page.getByTestId("fee-next").click();
+  await expect(picked).toHaveText("middle");
+  await page.getByTestId("fee-next").click();
+  await expect(picked).toHaveText("near");
+  await page.getByTestId("fee-far").click();
+  await expect(picked).toHaveText("far");
+});
+
 test("a striped table shades every other row, and a sticky one keeps its header in view", async ({
   page,
 }) => {

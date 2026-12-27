@@ -23,7 +23,7 @@ export interface RouteRead {
   operationId: string;
   /** Absolute wire path, `API_BASE_PATH` included (`/api/orders/{id}/history`). */
   path: string;
-  params: readonly { name: string; location: "path" | "query"; wire: string }[];
+  params: readonly { name: string; location: "path" | "query"; wire: string; type: TypeIR }[];
   returnType: TypeIR;
   /** A page binds the route's one answer (`use<OperationId>`). */
   once: boolean;
@@ -39,6 +39,21 @@ export function routeHookName(operationId: string): string {
 /** The hook that walks the pages of a paged route and holds every row. */
 export function routeRowsHookName(operationId: string): string {
   return `${routeHookName(operationId)}Rows`;
+}
+
+/** A parameter a page holds as something other than text: a number, a yes/no, or
+ *  a `money` amount, which it holds as a `Decimal`. */
+function holdsNoText(type: TypeIR): boolean {
+  const inner = type.kind === "optional" ? type.inner : type;
+  return (
+    inner.kind === "primitive" && ["int", "long", "decimal", "money", "bool"].includes(inner.name)
+  );
+}
+
+/** A `money` parameter, optional or not. */
+function isMoney(type: TypeIR): boolean {
+  const inner = type.kind === "optional" ? type.inner : type;
+  return inner.kind === "primitive" && inner.name === "money";
 }
 
 /** `exports` maps each schema name to the module (`./order`) that exports it;
@@ -80,8 +95,8 @@ export function buildRoutesApiModule(
       params
         .map((p) =>
           p.location === "path"
-            ? `${p.name}: string | undefined`
-            : `${p.name}?: string | number | boolean | null`,
+            ? `${p.name}: ${holdsNoText(p.type) ? "{ toString(): string } | null" : "string"} | undefined`
+            : `${p.name}?: string | number | boolean${isMoney(p.type) ? " | { toString(): string }" : ""} | null`,
         )
         .join(", ");
     const pathParams = r.params.filter((p) => p.location === "path");
@@ -89,10 +104,16 @@ export function buildRoutesApiModule(
     const template = r.path.slice(API_BASE_PATH.length).replace(/\{([^}]+)\}/g, (_m, w: string) => {
       const p = pathParams.find((q) => q.wire === w);
       usesSeg = true;
-      return `\${pathSegment(${p ? p.name : w})}`;
+      const value = p ? p.name : w;
+      return `\${pathSegment(${p && holdsNoText(p.type) ? `String(${value})` : value})}`;
     });
     const enabled =
-      pathParams.length > 0 ? pathParams.map((p) => `!!${p.name}`).join(" && ") : "true";
+      pathParams.length > 0
+        ? // `0` and `false` are values to ask for.
+          pathParams
+            .map((p) => (holdsNoText(p.type) ? `${p.name} != null` : `!!${p.name}`))
+            .join(" && ")
+        : "true";
     const searchOf = (value: (name: string) => string): string =>
       `new URLSearchParams([${queryParams
         .map((p) => `[${JSON.stringify(p.wire)}, ${value(p.name)}] as const`)
@@ -155,6 +176,9 @@ export function buildRoutesApiModule(
   lines.push(
     usesSeg ? `import { api, pathSegment } from "./client";` : `import { api } from "./client";`,
   );
+  if (body.some((line) => /\bmoneySchema\b/.test(line))) {
+    lines.push(`import { moneySchema } from "../lib/schemas";`);
+  }
   for (const [from, names] of [...needed].sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(`import { ${[...names].sort().join(", ")} } from "${from}";`);
   }
