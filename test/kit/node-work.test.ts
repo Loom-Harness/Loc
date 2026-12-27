@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { anonymousScope, type Db, principalScope, systemScope } from "~/platform/store";
 import {
+  afterwards,
   counted,
   countsBefore,
   type Delivery,
@@ -265,6 +266,34 @@ describe("raised events", () => {
     );
     expect(answer).toBe("stored");
     expect(log).toEqual(["1:begin", "1:commit", "failed A: boom", "deliver B"]);
+  });
+});
+
+describe("a step for afterwards", () => {
+  it("runs once the outermost transaction has committed, and its error is nobody's", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), ann, quiet, (work) =>
+      work.transaction(async (work) => {
+        await work.transaction(async (work) => {
+          await sql(work, "row");
+          await afterwards(work, async () => {
+            log.push("forget");
+            throw new Error("the cache is away");
+          });
+        });
+        await sql(work, "more");
+      }),
+    );
+    expect(log.slice(-3)).toEqual(["1:more", "1:commit", "forget"]);
+  });
+
+  it("runs at once outside a transaction", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), ann, quiet, async (work) => {
+      await afterwards(work, async () => void log.push("forget"));
+      log.push("on");
+    });
+    expect(log).toEqual(["forget", "on"]);
   });
 });
 

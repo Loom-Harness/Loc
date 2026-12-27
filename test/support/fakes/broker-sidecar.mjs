@@ -554,6 +554,8 @@ async function redisCommands(host, port, password, commands) {
  */
 export function cacheEntries(pairs) {
   return pairs
+    // Node's marks (`CACHE_MARK`) are its own: no other backend writes or reads them.
+    .filter(([key]) => !key.endsWith(":mark"))
     .map(([key, raw]) => {
       let entry;
       try {
@@ -572,7 +574,7 @@ export function cacheEntries(pairs) {
           } catch {
             // left null: the body is not JSON text
           }
-          return { scope, answer: Object.keys(answer).sort(), bodyFields };
+          return { scope, answer: Object.keys(answer).filter((f) => f !== "mark").sort(), bodyFields };
         });
       return { entry: key.replace(/[^:]+$/, "<id>"), scopes };
     })

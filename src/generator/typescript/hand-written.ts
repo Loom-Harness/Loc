@@ -81,6 +81,8 @@ export const INSTEAD: Readonly<Record<string, Instead>> = {
   answerReplay: "answer",
   storedAnswer: "answer",
   afterSettled: "settled",
+  afterwards: "settled",
+  onceSettled: "settled",
   settling: "settled",
   settledWrites: "settled",
 };

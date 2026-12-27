@@ -21,6 +21,7 @@
 // One entry can work in several tenants (`with currentTenant = …`), so a row that belongs
 // to a tenant is changed and stored by a caller of that tenant only (`ownRow`).
 import {
+  afterwards,
   entryOf,
   type HandedWork,
   hasStored,
@@ -43,6 +44,8 @@ interface RowRecord {
   passed?: Passed | undefined;
   /** The act that failed partway through changing the row. */
   partway?: string;
+  /** The work a store last took it on (`onceSettled`). */
+  takenOn?: HandedWork<unknown>;
 }
 
 interface Owner {
@@ -219,6 +222,7 @@ export function assertPassed(
   if (record.entry !== entry) throw elsewhere(`a store does not take this ${aggregate}`);
   ownRow(work, record, `a store does not take this ${aggregate}`);
   noteStored(work);
+  record.takenOn = work;
 }
 
 /** `repository` for a hand-written body: the finds in `widened` answer the rows of every
@@ -252,6 +256,12 @@ class LateWidenedRead extends Error {
     );
     this.name = "LateWidenedRead";
   }
+}
+
+/** Runs `body` once the transaction a store last took `row` in has settled, whether it
+ *  committed or not. */
+export function onceSettled(row: object, body: () => Promise<void>): Promise<void> {
+  return afterwards(records.get(row)!.takenOn!, body);
 }
 
 /** The new row is stored: the next act on it makes it a changed one. */

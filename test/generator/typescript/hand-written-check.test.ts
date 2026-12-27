@@ -98,7 +98,8 @@ describe("a hand-written file", () => {
     ["another name", 'import { own as whole } from "../platform/work.js";'],
     ["a re-export", 'export { own } from "../platform/work";'],
   ])("reaches a restricted name by %s", (_, text) => {
-    expect(inHandler(text).map((r) => r.line)).toEqual([1]);
+    // One refusal per kind of name the module restricts.
+    expect([...new Set(inHandler(text).map((r) => r.line))]).toEqual([1]);
   });
 
   it.each([
