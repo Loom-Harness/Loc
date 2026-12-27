@@ -336,3 +336,100 @@ describe("a migration that copies a masked value", () => {
     ]);
   });
 });
+
+describe("masked state from event fields", () => {
+  const fold = (body: string, apply = "") => `event Moved { who: Acct id, pay: int, title: string }
+    event Noted { who: Acct id }
+    valueObject Tally { amount: int  plain: int }
+    aggregate Acct persistedAs: eventLog {
+      contains main: Part?
+      entity Part { cost: int ${MASK}  free: int }
+      entity Draft { n: int }
+      pay: int ${MASK}
+      code: int secret
+      money: Tally
+      other: int
+      note: string
+      function twice(v: int): int = v * 2
+      function part(v: int): Part = Part { cost: v, free: 0 }
+      create open() { emit Noted { who: id } }
+      apply(e: Noted) { ${apply} }
+      apply(e: Moved) { ${body} }
+    }`;
+
+  /** `<field> <- <event field>` for each fold the validator refuses. */
+  const filled = async (body: string, apply?: string) =>
+    (await diagnostics(fold(body, apply)))
+      .flatMap((d) => {
+        const m = d.message.match(/^'Acct\.(\S+)' is .*?filled from '(\S+)',/);
+        return m ? [`${m[1]} <- ${m[2]}`] : [];
+      })
+      .sort();
+
+  const PAY = ["pay <- Moved.pay"];
+  const COST = ["Part.cost <- Moved.pay"];
+  it.each([
+    ["directly", "pay := e.pay", PAY],
+    ["through a let", "let v = e.pay  pay := v", PAY],
+    ["through another field", "other := e.pay  pay := other", PAY],
+    ["through another field written after", "pay := other  other := e.pay", PAY],
+    ["through arithmetic and a function", "pay := twice(e.pay + 1)", PAY],
+    ["by a branch on it", "if e.pay > 3 { pay := 1 }", PAY],
+    ["by a choice on it", "pay := e.pay > 3 ? 1 : 0", PAY],
+    ["into a part built here", "main := Part { cost: e.pay, free: 0 }", COST],
+    ["into a part a function builds", "main := part(e.pay)", COST],
+    ["into a part through a let", "let v = e.pay  main := Part { cost: v, free: 0 }", COST],
+    [
+      "through a value object",
+      "money := Tally { amount: e.pay, plain: 0 }  pay := money.amount",
+      PAY,
+    ],
+
+    ["into a secret field", "code := e.pay", ["code <- Moved.pay"]],
+  ])("is refused: %s", async (_, body, expected) => {
+    expect(await filled(body)).toEqual(expected);
+  });
+
+  it("is followed from one fold to another", async () => {
+    expect(await filled("other := e.pay", "pay := other")).toEqual(PAY);
+  });
+
+  it.each([
+    ["a field the rule does not hide", "other := e.pay"],
+    ["a part's clear field", "main := Part { cost: 1, free: e.pay }"],
+    ["a constant", "pay := 1"],
+    ["a value of the row", "pay := other"],
+    ["accepted", "pay := exposed(e.pay)"],
+    ["accepted on the way", "other := exposed(e.pay)  pay := other"],
+  ])("is admitted: %s", async (_, body) => {
+    expect(await filled(body)).toEqual([]);
+  });
+
+  it("`exposed(…)` counts only where a hidden field takes the value", async () => {
+    const idle = async (body: string) =>
+      (await diagnostics(fold(body))).filter((d) => d.code === "loom.mask-exposed-nothing").length;
+    expect(await idle("other := exposed(e.pay)  pay := other")).toBe(0);
+    expect(await idle("other := exposed(e.pay)")).toBe(1);
+  });
+
+  // The stream applies the event field's own mask, so that mask must hide at
+  // least what the state field's does.
+  const BOSS = `${HR} && currentUser.id == currentUser.id`;
+  it.each([
+    ["a stricter state field", HR, BOSS, ["pay <- Moved.pay"]],
+    ["the same mask", HR, HR, []],
+    ["a stricter event field", BOSS, BOSS, []],
+  ])("%s", async (_, onEvent, onState, expected) => {
+    const context = `event Moved { who: Acct id, pay: int mask unless ${onEvent} }
+      aggregate Acct persistedAs: eventLog {
+        pay: int mask unless ${onState}
+        create open() { emit Moved { who: id, pay: 1 } }
+        apply(e: Moved) { pay := e.pay }
+      }`;
+    const found = (await diagnostics(context)).flatMap((d) => {
+      const m = d.message.match(/^'Acct\.(\S+)' is .*?filled from '(\S+)',/);
+      return m ? [`${m[1]} <- ${m[2]}`] : [];
+    });
+    expect(found).toEqual(expected);
+  });
+});
