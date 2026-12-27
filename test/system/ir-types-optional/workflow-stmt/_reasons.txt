@@ -1,0 +1,4 @@
+`projection-let`'s `args` (only a parameterised query-time projection) and
+`single` (only `P.get()`), and `op-call`'s `fromRecord` (only `update(cmd)`).
+A `factory-let`'s `bypassAll` / `bypassCaps` are absent on a create
+written without `ignoring`.

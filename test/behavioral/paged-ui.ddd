@@ -16,10 +16,11 @@
 system PagedUiSystem {
   subdomain Catalog {
     context Catalog has handlers, pagedHandler(of: RankedFrom) {
-      criterion RankedFrom(min: int) of Widget = this.rank >= min
+      criterion RankedFrom(least: int) of Widget = this.rank >= least
       aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         rank: int
+        price: Money
       }
     }
   }
@@ -38,6 +39,25 @@ system PagedUiSystem {
         data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
           Column { "Name", o => Text { o.name }, sortable: true, field: "name" },
           Column { "Rank", o => Text { o.rank }, sortable: true, field: "rank" }
+        }
+      }
+    }
+    // A paged handler's read, paged by the page beside its own parameter.  The
+    // badge names colors the pack has and one it has not; the price reads a
+    // value of the built-in `Currency`.
+    page RankedWidgets {
+      route: "/ranked"
+      state { pageNum: int = 1 }
+      body: Stack {
+        EnumBadge { "ok", color: "green", testid: "badge-green" },
+        EnumBadge { "odd", color: "mauve", testid: "badge-mauve" },
+        QueryView {
+          of: CatalogApi.listWidgetByRankedFrom(least: 950, page: pageNum, pageSize: 20),
+          paged: true,
+          data: rows => Table { rows: rows.items, page: pageNum, serverPaged: true, totalPages: rows.totalPages,
+            Column { "Name", o => Text { o.name } },
+            Column { "Currency", o => Stack { match { o.price.currency == EUR => Text { "euro" }, else => Text { "other" } } } }
+          }
         }
       }
     }
@@ -61,7 +81,7 @@ system PagedUiSystem {
     page RankedGrid {
       route: "/ranked-grid"
       body: QueryView {
-        of: CatalogApi.listWidgetByRankedFrom(min: 100),
+        of: CatalogApi.listWidgetByRankedFrom(least: 100),
         error: Alert { "The ranking could not be read" },
         data: rows => DataGrid { rows: rows, pageSize: 25, testid: "ranked-grid",
           Column { "Name", o => o.name, filterable: true },

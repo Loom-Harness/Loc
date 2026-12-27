@@ -163,6 +163,17 @@ describe("group-by shape gates", () => {
     ).toContain("loom.projection-groupby-join-invalid");
   });
 
+  it("rejects a whole-table aggregation alongside a join", async () => {
+    expect(
+      await codes(
+        context(`projection Nope { orders: int
+          from Order as o
+          join Customer as c on o.customerId
+          select orders = count() }`),
+      ),
+    ).toContain("loom.projection-groupby-join-invalid");
+  });
+
   it("rejects group by with no aggregate select — that is just DISTINCT", async () => {
     expect(
       await codes(

@@ -325,7 +325,11 @@ return [
   await told(() => orders.shipOrder(as("agent"), held, "DHL")),
   await told(() => orders.discountOrder(as("agent"), o, 10)), o.percent,
   await told(() => orders.discountOrder(as("agent"), o, 11)), o.percent,
-  await told(() => orders.mayDiscountOrder(as("agent"), 11)),
+  await told(() => orders.mayDiscountOrder(as("agent"), { percent: 11 })),
+  // An argument the caller does not have yet is judged by the act.
+  await told(() => orders.mayDiscountOrder(as("agent"))),
+  await told(() => orders.mayShipOrderRow(as("agent"), held)),
+  await told(() => orders.mayShipOrderRow(as("agent"), o)),
   await told(() => orders.archiveOrder(system, o)), o.carrier,
 ];`),
     ).toEqual([
@@ -339,6 +343,9 @@ return [
       "Forbidden",
       10,
       "Forbidden",
+      "ran",
+      "Forbidden",
+      "ran",
       "ran",
       "archived",
     ]);

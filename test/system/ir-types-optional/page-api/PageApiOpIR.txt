@@ -1,0 +1,6 @@
+bare — set only where the operation is named and not called
+paged — set only on a list read that answers one page
+responseType — set only on an explicit route
+sent — set only on the subject of a `match await`
+startsWorkflow — set only on a workflow's start route named as a `WorkflowForm` operand
+tenantLink — set only on a link to a link-only route in a ui with a tenant switcher
