@@ -3317,6 +3317,7 @@ system P {
   // declared outside the subdomain that owns it, so the name does not resolve
   // and no frontend can evaluate the gate.  Before the check this reached
   // `renderGateExpr`, which threw a bare JS `Error` with no code and no page.
+  "loom.page-missing-body": uiMembers('page P { route: "/p"  title: "P" }'),
   "loom.page-gate-not-client-evaluable": `
 system S {
   user { id: string  role: string  permissions: string[] }

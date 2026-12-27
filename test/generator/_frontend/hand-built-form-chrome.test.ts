@@ -39,7 +39,7 @@ system Shop {
       route: "/orders/new"
       body: Stack { ${literals ? 'Heading { "New order", level: 1 },' : ""} CreateForm(of: Order), WorkflowForm { runs: placeOrder } }
     }
-    page Blank { route: "/blank" }
+    page Blank { route: "/blank" body: Stack { } }
   }
   deployable api { platform: node contexts: [Ctx] dataSources: [st, fs] serves: ShopApi port: 3000 }
   deployable app { platform: ${platform}${designClauseFor(framework)} targets: api ui: App port: 3006 }

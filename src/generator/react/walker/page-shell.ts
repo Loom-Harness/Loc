@@ -88,7 +88,7 @@ import {
   unshadowShell,
 } from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
-import { CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
+import { asExpression, CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
 
 /** Map each aggregate-typed param to its aggregate name, so the
  *  walker can resolve `Action(<param>.<op>)` (the lowering env is
@@ -761,7 +761,7 @@ function renderPageModule(
   const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${pageName}() {
 ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedLines}${apiHookDecls}${actionWiring.decls}${form.decls}${tail}  return (
-    ${indentJsx(tsx, "    ")}
+    ${indentJsx(asExpression(tsx), "    ")}
   );
 }
 `;
@@ -1546,7 +1546,7 @@ function renderComponentModule(
   const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${name}(${propDestructure}) {
 ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${pending}${actionLines}  return (
-    ${indentJsx(tsx, "    ")}
+    ${indentJsx(asExpression(tsx), "    ")}
   );
 }
 `;

@@ -1,11 +1,11 @@
-// A page's route: it starts with `/`, writes a parameter as `:id`, and has
-// exactly the page's parameters.  The browser router matches the text as it
+// A page has a body, and its route starts with `/`, writes a parameter as
+// `:id`, and has exactly the page's parameters.  The browser router matches the text as it
 // stands, so `"/orders/{id}"` is a page nobody reaches and a parameter without
 // a placeholder is never set.
 
 import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { isPage, isUi, type Model, type Page } from "../generated/ast.js";
+import { isBodyProp, isPage, isUi, type Model, type Page } from "../generated/ast.js";
 import { pageRoute, routePlaceholders } from "../page-link.js";
 import { uiReadsThroughApis } from "../ui-hosts.js";
 import { modelContents } from "./model-contents.js";
@@ -21,6 +21,12 @@ function respelled(route: string): string {
 const quoted = (names: readonly string[]): string => names.map((n) => `'${n}'`).join(", ");
 
 function checkPage(page: Page, accept: ValidationAcceptor): void {
+  if (!page.props.some(isBodyProp))
+    accept("error", diagMessage("loom.page-missing-body", { page: page.name }), {
+      node: page,
+      property: "name",
+      code: "loom.page-missing-body",
+    });
   const route = pageRoute(page);
   if (route === undefined) return;
   const at = { node: page.props.find((p) => p.$type === "RouteProp")! };

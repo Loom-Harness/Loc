@@ -363,6 +363,7 @@ export function generateReactFromContract(
   }
   const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
     walkerTarget: tsxTarget,
+    everyBody: true,
     spellPath: kebabFile,
     rowLink: "href",
   });

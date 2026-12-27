@@ -507,7 +507,28 @@ export function pageCells(): Cell[] {
       );
     }),
   );
-  return [...slots, ...actions, ...props];
+  // A body that is a value or a list, with no layout around it, on a page and in a component.
+  const bodies = Object.entries({
+    list: "For { each: xs, x => Text { x } }",
+    text: '"plain"',
+    template: "`n {n}`",
+    number: "n",
+    sum: "n + 1",
+    flag: "lit",
+    absent: "s",
+    choice: 'lit ? "x" : "y"',
+    count: "xs.count",
+    money: 'money("1.5")',
+    clock: "now()",
+    nothing: "null",
+  }).map(([k, body]) => {
+    const state = "state { xs: string[] = []  n: int = 1  lit: bool = true  s: string? }";
+    return cell(
+      `body.${k}`,
+      `component Bare() { ${state} body: ${body} } ${at(`${state} body: ${body}`)} page Q { route: "/q" body: Stack { Bare() } }`,
+    );
+  });
+  return [...slots, ...actions, ...props, ...bodies];
 }
 
 export const storageCells = (): Cell[] => typed("storage", STORAGE);

@@ -61,6 +61,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.page-ref-unreachable": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
   "loom.page-expr-unrenderable": "16-ui-walker-primitives.md#the-dispatch-model",
   "loom.page-route-invalid": "15-ui-pages-structure.md#page--route-title-body",
+  "loom.page-missing-body": "15-ui-pages-structure.md#page--route-title-body",
   "loom.page-route-params": "15-ui-pages-structure.md#page--route-title-body",
   "loom.page-primitive-arg-form": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
   // The VALUE twin of `loom.page-primitive-unknown-arg`, which anchors on the
