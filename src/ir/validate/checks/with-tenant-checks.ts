@@ -31,6 +31,7 @@ import {
 } from "../../plan/cross-org-emit.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { tenantlessBodies } from "../../plan/tenant-scope.js";
+import { refsRead } from "../../plan/workflow-names.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -42,12 +43,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { eachContextBody, entryName, type Body as ListedBody } from "../../util/bodies.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
-import {
-  walkExprDeep,
-  walkStmtsDeep,
-  walkWorkflowStmtChildren,
-  walkWorkflowStmtsDeep,
-} from "../../util/walk.js";
+import { walkStmtsDeep, walkWorkflowStmtChildren, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 type WithTenant = Extract<WorkflowStmtIR, { kind: "with-tenant" }>;
@@ -319,11 +315,8 @@ function requestLocals(statements: readonly WorkflowStmtIR[]): ReadonlySet<strin
 }
 
 function readsRequest(e: ExprIR, locals: ReadonlySet<string>): boolean {
-  let hit = false;
-  walkExprDeep(e, (x) => {
-    if (x.kind === "ref" && (x.refKind === "param" || locals.has(x.name))) hit = true;
-  });
-  return hit;
+  if (refsRead([], [e], "param").size > 0) return true;
+  return [...refsRead([], [e])].some((name) => locals.has(name));
 }
 
 /** True when the block's body is one or more emits, each raised across tenants
