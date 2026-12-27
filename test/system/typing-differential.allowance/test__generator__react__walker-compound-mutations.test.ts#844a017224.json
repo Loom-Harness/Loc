@@ -1,3 +1,0 @@
-{
-  "test/generator/react/walker-compound-mutations.test.ts#844a017224 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"}
-}

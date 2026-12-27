@@ -15,7 +15,9 @@
         }
       }
     }
-    ui U has scaffold(subdomains: [D]) { }
+    ui U {
+      page Home { route: "/" body: Heading { "U", level: 1 } }
+    }
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
     deployable app {

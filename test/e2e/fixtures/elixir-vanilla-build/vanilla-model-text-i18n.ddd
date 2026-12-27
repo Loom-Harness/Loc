@@ -1,6 +1,6 @@
 
-// Identity-keyed model text on HEEx: scaffold label()/plural(), implicit
-// form labels, enum options/badges and op buttons all ride pgettext; the
+// Identity-keyed model text on HEEx: label()/plural() on a page
+// ride pgettext; the
 // generated app must compile warning-free with the Gettext backend on.
 
 system Crud {
@@ -51,7 +51,15 @@ system Crud {
 
   api TasksApi has routes(of: Core), pagedRoute(of: TasksInProject) { }
 
-  ui WebApp has scaffold(subdomains: [Core], api: [TasksApi]) {
+  ui WebApp {
+    page Home {
+      route: "/"
+      body: Stack {
+        Heading { plural(Project), level: 1 },
+        Text { label(Task) },
+        Text { label(Task.title) }
+      }
+    }
   }
 
   storage primary { type: postgres }
@@ -62,7 +70,7 @@ system Crud {
     contexts: [Projects],
     dataSources: [appState],
     serves: TasksApi,
-    ui: WebApp { TasksApi: app },
+    ui: WebApp,
     port: 4000,
     design: coreComponents
   }

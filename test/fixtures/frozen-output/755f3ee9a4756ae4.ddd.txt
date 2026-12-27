@@ -28,7 +28,9 @@
         }
       }
     }
-    ui WF has scaffold(subdomains: [S]) { framework: feliz }
+    ui WF { framework: feliz
+      page Home { route: "/" body: Heading { "WF", level: 1 } }
+    }
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary }
     api SApi has routes(of: S)

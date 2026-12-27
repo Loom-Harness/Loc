@@ -15,6 +15,8 @@ export const messages = {
     `queryHandler '${p.name}': '${p.call}' causes an outside effect, and a query is a read, so every caller that reads it would repeat the effect.  Make the call in a commandHandler or a reaction.`,
   "loom.effect-in-transaction#command": (p: { where: unknown; call: unknown }) =>
     `'${p.call}' in ${p.where} causes an outside effect inside a database transaction — it is not undone if the transaction rolls back.  That is your choice to make; if the effect must happen only once the change commits, emit an event and make the call in a reactor, which runs after the change commits.`,
+  "loom.effect-in-transaction#before-commit": (p: { where: unknown; call: unknown }) =>
+    `'${p.call}' in ${p.where} causes an outside effect before the workflow commits — it is not undone if a later step or the commit fails.  That is your choice to make; if the effect must happen only once the change commits, emit an event and make the call in a reactor, which runs after the change commits.`,
   "loom.effect-in-transaction#instance": (p: { where: unknown; call: unknown }) =>
     `'${p.call}' in ${p.where} causes an outside effect inside the database transaction that holds the workflow's instance — it is not undone if the transaction rolls back, and the next request or event for the instance waits until the call has answered.  That is your choice to make; if the call can be slow, make it in a workflow without state that emits the result, and let this one continue from the event.`,
   "loom.effect-in-transaction#reaction": (p: { where: unknown; call: unknown }) =>

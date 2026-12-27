@@ -51,7 +51,7 @@ system Demo {
   resource salesState { for: Sales, kind: state, use: primary }
   api MApi has routes(of: M)
   deployable api { platform: node, contexts: [Sales], serves: MApi, dataSources: [salesState], port: 3000 }
-  deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+  deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
 }
 `;
 
@@ -86,11 +86,11 @@ system Demo {
   ui WebApp {
     component QtyInput(onQty: action(int)) extern from "widgets/qty-input"
     component QtyPick(onQty: action(int), onFlag: action(bool), onPrice: action(money), qty: int, price: money) {
-      body: Stack(
-        Button("qty", onClick: onQty(qty)),
-        Button("flag", onClick: onFlag(true)),
-        Button("price", onClick: onPrice(price))
-      )
+      body: Stack {
+        Button { "qty", onClick: onQty(qty) },
+        Button { "flag", onClick: onFlag(true) },
+        Button { "price", onClick: onPrice(price) }
+      }
     }
     page Home { route: "/" body: Heading { "home" } }
   }

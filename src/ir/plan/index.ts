@@ -443,5 +443,6 @@ export {
 } from "./workflow-transaction.js";
 export {
   type WritePoint,
+  workflowCommitBodies,
   workflowWritePoint,
 } from "./workflow-write-point.js";

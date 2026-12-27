@@ -26,10 +26,12 @@ import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
 import { linkOnlyRoutes } from "../../../../ir/plan/link-tenant.js";
 import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
+import { outsideEffects } from "../../../../ir/plan/outside-effects.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
 import { entryLimits } from "../../../../ir/plan/rate-limit.js";
 import { readCall } from "../../../../ir/plan/read-signature.js";
 import { tenantSourceOf } from "../../../../ir/plan/tenant-source.js";
+import { commitsApart } from "../../../../ir/plan/workflow-sends.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import {
   type ApiIR,
@@ -349,6 +351,8 @@ export function emitRouteHandler(
   records: ReadonlyMap<string, SentRecord> = NO_RECORDS,
   /** The context's database, on a deployable with several. */
   database?: string,
+  /** The deployable's contexts, which a started workflow may send to. */
+  contexts: readonly EnrichedBoundedContextIR[] = [ctx],
 ): string[] {
   // Whether the route's caller is resolved: a deployable with no sign-in emits
   // no principal module, so a body there is handed no principal.
@@ -398,6 +402,10 @@ export function emitRouteHandler(
         });
   if (body.dispatch) dispatchSink.push(body.dispatch);
   const written = [...locals.lines, ...body.lines];
+  const effects = outsideEffects(h, {
+    contexts,
+    commitsApart: cacheHost ? commitsApart(ctx, cacheHost.deployable, cacheHost.sys) : () => false,
+  });
   return [
     ...routeRegistration({
       api,
@@ -407,6 +415,7 @@ export function emitRouteHandler(
       tenancyHost,
       request,
       answers,
+      effects,
       counts: entryLimits(h, ctx).length > 0 || start?.dispatch.counted === true,
     }),
     ...bindsWork(written, database),

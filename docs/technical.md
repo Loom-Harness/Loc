@@ -28,7 +28,7 @@ them was costing readers an accurate mental model.
          ▼   ② AST macro expansion          src/macros/expander.ts
    AST'                                ─ `is timestamped`,
                                          `is softDeletable`,
-                                         `has scaffold(...)` etc.
+                                         `has pages(of: …)` etc.
                                          splice synthesised members
                                          into host declarations BEFORE
                                          scope is computed, so they
@@ -446,10 +446,10 @@ the same import direction.
 
 **File**: `src/ir/lower/lower.ts` (tail of `lowerSystem(...)`).
 
-There is **no inline-primitive expansion sub-pass** any more. Every scaffold
+There is **no inline-primitive expansion sub-pass**. Every scaffold
 page — the per-aggregate list/new/detail, the workflow pages, *and* the
 `Home` / `WorkflowsIndex` dashboards — carries its full
-walker-stdlib body directly from the `has scaffold(...)` macro
+walker-stdlib body directly from the `pages(of: …)` / `home` macros
 (`src/macros/stdlib/scaffold/_body-builders.ts`), so the LoomModel returned by
 `lowerModel(...)` already has complete page bodies and no sentinels.
 
@@ -929,8 +929,9 @@ error, so it cannot reach a user's project.
 
 ### Scaffolded forms — the shared form model (`src/generator/_frontend/form-spec.ts`)
 
-Every frontend renders create / update / operation / workflow forms from one
-framework-neutral `FormSpec`.  For each field it decides:
+Create / update / operation / workflow forms render from one framework-neutral
+`FormSpec`, on React with the shadcn pack: a form writes through an api, which a
+frozen frontend refuses.  For each field it decides:
 
 | Fact | Rule |
 | --- | --- |
@@ -943,7 +944,7 @@ Each target renders a field through a `FormFieldArms` table — one arm per kind
 — so a new kind fails to type-check until every target has an arm.
 `test/generator/_frontend/form-spec-census.test.ts` pins every table to the full
 kind set and generates `test/behavioral/form-spec-ui.ddd` (one field of every
-kind) on all six frontends, failing on a placeholder stub.  The booted form
+kind) on React, failing on a placeholder stub.  The booted form
 behaviour (prefill, absence, collections, pickers, the opt-in optional group,
 part-table columns) is the `form-spec` probe of the behavioural UI legs
 (`test/behavioral/form-spec-ui.mjs`).
@@ -1024,10 +1025,10 @@ contains*.  Per page kind (`classifyPage`):
 
 | Kind | Synthesised body |
 | --- | --- |
-| `aggregate-list` | `Stack { Breadcrumbs, Toolbar { Heading, Button "New" }, QueryView { of: api.Agg.all, …, data: Paper { Table { Column per non-collection field } } } }` |
-| `aggregate-new` | `Stack { Breadcrumbs, Heading, Card { CreateForm { of: Agg } } }` |
-| `aggregate-detail` | `Stack { Breadcrumbs, Heading, QueryView { of: api.Agg.byId(id), single: true, data:` → `Card { Stack { KeyValueRow per scalar field } }` **+ one `Modal { trigger: Button, OperationForm { data.<op> } }` per public operation + one `Card { Heading, Table }` per `contains` collection (related-entity list)** ` } }` |
-| `workflow-form` | `Stack { Breadcrumbs, Heading, Card { WorkflowForm { runs: wf } } }` |
+| `aggregate-list` | `Stack { Breadcrumbs, Toolbar { Heading, Button "New" }, QueryView { of: <Api>.list<Aggs>(…), …, data: Paper { Table { Column per non-collection field } } } }` |
+| `aggregate-new` | `Stack { Breadcrumbs, Heading, Card { CreateForm { <Api>.create<Agg> } } }` |
+| `aggregate-detail` | `Stack { Breadcrumbs, Heading, QueryView { of: <Api>.get<Agg>ById(id: id), single: true, data:` → `Card { Stack { KeyValueRow per scalar field } }` **+ one `Modal { trigger: Button, OperationForm { <Api>.<op><Agg> } }` per public operation + one `Card { Heading, Table }` per `contains` collection (related-entity list)** ` } }` |
+| `workflow-form` | `Stack { Breadcrumbs, Heading, Card { WorkflowForm { <Api>.start<Wf> } } }` |
 | `home` / `workflows-index` | `Stack { Heading, Stack { Card per aggregate/workflow } }` |
 
 Because the output is plain walker stdlib, every scaffolded feature
