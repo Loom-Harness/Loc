@@ -576,7 +576,7 @@ ui WebApp {
 
 | Code | When |
 |---|---|
-| `loom.link-unknown-page` | `Admin.Nope()` — the area exists, the page does not |
+| `loom.link-unknown-page` | `Admin.Nope()` — the area exists, the page does not; or a link to a primitive or component name that no page has |
 | `loom.link-args` | the link does not pass exactly the page's declared parameters, unnamed and in order |
 | `loom.link-arg-type` | an argument does not fit the parameter's declared type |
 | `loom.link-params-undeclared` | the page's route has placeholders but the page declares no parameters |
@@ -584,7 +584,7 @@ ui WebApp {
 | `loom.link-path-string` | a `to:` written as a path of the app (`"/orders"`) in a ui on the reference pair; an in-page `#anchor` or an absolute URL is allowed |
 | `loom.link-position` | a page link written anywhere but a link target |
 
-A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store, api or channel parameter over an area of the same name.
+A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store, api or channel parameter over an area of the same name. Where a link target is written a primitive or component cannot be meant, so `navigate(Button())` and `to: Card()` name the pages `Button` and `Card` (and are `loom.link-unknown-page` when no such page exists).
 
 ## Frames
 
