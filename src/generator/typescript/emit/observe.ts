@@ -115,7 +115,13 @@ export function observerMethodLines(
       const targets = observerAppendTargets(agg, event);
       const rowType = appendedRowType(targets, tenanted);
       const bodies = observersAt(agg, event).flatMap((o) => {
-        const stmts = renderTsStatements(o.body, emitProvenance && agg.functions, undefined, undefined, auditOwner);
+        const stmts = renderTsStatements(
+          o.body,
+          emitProvenance && agg.functions,
+          undefined,
+          undefined,
+          auditOwner,
+        );
         if (!o.guard) return stmts.length > 0 ? [stmts] : [];
         return [
           `    if (${renderModuleExpr(o.guard)}) {`,

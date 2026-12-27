@@ -536,8 +536,11 @@ function withTrace(
 ): string {
   if (!emitProvenance || !prov) return base;
   const targetLit = JSON.stringify(prov.target);
-  const inputs = collectLeaves(value, (e) => renderModuleExpr(e), [], (name) =>
-    emitProvenance.find((f) => f.name === name),
+  const inputs = collectLeaves(
+    value,
+    (e) => renderModuleExpr(e),
+    [],
+    (name) => emitProvenance.find((f) => f.name === name),
   )
     .map((l) => `{ path: ${JSON.stringify(l.path)}, value: ${tsLineageValue(l.value, l.type)} }`)
     .join(", ");

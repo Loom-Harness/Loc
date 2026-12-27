@@ -877,13 +877,15 @@ function renderEntity(
           }
         : {}),
     };
-    const chunks = renderTsStatementChunks(opBody, emitProvenance && e.functions, bodyCtx).map((chunk, i) => {
-      const s = opBody[i]!;
-      const field = s.kind === "assign" ? s.target.segments[0] : undefined;
-      return field !== undefined && patched.includes(field)
-        ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
-        : chunk;
-    });
+    const chunks = renderTsStatementChunks(opBody, emitProvenance && e.functions, bodyCtx).map(
+      (chunk, i) => {
+        const s = opBody[i]!;
+        const field = s.kind === "assign" ? s.target.segments[0] : undefined;
+        return field !== undefined && patched.includes(field)
+          ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
+          : chunk;
+      },
+    );
     const body = chunks.join("\n");
     if (opFragments && chunks.length > 0) {
       // Expression-level marks (span-tracking-emission.md)
