@@ -17,6 +17,7 @@ import {
   reservedAddressOf,
   SIGN_IN_FREE_PATHS,
 } from "../../src/util/platform-paths.js";
+import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
@@ -46,6 +47,7 @@ describe("platform-path census", () => {
   it("the table holds every platform route the plan lists", async () => {
     const entries = await infrastructure();
     const atRoot = new Set<string>(Object.values(OPERATIONS_PATHS));
+    expectReach("platform routes", entries.length, 20);
     const missing = entries.filter(({ path }) =>
       path.startsWith(`${API_BASE_PATH}/`)
         ? !RESERVED_API_SEGMENTS.includes(path.split("/")[2]!)

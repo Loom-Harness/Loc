@@ -11,7 +11,7 @@ system S {
     }
   }
   api A has routes(of: D) {
-    route GET "/auth/me" send C.Total
+    route GET "/health" send C.Total
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

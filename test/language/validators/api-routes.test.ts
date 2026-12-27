@@ -34,10 +34,14 @@ describe("the path of an api route", () => {
     );
   });
 
-  it("is not one the deployable serves itself, where it serves it", async () => {
+  it("is not one the generated runtime keeps for itself", async () => {
+    // Under the api's base the address is kept whether or not this deployable
+    // serves it, so adding sign-in later refuses no route.
     const own = 'route GET "/auth/me" send C.Total';
-    expect((await errors(own)).map((e) => e.split(":")[0])).toEqual(["loom.route-path-builtin"]);
-    expect(await errors(own, "")).toEqual([]);
+    for (const auth of ["auth: required", ""])
+      expect((await errors(own, auth)).map((e) => e.split(":")[0])).toEqual([
+        "loom.route-path-reserved",
+      ]);
     expect((await errors('route GET "/health" send C.Total')).join()).toContain(
       "`GET /health` is reserved for a built-in route of deployable 'd'",
     );

@@ -9,7 +9,6 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
-import { API_BASE_PATH } from "../../../util/api-base.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
@@ -880,10 +879,9 @@ function routeTarget(route: RouteIR, contexts: ReadonlyMap<string, BoundedContex
   return (ctx && routeHandlerName(route, ctx)) ?? `${routeContext(route)}:${route.path}`;
 }
 
-/** `loom.route-path-builtin`: a route of a served api at a path the deployable
- *  serves itself.  Under the api's base (the session routes, the live stream, the
- *  file store) it is never reached; the names beside it (`/health`)
- *  are reserved. */
+/** `loom.route-path-builtin`: a route of a served api named like one the
+ *  deployable serves beside the api's base (`/health`).  The addresses under the
+ *  base are `loom.route-path-reserved`'s (`platform-path-checks.ts`). */
 export function validateRouteBuiltinPaths(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const all = sys.subdomains.flatMap((sd) => sd.contexts);
   for (const d of sys.deployables) {
@@ -897,22 +895,15 @@ export function validateRouteBuiltinPaths(sys: SystemIR, diags: LoomDiagnostic[]
     for (const api of sys.apis) {
       if (!d.serves.includes(api.name)) continue;
       for (const route of api.routes) {
-        const under = builtin.has(mountKey({ ...route, path: `${API_BASE_PATH}${route.path}` }));
-        if (!under && !builtin.has(mountKey(route))) continue;
+        if (!builtin.has(mountKey(route))) continue;
         diags.push({
           severity: "error",
           code: "loom.route-path-builtin",
-          message: under
-            ? diagMessage("loom.route-path-builtin", {
-                method: route.method,
-                path: route.path,
-                deployable: d.name,
-              })
-            : diagMessage("loom.route-path-builtin#beside", {
-                method: route.method,
-                path: route.path,
-                deployable: d.name,
-              }),
+          message: diagMessage("loom.route-path-builtin", {
+            method: route.method,
+            path: route.path,
+            deployable: d.name,
+          }),
           source: `${sys.name}/${api.name}`,
         });
       }
