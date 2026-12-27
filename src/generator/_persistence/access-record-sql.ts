@@ -35,7 +35,7 @@ export interface AccessRecordStatements {
 
 /** The quoted, schema-qualified table of the access-record aggregate, or
  *  `undefined` when the system declares none. */
-export function accessRecordTableSql(sys: SystemIR): string | undefined {
+function accessRecordTableSql(sys: SystemIR): string | undefined {
   const plan = accessRecord(sys);
   if (!plan) return undefined;
   const table = `"${aggregateTableName(plan.aggregate, plan.context.aggregates)}"`;
