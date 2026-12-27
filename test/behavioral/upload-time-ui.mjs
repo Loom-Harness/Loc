@@ -65,9 +65,9 @@ export async function uploadTimeProbe(browser, origin) {
   await page.goto(`${origin}/shows/${other}`);
   await page.getByTestId("shows-op-update").click();
   await page.getByTestId("shows-op-update-input-title").fill("King Lear");
-  const saved = page.waitForResponse((r) => r.url().endsWith("/update"), { timeout: 15_000 });
+  const updated = page.waitForResponse((r) => r.url().endsWith("/update"), { timeout: 15_000 });
   await page.getByTestId("shows-op-update-submit").click();
-  await saved;
+  await updated;
   const edited = await (await page.request.get(`${origin}/api/shows/${other}`)).json();
   if (edited.title !== "King Lear") why.push(`the edit saved the title ${edited.title}`);
   if (edited.soldOut !== null) why.push(`editing the title set soldOut to ${edited.soldOut}`);
