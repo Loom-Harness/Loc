@@ -85,11 +85,12 @@ describe("groupKeyOf — column + transform", () => {
     const p = await projection(context(REVENUE_BY_DAY), "RevenueByDay");
     expect(groupKeyOf(p.query!.groupBy![0]!)).toEqual({
       column: "placedAt",
+      type: { kind: "primitive", name: "datetime" },
       transform: "startOfDay",
     });
   });
 
-  it("leaves a bare column transform-free (the pre-existing shape is unchanged)", async () => {
+  it("leaves a bare column transform-free", async () => {
     const p = await projection(
       context(`projection SalesByStatus { status: OrderStatus  orders: int
         from Order as o
@@ -97,7 +98,10 @@ describe("groupKeyOf — column + transform", () => {
         select status = o.status, orders = count() }`),
       "SalesByStatus",
     );
-    expect(groupKeyOf(p.query!.groupBy![0]!)).toEqual({ column: "status" });
+    expect(groupKeyOf(p.query!.groupBy![0]!)).toEqual({
+      column: "status",
+      type: { kind: "enum", name: "OrderStatus" },
+    });
   });
 
   it("reads the same key off the matching key SELECT, so the two compare equal", async () => {
