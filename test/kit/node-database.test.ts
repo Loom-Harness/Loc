@@ -166,8 +166,10 @@ class FakeServer {
 function clientAsking(server: FakeServer) {
   return class extends EventEmitter {
     processID = 99;
-    constructor(private readonly config: { password?: string }) {
+    private readonly config: { password?: string };
+    constructor(config: { password?: string }) {
       super();
+      this.config = config;
     }
     async connect() {
       if (this.config.password !== "secret") throw new Error("password authentication failed");
