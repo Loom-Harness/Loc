@@ -7,7 +7,12 @@ import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { type DataAccess, detectDataAccess, noteAccessErrorType } from "../data-access.js";
+import {
+  type DataAccess,
+  detectDataAccess,
+  noteAccessErrorType,
+  noteWait,
+} from "../data-access.js";
 import { giveUp, giveUpNotice } from "../give-up.js";
 import { skipsEntityHistoryRead } from "../history-read.js";
 import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
@@ -630,7 +635,7 @@ export function renderQueryView(
   /** The view an element over an api's answer renders in (`shared/api-answer.ts`):
    *  only its `data:` arm, once there is an answer.  `deferred`: the arm reads
    *  the answer in a callback, where TypeScript forgets that it is there. */
-  answer?: { readonly deferred: boolean },
+  answer?: { readonly deferred: boolean; readonly handle: boolean },
 ): string {
   const ofArg = namedArgValue(call, "of");
   if (!ofArg) {
@@ -865,6 +870,7 @@ export function renderQueryView(
   // `data: rows => For { … }` lambda is the canonical list body.
   dataJsx = asBranchExpr(dataJsx, ctx);
   if (answer) {
+    if (answer.handle) noteWait(ctx, queryExpr, "failure");
     return asBranchExpr(
       `{ ${queryExpr}.data !== undefined && (\n${branchIndent}${dataJsx}\n${indent}) }`,
       ctx,

@@ -839,8 +839,7 @@ page OrderDetail(id: Order id) {
 }
 ```
 
-An element that uses an answer renders once the read has answered, and shows nothing before that or when
-the read failed. The call itself stands for its answer too, so `Text { SalesApi.orderCount() }` needs no
+An element that uses an answer renders once the read has answered, and shows nothing before that. The call itself stands for its answer too, so `Text { SalesApi.orderCount() }` needs no
 handle:
 
 ```tsx
@@ -851,6 +850,21 @@ const order = useOrderById(id);
 ) }</>
 ```
 
+When the read behind a handle fails and nothing on the page tests for it, the page shows the failure's
+message in its place. An `action` that uses a handle's answer needs it when it runs, so the whole page waits
+for that read:
+
+```ddd
+use task = SalesApi.getTaskById(id: id)
+action say() { toast("about " + task.data.title) }
+```
+
+```tsx
+const task = useTaskById(id);
+if (task.data === undefined) return task.error ? <p role="alert">{task.error.message}</p> : null;
+const say = () => { toast(("about " + task.data.title)); };
+```
+
 An element that tests the read itself (`order.isLoading`, `order.error`, `order.data == null`) decides on
 its own what to show meanwhile, and reads the rest null-safely:
 `Text { match { order.isLoading => "…", else => order.data.status } }`. `QueryView` has an arm for each case.
@@ -858,9 +872,9 @@ its own what to show meanwhile, and reads the rest null-safely:
 A list read's `data` is the page of rows it answers, with `total`, `page`, `pageSize` and `totalPages`
 beside them (`orders.data.total`); a `DataGrid` over it reads every page.
 
-Nothing waits for an answer outside a body: a `derived`, a page title, a `state` default and a statement of
-an `action` may not use one (`loom.api-answer-out-of-place`). Hand it to the action from the element that
-has it, `onClick: ship(order.data.id)`.
+A `derived`, a page title and a `state` default are computed before the page has any read, and a bare call in
+an `action` (`count := SalesApi.orderCount()`) has not answered when the next statement runs. These are
+`loom.api-answer-out-of-place`.
 
 The call resolves against the operations the api routes, so it carries the operation's method, path,
 parameters and response type. A path or query parameter is an argument of its own name; a body

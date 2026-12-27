@@ -7,12 +7,18 @@
 //
 // The language types a read as its answer.  The frontend holds a query, which
 // has no answer until the server has replied, so every use of one needs a place
-// that waits: an element of a body does (the renderer shows it once the read has
-// answered), a `derived`, a page title, a `state` default and an `action` do not
-// (`loom.api-answer-out-of-place`).
+// that waits.  An element of a body does: the renderer shows it once the read has
+// answered.  So does an `action` that uses a handle: the page is shown once it
+// can run.  A `derived`, a page title and a `state` default do not, nor does a
+// bare call in an action (`loom.api-answer-out-of-place`).
 
-import type { ExprIR } from "../types/loom-ir.js";
-import { mapExprChildren, walkExprChildren } from "../util/walk.js";
+import type { ActionIR, ExprIR, StmtIR } from "../types/loom-ir.js";
+import {
+  mapExprChildren,
+  walkExprChildren,
+  walkStmtChildren,
+  walkStmtsDeep,
+} from "../util/walk.js";
 
 /** An api read a ui makes. */
 export type ApiRead = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>;
@@ -87,10 +93,36 @@ export function answerUsesOf(
     }
     const later = deferred || e.kind === "lambda" || e.kind === "action-ref";
     if (e.kind === "action-ref") for (const a of e.callArgs ?? []) visit(a, later);
-    walkExprChildren(e, { expr: (c) => visit(c, later) });
+    const inStmt = (s: StmtIR): void => walkStmtChildren(s, (c) => visit(c, true), inStmt);
+    walkExprChildren(e, { expr: (c) => visit(c, later), stmt: inStmt });
   };
   for (const r of roots) visit(r, false);
   return { uses, tested };
+}
+
+/** The expressions `s` itself evaluates, but for a read it only sends: the
+ *  subject of a `match await`, and a call that is a whole statement
+ *  (`loom.api-call-unmatched`). */
+export function evaluatedBy(s: StmtIR): ExprIR[] {
+  const out: ExprIR[] = [];
+  const sent =
+    s.kind === "variant-match" ? s.subject : s.kind === "expression" ? s.expr : undefined;
+  walkStmtChildren(s, (e) => {
+    if (e === sent && isApiRead(e)) out.push(...e.args);
+    else out.push(e);
+  });
+  return out;
+}
+
+/** The reads whose state the actions test themselves (`if order.data != null`). */
+export function testedInActions(actions: readonly ActionIR[]): ReadonlySet<string> {
+  const tested = new Set<string>();
+  for (const a of actions)
+    for (const top of a.body)
+      walkStmtsDeep(top, (s) => {
+        for (const k of answerUsesOf(evaluatedBy(s)).tested) tested.add(k);
+      });
+  return tested;
 }
 
 /** Two reads of one operation with the same arguments are one read. */

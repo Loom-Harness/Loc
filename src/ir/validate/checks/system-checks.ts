@@ -72,7 +72,6 @@ export {
   validateLambdaParamTypes,
   validateLiveViewHoisting,
   validatePageGateExprs,
-  validatePageGatesEnforced,
   validateUiBodyStatementKinds,
   validateUiOneFramework,
   validateUiProjectionReadFramework,
