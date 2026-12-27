@@ -714,6 +714,7 @@ const CONTEXT: Slots<BoundedContextIR> = {
   readObservers: (c, at, e) => readObservers(c.readObservers, at, e),
   // Every entry is the `ValueObjectIR` its declaring context lists as its own.
   siblingValueObjects: () => {},
+  siblingEvents: () => {},
 };
 
 const COMMAND_HANDLER: Slots<CommandHandlerIR> = {

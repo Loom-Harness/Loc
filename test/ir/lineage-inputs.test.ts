@@ -62,7 +62,7 @@ interface Write {
 }
 
 function writesOf(ctx: BoundedContextIR): Write[] {
-  const scope = maskScope(ctx, { forOthers: true, hides: () => TRUE });
+  const scope = maskScope(ctx, [ctx], { forOthers: true, hides: () => TRUE });
   return ctx.aggregates.flatMap((agg) => {
     const marked = new Set(agg.fields.filter((f) => f.provenanced).map((f) => f.name));
     if (marked.size === 0) return [];
