@@ -1,40 +1,21 @@
-// The paged envelope's page metadata is reachable from the DSL on EVERY
-// frontend (M-T1.3 Defect B).
+// The paged envelope's page metadata is reachable from the DSL.
 //
-// `.all` is `paged<T>` by default (M-T2.6), so its wire response is
+// A list operation answers one page, so its wire response is
 // `{items, page, pageSize, total, totalPages}`.  A page body reads the rows and
-// the metadata off the one `QueryView` `data:` binding — but the six frontends
-// hold that envelope in six different shapes, and three of them do not hold it
-// at all until something is decoded into it:
-//
-//   - the four JSX targets keep the whole object → a plain member access;
-//   - feliz SPLITS it (rows into `Remote<'T list>`, metadata into a sibling
-//     `PageMeta` record) because the list field is also read by
-//     `View.idOptions` and the realtime refetch;
-//   - flutter's Riverpod provider yields `Paged<T>` instead of `List<T>`.
-//
-// This suite is the cross-frontend pin: the same `.ddd` on each frontend, and
-// each one resolves the metadata to its own correct shape.  It is deliberately
-// ONE file rather than a case per frontend directory — the property under test
-// is that they AGREE, and a per-frontend copy is exactly how they drift.
+// the metadata off the one `QueryView` `data:` binding, and React holds the
+// whole object, so each is a plain member access.
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
-import { designClauseFor } from "../fixtures/corpus/backends.js";
 
-/** `platform:` for a ui's host.  The four static-bundle frameworks share the
- *  `web` host; feliz and flutter each host only their own framework. */
-const hostFor = (framework: string): string =>
-  framework === "feliz" || framework === "flutter" ? framework : "web";
-
-/** A list page reading `rows.total` beside its rows, over the same binding.
+/** A list page reading the metadata beside its rows, over the same binding.
  *  `explicitPaged` picks the two modes apart: with the flag the binding is the
  *  envelope (the scaffold's shape, `rows: rows.items`); without it the binding
  *  is unwrapped to the row array, which a `For` iterates (a `Table` declares its
  *  pager, so it binds the envelope). */
-const sys = (framework: string, explicitPaged: boolean): string =>
+const sys = (explicitPaged: boolean): string =>
   bindUiApis(`
 system S {
   subdomain Sales {
@@ -45,17 +26,22 @@ system S {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   ui WebApp {
-    framework: ${framework}
+    framework: react
     page ProductList {
       route: "/products"
+      state { pageNum: int = 1 }
       body: QueryView {
-        of: SalesApi.Product.all,${explicitPaged ? "\n        paged: true," : ""}
+        ${
+          explicitPaged
+            ? "of: SalesApi.listProducts(page: pageNum, pageSize: 20), paged: true,"
+            : "of: SalesApi.listProducts(),"
+        }
         data: rows => Stack {
           Text { rows.page }, Text { rows.pageSize },
           Text { rows.total }, Text { rows.totalPages },
           ${
             explicitPaged
-              ? 'Table { rows: rows.items, Column { "Name", o => Text { o.name } } }'
+              ? 'Table { rows: rows.items, page: pageNum, serverPaged: true, totalPages: rows.totalPages, Column { "Name", o => Text { o.name } } }'
               : "For { each: rows, o => Text { o.name } }"
           }
         }
@@ -64,63 +50,33 @@ system S {
   }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-  deployable web { platform: ${hostFor(framework)}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp }
+  deployable web { platform: web design: shadcn, targets: api, port: 3001, ui: WebApp }
 }
 `);
 
-/** The emitted page source for `framework`.  Located by CONTENT rather than by
- *  path: the six frontends disagree about where a page lands (`pages/x.tsx`, a
- *  SvelteKit `routes/(app)/products/+page.svelte`, one `App.fs` for the whole
- *  Feliz ui), and a path guess that silently misses returns "" — which passes
- *  a `not.toContain` assertion for the wrong reason. */
-async function pageSource(framework: string, explicitPaged: boolean): Promise<string> {
-  const files = await generateSystemFiles(withPlurals(sys(framework, explicitPaged)));
-  const hit = [...files.entries()].find(
-    ([p, src]) =>
-      !p.includes("/e2e/") &&
-      // A page file: a `pages/` dir (react/vue/angular/flutter), a SvelteKit
-      // `+page.svelte`, or Feliz's single `App.fs` for the whole ui.
-      (/\/pages?\//.test(p) || /\+page\./.test(p) || p.endsWith("App.fs")) &&
-      /\.(tsx|vue|svelte|dart|fs|ts)$/.test(p) &&
-      /products\b|ProductList/.test(src),
-  );
-  if (!hit) throw new Error(`no ${framework} page source found among: ${[...files.keys()]}`);
-  return hit[1];
+async function pageSource(explicitPaged: boolean): Promise<string> {
+  const files = await generateSystemFiles(withPlurals(sys(explicitPaged)));
+  const page = files.get("web/src/pages/product-list.tsx");
+  if (!page) throw new Error(`no page source found among: ${[...files.keys()]}`);
+  return page;
 }
 
-describe("paged envelope — page metadata off the QueryView binding", () => {
-  // What each frontend must emit for `rows.total`, in BOTH paging modes.  The
-  // rows expression differs per mode; `total` must not.
-  const expected: Record<string, (m: string) => string> = {
-    react: (m) => `products.data.${m}`,
-    vue: (m) => `products.data.${m}`,
-    svelte: (m) => `products.data.${m}`,
-    angular: (m) => `products.data()!.${m}`,
-    feliz: (m) => `model.ProductsPageMeta.${m[0]!.toUpperCase()}${m.slice(1)}`,
-    flutter: (m) => `products.${m}`,
-  };
-
-  // ALL FOUR page-metadata members, not just `total`.  `page` is here because
-  // it was the last one with no spelling at all — a reserved keyword, so
-  // `rows.page` didn't parse until it was made soft in `MemberName`.
+describe("paged envelope — page metadata off the QueryView binding (react)", () => {
+  // ALL FOUR page-metadata members, each as its own displayed text: `page` is a
+  // grammar keyword, and `totalPages` also feeds the pager.
   const MEMBERS = ["page", "pageSize", "total", "totalPages"];
 
-  for (const [framework, access] of Object.entries(expected)) {
-    for (const explicitPaged of [true, false]) {
-      it(`${framework} resolves every metadata member${explicitPaged ? "" : " (auto-paged)"}`, async () => {
-        const src = await pageSource(framework, explicitPaged);
-        for (const m of MEMBERS) expect(src, m).toContain(access(m));
-      });
-    }
-  }
-
-  // The regression that motivated all of it: under auto-paging the binding is
-  // the row ARRAY, so an un-re-rooted metadata read lands one level too deep —
-  // `undefined` at runtime, a type error at build, on every JSX target.
-  for (const framework of ["react", "vue", "svelte"]) {
-    it(`${framework} never reads metadata off the row array`, async () => {
-      const src = await pageSource(framework, false);
-      expect(src).not.toContain("data.items.total");
+  for (const explicitPaged of [true, false]) {
+    it(`resolves every metadata member${explicitPaged ? "" : " (auto-paged)"}`, async () => {
+      const src = await pageSource(explicitPaged);
+      for (const m of MEMBERS) expect(src, m).toContain(`>{products.data.${m}}</p>`);
     });
   }
+
+  // Under auto-paging the binding is the row ARRAY, so a metadata read that is
+  // not re-rooted lands one level too deep: `undefined` at runtime, a type error
+  // at build.
+  it("never reads metadata off the row array", async () => {
+    expect(await pageSource(false)).not.toContain("data.items.total");
+  });
 });

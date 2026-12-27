@@ -1,3 +1,0 @@
-{
-  "test/ir/frontend-collection-op.test.ts#b88d006294 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed); plus a page element written with braces lowers to a record rec:<Element> where the pass types it a slot, the page-body IR representation"}
-}

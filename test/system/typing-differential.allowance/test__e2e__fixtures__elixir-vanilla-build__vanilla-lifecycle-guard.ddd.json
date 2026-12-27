@@ -1,3 +1,0 @@
-{
-  "test/e2e/fixtures/elixir-vanilla-build/vanilla-lifecycle-guard.ddd :: ir-differs": {"n": 6, "why": "a page element written with braces lowers to a record rec:<Element> where the pass types it a slot, the page-body IR representation"}
-}

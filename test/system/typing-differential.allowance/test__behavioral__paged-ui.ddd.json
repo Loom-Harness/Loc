@@ -1,3 +1,0 @@
-{
-  "test/behavioral/paged-ui.ddd :: ir-differs": {"n": 18, "why": "the walker calls of the paged table and of the `WidgetGrid` and `RankedGrid` pages (QueryView / Table / Stack / DataGrid / Column / Text / Alert): a builder call lowers to a component record, the pass types it a slot"}
-}

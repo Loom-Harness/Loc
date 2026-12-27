@@ -216,7 +216,7 @@ export function emitButton(
     closeIndent: "  ".repeat(depth),
     onClick: onClickHandler,
     hasOnClick: onClickHandler !== undefined,
-    ...busyControl(busy, disabled),
+    ...busyControl(joinBusy(busy, isReferencePair(ctx) ? loading : undefined), disabled),
     loading,
     hasLoading: loading !== undefined,
     variant,
@@ -247,6 +247,11 @@ function busyExpr(actionName: string, ctx: WalkContext): string | undefined {
   return awaited.length > 0
     ? awaited.map((name) => `${targetIdent(ctx, name)}.busy`).join(" || ")
     : undefined;
+}
+
+/** The waits of a control's own `loading:` and of the action it starts, as one. */
+function joinBusy(busy: string | undefined, loading: string | undefined): string | undefined {
+  return busy && loading ? `(${loading}) || ${busy}` : (busy ?? loading);
 }
 
 /** The template values of a control that is disabled and marked `aria-busy`

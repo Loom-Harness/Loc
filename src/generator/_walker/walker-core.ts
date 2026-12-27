@@ -68,7 +68,7 @@ import { collectionOpSite, isCollectionReceiver } from "../../ir/util/collection
 import { walkExprDeep, walkStmtChildren, walkStmtsDeep } from "../../ir/util/walk.js";
 import { errorTypeUri } from "../../util/error-defaults.js";
 import { provableStringType } from "../../util/expr-body-type.js";
-import { snake, upperFirst } from "../../util/naming.js";
+import { snake } from "../../util/naming.js";
 import { DURATION_UNIT_MS } from "../../util/temporal.js";
 import { WALKER_LAYOUT_PRIMITIVES } from "../../util/walker-primitive-names.js";
 import { apiReadMemberType } from "../_frontend/optional-member.js";
@@ -2342,7 +2342,7 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
       // drives every body position that reaches this arm.  But F2 accepts any
       // aggregate declared ANYWHERE in the model, while this walker only binds
       // the aggregates of the frontend's `targets:` backend: a
-      // `scaffold(subdomains: [A, B])` whose target serves only A used to land
+      // `pages(of: [AApi, BApi])` whose target serves only A used to land
       // here with 0 validate errors (eval-closure item #18).
       // `loom.ui-aggregate-unserved` (`ui-backend-binding-checks.ts`) closes
       // that second route (`test/ir/ui-aggregate-unserved.test.ts`).  So this

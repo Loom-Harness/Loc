@@ -1,7 +1,6 @@
 // Coverage for the `For { each:, item => markup }` list-comprehension
-// primitive on the React/TSX walker (DEBT-05).  Before this, `For` was
-// source-admissible but rendered as a `// not supported` comment; it now
-// lowers to a keyed `.map` through the `renderForEach` target seam.
+// primitive on the React/TSX walker: it lowers to a keyed `.map` through the
+// `renderForEach` target seam.
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
@@ -16,7 +15,7 @@ async function emit(body: string, state = ""): Promise<string> {
         page P { route: "/p" ${state} body: ${body} }
       }
       deployable api { platform: node, contexts: [C], port: 3000, serves: none }
-      deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+      deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
     }
   `),
   );
@@ -33,8 +32,7 @@ describe("walker primitive — For (list comprehension)", () => {
     const tsx = await emit(`Stack { For { each: [1, 2, 3], n => Heading { "Row" } } }`);
     expect(tsx).toMatch(/\[1, 2, 3\]\.map\(\(n, nIdx\) =>/);
     expect(tsx).toContain("<Fragment key={nIdx}>");
-    expect(tsx).toMatch(/<Title order=\{2\}[^>]*>\{t\("[^"]*", "Row"\)\}<\/Title>/);
-    // The legacy "not supported" stub must be gone.
+    expect(tsx).toMatch(/<h2 [^>]*>\{t\("[^"]*", "Row"\)\}<\/h2>/);
     expect(tsx).not.toContain("not supported by the walker");
   });
 
@@ -49,26 +47,21 @@ describe("walker primitive — For (list comprehension)", () => {
     const tsx = await emit(`Stack { For { each: [1, 2], n => Heading { \`row {n}\` } } }`);
     // The item ref `n` resolves to the emitted iteration variable, threaded
     // through the ICU t() call the interpolated template lowers to.  The hole
-    // is `String(n)`, not a bare `n`, because the item param now carries the
+    // is `String(n)`, not a bare `n`, because the item param carries the
     // collection's ELEMENT type (`int` here) — a non-string template hole is
-    // stringified at lowering, exactly as a DECLARED `component Row(n: int)`
-    // has always emitted it.  Before the row binding was typed, `n` was the
-    // `string` placeholder and the wrap was skipped.
-    expect(tsx).toMatch(
-      /<Title order=\{2\}[^>]*>\{t\("[^"]*", "row \{n\}", \{ n: String\(n\) \}\)\}<\/Title>/,
-    );
+    // stringified at lowering, exactly as for a DECLARED `component Row(n: int)`.
+    expect(tsx).toMatch(/<h2 [^>]*>\{t\("[^"]*", "row \{n\}", \{ n: String\(n\) \}\)\}<\/h2>/);
   });
 
   it("resolves a BARE loop-bound ref in text position (not a `/* ref */` comment)", async () => {
-    // Regression: a bare item ref used as a Card/Heading title went through
-    // `renderTextContent`, which lacked the `lambdaParams` lookup and degraded
-    // the value to an unresolved-ref comment — so the row rendered blank.
+    // A bare item ref used as a Card/Heading title goes through
+    // `renderTextContent`, which looks the name up in `lambdaParams`.
     const card = await emit(`Stack { For { each: ["a", "b"], item => Card { item } } }`);
-    expect(card).toMatch(/<Title order=\{3\}[^>]*>\{item\}<\/Title>/);
+    expect(card).toMatch(/<CardTitle>\{item\}<\/CardTitle>/);
     expect(card).not.toContain("/* ref: item */");
 
     const heading = await emit(`Stack { For { each: ["a", "b"], item => Heading { item } } }`);
-    expect(heading).toMatch(/<Title order=\{2\}[^>]*>\{item\}<\/Title>/);
+    expect(heading).toMatch(/<h2 [^>]*>\{item\}<\/h2>/);
     expect(heading).not.toContain("/* ref: item */");
   });
 
@@ -101,12 +94,10 @@ describe("walker primitive — For (list comprehension)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// F2-CFE-3 — `For` as the DIRECT body of a `QueryView { data: }` lambda.  The
-// pack template drops that body into `{query.data && ( … )}`, an EXPRESSION
-// slot, while `renderForEach` used to return the children-position-only `{…}`
-// form: the emitted page parsed the brace as an OBJECT LITERAL and never
-// compiled.  Wrapping a `Stack` around the `For` happened to hide it, which is
-// why no shipped example caught it.
+// `For` as the DIRECT body of a `QueryView { data: }` lambda.  The pack template
+// drops that body into `{query.data && ( … )}`, an EXPRESSION slot, where the
+// children-position `{…}` form of `renderForEach` would parse as an OBJECT
+// LITERAL — so it stands behind a fragment there.
 // ---------------------------------------------------------------------------
 
 describe("For directly inside a QueryView data lambda", () => {
@@ -115,12 +106,12 @@ describe("For directly inside a QueryView data lambda", () => {
       subdomain Sd { context C has handlers { aggregate Item is optimisticallyConcurrent, has crud { name: string } } }
       api A has routes(of: Sd)
       ui Web {
-        page P1 { route: "/p1" body: QueryView { of: Item.all, data: rows => For { each: rows, r => Text { r.name } } } }
+        page P1 { route: "/p1" body: QueryView { of: A.listItem(), data: rows => For { each: rows, r => Text { r.name } } } }
       }
       storage st { type: postgres }
       resource rs { for: C, kind: state, use: st }
       deployable api { platform: node, contexts: [C], dataSources: [rs], serves: A, port: 8080 }
-      deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
+      deployable web { platform: web design: shadcn, targets: api, ui: Web { A: api }, port: 3001 }
     }
   `;
 

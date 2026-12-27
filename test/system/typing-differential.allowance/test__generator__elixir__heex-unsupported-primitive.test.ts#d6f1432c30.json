@@ -1,3 +1,0 @@
-{
-  "test/generator/elixir/heex-unsupported-primitive.test.ts#d6f1432c30 :: ir-differs": {"n": 5, "why": "re-keyed after the window-1A merge (repository declaration removed); plus a page element written with braces lowers to a record rec:<Element> where the pass types it a slot, the page-body IR representation"}
-}

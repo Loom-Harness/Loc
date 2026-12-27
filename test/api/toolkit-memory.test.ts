@@ -20,10 +20,11 @@ const gc = runInNewContext("gc") as () => void;
 
 const SOURCE = `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C has handlers {
     aggregate Thing is optimisticallyConcurrent, has crud { name: string }
   } }
-  ui WebApp has scaffold(modules: [C]) { }
+  api SubApi has routes(of: Sub)
+  ui WebApp has pages(of: [SubApi]), home { }
 }`;
 
 describe("toolkit validate() releases its services", () => {

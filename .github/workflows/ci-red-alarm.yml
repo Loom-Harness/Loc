@@ -36,8 +36,10 @@ name: main-red alarm
 # issue. The exclusion is spelled out in the coverage test, not left to
 # whoever reads this next.
 #
-# Noise is bounded by design: every failure lands as a comment on the ONE
-# issue labelled `ci-red`, not as a new issue per gate.
+# Noise is bounded by design: every failure lands as a comment on one of TWO
+# issues, not as a new issue per gate.  `ci-red` holds the reference pair and
+# everything shared, `ci-red-frozen` holds failures of frozen targets only; the
+# failed jobs decide (scripts/ci-red-alarm.mjs).
 
 on:
   workflow_run:
@@ -135,42 +137,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/github-script@v7
+      - uses: actions/checkout@v6
         with:
-          script: |
-            const run = context.payload.workflow_run;
-            const line = `- **${run.name}** failed on \`${run.head_sha.slice(0,8)}\` — [run](${run.html_url})`;
+          sparse-checkout: scripts/ci-red-alarm.mjs
+          sparse-checkout-cone-mode: false
+      - name: Comment on the issue of each kind that failed, or open it
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ toJSON(github.event.workflow_run) }}
+        run: node scripts/ci-red-alarm.mjs red
 
-            // Dedup by the `ci-red` label (reliably indexed, unlike body text).
-            const { data: open } = await github.rest.issues.listForRepo({
-              ...context.repo, state: 'open', labels: 'ci-red', per_page: 1,
-            });
-            if (open.length) {
-              await github.rest.issues.createComment({
-                ...context.repo, issue_number: open[0].number, body: line,
-              });
-            } else {
-              await github.rest.issues.create({
-                ...context.repo,
-                title: '🔴 main is red',
-                body: `A gate failed on \`main\`. Fix or revert, then close this issue.\n\n${line}`,
-                labels: ['ci-red'],
-              });
-            }
-
-  # The recovery half.  Without it the alarm can only ever say "red": #2469 sat
-  # open for a week carrying 16 comments while main had been green for three
-  # days, and a permanently-open issue stops being read as a signal.
-  #
-  # It also makes RED TIME measurable.  `quality-delta` has a "main-push gate
-  # failures" section that can count failures but cannot say how long main was
-  # broken, because nothing records the green transition.  Closing the issue
-  # with its own open→close span is that record.
+  # The recovery half.  Without it the alarm can only ever say "red", and a
+  # permanently open issue stops being read as a signal.  Closing the issue with
+  # its own open→close span also makes red time measurable.
   #
   # The close is CONSERVATIVE: one workflow going green says nothing about the
-  # others, so this closes only when the latest run of EVERY workflow that has
-  # run on main is non-failing.  A gate that went red and has not run since is
-  # still red, and correctly holds the issue open.
+  # others, so an issue closes only when no workflow's latest run on main fails
+  # in it.  A gate that went red and has not run since is still red, and
+  # correctly holds the issue open.
   recovered:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
@@ -178,61 +162,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/github-script@v7
+      - uses: actions/checkout@v6
         with:
-          script: |
-            const { data: open } = await github.rest.issues.listForRepo({
-              ...context.repo, state: 'open', labels: 'ci-red', per_page: 1,
-            });
-            if (!open.length) return;                       // nothing to close
-            const issue = open[0];
-
-            // Latest completed run per workflow on main, read per UNATTENDED
-            // event: a nightly schedule failure alarms the same as a push
-            // failure, so recovery has to clear it too.  The query is split by
-            // event because `workflow_run` runs (PR gate's per-check
-            // re-evaluations and this alarm's own) also carry
-            // head_branch=main and arrive by the hundred: an unfiltered
-            // 500-run window spans a few hours, holds no nightly at all, and
-            // reads a red nightly as green.
-            const latest = new Map();
-            for (const event of ['push', 'schedule', 'workflow_dispatch']) {
-              for (let page = 1; page <= 3; page += 1) {
-                const { data } = await github.rest.actions.listWorkflowRunsForRepo({
-                  ...context.repo, branch: 'main', status: 'completed', event,
-                  per_page: 100, page,
-                });
-                for (const run of data.workflow_runs) {
-                  // Newest across events wins: each page is newest first.
-                  const seen = latest.get(run.workflow_id);
-                  if (!seen || new Date(run.created_at) > new Date(seen.created_at)) {
-                    latest.set(run.workflow_id, run);
-                  }
-                }
-                if (data.workflow_runs.length < 100) break;
-              }
-            }
-
-            const stillRed = [...latest.values()].filter((r) => r.conclusion === 'failure');
-            if (stillRed.length) {
-              core.info(`Holding open — ${stillRed.length} workflow(s) still red: ` +
-                stillRed.map((r) => r.name).join(', '));
-              return;
-            }
-
-            const openedAt = new Date(issue.created_at);
-            const hours = Math.round((Date.now() - openedAt.getTime()) / 36e5);
-            const span = hours >= 48 ? `${Math.round(hours / 24)}d` : `${hours}h`;
-            const run = context.payload.workflow_run;
-
-            await github.rest.issues.createComment({
-              ...context.repo, issue_number: issue.number,
-              body: `✅ **main is green** — every workflow's latest run on \`main\` is passing ` +
-                `(confirmed after **${run.name}** on \`${run.head_sha.slice(0, 8)}\`, ` +
-                `[run](${run.html_url})).\n\n` +
-                `Red for **${span}** (opened ${issue.created_at}, ${latest.size} workflows checked).`,
-            });
-            await github.rest.issues.update({
-              ...context.repo, issue_number: issue.number,
-              state: 'closed', state_reason: 'completed',
-            });
+          sparse-checkout: scripts/ci-red-alarm.mjs
+          sparse-checkout-cone-mode: false
+      - name: Close each issue that nothing holds open
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ toJSON(github.event.workflow_run) }}
+        run: node scripts/ci-red-alarm.mjs recovered
