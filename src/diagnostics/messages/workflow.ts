@@ -181,8 +181,8 @@ export const messages = {
     `context '${p.name}': workflow '${p.wfName}' collides with the ${p.clash} of the same name.`,
   "loom.workflow-gate-not-current-user#stateless": (p: { name: unknown }) =>
     `workflow '${p.name}' declares no state field, so it has no instance reads for the header ` +
-    `\`requires\` gate to guard. Drop the gate, or declare a state field to make the workflow ` +
-    `stateful.`,
+    `\`requires\` gate to guard. To gate starting it, write the \`requires\` on its \`create\`, after ` +
+    `the parameters: \`create(…) requires <expr> { … }\`.`,
   "loom.workflow-function-uses-state": (p: { ctxName: unknown; name: unknown; fnName: unknown }) =>
     `context '${p.ctxName}': workflow '${p.name}' function '${p.fnName}' reads the workflow's state (\`this\`). A workflow function is a pure helper over its parameters — pass the value in as an argument instead.`,
   "loom.canonical-create-duplicate-workflow": (p: { name: unknown; length: unknown }) =>
@@ -490,8 +490,13 @@ export const messages = {
     `'emit' an event here, and give '${p.workflow}' a 'create(e: <Event>) by e.<key>' that takes it.`,
   "loom.workflow-send-placement#outside": (p: { owner: unknown }) =>
     `a \`send\` sits in ${p.owner}, but only a workflow body or a handler sends.  Move it into a workflow's \`create\` or \`on\` body, or a handler (queries only).`,
-  "loom.workflow-send-record#unknown": (p: { owner: unknown; record: unknown; context: unknown }) =>
-    `${p.owner}: \`send ${p.record}\` — context '${p.context}' declares no \`command\` or \`query\` record '${p.record}'.  Declare it (\`command ${p.record} { … }\`), or qualify the name with the context that declares it (\`send Billing.${p.record} { … }\`), which has to mark the record \`published\`.`,
+  "loom.workflow-send-record#unknown": (p: {
+    owner: unknown;
+    record: unknown;
+    context: unknown;
+    suggestion?: string;
+  }) =>
+    `${p.owner}: \`send ${p.record}\` — context '${p.context}' declares no \`command\` or \`query\` record '${p.record}'.  ${p.suggestion ? `Did you mean \`${p.suggestion}\`?  Otherwise declare` : "Declare"} it (\`command ${p.record} { … }\`), or qualify the name with the context that declares it (\`send Billing.${p.record} { … }\`), which has to mark the record \`published\`.`,
   "loom.workflow-send-record#unknown-field": (p: {
     owner: unknown;
     record: unknown;

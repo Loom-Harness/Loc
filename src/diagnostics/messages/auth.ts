@@ -201,7 +201,7 @@ export const messages = {
   }) =>
     `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Its body comes from \`${p.macroName}\`, which takes no gate argument. Declare '${p.name}.${p.opName}' yourself with its own \`requires\`: the declared member replaces the generated one.`,
   "loom.default-deny-ungated#denybydefault-workflow": (p: { label: unknown }) =>
-    `denyByDefault: workflow '${p.label}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` (use \`requires true\` to allow anonymous access).`,
+    `denyByDefault: workflow '${p.label}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Write it on the \`create\`, after its parameters: \`create(…) requires <expr> { … }\` (use \`requires true\` to allow anonymous access). A \`requires\` on the workflow's own header gates its instance reads instead.`,
   "loom.default-deny-ungated#denybydefault-find-is-reachable": (p: {
     name: unknown;
     findName: unknown;

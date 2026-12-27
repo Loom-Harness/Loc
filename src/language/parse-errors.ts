@@ -447,6 +447,36 @@ export function declaredFind(
   };
 }
 
+/** The clauses of a projection's query, in the order the grammar takes them. */
+const PROJECTION_CLAUSES = ["from", "where", "ignoring", "join", "group", "select"];
+
+/**
+ * A projection clause written after one it goes before — `where` after `join`,
+ * as SQL has it.  The clause list is already past it, so the block should close
+ * and chevrotain expects the brace.
+ */
+export function projectionClauseOrder(
+  err: IRecognitionException,
+  text: string,
+): RefinedParseError | undefined {
+  const token = err.token;
+  if (!token || Number.isNaN(token.startOffset)) return undefined;
+  const rank = PROJECTION_CLAUSES.indexOf(token.image);
+  if (rank < 1 || !err.message.startsWith("Expecting token of type '}'")) return undefined;
+  const query = /\bfrom\s([^{}]*)$/.exec(text.slice(0, token.startOffset))?.[1];
+  const written = query?.match(/\b(?:where|ignoring|join|group|select)\b/g) ?? [];
+  const later = written.find((w) => PROJECTION_CLAUSES.indexOf(w) > rank);
+  if (!later) return undefined;
+  return {
+    offset: token.startOffset,
+    length: token.image.length,
+    message: diagMessage("loom.parse-error#projection-clause-order", {
+      clause: token.image,
+      later,
+    }),
+  };
+}
+
 /** `sort: "code"` in a call, `offset` being that of the refused `:`: `sort:` holds the
  *  fields of a repository read, and a call on an api names the column with `sortKey:`. */
 export function sortText(offset: number, text: string): RefinedParseError | undefined {
