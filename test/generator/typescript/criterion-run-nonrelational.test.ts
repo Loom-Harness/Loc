@@ -34,20 +34,24 @@ system Shelf {
       criterion DocsAny(l: string) of Doc = this.label != l
       retrieval Ranked(l: string) of Doc { where DocsByLabel(l) sort: [rank desc] }
       criterion EmbsByLabel(l: string) of Emb = this.label == l
-      queryHandler LabelledDocs(l: string): Doc[] {
-        let r = Doc.all(DocsByLabel(l))
+      query LabelledDocs { l: string }
+      queryHandler LabelledDocs(q: LabelledDocs): Doc[] {
+        let r = Doc.all(DocsByLabel(q.l))
         return r
       }
-      queryHandler RankedDocs(l: string): Doc[] {
-        let r = Doc.all(Ranked(l))
+      query RankedDocs { l: string }
+      queryHandler RankedDocs(q: RankedDocs): Doc[] {
+        let r = Doc.all(Ranked(q.l))
         return r
       }
-      queryHandler AllDocs(l: string): Doc[] {
-        let r = Doc.all(DocsAny(l)) ignoring hideable
+      query AllDocs { l: string }
+      queryHandler AllDocs(q: AllDocs): Doc[] {
+        let r = Doc.all(DocsAny(q.l)) ignoring hideable
         return r
       }
-      queryHandler LabelledEmbs(l: string): Emb[] {
-        let r = Emb.all(EmbsByLabel(l))
+      query LabelledEmbs { l: string }
+      queryHandler LabelledEmbs(q: LabelledEmbs): Emb[] {
+        let r = Emb.all(EmbsByLabel(q.l))
         return r
       }
     }
@@ -59,18 +63,19 @@ system Shelf {
         apply(e: Opened) { label := e.label }
       }
       criterion EntriesByLabel(l: string) of Entry = this.label == l
-      queryHandler LabelledEntries(l: string): Entry[] {
-        let r = Entry.all(EntriesByLabel(l))
+      query LabelledEntries { l: string }
+      queryHandler LabelledEntries(q: LabelledEntries): Entry[] {
+        let r = Entry.all(EntriesByLabel(q.l))
         return r
       }
     }
   }
   api ShelfApi has routes(of: S) {
-    route GET "/docs/by-label" -> Store.LabelledDocs
-    route GET "/docs/ranked" -> Store.RankedDocs
-    route GET "/docs/all" -> Store.AllDocs
-    route GET "/embs/by-label" -> Store.LabelledEmbs
-    route GET "/entries/by-label" -> Ledger.LabelledEntries
+    route GET "/docs/by-label" send Store.LabelledDocs
+    route GET "/docs/ranked" send Store.RankedDocs
+    route GET "/docs/all" send Store.AllDocs
+    route GET "/embs/by-label" send Store.LabelledEmbs
+    route GET "/entries/by-label" send Ledger.LabelledEntries
   }
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
@@ -99,14 +104,14 @@ function methodBody(file: string, name: string): string {
   return file.slice(start, file.indexOf("\n  }\n", start) + 4);
 }
 
-/** Every criterion read (`find<Criterion>`) the routes call on `<handle>.` in the
- *  emitted http layer; the plain list and by-id reads take no criterion. */
+/** Every criterion read (`find<Criterion>`) the handlers call on `<handle>.` in
+ *  the emitted dispatch files; the plain list and by-id reads take no criterion. */
 function calledRuns(files: Map<string, string>, handle: string): string[] {
-  const http = [...files.entries()]
-    .filter(([k]) => /\/(shelf-api|host)\/.*\.ts$/.test(k))
+  const dispatch = [...files.entries()]
+    .filter(([k]) => /\/(store|ledger)\/dispatch\.ts$/.test(k))
     .map(([, v]) => v)
     .join("\n");
-  return [...http.matchAll(new RegExp(`\\b${handle}\\.(find\\w+)\\(`, "g"))]
+  return [...dispatch.matchAll(new RegExp(`\\b${handle}\\.(find\\w+)\\(`, "g"))]
     .map((m) => m[1]!)
     .filter((name) => name !== "findAll" && name !== "findById");
 }
@@ -120,7 +125,7 @@ const AGGS = [
 describe.each(
   ADAPTERS,
 )("node %s: criterion reads on non-relational repositories", (_, platform) => {
-  it("every run the routes call is a method of that shape's repository", async () => {
+  it("every run the handlers call is a method of that shape's repository", async () => {
     const files = await generateSystemFiles(src(platform));
     for (const { handle, file } of AGGS) {
       const runs = calledRuns(files, handle);

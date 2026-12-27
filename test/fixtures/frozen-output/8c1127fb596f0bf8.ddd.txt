@@ -177,15 +177,16 @@ system MoneyNullable {
       criterion LedgersOver(min: money) of Ledger = this.balance > min
       // PAGED: a non-relational repository serves a criterion read through the
       // synthesised paged find; an unpaged `run` has no repository method there.
-      queryHandler ListLedgersOver(min: money): Ledger paged {
-        let r = Ledger.all(LedgersOver(min))
+      query ListLedgersOver { min: money }
+      queryHandler ListLedgersOver(q: ListLedgersOver): Ledger paged {
+        let r = Ledger.all(LedgersOver(q.min))
         return r
       }
     }
   }
 
   api BillingApi has routes(of: Billing) {
-    route GET "/ledgers/over/{min}" -> Billing.ListLedgersOver
+    route GET "/ledgers/over/{min}" send Billing.ListLedgersOver
   }
   storage primary { type: postgres }
   resource billingState { for: Billing, kind: state, use: primary, shape: { Ledger: document } }

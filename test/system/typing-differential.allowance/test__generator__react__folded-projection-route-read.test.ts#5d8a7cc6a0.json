@@ -1,0 +1,3 @@
+{
+  "test/generator/react/folded-projection-route-read.test.ts#5d8a7cc6a0 :: ir-differs": {"n": 2, "why": "page-body builder calls lower to component records where the pass types a slot"}
+}

@@ -49,8 +49,9 @@ system TenantOwned {
         }
       }
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
-      queryHandler ListInvoicesByNumber(n: string): Invoice[] {
-        let r = Invoice.all(InvoicesByNumber(n))
+      query ListInvoicesByNumber { n: string }
+      queryHandler ListInvoicesByNumber(q: ListInvoicesByNumber): Invoice[] {
+        let r = Invoice.all(InvoicesByNumber(q.n))
         return r
       }
     }
@@ -63,7 +64,7 @@ system TenantOwned {
     }
   }
   api BillingApi has routes(of: Core) {
-    route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
+    route GET "/invoices/by_number/{n}" send Billing.ListInvoicesByNumber
   }
   storage primary { type: postgres }
   resource plansState { for: Plans, kind: state, use: primary }

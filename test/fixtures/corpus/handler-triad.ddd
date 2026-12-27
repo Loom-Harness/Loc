@@ -44,22 +44,26 @@ system HandlerTriad {
       // B: named `byId` on purpose — the name java used to special-case,
       // renaming the call to `getById` and re-wrapping its argument.
       criterion OrdersById(oid: Order id) of Order = replaces == oid
-      queryHandler ListOrdersById(oid: Order id): Order[] {
-        let r = Order.all(OrdersById(oid))
+      query ListOrdersById { oid: Order id }
+      queryHandler ListOrdersById(q: ListOrdersById): Order[] {
+        let r = Order.all(OrdersById(q.oid))
         return r
       }
 
       // A, command leg: no repository, no aggregate — pure computation.
-      commandHandler Echo(text: string): string {
-        return text
+      command Echo { text: string }
+      commandHandler Echo(cmd: Echo): string {
+        return cmd.text
       }
       // A, query leg: same, with two scalar params.
-      queryHandler Sum(a: int, b: int): int {
-        return a + b
+      query Sum { a: int  b: int }
+      queryHandler Sum(q: Sum): int {
+        return q.a + q.b
       }
       // B: an `Agg id` path param flowing into the declared `byId` find.
-      queryHandler CountReplacing(orderId: Order id): int {
-        let matches = Order.all(OrdersById(orderId))
+      query CountReplacing { orderId: Order id }
+      queryHandler CountReplacing(q: CountReplacing): int {
+        let matches = Order.all(OrdersById(q.orderId))
         return matches.count
       }
 
@@ -100,23 +104,25 @@ system HandlerTriad {
           return hits.count > 0
         }
       }
-      queryHandler Reachable(orderId: Order id): bool {
-        let hit = Reachability.anyReplacing(orderId)
+      query Reachable { orderId: Order id }
+      queryHandler Reachable(q: Reachable): bool {
+        let hit = Reachability.anyReplacing(q.orderId)
         return hit
       }
-      queryHandler Doubled(n: int): int {
-        let d = FeeQuote.twice(n)
+      query Doubled { n: int }
+      queryHandler Doubled(q: Doubled): int {
+        let d = FeeQuote.twice(q.n)
         return d
       }
     }
   }
   api A has routes(of: D) {
-    route POST "/echo/{text}" -> Sales.Echo
-    route GET  "/sum/{a}/{b}" -> Sales.Sum
-    route GET  "/orders/{orderId}/replacements" -> Sales.CountReplacing
-    route GET  "/orders/{orderId}/reachable" -> Sales.Reachable
-    route GET  "/doubled/{n}" -> Sales.Doubled
-    route GET "/orders/by_id/{oid}" -> Sales.ListOrdersById
+    route POST "/echo/{text}" send Sales.Echo
+    route GET  "/sum/{a}/{b}" send Sales.Sum
+    route GET  "/orders/{orderId}/replacements" send Sales.CountReplacing
+    route GET  "/orders/{orderId}/reachable" send Sales.Reachable
+    route GET  "/doubled/{n}" send Sales.Doubled
+    route GET "/orders/by_id/{oid}" send Sales.ListOrdersById
   }
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
