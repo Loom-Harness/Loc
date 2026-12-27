@@ -1991,8 +1991,7 @@ function logMismatch(path: string, declared: string, arrived: string): void {
 
 /** Whether the token describes a principal.  One that lacks a required claim
  *  does not, nor does one with a claim of another type than the declared: read
- *  as absent, it would pass a gate that asks for \`null\`.  An identifier that is
- *  no UUID is the exception, and counts as absent on every backend. */
+ *  as absent, it would pass a gate that asks for \`null\`. */
 function describesPrincipal(payload: JWTPayload): boolean {
   let whole = true;
   for (const [path, format, as] of CLAIMS) {
@@ -2002,14 +2001,14 @@ function describesPrincipal(payload: JWTPayload): boolean {
       const bad = claimElements(payload, path).find((v) => claimAs(v, format) === null);
       if (bad === undefined) continue;
       logMismatch(path, \`list of \${format}\`, Array.isArray(value) ? \`list with \${arrivedAs(bad)}\` : arrivedAs(value));
-      if (format !== "uuid") whole = false;
+      whole = false;
       continue;
     }
     // An empty text is how some providers send "no value".
     const absent = value == null || (value === "" && format !== "string");
     if (absent ? as === "optional" : format === null || claimAs(value, format) !== null) continue;
     logMismatch(path, format ?? "json", absent ? "nothing" : arrivedAs(value));
-    if (as === "required" || format !== "uuid") whole = false;
+    whole = false;
   }
   return whole;
 }

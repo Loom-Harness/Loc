@@ -9,7 +9,7 @@
 //   required, absent or malformed → token rejected (401)
 //   list                          → malformed elements dropped
 //
-// node's projection is executed in `typescript/auth-oidc-codegen.test.ts`.
+// node refuses the token in every malformed case; its projection is executed in `typescript/auth-oidc-codegen.test.ts`.
 // python's is executed here under `python3` — the emitted helpers and the
 // emitted required-claim loop, not a re-implementation.  elixir has no
 // toolchain in this tier, so its emitted shape is pinned.

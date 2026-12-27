@@ -149,7 +149,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
   // An identifier claim is checked against its wire format: a value that is
   // present but not a UUID is non-null, so passed through raw it would satisfy
   // `requires currentUser.x != null` and fail the first query that uses it.
-  it("a malformed id claim is null when optional, rejects the token when required, and is dropped from a list", async () => {
+  it("a malformed id claim rejects the token, required, optional or in a list", async () => {
     const files = await generateSystemFiles(
       OIDC.replace(
         "user { id: string role: string email: string permissions: string[] }",
@@ -163,19 +163,17 @@ describe("hono OIDC turnkey auth — codegen", () => {
       email: "a@b.c",
       owner: "00000000-0000-0000-0000-0000000000c1",
     };
-    const ok = toUser({
-      ...base,
-      customerId: "c-1",
-      watched: ["00000000-0000-0000-0000-0000000000c1", "nope", 7],
-    }) as Record<string, unknown>;
-    expect(ok.customerId).toBeNull();
-    expect(ok.watched).toEqual(["00000000-0000-0000-0000-0000000000c1"]);
-    expect(
-      toUser({ ...base, customerId: "00000000-0000-0000-0000-0000000000c1\n" }) as Record<
-        string,
-        unknown
-      >,
-    ).toMatchObject({ customerId: null });
+    const id = "00000000-0000-0000-0000-0000000000c1";
+    expect(toUser({ ...base, customerId: id, watched: [id] })).toMatchObject({
+      customerId: id,
+      watched: [id],
+    });
+    // Read as absent, it would pass `currentUser.customerId == null`.
+    expect(toUser({ ...base, customerId: "c-1" })).toBeNull();
+    expect(toUser({ ...base, customerId: `${id}\n` })).toBeNull();
+    expect(toUser({ ...base, watched: [id, "nope"] })).toBeNull();
+    for (const none of [undefined, null, ""])
+      expect(toUser({ ...base, customerId: none })).toMatchObject({ customerId: null });
     expect(toUser({ ...base, owner: "demo-owner" }), "required id malformed").toBeNull();
     expect(toUser({ ...base, owner: undefined }), "required id absent").toBeNull();
     expect((toUser(base) as Record<string, unknown>).watched).toEqual([]);

@@ -2092,12 +2092,13 @@ function toUser(payload: JWTPayload): UserClaims | null {
 
 - **Optional claim, absent** → `null` / `None` / `nil`. A
   `!= null` gate denies (403). The token still verifies.
-- **Identifier claim, malformed** → treated as absent. A `guid` or `X id` claim
-  that is present but not a UUID (`"demo-agent"`) would otherwise be non-null
-  and pass a `!= null` gate. A list claim drops its malformed elements.
-- **Any other claim of another type than the declared, node** → the token is
-  rejected (401), whether or not the claim is optional and also for one element of
-  a list. Read as absent, it would pass a gate such as
+- **Identifier claim, malformed, on a frozen backend** → treated as absent. A
+  `guid` or `X id` claim that is present but not a UUID (`"demo-agent"`) would
+  otherwise be non-null and pass a `!= null` gate. A list claim drops its
+  malformed elements.
+- **A claim of another type than the declared, node** → the token is rejected
+  (401), whether or not the claim is optional and also for one element of a list.
+  This includes an identifier that is no UUID. Read as absent, it would pass a gate such as
   `currentUser.suspendedUntil == null`. An empty text counts as absent for a claim
   that is not a `string`.
 - **Required scalar claim, absent or malformed** → the token is rejected (401)
@@ -2114,12 +2115,12 @@ operation assign() requires currentUser.assignee != null { }
 ```
 
 ```ts
-// node — auth/oidc.ts: `assignee: "not-a-uuid"` → null → 403
+// node — auth/oidc.ts: `assignee: "not-a-uuid"` → the token is rejected (401), absent → null → 403
 assignee: (claimAs(claim(payload, "assignee"), "uuid") ?? null) as Ids.TicketId | null,
 ```
 
 ```python
-# python — app/platform/auth/oidc.py
+# python — app/platform/auth/oidc.py: `"not-a-uuid"` → None → 403
 assignee=cast(TicketId | None, _claim_as(_claim(payload, "assignee"), "uuid")),
 ```
 
