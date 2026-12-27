@@ -71,6 +71,9 @@ interface Unit {
   readonly raised: Raised[];
   /** Writes apart, held until the outermost transaction has settled. */
   readonly apart: Apart[];
+  /** Whether a store has taken a row in this transaction (`noteStored`).  One record
+   *  for a transaction and the savepoints in it, one that was rolled back included. */
+  stored: { any: boolean };
 }
 
 interface Entry {
@@ -106,6 +109,7 @@ const unit = (
   calls: new Set(),
   raised: [],
   apart: [],
+  stored: { any: false },
 });
 
 /** A `work` as hand-written code holds it (`handOn`): something to pass to the
@@ -198,6 +202,14 @@ class Work<out Caller> extends Handed<Caller> {
     };
   }
 
+  static noteStored(work: Work<unknown>): void {
+    if (work.#unit.level !== undefined) work.#unit.stored.any = true;
+  }
+
+  static hasStored(work: Work<unknown>): boolean {
+    return work.#unit.stored.any;
+  }
+
   static entered(work: Work<unknown>): Entry {
     return work.#unit.entry;
   }
@@ -243,6 +255,7 @@ class Work<out Caller> extends Handed<Caller> {
       throw new Error(`a transaction at ${level} cannot open inside one at ${outer.level ?? "the default level"}`);
     const beside = this.#at === outer ? outer.beside : this.#at;
     const inner = unit(outer.entry, outer.database, undefined, nested ? outer.level : (level ?? null), beside);
+    if (nested) inner.stored = outer.stored;
     const running = this.run((db) => {
       const { entry } = outer;
       const around = entry.open;
@@ -458,6 +471,14 @@ export function own<Caller>(work: Handed<Caller>): Work<Caller> {
 /** The entry `work` belongs to: the same object for every `work` of one request, one
  *  reaction or one run of a timer, whatever its transaction, database or caller. */
 export const entryOf = (work: Handed<unknown>): object => Work.entry(own(work), "a row was used after the work it was loaded or made in ended");
+
+/** Records that a store takes a row to write it in the transaction of `work`.  Outside one
+ *  the write commits by itself, and there is nothing to record. */
+export const noteStored = (work: Handed<unknown>): void => Work.noteStored(own(work));
+
+/** Whether a store has taken a row in the transaction of `work`, which nobody else can read
+ *  yet. */
+export const hasStored = (work: Handed<unknown>): boolean => Work.hasStored(own(work));
 
 /** Refuses an event raised after `work` ended: nobody would hear it. */
 export const mayRaiseOn = (work: Handed<unknown>): void => void Work.entry(own(work), "an event was raised after the work of its handler ended");

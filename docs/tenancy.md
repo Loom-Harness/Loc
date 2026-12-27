@@ -396,8 +396,9 @@ return js.length;
 
 An `emit` is no write. Whatever reacts to an event (a workflow, a timer's listener, a
 projection) runs in a transaction of its own, after the one that raised it has
-committed, so its reads see committed rows. The rule reads the model: in a
-[hand-written handler](extern.md) nothing checks the order, so keep it there yourself.
+committed, so its reads see committed rows. The rule reads the model. In a
+[hand-written handler](extern.md) the same read throws at run time when its transaction
+has already stored a row.
 
 If the cross-tenant read is deliberate, gate it behind an explicit
 platform-admin `requires` and keep it off tenant-facing APIs; the warning

@@ -23,6 +23,8 @@
 import {
   entryOf,
   type HandedWork,
+  hasStored,
+  noteStored,
 } from "./work";
 
 /** What a store may do with a row: `insert`, `save` or `remove` it. */
@@ -216,6 +218,40 @@ export function assertPassed(
     );
   if (record.entry !== entry) throw elsewhere(`a store does not take this ${aggregate}`);
   ownRow(work, record, `a store does not take this ${aggregate}`);
+  noteStored(work);
+}
+
+/** `repository` for a hand-written body: the finds in `widened` answer the rows of every
+ *  tenant, and only committed ones, so they refuse once the transaction has stored a row,
+ *  which they would answer too.  A body in the model is held to the same order by the
+ *  compiler. */
+export function widenedFirst<Repository extends object>(
+  work: HandedWork<unknown>,
+  repository: Repository,
+  widened: readonly (keyof Repository & string)[],
+): Repository {
+  const late: ReadonlySet<string | symbol> = new Set(widened);
+  return new Proxy(repository, {
+    get(target, name) {
+      const member: unknown = Reflect.get(target, name, target);
+      if (typeof member !== "function") return member;
+      if (!late.has(name)) return member.bind(target);
+      return async (...args: unknown[]): Promise<unknown> => {
+        if (hasStored(work)) throw new LateWidenedRead(String(name));
+        return member.apply(target, args);
+      };
+    },
+  });
+}
+
+/** A find across tenants was called after its transaction had stored a row. */
+class LateWidenedRead extends Error {
+  constructor(find: string) {
+    super(
+      `${find} reads every tenant's committed rows, and this transaction has already stored a row: call it before the first write (LateWidenedRead)`,
+    );
+    this.name = "LateWidenedRead";
+  }
 }
 
 /** The new row is stored: the next act on it makes it a changed one. */

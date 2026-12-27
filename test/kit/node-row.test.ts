@@ -3,7 +3,15 @@
 // stated with `@ts-expect-error`: `npm run test:typecheck` fails when one of
 // those lines starts to compile.
 import { describe, expect, it } from "vitest";
-import { asLoaded, assertPassed, change, gatedAsync, pass, stored } from "~/platform/gate";
+import {
+  asLoaded,
+  assertPassed,
+  change,
+  gatedAsync,
+  pass,
+  stored,
+  widenedFirst,
+} from "~/platform/gate";
 import type { Acted, Actor, Changed, Loaded, New, ReadOnlyRow, Removed } from "~/platform/row";
 import { anonymousScope, type Db, principalScope, reactionScope } from "~/platform/store";
 import {
@@ -355,5 +363,91 @@ describe("an act whose gate queries", () => {
     finish();
     await slow;
     expect(() => assertPassed(work, row, "changed", "Order")).not.toThrow();
+  });
+});
+
+describe("a find across tenants in a hand-written body", () => {
+  // A connection whose `transaction` hands on another one: enough for the order of calls.
+  const db = (): Db =>
+    ({ transaction: (body: (tx: Db) => Promise<unknown>) => body(db()) }) as unknown as Db;
+  const quiet: Delivery = {
+    record: async (raised) => raised,
+    deliver: async () => {},
+    failed: () => {},
+    unwritten: () => {},
+  };
+  const ann = principalScope({ id: "ann" }, "acme");
+  /** A repository as generated: private state, and a store method that takes a marked row. */
+  class Orders {
+    readonly #work: Work<unknown>;
+    constructor(work: Work<unknown>) {
+      this.#work = work;
+    }
+    async findAnywhere(): Promise<string> {
+      return `for ${(this.#work.caller as { tenant: string }).tenant}`;
+    }
+    async all(): Promise<string> {
+      return this.findAnywhere();
+    }
+    async insert(): Promise<void> {
+      assertPassed(this.#work, pass(this.#work, new Order(), "new"), "new", "Order");
+    }
+  }
+  const handed = (work: Work<unknown>) => widenedFirst(work, new Orders(work), ["findAnywhere"]);
+  const late = /reads every tenant's committed rows, and this transaction has already stored/;
+
+  it("answers before the first write and refuses after it", async () => {
+    await withWork(db(), ann, quiet, (work) =>
+      work.transaction(async (work) => {
+        const orders = handed(work);
+        expect(await orders.findAnywhere()).toBe("for acme");
+        await orders.insert();
+        await expect(orders.findAnywhere()).rejects.toThrow(late);
+        // The scoped finds go on: they answer the body's own rows on purpose.
+        expect(await orders.all()).toBe("for acme");
+      }),
+    );
+  });
+
+  it("counts what the caller's transaction stored, and what a savepoint in it did", async () => {
+    await withWork(db(), ann, quiet, (work) =>
+      work.transaction(async (work) => {
+        await work.transaction((inner) => new Orders(inner).insert());
+        await expect(handed(work).findAnywhere()).rejects.toThrow(late);
+        await work.transaction(async (inner) => {
+          await expect(handed(inner).findAnywhere()).rejects.toThrow(late);
+        });
+      }),
+    );
+  });
+
+  it("counts nothing another transaction has committed", async () => {
+    await withWork(db(), ann, quiet, async (work) => {
+      await work.transaction((work) => handed(work).insert());
+      // Outside a transaction each write commits by itself.
+      await new Orders(work).insert();
+      expect(await handed(work).findAnywhere()).toBe("for acme");
+      await work.transaction(async (work) => {
+        expect(await handed(work).findAnywhere()).toBe("for acme");
+      });
+    });
+  });
+
+  it("counts nothing stored in another database", async () => {
+    const connections = { one: db(), two: db() };
+    await withWork(
+      (name) => connections[name as "one" | "two"],
+      ann,
+      quiet,
+      (work) =>
+        work.on("one").transaction(async (one) => {
+          await new Orders(one).insert();
+          await one.on("two").transaction(async (two) => {
+            expect(await handed(two).findAnywhere()).toBe("for acme");
+            // Back in the first one, whose transaction is still open.
+            await expect(handed(two.on("one")).findAnywhere()).rejects.toThrow(late);
+          });
+        }),
+    );
   });
 });

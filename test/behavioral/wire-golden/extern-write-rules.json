@@ -416,7 +416,7 @@
     {
       "seq": 37,
       "method": "POST",
-      "path": "/api/letters",
+      "path": "/api/crates",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -425,75 +425,79 @@
     {
       "seq": 38,
       "method": "POST",
-      "path": "/api/touch-letter",
+      "path": "/api/touch-crate",
       "status": 200,
       "body": 1
     },
     {
       "seq": 39,
       "method": "POST",
-      "path": "/api/touch-letter",
-      "status": 200,
-      "body": 1
+      "path": "/api/touch-crate",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/touch-crate",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 40,
-      "method": "POST",
-      "path": "/api/touch-letter",
+      "method": "GET",
+      "path": "/api/crates/{id}",
       "status": 200,
-      "body": 1
+      "body": {
+        "createdBy": "ann",
+        "id": "<volatile:key>",
+        "label": "late",
+        "relabelled": 1,
+        "updatedBy": "ann"
+      }
     },
     {
       "seq": 41,
       "method": "POST",
-      "path": "/api/touch-letter",
-      "status": 200,
-      "body": 1
+      "path": "/api/letters",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
     },
     {
       "seq": 42,
       "method": "POST",
       "path": "/api/touch-letter",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Letter {id} not found",
-        "instance": "/api/touch-letter",
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
+      "status": 200,
+      "body": 1
     },
     {
       "seq": 43,
       "method": "POST",
       "path": "/api/touch-letter",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Letter {id} not found",
-        "instance": "/api/touch-letter",
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
+      "status": 200,
+      "body": 1
     },
     {
       "seq": 44,
       "method": "POST",
       "path": "/api/touch-letter",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Letter {id} not found",
-        "instance": "/api/touch-letter",
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
+      "status": 200,
+      "body": 1
     },
     {
       "seq": 45,
+      "method": "POST",
+      "path": "/api/touch-letter",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 46,
       "method": "POST",
       "path": "/api/touch-letter",
       "status": 404,
@@ -507,7 +511,49 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/touch-letter",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Letter {id} not found",
+        "instance": "/api/touch-letter",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/touch-letter",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Letter {id} not found",
+        "instance": "/api/touch-letter",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/touch-letter",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Letter {id} not found",
+        "instance": "/api/touch-letter",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
       "method": "GET",
       "path": "/api/letters/{id}",
       "status": 200,
@@ -520,7 +566,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 51,
       "method": "PATCH",
       "path": "/api/crates",
       "status": 405,
@@ -534,7 +580,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 52,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -548,7 +594,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 53,
       "method": "POST",
       "path": "/api/crates",
       "status": 400,
@@ -562,7 +608,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 54,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -576,7 +622,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 55,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
