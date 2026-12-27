@@ -13,6 +13,7 @@ import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 const SRC = `
 system R {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Main has handlers {

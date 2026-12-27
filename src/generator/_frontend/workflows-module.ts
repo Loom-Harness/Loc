@@ -12,6 +12,7 @@ import {
   type TypeScope,
 } from "../../ir/util/reachable-types.js";
 import { type FrontendRequestNames, requestNamesForContexts } from "../../ir/util/request-names.js";
+import { FROZEN_FILE_REF_ZOD } from "../../util/file-ref.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../util/uuid-wire.js";
 import { declareLocals } from "../_imports/ts.js";
@@ -444,7 +445,7 @@ function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
           // workflow request field (`loom.audit-entry-position`).
           throw new Error("internal: 'AuditEntry' is never a workflow request field");
         case "File":
-          return "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() })";
+          return FROZEN_FILE_REF_ZOD;
         case "duration":
           // A5: expression-only primitive — never a request / wire type.
           throw new Error("internal: 'duration' is expression-only and never reaches a request");

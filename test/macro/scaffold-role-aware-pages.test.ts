@@ -15,6 +15,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 const DOMAIN = `
   user { id: string  role: string  customerId: Customer id? }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sup { context T has handlers {
     enum St { Open, Closed }
     aggregate Customer has crud {
@@ -113,8 +114,8 @@ describe("Detail shows derived values (U2)", () => {
     expect(detail).toContain(
       'data-testid="tickets-detail-display"><p className="text-sm leading-relaxed">{ticket.data.display}</p>',
     );
-    expect(detail).toContain(
-      'data-testid="tickets-detail-isOpen"><p className="text-sm leading-relaxed">{(ticket.data.isOpen ? "Yes" : "No")}</p>',
+    expect(detail).toMatch(
+      /data-testid="tickets-detail-isOpen"><p [^>]*>\{\(ticket\.data\.isOpen \? t\("[\w.]+", "Yes"\) : t\("[\w.]+", "No"\)\)\}<\/p>/,
     );
   });
 });

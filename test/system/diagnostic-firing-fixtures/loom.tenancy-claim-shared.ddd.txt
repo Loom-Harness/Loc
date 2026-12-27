@@ -1,5 +1,6 @@
 system S {
   user { id: string  clinicId: string  labId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Clinics {
     permissions { manage }
     tenancy using Clinic

@@ -8,6 +8,7 @@
 // of the typed principal end-to-end.
 system AuditStamps {
   user { id: guid  name: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     context Shop has handlers {

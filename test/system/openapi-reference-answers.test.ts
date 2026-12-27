@@ -18,6 +18,7 @@ const SRC = `
 system S {
   roles { buyer }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Shop has handlers {
       enum Size { Small, Large }

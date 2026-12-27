@@ -11,6 +11,8 @@
 //     The same exits, and a served `derived` or a read's predicate computed
 //     from one (`src/ir/plan/mask-filters.ts`), are refused for a `secret`
 //     field, which nobody may read;
+//     So is a predicate that picks a caller's rows by one: a capability filter
+//     or a policy rule (`src/ir/plan/row-predicate-masks.ts`);
 //   - loom.mask-exposed (warning) / loom.mask-exposed-nothing — `exposed(…)`
 //     accepts one such exit and warns on every build; it is refused where
 //     there is nothing to accept;
@@ -28,6 +30,7 @@ import { instanceRecordName } from "../../../util/instance-record.js";
 import { conjoins } from "../../enrich/mask-gates.js";
 import { maskedAnswers, servedSecretDerived } from "../../plan/mask-answers.js";
 import { secretFilters } from "../../plan/mask-filters.js";
+import { maskedRefusals } from "../../plan/mask-refusals.js";
 import {
   brokerAccepted,
   brokerMasks,
@@ -41,6 +44,7 @@ import {
   unservedLineageInputs,
 } from "../../plan/mask-stores.js";
 import { projectionMaskReads } from "../../plan/projection-mask-reads.js";
+import { maskedRowPredicates } from "../../plan/row-predicate-masks.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -236,6 +240,50 @@ export function validateSecretFilters(
   }
 }
 
+/** A refusal a masked value decides, which tells it to whoever tries. */
+export function validateMaskedRefusals(
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  for (const { unit, via, rule } of maskedRefusals(ctx, contextsOf(sys, ctx)).found) {
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message:
+        rule === undefined
+          ? diagMessage("loom.mask-flow#refused", { unit, via })
+          : diagMessage("loom.mask-flow#rule-refuses", { unit, via, rule }),
+      source: `${ctx.name}/${unit}`,
+    });
+  }
+}
+
+/** A filter or a policy rule that picks a caller's rows by a masked field, and
+ *  a mask on a field the compiler picks them by. */
+export function validateMaskedRowPredicates(
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  for (const p of maskedRowPredicates(ctx, contextsOf(sys, ctx), sys).found) {
+    const { rule, aggregate } = p;
+    const vias = p.vias.join("', '");
+    const masked = ctx.aggregates
+      .find((a) => a.name === aggregate)
+      ?.fields.find((f) => p.vias.includes(`${aggregate}.${f.name}`));
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message: p.generated
+        ? diagMessage("loom.mask-flow#row-rule-generated", { rule, aggregate, vias })
+        : diagMessage("loom.mask-flow#row-rule", { rule, aggregate, vias }),
+      source: `${ctx.name}/${aggregate}`,
+      ...(p.generated && masked?.origin ? { origin: masked.origin } : {}),
+    });
+  }
+}
+
 /** A query-time projection whose rows carry a hidden value nothing redacts. */
 export function validateProjectionMaskReads(
   ctx: BoundedContextIR,
@@ -260,10 +308,7 @@ export function validateProjectionMaskReads(
       diags.push({
         severity: "error",
         code: "loom.mask-flow",
-        message:
-          r.role === "from"
-            ? diagMessage("loom.mask-flow#projected", { name, src, vias })
-            : diagMessage("loom.mask-flow#joined", { name, src, vias }),
+        message: diagMessage("loom.mask-flow#projected", { name, src, vias }),
         ...at,
       });
     }

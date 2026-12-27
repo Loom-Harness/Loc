@@ -1,6 +1,7 @@
 
 system Desk {
   user { id: string  customerId: Customer id?  nick: string? }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context C {
       aggregate Customer is optimisticallyConcurrent, has crud { name: string }
