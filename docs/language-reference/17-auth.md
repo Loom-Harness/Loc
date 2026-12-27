@@ -877,7 +877,7 @@ system Shop {
 ```
 
 ```ts
-// node: host/workflows.ts — the reactor the dispatcher runs on OrgFounded
+// node: <context>/<workflow>.workflow.ts — the reactor the dispatcher runs on OrgFounded
 if (e.owner !== null) {
   await runInOrg(e.tenant, { site: "People" }, async (currentUser) => {
     const invite = Member.create({ email: e.owner, role: "admin" });
@@ -1114,7 +1114,7 @@ workflow closeOrder {
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts — the reaction binds the principal its sends run as
+// ord/closeOrder.workflow.ts — the reaction binds the principal its sends run as
 export async function closeOrderStartShipped(work: Work<StoreCaller>, e: Events.Shipped): Promise<void> {
   const currentUser = work.caller.user;           // the system: `reacting` opened the work
   // …

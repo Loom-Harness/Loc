@@ -269,7 +269,7 @@ async getBySkuIgnoringAll(sku: string): Promise<Product> {
   const productRows = await this.db.select().from(schema.products).where(eq(schema.products.sku, sku)).orderBy(asc(schema.products.id)).limit(1);
   // …
 }
-// host/workflows.ts — the call site
+// <context>/<workflow>.workflow.ts — the call site
 const p = await products.getBySku(sku);
 ```
 == dotnet

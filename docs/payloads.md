@@ -577,7 +577,7 @@ workflow Settle {
 ```
 
 ```ts
-// host/workflows.ts (node) — the union's `type` discriminates
+// <context>/<workflow>.workflow.ts (node) — the union's `type` discriminates
 const q = Pricing.quote(code);
 switch (q.type) {
   case "Receipt": {

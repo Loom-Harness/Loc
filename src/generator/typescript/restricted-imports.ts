@@ -64,7 +64,7 @@ const isRoutesFile = (path: string): boolean => /(^|\/)(?:[^/]+\.)?routes(?:\.ts
 /** What a context lets an api unit read: its entries, its records, its published names,
  *  and its serializers, the form in which it lets a value out. */
 const ENTRY_POINT =
-  /^(?:public|ids|events|dispatch|bus|value-objects|record-wires)$|\.(?:query|wire)$/;
+  /^(?:public|ids|events|dispatch|bus|value-objects|record-wires)$|\.(?:query|wire|workflow)$/;
 
 /** Whether `module` is inside a context, and no entry to it. */
 function insideContext(module: string): boolean {
@@ -74,6 +74,15 @@ function insideContext(module: string): boolean {
   if (SHARED_UNITS.has(unit!))
     return unit === "host" && /^(?:schema|entities|repository-ports|read-scopes)$/.test(file);
   return !ENTRY_POINT.test(file) && !isRoutesFile(module);
+}
+
+/** What only a workflow's body reaches (the tables have a rule of their own): the repositories, commands and services of a context, and
+ *  the stored run of an instance. */
+function inAWorkflowBody(module: string): boolean {
+  const [unit, ...rest] = module.split("/");
+  const file = rest.join("/");
+  if (file === "" || SHARED_UNITS.has(unit!)) return false;
+  return !/^(?:public|ids|events|value-objects|schema|entities)$|\.workflow$/.test(file);
 }
 
 /** The kinds of module a rule can admit.  A module may be of several. */
@@ -88,6 +97,8 @@ const KINDS = {
   notARepository: (path) => !path.endsWith(".repository.ts"),
   /** Anything but an api unit's `routes.ts` and `*.routes.ts`. */
   notARoute: (path) => !isRoutesFile(path),
+  /** Anything but `host/workflows.ts`. */
+  notTheWorkflowRoutes: (path) => path !== NODE_FILES.workflows,
   /** `*.gates.ts`: acts on an aggregate's row. */
   gates: isGatesFile,
   /** The tables, their barrels, and the row scopes stores filter by. */
@@ -177,7 +188,15 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: "*",
     only: ["notARoute"],
     handedOnBy: ["notARoute"],
-    why: "a route reaches a context through its entries (`dispatch.ts`, `*.query.ts`), never its repositories or classes",
+    why: "a route reaches a context through its entries (`dispatch.ts`, `*.query.ts`, `*.workflow.ts`), never its repositories or classes",
+  },
+  {
+    // A body written beside its route would need no name and no typed record.
+    from: inAWorkflowBody,
+    names: "*",
+    only: ["notTheWorkflowRoutes"],
+    handedOnBy: ["notTheWorkflowRoutes"],
+    why: "a workflow's body lives in its context (`<workflow>.workflow.ts`); `host/workflows.ts` parses, calls and answers",
   },
   // The answers that take a raw string: a route that could import one could
   // write `JSON.stringify(row)` past the door.

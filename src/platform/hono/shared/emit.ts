@@ -171,6 +171,7 @@ import {
   resourceModule,
   routesApiOf,
   schedulerFile,
+  workflowModule,
 } from "../../../generator/typescript/layout.js";
 import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
 import {
@@ -386,7 +387,12 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
-import { buildWorkflowsFile, type SentRecord, startKeys } from "./workflow-builder.js";
+import {
+  buildWorkflowsFile,
+  type SentRecord,
+  startKeys,
+  workflowBodiesFile,
+} from "./workflow-builder.js";
 import { answerRecords, resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
@@ -1657,7 +1663,7 @@ export function generateTypeScriptForContexts(
     const ctx = contexts.find((c) => c.name === start.context)!;
     const answer = startAnswer(start);
     sentRecords.set(`${start.context}.${start.record}`, {
-      module: NODE_MODULES.workflows,
+      module: workflowModule(start.context, start.workflow.name),
       fn: `dispatch${start.record}`,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
       ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
@@ -1692,15 +1698,12 @@ export function generateTypeScriptForContexts(
   // `http/workflows.ts` also carries the outbox machinery, so a deployable
   // with an outbox tier and no workflow still emits it.
   if (merged.workflows.length > 0 || chPlan.hasOutbox) {
-    // Only collected when a recorder is actually threaded in — a
+    // Fragments are only collected when a recorder is actually threaded in — a
     // no-sourcemap run pays no per-statement bookkeeping cost.
-    // `http/workflows.ts` pools every workflow, so it never gets a
-    // whole-file region — only these fragment-only statement regions.
-    const workflowOpFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
-    const workflowsContent = buildWorkflowsFile(
+    const workflowFiles = buildWorkflowsFile(
       merged,
       systemTables,
-      workflowOpFragments,
+      sourcemap !== undefined,
       resolveStreamContext,
       usingMikro,
       authRequired,
@@ -1715,7 +1718,22 @@ export function generateTypeScriptForContexts(
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
       settles,
     );
-    out.set(NODE_FILES.workflows, workflowsContent);
+    out.set(NODE_FILES.workflows, workflowFiles.host);
+    for (const bodies of workflowFiles.bodies) {
+      const path = contextFiles(bodies.context).workflow(bodies.workflow);
+      out.set(path, workflowBodiesFile(bodies));
+      if (!sourcemap || !bodies.fragments) continue;
+      const spelling = out.spellingOf(path);
+      for (const frag of bodies.fragments)
+        sourcemap.fragment(
+          path,
+          spelling.reserved,
+          spellMarkers(frag.fragmentText),
+          frag.subRegions,
+          undefined,
+          spelling,
+        );
+    }
     // The instances a workflow's own routes answer, where no record says the same.
     const wires = merged.workflows
       .filter((wf) => answersInstance(wf, merged) && !instanceRecord(wf, merged))
@@ -1733,21 +1751,8 @@ export function generateTypeScriptForContexts(
         `// Auto-generated.  Do not edit by hand.\n${wires.join("\n\n")}\n`,
       );
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
-    if (workflowsContent.includes("export function startOutboxRelay(")) {
+    if (workflowFiles.host.includes("export function startOutboxRelay(")) {
       out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
-    }
-    if (sourcemap && workflowOpFragments) {
-      const spelling = out.spellingOf(NODE_FILES.workflows);
-      for (const frag of workflowOpFragments) {
-        sourcemap.fragment(
-          NODE_FILES.workflows,
-          spelling.reserved,
-          spellMarkers(frag.fragmentText),
-          frag.subRegions,
-          undefined,
-          spelling,
-        );
-      }
     }
   }
   // A store module, and the vocabulary it is opened with once per project.

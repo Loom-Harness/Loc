@@ -151,6 +151,7 @@ the shared units `host/`, `platform/` and `kernel/`.  For a deployable hosting
 │   ├── order.ts                     # Order class + OrderLine part class(es)
 │   ├── order.test.ts                # vitest from `test "name" { … }` blocks (when present)
 │   ├── order.repository.ts          # findById / getById / save / find* / all()
+│   ├── <workflow>.workflow.ts       # a workflow's bodies: its start, its reactors, its functions
 │   └── dispatch.ts  bus.ts          # the context's handlers, `dispatch<Record>` and `page<Record>`, and its typed bus (when it has any)
 ├── products/ …
 ├── sales-api/

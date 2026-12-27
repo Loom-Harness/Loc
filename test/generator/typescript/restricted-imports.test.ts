@@ -24,6 +24,11 @@ describe("the table", () => {
       admits: ["sales/dispatch.ts", "sales/order.query.ts", "host/files.store.ts"],
       refuses: "sales-api/routes.ts",
     },
+    "a workflow's body lives in its context": {
+      line: 'import { dispatchPlaceOrder } from "../sales/dispatch";',
+      admits: ["sales/restock.workflow.ts", "sales-api/routes.ts"],
+      refuses: "host/workflows.ts",
+    },
     "a repository answers rows": {
       line: 'import { orderWire } from "./order.wire";',
       admits: ["host/files.store.ts", "sales/dispatch.ts", "sales-api/routes.ts"],
@@ -91,7 +96,7 @@ describe("the table", () => {
     },
     "only a body with a `with` block": {
       line: 'import { inTenant } from "../platform/auth/callers";',
-      admits: ["sales/dispatch.ts", "host/workflows.ts"],
+      admits: ["sales/dispatch.ts", "sales/restock.workflow.ts"],
     },
     "only `platform/auth/callers.ts`, and": {
       line: 'import { systemPrincipalFor } from "../platform/auth/middleware";',
@@ -119,7 +124,7 @@ describe("the table", () => {
     },
     "a new module takes the `work` of its entry": {
       line: 'import { ambientWork } from "../platform/ambient-work";',
-      admits: ["sales/dispatch.ts", "host/workflows.ts", "sales/order.test.ts"],
+      admits: ["sales/dispatch.ts", "sales/restock.workflow.ts", "sales/order.test.ts"],
     },
     "only the host app and the event relay": {
       line: 'import { settling } from "../platform/settled-writes";',
@@ -181,6 +186,7 @@ describe("an api unit", () => {
     'import { dispatchPlaceOrder, pageListOrders } from "../sales/dispatch";',
     'import { readVehiclePage } from "../sales/vehicle.query";',
     'import { readOrderHistory } from "../sales/order.history.query";',
+    'import { dispatchStartRestock } from "../sales/restock.workflow";',
     'import { orderWire } from "../sales/order.wire";',
     'import { OrderId } from "../sales/public";',
     'import { readTotalsPage } from "../host/projections";',
@@ -188,6 +194,23 @@ describe("an api unit", () => {
     'import { AggregateNotFoundError } from "../kernel/errors";',
   ])("enters it where the context lets it: %s", (line) => {
     expect(write("sales-api/routes.ts", line)).not.toThrow();
+  });
+});
+
+describe("host/workflows.ts", () => {
+  it.each([
+    'import { startRestock } from "../sales/restock.workflow";',
+    'import type * as Events from "../sales/events";',
+    'import * as Ids from "../sales/ids";',
+    'import { Money } from "../sales/value-objects";',
+  ])("calls a body, and names what its record carries: %s", (line) => {
+    expect(write("host/workflows.ts", line)).not.toThrow();
+  });
+
+  it.each(["order.repository", "dispatch", "services", "order"])("reaches no %s", (module) => {
+    expect(write("host/workflows.ts", `import { x } from "../sales/${module}";`)).toThrow(
+      /a workflow's body lives in its context/,
+    );
   });
 });
 

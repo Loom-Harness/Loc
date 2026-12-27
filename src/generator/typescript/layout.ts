@@ -198,6 +198,8 @@ export const contextFiles = (context: string) => {
     historyWire: (a: string) => agg(a, `.history${SERIALIZER_SUFFIX}`),
     historyQuery: (a: string) => agg(a, ".history.query.ts"),
     baseQuery: (a: string) => agg(a, ".query.ts"),
+    /** The bodies of workflow `w`: what an event, a send or a request runs. */
+    workflow: (w: string) => agg(w, ".workflow.ts"),
     eventStreamWire: (a: string) => agg(a, `.events${SERIALIZER_SUFFIX}`),
     aggregateGates: (a: string) => agg(a, GATES_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
@@ -238,6 +240,7 @@ export const contextModules = (context: string) => {
     historyWire: (a: string) => mod(f.historyWire(a)),
     historyQuery: (a: string) => mod(f.historyQuery(a)),
     baseQuery: (a: string) => mod(f.baseQuery(a)),
+    workflow: (w: string) => mod(f.workflow(w)),
     eventStreamWire: (a: string) => mod(f.eventStreamWire(a)),
     recordWires: mod(f.recordWires),
     readRecorder: mod(f.readRecorder),
@@ -432,6 +435,9 @@ export const routesModule = (name: string): string => `~@routes/${name}`;
 /** The virtual module of `context`'s extern handler implementation `slug`. */
 export const handlerImplModule = (context: string, slug: string): string =>
   `~@handler-impl/${context}/${slug}`;
+/** The virtual module of the bodies of `context`'s workflow `name`. */
+export const workflowModule = (context: string, name: string): string =>
+  `~@workflow/${context}/${name}`;
 /** `text` with each module of a built-in several contexts can hold
  *  (`BuiltinAggregate.perContext`) named as `context`'s own: `~@repository/AuditEntry`
  *  → `~@repository/AuditEntry/Sales`.  Code outside every context folder that
@@ -543,6 +549,10 @@ export function nodeModuleResolver(
         const type = storageOf(name!);
         if (type === undefined) throw new Error(`context layout: resource '${name}' has no client`);
         return resourceModule(type);
+      }
+      case "workflow": {
+        const [ctx, workflow] = name!.split("/");
+        return contextModules(ctx!).workflow(workflow!);
       }
       case "handler-impl": {
         const [ctx, slug] = name!.split("/");

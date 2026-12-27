@@ -128,12 +128,17 @@ The handler logs `workflow_started`, runs the body — reads, then its sends in 
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts — POST /api/workflows/place_order
-async (httpCtx) => {
-  const body = httpCtx.req.valid("json");
-  const work = requestWork(httpCtx);
-  const customerId = Ids.CustomerId(body.customerId);
-  const placedAt = body.placedAt;
+// host/workflows.ts — POST /api/workflows/place_order: parse, call, answer
+async (c) => {
+  const body = c.req.valid("json");
+  await startPlaceOrder(requestWork(c), { customerId: Ids.CustomerId(body.customerId), placedAt: body.placedAt });
+  return answerEmpty(c, 204);
+}
+
+// <context>/placeOrder.workflow.ts — the body, on the caller's `work`
+export async function startPlaceOrder(work: Work<StoreCaller>, record: { customerId: Ids.CustomerId; placedAt: Date }) {
+  const customerId = record.customerId;
+  const placedAt = record.placedAt;
   const workflowEvents: Events.DomainEvent[] = [];
   const customers = new CustomerRepository(work);
   const customer = await customers.getById(customerId);
@@ -142,7 +147,6 @@ async (httpCtx) => {
     workflowEvents.push({ type: "OrderPlaced", order: order, at: placedAt });
     await work.raise(raisedBy(work.caller, workflowEvents)); // sent once this commits
   });
-  return httpCtx.body(null, 204);
 }
 ```
 == dotnet
@@ -247,12 +251,19 @@ workflow openAccount {
 responses: { 200: { description: "OK", content: { "application/json": { schema: z.string() } } }, … },
 async (c) => {
   …
+  const result = await startOpenAccount(requestWork(c), { owner: …, number: body.number });
+  return answer(c, result, 200);
+}
+
+// <context>/openAccount.workflow.ts
+export async function startOpenAccount(work: Work<StoreCaller>, record: { owner: Ids.CustomerId; number: string }) {
+  …
   let workflowResult!: string;
   await work.transaction(async (work) => {
     const account = (await dispatchCreateAccount(work, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
     workflowResult = account;
   });
-  return c.json(workflowResult, 200);
+  return workflowResult;
 }
 ```
 == dotnet
@@ -381,7 +392,7 @@ Two requests that race on one key leave one row: the later insert breaks the `un
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts — POST /api/workflows/pay
+// <context>/pay.workflow.ts — the body
 let workflowResult!: { type: string } & Record<string, unknown>;
 const rollback = new Error("expected failure");
 try {
@@ -402,10 +413,14 @@ await work.transaction(async (work) => {
 } catch (err) {
   if (err !== rollback) throw err;
 }
-if (workflowResult.type === "PaymentDeclined") {
-  return c.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, detail: "Payment Declined", instance: c.req.path }, 409, { "content-type": "application/problem+json" });
+return workflowResult;
+
+// host/workflows.ts — POST /api/workflows/pay answers the declared error as its problem
+const result = await startPay(requestWork(c), { account: Ids.AccountId(body.account), amt: body.amt });
+if (result.type === "PaymentDeclined") {
+  return answerProblem(c, 409, { type: "/errors/payment-declined", title: "Payment Declined", …, fields: { available: result.available } });
 }
-return httpCtx.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
+return answer(c, result, 200);
 ```
 == dotnet
 ```csharp
@@ -684,7 +699,7 @@ workflow Labeller {
 }
 ```
 ```ts
-// host/workflows.ts (node)
+// <context>/<workflow>.workflow.ts (node)
 const o = (await orders.findByCode(c, { limit: 1 }))[0] ?? null;
 const text = o !== null ? o.status : "missing";
 await work.transaction(async (work) => {
@@ -705,7 +720,7 @@ workflow Bump {
 }
 ```
 ```ts
-// host/workflows.ts (node)
+// <context>/<workflow>.workflow.ts (node)
 const p = await provs.getById(x);
 await work.transaction(async (work) => {
   const provs = new ProvRepository(work);
@@ -837,7 +852,7 @@ workflow fulfil {
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts
+// <context>/<workflow>.workflow.ts
 function fulfilSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // …
 await dispatchScheduleShipment(work, { id: orderId, days: fulfilSlaDays(order.priority) });
@@ -939,7 +954,7 @@ workflow Restock {
 ```
 
 ```ts
-// host/workflows.ts (node) — one listener, one transaction
+// <context>/<workflow>.workflow.ts (node) — one listener, one transaction
 const __found = await run.load(__key);
 if (__found) {
   await restockOnStockedApply(work, e);
@@ -953,7 +968,7 @@ await run.save(state);
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts — the on() reactor: load instance by correlation, run, save
+// <context>/<workflow>.workflow.ts — the on() reactor: load instance by correlation, run, save
 export async function fulfillmentOnPaymentReceived(work: Work<StoreCaller>, paid: Events.PaymentReceived): Promise<void> {
   await work.transaction(async (work) => {
     await fulfillmentOnPaymentReceivedApply(work, paid);
@@ -1020,7 +1035,7 @@ workflow ShipOnPlacement {
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts — no load, no state save, no unrouted outcome
+// <context>/<workflow>.workflow.ts — no load, no state save, no unrouted outcome
 export async function shipOnPlacementOnOrderPlaced(work: Work<StoreCaller>, e: Events.OrderPlaced): Promise<void> {
   await work.transaction(async (work) => {
     await shipOnPlacementOnOrderPlacedApply(work, e);
@@ -1188,7 +1203,7 @@ The fold rehydrates instance state from the stream; the `on` reactor folds the e
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts — fold + the eventSourced on() reactor
+// <context>/<workflow>.workflow.ts — fold + the eventSourced on() reactor
 type SettlementState = { orderId: Ids.OrderId; paid: number };
 function applySettlement(state: SettlementState, ev: Events.DomainEvent): void {
   switch (ev.type) {
@@ -1354,7 +1369,7 @@ The isolation level is threaded into each backend's native transaction API, for 
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts — POST /api/workflows/transfer_credit
+// <context>/<workflow>.workflow.ts — POST /api/workflows/transfer_credit
 await work.transaction(async (work) => {
   if (!(amount > 0)) throw new DomainError("Business rule violated", "precondition");
   await dispatchDeductCredit(work, { id: payer, amount: amount });
@@ -1452,7 +1467,7 @@ The same vendor-neutral verbs lower to idiomatic native clients per backend (`@a
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts — POST /api/workflows/archive_order
+// <context>/<workflow>.workflow.ts — POST /api/workflows/archive_order
 import { files$get, files$put } from "../resources/s3";
 // …
 const target = Ids.OrderId(body.target);
