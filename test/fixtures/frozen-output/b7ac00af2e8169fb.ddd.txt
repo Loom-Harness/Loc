@@ -8,8 +8,9 @@ system Shop {
         invariant name.trim().length > 0
       }
       criterion ProductsByExactName(q: string) of Product = this.name == q.trim()
-      queryHandler ListByExactName(q: string): Product paged {
-        let r = Product.all(ProductsByExactName(q))
+      query ListByExactName { q: string }
+      queryHandler ListByExactName(request: ListByExactName): Product paged {
+        let r = Product.all(ProductsByExactName(request.q))
         return r
       }
     }

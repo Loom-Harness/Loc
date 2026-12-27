@@ -16,7 +16,8 @@ import { parseRawResult } from "../../_helpers/index.js";
 
 const handler = (stmts: string) => `context C {
   aggregate A { n: int  operation bump(k: int) { n := n + k } }
-  commandHandler H(q: int) {
+  command H { q: int }
+  commandHandler H(cmd: H) {
     ${stmts}
   }
 }`;

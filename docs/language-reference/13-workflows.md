@@ -499,7 +499,7 @@ def respond_entry(conn, {:error, {:variant, "PaymentDeclined", data}}),
 ```
 ::: end
 
-A `commandHandler` / `queryHandler` answers the same way (`commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined { … match r { int left => { return a } Insufficient e => { fail PaymentDeclined { … } } } }` answers `{"type": "Account", "id": …, "owner": …, "balance": …, "version": …}` at 200), and a correlated create may answer its own instance state: `create(account: Account id, amt: int): Hold or PaymentDeclined { holdOf := account … int left => { return this } … }` answers `{"type": "Hold", "holdOf": …, "amount": …}`.  The corpus case `workflow-expected-failure` drives all of it over the wire.
+A `commandHandler` / `queryHandler` answers the same way (`command Charge { account: Account id  amt: int }  commandHandler Charge(cmd: Charge): Account or PaymentDeclined { … match r { int left => { return a } Insufficient e => { fail PaymentDeclined { … } } } }` answers `{"type": "Account", "id": …, "owner": …, "balance": …, "version": …}` at 200), and a correlated create may answer its own instance state: `create(account: Account id, amt: int): Hold or PaymentDeclined { holdOf := account … int left => { return this } … }` answers `{"type": "Hold", "holdOf": …, "amount": …}`.  The corpus case `workflow-expected-failure` drives all of it over the wire.
 
 ## Body vocabulary
 
@@ -524,8 +524,9 @@ A `commandHandler` / `queryHandler` body draws from the same set, minus own-stat
 A `queryHandler` body also reads a workflow's running instances: `W.instance(k)` binds the one keyed by `k` (its correlation field), with the instance route's 404 when there is none. The handler calls the same reader the `GET /workflows/<w>/instances[/{id}]` routes call, and the workflow's instance gate (`workflow W requires …`) runs first. The read is refused in a `commandHandler` or a workflow body (`loom.instance-read-placement`) and on a workflow that keeps no instance rows (`loom.instance-read-unobservable`).
 
 ```ddd
-queryHandler FulfillmentAttempts(orderId: Order id): int {
-  let one = OrderFulfillment.instance(orderId)
+query FulfillmentAttempts { orderId: Order id }
+queryHandler FulfillmentAttempts(q: FulfillmentAttempts): int {
+  let one = OrderFulfillment.instance(q.orderId)
   return one.attempts * 10
 }
 ```
@@ -569,7 +570,8 @@ with {:ok, one} <- (case Fulfillment.WorkflowInstanceReads.order_fulfillment_ins
 A handler that answers the rows themselves answers them a page at a time: it is declared `: T paged` (`<W>Instance` for the instances of `W`, a record `has handlers` declares), its body is the read and its `return`, and its route takes `?page=` (from 1) and `?pageSize=` (20 unless given). The rows come in the order of the correlation key, and `total` counts all of them.
 
 ```ddd
-queryHandler Fulfillments(): OrderFulfillmentInstance paged {
+query Fulfillments { }
+queryHandler Fulfillments(q: Fulfillments): OrderFulfillmentInstance paged {
   let r = OrderFulfillment.instances()
   return r
 }
@@ -588,7 +590,8 @@ A query-time projection (computed per read, no `on(e)` folds) is read the same w
 
 ```ddd
 projection Cheap { from Item where cost < 10 }
-queryHandler ListCheap(): Cheap paged { let r = Cheap.all()  return r }
+query ListCheap { }
+queryHandler ListCheap(q: ListCheap): Cheap paged { let r = Cheap.all()  return r }
 ```
 
 ```ts
@@ -597,8 +600,9 @@ const r = await readQueryCheap(work);
 ```
 
 ```ddd
-queryHandler BoardRow(accountId: Account id): AccountBoard {
-  let one = AccountBoard.get(accountId)
+query BoardRow { accountId: Account id }
+queryHandler BoardRow(q: BoardRow): AccountBoard {
+  let one = AccountBoard.get(q.accountId)
   return one
 }
 ```
@@ -726,7 +730,8 @@ Every `Agg` above is an aggregate of the workflow's **own context**. Reading ano
 **A repository read inside an expression runs as a `let` ahead of its statement.** Every read form above is spelled `let x = Agg.…`, and that binding is what the backend instantiates the repository for. The same read written inside another expression — a `return` value, a `precondition`, an `emit` field, a `for` iterable, another read's argument — is lowered as exactly that binding, hoisted ahead of the statement, in evaluation order. This holds in workflow bodies and in `commandHandler` / `queryHandler` bodies alike:
 
 ```ddd
-queryHandler CountBig(n: int): int { return Item.all(Big(n)).count }
+query CountBig { n: int }
+queryHandler CountBig(q: CountBig): int { return Item.all(Big(q.n)).count }
 ```
 
 ```ts

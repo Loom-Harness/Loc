@@ -17,11 +17,13 @@ system O {
     context C has handlers {
       aggregate Req has crud { unitCode: string  note: string }
       criterion ByUnit(code: string) of Req = this.unitCode == code
-      queryHandler NoteByUnit(code: string): string {
-        let r = Req.find(ByUnit(code))
+      query NoteByUnit { code: string }
+      queryHandler NoteByUnit(q: NoteByUnit): string {
+        let r = Req.find(ByUnit(q.code))
         return r != null ? r.note : "none"
       }
-      queryHandler AllByUnit(code: string): Req[] { let rs = Req.all(ByUnit(code)) return rs }
+      query AllByUnit { code: string }
+      queryHandler AllByUnit(q: AllByUnit): Req[] { let rs = Req.all(ByUnit(q.code)) return rs }
     }
   }
   api A has routes(of: S)

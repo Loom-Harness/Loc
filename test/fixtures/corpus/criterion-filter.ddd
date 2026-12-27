@@ -13,14 +13,15 @@ system Crit {
         filter InRegion("EU")
       }
       criterion OrdersRecent of Order = this.archived == false
-      queryHandler ListOrdersRecent(): Order[] {
+      query ListOrdersRecent { }
+      queryHandler ListOrdersRecent(q: ListOrdersRecent): Order[] {
         let r = Order.all(OrdersRecent())
         return r
       }
     }
   }
   api OrdersApi has routes(of: Sales) {
-    route GET "/recent_orders" -> Orders.ListOrdersRecent
+    route GET "/recent_orders" send Orders.ListOrdersRecent
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }

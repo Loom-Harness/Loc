@@ -20,38 +20,50 @@ system HatchResultValues {
         paid: money mask unless currentUser.role == hr
         on(p: Paid) { paid := paid + p.amount }
       }
-      queryHandler Quoted(n: int): Quote extern;
-      queryHandler Quotes(n: int): Quote[] extern;
-      queryHandler MaybeQuote(n: int): Quote? extern;
-      queryHandler QuotePage(n: int): Quote paged extern;
+      query Quoted { n: int }
+      queryHandler Quoted(q: Quoted): Quote extern;
+      query Quotes { n: int }
+      queryHandler Quotes(q: Quotes): Quote[] extern;
+      query MaybeQuote { n: int }
+      queryHandler MaybeQuote(q: MaybeQuote): Quote? extern;
+      query QuotePage { n: int }
+      queryHandler QuotePage(q: QuotePage): Quote paged extern;
       query QuotesUpTo { most: int }
       queryHandler QuoteList(q: QuotesUpTo): Quote paged extern;
-      queryHandler Priced(n: int): money extern;
-      queryHandler Dated(n: int): datetime extern;
-      queryHandler Fees(n: int): Fee[] extern;
-      queryHandler QuoteOr(n: int): Quote or Declined extern;
-      queryHandler AmountOr(n: int): money or Declined extern;
-      commandHandler Forgets(owner: string): Account extern;
+      query Priced { n: int }
+      queryHandler Priced(q: Priced): money extern;
+      query Dated { n: int }
+      queryHandler Dated(q: Dated): datetime extern;
+      query Fees { n: int }
+      queryHandler Fees(q: Fees): Fee[] extern;
+      query QuoteOr { n: int }
+      queryHandler QuoteOr(q: QuoteOr): Quote or Declined extern;
+      query AmountOr { n: int }
+      queryHandler AmountOr(q: AmountOr): money or Declined extern;
+      command Forgets { owner: string }
+      commandHandler Forgets(cmd: Forgets): Account extern;
       // Its body writes around the types; the store takes no row a gate has not passed.
-      commandHandler Slips(account: Account id, owner: string): Account id extern;
-      queryHandler PayingRow(account: Account id): Paying extern;
+      command Slips { account: Account id  owner: string }
+      commandHandler Slips(cmd: Slips): Account id extern;
+      query PayingRow { account: Account id }
+      queryHandler PayingRow(q: PayingRow): Paying extern;
     }
   }
   api MoneyApi has routes(of: Money) {
     httpStatus Declined -> 409
-    route GET "/quoted/{n}" -> Ledger.Quoted
-    route GET "/quotes/{n}" -> Ledger.Quotes
-    route GET "/maybe/{n}" -> Ledger.MaybeQuote
-    route GET "/page/{n}" -> Ledger.QuotePage
+    route GET "/quoted/{n}" send Ledger.Quoted
+    route GET "/quotes/{n}" send Ledger.Quotes
+    route GET "/maybe/{n}" send Ledger.MaybeQuote
+    route GET "/page/{n}" send Ledger.QuotePage
     route GET "/up-to/{most}" send Ledger.QuotesUpTo
-    route GET "/priced/{n}" -> Ledger.Priced
-    route GET "/dated/{n}" -> Ledger.Dated
-    route GET "/fees/{n}" -> Ledger.Fees
-    route GET "/quote-or/{n}" -> Ledger.QuoteOr
-    route GET "/amount-or/{n}" -> Ledger.AmountOr
-    route POST "/forgets" -> Ledger.Forgets
-    route POST "/slips" -> Ledger.Slips
-    route GET "/paying-row/{account}" -> Ledger.PayingRow
+    route GET "/priced/{n}" send Ledger.Priced
+    route GET "/dated/{n}" send Ledger.Dated
+    route GET "/fees/{n}" send Ledger.Fees
+    route GET "/quote-or/{n}" send Ledger.QuoteOr
+    route GET "/amount-or/{n}" send Ledger.AmountOr
+    route POST "/forgets" send Ledger.Forgets
+    route POST "/slips" send Ledger.Slips
+    route GET "/paying-row/{account}" send Ledger.PayingRow
   }
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }

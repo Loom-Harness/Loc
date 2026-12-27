@@ -1,6 +1,2 @@
-tenancy-registry-document.ddd d/books-api/routes.ts host-repository-ports host/repository-ports
-tenancy-registry-document.ddd d/books-api/routes.ts repository books/memo.repository
 tenancy-registry-document.ddd d/books-api/routes.ts repository books/note.repository
-tenancy-registry-document.ddd d/books-api/routes.ts repository books/slip.repository
 tenancy-registry-document.ddd d/books-api/routes.ts repository directory/accessRecord.repository
-tenancy-registry-document.ddd d/books-api/routes.ts repository directory/org.repository

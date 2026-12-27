@@ -20,11 +20,12 @@ system Consents {
         let r = Reply.create(code: cmd.code)
         return r.id
       }
-      queryHandler One(code: string): Reply? { return Reply.findBy(code: code) }
+      query One { code: string }
+      queryHandler One(q: One): Reply? { return Reply.findBy(code: q.code) }
     }
   }
   api ConsentApi has routes(of: Core) {
-    route GET "/one/{code}" -> Consent.One
+    route GET "/one/{code}" send Consent.One
     route POST "/notes" send Consent.Note
   }
   storage pg { type: postgres }

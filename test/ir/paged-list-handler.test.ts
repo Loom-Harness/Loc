@@ -11,7 +11,8 @@ system S {
   subdomain Sales {
     context Ordering has handlers {
       aggregate Order ${opts.agg ?? "has crud"} { code: string }
-      ${opts.handler === "command" ? "commandHandler" : "queryHandler"} ListOrders()${
+      ${opts.handler ?? "query"} ListOrders { }
+      ${opts.handler ?? "query"}Handler ListOrders(q: ListOrders)${
         opts.handler === "command" ? "" : `: ${opts.ret ?? "Order paged"}`
       } {
         let r = Order.all()

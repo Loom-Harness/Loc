@@ -24,14 +24,15 @@ system PagedPrincipal {
       retrieval MyOpen() of Request {
         where this.assignee == currentUser.id && this.open == true
       }
-      queryHandler AssignedToCaller(): Request paged {
+      query AssignedToCaller { }
+      queryHandler AssignedToCaller(q: AssignedToCaller): Request paged {
         let r = Request.all(ByAssignee(currentUser.id))
         return r
       }
     }
   }
   api LeaveApi has routes(of: Hr), pagedRoute(of: MyInbox), pagedRoute(of: MyOpen) {
-    route GET "/assigned_to_caller" -> Leave.AssignedToCaller
+    route GET "/assigned_to_caller" send Leave.AssignedToCaller
   }
   storage primary { type: postgres }
   resource leaveState { for: Leave, kind: state, use: primary }
