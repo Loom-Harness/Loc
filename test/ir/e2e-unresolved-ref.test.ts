@@ -119,6 +119,12 @@ describe("validator — e2e unresolved ref", () => {
     expect(codes).not.toContain("loom.e2e-unresolved-call");
   });
 
+  it("refuses a statement that calls a name, and names the bare `settle`", async () => {
+    expect(await codesFor("nonsense()")).toContain("loom.e2e-unresolved-call");
+    expect(await codesFor("settle()")).toContain("loom.e2e-unresolved-call");
+    expect(await codesFor("settle")).not.toContain("loom.e2e-unresolved-call");
+  });
+
   it("accepts an api-shaped body aimed at a UI-mounting deployable", async () => {
     // A fullstack platform carries either kind of block; the calls in the body
     // say which one this is.
