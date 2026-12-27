@@ -24,13 +24,13 @@ const { deployableView } = await OUT("ir/util/tenancy-view.js");
  *  declares them as text or a list of text.  A tenancy fixture's own rows are
  *  `acme`'s; `orgId` is the same claim under the name `tenancy-claim-name`
  *  gives it.  `ops.manage` is the permission `lifecycle-guard` asks for. */
-export const RUNNER_CLAIMS = { tenantId: "acme", orgId: "acme", role: "agent", permissions: ["ops.manage"] };
+export const RUNNER_CLAIMS = { tenantId: "00000000-0000-4000-8000-0000000000a1", orgId: "00000000-0000-4000-8000-0000000000a1", role: "agent", permissions: ["ops.manage"] };
 /** Same tenant, and a role and permission no fixture's `requires` accepts: only
  *  the authorization predicate can refuse it. */
 const UNAUTHORIZED_CLAIMS = { ...RUNNER_CLAIMS, role: "visitor", permissions: ["ops.none"] };
 /** The runner's granting claims in another tenant: only the tenant filter can
  *  hide a row from it. */
-const OTHER_TENANT_CLAIMS = { ...RUNNER_CLAIMS, tenantId: "globex", orgId: "globex" };
+const OTHER_TENANT_CLAIMS = { ...RUNNER_CLAIMS, tenantId: "00000000-0000-4000-8000-0000000000b2", orgId: "00000000-0000-4000-8000-0000000000b2" };
 
 const isText = (t) => t.kind === "primitive" && t.name === "string";
 

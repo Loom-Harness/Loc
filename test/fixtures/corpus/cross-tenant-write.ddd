@@ -34,7 +34,7 @@ system CrossTenantWrite {
       command CloseEverywhere { c: string }
       commandHandler CloseEverywhere(cmd: CloseEverywhere): int {
         let js = Job.all(ByCode(cmd.c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
-        for j in js { with currentTenant = j.tenantId { j.close() } }
+        for j in js { with currentTenant = j.tenant { j.close() } }
         return 1
       }
       // The block names one tenant: a row of any other refuses.

@@ -33,8 +33,8 @@ system TenantLinksSharing {
     context Directory has handlers, multitenancy {
       aggregate Partner is optimisticallyConcurrent { }
       seed default raw {
-        Partner { id: "b0000000-0000-4000-8000-000000000001", tenantId: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000002" }
-        Partner { id: "b0000000-0000-4000-8000-000000000002", tenantId: "a0000000-0000-4000-8000-000000000002", other: "a0000000-0000-4000-8000-000000000001" }
+        Partner { id: "b0000000-0000-4000-8000-000000000001", tenant: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000002" }
+        Partner { id: "b0000000-0000-4000-8000-000000000002", tenant: "a0000000-0000-4000-8000-000000000002", other: "a0000000-0000-4000-8000-000000000001" }
       }
       aggregate Doc is optimisticallyConcurrent, has sharing(partners: Partner), crud {
         title: string
