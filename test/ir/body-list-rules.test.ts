@@ -2,7 +2,7 @@
 // of body: one row per kind a rule is shown beyond the obvious entry points.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 const model = (members: string) => `
 system S {

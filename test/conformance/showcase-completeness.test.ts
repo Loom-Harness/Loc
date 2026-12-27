@@ -88,6 +88,12 @@ const ALLOWLIST = new Set<string>([
   // and `frontend-showcase-render.test.ts` renders this fixture through all of
   // them.  Covered by `test/language/validation/frame.test.ts` and the
   // `frame-ui` behavioral fixture.
+  // `x with { field: value }` is rendered by node and React only; the frozen
+  // backends this fixture is also generated for refuse it.  Booted by
+  // `test/fixtures/corpus/with-changes.ddd`.
+  "WithExpr",
+  "WithChanges",
+  "WithField",
   // The initial fill of a folded projection, and showcase.ddd holds no folded
   // projection.  Covered by `test/language-corpus/surface/migration.ddd`,
   // `test/system/migration-projection-fill.test.ts` and the migration-evolution

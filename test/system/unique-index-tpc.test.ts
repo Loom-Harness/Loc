@@ -11,8 +11,8 @@
 // `loom.unique-tpc-not-hierarchy-wide` because nothing spans the siblings.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import { validate } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;

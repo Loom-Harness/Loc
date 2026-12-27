@@ -31,7 +31,7 @@ async function parseFresh(src: string): Promise<{
   // Fresh service instance per test so the Parsed-phase hook
   // registration doesn't leak across cases.
   const services = createDddServices(NodeFileSystem);
-  const { parseHelper } = await import("langium/test");
+  const { parseHelper } = await import("../../_helpers/versioned.js");
   const helper = parseHelper(services.Ddd);
   const doc = await helper(withPlurals(src), { validation: true });
   return {

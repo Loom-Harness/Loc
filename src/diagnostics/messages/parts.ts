@@ -12,6 +12,13 @@ type Unset = { owner: unknown; name: unknown; part: unknown };
 /** The code first-segments this family owns. */
 export const segments = ["entity", "containment"] as const;
 
+/** A part type `part` that `sites`, two or more clauses of `owner`, contain. */
+export interface Repeated {
+  readonly owner: unknown;
+  readonly part: unknown;
+  readonly sites: unknown;
+}
+
 export const messages = {
   "loom.containment-cycle": (p: { agg: unknown; chain: unknown; part: unknown }) =>
     `Aggregate '${p.agg}' has a containment cycle: ${p.chain}. An aggregate is loaded as a ` +
@@ -23,6 +30,12 @@ export const messages = {
     `'${p.owner}.${p.name}' holds no part until something sets it, and a create of '${p.owner}' leaves it unset. Write \`contains ${p.name}: ${p.part}?\`, or, on an event-sourced aggregate, set \`${p.name}\` in every create.`,
   "loom.containment-required-unset#literal": (p: Unset) =>
     `This '${p.owner}' is built without '${p.name}'. Give it a '${p.name}', or write \`contains ${p.name}: ${p.part}?\` on '${p.owner}'.`,
+  "loom.containment-part-repeated-unsupported": (p: Repeated) =>
+    `Aggregate '${p.owner}' contains the part '${p.part}' more than once (${p.sites}), and its parts are stored in one table that does not tell them apart. ` +
+    `Give each its own part type (\`entity Spare${p.part} { … }\`), or contain one list and add a field that says which is which.`,
+  "loom.containment-part-repeated-unsupported#mixed": (p: Repeated) =>
+    `Aggregate '${p.owner}' contains the part '${p.part}' both itself and inside another part (${p.sites}). ` +
+    `Give the inner one its own part type (\`entity Inner${p.part} { … }\`).`,
   "loom.containment-optional-collection": (p: { name: unknown }) =>
     `Containment '${p.name}' is both a collection and optional — an empty collection already encodes absence; drop the '?'.`,
   "loom.containment-foreign-part": (p: { name: unknown; owner: unknown }) =>

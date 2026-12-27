@@ -49,13 +49,12 @@ describe("an aggregate has no JSON form", () => {
     expect(() => JSON.stringify({ rows: [row] })).toThrow(refusal);
   });
 
-  // A model's own member takes the name, so this class has no refusal.  #8507
-  // renames the member inside the class, and then this expects the refusal.
-  it("gap until #8507, due 2027-02-28: a class whose model declares `toJSON`", async () => {
-    expect(Date.now(), "#8507 is overdue").toBeLessThan(Date.parse("2027-03-01"));
+  // The class owns the name, so a model's member of it is spelled around.
+  it("a class whose model declares `toJSON` still refuses", async () => {
     const { Order } = await classes("derived toJSON: string = code");
     const row = Object.create(Order!.prototype);
     row._code = "A1";
-    expect(() => JSON.stringify(row)).not.toThrow();
+    expect(() => JSON.stringify(row)).toThrow("Order is answered through its serializer");
+    expect((row as { toJSON_: string }).toJSON_).toBe("A1");
   });
 });

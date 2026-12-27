@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // A `send` route's binding block and the `bytes(max: N)` type it binds the raw
 // body to: the validator rules.  The runtime behaviour (the raw body reaching

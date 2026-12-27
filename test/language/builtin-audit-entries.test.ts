@@ -57,6 +57,26 @@ describe("built-in AuditEntry", () => {
     expect(ctx.aggregates.some((a) => a.name === "AuditEntry")).toBe(true);
   });
 
+  it("is read by its own name, as any aggregate is", async () => {
+    const trail = (read: string) =>
+      system({
+        ctx: `query Trail { }  queryHandler Trail(q: Trail): AuditEntryResponse paged {
+        let r = ${read}.all()
+        return r
+      }
+      criterion TrailOf(row: string) of AuditEntry = targetId == row
+      query Of { row: string }
+      queryHandler Of(q: Of): AuditEntryResponse paged {
+        let r = ${read}.all(TrailOf(q.row))
+        return r
+      }`,
+      });
+    expect((await parseString(trail("AuditEntry"), { validate: true })).errors).toEqual([]);
+    const byName = await generateSystemFiles(trail("AuditEntry"));
+    const byRepository = await generateSystemFiles(trail("AuditEntries"));
+    expect([...byName]).toEqual([...byRepository]);
+  });
+
   it("a context that names neither sees none of it", async () => {
     const ctx = enrichedContexts(await buildLoomModel(system({ ctx: "" }))).find(
       (c) => c.name === "C",

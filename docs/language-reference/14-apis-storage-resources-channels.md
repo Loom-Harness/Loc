@@ -160,7 +160,9 @@ A routed handler returning a single-row `T?` over an aggregate (`query ByCode { 
 
 `httpStatus <Error> -> <Code>` overrides the HTTP status the RFC-7807 ProblemDetails translator emits for an exception-less operation returning that `error` variant. It only surfaces on an operation that actually returns the named error (`operation cancel(): Order or NotFound`); with no such operation it emits nothing, and the validator (`structural-checks.ts`) warns when a returned custom error has neither a stdlib default nor an `httpStatus` mapping (it would default to 500). The per-error → status map carries into every backend's error translator (`errorStatuses` in the IR; consumed by the .NET `[ProducesResponseType]`, Python `errors.py`, Java/Hono ProblemDetails emitters).
 
-A record's fields are scalars, ids, enums, value objects and lists of them. A value object, or a list of them, rides the JSON body. A workflow `create` may also take a whole `payload`, a named union (read off its tagged `type` wire) or a list of records; a route that starts it refuses (`loom.route-param-undecodable`) an event, which a caller could otherwise forge, a union arm that no body can rebuild, a response projection, and a record bound to the path, the query string or a header.
+A record's fields are scalars, ids, enums, value objects and lists of them. A value object, or a list of them, rides the JSON body. A workflow `create` may also take a whole `payload`, a named union (read off its tagged `type` wire) or a list of records; a route that starts it refuses (`loom.route-param-undecodable`) an event, which a caller could otherwise forge, a union arm that no body can rebuild, a response projection, a record bound to the path, the query string or a header, and a list bound to a path placeholder.
+
+A `GET` or `DELETE` route reads a list field of its record from one repeated query key: `ids: Order id[]` is `?ids=<a>&ids=<b>`, and a single `?ids=<a>` is a list of one. A required list that is left out answers 422, so an empty list needs an optional field (`Order id[]?`) or a method with a body.
 
 ### `send` — a route carries a request record
 

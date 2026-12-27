@@ -24,6 +24,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
+import { asRoot } from "../../_helpers/versioned.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const cli = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../bin/cli.js");
@@ -124,7 +125,7 @@ export function replay(platform: Platform): string[] {
   const merge = (): Run => ddd("generate", "system", "main.ddd", "-o", "app", "--merge");
   const check = (): number => ddd("generate", "system", "main.ddd", "-o", "app", "--check").status;
   const commitModel = (v: Variant, msg: string): void => {
-    fs.writeFileSync(path.join(repo, "main.ddd"), model(platform, v));
+    fs.writeFileSync(path.join(repo, "main.ddd"), asRoot(model(platform, v)));
     git("add", "-A");
     git("commit", "-q", "-m", msg);
   };

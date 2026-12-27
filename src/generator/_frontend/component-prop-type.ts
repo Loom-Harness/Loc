@@ -69,8 +69,9 @@ export function valueObjectIndex(
 }
 
 /** {@link valueObjectIndex} read off the Frontend Contract: the value objects
- *  of each of `contextNames` that serves an aggregate, in context order, the
- *  first declaration of a name winning. */
+ *  of each of `contextNames` that serves an aggregate, in context order, then the ones no
+ *  context owns (declared at the root, or built in), the first declaration of a name
+ *  winning. */
 export function valueObjectIndexOfContract(
   contract: FrontendContract,
   contextNames: readonly string[],
@@ -82,6 +83,9 @@ export function valueObjectIndexOfContract(
     for (const vo of contract.wire.valueObjects) {
       if (vo.context === ctx && !out.has(vo.name)) out.set(vo.name, vo);
     }
+  }
+  for (const vo of contract.wire.valueObjects) {
+    if (vo.context === undefined && !out.has(vo.name)) out.set(vo.name, vo);
   }
   return out;
 }

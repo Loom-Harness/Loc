@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { containsHatchTag } from "../../src/util/hatch.js";
 import { generateSystemResult } from "../_helpers/generate.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -101,7 +102,7 @@ describe("generate system / scaffold — hatch files", () => {
 
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hatch-preserve-"));
     const dddPath = path.join(tmp, "main.ddd");
-    fs.writeFileSync(dddPath, source);
+    fs.writeFileSync(dddPath, asRoot(source));
     const out = path.join(tmp, "out");
     const generate = () => runCli(["generate", "system", dddPath, "-o", out]);
     const scaffold = () => runCli(["scaffold", dddPath, "-o", out]);
