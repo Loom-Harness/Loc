@@ -426,8 +426,8 @@ system DevPlatform {
 
             criterion BySha(commitSha: string) of Build = this.commitSha == commitSha
 
-            // TestPrincipal — a context integration test runs as the dev-stub
-            // principal with the `as { … }` claims set; the same clause on a
+            // TestPrincipal — a context integration test runs as the default
+            // test principal with the `as { … }` claims set; the same clause on a
             // line of its own switches the principal for what follows.
             test "a build recorded by an admin reads back" as { role: "admin", permissions: ["builds.read"] } {
                 let b = Build.create(commitSha: "abc1234", buildState: Passed, total: 0, startedAt: now())
@@ -467,7 +467,7 @@ system DevPlatform {
 
                 // ImplementsDecl — explicit capability application.
 
-                invariant handleMustDifferFromEmail: handle != email
+                invariant handleMustDifferFromEmail: handle != exposed(email)
                 private invariant handleMustBeLowercaseStartingWithLetter: handle.matches("^[a-z][a-z0-9_]*$")
                 derived display: string = handle
             }

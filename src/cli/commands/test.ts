@@ -115,7 +115,7 @@ export function registerTestCommand(program: Command): void {
     )
     .option("--fast", "the in-process run; the default, and the only mode")
     .option("-o, --out <dir>", "the generated tree that holds your extern implementation files")
-    .option("--claims <json>", "claims of the signed-in development user, as a JSON object")
+    .option("--claims <json>", "claims of the caller a test without `as` runs as, as a JSON object")
     .option("--locales <dir>", "translator tree (default: locales/ beside the .ddd)")
     .option("--timeout <seconds>", "how long the tests may take", "60")
     .option("--json", "print the report as JSON; `ddd verify --results` reads it")

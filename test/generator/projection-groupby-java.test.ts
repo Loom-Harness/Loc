@@ -22,6 +22,7 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const SRC = `system Shop {
   roles { admin }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }

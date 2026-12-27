@@ -11,6 +11,7 @@ import { parseString } from "../_helpers/parse.js";
 const model = (members: string, pin: string) => `system S {
   roles { operator }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops { context Halls has handlers {
     event Rung { note: Note id, pin: string ${pin} }
     channel Bells { carries: Rung  delivery: queue  retention: work }

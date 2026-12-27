@@ -24,10 +24,9 @@
 //   - `exempt`   — every folded event is tenant-less (`crossTenant`): there is no
 //                  tenant to leak, so the fold carries no tenant column and
 //                  reads unscoped;
-//   - `mixed`    — some folded event is tenant-less and some carries a tenant: one
-//                  row would fold both under one key, so the shape is refused
-//                  (`loom.tenancy-folded-projection-mixed`);
-//   - `scoped`   — every folded event carries a tenant.
+//   - `scoped`   — some folded event carries a tenant.  What the tenant-less ones
+//                  beside it write is stored once for every tenant and read
+//                  beside each tenant's row (`src/ir/plan/fold-parts.ts`).
 //
 // An event a fold names but no context declares counts as carrying a tenant:
 // scoping is the fail-closed default.
@@ -38,7 +37,7 @@ import { eventOrg } from "../util/tenant-stance.js";
 import { foldRowReadScope, type ReadScope } from "./read-scope.js";
 import { STREAM_TENANT_METADATA, type StreamTenantMetadataField } from "./stream-tenancy.js";
 
-export type FoldTenancyVerdict = "unscoped" | "exempt" | "mixed" | "scoped";
+export type FoldTenancyVerdict = "unscoped" | "exempt" | "scoped";
 
 /** The events a fold consumes, split by their tenant (`Ctx.Event` names; an
  *  event no context declares is listed under `tenant` by its bare name). */
@@ -85,8 +84,17 @@ export function foldTenancyVerdict(
 ): FoldTenancyVerdict {
   if (!sys.tenancy || !isMaterializedProjection(proj)) return "unscoped";
   const e = foldEventOrgs(proj, sys);
-  if (e.none.length > 0) return e.org.length > 0 ? "mixed" : "exempt";
-  return "scoped";
+  return e.org.length === 0 && e.none.length > 0 ? "exempt" : "scoped";
+}
+
+/** The tenant-less events a scoped fold folds, by the names its handlers take
+ *  them under (`ProjectionIR.foldSharedEvents`). */
+export function sharedFoldEvents(
+  proj: ProjectionIR,
+  sys: Pick<SystemIR, "tenancy" | "subdomains">,
+): Pick<ProjectionIR, "foldSharedEvents"> {
+  const names = foldEventOrgs(proj, sys).none.map((n) => n.slice(n.lastIndexOf(".") + 1));
+  return names.length > 0 ? { foldSharedEvents: names } : {};
 }
 
 /** The tenancy fact of a folded projection, or undefined when its rows carry

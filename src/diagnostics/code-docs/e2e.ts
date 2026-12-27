@@ -2,9 +2,9 @@
 // (`../messages/e2e.ts`).
 
 export const anchors: Readonly<Record<string, string>> = {
-  "loom.e2e-principal-claim-not-carried": "18-testing.md#running-as-a-principal",
   "loom.e2e-advance-placement": "18-testing.md#advance--moving-time",
   "loom.e2e-principal-member": "18-testing.md#running-as-a-principal",
+  "loom.e2e-principal-without-auth": "18-testing.md#running-as-a-principal",
   "loom.e2e-principal-ui": "18-testing.md#running-as-a-principal",
   "loom.e2e-unsupported-statement":
     "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",

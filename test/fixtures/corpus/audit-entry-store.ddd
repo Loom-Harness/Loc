@@ -7,6 +7,7 @@
 system AuditEntryStore {
   roles { agent }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Vault has handlers {
       // An ungated aggregate beside the store: the authz ladder seeds a row

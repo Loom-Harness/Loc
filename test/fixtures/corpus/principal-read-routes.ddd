@@ -14,6 +14,7 @@
 // The default test principal's id ends in 1, and its `name` is "name".
 system PrincipalRoutes {
   user { id: guid  name: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Field {
     context Work has handlers {
       aggregate Job is optimisticallyConcurrent, has crud {

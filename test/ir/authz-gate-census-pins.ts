@@ -80,7 +80,7 @@ import { CORPUS } from "../fixtures/corpus/manifest.js";
 //  4. What a ladder on those fixtures CAN say — and what nothing said before —
 //     is the CONTROL: on a surface with NO gate, the second principal must NOT
 //     be refused.  Without it the whole ladder tier can be green for the wrong
-//     reason: if the dev-stub verifier ever began answering 403 for an
+//     reason: if the verifier ever began answering 403 for an
 //     unrecognised role, every `unauthorized: 403` arm in `auth-simple`,
 //     `auth-oidc`, `read-gates` and `lifecycle-guard` would pass while proving
 //     nothing about any gate.  Added on `field-mask` (auth-required, no gate on
@@ -225,12 +225,12 @@ export const R = {
     REDIRECTED_TO_EMITTED_CENSUS,
   /** UNREACHABLE (harness identity).  A row filter keyed on `currentUser.id`
    *  (`exists Share as s where s.grantee == currentUser.id`): both harness
-   *  identities carry the dev stub's built-in zero-guid id, so neither can be
+   *  identities carry the default principal's id, so neither can be
    *  refused by it.  The refused side is asserted by the fixture itself — a
    *  row its filter hides reads `toThrow(404)`. */
   sharedPrincipalId:
-    "row filter keyed on `currentUser.id`, which both harness identities share (the dev stub's " +
-    "zero guid), so neither can be refused by it; the fixture's own `toThrow(404)` reads of a " +
+    "row filter keyed on `currentUser.id`, which both harness identities share (the default " +
+    "principal's), so neither can be refused by it; the fixture's own `toThrow(404)` reads of a " +
     "hidden row assert the refused side" +
     REDIRECTED_TO_EMITTED_CENSUS,
   /** UNREACHABLE (shape).  A read mask redacts a FIELD inside a 200; there is no
@@ -302,10 +302,10 @@ export const R = {
     "have no org: every caller is refused, asserted by the `test e2e` of `tenant-membership`, " +
     "`effective-permissions` and `registry-founded`",
   /** UNREACHABLE (harness identity).  `requires !currentUser.isSystem` refuses
-   *  only the system principal, which no HTTP request carries, and the
-   *  anonymous caller, which the dev stub does not have. */
+   *  only the system principal, which no HTTP request carries, and an
+   *  anonymous one, whose 401 does not show that the gate runs. */
   signedInGate:
-    "signed-in gate (`!currentUser.isSystem`): no HTTP caller of the dev stub can be refused by " +
+    "signed-in gate (`!currentUser.isSystem`): no signed-in HTTP caller can be refused by " +
     "it; that the route is not anonymous is asserted by `test/macro/tenant-membership.test.ts`",
   contradictoryGates:
     "the surface's own `requires` and a gate its body meets name different roles, so no principal " +

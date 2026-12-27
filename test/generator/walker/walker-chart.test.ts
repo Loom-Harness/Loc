@@ -79,8 +79,9 @@ describe("Chart walker emit (react + shadcn)", () => {
     // to a number: a `money` field parses client-side into a `Decimal`, which
     // recharts accepts and then renders nothing.  Projecting (rather than
     // spreading `...r`) also drops the sibling money columns.
-    expect(page).toContain(
-      "data={ (listSalesByStatus.data?.items ?? []).map((r) => ({ status: r.status, revenue: Number(r.revenue) })) }",
+    // The enum column shows its label.
+    expect(page).toMatch(
+      /data=\{ \(listSalesByStatus\.data\?\.items \?\? \[\]\)\.map\(\(r\) => \(\{ status: .*\(r\.status\), revenue: Number\(r\.revenue\) \}\)\) \}/,
     );
     expect(page).not.toContain("unresolved");
     expect(page).not.toContain("undefined.");

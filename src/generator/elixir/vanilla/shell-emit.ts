@@ -19,7 +19,6 @@ import {
 } from "../../../ir/types/loom-ir.js";
 import { AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../util/dev-claims.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
@@ -32,7 +31,6 @@ import {
 import type { BootRequiredSetting } from "../../_auth/boot-required.js";
 import { NPM_FETCH_RETRY_FLAGS } from "../../_docker/node-stage.js";
 import { uiUsesLocaleSwitcher } from "../../_frontend/locale-switcher-use.js";
-import { renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { packChromeCatalog } from "../../_packs/pack-chrome.js";
 import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
@@ -230,7 +228,7 @@ export function emitVanillaShellFiles(
       schedulerChildren,
       preEndpointChildren,
       seedModules,
-      authEnabled && !oidc ? devAuthBootLog() : elixirBootRequiredAuth(appName, bootRequired),
+      elixirBootRequiredAuth(appName, bootRequired),
     ),
   );
   // `mix run priv/repo/seeds.exs` — the canonical Phoenix manual entry, over
@@ -1076,13 +1074,9 @@ ${sseLines}
     })
     .join("\n");
   // Seed the Phoenix session's `current_user` so LiveAuth.on_mount can gate
-  // LiveViews: under OIDC from the verified `session` cookie (the `auth: ui`
-  // frontend guard); under the dev stub from an `x-dev-claims` header,
-  // when one is sent (LiveAuth's dev_user fallback covers the rest).  Runs
-  // right after `:fetch_session`.
-  const browserAuthPlug = authEnabled
-    ? `\n    plug ${webModule}.Platform.${oidc ? "BrowserAuth" : "DevBrowserAuth"}`
-    : "";
+  // LiveViews, from the verified `session` cookie (the `auth: ui` frontend
+  // guard).  Runs right after `:fetch_session`.
+  const browserAuthPlug = authEnabled ? `\n    plug ${webModule}.Platform.BrowserAuth` : "";
   // The locale plug runs right after the session loads (it stores the result in
   // it) and before the root layout renders `<html lang dir>`.
   const localePlug = localeNegotiation ? `\n    plug ${webModule}.LocalePlug` : "";
@@ -2161,8 +2155,6 @@ config :phoenix, :plug_init_mode, :runtime
 ${jwks}`;
 }
 
-/** The one boot line saying whether the dev-stub login is on — an
- *  `auth: required` system with no `auth { oidc }` block. */
 /** The model binds these auth settings to env(…), so there is no fallback:
  *  the release refuses to boot without them (a raise in \`start/2\` fails the
  *  application, and the VM exits non-zero) rather than answer every request
@@ -2188,16 +2180,5 @@ function elixirBootRequiredAuth(
     '    raise "missing required auth setting #{setting}: set #{Enum.join(vars, " or ")}"',
     "  end",
     "end",
-  ];
-}
-
-function devAuthBootLog(): string[] {
-  const disabled = renderPhoenixLogCall("authDevStubDisabled", [
-    { name: "reason", valueExpr: JSON.stringify(DEV_AUTH_DISABLED_LOG) },
-  ]);
-  return [
-    `if System.get_env("${DEV_AUTH_ENV}") == "1",`,
-    `  do: ${renderPhoenixLogCall("authDevStubRegistered")},`,
-    `  else: ${disabled}`,
   ];
 }

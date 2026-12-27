@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "2075ecbe87c4c1fd03466455038d5fcf2b52a8ff5c5f0587454c3faab6f5f048"
+  "why": "OIDC or no auth (#5153): the shared decision removes the development login from every backend. Over the 162 locked inputs that sign callers in, the generated output differs only in lines that name that login.",
+  "reviewUntil": "2027-01-24",
+  "hash": "d6a737876a522b72723217ba43c5b1c0b700f89b964d341a20ec0b83da6d5142"
 }

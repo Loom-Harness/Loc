@@ -90,9 +90,10 @@ import {
   renderRouteLink,
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
-import { localizedModelText } from "./i18n-emit.js";
+import { localizedModelTextNode } from "./i18n-emit.js";
 import { storeMemberLocal } from "./js-target-helpers.js";
 import { emitUserComponent, renderQueryView } from "./primitives/controls.js";
+import { isReferencePair } from "./reference-pair.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
 import { wirePackChromeImport } from "./render-primitive.js";
 import { readPartValue, viewOverAnswer } from "./shared/api-answer.js";
@@ -474,6 +475,8 @@ export function walkBody(
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
   /** See `WalkEnv.storeReserved`. */
   storeReserved: ReadonlySet<string> | undefined = undefined,
+  /** See `WalkEnv.awaiting`. */
+  awaiting: ReadonlyMap<string, string[]> = new Map(),
 ): WalkResult {
   const apiParamNames = new Map<string, string>();
   for (const p of apiParams) apiParamNames.set(p.name, p.apiName);
@@ -487,6 +490,7 @@ export function walkBody(
     paramTypes,
     pageRoutes,
     navGates,
+    awaiting,
     authUi,
     i18nPrefix,
     usedParams: new Set(),
@@ -622,6 +626,8 @@ export interface WalkEnv {
   routeBase?: string;
   paramNames: ReadonlySet<string>;
   stateNames: ReadonlySet<string>;
+  /** The page's actions and what a run of each awaits (`awaitingActions`). */
+  awaiting?: ReadonlyMap<string, string[]>;
   /** Page/component `derived` binding names.  A body ref to one resolves
    *  to the hoisted computed (read with the same per-framework idiom as a
    *  state read — React bare, Vue `.value` in handler, Angular `()`); the
@@ -1121,7 +1127,7 @@ export function walk(
       return emitComponent(expr, ctx, depth, slot);
     case "modelText":
       // `label(…)` / `plural(…)` as a markup child — its translated text.
-      return ctx.target.renderInterpolation(localizedModelText(ctx, expr.key, expr.defaultText), {
+      return ctx.target.renderInterpolation(localizedModelTextNode(ctx, expr), {
         kind: "primitive",
         name: "string",
       });
@@ -1586,12 +1592,32 @@ export function renderActionHandlers(
         : baseCtx.target.framework === "react"
           ? wireTsOfActionParam(action)
           : undefined;
+    const typedParam = `${param ?? ""}${param && paramTs ? `: ${paramTs}` : ""}`;
+    if (isAsync && isReferencePair(baseCtx)) {
+      addPageImport(baseCtx, "../platform/use-action", "useAction");
+      out.push(
+        `const ${action.name} = useAction(async (${typedParam}) => { ${bodyStmts.join(" ")} });`,
+      );
+      continue;
+    }
     out.push(
       baseCtx.target.renderNamedHandler?.(action.name, param, bodyStmts, { async: isAsync }) ??
-        `const ${action.name} = ${asyncKw}(${param ?? ""}${param && paramTs ? `: ${paramTs}` : ""}) => { ${bodyStmts.join(" ")} };`,
+        `const ${action.name} = ${asyncKw}(${typedParam}) => { ${bodyStmts.join(" ")} };`,
     );
   }
   return out.join("\n");
+}
+
+/** action → the awaiting actions a run of it starts, itself or through a
+ *  sibling it calls: what the control bound to it waits for. */
+export function awaitingActions(actions: readonly ActionIR[]): ReadonlyMap<string, string[]> {
+  const awaiting = new Set(actions.filter((a) => a.body.some(stmtIsAwaited)).map((a) => a.name));
+  return new Map(
+    actions.map((a) => [
+      a.name,
+      [...closeUsedActions(actions, new Set([a.name]))].filter((n) => awaiting.has(n)),
+    ]),
+  );
 }
 
 /** True when a statement — or a nested arm / `else` body — contains an awaited
@@ -2346,7 +2372,7 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
     case "modelText":
       // `label(…)` / `plural(…)` — the identity-keyed translation call, or the
       // English default when the UI has no translation runtime.
-      return localizedModelText(ctx, expr.key, expr.defaultText);
+      return localizedModelTextNode(ctx, expr);
     case "i18nFormat":
       // Transparent i18n wrapper (M-T1.11).  When a body opts into i18n the
       // format is spliced into the ICU message by `icuFromConcat`/`localizedRaw`
@@ -2668,6 +2694,8 @@ function emitVariantMatch(
       walkExprDeep(detected.instanceId, (e) => {
         if (e.kind === "ref" && ctx.lambdaParams.has(e.name)) perCall = true;
       });
+      // Nor can one named by a read's record, which is absent until it answers.
+      if (isReferencePair(ctx) && instance?.includes(".data.")) perCall = true;
     }
     const binding = bindAccess(detected, ctx, (e) => emitExpr(e, ctx), {
       ...(perCall ? { perCall } : { bindingArgs: [`${routeId} ?? ""`] }),
@@ -2725,8 +2753,10 @@ function emitVariantMatch(
   if (errorVariants.length > 0) noteAccessErrorType(ctx, addPageImport);
   const elseBody = stmt.elseBody?.map((s) => emitStmt(s, ctx));
   const okArm = arms.find((_, i) => stmt.arms[i]!.ok);
+  const live = isReferencePair(ctx);
   // A refusal reaches the `else` as an `ApiError`.
-  if (okArm && elseBody) noteAccessErrorType(ctx, addPageImport);
+  if (okArm && elseBody && !live) noteAccessErrorType(ctx, addPageImport);
+  if (live && !elseBody) addPageImport(ctx, "../lib/refusal-toast", "showRefusalToast");
 
   return ctx.target.renderVariantMatch({
     mutationVar,
@@ -2736,6 +2766,7 @@ function emitVariantMatch(
     errorVariants,
     elseBody,
     ...(okArm ? { okBody: okArm.body } : {}),
+    ...(live ? { live } : {}),
   });
 }
 

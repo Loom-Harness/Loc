@@ -98,21 +98,12 @@ export const LogEvents = {
   healthOk: { event: "health_ok", level: "debug", fields: ["checks"] },
   healthDegraded: { event: "health_degraded", level: "debug", fields: ["checks"] },
   authEnabled: { event: "auth_enabled", level: "info", fields: ["required"] },
-  // Verifier-registration lifecycle (auth.md).  Emitted once at boot by the
-  // backends that wire a token verifier: `auth_oidc_verifier_registered`
-  // when a real OIDC verifier is installed, `auth_dev_stub_registered` (warn)
-  // when the dev-only accept-everything stub is — the warn level makes a
-  // production deploy that forgot to swap the stub loud in the log stream.
+  // Emitted once at boot by a backend that verifies tokens (auth.md).
   authOidcVerifierRegistered: {
     event: "auth_oidc_verifier_registered",
     level: "info",
     fields: [],
   },
-  authDevStubRegistered: { event: "auth_dev_stub_registered", level: "warn", fields: [] },
-  // The dev stub is installed (no `auth { oidc }` block) but DEV_AUTH is
-  // not 1, so it refuses every request: one line at boot says why every
-  // authenticated request answers 401.
-  authDevStubDisabled: { event: "auth_dev_stub_disabled", level: "error", fields: ["reason"] },
   // The OIDC verifier refused a presented token (bad signature / iss / exp /
   // aud, or a discovery / JWKS failure) and answers 401.  Every verifier
   // swallows the exception to keep the 401 a 401 (never a 500), which used to
