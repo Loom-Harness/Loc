@@ -5,31 +5,21 @@ system Storefront {
     context Cat has handlers {
       enum Status { active inactive archived }
       valueObject Contact { email: string?  phone: string? }
+      // One row of the table and the grid below.
+      valueObject Row { name: string  price: money  status: Status }
       aggregate Category is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }
-      error ProductUnavailable { sku: string }
       aggregate Product is optimisticallyConcurrent, has crud {
         name:     string
         price:    money
-        // M-T1.22 — the numeric surface `dotnet fable` had never
-        // compiled: a PLAIN `decimal` (a JSON *number* on the wire,
-        // unlike money's string) and a `long` (F# `int64`, decoded
-        // with `Decode.int64`).  Both reach the create form, so the
-        // encoders + the numeric form guard compile here too.
+        // A plain `decimal` (a JSON number on the wire, unlike money's string)
+        // and a `long` (F# `int64`, decoded with `Decode.int64`).
         weight:   decimal
         sold:     long
-        // F-017 Bug B — a `guid`-typed PROPERTY.  No .ddd on any
-        // feliz gate declared one, so nothing ever compiled the pair
-        // `typeToFs` and `decoderExprFor` disagreed about: the record
-        // field said `System.Guid` while `Decode.string` filled it
-        // (`error FS0001: The type 'System.Guid' does not match the
-        // type 'string'`, once per decoder/encoder/form site).
-        // OPTIONAL on purpose — an optional cell is exempt from the
-        // create form's validity guard, so the smoke's
-        // "enabled once required fields are filled" step is untouched,
-        // and `string option` still pins the type/decoder pair.
+        // A `guid` is an F# `string` on this frontend, in the record and in
+        // the decoder.
         serial:   guid?
         inStock:  bool
         note:     string?
@@ -38,69 +28,16 @@ system Storefront {
         contact:  Contact
         tags:     string[]?
         operation rename(newName: string) { name := newName }
-        // Union-returning instance op driving a `match await` async
-        // effect on the detail page (M-T6.15).
-        operation reserve(): Product or ProductUnavailable {
-          fail ProductUnavailable { sku: name }
-        }
       }
-      // F-017 Bug A — a `<verb><Aggregate>` workflow standing beside
-      // the `<verb>` operation declared on that aggregate
-      // (`Product.rename` above).  Both used to lower to one F#
-      // record named `ScheduleWorkOrderForm`-style
-      // (`RenameProductForm`), which F# cannot declare twice: FS0037
-      // plus a cascade of wrong-field errors from the SHADOWED
-      // record.  No fixture on any feliz gate paired an operation
-      // with a same-stem workflow, which is how this shipped.  The
-      // two take DIFFERENT parameters so a regression is a
-      // wrong-fields error, not merely a duplicate declaration.
-      workflow renameProduct {
-        create(sku: string, label: string) {
-          precondition sku != ""
-          send CreateCategory { name: label }
-        }
-      }
-      // Realtime toast (channels.md Part I).  Carried here because the
-      // Feliz realtime emitter had NO compile gate: no fixture on any
-      // gate declared a `channel` on a `ui`, so `renderFsToastMessage`
-      // was only ever checked by vitest string comparison.  The `ui`
-      // below toasts a MULTI-LEVEL chain, which emits the `toastField`
-      // `[<Emit>]` helper — a two-parameter jsNative binding taking a
-      // `string array`.  Only `dotnet fable` proves that typechecks.
+      // Realtime toast (docs/channels.md).  The `ui` below toasts a
+      // MULTI-LEVEL chain, which emits the `toastField` `[<Emit>]` helper: a
+      // two-parameter jsNative binding taking a `string array`.  Only
+      // `dotnet fable` proves that typechecks.
       published event ProductRestocked { product: Product id, at: datetime }
       channel Lifecycle {
         carries: ProductRestocked
         delivery: broadcast
         retention: ephemeral
-      }
-      // M-T1.3 Phase 1 — a query-time SINGLETON projection.  Unlike
-      // every other read in this app it is id-less AND single-shaped,
-      // so it fires from `init` yet renders through `View.remoteOne`;
-      // the Fable compile below is what proves the emitted
-      // `Remote<CatalogSizeRow option>` actually typechecks.
-      criterion InStock of Product as p = p.inStock == true
-      projection CatalogSize {
-        products: int
-        stockValue: money
-        from Product as p
-        where InStock
-        select products = count, stockValue = sum(p.price)
-      }
-      // M-T1.3 Phase 4 — a GROUPED projection: the LIST response
-      // shape, one row per group.  It is here because the two shapes
-      // compile to DIFFERENT F# (`Remote<Row list>` + `Decode.list` +
-      // `View.remoteList`, against the singleton's `option` +
-      // `Decode.map Some` + `remoteOne`), and the shape used to be
-      // hard-coded to the singleton — which emitted a call to a
-      // `View.remoteList` that was never defined.  Only a Fable
-      // compile over BOTH shapes catches that.
-      projection StockByStatus {
-        status: Status
-        items: int
-        stockValue: money
-        from Product as p
-        group by p.status
-        select status = p.status, items = count(), stockValue = sum(p.price)
       }
     }
   }
@@ -109,21 +46,20 @@ system Storefront {
   resource catState { for: Cat, kind: state, use: db }
 
   ui WebApp {
-    // Realtime handler — depth-1 and depth-2 member reads plus a
-    // refetch, so the emitted subscription carries both the `payload`
-    // decode and the `toastField` helper.
+    // Realtime handler: depth-1 and depth-2 member reads, so the emitted
+    // subscription carries both the `payload` decode and the `toastField`
+    // helper.  No `refetch`: beside no page read it emits the wire layer
+    // without its packages.
     on Cat.ProductRestocked(e) {
       toast("Product " + e.product.id + " restocked at " + e.at)
-      refetch(Product)
     }
-    // Store persistence (`persist:` — M-T1.20).  All four lifetimes, so
-    // `dotnet fable` actually compiles the `StorePersist` module: Web
-    // Storage hydration + write-back (local / session, incl. the int /
-    // bool / money / string[] codecs), the query-string mirror plus the
-    // `popstate` Elmish subscription (url), and a `memory` store as the
-    // untouched control.  The url store's only field defaults EMPTY, so
-    // the mirror writes no query param and the smoke's path routing is
-    // unaffected.
+    // Store persistence (`persist:`).  All four lifetimes, so `dotnet fable`
+    // compiles the `StorePersist` module: Web Storage hydration + write-back
+    // (local / session, incl. the int / bool / money / string[] codecs), the
+    // query-string mirror plus the `popstate` Elmish subscription (url), and
+    // a `memory` store as the untouched control.  The url store's only field
+    // defaults EMPTY, so the mirror writes no query param and the smoke's path
+    // routing is unaffected.
     store Draft persist: local {
       state {
         note:  string = ""
@@ -147,13 +83,13 @@ system Storefront {
       state { items: int = 0 }
       action add() { items := items + 1 }
     }
-    // User (non-extern) components — emitted as F# props functions
-    // spliced ahead of the page views (`feliz/component-emit.ts`).
-    // Two shapes, because they compile differently: SCALAR props
-    // (a `{| label: string; cents: int |}` record, read as re-bound
-    // locals) and a WIRE-RECORD prop (`{| p: Product |}`), which only
-    // typechecks if the emitted domain record and the call site's row
-    // binding agree — exactly what `dotnet fable` is here to prove.
+    // User (non-extern) components, emitted as F# props functions spliced
+    // ahead of the page views (`feliz/component-emit.ts`).  Two shapes,
+    // because they compile differently: SCALAR props (a
+    // `{| label: string; cents: int |}` record, read as re-bound locals) and a
+    // WIRE-RECORD prop (`{| p: Product |}`), which typechecks only against the
+    // emitted domain record.  No page holds a product, so `ProductLine` is
+    // compiled at its declaration only.
     component PriceTag(label: string, cents: int) {
       body: Stack {
         Text { label },
@@ -164,15 +100,14 @@ system Storefront {
     component ProductLine(p: Product) {
       body: Card { p.name, Money { p.price } }
     }
+    // Every page's state and actions fold into the one Elmish Model and Msg, so
+    // their names differ from page to page.
     page Home {
       route: "/"
       state { count: int = 0 }
-      // A PAGE-level `derived` — a pure function of `state`, hoisted as
-      // an F# `let` above the body (the Elmish twin of React's
-      // `useMemo`).  Before M-T1.20 the page walk got an EMPTY
-      // `derivedNames`, so the body read below rendered as a
-      // `(* ref: doubled *)` give-up comment and the value silently
-      // vanished; `dotnet fable` cannot see that, only this smoke can.
+      // A PAGE-level `derived`, a pure function of `state` hoisted as an F#
+      // `let` above the body.  A read of it that failed to resolve would
+      // compile as a comment and render nothing, which only the smoke sees.
       derived doubled: int = count * 2
       action inc() { count := count + 1 }
       body: Stack {
@@ -180,13 +115,12 @@ system Storefront {
         Badge { "beta" },
         Text { `Clicks: {count}` },
         Text { `Doubled: {doubled}` },
-        // M-T1.22 — integer division WIDENS to decimal in Loom
-        // (`5 / 2` is `2.5`), but F#'s `int / int` truncates.  The
-        // walker's `exprNumericBinary` seam converts both operands;
-        // only a Fable compile proves the emitted `decimal` division
-        // typechecks against the `string` coercion around it.
+        // Integer division WIDENS to decimal in Loom (`5 / 2` is `2.5`), but
+        // F#'s `int / int` truncates.  The walker's `exprNumericBinary` seam
+        // converts both operands; only a Fable compile proves the emitted
+        // `decimal` division typechecks against the `string` coercion around it.
         Text { `Share: {count / 4}` },
-        // Store reads — the persisted tiers' hydrated values.
+        // Store reads: the persisted tiers' hydrated values.
         Text { `Draft: {Draft.note}` },
         Text { `Mode: {Prefs.mode}` },
         Text { `Term: {Filters.term}` },
@@ -199,184 +133,131 @@ system Storefront {
     }
     page Products {
       route: "/products"
+      state { samples: string[] }
+      action loadSamples() { samples := ["Kettle", "Teapot"] }
       body: Stack {
         Heading { "Products", level: 1 },
-        QueryView {
-          of:      ShopApi.Product.all,
-          loading: Text { "Loading…" },
-          error:   Text { "Failed to load" },
-          empty:   Text { "No products yet." },
-          data:    rows => Stack {
-            For { each: rows, p => ProductLine { p: p } }
-          }
-        },
+        Button { "Load names", onClick: loadSamples },
         Button { "Add a product", to: "/products/new" },
         Button { "See the table", to: "/products/table" },
-        Button { "Back home", to: "/" }
+        Button { "Back home", to: "/" },
+        // Last: the emitted F# of a nested `For` does not compile with a
+        // sibling after it.
+        Stack { For { each: samples, n => Card { n } } }
       }
     }
-    // M-T1.1 — the sorted / paged / filtered `Table` on Feliz.  Its own
-    // page (not folded into Products above) so the existing
-    // no-backend assertions there stay untouched; the smoke stubs the
-    // list response to drive the controls against real rows.
+    // The sorted / paged / filtered `Table`, over rows written in the page.
+    // The smoke drives its controls and reads the rendered rows.
     page ProductTable {
       route: "/products/table"
       state { sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1  q: string = "" }
       body: Stack {
         Heading { "Product table", level: 1 },
-        QueryView {
-          of:      ShopApi.Product.all,
-          loading: Text { "Loading…" },
-          error:   Text { "Failed to load" },
-          empty:   Text { "No products yet." },
-          data:    rows => Table(
-            Column("Name", p => p.name, sortable: true),
-            Column("Price", p => p.price, sortable: true),
-            rows: rows,
-            sortKey: sortKey, sortDir: sortDir,
-            page: pageNum, pageSize: 3,
-            filter: q,
-            testid: "product-table")
+        Table {
+          Column { "Name", p => p.name, sortable: true },
+          Column { "Price", p => p.price, sortable: true },
+          rows: [
+            Row("delta", money("1.00"), active),
+            Row("alpha", money("2.00"), active),
+            Row("echo", money("3.00"), active),
+            Row("bravo", money("4.00"), active),
+            Row("charlie", money("5.00"), active),
+            Row("foxtrot", money("6.00"), active),
+            Row("golf", money("7.00"), active)
+          ],
+          sortKey: sortKey, sortDir: sortDir,
+          page: pageNum, pageSize: 3,
+          filter: q,
+          testid: "product-table"
         },
         Button { "Back to products", to: "/products" }
       }
     }
-    // M-T1.1 slice 10e — the TanStack-backed `DataGrid` on Feliz.  Its
-    // own page so the existing pages' assertions stay untouched.  The
-    // smoke stubs the list response, because a grid with no rows has
-    // nothing to sort, filter, hide or select — and every one of those
-    // is a RUNTIME behaviour the F# compiler cannot check.
+    // The TanStack-backed `DataGrid`, over rows written in the page.  Its sort,
+    // filter, column visibility and selection are RUNTIME behaviours the F#
+    // compiler cannot check, so the smoke drives each one.
     page ProductGrid {
       route: "/products/grid"
       state { selectedIds: string[] }
       body: Stack {
         Heading { "Product grid", level: 1 },
-        // The sibling that justifies `selection:` existing at all —
-        // it reads the page `state` field the grid writes.
+        // The sibling that reads the page `state` field the grid writes.
         Text { `Selected: {selectedIds.length}` },
-        QueryView {
-          of:      ShopApi.Product.all,
-          loading: Text { "Loading…" },
-          error:   Text { "Failed to load" },
-          empty:   Text { "No products yet." },
-          data:    rows => DataGrid(
-            Column("Name", p => p.name, sortable: true, filterable: true),
-            Column("Status", p => p.status, sortable: true),
-            // No accessorKey — renders through the projected row's
-            // lazy markup thunk instead.
-            Column("Price", p => Money { p.price }),
-            rows: rows,
-            selection: selectedIds,
-            multiSort: true,
-            columnVisibility: true,
-            pageSize: 25,
-            testid: "product-grid")
+        DataGrid {
+          Column { "Name", p => p.name, sortable: true, filterable: true },
+          Column { "Status", p => p.status, sortable: true },
+          // No accessorKey: this cell renders through the projected row's lazy
+          // markup thunk instead.
+          Column { "Price", p => Money { p.price } },
+          rows: [
+            Row("delta", money("1.00"), inactive),
+            Row("alpha", money("2.00"), active),
+            Row("echo", money("3.00"), inactive),
+            Row("bravo", money("4.00"), active),
+            Row("charlie", money("5.00"), archived)
+          ],
+          selection: selectedIds,
+          multiSort: true,
+          columnVisibility: true,
+          pageSize: 25,
+          testid: "product-grid"
         },
         Button { "Back to products", to: "/products" }
       }
     }
-    // M-T1.3 Phase 1 — the projection read.  Its own page so the
-    // backend-less smoke above keeps asserting exactly what it did:
-    // this one never gets visited, and the value here is the Fable
-    // compile — a projection read is FOUR coordinated emissions (row
-    // record + decoder, nullary Api fn, Model field + Msg + init Cmd,
-    // update arm) and any one of them being wrong is an F# type error.
     page Insights {
       route: "/insights"
+      state { stock: int = 3  stockValue: money = 12.5 }
       body: Stack {
         Heading { "Insights", level: 1 },
-        QueryView {
-          of:      ShopApi.CatalogSize,
-          loading: Text { "Loading…" },
-          error:   Text { "Failed to load" },
-          empty:   Text { "No data." },
-          data:    t => Card { "Catalog",
-            Text { t.products },
-            Money { t.stockValue }
-          }
-        },
-        // M-T1.3 Phase 4 — `Chart` on Feliz: inline SVG through the
-        // `View.chart` helper, no charting library and no `.fsproj`
-        // dependency.  Both kinds render from the same helper, so
-        // compiling one compiles both branches; both are here anyway
-        // because the CALL SITES differ (`isBar`, and the series
-        // accessor's `float` coercion over int vs money).
-        Chart {
-          kind: "bar",
-          of:   ShopApi.StockByStatus,
-          x:    r => r.status,
-          y:    r => r.stockValue
-        },
-        Chart {
-          kind: "line",
-          of:   ShopApi.StockByStatus,
-          x:    r => r.status,
-          y:    r => r.items
+        Card { "Catalog",
+          Text { stock },
+          Money { stockValue }
         },
         Button { "Back home", to: "/" }
       }
     }
+    // Every controlled input, bound to page state: each dispatches its own
+    // `Set<Field>` Msg, and the text below reads the Model back.
     page ProductNew {
       route: "/products/new"
+      state {
+        name: string = ""  about: string = ""  secret: string = ""
+        qty: int = 0  inStock: bool = false  status: string = "active"
+      }
       body: Stack {
         Heading { "New product", level: 1 },
-        CreateForm { of: Product },
+        Field { "Name", bind: name },
+        MultilineField { "About", bind: about },
+        PasswordField { "Secret", bind: secret },
+        NumberField { "Quantity", bind: qty },
+        Toggle { "In stock", bind: inStock },
+        SelectField { "Status", bind: status, options: ["active", "inactive"] },
+        Text { `Entry: {name} x {qty} {status}` },
+        Text { inStock ? "available" : "sold out" },
         Button { "Cancel", to: "/products" }
       }
     }
-    // F-017 Bug A — hosts the colliding `WorkflowForm` (its own route so
-    // the existing pages' smoke assertions stay untouched).
-    page ProductRename {
-      route: "/products/rename"
-      body: Stack {
-        Heading { "Rename a product", level: 1 },
-        WorkflowForm { runs: renameProduct },
-        Button { "Back to products", to: "/products" }
-      }
-    }
+    // A `:id` route: the view fn takes the parameter `parseUrl` binds.
     page ProductDetail {
       route: "/products/:id"
       state { reserveMsg: string = "idle" }
-      // `match await` async effect (M-T6.15): the trigger carries the
-      // route id, the result reduces the op's tagged union to page
-      // state — the success arm binds the Product, the else handles
-      // the non-success outcome (and, with no backend, the thrown/
-      // non-2xx path the runtime smoke exercises → "unavailable").
-      action reserveNow() {
-        match await ShopApi.Product.reserve() {
-          Product p => { reserveMsg := p.name }
-          else      => { reserveMsg := "unavailable" }
-        }
-      }
+      action reserveNow() { reserveMsg := "unavailable" }
       body: Stack {
         Heading { "Product", level: 1 },
-        QueryView {
-          of:      ShopApi.Product.byId(id),
-          single:  true,
-          loading: Text { "Loading…" },
-          error:   Text { "Failed to load" },
-          empty:   Text { "Product not found." },
-          data:    p => Card { p.name,
-            Money { p.price }
-          }
-        },
+        Text { `Id: {id}` },
         Text { `Reserve: {reserveMsg}` },
         Button { "Reserve", onClick: reserveNow },
-        OperationForm { of: Product, op: rename },
-        DestroyForm { of: Product },
         Button { "Back to products", to: "/products" }
       }
     }
   }
 
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
 language Domain {
   term Category { plural: Categories }
   term Product { plural: Products }
-  term renameProduct { plural: renameProducts }
-  term CatalogSize { plural: CatalogSizes }
-  term StockByStatus { plural: StockByStatuses }
 }

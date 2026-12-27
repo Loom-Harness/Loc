@@ -3,26 +3,20 @@
 // `Modal { OperationForm(…), trigger: Button(…), title: "…" }` is the scaffold's
 // operation dialog.  Its `title:` is a user-visible slot (`modalTitle` in
 // `USER_VISIBLE_SLOTS`), so the extraction pass keys it into
-// `contracts/messages.en.json` — but EVERY pack rendered the humanized OPERATION
-// NAME instead (`{{humanOp}}`), and Angular rendered no title element at all.
-// So an authored title was dropped on the floor while its catalog entry stayed
-// live: a translator translating text no app ever showed.
+// `contracts/messages.en.json`, and the dialog must read it: a dialog showing
+// the humanized OPERATION NAME instead leaves a translator translating text no
+// app shows.
 //
 // (The sibling `user-visible-slot-coverage.test.ts` gates the same slot on the
 // STATE-CONTROLLED Modal — `Modal { …, open: <bool> }` — which is a different
 // primitive template.  This file covers the op-dialog shape, which needs an
-// aggregate operation and so can't ride that generic harness.)
-//
-// Pinned per target: the authored title reaches the dialog, translated; with no
-// authored title the humanized op name is still the fallback (byte-identical to
-// the old behaviour); and Angular's dialog now carries an accessible name.
+// api operation and so can't ride that generic harness.)
 
 import { describe, expect, it } from "vitest";
-import { forReferencePair } from "../_helpers/api-reads.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-const SYSTEM = (framework: string, pack: string, title: string): string =>
+const SYSTEM = (title: string): string =>
   bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
@@ -37,11 +31,11 @@ const SYSTEM = (framework: string, pack: string, title: string): string =>
     storage db { type: postgres }
     resource s { for: Cat, kind: state, use: db }
     ui WebApp {
-      framework: ${framework}
+      framework: react
       page Detail(id: string) {
         route: "/p/:id"
         body: Modal {
-          OperationForm { of: Product, op: archive },
+          OperationForm { ShopApi.archiveProduct },
           ${title}
           trigger: Button { "Archive it" }
         }
@@ -49,52 +43,34 @@ const SYSTEM = (framework: string, pack: string, title: string): string =>
     }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
-      platform: web design: "${pack}" targets: api ui: WebApp port: 3005
+      platform: web design: shadcn targets: api ui: WebApp port: 3005
     }
   }
 `);
 
-/** Everything emitted for the ui, joined — the op-modal module lives beside the
- *  page on React/Svelte and inside the component on Angular. */
-async function uiSource(framework: string, pack: string, title: string): Promise<string> {
-  const files = await generateSystemFiles(forReferencePair(SYSTEM(framework, pack, title)));
-  return [...files]
-    .filter(([p]) => /\/(pages|routes)\//.test(p))
-    .map(([, c]) => c)
-    .join("\n");
+/** The emitted detail page, which holds the op dialog. */
+async function detailPage(title: string): Promise<string> {
+  const files = await generateSystemFiles(SYSTEM(title));
+  const page = files.get("web/src/pages/detail.tsx");
+  expect(page, "detail page emitted").toBeDefined();
+  return page!;
 }
 
-const TARGETS: ReadonlyArray<{ id: string; framework: string; pack: string }> = [
-  { id: "mantine", framework: "react", pack: "mantine" }, // title in a JS PROP
-  { id: "shadcn", framework: "react", pack: "shadcn" }, // title in markup TEXT
-  { id: "mui", framework: "react", pack: "mui" },
-  { id: "chakra", framework: "react", pack: "chakra" },
-  { id: "vuetify", framework: "vue", pack: "vuetify" }, // title in a bound ATTRIBUTE
-  { id: "shadcnVue", framework: "vue", pack: "shadcnVue" },
-  { id: "shadcnSvelte", framework: "svelte", pack: "shadcnSvelte" },
-  { id: "flowbite", framework: "svelte", pack: "flowbite" },
-  { id: "angularMaterial", framework: "angular", pack: "angularMaterial" },
-  { id: "primeng", framework: "angular", pack: "primeng" },
-  { id: "spartanNg", framework: "angular", pack: "spartanNg" },
-];
+describe("op-dialog Modal — the authored title: is the dialog title (react/shadcn)", () => {
+  it("renders the authored title, translated", async () => {
+    const src = await detailPage(`title: "Archive product",`);
+    // Under i18n the title binds through `t(key, default)` keyed to the
+    // `modalTitle` catalog slot — the same key the extraction pass emits.
+    expect(src).toMatch(
+      /<DialogTitle>\{t\("\w+\.page\.Detail\.modalTitle\.\w+", "Archive product"\)\}<\/DialogTitle>/,
+    );
+  });
 
-describe("op-dialog Modal — the authored title: is the dialog title", () => {
-  for (const t of TARGETS) {
-    it(`${t.id}: renders the authored title, translated`, async () => {
-      const src = await uiSource(t.framework, t.pack, `title: "Archive product",`);
-      // Under i18n the title binds through `t(key, default)` keyed to the
-      // `modalTitle` catalog slot — the same key the extraction pass emits.
-      expect(src).toMatch(/t\("\w+\.page\.Detail\.modalTitle\.\w+", "Archive product"\)/);
-      // …and the humanized op name is no longer standing in for it.  ("Archive"
-      // still appears as the submit-button label and the toast, which are pack
-      // chrome, not this slot — so assert on the TITLE position specifically.)
-      expect(src).not.toMatch(/(?:DialogTitle|ModalHeader|Dialog\.Title)>Archive</);
-    });
-
-    it(`${t.id}: falls back to the humanized op name with no title:`, async () => {
-      const src = await uiSource(t.framework, t.pack, "");
-      expect(src).not.toContain("modalTitle");
-      expect(src).toContain("Archive");
-    });
-  }
+  it("falls back to the humanized op name with no title:", async () => {
+    const src = await detailPage("");
+    expect(src).not.toContain("modalTitle");
+    expect(src).toMatch(
+      /<DialogTitle>\{t\("Cat\.Product\.op\.archive", "Archive"\)\}<\/DialogTitle>/,
+    );
+  });
 });

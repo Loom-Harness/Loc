@@ -51,7 +51,7 @@ system Shop {
   ui Web {
 ${
   host === "page"
-    ? `    page OrderDetail {
+    ? `    page OrderDetail(id: Order id) {
       route: "/orders/:id"
       state { message: string = "" }
       action submit() {
@@ -66,7 +66,7 @@ ${actionBody}
       }
       body: Stack { Button { "Place", onClick: submit } }
     }
-    page OrderDetail {
+    page OrderDetail(id: Order id) {
       route: "/orders/:id"
       body: Stack { Panel { } }
     }`

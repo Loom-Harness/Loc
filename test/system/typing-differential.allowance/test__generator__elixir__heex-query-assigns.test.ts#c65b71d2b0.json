@@ -1,3 +1,0 @@
-{
-  "test/generator/elixir/heex-query-assigns.test.ts#c65b71d2b0 :: ir-differs": {"n": 9, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

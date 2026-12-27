@@ -50,7 +50,7 @@ async function codes(uiBody: string): Promise<string[]> {
 
 describe("loom.unknown-page-element — the gate", () => {
   it("flags the SILENT case: an unknown call in a user-visible text slot", async () => {
-    expect(await codes(`page X { route: "/x"  body: Text(Fooo(1)) }`)).toContain(CODE);
+    expect(await codes(`page X { route: "/x"  body: Text { Fooo(1) } }`)).toContain(CODE);
   });
 
   it("flags the visible case too: an unknown call in layout position", async () => {
@@ -58,7 +58,7 @@ describe("loom.unknown-page-element — the gate", () => {
   });
 
   it("names the offender and says the content is dropped", async () => {
-    const { model } = await parseString(wrap(`page X { route: "/x"  body: Text(Fooo(1)) }`));
+    const { model } = await parseString(wrap(`page X { route: "/x"  body: Text { Fooo(1) } }`));
     const d = validateLoomModel(enrichLoomModel(lowerModel(model))).find((x) => x.code === CODE)!;
     expect(d.severity).toBe("error");
     expect(d.message).toContain("`Fooo(…)`");
@@ -67,11 +67,11 @@ describe("loom.unknown-page-element — the gate", () => {
 
   it("covers a component body and a page `derived`, not just the body", async () => {
     expect(
-      await codes(`component Panel() { body: Text(Fooo(1)) }
-                   page X { route: "/x"  body: Text("ok") }`),
+      await codes(`component Panel() { body: Text { Fooo(1) } }
+                   page X { route: "/x"  body: Text { "ok" } }`),
     ).toContain(CODE);
     expect(
-      await codes(`page X { route: "/x"  derived n: string = Fooo(1)  body: Text("ok") }`),
+      await codes(`page X { route: "/x"  derived n: string = Fooo(1)  body: Text { "ok" } }`),
     ).toContain(CODE);
   });
 
@@ -105,7 +105,9 @@ describe("loom.unknown-page-element — the gate", () => {
 
   it("reports ONE diagnostic per (host, name)", async () => {
     const { model } = await parseString(
-      wrap(`page X { route: "/x"  body: Stack { Text(Fooo(1)), Text(Fooo(2)), Text(Barr(3)) } }`),
+      wrap(
+        `page X { route: "/x"  body: Stack { Text { Fooo(1) }, Text { Fooo(2) }, Text { Barr(3) } } }`,
+      ),
     );
     const found = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
       (d) => d.code === CODE,
@@ -130,20 +132,20 @@ describe("loom.unknown-page-element — what the walker CAN resolve", () => {
 
   it("a value-object construction is fine — a VO is a plain wire record", async () => {
     expect(
-      await codes(`page X { route: "/x"  body: Text(Cost(1.0, "USD").currency) }`),
+      await codes(`page X { route: "/x"  body: Text { Cost(1.0, "USD").currency } }`),
     ).not.toContain(CODE);
   });
 
   it("a primitive cast is fine (`string(n)` is a cast node, not a call)", async () => {
     expect(
-      await codes(`page X { route: "/x"  state { n: int = 1 }  body: Text(string(n)) }`),
+      await codes(`page X { route: "/x"  state { n: int = 1 }  body: Text { string(n) } }`),
     ).not.toContain(CODE);
   });
 
   it("a ui `extern` function is fine", async () => {
     expect(
       await codes(`function fmt(v: string): string extern from "./fmt"
-                   page X { route: "/x"  body: Text(fmt("x")) }`),
+                   page X { route: "/x"  body: Text { fmt("x") } }`),
     ).not.toContain(CODE);
   });
 

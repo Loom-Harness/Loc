@@ -78,8 +78,11 @@ describe("loom.hosted-context-without-records", () => {
          deployable be { platform: elixir design: coreComponents contexts: [Billing] dataSources: [st] serves: none ui: Web port: 4000 }`,
       );
     const codes = async (records: string) => (await errors(live(records))).map((d) => d.code);
-    expect(await codes("")).toEqual(["loom.create-form-no-create"]);
-    expect(await codes("command CreateInvoice { total: int }")).toEqual([]);
+    // The form names an aggregate, which every ui refuses on its own account.
+    expect(await codes("")).toEqual(["loom.create-form-no-create", "loom.ui-call-api-shaped"]);
+    expect(await codes("command CreateInvoice { total: int }")).toEqual([
+      "loom.ui-call-api-shaped",
+    ]);
   });
 
   it("`has handlers` alone opens no route: the api lists them", async () => {

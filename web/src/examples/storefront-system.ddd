@@ -209,7 +209,7 @@ system StorefrontSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Storefront], api: [StorefrontApi]) {
+  ui WebApp has pages(of: [StorefrontApi]), home {
   }
 
   // A criterion has no route of its own: the two owner-scoped reads the e2e
@@ -226,7 +226,7 @@ system StorefrontSystem {
     platform: node, contexts: [Storefront],
     dataSources: [storefrontState], serves: StorefrontApi, port: 3000
   }
-  deployable webApp { platform: web design: mantine targets: api ui: WebApp { StorefrontApi: api } port: 3001 }
+  deployable webApp { platform: web design: shadcn targets: api ui: WebApp { StorefrontApi: api } port: 3001 }
 
   // System e2e tests.  `against api` (Hono) lowers to vitest + fetch.
   test e2e "create a product and read it back" against api {

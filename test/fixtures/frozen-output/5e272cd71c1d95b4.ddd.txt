@@ -11,21 +11,7 @@
     }
     ui WebApp {
       framework: angular
-      page OrderDetail {
-        route: "/orders/:id"
-        body: QueryView {
-          of: SalesApi.Order.byId(id),
-          single: true,
-          data: o => Stack {
-            Heading { "Order" },
-            Modal {
-              OperationForm { of: Order, op: addNote, testid: "orders-op-addNote" },
-              title: "Add note",
-              trigger: Button { "Add note", emphasis: "primary", testid: "orders-op-addNote" }
-            }
-          }
-        }
-      }
+      page Home { route: "/" body: Heading { "WebApp", level: 1 } }
     }
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
@@ -40,7 +26,7 @@
       platform: web
       design: angularMaterial
       targets: api
-      ui: WebApp { SalesApi: api }
+      ui: WebApp
       port: 3004
     }
   }
