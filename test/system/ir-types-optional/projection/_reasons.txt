@@ -1,0 +1,2 @@
+`ProjectionQueryIR.rowMasks` and `joinMasks` are absent on every projection
+no mask nulls in part; the frozen refusal reads the first.
