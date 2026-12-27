@@ -331,7 +331,7 @@ currentTenant != ""                                       // error: "" is not an
 ```
 
 ```ts
-String(currentUser.operatingTenant) === "00000000-0000-4000-8000-0000000000a1"
+work.caller.user.operatingTenant === "00000000-0000-4000-8000-0000000000a1"
 ```
 
 Two lists compare with `==` / `!=` element by element, in order: the lengths match and each element equals the one at the same position.
