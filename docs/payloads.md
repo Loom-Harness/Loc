@@ -433,8 +433,8 @@ commandHandler Classify(cmd: Classify): Repaired or Replaced {
 ```
 
 ```ts
-// node — http/bankApi-routes.ts: the aggregate arm answers its AccountResponse fields, tagged
-handlerResult = { type: "Account", ...(accounts.toWire(await accounts.getById(a.id)) as Record<string, unknown>) };
+// node — <context>/dispatch.ts: the aggregate arm answers its AccountResponse fields, tagged
+return wireArm("Account", accountWire(await accounts.getById(a.id)));
 …
 if (handlerResult.type === "PaymentDeclined") throw rollback;
 ```

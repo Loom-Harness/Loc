@@ -202,7 +202,7 @@ const N = DOMAIN_NAMES.ts;
 //             predicate→SQL renderer.
 //
 // The FOURTH shape (repository-sourced: `repo.<projName>()` + `findManyByIds`
-// joins + `toWire`) is adapter-neutral already — the mikro repository emitter
+// joins + the aggregate's serializer) is adapter-neutral already — the mikro repository emitter
 // synthesises the very same projection find (`synthProjectionFinds`), so those
 // route bodies are byte-identical between adapters and are not part of the seam.
 //
@@ -1363,7 +1363,7 @@ function emitQueryProjectionRoute(
       const rendered = renderProjectionSelect(s.expr, aliasMap);
       const t = rowFieldType.get(s.field);
       // DOMAIN values (a hydrated aggregate, or a joined one) — so this is
-      // the aggregate's own `toWire` renderer, not the column table below.
+      // the aggregate's own wire renderer, not the column table below.
       // Grouped first: its wire form reads members off it, and of `c ? a : b`
       // would read the last branch's alone.
       const operand = groupOperand(rendered, s.expr, { parent: "postfix" });

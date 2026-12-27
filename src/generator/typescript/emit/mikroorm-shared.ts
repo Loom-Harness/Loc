@@ -19,18 +19,6 @@ import { T } from "../ts-symbols.js";
  *  type of that name imports the entity under an alias. */
 export const rowRef = (cls: string): string => ref(tsNamed(barrel("entities"), cls));
 
-/**
- * The `User` type-only import a `mask unless` aggregate's repository needs.
- *
- * Every MikroORM repository variant emits `toWireMaskedMethod(agg, ctx)` when the
- * aggregate carries a `mask unless` field, and that method's signature is
- * `toWireMasked(root: T, currentUser: User | null)` — so the file names `User`
- * and must import it.  All four variants emitted the method without the import,
- * which made `mask unless` × `persistence: mikroorm` fail `tsc` with TS2304
- * (M-T9.29 finding F3; the drizzle relational builder has always applied this
- * rule — `typescript/repository-builder.ts`).  One helper rather than four
- * inline conditions, so the next variant cannot forget it independently.
- */
 /** `orderBy: { col: "asc", … }` — an `em.find` option over the row's own
  *  columns. */
 export function mikroOrderBy(

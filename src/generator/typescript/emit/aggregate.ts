@@ -835,7 +835,7 @@ function renderEntity(
             selfWireMembers: selfArm.fields.map((f) => {
               const prop = `this.${DOMAIN_NAMES.ts.field(f.name)}`;
               // The arm's type declares a provenanced field as its wire
-              // carrier around the domain value, as `toWire` folds it.
+              // carrier around the domain value, as its serializer folds it.
               return f.type.kind === "genericInstance" && f.type.ctor === "provenanced"
                 ? `${f.name}: { ${provenancedEntries(prop, `${tsProvSibling(prop)} ?? null`)
                     .map(([k, v]) => `${k}: ${v}`)

@@ -16,7 +16,14 @@ const corpus = (name: string): string =>
 
 describe("the table", () => {
   // What each rule guards, and a module of every kind it admits.
-  const cases: Readonly<Record<string, { line: string; admits: readonly string[] }>> = {
+  const cases: Readonly<
+    Record<string, { line: string; admits: readonly string[]; refuses?: string }>
+  > = {
+    "a repository answers rows": {
+      line: 'import { orderWire } from "./order.wire";',
+      admits: ["host/files.store.ts", "sales/dispatch.ts", "sales-api/routes.ts"],
+      refuses: "sales/order.repository.ts",
+    },
     "only a serializer module": {
       line: 'import { wire } from "../platform/wire";',
       admits: ["sales/order.wire.ts", "sales/record-wires.ts"],
@@ -127,9 +134,12 @@ describe("the table", () => {
   const caseOf = (why: string) => Object.entries(cases).find(([start]) => why.startsWith(start));
 
   it.each(RESTRICTED_IMPORTS.map((r) => [r.why, r] as const))("%s", (why, rule) => {
-    const [, { line, admits }] = caseOf(why) ?? ["", { line: "", admits: [] }];
+    const [, { line, admits, refuses = "sales/bus.ts" }] = caseOf(why) ?? [
+      "",
+      { line: "", admits: [] },
+    ];
     expect(line, "a rule without a case here").not.toBe("");
-    expect(write("sales/bus.ts", line)).toThrow(why);
+    expect(write(refuses, line)).toThrow(why);
     for (const file of admits) expect(write(file, line), file).not.toThrow();
     expect(admits.length).toBeGreaterThanOrEqual(rule.only.length > 1 ? rule.only.length : 1);
   });
@@ -145,6 +155,19 @@ describe("a generated test", () => {
     'import { withWork } from "../platform/work";',
   ])("makes no caller: %s", (line) => {
     expect(write("sales/order.test.ts", line)).toThrow();
+  });
+});
+
+describe("a repository", () => {
+  // A method that serialized a row could hand it out without the caller its mask asks for.
+  it("imports no serializer of its aggregate", () => {
+    const line = 'import { orderSnapshot } from "./order.wire";';
+    expect(write("sales/order.repository.ts", line)).toThrow(/a repository answers rows/);
+  });
+
+  it("still marks a page of its stream", () => {
+    const line = 'import { orderEventWire } from "./order.events.wire";';
+    expect(write("sales/order.repository.ts", line)).not.toThrow();
   });
 });
 

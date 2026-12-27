@@ -205,7 +205,7 @@ export function renderAuditHistoryModule(paged: boolean): string {
     "/** Did this key actually change between the two snapshots?",
     " *",
     " *  Structural comparison via JSON, which is key-order sensitive — safe here",
-    " *  because both snapshots come from the SAME `toWire` projection, whose key",
+    " *  because both snapshots come from the SAME serializer, whose key",
     " *  order is fixed by the aggregate's wire shape.  Comparing serialized form",
     " *  also means a value object or containment array compares by content rather",
     ' *  than by reference, which is what a reader expects of "changed". */',

@@ -1654,7 +1654,7 @@ function enrichWorkflowInstanceShape(wf: WorkflowIR, payloads: readonly PayloadI
  *  `from <Aggregate>` source and no declared fields / no `select` exposes the
  *  SOURCE aggregate's own read rows — so its `wireShape` is the source's
  *  declared response record (the `<Proj>Row` then equals `<Agg>Response`, and each
- *  backend returns the filtered source rows via the aggregate's `toWire`). */
+ *  backend returns the filtered source rows via the aggregate's serializer). */
 function enrichProjection(
   proj: ProjectionIR,
   aggregates: EnrichedAggregateIR[],

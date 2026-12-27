@@ -203,7 +203,7 @@ interface RouteFacts extends WorkflowRouteInput {
   readonly handleOf: RepoHandle;
   readonly stores: BodyStores;
   /** aggregate name → its repo variable, so an aggregate answer reads its row
-   *  back through the repo (`repo.toWire(agg)`). */
+   *  back through the repo. */
   readonly repoVarByAgg: ReadonlyMap<string, string>;
   /** The body's emits that raise their event across tenants. */
   readonly crossOrg: ReadonlySet<WorkflowStmtIR>;

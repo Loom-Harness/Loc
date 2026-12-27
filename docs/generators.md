@@ -150,7 +150,7 @@ the shared units `host/`, `platform/` and `kernel/`.  For a deployable hosting
 │   ├── ids.ts  value-objects.ts  events.ts  schema.ts  repository-ports.ts   # the context's own, re-exporting the others'
 │   ├── order.ts                     # Order class + OrderLine part class(es)
 │   ├── order.test.ts                # vitest from `test "name" { … }` blocks (when present)
-│   ├── order.repository.ts          # findById / getById / save / find* / all() / toWire
+│   ├── order.repository.ts          # findById / getById / save / find* / all()
 │   └── dispatch.ts  bus.ts          # the context's command handlers and typed bus (when it has any)
 ├── products/ …
 ├── sales-api/
@@ -180,8 +180,6 @@ one module, `src/generator/typescript/layout.ts`.
   falls back to convention-matching its params to columns. The IR
   validator (`firstNonQueryableNode`) gates `where` clauses to exactly
   this subset, so lowering never silently drops a predicate.
-- `toWire(root)` — domain → wire DTO projection used by route
-  handlers
 
 **`<context>/schema.ts`** — Drizzle `pgTable` per aggregate root and per
 contained part (parts get a `parent_id` FK), a value tuple per enum

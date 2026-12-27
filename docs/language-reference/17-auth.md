@@ -1012,17 +1012,15 @@ Redaction lands at the **response boundary** — every read route and explicit q
 ::: tabs backend
 == node
 ```ts
-// <context>/ticket.repository.ts
-toWireMasked(root: Ticket, currentUser: User | null): unknown {
-  const wire = this.toWire(root) as Record<string, unknown>;
-  if (!(currentUser !== null && ((currentUser.permissions).includes("support.salaryUnmask")))) wire.salary = null;
-  return wire;
+// <context>/ticket.wire.ts
+export function ticketWire(ticket: ReadOnlyTicket, currentUser: User | null) {
+  return wire({ id: ticket.id as string, salary: currentUser !== null && ((currentUser.permissions).includes("support.salaryUnmask")) ? ticket.salary : null, … });
 }
 ```
 ```ts
 // <api>/ticket.routes.ts — every read route projects through it
 const viewer = c.get("currentUser") ?? null;
-return c.json(result.map((r) => repo.toWireMasked(r, viewer)), 200);
+return answer(c, wireList(result.map((r) => ticketWire(r, viewer))), 200);
 ```
 == python
 ```python

@@ -80,7 +80,7 @@ describe("typescript generator — paged reads (P3b)", () => {
     );
   });
 
-  it("emits a named <Agg>Paged response DTO + page/pageSize query + toWire mapping", async () => {
+  it("emits a named <Agg>Paged response DTO + page/pageSize query + serializer mapping", async () => {
     const all = await generateBackendFiles(withPlurals(SRC), "node");
     const routes = nodeFile(all, "http/warehouse.routes.ts")!;
     const api = [...all].find(([k]) => k.endsWith("-api/routes.ts"))![1];

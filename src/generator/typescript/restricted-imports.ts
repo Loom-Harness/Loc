@@ -64,6 +64,8 @@ const KINDS = {
   filesStore: (path) => path === NODE_FILES.filesStore,
   /** `*.wire.ts`, `record-wires.ts`: turns a row into an answer. */
   serializer: isSerializerFile,
+  /** Anything but `*.repository.ts`. */
+  notARepository: (path) => !path.endsWith(".repository.ts"),
   /** `*.gates.ts`: acts on an aggregate's row. */
   gates: isGatesFile,
   /** The tables, their barrels, and the row scopes stores filter by. */
@@ -137,6 +139,14 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["release"],
     only: ["filesStore"],
     why: "only the files store (`host/files.store.ts`) releases a stored object",
+  },
+  {
+    // Whoever answers a row serializes it, and so has to name the caller its mask asks
+    // for.  A repository method that did it could hand out the row unmasked.
+    from: (module) => /(^|\/)[^/.]+\.wire$/.test(module),
+    names: "*",
+    only: ["notARepository"],
+    why: "a repository answers rows; the module that shows one to a caller serializes it",
   },
   // The answers that take a raw string: a route that could import one could
   // write `JSON.stringify(row)` past the door.

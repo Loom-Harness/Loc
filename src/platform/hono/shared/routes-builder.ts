@@ -130,12 +130,9 @@ import {
 // ---------------------------------------------------------------------------
 
 // ── Response-boundary read masking (`mask unless`, authorization.md §5) ──
-// A masked aggregate routes every RESPONSE serialization through
-// `repo.toWireMasked(x, __maskUser)` instead of `repo.toWire(x)`, redacting
-// masked fields the caller may not see.  `__maskUser` is a dedicated local
-// (never collides with a gate-bound `currentUser`) resolved fail-closed:
-// unauthenticated → null → redacted.  A mask-free aggregate keeps `toWire`
-// verbatim, so non-mask projects stay byte-identical.
+// The serializer of a masked aggregate takes the caller (`employeeWire(x, viewer)`)
+// and answers null for a masked field they may not see.  The caller is resolved
+// fail-closed: unauthenticated → null → redacted.
 
 // ── Entity history — `GET /<agg>/{id}/history` (docs/audit.md) ──────────────
 
@@ -634,14 +631,14 @@ export function emitResponseDtoSchema(
   const name = `${ent.name}Response`;
   lines.push(`export const ${name} = z.object({`);
   // The rows of the declared response record (`responseWireFor`) — the read
-  // contract every backend's response DTO and the `toWire` serializer render,
+  // contract every backend's response DTO and the aggregate's serializer render,
   // so the schema, the OpenAPI spec and the wire agree by construction.
   for (const wf of responseWireFor(ctx.payloads, ent)) {
     if (wf.source === "id") {
       lines.push(`  ${wf.name}: ${responseKeyZod(wf.type)},`);
     } else {
       // A `mask unless` field is redacted to `null` for callers who fail the
-      // predicate (see `toWireMasked`), so its response schema admits null —
+      // predicate (`aggregate-wire.ts`), so its response schema admits null —
       // as `.nullish()`, the spelling every other nullable response field
       // takes, so the OpenAPI required set agrees with the other backends
       // (a nullable property is not required on any of them).

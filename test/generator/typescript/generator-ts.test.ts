@@ -654,7 +654,7 @@ language Domain { term Order { plural: Orders } }
     expect(pkg.dependencies["@hono/zod-openapi"]).toBeTruthy();
   });
 
-  it("emits a full wire-shape OrderResponse + findAll route + repo serializer", async () => {
+  it("emits a full wire-shape OrderResponse + findAll route + the repository's page read", async () => {
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
     const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
     // Response carries every aggregate field + parts + derived.
@@ -664,9 +664,7 @@ language Domain { term Order { plural: Orders } }
     expect(orderRoutes).toMatch(/total: MoneySchema/);
     // GET /orders  (the scaffolded list read).
     expect(apiRoutes(files)).toMatch(/path: "\/orders",[\s\S]+?operationId: "listOrders"/);
-    // Repository emits a serializer used by route handlers.
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
-    expect(repo).toMatch(/toWire\(order: ReadOnlyOrder\): unknown/);
     expect(repo).toMatch(
       /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: LoadedOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );

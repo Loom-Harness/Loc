@@ -1,5 +1,5 @@
 // The `<Agg>Response` Zod schema must decide field visibility exactly like
-// `repo.toWire` (both project through `forApiRead`): an `internal` field
+// the aggregate's serializer (both project through `forApiRead`): an `internal` field
 // (softDeletable's `isDeleted`) or a `secret` one never reaches a read
 // response, so the OpenAPI schema must not declare it either — declaring it
 // drifts the spec from the wire AND from the other backends (caught live by
@@ -27,7 +27,7 @@ async function routesFile(): Promise<string> {
   return files.get("api/a/squad.routes.ts") ?? "";
 }
 
-describe("Hono response schema visibility (forApiRead parity with toWire)", () => {
+describe("Hono response schema visibility (forApiRead parity with the serializer)", () => {
   it("excludes internal + secret fields from the <Agg>Response zod schema", async () => {
     const routes = await routesFile();
     // Scope to the response schema — `apiKey` legitimately appears in

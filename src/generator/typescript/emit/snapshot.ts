@@ -2,7 +2,7 @@
 // `src/ir/plan/snapshot.ts`).
 //
 // A snapshot is built by the aggregate's own `toSnapshot(since?)`, from the same
-// wire projection `toWire` renders, so a snapshot value and an entity read agree
+// wire projection its serializer renders, so a snapshot value and an entity read agree
 // on every serialized form (enum names, camelCase value-object members, ISO
 // datetimes).  `changes` is one self-contained function expression, so a call
 // needs no import wherever it stands.

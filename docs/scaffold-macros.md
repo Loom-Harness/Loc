@@ -405,7 +405,7 @@ async (c) => {
   if (x === null) {
     throw new AggregateNotFoundError("not_found");
   }
-  return c.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
+  return answer(c, orderWire(x), 200);
 },
 ```
 

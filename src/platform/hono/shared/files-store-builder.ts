@@ -30,14 +30,20 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import {
+  aggregateShownRef,
+  aggregateWireRef,
+} from "../../../generator/typescript/aggregate-wire-names.js";
 import { FILE_KEY_DIGEST_TS, memberNames } from "../../../generator/typescript/file-keys.js";
 import {
+  aggregateWireModule,
   barrel,
   NODE_MODULES,
   repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
 import { openOnWork, STORE_WORK } from "../../../generator/typescript/open-repository.js";
+import { recordsRow } from "../../../generator/typescript/read-record.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { fileUrlExpr } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -296,11 +302,13 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     // With several databases, a holder is read on its own.
     const database = o.databaseOf(ctx.name);
     const there = workOn(database);
-    const wire =
-      aggregateWireMasked(agg) && o.authRequired
-        ? "repo.toWireMasked(row, currentUser)"
-        : "repo.toWire(row)";
-    const usesUser = wire.includes("Masked") || (gate !== undefined && !isAlwaysDenyGate(gate));
+    // A holder's mask decides which of its files the caller is shown.
+    const masked = aggregateWireMasked(agg);
+    const shown = (recordsRow(agg, ctx) ? aggregateShownRef : aggregateWireRef)(agg.name);
+    // Without a sign-in nobody passes a mask.
+    const viewer = o.authRequired ? "currentUser" : "null";
+    const wire = masked ? `${shown}(row, ${viewer})` : `${shown}(row)`;
+    const usesUser = (masked && o.authRequired) || (gate !== undefined && !isAlwaysDenyGate(gate));
     const selects = candidateSelects(
       { agg, ctx, paths },
       o.sys,
@@ -340,7 +348,10 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       tsImportSlot("drizzle-orm"),
       tsImportSlot("drizzle-orm/node-postgres"),
       tsImportSlot("@mikro-orm/postgresql"),
-      ...holders.map((h) => tsImportSlot(repositoryModule(h.agg.name))),
+      ...holders.flatMap((h) => [
+        tsImportSlot(repositoryModule(h.agg.name)),
+        tsImportSlot(aggregateWireModule(h.agg.name)),
+      ]),
       tsImportSlot(barrel("value-objects")),
       tsImportSlot(NODE_MODULES.errors),
       tsImportSlot(NODE_MODULES.wire),

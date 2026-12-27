@@ -2196,16 +2196,10 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
 
 function tsMask(): MaskLocator {
   return {
-    // The aggregate's serializer module (`employee.wire.ts`): the repository's
-    // `toWireMasked` only calls it.
+    // The aggregate's serializer module (`employee.wire.ts`).
     masked: (agg) => new RegExp(`^export function ${esc(lowerFirst(agg))}Wire\\(`, "m"),
-    // A bare or `repo.`/`this.` call in the aggregate's own files, or the
-    // aggregate's repository variable in a scaffolded unit file another
-    // aggregate's reads share.
-    rawUse: (agg) =>
-      new RegExp(
-        `(?:\\b(?:repo|this|${esc(lowerFirst(plural(agg)))})\\.|(?<!\\.))\\btoWire\\(|\\b${esc(lowerFirst(agg))}Snapshot\\(`,
-      ),
+    // The unmasked serializer, which only the audit trail takes.
+    rawUse: (agg) => new RegExp(`\\b${esc(lowerFirst(agg))}Snapshot\\(`),
     // The audit writer's named `before:`/`after:` snapshots, the handler's
     // `auditBefore` capture of them, or the positional
     // `auditSnapshots(type, before, after)` that builds them.
@@ -2335,24 +2329,17 @@ export function maskSweep(
         const line = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
         // The raw serializer's own definition is not a use.
         if (
-          /\b(?:def|defp|public|private|static)\b[^=]*\b(?:to_wire|toWire|serialize_unmasked|from)\s*\(/.test(
+          /\b(?:def|defp|public|private|static)\b[^=]*\b(?:to_wire|serialize_unmasked|from)\s*\(/.test(
             line,
           ) &&
           !/=/.test(line.split("(")[0] ?? "")
         )
           continue;
-        const own = `(\\w+): ReadOnly${esc(fact.aggregate)}\\): unknown \\{$`;
-        if (new RegExp(`^\\s*toWire\\(${own}`).test(line)) continue;
-        // node: the snapshot function's declaration, and the one line of the
-        // repository's `toWire` that calls it.
+        // node: the snapshot function's declaration.
         if (/^export function \w+Snapshot\(/.test(line)) continue;
-        const above = text.slice(text.lastIndexOf("\n", lineStart - 2) + 1, lineStart - 1);
-        const passed = /^\s*return \w+Snapshot\((\w+)\);$/.exec(line)?.[1];
-        const taken = new RegExp(`^\\s*toWire\\(${own}`).exec(above)?.[1];
-        if (passed !== undefined && passed === taken) continue;
         rawUses++;
-        // The masked serializer's own base projection (`const wire =
-        // this.toWire(root)`, `d = self.to_wire(root)`) is the one use that is
+        // The masked serializer's own base projection (`d =
+        // self.to_wire(root)`) is the one use that is
         // neither a snapshot nor an egress.
         if (maskedSpans.some(([a, b]) => at >= a && at < b)) continue;
         // java: the audit row's constructor takes the `after` snapshot as the
