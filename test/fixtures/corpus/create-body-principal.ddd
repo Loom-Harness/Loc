@@ -3,6 +3,7 @@
 // create's save records.  Reached by the route and by a command handler.
 system CreateBodyPrincipal {
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     permissions { unmask }
     context Quotes has handlers {
