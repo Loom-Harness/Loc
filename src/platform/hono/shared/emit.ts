@@ -369,6 +369,8 @@ import {
   jobEntries,
   type OpsJobs,
   renderJobDatabases,
+  renderParkedJob,
+  renderParkedStore,
   renderPurgeAuditJob,
   renderPurgeStore,
   renderPurgeTenantJob,
@@ -2774,11 +2776,15 @@ export function generateTypeScriptForContexts(
     const histories = chainHistories(system.sys, system.migrations ?? []);
     const all = databasesOf(system.sys, system.deployable);
     const aged = agedTables(histories);
-    if (!closable && aged.length === 0) return undefined;
+    // MikroORM keeps one outbox row per event and no tenant on it.
+    const parkedIn =
+      !usingMikro && !!system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
+    if (!closable && aged.length === 0 && parkedIn === undefined) return undefined;
     return {
       persistence: usingMikro ? "mikroorm" : "drizzle",
       databases: all,
       aged,
+      ...(parkedIn === undefined ? {} : { parkedIn }),
       ...(closable
         ? {
             tenant: {
@@ -2794,7 +2800,12 @@ export function generateTypeScriptForContexts(
     };
   })();
   if (jobs) {
-    writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    if (jobs.tenant || jobs.aged.length > 0)
+      writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    if (jobs.parkedIn) {
+      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parkedIn));
+      out.set(NODE_FILES.deadLettersJob, renderParkedJob());
+    }
     out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
     if (jobs.tenant) out.set(NODE_FILES.purgeTenant, renderPurgeTenantJob(jobs.tenant));
     if (jobs.aged.length > 0) out.set(NODE_FILES.purgeAudit, renderPurgeAuditJob());

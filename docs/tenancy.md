@@ -879,6 +879,18 @@ A parked delivery that had a tenant keeps it. One that had none (its event is sh
 
 A closed tenant keeps its part parked as its dead letter, which nobody can see while it is closed. The part of a tenant with no registry row parks without a tenant and is listed to nobody in the app: it shows only in the log line, so that is where an operator looks. When the tenant is reopened its admins see the parked erasure in their dead-letter list and retry it; when it is purged, the purge job removes the person's rows with the rest. Plan the purge when you close a tenant, and before answering the person look for `delivery_tenant_blocked` with the erasure's event name (`<Member>EraseDue`).
 
+### Parked deliveries with no tenant
+
+A tenant's admins see their tenant's dead letters. A parked delivery with no tenant is in nobody's list, so a node app under a tenancy (drizzle) ships an operator job for them, run by whoever operates the deployment:
+
+```bash
+docker compose run --rm api node dist/dead-letters.js list
+docker compose run --rm api node dist/dead-letters.js retry <id> --confirm
+docker compose run --rm api node dist/dead-letters.js discard <id> --confirm
+```
+
+`list` prints one line per delivery: id, database, event, listener, attempts, age and the reason (a refused tenant is named there), never the payload. `retry` puts the delivery back for the relay; `discard` deletes it for good. Each change is logged (`parked_delivery_retried`, `parked_delivery_discarded`). The metric `outbox_parked_deliveries` counts every parked delivery, these included, so an alert on it tells an operator there is something to list.
+
 ## Reactors and timers — the system principal's tenant
 
 An event reactor runs as the **system principal** ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)), and filters and

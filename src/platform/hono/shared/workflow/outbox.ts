@@ -531,6 +531,7 @@ function emitDeliveryRelay(
   if (entersTenants) {
     out.push(
       `      const refused = err as { refusedTenant?: string; refusedState?: string } | null;`,
+      `      const named = refused?.refusedTenant === undefined ? error : ${T.sql}\`case when \${${T.schema}.${OUTBOX}.tenant} is null then \${error + \" (tenant \" + JSON.stringify(refused.refusedTenant) + \")\"} else \${error} end\`;`,
     );
   }
   if (stamps) {
@@ -541,7 +542,7 @@ function emitDeliveryRelay(
     );
   }
   out.push(
-    `      await tx.update(${T.schema}.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: error${stamps ? ", ...parkedUnder" : ""} }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
+    `      await tx.update(${T.schema}.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: ${entersTenants ? "named" : "error"}${stamps ? ", ...parkedUnder" : ""} }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
   );
   out.push(`      if (dead) {`);
   out.push(
