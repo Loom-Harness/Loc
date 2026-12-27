@@ -73,6 +73,7 @@ system InternalOperation {
 
   test e2e "a handler and a sibling operation call one with no gate" against d {
     as { id: "bo", role: "clerk" }
+    let earlier = SalesApi.listOrders().total
     let one = SalesApi.createOrder(code: "c")
     expect(SalesApi.closeNow(order: one.id).by).toBe("handler")
     let two = SalesApi.createOrder(code: "d")
@@ -80,6 +81,7 @@ system InternalOperation {
     let after = SalesApi.getOrderById(id: two.id)
     expect(after.status).toBe(Closed)
     expect(after.paidAt).toBe("shut")
+    expect(SalesApi.listOrders().total).toBe(earlier + 2)
   }
 
   deployable d {

@@ -7,7 +7,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { expectReach } from "../_helpers/census-reach.js";
 
+const FLOOR = 1100;
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src");
 
 /** The reads of `.private` that do not ask whether the api serves something. */
@@ -34,7 +36,9 @@ function* sources(dir: string): Generator<string> {
 
 describe("served-operation census", () => {
   it("reads `.private` only where the word itself is asked for", () => {
-    const readers = [...sources(SRC)]
+    const files = [...sources(SRC)];
+    expectReach("source files outside the emitters", files.length, FLOOR);
+    const readers = files
       .filter((f) => /\.private\b/.test(fs.readFileSync(f, "utf8").replace(/\/\/.*$/gm, "")))
       .map((f) => path.relative(SRC, f).replaceAll(path.sep, "/"))
       .sort();

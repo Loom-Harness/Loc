@@ -119,6 +119,34 @@
     },
     {
       "seq": 11,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "id": "<volatile:key>",
+            "paidAt": "noon",
+            "rowVersion": 3,
+            "status": "Paid"
+          },
+          {
+            "code": "b",
+            "id": "<volatile:key>",
+            "paidAt": "",
+            "rowVersion": 1,
+            "status": "Open"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 12,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -127,7 +155,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "POST",
       "path": "/api/orders/close-now",
       "status": 200,
@@ -136,7 +164,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -145,14 +173,14 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "POST",
       "path": "/api/orders/{id}/shut",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -165,7 +193,49 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "id": "<volatile:key>",
+            "paidAt": "noon",
+            "rowVersion": 3,
+            "status": "Paid"
+          },
+          {
+            "code": "b",
+            "id": "<volatile:key>",
+            "paidAt": "",
+            "rowVersion": 1,
+            "status": "Open"
+          },
+          {
+            "code": "c",
+            "id": "<volatile:key>",
+            "paidAt": "handler",
+            "rowVersion": 2,
+            "status": "Closed"
+          },
+          {
+            "code": "d",
+            "id": "<volatile:key>",
+            "paidAt": "shut",
+            "rowVersion": 2,
+            "status": "Closed"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -179,7 +249,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 19,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -193,7 +263,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 20,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -207,7 +277,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 21,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -221,47 +291,13 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 22,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
         "role": "agent"
-      }
-    },
-    {
-      "seq": 21,
-      "method": "POST",
-      "path": "/api/orders/{id}/shut",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/shut",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 22,
-      "method": "POST",
-      "path": "/api/orders/{id}/shut",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/shut",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
       }
     },
     {
@@ -283,6 +319,40 @@
     },
     {
       "seq": 24,
+      "method": "POST",
+      "path": "/api/orders/{id}/shut",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/shut",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/orders/{id}/shut",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/shut",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 422,
