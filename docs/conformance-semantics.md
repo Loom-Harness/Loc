@@ -2309,8 +2309,9 @@ the conforming backends, and the fix that established it.
   `field.read-only` instead, in the same shape: it exists and cannot be set
   here. The answer is the same for every caller, so it never confirms a name a
   caller may not see: an `internal`, `secret` or `mask unless` field is refused
-  as `field.unknown`, and behind a read gate so is every field but `id` and
-  `rowVersion`.
+  as `field.unknown`. So is every field but `id` and `rowVersion` where not all
+  callers of the route may read the record: its by-id read has a gate, asks for
+  a sign-in the route does not, or is not served.
 - **What the runtime reads.** `page`, `pageSize`, `sort` and `dir` are declared
   by the routes that page. The `tenant` query parameter is accepted on the
   link-only `GET` routes that read it, and nowhere else. Headers are not checked.

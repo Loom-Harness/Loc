@@ -54,6 +54,7 @@ import {
   NODE_MODULES,
 } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
+import { entrySurface } from "../../../ir/plan/entry-surface.js";
 import type { HatchHost } from "../../../ir/plan/handler-hatch.js";
 import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
@@ -115,6 +116,7 @@ export function buildExplicitRoutesFile(
 ): string | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
   const routeBlocks: string[][] = [];
+  const surface = cacheHost && entrySurface({ ...cacheHost, contexts });
   // The schemas the routes may name beside the model's own.  Each is written iff
   // a route reaches it, so a route offers every one its handler could need.
   const offered = new Map<string, TsDeclaration>();
@@ -170,6 +172,7 @@ export function buildExplicitRoutesFile(
         sentRecords,
         databaseOf(ctx.name),
         contexts,
+        surface,
       ).map((l) => inContext(l, ctx.name)),
     );
   }

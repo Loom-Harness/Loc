@@ -20,7 +20,7 @@ import {
 } from "../../../../generator/typescript/read-record.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
-import { requiresSignIn } from "../../../../ir/plan/entry-surface.js";
+import { type EntrySurface, requiresSignIn } from "../../../../ir/plan/entry-surface.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
@@ -354,6 +354,8 @@ export function emitRouteHandler(
   database?: string,
   /** The deployable's contexts, which a started workflow may send to. */
   contexts: readonly EnrichedBoundedContextIR[] = [ctx],
+  /** What the deployable answers, and to whom.  Absent for a dispatch entry. */
+  surface?: EntrySurface,
 ): string[] {
   // Whether the route's caller is resolved: a deployable with no sign-in emits
   // no principal module, so a body there is handed no principal.
@@ -424,11 +426,13 @@ export function emitRouteHandler(
     `  },`,
     ...knownBeside(
       readsLinkTenant(api.name, route, ctx, cacheHost) ? [LINK_TENANT_PARAM] : [],
-      request.bodySlots.length > 0
+      surface && request.bodySlots.length > 0
         ? readOnlyInputFields(
             h,
             ctx,
             request.bodySlots.map((s) => s.wire),
+            api.name,
+            surface,
           )
         : [],
     ),

@@ -3,15 +3,17 @@
 // is among them.
 
 import { describe, expect, it } from "vitest";
+import { entrySurface } from "../../../src/ir/plan/entry-surface.js";
 import { readOnlyInputFields } from "../../../src/ir/plan/unknown-input.js";
 import { buildLoomModel } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 import { theSystem } from "../../_helpers/system-view.js";
 
-const MODEL = (policy: string) => `
+const MODEL = (policy: string, routes = "has routes(of: Sales)") => `
 system Shop {
   roles { agent clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Orders has handlers {
       aggregate Order is optimisticallyConcurrent has crud {
@@ -23,22 +25,35 @@ system Shop {
         derived twice: int = margin * 2
         operation close() { code := "closed" }
       }
+      aggregate Signup {
+        email: string
+        score: int managed = 0
+        create(email: string) requires true
+      }
       ${policy}
     }
   }
-  api ShopApi has routes(of: Sales)
+  api ShopApi ${routes}
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable d { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 auth: required }
 }
 `;
 
-async function named(policy: string, handler: string, taken: readonly string[]): Promise<string[]> {
-  const loom = await buildLoomModel(withPlurals(MODEL(policy)));
-  const ctx = theSystem(loom).subdomains[0]!.contexts.find((c) => c.name === "Orders")!;
+async function named(
+  policy: string,
+  handler: string,
+  taken: readonly string[],
+  routes?: string,
+): Promise<string[]> {
+  const loom = await buildLoomModel(withPlurals(MODEL(policy, routes)));
+  const sys = theSystem(loom);
+  const contexts = sys.subdomains.flatMap((d) => d.contexts);
+  const ctx = contexts.find((c) => c.name === "Orders")!;
+  const surface = entrySurface({ deployable: sys.deployables[0]!, contexts, sys });
   const h = [...ctx.commandHandlers, ...ctx.queryHandlers].find((x) => x.name === handler);
   if (!h) throw new Error(`no handler ${handler}: ${ctx.commandHandlers.map((x) => x.name)}`);
-  return readOnlyInputFields(h, ctx, taken).sort();
+  return readOnlyInputFields(h, ctx, taken, "ShopApi", surface).sort();
 }
 
 describe("the fields a refused body is told exist", () => {
@@ -55,5 +70,18 @@ describe("the fields a refused body is told exist", () => {
     expect(await named("policy { read Order requires true }", "UpdateOrder", ["code"])).toContain(
       "placed",
     );
+  });
+
+  it("are those names on a route a visitor may call, when the read asks for sign-in", async () => {
+    expect(await named("", "CreateSignup", ["email"])).toEqual(["id"]);
+    expect(await named("policy { read Signup requires true }", "CreateSignup", ["email"])).toEqual([
+      "id",
+      "score",
+    ]);
+  });
+
+  it("are those names where no by-id read is served", async () => {
+    const writeOnly = '{ route POST "/orders/{id}/update" send Orders.UpdateOrder }';
+    expect(await named("", "UpdateOrder", ["code"], writeOnly)).toEqual(["id", "rowVersion"]);
   });
 });
