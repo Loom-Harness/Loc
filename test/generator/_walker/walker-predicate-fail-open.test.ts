@@ -145,7 +145,7 @@ describe("F12 — a method call in a `KeyValueRow` value slot renders", () => {
 describe("react generates a page for every body", () => {
   it.each([
     ["a list", "For { each: xs, x => Text { x } }", "xs.map((x"],
-    ["a text", '"plain"', "<>plain</>"],
+    ["a text", '"plain"', ', "plain")}</>'],
     ["a value", "xs.count", "<>{(xs).length}</>"],
   ])("%s", async (_, body, rendered) => {
     const files = await generateSystemFiles(
