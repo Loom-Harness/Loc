@@ -152,8 +152,9 @@ system P {
     operation: `aggregate Doc has crud { title: string  who: string = ""
       operation sign() { who := currentUser.role } }`,
     "command handler": `aggregate Doc has crud { title: string }
-      commandHandler Rename(doc: Doc id) {
-        let d = Doc.get(doc)
+      command Rename { doc: Doc id }
+      commandHandler Rename(cmd: Rename) {
+        let d = Doc.get(cmd.doc)
         if currentUser.role == editor { d.update(title: "x") }
       }`,
   };

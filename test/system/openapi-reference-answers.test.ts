@@ -39,23 +39,29 @@ system S {
         bin: Bin id  times: int  note: string?  cost: int mask unless currentUser.role == buyer
         on(e: Binned) { times += 1 }
       }
-      queryHandler Some(c: string): Item paged { let r = Item.all(From(c)) return r }
-      queryHandler One(code: string): Item? { return Item.findBy(code: code) }
+      query Some { c: string }
+      queryHandler Some(q: Some): Item paged { let r = Item.all(From(q.c)) return r }
+      query One { code: string }
+      queryHandler One(q: One): Item? { return Item.findBy(code: q.code) }
       command Stock { code: string }
       commandHandler Take(cmd: Stock): Item id {
         let i = Item.create(code: cmd.code, note: "")
         return i.id
       }
-      commandHandler Recode(item: Item id, to: string) { let i = Item.get(item)  i.recode(to) }
-      commandHandler Jot(item: Item id, n: string) { let i = Item.get(item)  i.jot(n) }
+      command Recode { item: Item id  to: string }
+      commandHandler Recode(cmd: Recode) { let i = Item.get(cmd.item)  i.recode(cmd.to) }
+      command Jot { item: Item id  n: string }
+      commandHandler Jot(cmd: Jot) { let i = Item.get(cmd.item)  i.jot(cmd.n) }
       command Refill { code: string }
       workflow Refilling { create(r: Refill) { send Stock { code: r.code } } }
       aggregate Crate is optimisticallyConcurrent, has crud {
         label: string
         operation mark(l: string) { label := l }
       }
-      commandHandler Mark(crate: Crate id, l: string) { let c = Crate.get(crate)  c.mark(l) }
-      commandHandler Packed(l: string): Crate id { let c = Crate.create(label: l)  c.mark("x")  return c.id }
+      command Mark { crate: Crate id  l: string }
+      commandHandler Mark(cmd: Mark) { let c = Crate.get(cmd.crate)  c.mark(cmd.l) }
+      command Packed { l: string }
+      commandHandler Packed(cmd: Packed): Crate id { let c = Crate.create(label: cmd.l)  c.mark("x")  return c.id }
       command Handled { crate: Crate id }
       commandHandler HandledHandler(cmd: Handled) extern;
       workflow Marking { create(crate: Crate id) { send MarkCrate { id: crate, l: "x" } } }
@@ -64,13 +70,13 @@ system S {
     }
   }
   api A has routes(of: D) {
-    route GET "/some" -> Shop.Some
-    route GET "/one/{code}" -> Shop.One
+    route GET "/some" send Shop.Some
+    route GET "/one/{code}" send Shop.One
     route POST "/stock" send Shop.Stock
-    route POST "/recode/{item}" -> Shop.Recode
-    route POST "/jot/{item}" -> Shop.Jot
-    route POST "/mark/{crate}" -> Shop.Mark
-    route POST "/packed" -> Shop.Packed
+    route POST "/recode/{item}" send Shop.Recode
+    route POST "/jot/{item}" send Shop.Jot
+    route POST "/mark/{crate}" send Shop.Mark
+    route POST "/packed" send Shop.Packed
     route POST "/handled" send Shop.Handled
   }
   storage pg { type: postgres }

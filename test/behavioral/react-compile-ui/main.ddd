@@ -20,7 +20,8 @@ system ReactCompileUi {
       }
       projection Titled { item: Task id  code: string  from Task as x select item = x.id, code = x.title }
       criterion DueLater(since: datetime) of Task = due > since
-      queryHandler DueAfter(since: datetime): Task paged { return Task.all(DueLater(since)) }
+      query DueAfter { since: datetime }
+      queryHandler DueAfter(q: DueAfter): Task paged { return Task.all(DueLater(q.since)) }
     }
   }
   subdomain Studio {
@@ -36,7 +37,7 @@ system ReactCompileUi {
   }
   api KilnApi has routes(of: Studio) { httpStatus Full -> 409 }
   api SalesApi has routes(of: Sales) {
-    route GET "/due" -> Orders.DueAfter
+    route GET "/due" send Orders.DueAfter
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }

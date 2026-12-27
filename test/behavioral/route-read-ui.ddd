@@ -49,7 +49,7 @@ system RouteReadUiSystem {
   api DeskApi has routes(of: Desk)
   api SeatApi {
     httpStatus Taken -> 409
-    route GET "/seats" -> Seating.ListSeats
+    route GET "/seats" send Seating.ListSeats
     route GET "/seats/{id}" send Seating.GetSeatById
     route POST "/seats" send Seating.CreateSeat
     route POST "/seats/{id}/claim" send Seating.ClaimSeat

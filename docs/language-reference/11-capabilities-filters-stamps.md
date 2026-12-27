@@ -457,8 +457,9 @@ aggregate Visit is readAudited has crud {
   entity Finding { text: string sensitive(phi) of patient mask unless currentUser.role == medic }
   contains findings: Finding[]
 }
-queryHandler Findings(visit: Visit id): FindingResponse[] {   // loom.disclosure-unnamed
-  let v = Visit.get(visit)
+query Findings { visit: Visit id }
+queryHandler Findings(q: Findings): FindingResponse[] {   // loom.disclosure-unnamed
+  let v = Visit.get(q.visit)
   return v.findings
 }
 ```

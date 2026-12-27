@@ -12,7 +12,7 @@ system A { subdomain S { context C has handlers {
   event Voided { order: Order id }
   ${handler}
 } }
-api Api has routes(of: S) { route GET "/q" -> C.Q }
+api Api has routes(of: S) { route GET "/q" send C.Q }
 storage pg { type: postgres } resource st { for: C, kind: state, use: pg }
 deployable d { platform: node contexts: [C] dataSources: [st] serves: Api port: 4000 } }`;
 
@@ -29,7 +29,7 @@ describe("an event a handler answers", () => {
     "Paid paged",
     "Paid or Voided",
   ])("is published for '%s'", async (answer) => {
-    const doc = await contract(`queryHandler Q(): ${answer} extern;`);
+    const doc = await contract(`query Q { }  queryHandler Q(q: Q): ${answer} extern;`);
     const schemas = doc.components.schemas;
     const refs = [...JSON.stringify(doc).matchAll(/#\/components\/schemas\/([A-Za-z0-9_]+)/g)];
     expect(refs.map((m) => m[1]).filter((n) => !(n! in schemas))).toEqual([]);
@@ -37,7 +37,7 @@ describe("an event a handler answers", () => {
   });
 
   it("takes no component name when nothing answers it", async () => {
-    const doc = await contract("queryHandler Q(): string extern;");
+    const doc = await contract("query Q { }  queryHandler Q(q: Q): string extern;");
     expect(Object.keys(doc.components.schemas)).not.toContain("PaidResponse");
   });
 });

@@ -33,65 +33,93 @@ system AnswerShapes {
         last: string secret
         create(e: Coded) by e.note { last := e.code  steps := 1 }
       }
-      queryHandler NoteList(t: string, pick: bool): Note[] { let r = Note.all(Named(t))  return r }
-      queryHandler NoteSome(t: string, pick: bool): Note[] { let r = Note.all(Named(t))  return r.where(x => x.text != "") }
-      queryHandler NoteFew(t: string, pick: bool): Note[] { let r = Note.all(Named(t))  return r.take(2) }
-      queryHandler NoteCond(t: string, pick: bool): Note[] { let r = Note.all(Named(t))  return pick ? r : r.take(1) }
-      queryHandler NoteCondLast(t: string, pick: bool): Note[] { let r = Note.all(Named(t))  return pick ? r.take(1) : r }
-      queryHandler NoteNested(t: string, pick: bool): Note[] { let r = Note.all(Named(t))  return pick ? r : (t == "" ? r.take(1) : r) }
-      queryHandler NoteMatch(t: string, pick: bool): Note[] { let r = Note.all(Named(t))  return match { pick => r  else => r.take(1) } }
-      queryHandler NoteMaybe(t: string, pick: bool): Note[]? { let r = Note.all(Named(t))  return pick ? r : null }
-      queryHandler NoteFirst(t: string, pick: bool): Note? { let r = Note.all(Named(t))  return r.firstOrNull }
-      queryHandler NoteCondFirst(t: string, pick: bool): Note? { let r = Note.all(Named(t))  return pick ? r.firstOrNull : null }
-      queryHandler NoteOne(t: string, pick: bool): Note { let r = Note.all(Named(t))  return r.first }
-      queryHandler NoteCondOne(t: string, pick: bool): Note { let r = Note.all(Named(t))  return pick ? r.first : r.first }
-      queryHandler PartList(id: Note id, t: string, pick: bool): LineResponse[] { let n = Note.get(id)  let r = n.lines  return r }
-      queryHandler PartSome(id: Note id, t: string, pick: bool): LineResponse[] { let n = Note.get(id)  let r = n.lines  return r.where(x => x.label != "") }
-      queryHandler PartFew(id: Note id, t: string, pick: bool): LineResponse[] { let n = Note.get(id)  let r = n.lines  return r.take(2) }
-      queryHandler PartCond(id: Note id, t: string, pick: bool): LineResponse[] { let n = Note.get(id)  let r = n.lines  return pick ? r : r.take(1) }
-      queryHandler PartCondLast(id: Note id, t: string, pick: bool): LineResponse[] { let n = Note.get(id)  let r = n.lines  return pick ? r.take(1) : r }
-      queryHandler PartNested(id: Note id, t: string, pick: bool): LineResponse[] { let n = Note.get(id)  let r = n.lines  return pick ? r : (t == "" ? r.take(1) : r) }
-      queryHandler PartMatch(id: Note id, t: string, pick: bool): LineResponse[] { let n = Note.get(id)  let r = n.lines  return match { pick => r  else => r.take(1) } }
-      queryHandler PartMaybe(id: Note id, t: string, pick: bool): LineResponse[]? { let n = Note.get(id)  let r = n.lines  return pick ? r : null }
-      queryHandler PartFirst(id: Note id, t: string, pick: bool): LineResponse? { let n = Note.get(id)  let r = n.lines  return r.firstOrNull }
-      queryHandler PartCondFirst(id: Note id, t: string, pick: bool): LineResponse? { let n = Note.get(id)  let r = n.lines  return pick ? r.firstOrNull : null }
-      queryHandler PartOne(id: Note id, t: string, pick: bool): LineResponse { let n = Note.get(id)  let r = n.lines  return r.first }
-      queryHandler PartCondOne(id: Note id, t: string, pick: bool): LineResponse { let n = Note.get(id)  let r = n.lines  return pick ? r.first : r.first }
-      queryHandler CodesList(t: string, pick: bool): Codes paged { let r = Codes.all()  return r }
-      queryHandler RunList(t: string, pick: bool): RunInstance paged { let r = Run.instances()  return r }
-      queryHandler CodesOne(id: Note id): Codes { let r = Codes.get(id)  return r }
-      queryHandler RunOne(id: Note id): RunInstance { let r = Run.instance(id)  return r }
+      query NoteList { t: string  pick: bool }
+      queryHandler NoteList(q: NoteList): Note[] { let r = Note.all(Named(q.t))  return r }
+      query NoteSome { t: string  pick: bool }
+      queryHandler NoteSome(q: NoteSome): Note[] { let r = Note.all(Named(q.t))  return r.where(x => x.text != "") }
+      query NoteFew { t: string  pick: bool }
+      queryHandler NoteFew(q: NoteFew): Note[] { let r = Note.all(Named(q.t))  return r.take(2) }
+      query NoteCond { t: string  pick: bool }
+      queryHandler NoteCond(q: NoteCond): Note[] { let r = Note.all(Named(q.t))  return q.pick ? r : r.take(1) }
+      query NoteCondLast { t: string  pick: bool }
+      queryHandler NoteCondLast(q: NoteCondLast): Note[] { let r = Note.all(Named(q.t))  return q.pick ? r.take(1) : r }
+      query NoteNested { t: string  pick: bool }
+      queryHandler NoteNested(q: NoteNested): Note[] { let r = Note.all(Named(q.t))  return q.pick ? r : (q.t == "" ? r.take(1) : r) }
+      query NoteMatch { t: string  pick: bool }
+      queryHandler NoteMatch(q: NoteMatch): Note[] { let r = Note.all(Named(q.t))  return match { q.pick => r  else => r.take(1) } }
+      query NoteMaybe { t: string  pick: bool }
+      queryHandler NoteMaybe(q: NoteMaybe): Note[]? { let r = Note.all(Named(q.t))  return q.pick ? r : null }
+      query NoteFirst { t: string  pick: bool }
+      queryHandler NoteFirst(q: NoteFirst): Note? { let r = Note.all(Named(q.t))  return r.firstOrNull }
+      query NoteCondFirst { t: string  pick: bool }
+      queryHandler NoteCondFirst(q: NoteCondFirst): Note? { let r = Note.all(Named(q.t))  return q.pick ? r.firstOrNull : null }
+      query NoteOne { t: string  pick: bool }
+      queryHandler NoteOne(q: NoteOne): Note { let r = Note.all(Named(q.t))  return r.first }
+      query NoteCondOne { t: string  pick: bool }
+      queryHandler NoteCondOne(q: NoteCondOne): Note { let r = Note.all(Named(q.t))  return q.pick ? r.first : r.first }
+      query PartList { id: Note id  t: string  pick: bool }
+      queryHandler PartList(q: PartList): LineResponse[] { let n = Note.get(q.id)  let r = n.lines  return r }
+      query PartSome { id: Note id  t: string  pick: bool }
+      queryHandler PartSome(q: PartSome): LineResponse[] { let n = Note.get(q.id)  let r = n.lines  return r.where(x => x.label != "") }
+      query PartFew { id: Note id  t: string  pick: bool }
+      queryHandler PartFew(q: PartFew): LineResponse[] { let n = Note.get(q.id)  let r = n.lines  return r.take(2) }
+      query PartCond { id: Note id  t: string  pick: bool }
+      queryHandler PartCond(q: PartCond): LineResponse[] { let n = Note.get(q.id)  let r = n.lines  return q.pick ? r : r.take(1) }
+      query PartCondLast { id: Note id  t: string  pick: bool }
+      queryHandler PartCondLast(q: PartCondLast): LineResponse[] { let n = Note.get(q.id)  let r = n.lines  return q.pick ? r.take(1) : r }
+      query PartNested { id: Note id  t: string  pick: bool }
+      queryHandler PartNested(q: PartNested): LineResponse[] { let n = Note.get(q.id)  let r = n.lines  return q.pick ? r : (q.t == "" ? r.take(1) : r) }
+      query PartMatch { id: Note id  t: string  pick: bool }
+      queryHandler PartMatch(q: PartMatch): LineResponse[] { let n = Note.get(q.id)  let r = n.lines  return match { q.pick => r  else => r.take(1) } }
+      query PartMaybe { id: Note id  t: string  pick: bool }
+      queryHandler PartMaybe(q: PartMaybe): LineResponse[]? { let n = Note.get(q.id)  let r = n.lines  return q.pick ? r : null }
+      query PartFirst { id: Note id  t: string  pick: bool }
+      queryHandler PartFirst(q: PartFirst): LineResponse? { let n = Note.get(q.id)  let r = n.lines  return r.firstOrNull }
+      query PartCondFirst { id: Note id  t: string  pick: bool }
+      queryHandler PartCondFirst(q: PartCondFirst): LineResponse? { let n = Note.get(q.id)  let r = n.lines  return q.pick ? r.firstOrNull : null }
+      query PartOne { id: Note id  t: string  pick: bool }
+      queryHandler PartOne(q: PartOne): LineResponse { let n = Note.get(q.id)  let r = n.lines  return r.first }
+      query PartCondOne { id: Note id  t: string  pick: bool }
+      queryHandler PartCondOne(q: PartCondOne): LineResponse { let n = Note.get(q.id)  let r = n.lines  return q.pick ? r.first : r.first }
+      query CodesList { t: string  pick: bool }
+      queryHandler CodesList(q: CodesList): Codes paged { let r = Codes.all()  return r }
+      query RunList { t: string  pick: bool }
+      queryHandler RunList(q: RunList): RunInstance paged { let r = Run.instances()  return r }
+      query CodesOne { id: Note id }
+      queryHandler CodesOne(q: CodesOne): Codes { let r = Codes.get(q.id)  return r }
+      query RunOne { id: Note id }
+      queryHandler RunOne(q: RunOne): RunInstance { let r = Run.instance(q.id)  return r }
     }
   }
   api DeskApi has routes(of: Ops) {
-    route GET "/note-list" -> Desk.NoteList
-    route GET "/note-some" -> Desk.NoteSome
-    route GET "/note-few" -> Desk.NoteFew
-    route GET "/note-cond" -> Desk.NoteCond
-    route GET "/note-condlast" -> Desk.NoteCondLast
-    route GET "/note-nested" -> Desk.NoteNested
-    route GET "/note-match" -> Desk.NoteMatch
-    route GET "/note-maybe" -> Desk.NoteMaybe
-    route GET "/note-first" -> Desk.NoteFirst
-    route GET "/note-condfirst" -> Desk.NoteCondFirst
-    route GET "/note-one" -> Desk.NoteOne
-    route GET "/note-condone" -> Desk.NoteCondOne
-    route GET "/part-list/{id}" -> Desk.PartList
-    route GET "/part-some/{id}" -> Desk.PartSome
-    route GET "/part-few/{id}" -> Desk.PartFew
-    route GET "/part-cond/{id}" -> Desk.PartCond
-    route GET "/part-condlast/{id}" -> Desk.PartCondLast
-    route GET "/part-nested/{id}" -> Desk.PartNested
-    route GET "/part-match/{id}" -> Desk.PartMatch
-    route GET "/part-maybe/{id}" -> Desk.PartMaybe
-    route GET "/part-first/{id}" -> Desk.PartFirst
-    route GET "/part-condfirst/{id}" -> Desk.PartCondFirst
-    route GET "/part-one/{id}" -> Desk.PartOne
-    route GET "/part-condone/{id}" -> Desk.PartCondOne
-    route GET "/codes-list" -> Desk.CodesList
-    route GET "/run-list" -> Desk.RunList
-    route GET "/codes-one/{id}" -> Desk.CodesOne
-    route GET "/run-one/{id}" -> Desk.RunOne
+    route GET "/note-list" send Desk.NoteList
+    route GET "/note-some" send Desk.NoteSome
+    route GET "/note-few" send Desk.NoteFew
+    route GET "/note-cond" send Desk.NoteCond
+    route GET "/note-condlast" send Desk.NoteCondLast
+    route GET "/note-nested" send Desk.NoteNested
+    route GET "/note-match" send Desk.NoteMatch
+    route GET "/note-maybe" send Desk.NoteMaybe
+    route GET "/note-first" send Desk.NoteFirst
+    route GET "/note-condfirst" send Desk.NoteCondFirst
+    route GET "/note-one" send Desk.NoteOne
+    route GET "/note-condone" send Desk.NoteCondOne
+    route GET "/part-list/{id}" send Desk.PartList
+    route GET "/part-some/{id}" send Desk.PartSome
+    route GET "/part-few/{id}" send Desk.PartFew
+    route GET "/part-cond/{id}" send Desk.PartCond
+    route GET "/part-condlast/{id}" send Desk.PartCondLast
+    route GET "/part-nested/{id}" send Desk.PartNested
+    route GET "/part-match/{id}" send Desk.PartMatch
+    route GET "/part-maybe/{id}" send Desk.PartMaybe
+    route GET "/part-first/{id}" send Desk.PartFirst
+    route GET "/part-condfirst/{id}" send Desk.PartCondFirst
+    route GET "/part-one/{id}" send Desk.PartOne
+    route GET "/part-condone/{id}" send Desk.PartCondOne
+    route GET "/codes-list" send Desk.CodesList
+    route GET "/run-list" send Desk.RunList
+    route GET "/codes-one/{id}" send Desk.CodesOne
+    route GET "/run-one/{id}" send Desk.RunOne
   }
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }

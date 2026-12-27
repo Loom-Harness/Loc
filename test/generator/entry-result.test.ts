@@ -60,9 +60,9 @@ describe("expected-failure entry result — node", () => {
   });
 
   it("a commandHandler answers the aggregate arm through its serializer", async () => {
-    const routes = await fileEnding("node", "/bank-api/routes.ts");
-    expect(routes).toContain('return wireArm("Account", accountWire(');
-    expect(routes).toContain("throw rollback;");
+    const dispatch = await fileEnding("node", "/dispatch.ts");
+    expect(dispatch).toContain('return wireArm("Account", accountWire(');
+    expect(dispatch).toContain("throw rollback;");
   });
 });
 

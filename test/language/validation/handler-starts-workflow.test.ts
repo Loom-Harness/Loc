@@ -34,9 +34,9 @@ const hits = async (src: string): Promise<string[]> =>
 describe("validator: loom.handler-starts-workflow", () => {
   it("refuses a command handler that starts a workflow (statement and let forms)", async () => {
     const found = await hits(
-      wrap(`commandHandler Start(orderId: Order id) {
-        Fulfillment.create(orderId)
-        let w = Fulfillment.create(orderId: orderId)
+      wrap(`command Start { orderId: Order id }  commandHandler Start(cmd: Start) {
+        Fulfillment.create(cmd.orderId)
+        let w = Fulfillment.create(orderId: cmd.orderId)
       }`),
     );
     expect(found).toHaveLength(2);
@@ -46,9 +46,9 @@ describe("validator: loom.handler-starts-workflow", () => {
 
   it("admits a query handler reading the workflow's instances", async () => {
     const found = await hits(
-      wrap(`queryHandler Count(orderId: Order id): int {
+      wrap(`query Count { orderId: Order id }  queryHandler Count(q: Count): int {
         let xs = Fulfillment.instances()
-        let one = Fulfillment.instance(orderId)
+        let one = Fulfillment.instance(q.orderId)
         return xs.count
       }`),
     );
@@ -82,8 +82,8 @@ describe("validator: loom.handler-starts-workflow", () => {
 
   it("does not report a name the caller binds itself", async () => {
     const found = await hits(
-      wrap(`queryHandler Mine(Fulfillment: Order id): Order {
-        let o = Order.get(Fulfillment)
+      wrap(`query Mine { Fulfillment: Order id }  queryHandler Mine(q: Mine): Order {
+        let o = Order.get(q.Fulfillment)
         return o
       }`),
     );

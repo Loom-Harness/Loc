@@ -32,14 +32,15 @@ system Shop {
         operation mark(wanted: bool) { flagged := wanted }
       }
       criterion OrdersByFlag(f: bool) of Order = this.flagged == f
-      queryHandler CountFlagged(wanted: bool): int {
-        let all = Order.all(OrdersByFlag(wanted))
+      query CountFlagged { wanted: bool }
+      queryHandler CountFlagged(q: CountFlagged): int {
+        let all = Order.all(OrdersByFlag(q.wanted))
         return all.count()
       }
     }
   }
   api SalesApi has routes(of: Sales), pagedRoute(of: OrdersByFlag) {
-    route GET "/orders/flagged/{wanted}" -> Ordering.CountFlagged
+    route GET "/orders/flagged/{wanted}" send Ordering.CountFlagged
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }

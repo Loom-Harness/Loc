@@ -1572,8 +1572,9 @@ aggregate Driver is optimisticallyConcurrent, has crud {
   ssn: string mask unless currentUser.role == hr
 }
 criterion BySsn(s: string) of Driver = this.ssn == s
-queryHandler GetDriverBySsn(s: string): Driver {
-  if let d = Driver.find(BySsn(s)) { return d } else { notFound }
+query GetDriverBySsn { s: string }
+queryHandler GetDriverBySsn(q: GetDriverBySsn): Driver {
+  if let d = Driver.find(BySsn(q.s)) { return d } else { notFound }
 }
 workflow CheckSsn {
   create(s: string) { let d = Driver.find(BySsn(s)) }
@@ -1629,7 +1630,8 @@ every aggregate its `criterion` or `retrieval` asks about, as a leading
 ```ddd
 policy { read Booking requires currentUser.role == clerk }
 criterion Taken() of Desk = exists Booking as b where b.room == this.label
-queryHandler TakenDesks(): Desk[] { let t = Desk.all(Taken())  return t }   // 403 for who is no clerk
+query TakenDesks { }
+queryHandler TakenDesks(q: TakenDesks): Desk[] { let t = Desk.all(Taken())  return t }   // 403 for who is no clerk
 ```
 ```ts
 // generated (Hono) — ahead of the read

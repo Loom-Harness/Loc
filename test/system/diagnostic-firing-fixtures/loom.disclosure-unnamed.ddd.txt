@@ -7,8 +7,9 @@ system S {
       text: string sensitive(phi) of this mask unless currentUser.role == medic
     }
     response Copy { text: string }
-    queryHandler TextOf(id: Note id): Copy {
-      let n = Notes.get(id)
+    query TextOf { id: Note id }
+    queryHandler TextOf(q: TextOf): Copy {
+      let n = Notes.get(q.id)
       return Copy { text: exposed(n.text) }
     }
   } }

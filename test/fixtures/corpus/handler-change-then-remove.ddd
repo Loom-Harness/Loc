@@ -39,48 +39,56 @@ system ChangeThenRemove {
         on(r: Renamed) { last := r.name }
       }
 
-      commandHandler Close(accountId: Account id) {
-        let a = Account.get(accountId)
+      command Close { accountId: Account id }
+      commandHandler Close(cmd: Close) {
+        let a = Account.get(cmd.accountId)
         a.rename("closed")
         Account.remove(a)
       }
-      commandHandler CloseIf(accountId: Account id, gone: bool) {
-        let a = Account.get(accountId)
+      command CloseIf { accountId: Account id  gone: bool }
+      commandHandler CloseIf(cmd: CloseIf) {
+        let a = Account.get(cmd.accountId)
         a.rename("closing")
-        if gone { Account.remove(a) }
+        if cmd.gone { Account.remove(a) }
       }
-      commandHandler CloseIn(accountId: Account id, gone: bool) {
-        let a = Account.get(accountId)
-        if gone {
+      command CloseIn { accountId: Account id  gone: bool }
+      commandHandler CloseIn(cmd: CloseIn) {
+        let a = Account.get(cmd.accountId)
+        if cmd.gone {
           a.rename("closed inside")
           Account.remove(a)
         }
       }
-      commandHandler CloseOr(accountId: Account id, gone: bool) {
-        let a = Account.get(accountId)
-        if gone { Account.remove(a) } else { a.rename("kept") }
+      command CloseOr { accountId: Account id  gone: bool }
+      commandHandler CloseOr(cmd: CloseOr) {
+        let a = Account.get(cmd.accountId)
+        if cmd.gone { Account.remove(a) } else { a.rename("kept") }
       }
-      commandHandler CloseEmpty(accountId: Account id): int or Refused {
-        let a = Account.get(accountId)
+      command CloseEmpty { accountId: Account id }
+      commandHandler CloseEmpty(cmd: CloseEmpty): int or Refused {
+        let a = Account.get(cmd.accountId)
         a.rename("closed empty")
         if a.note == "" { Account.remove(a) } else { fail Refused { reason: "the account is in use" } }
         return 1
       }
-      commandHandler CloseAll(name: string) {
-        let all = Account.all(Named(name), page: { offset: 0, limit: 100 })
+      command CloseAll { name: string }
+      commandHandler CloseAll(cmd: CloseAll) {
+        let all = Account.all(Named(cmd.name), page: { offset: 0, limit: 100 })
         for a in all {
           a.rename("swept")
           Account.remove(a)
         }
       }
-      commandHandler Probe(name: string): Account id {
-        let a = Account.create(name: name, note: "")
+      command Probe { name: string }
+      commandHandler Probe(cmd: Probe): Account id {
+        let a = Account.create(name: cmd.name, note: "")
         Account.remove(a)
         return a.id
       }
-      commandHandler Settle(accountId: Account id, by: string): string or Refused {
-        let a = Account.get(accountId)
-        let r = a.settle(by)
+      command Settle { accountId: Account id  by: string }
+      commandHandler Settle(cmd: Settle): string or Refused {
+        let a = Account.get(cmd.accountId)
+        let r = a.settle(cmd.by)
         match r {
           string s => { Account.remove(a)  return s }
           Refused e => { fail e }
@@ -90,14 +98,14 @@ system ChangeThenRemove {
   }
   api BankApi has routes(of: Banking) {
     httpStatus Refused -> 422
-    route POST "/accounts/{accountId}/close" -> Accounts.Close
-    route POST "/accounts/{accountId}/close-if" -> Accounts.CloseIf
-    route POST "/accounts/{accountId}/close-in" -> Accounts.CloseIn
-    route POST "/accounts/{accountId}/close-or" -> Accounts.CloseOr
-    route POST "/accounts/{accountId}/close-empty" -> Accounts.CloseEmpty
-    route POST "/sweeps" -> Accounts.CloseAll
-    route POST "/probes" -> Accounts.Probe
-    route POST "/accounts/{accountId}/settle-up" -> Accounts.Settle
+    route POST "/accounts/{accountId}/close" send Accounts.Close
+    route POST "/accounts/{accountId}/close-if" send Accounts.CloseIf
+    route POST "/accounts/{accountId}/close-in" send Accounts.CloseIn
+    route POST "/accounts/{accountId}/close-or" send Accounts.CloseOr
+    route POST "/accounts/{accountId}/close-empty" send Accounts.CloseEmpty
+    route POST "/sweeps" send Accounts.CloseAll
+    route POST "/probes" send Accounts.Probe
+    route POST "/accounts/{accountId}/settle-up" send Accounts.Settle
   }
   storage pg { type: postgres }
   resource state { for: Accounts, kind: state, use: pg }

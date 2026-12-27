@@ -190,7 +190,7 @@ The validator runs after parsing. Each diagnostic has a stable `loom.*` code who
 | `loom.policy-*`, `loom.permission-*`, `loom.field-mask-*`, `loom.auth-*`, `loom.*-gate-not-current-user`, `loom.guard-principal-without-auth` | authorization rules and gates, masking, OIDC config | [17](17-auth.md) |
 | `loom.tenancy-*`, `loom.tenant-*`, `loom.removed-cross-tenant` | tenant and shared data, registry and claim wiring | [2](02-systems-and-topology.md#tenancy-using-registry) |
 | `loom.migration-*`, `loom.rename-*`, `loom.backfill-*`, `loom.unique-*` | `migration` steps, destructive changes, `unique (…)` | [2](02-systems-and-topology.md#migration--recording-data-changes), [3](03-domain-modeling.md#unique---the-set-level-invariant) |
-| `loom.handler-*`, `loom.command-handler-*`, `loom.query-handler-*`, `loom.route-handler-unresolved`, `loom.extern-*` | handler contracts, `api` routes, extern pairing | [14](14-apis-storage-resources-channels.md#api), [21](21-externs.md) |
+| `loom.handler-*`, `loom.command-handler-*`, `loom.query-handler-*`, `loom.route-send-record`, `loom.extern-*` | handler contracts, `api` routes, extern pairing | [14](14-apis-storage-resources-channels.md#api), [21](21-externs.md) |
 | `loom.criterion-*`, `loom.retrieval-*`, `loom.find-*`, `loom.findall-*` | criteria, retrievals, the queryable subset | [10](10-repositories-and-queries.md) |
 | `loom.union-*`, `loom.payload-*`, `loom.generic-*`, `loom.match-*` | unions, payload records, `paged`, `match` | [9](09-payloads-and-unions.md), [5](05-expressions.md#ternary--match) |
 | `loom.channel*`, `loom.reactor-*`, `loom.relay-*`, `loom.timer-*` | channels, reactors, timers | [14](14-apis-storage-resources-channels.md#channel--channelsource), [13](13-workflows.md) |

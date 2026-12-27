@@ -1,7 +1,7 @@
 // Which handler a `route` reaches.
 //
 // A `send <Ctx>.<Record>` route reaches the record's one handler, the answer
-// `handlerFor` gives; a `-> <Ctx>.<Handler>` route names its handler.  The
+// `handlerFor` gives.  The
 // route stores no handler name, so every reader (the validator, each
 // backend's explicit-route emitter, the OpenAPI document, the entry surface)
 // asks here, and two readers can never reach different handlers for one
@@ -36,9 +36,9 @@ export function routeContext(route: RouteIR): string {
   return route.binding.context;
 }
 
-/** The name of the handler a route reaches in `ctx`: the named handler of a
- *  `->` route, the one `commandHandler` / `queryHandler` catching a sent
- *  record, or the workflow a sent record starts (`routedStart`).  Undefined
+/** The name of the handler a route reaches in `ctx`: the one
+ *  `commandHandler` / `queryHandler` catching the sent record, or the workflow
+ *  it starts (`routedStart`).  Undefined
  *  when a sent record has no catcher there (none, several, or the create of
  *  a workflow whose own command route the route stands for). */
 export function routeHandlerName(route: RouteIR, ctx: CommandBusContext): string | undefined {

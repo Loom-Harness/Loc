@@ -22,26 +22,29 @@ system Shop {
       }
 
       // Single-entity return → `schema: OrderResponse` + `import { OrderResponse }`.
-      queryHandler GetOrder(orderId: Order id): Order {
-        let o = Order.get(orderId)
+      query GetOrder { orderId: Order id }
+      queryHandler GetOrder(q: GetOrder): Order {
+        let o = Order.get(q.orderId)
         return o
       }
       // Scalar return → keeps `z.unknown()` (body is `0 as unknown`).
-      queryHandler CountOrders(): int {
+      query CountOrders { }
+      queryHandler CountOrders(q: CountOrders): int {
         return 0
       }
       // Id return → keeps `z.unknown()` (body is `o.id as unknown`).
-      commandHandler CancelOrderById(orderId: Order id): Order id {
-        let o = Order.get(orderId)
+      command CancelOrderById { orderId: Order id }
+      commandHandler CancelOrderById(cmd: CancelOrderById): Order id {
+        let o = Order.get(cmd.orderId)
         o.cancel()
         return o.id
       }
     }
   }
   api SalesApi has routes(of: Sales) {
-    route GET  "/orders/{orderId}"        -> Ordering.GetOrder
-    route GET  "/orders/count"            -> Ordering.CountOrders
-    route POST "/orders/{orderId}/cancel" -> Ordering.CancelOrderById
+    route GET  "/orders/{orderId}"        send Ordering.GetOrder
+    route GET  "/orders/count"            send Ordering.CountOrders
+    route POST "/orders/{orderId}/cancel" send Ordering.CancelOrderById
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }

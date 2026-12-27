@@ -137,7 +137,8 @@ describe("the `from` source", () => {
 describe("a query handler that reads a nulled field", () => {
   const total = (type: string) => `projection R { a: ${type}  from Emp as e  select a = sum(e.pay) }
     response Out { v: int? }
-    queryHandler Q(): Out { let t = R.get() return Out { v: t.a } }`;
+    query Q { }
+    queryHandler Q(q: Q): Out { let t = R.get() return Out { v: t.a } }`;
   const refusals = async (type: string) => {
     const { loom } = await read(total(type));
     return validateLoomModel(loom).filter((d) => d.code === "loom.projection-select-optional");
@@ -177,7 +178,7 @@ describe("a row read as another principal", () => {
     deployable api { platform: node, contexts: [C, D], dataSources: [st], port: 8080, auth: required, serves: none }
   }`;
   const handler = (field: string, out: string, denied: string, gate = "") =>
-    `queryHandler Q(): ${out} or ${denied} ${gate} {
+    `query Q { }  queryHandler Q(q: Q): ${out} or ${denied} ${gate} {
       let t = T.get()
       with currentUser = Payroll { let u = T.get()  if u.n > 0 { fail ${denied} { v: u.${field} } } }
       return ${out} { v: t.top }
@@ -207,7 +208,8 @@ describe("a row read as another principal", () => {
       system(
         `aggregate Desk has crud { name: string  boss: Emp id }
         projection J { n: string  pay: int?  from Desk as d  join Emp as e on d.boss  select n = d.name, pay = e.pay }
-        queryHandler Q(): Out or Denied {
+        query Q { }
+        queryHandler Q(q: Q): Out or Denied {
           with currentUser = Payroll { let rs = J.all()  for r in rs { if r.n == "" { fail Denied { v: r.${field} } } } }
           return Out { v: 1 }
         }`,
