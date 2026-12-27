@@ -1,4 +1,6 @@
-// Whether a command may be served.  `has handlers` writes a command and its
+// Whether a command may be served: `isServedOperation`
+// (`src/language/served-operation.ts`) asked of the lowered model, and
+// `test/ir/plan/internal-command.test.ts` holds the two together.  `has handlers` writes a command and its
 // handler for an `internal` operation, so a workflow, a listener, a timer or
 // another handler can send it; no api may.  `has routes` leaves the command out
 // (`src/macros/stdlib/scaffold/routes.macro.ts`); these are the names a route, a

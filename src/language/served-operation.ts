@@ -8,7 +8,9 @@
 // (`takesCommand`), so a listener can send it.  `has routes`, the scaffolded
 // pages and the page checks ask `isServedOperation`; lowering stamps `operationVisibility` on the IR, where the served ones are
 // `visibility === "public"`.  `test/system/served-operation-census.test.ts`
-// keeps a reader from deciding it again.
+// keeps a reader from deciding it again, and
+// `src/ir/plan/internal-command.ts` answers the same question on the lowered
+// model (`test/ir/plan/internal-command.test.ts` holds the two together).
 
 import type { Operation } from "./generated/ast.js";
 

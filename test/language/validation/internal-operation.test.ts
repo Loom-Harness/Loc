@@ -51,10 +51,10 @@ const shop = ({
 async function errors(src: string): Promise<{ code: string; message: string }[]> {
   const { model, diagnostics } = await parseString(src);
   const own = diagnostics.filter((d) => d.severity === 1);
-  if (own.length > 0) return own.map((d) => ({ code: String(d.code), message: d.message }));
+  if (own.length > 0) return own.map((d) => ({ code: String(d.code), message: String(d.message) }));
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.severity === "error")
-    .map((d) => ({ code: String(d.code), message: d.message }));
+    .map((d) => ({ code: String(d.code), message: String(d.message) }));
 }
 
 describe("an internal operation", () => {
@@ -69,6 +69,12 @@ describe("an internal operation", () => {
     ],
     "a hand-written route that spells the name out": [
       { route: 'route POST "/pay" send Orders.MarkPaidOrder' },
+      "loom.route-send-record",
+    ],
+    "a route of another api": [
+      {
+        test: 'api PublicApi { route POST "/pay" send Orders.MarkPaid }',
+      },
       "loom.route-send-record",
     ],
     "an api test": [

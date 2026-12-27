@@ -21,7 +21,29 @@ Every aggregate body lowers through one shared `lowerStatement`, so an `operatio
 
 ## `operation` — a mutating method
 
-`[private] operation name(params) [: ReturnType] [extern] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
+`[private] operation name(params) [: ReturnType] [internal] [extern] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
+
+Who may call one has three levels:
+
+| Written | Its own aggregate | Workflows, listeners, timers, handlers | Requests |
+|---|---|---|---|
+| `operation x()` | ✓ | ✓ | ✓ |
+| `operation x() internal` | ✓ | ✓ | ✗ |
+| `private operation x()` | ✓ | ✗ | ✗ |
+
+An `internal` operation is one no client may start: marking an order paid, which only the payment listener does.
+
+```ddd
+aggregate Order is optimisticallyConcurrent {
+  status: Status = Open
+  operation markPaid(at: string) internal requires currentUser.isSystem { status := Paid }
+}
+workflow settling {
+  on(e: Settled) { send MarkPaid { id: e.order, at: e.at } }
+}
+```
+
+`has handlers` writes its command and handler like any other's, so it can be sent, and its gates are judged for whoever runs it. `has routes` writes no route and no permission query for it, and it is in neither the OpenAPI document nor the frontend contract. A hand-written route (`loom.route-send-record`), a page call (`loom.api-call-unknown-operation`) and an api test (`loom.e2e-unknown-operation`) that name it are errors. To expose one on purpose, write a `commandHandler` of your own that calls it, with its own `requires`, and route that. `internal` takes no `rateLimited`, since it counts requests, and is not written together with `private` (`loom.operation-private-internal`). The frozen targets refuse it (`loom.target-frozen-unsupported`).
 
 ```ddd
 context Orders has handlers {
