@@ -28,7 +28,7 @@
 // Every switch is exhaustive: a new expression or statement kind does not
 // compile until it says how a label passes through it.
 
-import { COPY_WITH, LIST_PLUS_ITEM } from "../../util/collection-ops.js";
+import { COPY_WITH, LIST_PLUS_ITEM, PART_GET } from "../../util/collection-ops.js";
 import type {
   ApplyIR,
   DomainServiceOperationIR,
@@ -490,6 +490,7 @@ const KEEPS_ELEMENTS: ReadonlySet<string> = new Set([
   "take",
   "skip",
   LIST_PLUS_ITEM,
+  PART_GET,
 ]);
 
 /** A member of the body's own entity. */

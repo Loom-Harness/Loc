@@ -29,7 +29,7 @@
 // out of this.  There are two ways to be one, because page bodies mix typed
 // and untyped bindings; see `isCollectionReceiver`.
 
-import { COPY_WITH, isCollectionOp, LIST_PLUS_ITEM } from "../../util/collection-ops.js";
+import { COPY_WITH, isCollectionOp, LIST_PLUS_ITEM, PART_GET } from "../../util/collection-ops.js";
 import type { ExprIR, TypeIR } from "../types/loom-ir.js";
 
 /** The collection ops the FRONTENDS render — the ops that RESHAPE a collection
@@ -242,3 +242,9 @@ export const isListPlusItem = (e: ExprIR): boolean =>
 /** The copy of a computed value, as lowering spells it (`COPY_WITH`). */
 export const isCopyWith = (e: ExprIR): boolean =>
   e.kind === "method-call" && e.isCollectionOp && e.member === COPY_WITH;
+
+/** `<containment>.get(id)`: a reference to one part. */
+export const isPartGet = (e: ExprIR): boolean =>
+  e.kind === "paren"
+    ? isPartGet(e.inner)
+    : e.kind === "method-call" && e.isCollectionOp && e.member === PART_GET;

@@ -108,6 +108,14 @@ export const LIST_PLUS_ITEM = "plusItem";
  *  its parameter, applied to `x`, which is evaluated once.  No op of a list either. */
 export const COPY_WITH = "copyWith";
 
+/** `lines.get(id)` on a containment: the part of that id, as a reference the body may write
+ *  through; an unknown id answers 404.  No row of the catalogue: any other list has no `get`. */
+export const PART_GET = "get";
+
+/** The IR's name for the copy a stored part is put in another place as
+ *  (`src/ir/plan/part-copies.ts`).  No spelling of the language. */
+export const PART_COPY = "partCopy";
+
 const BY_NAME = new Map(COLLECTION_OP_SIGNATURES.map((o) => [o.name, o]));
 
 export function isCollectionOp(name: string): boolean {

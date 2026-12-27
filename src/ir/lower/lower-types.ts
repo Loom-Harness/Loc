@@ -146,6 +146,9 @@ export interface Env {
        *  tagged wire; payloads.md §Union finds).  Read by the variant-match
        *  lowering to stamp `subjectShape: "absence"` on matches over it. */
       absenceUnion?: boolean;
+      /** Set on a local that refers to a contained part: the containments from the aggregate
+       *  down to it (`lower-part-write.ts`). */
+      partPath?: readonly string[];
       /** Set on the local a workflow / handler body binds an error-carrying
        *  mutating call's result to (`let r = a.withdraw(x)` whose result has an
        *  `error` variant).  `saves` are the aggregates the call mutated; a
@@ -299,7 +302,12 @@ export function withLocal(
   name: string,
   kind: LocalKind,
   type: TypeIR,
-  opts?: { absenceUnion?: boolean; resultGuard?: ResultGuard; irName?: string },
+  opts?: {
+    absenceUnion?: boolean;
+    resultGuard?: ResultGuard;
+    irName?: string;
+    partPath?: readonly string[];
+  },
 ): Env {
   const next = new Map(env.locals);
   const local = {
@@ -307,6 +315,7 @@ export function withLocal(
     type,
     ...(opts?.absenceUnion ? { absenceUnion: true } : {}),
     ...(opts?.resultGuard ? { resultGuard: opts.resultGuard } : {}),
+    ...(opts?.partPath ? { partPath: opts.partPath } : {}),
   };
   const irName = opts?.irName;
   if (irName && irName !== name) {

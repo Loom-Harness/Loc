@@ -240,6 +240,13 @@ function tsStmtTarget(
   auditOwner?: string,
 ): LiveStmtTarget {
   const rx = (e: ExprIR): string => renderTsExpr(e, exprCtx);
+  // A write into a contained part: the part takes its new member whole.
+  const intoPart = (target: PathIR, value: (held: string) => string): string | undefined => {
+    const { into } = target;
+    if (!into) return undefined;
+    const part = rx(into.ref);
+    return `${INDENT}${part}.assign$({ ${into.member}: ${value(`${part}.${into.member}`)} });`;
+  };
   return {
     backendName: "TS",
     // PRESERVED INCONSISTENCY (audit C1): node numbers statement temps by
@@ -260,7 +267,9 @@ function tsStmtTarget(
       `${INDENT}const ${escapeTsIdent(s.name)} = ${rx(s.expr)};`,
 
     assign: (s, ix) => {
-      const base = `${INDENT}${renderPath(s.target)} = ${ownValueOf(rx(s.value), s.value, s.targetType)};`;
+      const value = ownValueOf(rx(s.value), s.value, s.targetType);
+      const base =
+        intoPart(s.target, () => value) ?? `${INDENT}${renderPath(s.target)} = ${value};`;
       // NOTE the wrap ORDER: node puts `value_computed` OUTSIDE the provenance
       // capture; .NET / java / python put it inside.  Preserved verbatim — see
       // `withValueComputed`.
@@ -277,19 +286,30 @@ function tsStmtTarget(
     },
 
     add: (s, ix) => {
+      const item = holdsDates(s.elementType)
+        ? ownValueOf(rx(s.value), s.value, s.elementType)
+        : rx(s.value);
+      const into = intoPart(s.target, (held) => `[...${held}, ${item}]`);
+      if (into) return into;
       const path = renderPath(s.target);
       // An `X id[]` is a set (its join table is keyed by the pair): appending a
-      // member already held changes nothing, in memory as in the store.
+      // member already held changes nothing, in memory as in the store.  Only the
+      // aggregate holds one (`loom.collection-field-unpersisted`).
       const base =
         s.collection && s.elementType.kind === "id"
           ? `${INDENT}{ const __add = ${rx(s.value)}; if (!${path}.includes(__add)) ${path}.push(__add); }`
-          : `${INDENT}${path}.push(${holdsDates(s.elementType) ? ownValueOf(rx(s.value), s.value, s.elementType) : rx(s.value)});`;
+          : `${INDENT}${path}.push(${item});`;
       return withTrace(base, s.prov, s.target, s.value, emitProvenance, ix.prov);
     },
 
     remove: (s, ix) => {
-      const path = renderPath(s.target);
       const value = rx(s.value);
+      const into = intoPart(
+        s.target,
+        (held) => `${held}.filter((e) => !(${removeElementEquals(s.elementType, "__rm")}))`,
+      );
+      if (into) return `${INDENT}{ const __rm = ${value}; ${into.trimStart()} }`;
+      const path = renderPath(s.target);
       // `xs -= v` removes every element equal to `v`, in place.
       const eq = s.collection ? removeElementEquals(s.elementType, "__rm") : "e === __rm";
       const base = `${INDENT}{ const __rm = ${value}; const __kept = ${path}.filter((e) => !(${eq})); ${path}.splice(0, ${path}.length, ...__kept); }`;

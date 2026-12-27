@@ -462,7 +462,7 @@ async function partEnriched(src: string) {
 }
 
 describe("visibility taint — a masked state field and its event log", () => {
-  const sys = (value: string) => `
+  const sys = (value: string, body = `balance := ${value}`) => `
 system S {
   user { id: string  permissions: string[] }
   subdomain M {
@@ -471,8 +471,10 @@ system S {
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
         balance: int mask unless currentUser.permissions.contains(permissions.audit)
+        contains last: Entry?
+        entity Entry { note: string  sum: int mask unless currentUser.permissions.contains(permissions.audit) }
         create open(amount: int) { emit Deposited { account: id, amount: amount } }
-        apply(e: Deposited) { balance := ${value} }
+        apply(e: Deposited) { ${body} }
       }
     }
   }
@@ -487,6 +489,15 @@ system S {
     const opted = await codes(sys("exposed(e.amount)"));
     expect(opted).not.toContain("loom.mask-flow");
     expect(opted).toContain("loom.mask-exposed");
+  });
+
+  it.each([
+    ["built", (v: string) => `last := Entry { note: "n", sum: ${v} }`],
+    ["changed in place", (v: string) => `if last != null { last.sum := ${v} }`],
+  ])("so is a masked field of a part %s", async (_, body) => {
+    expect(await errorCodes(sys("", body("e.amount")))).toContain("loom.mask-flow");
+    expect(await errorCodes(sys("", body("exposed(e.amount)")))).not.toContain("loom.mask-flow");
+    expect(await errorCodes(sys("", body("1")))).not.toContain("loom.mask-flow");
   });
 });
 

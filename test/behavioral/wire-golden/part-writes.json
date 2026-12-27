@@ -1,0 +1,1904 @@
+{
+  "case": "part-writes",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/rel",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/rel/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/rel/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Rome",
+          "id": "<volatile:key>",
+          "zip": "1"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "x",
+                "tags": [
+                  "t"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              }
+            ],
+            "qty": 1,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/rel/{id}/change_qty",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/rel/{id}/relabel",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/rel/{id}/move_to",
+      "status": 200,
+      "body": "Oslo"
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/rel/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/rel/{id}/boxed",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/rel/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "1.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/rel/{id}/boxed",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/rel/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/rel/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/rel/{id}/reset_qty",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/rel/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 4,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/rel/{id}/change_qty",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/rel/{id}/change_qty",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/rel/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 4,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/rel/{id}/change_qty",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "RelLine {id} not found",
+        "instance": "/api/rel/{id}/change_qty",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/emb",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/emb/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Rome",
+          "id": "<volatile:key>",
+          "zip": "1"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "x",
+                "tags": [
+                  "t"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              }
+            ],
+            "qty": 1,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/emb/{id}/change_qty",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/emb/{id}/relabel",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/emb/{id}/move_to",
+      "status": 200,
+      "body": "Oslo"
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/emb/{id}/boxed",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "1.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/emb/{id}/boxed",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/emb/{id}/reset_qty",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 4,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/emb/{id}/change_qty",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/emb/{id}/change_qty",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 4,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/emb/{id}/change_qty",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "EmbLine {id} not found",
+        "instance": "/api/emb/{id}/change_qty",
+        "params": {
+          "type": "C.Emb"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/doc",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/doc/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Rome",
+          "id": "<volatile:key>",
+          "zip": "1"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "x",
+                "tags": [
+                  "t"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              }
+            ],
+            "qty": 1,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/doc/{id}/change_qty",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/doc/{id}/relabel",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/doc/{id}/move_to",
+      "status": 200,
+      "body": "Oslo"
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/doc/{id}/boxed",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "1.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/doc/{id}/boxed",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/doc/{id}/reset_qty",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 4,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/doc/{id}/change_qty",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/doc/{id}/change_qty",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 4,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/doc/{id}/change_qty",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "DocLine {id} not found",
+        "instance": "/api/doc/{id}/change_qty",
+        "params": {
+          "type": "C.Doc"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/log",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
+      "path": "/api/log/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/log/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Rome",
+          "id": "<volatile:key>",
+          "zip": "1"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "x",
+                "tags": [
+                  "t"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              }
+            ],
+            "qty": 1,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "x",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/log/{id}/change_qty",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/log/{id}/relabel",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/log/{id}/move_to",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/log/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "x",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 58,
+      "method": "GET",
+      "path": "/api/log/{id}/events",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "log": "<uuid>",
+            "occurredAt": "<timestamp>",
+            "type": "Opened",
+            "version": 1
+          },
+          {
+            "log": "<uuid>",
+            "occurredAt": "<timestamp>",
+            "type": "Filled",
+            "version": 2
+          },
+          {
+            "line": "<uuid>",
+            "log": "<uuid>",
+            "occurredAt": "<timestamp>",
+            "qty": 9,
+            "type": "QtyChanged",
+            "version": 3
+          },
+          {
+            "label": "z",
+            "line": "<uuid>",
+            "log": "<uuid>",
+            "mark": "<uuid>",
+            "occurredAt": "<timestamp>",
+            "type": "Relabelled",
+            "version": 4
+          },
+          {
+            "city": "Oslo",
+            "log": "<uuid>",
+            "occurredAt": "<timestamp>",
+            "type": "Moved",
+            "version": 5
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/log/{id}/change_qty",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "LogLine {id} not found",
+        "instance": "/api/log/{id}/change_qty",
+        "params": {
+          "type": "C.Log"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "POST",
+      "path": "/api/swap",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "POST",
+      "path": "/api/swap/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 62,
+      "method": "POST",
+      "path": "/api/swap/{id}/promote",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 63,
+      "method": "GET",
+      "path": "/api/swap/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lines": [],
+        "name": "S",
+        "others": [
+          {
+            "cost": 5,
+            "id": "<volatile:key>",
+            "tag": null
+          },
+          {
+            "cost": 6,
+            "id": "<volatile:key>",
+            "tag": null
+          }
+        ],
+        "quote": {
+          "cost": 9,
+          "id": "<volatile:key>",
+          "tag": {
+            "id": "<volatile:key>",
+            "label": "b"
+          }
+        },
+        "spare": {
+          "cost": 1,
+          "id": "<volatile:key>",
+          "tag": {
+            "id": "<volatile:key>",
+            "label": "a"
+          }
+        }
+      }
+    },
+    {
+      "seq": 64,
+      "method": "POST",
+      "path": "/api/swap/{id}/take",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 65,
+      "method": "GET",
+      "path": "/api/swap/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "cost": 5,
+            "id": "<volatile:key>",
+            "tag": null
+          }
+        ],
+        "name": "S",
+        "others": [
+          {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "tag": null
+          },
+          {
+            "cost": 6,
+            "id": "<volatile:key>",
+            "tag": null
+          }
+        ],
+        "quote": {
+          "cost": 9,
+          "id": "<volatile:key>",
+          "tag": {
+            "id": "<volatile:key>",
+            "label": "b"
+          }
+        },
+        "spare": {
+          "cost": 1,
+          "id": "<volatile:key>",
+          "tag": {
+            "id": "<volatile:key>",
+            "label": "a"
+          }
+        }
+      }
+    },
+    {
+      "seq": 66,
+      "method": "PATCH",
+      "path": "/api/rel",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/rel",
+        "instance": "/api/rel",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "POST",
+      "path": "/api/rel",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/rel",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 69,
+      "method": "POST",
+      "path": "/api/rel/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rel/{id}/fill",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 70,
+      "method": "POST",
+      "path": "/api/rel/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rel/{id}/fill",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 71,
+      "method": "POST",
+      "path": "/api/rel/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rel/{id}/fill",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 72,
+      "method": "POST",
+      "path": "/api/rel/{id}/move_to",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "city is required",
+            "pointer": "/city"
+          }
+        ],
+        "instance": "/api/rel/{id}/move_to",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

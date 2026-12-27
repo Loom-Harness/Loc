@@ -47,7 +47,9 @@ import {
   isTestBlock,
   isThisRef,
   isUi,
+  isVariantStmtArm,
 } from "../generated/ast.js";
+import { isPartReference } from "../part-reference.js";
 import { isPatchStmt } from "../patch-stmt.js";
 import {
   type Env,
@@ -232,8 +234,8 @@ export function checkStatement(
   env: Env,
   accept: ValidationAcceptor,
 ): Env {
-  const block = (stmts: readonly Statement[]): void => {
-    let inner = env;
+  const block = (stmts: readonly Statement[], from: Env = env): void => {
+    let inner = from;
     for (const s of stmts) inner = checkStatement(s, agg, op, inner, accept);
   };
   if (isIfStmt(stmt)) {
@@ -251,8 +253,14 @@ export function checkStatement(
     block(stmt.body);
     return env;
   }
+  /** `env` with `name`, as the typing pass bound it at the head of `stmts`. */
+  const bound = (name: string | undefined, stmts: readonly Statement[], origin: AstNode): Env => {
+    const first = stmts[0];
+    const b = name && first ? typingFor(first).bindingAt(first, name) : undefined;
+    return b ? makeEnv(env, new Map([[name!, { type: b.ty, origin }]])) : env;
+  };
   if (isMatchStmt(stmt)) {
-    for (const arm of stmt.varArms) block(arm.body);
+    for (const arm of stmt.varArms) block(arm.body, bound(arm.binding, arm.body, arm));
     block(stmt.elseBody);
     return env;
   }
@@ -319,6 +327,14 @@ export function checkAssignOrCall(
     return;
   }
   if (checkAssignThroughLocal(stmt, agg, env, accept)) return;
+  if ((stmt.target.tail.at(-1) ?? stmt.target.head) === "id") {
+    accept("error", diagMessage("loom.assign-to-id", { path: pathString(stmt.target) }), {
+      node: stmt,
+      property: "target",
+      code: "loom.assign-to-id",
+    });
+    return;
+  }
   const targetType = lvalueType(stmt.target, accept);
   // Reject assignment to a derived property — derived members are
   // computed from other state and writing to them would silently no-op.
@@ -344,12 +360,10 @@ export function checkAssignOrCall(
 }
 
 /** An assignment whose bare head names a local (a `let` or a parameter) and no
- *  member of the aggregate.  Every backend renders an assignment as a write to
- *  a member of `this` (`this._x = …`), so such a write targets a field that
- *  does not exist on every target.  Two shapes: the head IS the local
- *  (`x := 2` — locals are immutable), or the head is a local holding a part
- *  and the path writes through it (`task.status := Done`) — changing a part
- *  selected into a local has no rendering yet.  Returns true when it refused. */
+ *  member of the aggregate.  The local itself is immutable (`x := 2`), and a
+ *  path through it (`task.status := Done`) writes only where the local is a
+ *  reference to a part (`let task = tasks.get(id)`).  Returns true when it
+ *  refused. */
 function checkAssignThroughLocal(
   stmt: AssignOrCallStmt,
   agg: Aggregate,
@@ -357,26 +371,53 @@ function checkAssignThroughLocal(
   accept: ValidationAcceptor,
 ): boolean {
   const lv = stmt.target;
-  if (lv.thisRef || declaresDataMember(agg, lv.head)) return false;
+  if (lv.thisRef) return false;
   const bound = env.resolve(lv.head);
-  if (!bound || !(isLetStmt(bound.origin) || isParameter(bound.origin))) return false;
-  const what = isLetStmt(bound.origin) ? "`let` binding" : "parameter";
+  if (declaresDataMember(agg, lv.head)) {
+    // The head of an assignment names the member; a reference under that name
+    // would be read as the part and written as the member.
+    if (lv.tail.length === 0 || !bound || !isPartReference(bound.origin)) return false;
+    accept(
+      "error",
+      diagMessage("loom.assign-through-local#hides-member", {
+        name: lv.head,
+        path: pathString(lv),
+      }),
+      {
+        node: lv,
+        property: "head",
+        code: "loom.assign-through-local",
+      },
+    );
+    return true;
+  }
+  if (!bound) return false;
+  const what = isLetStmt(bound.origin)
+    ? "`let` binding"
+    : isVariantStmtArm(bound.origin)
+      ? "`match` binding"
+      : isParameter(bound.origin)
+        ? "parameter"
+        : undefined;
+  if (what === undefined) return false;
   if (lv.tail.length === 0) {
     accept("error", diagMessage("loom.assign-to-local", { name: lv.head, what }), {
       node: lv,
       property: "head",
       code: "loom.assign-to-local",
     });
+  } else if (isPartReference(bound.origin)) {
+    return false;
   } else {
     accept(
       "error",
-      diagMessage("loom.assign-through-local-unsupported", {
+      diagMessage("loom.assign-through-local", {
         path: pathString(lv),
         name: lv.head,
         what,
         type: typeToString(bound.type),
       }),
-      { node: lv, property: "head", code: "loom.assign-through-local-unsupported" },
+      { node: lv, property: "head", code: "loom.assign-through-local" },
     );
   }
   return true;
@@ -906,28 +947,17 @@ export function lvalueType(lv: LValue, accept: ValidationAcceptor): Ty {
  * from state and cannot be assigned to.
  */
 export function lvalueIsDerived(lv: LValue, agg: Aggregate): boolean {
-  if (lv.tail.length === 0) {
-    // Direct head reference — check root members
-    for (const m of agg.members) {
-      if (isDerivedProp(m) && m.name === lv.head) return true;
-    }
-    return false;
-  }
-  // Walk the path, last segment matters
-  let cur: Ty = lookupRootMember(agg, lv.head);
-  for (let i = 0; i < lv.tail.length - 1; i++) {
-    cur = stepInto(cur, lv.tail[i]!);
-  }
-  const lastSegment = lv.tail[lv.tail.length - 1]!;
-  if (cur.kind === "record" && (cur.shape.of === "aggregate" || cur.shape.of === "part")) {
-    for (const m of cur.shape.ref.members) {
-      if (isDerivedProp(m) && m.name === lastSegment) return true;
-    }
-  }
-  if (cur.kind === "valueobject") {
-    for (const m of cur.ref?.members ?? []) {
-      if (isDerivedProp(m) && m.name === lastSegment) return true;
-    }
-  }
-  return false;
+  const last = lv.tail.at(-1);
+  if (last === undefined) return agg.members.some((m) => isDerivedProp(m) && m.name === lv.head);
+  // The holder as the typing pass typed it, whatever the head is: a member or a
+  // reference to a part.
+  const at = typingFor(lv).lvalueStepsAt(lv)?.at(-2);
+  const holder = at?.kind === "optional" ? at.inner : at;
+  const members =
+    holder?.kind === "valueobject"
+      ? holder.ref?.members
+      : holder?.kind === "record" && (holder.shape.of === "aggregate" || holder.shape.of === "part")
+        ? holder.shape.ref.members
+        : undefined;
+  return (members ?? []).some((m) => isDerivedProp(m) && m.name === last);
 }

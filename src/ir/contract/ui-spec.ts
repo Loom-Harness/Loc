@@ -251,7 +251,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
 });
 
 export const messageRule = record<MessageIR>("MessageIR", { key: keep, text: keep });
-const path = record<PathIR>("PathIR", { segments: keep });
+const path = record<PathIR>("PathIR", { segments: keep, into: drop });
 const PROVENANCE = "provenance capture is server-side";
 
 type StmtCase<K extends StmtIR["kind"]> = Extract<StmtIR, { kind: K }>;

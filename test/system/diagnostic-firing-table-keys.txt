@@ -22,8 +22,9 @@ loom.api-use-not-a-call
 loom.append-only-write
 loom.applier-impure-call
 loom.applier-stmt-invalid
-loom.assign-through-local-unsupported
+loom.assign-through-local
 loom.assign-to-derived
+loom.assign-to-id
 loom.assign-to-local
 loom.assign-type-mismatch
 loom.async-effect-subject-unsupported
@@ -315,6 +316,7 @@ loom.paged-query-handler-shape
 loom.param-default-unsupported
 loom.parameter-default-type-mismatch
 loom.parse-error
+loom.part-get-placement
 loom.partnership-no-tenancy
 loom.partnership-not-bound
 loom.partnership-not-tenant-owned

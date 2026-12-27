@@ -510,7 +510,7 @@ loom.unused-let: 'let maybe' in commandHandler Touch is never read.  Read it, or
 
 `target := Expr` is scalar assignment; `target += Expr` / `target -= Expr` are collection append / remove (`add` / `remove` in the IR). The target is an `LValue` — a field name, optionally rooted with an explicit `this.` (`this.name`). Assigning to a `derived` member is an error (`Cannot assign to derived property …`). A numeric/decimal literal flowing into a `money` target is elaborated to the precise money constructor at lowering (`subtotal := 0.50` → `money("0.50")`).
 
-**A path does not go into a value object or a part.** A value object is immutable, so writing one of its fields or lists is refused (`loom.assign-into-value-object`). Replace the value, and its invariants run:
+**A path does not go into a value object.** A value object is immutable, so writing one of its fields or lists is refused (`loom.assign-into-value-object`). Replace the value, and its invariants run:
 
 ```ddd
 operation move(street: string, t: string) {
@@ -521,7 +521,56 @@ operation move(street: string, t: string) {
 
 [`with { … }`](05-expressions.md#copy-with-changes--x-with---) keeps every field it does not name.
 
-Writing a field of a contained part is refused too (`loom.assign-into-part-unsupported`), in an operation and in an `apply`. `bill := Bill { … }` replaces the part, and the new part has a new id. In a ui, `addr.zip := v` on a page's `state` stays legal: it renders as a replacement.
+In a ui, `addr.zip := v` on a page's `state` stays legal: it renders as a replacement.
+
+**A contained part is changed in place, and keeps its id.** A single part is written through its path; a part of a list is reached by its id with `get`, which answers a reference to it. An id the list does not hold answers 404. The same holds one level down, through the reference:
+
+```ddd
+aggregate Order has crud {
+  contains lines: Line[]
+  contains bill: Bill?
+  entity Line { sku: string  qty: int  tags: string[]  contains marks: Mark[]  invariant qtyPositive: qty > 0 }
+  entity Mark { label: string }
+  entity Bill { city: string }
+
+  operation changeQty(line: Line id, q: int) {
+    let l = lines.get(line)
+    l.qty := q
+    l.tags += "changed"
+  }
+  operation relabel(line: Line id, mark: Mark id, text: string) {
+    let l = lines.get(line)
+    let m = l.marks.get(mark)
+    m.label := text
+  }
+  operation move(city: string) {
+    precondition billed: bill != null
+    bill.city := city
+  }
+}
+```
+
+```ts
+public changeQty(line: Ids.LineId, q: number): void {
+  const l = partOf(this._lines, "Line", line);
+  l.assign$({ qty: q });
+  l.assign$({ tags: [...l.tags, "changed"] });
+  assertKept("Order.changeQty", () => this._assertInvariants());
+}
+```
+
+- The invariants of every part the body changed, then the aggregate's, run once, at the end of the body. A part it did not change is not checked.
+- `bill := Bill { … }` still replaces the part, and the new part has a new id.
+- An optional part is written only where a test has found it (`loom.nullable-receiver`), as it is read.
+- Two references may name one part, so a write to a field through any of them ends what a null test through another had shown: after `if a.note != null { b.note := null … }`, `a.note` is optional again.
+- A local that refers to a part may not hide a member it is written through: with `let bill = lines.get(line)`, `bill.city := t` could mean either, and is refused (`loom.assign-through-local`). Rename the local, or write `this.bill.city`.
+- Anything else that answers a part is a value picked out of the aggregate, and a write through it is refused (`loom.assign-through-local`): `lines.where(…).first`, `lines.first`, a `let` over a single part.
+- `get` reads a containment itself, in an operation, a `create` or an `apply` (`loom.part-get-placement`). Elsewhere a part is read with `lines.where(l => l.id == x).first`.
+- An id never changes (`loom.assign-to-id`), and a masked field takes the same write gate in a part as in the aggregate ([auth](17-auth.md)).
+- A part put in a second place (`quote := spare`, `others += l`) is a part of its own from then on: a later write reaches only the one it names.
+- In an event-sourced aggregate the write stands in the `apply` that folds the event; an operation there only emits.
+
+Rendered on node only; a frozen backend refuses it (`loom.target-frozen-unsupported`).
 
 **An assignment always writes the member.** Every backend emits `name := …` as a write to the aggregate's own field (`this._name = …`), so a bare head that names a member is type-checked against that member — even when a parameter or `let` of the same name shadows it on the right-hand side:
 
@@ -534,7 +583,7 @@ operation rename(name: int) {
 
 Prefer the explicit prefix whenever a parameter shares a field's name.
 
-A head that names a local — a `let` or a parameter — and no member is refused: locals are immutable, and a write through one has no member of `this` to land on. Changing a part selected into a local (`let task = tasks.where(…).first`) is refused too.
+A head that names a local — a `let` or a parameter — and no member is refused: locals are immutable, and a write through one lands only where the local is a reference to a part (`tasks.get(id)`), not a selection.
 
 ```ddd
 operation finish(code: string) {
@@ -542,7 +591,7 @@ operation finish(code: string) {
   n := 2                  // error: loom.assign-to-local
   code := "x"             // error: loom.assign-to-local (a parameter)
   let task = tasks.where(t => t.code == code).first
-  task.status := Done     // error: loom.assign-through-local-unsupported
+  task.status := Done     // error: loom.assign-through-local
 }
 ```
 

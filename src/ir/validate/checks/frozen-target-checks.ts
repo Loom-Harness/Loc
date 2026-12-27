@@ -62,6 +62,7 @@ import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-o
 import { hasObservers } from "../../plan/observers.js";
 import { orgSwitchCallsOf } from "../../plan/org-switch.js";
 import { pageCallsOf } from "../../plan/page-calls.js";
+import { partWritesOf, selectsPartById } from "../../plan/part-writes.js";
 import {
   authoredRoutesToScaffoldedQueryReads,
   isScaffoldedQueryRead,
@@ -1419,6 +1420,13 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return [...uses.values()];
     },
+  },
+  "stmt:partWrite@body": {
+    label: "changing a contained part in place (`lines.get(id)`, `bill.city := t`)",
+    backend: (ctx) =>
+      ctx.aggregates
+        .filter((a) => partWritesOf(a).written.size > 0 || selectsPartById(a))
+        .map((a) => ({ what: `aggregate '${a.name}'`, source: `${ctx.name}/${a.name}` })),
   },
   "stmt:patch@operationBody": {
     label:

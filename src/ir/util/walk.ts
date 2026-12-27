@@ -171,6 +171,9 @@ export function walkStmtChildren(
     case "assign":
     case "add":
     case "remove":
+      if (s.target.into) visit(s.target.into.ref);
+      visit(s.value);
+      break;
     case "return":
       visit(s.value);
       break;
@@ -400,7 +403,14 @@ export function mapStmtChildExprs(s: StmtIR, f: (child: ExprIR) => ExprIR): Stmt
       return { ...s, expr: f(s.expr) };
     case "assign":
     case "add":
-    case "remove":
+    case "remove": {
+      const { into } = s.target;
+      return {
+        ...s,
+        ...(into ? { target: { ...s.target, into: { ...into, ref: f(into.ref) } } } : {}),
+        value: f(s.value),
+      };
+    }
     case "return":
       return { ...s, value: f(s.value) };
     case "emit":

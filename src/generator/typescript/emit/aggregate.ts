@@ -12,6 +12,8 @@ import { aggregateImportedFields } from "../../../ir/plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { invariantBreakIsDefect } from "../../../ir/plan/invariant-answer.js";
 import { unprintedMembers } from "../../../ir/plan/mask-points.js";
+import { copiedParts, withPartCopies } from "../../../ir/plan/part-copies.js";
+import { type PartWrites, partWritesOf } from "../../../ir/plan/part-writes.js";
 import { type FoldRowZero, foldStart } from "../../../ir/plan/projection-fold.js";
 import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
 import type {
@@ -150,6 +152,10 @@ interface EntityShape {
    *  takes them under `_imported`, and the insert keeps them. */
   importable?: string[];
   contains: ContainmentIR[];
+  /** The aggregate's parts some body changes in place (`partWritesOf`). */
+  partWrites: PartWrites;
+  /** A part some body puts in a second place (`part-copies.ts`). */
+  copied?: boolean;
   derived: DerivedIR[];
   invariants: InvariantIR[];
   functions: FunctionIR[];
@@ -213,7 +219,7 @@ export function renderAggregate(
       tsImportSlot(barrel("services")),
       tsImportSlot(barrel("events")),
       tsImportSlot(NODE_MODULES.errors, {
-        order: ["DisallowedError", "DomainError", "ForbiddenError", "assertKept"],
+        order: ["DisallowedError", "DomainError", "ForbiddenError", "assertKept", "partOf"],
       }),
       tsImportSlot(NODE_MODULES.provenance),
       tsImportSlot(obsModule("als")),
@@ -252,9 +258,10 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     createInputs: createInputFields(a),
     createParams: createBodyParams(a),
     inputOnlyParams: inputOnlyCreateParams(a),
-    createBody: createBodyStatements(a),
+    createBody: withPartCopies(a, createBodyStatements(a)),
     createUsesUser: createBodyUsesCurrentUser(a),
     contains: a.contains,
+    partWrites: partWritesOf(a),
     // A field, containment or callable called `inspect` takes the name: the synthesized
     // debug string (a declared one beside it is refused) gives way.
     derived: [...a.fields, ...a.contains, ...a.operations, ...a.functions].some(
@@ -264,8 +271,8 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
       : a.derived,
     invariants: a.invariants,
     functions: a.functions,
-    operations: a.operations,
-    appliers: a.appliers,
+    operations: a.operations.map((o) => ({ ...o, statements: withPartCopies(a, o.statements) })),
+    appliers: a.appliers?.map((p) => ({ ...p, statements: withPartCopies(a, p.statements) })),
     eventSourced: a.persistedAs === "eventLog",
     streamTenant: isTenantScopedStream(a),
     creates: a.creates,
@@ -296,6 +303,8 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     createBody: [],
     createUsesUser: false,
     contains: p.contains,
+    partWrites: partWritesOf(root),
+    copied: copiedParts(root).has(p.name),
     derived: p.derived,
     invariants: p.invariants,
     functions: p.functions,
@@ -400,12 +409,14 @@ function renderEntity(
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
   const assertName = invariantHelperName(e);
+  const settling = e.contains.filter((c) => e.partWrites.settled.has(c.partName));
+  const checksAfterBody = e.invariants.length > 0 || (e.isRoot && settling.length > 0);
   // The check after `op`'s body.  A break there is the model's bug, except
   // after an update that only stores what the request carried
   // (`invariantBreakIsDefect`).
   const assertAfter = (op: OperationIR): string => {
     const check = `this.${assertName}(${emitTrace ? JSON.stringify(op.name) : ""})`;
-    return e.invariants.length > 0 && invariantBreakIsDefect(op)
+    return checksAfterBody && invariantBreakIsDefect(op)
       ? `${T.assertKept}(${JSON.stringify(`${e.name}.${op.name}`)}, () => ${check})`
       : check;
   };
@@ -819,7 +830,7 @@ function renderEntity(
       domainFloorCodes: ctx,
       owner: e,
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
-      ...(op.returnType && e.invariants.length > 0
+      ...(op.returnType && checksAfterBody
         ? {
             assertBeforeReturn: assertAfter(op),
             assertReturnType: retType,
@@ -880,6 +891,78 @@ function renderEntity(
     ops.push("  }");
     ops.push("");
   }
+
+  // The parts a body changed keep their own rules first.  `settle$` leaves each
+  // part untouched again, checked or not: a fold's changes were kept when they
+  // were raised.
+  const settleParts = (check: string): string[] =>
+    settling.map((c) => {
+      const slot = `this.${tsBackingSlot(c.name)}`;
+      const args = [check, ...(emitTrace ? [check === "false" ? '"<fold>"' : "__op"] : [])];
+      return c.collection
+        ? `    for (const part of ${slot}) part.settle$(${args.join(", ")});`
+        : `    ${slot}?.settle$(${args.join(", ")});`;
+    });
+  const changed = e.isRoot ? undefined : e.partWrites.written.get(e.name);
+  const settles = !e.isRoot && e.partWrites.settled.has(e.name);
+  const checked = settles && changed !== undefined && e.invariants.length > 0;
+  const memberType = (name: string): string => {
+    const f = e.fields.find((x) => x.name === name);
+    const c = e.contains.find((x) => x.name === name);
+    return f ? renderModuleType(f.type) : c ? containsType(c) : "never";
+  };
+  const partWriteBlock = [
+    ...(changed
+      ? [
+          "",
+          "  /** @internal The aggregate changes this part in place; its rules are checked at the end of the body. */",
+          `  assign$(changes: { ${[...changed].map((m) => `${m}?: ${memberType(m)}`).join("; ")} }): void {`,
+          ...[...changed].map(
+            (m) => `    if (changes.${m} !== undefined) this.${tsBackingSlot(m)} = changes.${m};`,
+          ),
+          ...(checked ? ["    this._touched$ = true;"] : []),
+          "  }",
+        ]
+      : []),
+    ...(settles
+      ? [
+          "",
+          "  /** @internal The end of a body: the rules of each part it changed. */",
+          `  settle$(check: boolean${emitTrace ? ", __op: string" : ""}): void {`,
+          ...settleParts("check"),
+          ...(checked
+            ? [
+                `    if (check && this._touched$) this.${assertName}(${emitTrace ? "__op" : ""});`,
+                "    this._touched$ = false;",
+              ]
+            : []),
+          "  }",
+        ]
+      : []),
+  ];
+  if (e.copied) {
+    const state = [
+      "id: this._id",
+      "parentId: this._parentId",
+      ...e.fields.map((f) => `${f.name}: this.${tsBackingSlot(f.name)}`),
+      ...provFields.map(
+        (f) => `${tsProvSibling(f.name)}: this.${tsBackingSlot(tsProvSibling(f.name))}`,
+      ),
+      ...e.contains.map((c) => {
+        const slot = `this.${tsBackingSlot(c.name)}`;
+        return `${c.name}: ${c.collection ? `${slot}.map((part) => part.copy$())` : `${slot}?.copy$() ?? null`}`;
+      }),
+    ].join(", ");
+    partWriteBlock.push(
+      "",
+      "  /** @internal The part as it stands, for the body that puts it in a second place. */",
+      `  copy$(): ${e.name} {`,
+      `    ${checked ? "const copy = " : "return "}${e.name}._rehydrate({ ${state} });`,
+      ...(checked ? ["    copy._touched$ = this._touched$;", "    return copy;"] : []),
+      "  }",
+    );
+  }
+  if (checked) fieldDecls.push("  private _touched$ = false;");
 
   // When `--trace` is on, each invariant binds its boolean to a temp so
   // both pass and fail outcomes log before the conditional throw fires
@@ -1414,6 +1497,7 @@ function renderEntity(
               ]
             : ["    for (const ev of events) inst._apply(ev);"]),
           "    inst._streamVersion = events.length;",
+          ...settleParts("false").map((l) => l.replaceAll("this.", "inst.")),
           "    return inst;",
           "  }",
           "",
@@ -1446,8 +1530,10 @@ function renderEntity(
     emitTrace
       ? `  private ${assertName}(__op: string): void {`
       : `  private ${assertName}(): void {`,
+    ...(e.isRoot ? settleParts("true") : []),
     ...invariants,
     "  }",
+    ...partWriteBlock,
     "",
     factoryHead("_create", `state: ${createStateLiteral}`, e.name),
     `    return ${createBody};`,

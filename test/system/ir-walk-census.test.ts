@@ -774,6 +774,18 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "a visitor `walkExprDeep` calls on every node: it reads the names four kinds bind or use and descends into nothing itself",
   },
+  "src/ir/plan/part-copies.ts#sourceOf": {
+    standing:
+      "follows one read back to the containment it names; a kind it does not name answers undefined, which means a copy is taken, the safe answer",
+  },
+  "src/ir/plan/part-copies.ts#typeOf": {
+    standing:
+      "reads the type a node carries; a kind that carries none can hold no stored part, and nothing is traversed",
+  },
+  "src/ir/plan/part-copies.ts#owned": {
+    standing:
+      "follows only the positions a value is stored from (branches, `??`, a list's items, a built part's fields); every other kind IS the stored value, judged by its type",
+  },
   "src/ir/plan/structural-crossings.ts#answers": {
     standing:
       "follows only the value positions of an answer (`paren`, the ternary branches, the value `match` arms); every other kind IS the answer, so nothing is traversed",

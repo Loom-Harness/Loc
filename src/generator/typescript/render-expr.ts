@@ -10,8 +10,10 @@ import { valueObjectEqualityPlan } from "../../ir/plan/value-object-equality.js"
 import { genericShape } from "../../ir/stdlib/generics.js";
 import { variantTag } from "../../ir/stdlib/unions.js";
 import type { BinOp, ExprIR, LiteralKind, TypeIR } from "../../ir/types/loom-ir.js";
+import { isPartGet } from "../../ir/util/collection-op-site.js";
 import { isPrincipalIsSystem } from "../../ir/util/system-principal.js";
 import { MONEY } from "../../util/builtin-type-names.js";
+import { PART_COPY } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { intrinsicKey } from "../../util/intrinsics.js";
 import type { MoneyOp } from "../../util/money-algebra.js";
@@ -598,6 +600,15 @@ function renderMethodCall(
   e: MethodCallExpr,
   ctx: TsRenderContext,
 ): string {
+  if (isPartGet(e)) {
+    const element = e.receiverType.kind === "array" ? e.receiverType.element : undefined;
+    const part = element?.kind === "entity" ? element.name : "Part";
+    return `${T.partOf}(${recv}, ${JSON.stringify(part)}, ${args[0]})`;
+  }
+  if (e.isCollectionOp && e.member === PART_COPY) {
+    if (e.receiverType.kind === "array") return `${recv}.map((part) => part.copy$())`;
+    return e.receiverType.kind === "optional" ? `(${recv}?.copy$() ?? null)` : `${recv}.copy$()`;
+  }
   if (e.isCollectionOp) {
     return renderCollectionOp(collectionReceiver(e.member, recv), e.member, args, e, ctx);
   }

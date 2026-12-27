@@ -39,6 +39,7 @@ import {
   observerAppendTargets,
   observersRead,
 } from "../../../ir/plan/observers.js";
+import { selectsPartById } from "../../../ir/plan/part-writes.js";
 import {
   principalCopy,
   systemPrincipalIdValue,
@@ -471,6 +472,14 @@ export function assertKept(during: string, check: () => void): void {
 }
 `;
 
+const PART_OF_TS = `/** The part of \`parts\` with this id; none answers 404. */
+export function partOf<Part extends { readonly id: string }>(parts: readonly Part[], name: string, id: Part["id"]): Part {
+  const found = parts.find((part) => part.id === id);
+  if (found === undefined) throw new AggregateNotFoundError(\`\${name} \${id} not found\`);
+  return found;
+}
+`;
+
 /** The base `DomainError`.  It carries the refusing rung as `kind`; with the
  *  domain-floor code carriage on a named invariant / field
  *  check / precondition also throws its wire `<Ctx>.<Owner>.rule.<name>` code and RFC 6901
@@ -594,6 +603,7 @@ function errorsTs(
   emitSavePrecondition = false,
   emitReferencedInUse = false,
   emitWithoutParams = false,
+  emitPartOf = false,
 ): string {
   // `message` names the failed gate and feeds the `forbidden` log line every
   // onError arm writes; `detail` is what the 403 BODY says.  The gate is DSL
@@ -603,7 +613,7 @@ function errorsTs(
 ${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectInvariantErrorTs(emitDomainFloorCodes) : ""}${INVARIANT_ERROR_TS}${emitWithoutParams ? withoutParamsTs(emitDomainFloorCodes) : ""}export class AggregateNotFoundError extends Error {
   constructor(message: string) { super(message); this.name = "AggregateNotFoundError"; }
 }
-/** Authorization failure — raised by \`requires\` expressions in
+${emitPartOf ? PART_OF_TS : ""}/** Authorization failure — raised by \`requires\` expressions in
  *  operation / workflow bodies when the resolved currentUser
  *  doesn't satisfy the gate.  The per-route catch maps this to
  *  HTTP 403 (Forbidden).
@@ -1388,6 +1398,7 @@ export function generateTypeScriptForContexts(
       // stays byte-identical.
       handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
       refusesInBlocks,
+      merged.aggregates.some(selectsPartById),
     ),
   );
   // The server never translates a response: every refusal carries the

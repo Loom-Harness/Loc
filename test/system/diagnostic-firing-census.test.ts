@@ -942,10 +942,9 @@ system Ledger {
     }
   } }
 }`,
-  "loom.assign-through-local-unsupported": orderOps(
-    'operation p() { let t = tag\n t.label := "x" }',
-  ),
+  "loom.assign-through-local": orderOps('operation p() { let t = tag\n t.label := "x" }'),
   "loom.assign-to-derived": orderOps('operation p() { label := "x" }'),
+  "loom.assign-to-id": orderOps("operation p(o: Order id) { this.id := o }"),
   "loom.assign-to-local": orderOps("operation p(n: int) { n := 2 }"),
   "loom.assign-type-mismatch": orderOps("operation p() { name := 1 }"),
 
@@ -3520,6 +3519,9 @@ system S {
   deployable web { platform: reactt, targets: api, ui: WebApp, port: 3001 }
 }`,
   // `partnership` with no tenancy block: there are no tenants to link.
+  "loom.part-get-placement": orderOps(
+    "contains lines: Line[]  entity Line { n: int }  function f(l: Line id): int = lines.get(l).n",
+  ),
   "loom.partnership-no-tenancy": `
 system S {
   user { id: string  permissions: string[] }

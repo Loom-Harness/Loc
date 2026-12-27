@@ -182,7 +182,9 @@ aggregate Box    has crud   // no plural declared: listBox, GET /box
 - Coming: a value object is immutable. An operation that writes into one (`addr.street := s`, `addr.tags += t`) is refused, and the message names the replacement, which runs the invariant: `addr := Addr { street: s, tags: addr.tags }`.
 - Coming: `list + item` is an expression that adds exactly one item and answers a new list. There is no list-plus-list, no `list - item` and no method form: removing is `.where(x => x != t)`. Frozen targets refuse it.
 - Coming: `x with { field: value }` answers a copy of a value object or a payload record with those fields replaced, and there is no `.copy(…)`.
-- Coming: writing a contained part's own field (`bill.city := t`) is refused in `version 1`. A part change that keeps the part's id comes after `version 1`.
+- A contained part is changed in place and keeps its id: a single part through its path (`bill.city := t`), a part of a list through a reference by its id (`let l = lines.get(line)  l.qty := q`), which answers 404 for an id the list does not hold. The invariants of every part the body changed, then the aggregate's, run once, at the end of the body.
+- A write to a field through one reference ends a null test made on it through another, since both may name one part. A write through a local that hides a member of the same name is refused.
+- A write through a selection that is not a reference (`lines.where(…).first`) is refused, and so is a write to an id. A part declares no `operation`. In an event-sourced aggregate the write stands in `apply`. Frozen targets refuse a part write.
 - Coming: two declarations of one kind and name in one scope are refused, and so is a value object as a projection parameter.
 
 ## 3. Commands, queries, routes and the wire

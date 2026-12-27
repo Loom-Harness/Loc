@@ -5,18 +5,26 @@
 // `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts` fails on a
 // key filed under the wrong family.
 
-import type { MessageEntry } from "./_shared.js";
+import { type Branched, type MessageEntry, misfitBranch } from "./_shared.js";
 
 type Unset = { owner: unknown; name: unknown; part: unknown };
 
 /** The code first-segments this family owns. */
-export const segments = ["entity", "containment"] as const;
+export const segments = ["entity", "containment", "part", "assign"] as const;
 
 /** A part type `part` that `sites`, two or more clauses of `owner`, contain. */
 export interface Repeated {
   readonly owner: unknown;
   readonly part: unknown;
   readonly sites: unknown;
+}
+
+/** A write into the value object or part `holder`; `whole` is the assignment that replaces it. */
+export interface Into {
+  readonly path: unknown;
+  readonly holder: unknown;
+  readonly type: unknown;
+  readonly whole: unknown;
 }
 
 export const messages = {
@@ -87,4 +95,36 @@ export const messages = {
     `'${p.name}' yourself: yours replaces the macro's. Give it only the fields it may change ` +
     `(${p.others}), not the part, and change '${p.part}' rows through operations of their own that ` +
     `take the part's values as parameters.`,
+
+  // src/language/validators/value-sites.ts — `lines.get(id)`.
+  "loom.part-get-placement#body": (p: { list: unknown }) =>
+    `\`${p.list}.get(…)\` answers a part to change, so it stands in an aggregate's operation, 'create' or 'apply'. ` +
+    `To read one, write \`${p.list}.where(x => x.id == …).first\`.`,
+  "loom.part-get-placement#receiver": (p: { list: unknown }) =>
+    `\`${p.list}\` is a list made from the aggregate's parts, and \`get\` reads a containment itself: write \`<containment>.get(id)\`.`,
+  "loom.assign-to-derived": (p: { path: unknown }) =>
+    `Cannot assign to derived property '${p.path}'.`,
+  "loom.assign-to-id": (p: { path: unknown }) =>
+    `Cannot assign '${p.path}': an id is given once, when the aggregate or the part is made, and never changes.`,
+  "loom.assign-to-local": (p: { name: unknown; what: unknown }) =>
+    `Cannot assign to '${p.name}': it is a ${p.what}, not a member. An assignment writes a ` +
+    "stored member of `this`, and a local is immutable — assign to a field, or bind the new " +
+    "value with another `let` name.",
+  "loom.assign-through-local": (p: {
+    path: unknown;
+    name: unknown;
+    what: unknown;
+    type: unknown;
+  }) =>
+    `Cannot assign '${p.path}': '${p.name}' is a ${p.what} holding a '${p.type}', not a reference to a part. ` +
+    "A body changes a part through its path from the aggregate (`bill.city := t`), or, in a list, " +
+    "by its id: `let l = lines.get(id)  l.qty := q`.",
+  "loom.assign-through-local#hides-member": (p: { path: unknown; name: unknown }) =>
+    `Cannot tell which part '${p.path}' changes: '${p.name}' is a local that refers to a part and also a member of the aggregate. ` +
+    `Give the local another name, or write 'this.${p.path}' for the member.`,
+  "loom.assign-into-value-object": (p: Into) =>
+    `Cannot assign '${p.path}': '${p.holder}' is a value object ('${p.type}'), which never changes. ` +
+    `Replace it, and its invariants run on the new value: \`${p.whole}\`.`,
+  "loom.assign-type-mismatch": (p: Record<"actual" | "expected", unknown> & Branched) =>
+    `Cannot assign '${p.actual}' to '${p.expected}'.${misfitBranch(p.branch)}`,
 } satisfies Record<string, MessageEntry>;

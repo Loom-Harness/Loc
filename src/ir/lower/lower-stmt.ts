@@ -38,6 +38,7 @@ import { upperFirst } from "../../util/naming.js";
 import { findVerb } from "../resource-verbs.js";
 import { typeKey, variantTag as unionVariantTag } from "../stdlib/unions.js";
 import type { ExprIR, PathIR, ReturnVariantIR, StmtIR, TypeIR } from "../types/loom-ir.js";
+import { isPartGet } from "../util/collection-op-site.js";
 import {
   ambientResourceKind,
   bindLocalCallArgs,
@@ -54,6 +55,7 @@ import {
   provSiteFor,
   retargetCallArgs,
 } from "./lower-expr.js";
+import { assignTarget, partReferencePath } from "./lower-part-write.js";
 import {
   cstText,
   type Env,
@@ -188,7 +190,8 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
     // promotes: `let z: long = 1`).
     const t = stmt.type ? lowerType(stmt.type, env) : passType(stmt.expr, env);
     const expr = stmt.type ? lowerExprAsDeclared(stmt.expr, t, env) : lowerExpr(stmt.expr, env);
-    const next = withLocal(env, stmt.name, "let", t);
+    const partPath = isPartGet(expr) ? partReferencePath(expr, env) : undefined;
+    const next = withLocal(env, stmt.name, "let", t, partPath ? { partPath } : undefined);
     return {
       stmt: { kind: "let", name: stmt.name, expr, type: t },
       envAfter: next,
@@ -576,7 +579,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
         envAfter: env,
       };
     }
-    const path: PathIR = { segments: [lv.head, ...lv.tail] };
+    const path = assignTarget(lv, env);
     const prov = provSiteFor(path, stmt.value, stmt, env);
     if (stmt.op === ":=") {
       // Contextual lowering: a numeric literal flowing into a

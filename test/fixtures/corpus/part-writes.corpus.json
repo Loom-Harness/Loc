@@ -1,0 +1,31 @@
+{
+  "title": "A contained part changed in place keeps its id: a list's part by its id, a single part by its path, and a part inside a part, in the relational, embedded, document and event-sourced shapes",
+  "doc": "language-reference/06-behavior-and-statements",
+  "backends": [
+    "node"
+  ],
+  "typing": {
+    "ir-differs": {
+      "n": 17,
+      "why": "bare `null` and `[]` literals: the pass types them never? and never[], the IR's untyped literals carry the string placeholder"
+    }
+  },
+  "apiCaller": {
+    "//": "The fixture drives the operations; the scaffolded update, delete and list are driven by other fixtures.",
+    "uncalled": {
+      "route:POST /api/rel/{id}/update": "crudishUpdate",
+      "route:DELETE /api/rel/{id}": "destroy",
+      "route:GET /api/rel": "autoFindAll",
+      "route:POST /api/emb/{id}/update": "crudishUpdate",
+      "route:DELETE /api/emb/{id}": "destroy",
+      "route:GET /api/emb": "autoFindAll",
+      "route:POST /api/doc/{id}/update": "crudishUpdate",
+      "route:DELETE /api/doc/{id}": "destroy",
+      "route:GET /api/doc": "autoFindAll",
+      "route:POST /api/swap/{id}/update": "crudishUpdate",
+      "route:DELETE /api/swap/{id}": "destroy",
+      "route:GET /api/swap": "autoFindAll",
+      "route:GET /api/log": "autoFindAll"
+    }
+  }
+}

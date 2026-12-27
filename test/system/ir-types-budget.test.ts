@@ -138,8 +138,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // operation's own tenant).
   // A returned match arm's `arms`: present only where the arm's value is itself
   // a `match`.  A `requires`' `maskLookup`: present only on the gate enrichment
-  // puts ahead of a lookup by a masked field.
-  "stmt.ts": 12,
+  // puts ahead of a lookup by a masked field.  A write target's `into`: present
+  // only on a write to a field of a contained part.
+  "stmt.ts": 13,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`,
   // `theme`, the service principals — absent keeps a system that declares

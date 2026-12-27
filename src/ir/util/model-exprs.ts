@@ -207,6 +207,8 @@ export const SITES = {
     "PageIR.state",
     "PageIR.title",
     "ParamIR.default",
+    "PartTargetIR.ref",
+    "PathIR.into",
     "PayloadIR.fields",
     "PolicyReadGateIR.gate",
     "PolicyReadLevelIR.when",
