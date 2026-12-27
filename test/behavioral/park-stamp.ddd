@@ -1,6 +1,6 @@
 // Runtime fixture for park-stamp.mjs: which parked deliveries a tenant is
 // handed.  `deliver` works in the one tenant its event names; `spread` also
-// works in another.
+// works in another; `nest` enters a second tenant inside the first.
 system ParkStamp {
   user { id: string  tenantId: string  permissions: string[] }
 
@@ -17,8 +17,10 @@ system ParkStamp {
       aggregate Wall is optimisticallyConcurrent has crud {
         label: string
         operation post(to: string, home: string) { emit Posted { wall: id, to: to, home: home } }
+        operation hail(hub: string, next: string) { emit Hailed { wall: id, hub: hub, next: next } }
       }
       published event Posted { wall: Wall id, to: string, home: string }
+      published event Hailed { wall: Wall id, hub: string, next: string }
     }
     context Inbox has handlers, multitenancy {
       aggregate Note is optimisticallyConcurrent has crud { text: string }
@@ -30,6 +32,14 @@ system ParkStamp {
       workflow deliver {
         on(e: Directory.Posted) {
           with currentTenant = e.to { send Jot { text: "one" } }
+        }
+      }
+      workflow nest {
+        on(e: Directory.Hailed) {
+          with currentTenant = e.hub {
+            send Jot { text: "hub" }
+            with currentTenant = e.next { send Jot { text: "next" } }
+          }
         }
       }
       workflow spread {
@@ -61,4 +71,5 @@ language Domain {
   term Note { plural: Notes }
   term deliver { plural: delivers }
   term spread { plural: spreads }
+  term nest { plural: nests }
 }

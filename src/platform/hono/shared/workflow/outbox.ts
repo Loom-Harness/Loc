@@ -437,7 +437,7 @@ function emitDeliveryRelay(
   /** Under a tenancy: a delivery can be refused entry to a tenant. */
   entersTenants: boolean,
   /** The destinations a closed tenant may be handed (`tenantBoundDestinations`). */
-  tenantBound: ReadonlySet<string>,
+  tenantBound: ReadonlyMap<string, string>,
 ): string[] {
   const out: string[] = [];
   out.push(`type OutboxClaim = {`);
@@ -466,8 +466,9 @@ function emitDeliveryRelay(
   }
   if (entersTenants && tenantBound.size > 0) {
     out.push(
-      `/** The listeners whose whole reaction works in the tenant their event names. */`,
-      `const TENANT_BOUND: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify([...tenantBound].sort())});`,
+      `/** The listeners whose whole reaction works in one tenant, by the event field`,
+      ` *  that names it. */`,
+      `const TENANT_BOUND: ReadonlyMap<string, string> = new ${jsGlobal("Map")}(${JSON.stringify([...tenantBound].sort())});`,
     );
   }
   out.push(``);
@@ -534,7 +535,9 @@ function emitDeliveryRelay(
   }
   if (stamps) {
     out.push(
-      `      const parkedUnder = dead && refused?.refusedState === "closed" && TENANT_BOUND.has(row.destination) ? { tenant: ${T.sql}\`coalesce(\${${T.schema}.${OUTBOX}.tenant}, \${refused.refusedTenant})\` } : {};`,
+      `      const bound = TENANT_BOUND.get(row.destination);`,
+      `      const own = bound !== undefined && refused?.refusedTenant === String(row.payload[bound]);`,
+      `      const parkedUnder = dead && own && refused?.refusedState === "closed" ? { tenant: ${T.sql}\`coalesce(\${${T.schema}.${OUTBOX}.tenant}, \${refused.refusedTenant})\` } : {};`,
     );
   }
   out.push(

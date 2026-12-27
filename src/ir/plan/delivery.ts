@@ -395,14 +395,15 @@ export function claimsReadRows(agg: { name: string; builtin?: true }): boolean {
 
 /** The listener destinations whose delivery is one tenant's alone: the whole
  *  reaction is one `with currentTenant = <field of the event> { … }` block.
- *  A delivery to one of them that a closed tenant refuses may park under that
- *  tenant, which would have been handed exactly this had it been open.  A
- *  reaction that does anything besides, or enters another value, is not. */
+ *  Maps the destination to that field: a delivery may park under a closed
+ *  tenant only when the tenant refused is the one the field names, which
+ *  would have been handed exactly this had it been open.  A refusal from a
+ *  block inside, or from a command the block sends, names another. */
 export function tenantBoundDestinations(
   rows: ReadonlyMap<string, readonly DeliveryRow[]>,
   contexts: readonly BoundedContextIR[],
-): ReadonlySet<string> {
-  const bound = new Set<string>();
+): ReadonlyMap<string, string> {
+  const bound = new Map<string, string>();
   for (const list of rows.values()) {
     for (const row of list) {
       const sub = row.subscription;
@@ -420,7 +421,7 @@ export function tenantBoundDestinations(
       const org = only.org;
       if (org.kind !== "member" || org.receiver.kind !== "ref" || org.receiver.name !== sub.param)
         continue;
-      bound.add(row.destination);
+      bound.set(row.destination, org.member);
     }
   }
   return bound;

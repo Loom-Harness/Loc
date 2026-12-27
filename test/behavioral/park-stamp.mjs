@@ -57,6 +57,7 @@ export async function run() {
     await pglite.query("update directory.orgs set is_deleted = true where id = '${CLOSED}'");
     const { id } = await call("/walls", { label: "w" });
     for (const to of ["ghost", "", "${CLOSED}"]) await call("/walls/" + id + "/post", { to, home: "${ACME}" });
+    await call("/walls/" + id + "/hail", { hub: "${ACME}", next: "${CLOSED}" });
     for (let i = 0; i < 1500; i++) {
       const [{ n }] = await q("select count(*)::int as n from d.__outbox where dispatched_at is null and dead_at is null");
       if (n === 0) break;
@@ -68,6 +69,8 @@ export async function run() {
     for (const [label, to] of [["a tenant with no registry row", "ghost"], ["the empty string", ""]])
       check(label + " takes no letter", untenanted(parked(to, "deliver")) && untenanted(parked(to, "spread")), dead);
     check("a reaction that works elsewhere too keeps its letter without a tenant", untenanted(parked("${CLOSED}", "spread")), dead);
+    const nested = dead.filter((r) => r.destination.includes("/nest."));
+    check("a refusal from a block inside the block leaves the letter without a tenant", untenanted(nested), dead);
     const one = parked("${CLOSED}", "deliver");
     check("a closed tenant takes the letter that is its alone", one.length === 1 && one[0].tenant === "${CLOSED}", dead);
   } finally {
