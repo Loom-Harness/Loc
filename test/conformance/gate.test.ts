@@ -119,6 +119,7 @@ const SET: ProbeSet = {
   signIn: true,
   probes: [PROBE],
   notProbed: [],
+  unprobed: [],
 };
 
 function env(fetch: RunEnv["fetch"]): RunEnv {
@@ -245,6 +246,29 @@ describe("a check on a value object", () => {
   it("fails the value a caller may not see, and passes a masked one", async () => {
     expect(await readAs(right, "jsonNot")).toBe("fail");
     expect(await readAs(() => null, "jsonNot")).toBe("pass");
+  });
+});
+
+describe("what no probe looked at", () => {
+  const unprobed = [
+    { aggregate: "Contact", what: "isolation" as const, reasons: ["no values found"] },
+  ];
+
+  it("is named beside a pass, on a line of its own and on the last one", async () => {
+    const set = { ...SET, unprobed };
+    const r = await runGate({ set, openapi: DOC, env: env(fakeServer()) });
+    expect(r.verdict).toBe("pass");
+    const lines = renderGateReport(r).trimEnd().split("\n");
+    expect(lines).toContain(
+      "NOT CHECKED no probe asks whether another tenant reaches Contact; nothing else looked at it — no values found",
+    );
+    expect(lines.at(-1)).toContain("PASS");
+    expect(lines.at(-1)).toContain("NOT CHECKED by a probe: Contact");
+  });
+
+  it("is not mentioned where the probes looked at everything", async () => {
+    const r = await runGate({ set: SET, openapi: DOC, env: env(fakeServer()) });
+    expect(renderGateReport(r)).not.toContain("NOT CHECKED");
   });
 });
 

@@ -12,7 +12,7 @@
 
 import type { ExprIR } from "../ir/types/loom-ir.js";
 import { walkExprDeep } from "../ir/util/walk.js";
-import { sentLength } from "./run-text.js";
+import { onEveryRun } from "./run-text.js";
 
 /** Thrown for a node the evaluator has no arm for. */
 class Undecidable extends Error {}
@@ -75,11 +75,12 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
       const recv = evalExpr(e.receiver, env);
       if (recv === null || recv === undefined) return null;
       if (typeof recv === "string" && e.member === "length") {
-        const length = sentLength(recv);
+        const length = onEveryRun(recv, (sent) => [...sent].length);
         if (length === undefined) throw new Undecidable("the length of a text the run fills in");
         return length;
       }
       if (typeof recv !== "object") throw new Undecidable(`.${e.member} of a scalar`);
+      if (Array.isArray(recv) && e.member === "count") return recv.length;
       if (e.receiver.kind === "ref" && e.receiver.refKind === "row" && !(e.member in recv)) {
         throw new Undecidable(`a row without its ${e.member}`);
       }
@@ -111,6 +112,18 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
         if (typeof recv === "string" && typeof arg === "string") return recv.includes(arg);
         if (recv === null) return false;
       }
+      if (e.member === "matches" && e.args.length === 1) {
+        const recv = evalExpr(e.receiver, env);
+        const pattern = evalExpr(e.args[0]!, env);
+        // An absent text matches nothing; whether that breaks the rule is its guard's.
+        if (recv === null) return false;
+        if (typeof recv !== "string" || typeof pattern !== "string") {
+          throw new Undecidable("a pattern on no text");
+        }
+        const fits = onEveryRun(recv, matcher(pattern));
+        if (fits === undefined) throw new Undecidable("a pattern on a text the run fills in");
+        return fits;
+      }
       if (e.member === "trim" && e.args.length === 0) {
         const recv = evalExpr(e.receiver, env);
         if (recv === null || typeof recv === "string") return recv?.trim() ?? null;
@@ -119,6 +132,15 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
     }
     default:
       throw new Undecidable(`a ${e.kind} expression`);
+  }
+}
+
+function matcher(pattern: string): (text: string) => boolean {
+  try {
+    const re = new RegExp(pattern);
+    return (text) => re.test(text);
+  } catch {
+    throw new Undecidable(`the pattern ${pattern}`);
   }
 }
 
@@ -241,6 +263,28 @@ export function mentionedLiterals(e: ExprIR): {
   return { values, byField };
 }
 
+/** The field a text expression reads, through parentheses and `trim()`. */
+function textField(e: ExprIR): string | undefined {
+  let of = e;
+  while (of.kind === "paren" || (of.kind === "method-call" && of.member === "trim")) {
+    of = of.kind === "paren" ? of.inner : of.receiver;
+  }
+  return fieldName(of);
+}
+
+/** The patterns a predicate holds each text field to. */
+export function patternsRead(e: ExprIR): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  walkExprDeep(e, (n) => {
+    if (n.kind !== "method-call" || n.member !== "matches") return;
+    const name = textField(n.receiver);
+    const [arg] = n.args;
+    if (!name || arg?.kind !== "literal" || arg.lit !== "string") return;
+    out.set(name, [...(out.get(name) ?? []), arg.value]);
+  });
+  return out;
+}
+
 /** The numbers a predicate compares the length of a text field with, by field.
  *  A field is in it as soon as its length is read. */
 export function lengthsRead(e: ExprIR): Map<string, number[]> {
@@ -248,11 +292,7 @@ export function lengthsRead(e: ExprIR): Map<string, number[]> {
   const measured = (x: ExprIR): string | undefined => {
     if (x.kind === "paren") return measured(x.inner);
     if (x.kind !== "member" || x.member !== "length") return undefined;
-    let of = x.receiver;
-    while (of.kind === "paren" || (of.kind === "method-call" && of.member === "trim")) {
-      of = of.kind === "paren" ? of.inner : of.receiver;
-    }
-    return fieldName(of);
+    return textField(x.receiver);
   };
   walkExprDeep(e, (n) => {
     const own = measured(n);

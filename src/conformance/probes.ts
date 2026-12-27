@@ -68,12 +68,13 @@ import {
   holds,
   lengthsRead,
   mentionedLiterals,
+  patternsRead,
   rowFieldsRead,
   solve,
   userFieldsRead,
   type Want,
 } from "./eval.js";
-import { isMarker, runText, sentLength } from "./run-text.js";
+import { isMarker, resalted, runText, runTextLike } from "./run-text.js";
 
 // ── The probe language ──────────────────────────────────────────────────────
 
@@ -185,6 +186,17 @@ export interface NotProbed {
   readonly reason: string;
 }
 
+/** An aggregate whose rows the probes say nothing about: a pass covers it only
+ *  as far as something else looked. */
+export interface Unprobed {
+  readonly aggregate: string;
+  /** `isolation`: no probe asks whether another tenant reaches its rows.
+   *  `rules`: no probe asks anything but whether a caller is signed in. */
+  readonly what: "isolation" | "rules";
+  /** Why the probes could not be made, each reason once. */
+  readonly reasons: readonly string[];
+}
+
 export interface ProbeSet {
   readonly deployable: string;
   /** The token claim each `user` field travels in (`id` → `sub`). */
@@ -196,6 +208,7 @@ export interface ProbeSet {
   readonly signIn: boolean;
   readonly probes: readonly Probe[];
   readonly notProbed: readonly NotProbed[];
+  readonly unprobed: readonly Unprobed[];
 }
 
 // ── The decisions ───────────────────────────────────────────────────────────
@@ -393,6 +406,7 @@ export function generateProbes(args: ProbeArgs): ProbeSet {
     signIn: g.signIn,
     probes: g.probes,
     notProbed: g.notProbed,
+    unprobed: g.unprobed(),
   };
 }
 
@@ -495,6 +509,28 @@ class Generator {
         }
       }
     }
+  }
+
+  /** The aggregates no probe says anything about, though their routes carry
+   *  rules to probe. */
+  unprobed(): Unprobed[] {
+    const about = (e: Entry) => e.owner.aggregate;
+    const names = [...new Set(this.entries.flatMap((e) => about(e) ?? []))];
+    return names.flatMap((aggregate): Unprobed[] => {
+      const own = this.entries.filter((e) => about(e) === aggregate);
+      const probes = this.probes.filter((p) => p.subject.aggregate === aggregate);
+      const labels = new Set(own.map(entryLabel));
+      const missed = this.notProbed.filter((n) => labels.has(n.entry));
+      const reasons = (of: readonly NotProbed[]) => [...new Set(of.map((n) => n.reason))];
+      if (missed.length > 0 && probes.every((p) => p.rule.kind === "authn")) {
+        return [{ aggregate, what: "rules", reasons: reasons(missed) }];
+      }
+      const isolated = own.some((e) => this.rulesOf(e).floor?.stance === "tenantOwned");
+      if (!isolated || probes.some((p) => p.rule.kind === "tenancy")) return [];
+      const tenancy = missed.filter((n) => n.rule.statement.startsWith("tenancy-floor "));
+      const why = tenancy.length > 0 ? reasons(tenancy) : ["none of its routes names one row"];
+      return [{ aggregate, what: "isolation", reasons: why }];
+    });
   }
 
   private family(entry: Entry, family: ProbeFamily): void {
@@ -2042,8 +2078,7 @@ class Generator {
     const rules = this.rulesOf(entry).saves.find((x) => x.aggregate === owner.agg.name);
     const nextText = (k: string): string | undefined => {
       const now = s.body[k] as string;
-      const same = sentLength(now);
-      const tries = [`${now}-2`, ...(same === undefined ? [] : [runText(same, `${k}-next`)])];
+      const tries = [`${now}-2`, resalted(now, `${k}-next`)].filter((v) => v !== now);
       return tries.find((v) => {
         const row = amounts({ ...s.body, [k]: v }, types);
         return (rules?.invariants ?? []).every((i) => holds(i.expr, { row }) !== false);
@@ -2772,6 +2807,13 @@ function sampleValue(doc: OpenApiDoc, raw: Json, marker: string): unknown {
   }
 }
 
+/** How often a pattern's open quantifiers are repeated: a text long enough to
+ *  tell, then shorter and longer ones for a rule on the length too. */
+const PATTERN_REPEATS = [8, 4, 2, 1, 0, 16, 32, 64];
+
+/** The most repeats of a pattern a rule on the length asks for. */
+const LONGEST_LIKE = 1_000;
+
 /** The longest text a probe sends to break a length rule. */
 const LONGEST_TEXT = 100_000;
 
@@ -2788,11 +2830,25 @@ function fieldCandidates(
   const s = resolveSchema(doc, raw) ?? {};
   const type = Array.isArray(s.type) ? (s.type as string[]).find((t) => t !== "null") : s.type;
   const lengths = exprs.flatMap((e) => lengthsRead(e).get(field) ?? []);
-  if (type === "string" && !s.format && exprs.some((e) => lengthsRead(e).has(field))) {
+  const patterns = exprs.flatMap((e) => patternsRead(e).get(field) ?? []);
+  const measured = exprs.some((e) => lengthsRead(e).has(field));
+  if (type === "string" && !s.format && (measured || patterns.length > 0)) {
     const salt = (typeof current === "string" && current.replace(/\{\{.*?\}\}/g, "")) || field;
-    const texts = [24, ...lengths.flatMap((n) => [n, n - 1, n + 1]), 0]
-      .filter((n) => n >= 0 && n <= LONGEST_TEXT)
-      .map((n) => runText(n, salt));
+    const near = lengths.flatMap((n) => [n, n - 1, n + 1]).filter((n) => n >= 0);
+    // A pattern may take one text of a length and not the next, so a field that
+    // is held to one is sent texts of its patterns alone, and "!" to break them.
+    const texts =
+      patterns.length > 0
+        ? [
+            ...patterns.flatMap((p) =>
+              [...PATTERN_REPEATS, ...near.filter((n) => n <= LONGEST_LIKE)].flatMap(
+                (n) => runTextLike(p, n, salt) ?? [],
+              ),
+            ),
+            "",
+            "!",
+          ]
+        : [24, ...near.filter((n) => n <= LONGEST_TEXT), 0].map((n) => runText(n, salt));
     return dedupe([
       ...texts,
       ...exprs.flatMap((e) => mentionedLiterals(e).byField.get(field) ?? []),

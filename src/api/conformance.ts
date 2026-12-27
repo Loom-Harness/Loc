@@ -7,7 +7,7 @@
 
 import { harnessContractDocument } from "../conformance/harness-contract.js";
 import { backendProbeSets } from "../conformance/model.js";
-import type { NotProbed, Probe } from "../conformance/probes.js";
+import type { NotProbed, Probe, Unprobed } from "../conformance/probes.js";
 import type { JsonDiagnostic } from "../diagnostics/contract.js";
 import { loadMigratableSource } from "./evolve.js";
 
@@ -18,6 +18,7 @@ export interface ConformanceProbesReport {
     readonly deployable: string;
     readonly probes: readonly Probe[];
     readonly notProbed: readonly NotProbed[];
+    readonly unprobed: readonly Unprobed[];
   }[];
   readonly diagnostics: readonly JsonDiagnostic[];
 }
@@ -34,6 +35,11 @@ export async function conformanceProbes(
   const deployables = loaded.loom.systems
     .flatMap((sys) => backendProbeSets(sys))
     .filter((b) => opts.deployable === undefined || b.deployable === opts.deployable)
-    .map((b) => ({ deployable: b.deployable, probes: b.set.probes, notProbed: b.set.notProbed }));
+    .map((b) => ({
+      deployable: b.deployable,
+      probes: b.set.probes,
+      notProbed: b.set.notProbed,
+      unprobed: b.set.unprobed,
+    }));
   return { ok: true, harnessContract, deployables, diagnostics: loaded.diagnostics };
 }

@@ -130,7 +130,7 @@ FAIL P-2 Gates hold
 | `authn` | No token, a forged, an expired, a foreign-issuer and a malformed token are each refused with 401. |
 | `concurrency`, `merge-patch` | The by-id read sends an `ETag`; a stale `If-Match` answers 409 and a malformed one 400; an update naming one field keeps the others. |
 
-Every probe uses its own tenant claims and principal ids, so probes never see each other's rows and a run needs no reset. A rule the generator cannot turn into requests (a gate outside the predicates it evaluates, an aggregate no operation creates) is listed as **not probed** with the reason. `test/conformance/probe-census.test.ts` keeps the decisions complete: each entry kind, gate rung, mask point and row-scope route has a probe decision, and every rung an entry kind promises is probed or waived with a reason.
+Every probe uses its own tenant claims and principal ids, so probes never see each other's rows and a run needs no reset. A rule the generator cannot turn into requests (a gate outside the predicates it evaluates, an aggregate no operation creates) is listed as **not probed** with the reason. A field a rule holds to a length or a pattern (`name.length > 0`, `email.matches("^[^@]+@[^@]+$")`) is sent a text of the run's own that keeps it. An aggregate that is left with no probe of its tenant isolation, or with none but the sign-in probe, is named on a `NOT CHECKED` line of its own and again on the verdict's line, with what else looked at it: a pass does not cover it. `test/conformance/probe-census.test.ts` keeps the decisions complete: each entry kind, gate rung, mask point and row-scope route has a probe decision, and every rung an entry kind promises is probed or waived with a reason.
 
 ### Tiers
 

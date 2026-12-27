@@ -15,7 +15,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Probe, ProbeSet } from "../../src/conformance/probes.js";
-import { fillRunText, isMarker, runText } from "../../src/conformance/run-text.js";
+import {
+  fillRunText,
+  isMarker,
+  resalted,
+  runText,
+  runTextLike,
+} from "../../src/conformance/run-text.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { loadFixture, loadSource, probesOf } from "./_load.js";
 import { exitGateSource } from "./exit-model.js";
@@ -720,5 +726,65 @@ describe("a row whose text a rule bounds by length", () => {
     expect(fillRunText(text, "r")).not.toBe(fillRunText(runText(12, "mine-label"), "r"));
     // Too short to tell a leak from chance.
     expect([isMarker(text), isMarker(runText(3, "row-label"))]).toEqual([true, false]);
+  });
+});
+
+describe("a row whose text a rule holds to a pattern", () => {
+  const withRule = (rule: string) =>
+    exitGateSource().replace(
+      "aggregate Note is tenantOwned, optimisticallyConcurrent has crud {",
+      `$& label: string  invariant ${rule}`,
+    );
+  const sent = (set: ProbeSet, role: string) =>
+    set.probes
+      .filter((p) => p.rule.kind === "invariant" && p.rule.statement.includes("label"))
+      .flatMap((p) => p.steps.filter((s) => s.role === role))
+      .flatMap((s) => (s.body as { label?: string } | undefined)?.label ?? [])
+      .map((label) => fillRunText(label, "ab12cdp001"));
+
+  it.each([
+    ["^[^@]+@[^@]+\\.[^@]+$", ""],
+    ["^[A-Z0-9][A-Z0-9-]{0,31}$", ""],
+    ["^[A-Z]{3}$", ""],
+    ["^[a-z0-9]+(-[a-z0-9]+)*$", " && label.length <= 12"],
+    ["^(?:draft|sent)-\\d{4}$", ""],
+  ])("is created, and its tenant probed: %s", async (pattern, also) => {
+    const rule = `label.matches(${JSON.stringify(pattern)})${also}`;
+    const set = probesOf(await loadSource(withRule(rule)));
+    for (const entry of ["GET /api/notes/{id}", "GET /api/notes", "DELETE /api/notes/{id}"]) {
+      expect(
+        has(set, "tenancy: Note tenantOwned under `tenant: user.tenantId`", entry),
+        entry,
+      ).toBeDefined();
+    }
+    const kept = (v: string) => new RegExp(pattern).test(v) && (!also || v.length <= 12);
+    expect(sent(set, "setup").length).toBeGreaterThan(0);
+    expect(sent(set, "setup").every(kept)).toBe(true);
+    expect(sent(set, "attack").length).toBeGreaterThan(0);
+    expect(sent(set, "attack").some(kept)).toBe(false);
+    expect(set.unprobed).toEqual([]);
+  });
+
+  it("sends a text of the run's own, one per row", () => {
+    const text = runTextLike("^[A-Z]{2}-[0-9a-f]+$", 8, "row-code")!;
+    const at = (run: string) => fillRunText(text, run);
+    expect(at("r1p001")).toMatch(/^[A-Z]{2}-[0-9a-f]{8}$/);
+    expect(at("r1p001")).toBe(at("r1p001"));
+    expect(new Set(["r1p001", "r1p002", "r2p001"].map(at)).size).toBe(3);
+    expect(fillRunText(resalted(text, "mine"), "r1p001")).not.toBe(at("r1p001"));
+    // Every place of a text varies, not only its end.
+    const many = Array.from({ length: 200 }, (_, i) => at(`r${i}`));
+    for (const i of [0, 1, 3, 10]) expect(new Set(many.map((v) => v[i])).size).toBeGreaterThan(8);
+    expect(isMarker(text)).toBe(true);
+    expect(isMarker(runTextLike("^[0-9]{4}$", 8, "row-pin")!)).toBe(false);
+  });
+
+  it("finds no text for a pattern it does not read, and says what is left unchecked", async () => {
+    for (const p of ["^(?=.*x).+$", "(a)\\1", "\\bx", "["])
+      expect(runTextLike(p, 8, "s")).toBeUndefined();
+    const set = probesOf(await loadSource(withRule('label.matches("^(?=.*x).+$")')));
+    expect(set.unprobed).toEqual([
+      { aggregate: "Note", what: "rules", reasons: [expect.stringContaining("Note's invariants")] },
+    ]);
   });
 });
