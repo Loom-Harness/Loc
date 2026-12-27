@@ -790,3 +790,60 @@ describe("a row whose text a rule holds to a pattern", () => {
     ]);
   });
 });
+
+describe("a create that asks something of its caller", async () => {
+  const source = exitGateSource().replace(
+    "aggregate Note is tenantOwned, optimisticallyConcurrent has crud {",
+    `aggregate Letter is tenantOwned, optimisticallyConcurrent {
+        sender: string
+        size: int
+        create(sender: string, size: int) {
+          precondition sender == currentUser.id
+          precondition size > 3
+          sender := sender
+          size := size
+        }
+      }
+      $&`,
+  );
+  const set = probesOf(await loadSource(source));
+
+  it("is sent what its preconditions ask", () => {
+    const creates = set.probes.flatMap((p) =>
+      p.steps.filter((s) => s.role === "setup" && s.path === "/api/letter"),
+    );
+    expect(creates.length).toBeGreaterThan(0);
+    for (const s of creates) {
+      const as = "principal" in s.as ? s.as.principal : "";
+      const body = s.body as { sender: string; size: number };
+      expect(body.sender).toBe(`{{sub:${as}}}`);
+      expect(body.size).toBeGreaterThan(3);
+    }
+    // The read-back asks for what was sent.
+    const back = set.probes.flatMap((p) => p.steps.filter((s) => s.role === "check"));
+    expect(JSON.stringify(back)).not.toContain("row-sender-");
+  });
+
+  it("fits a claim the caller had no value for", async () => {
+    const seeded = probesOf(await loadFixture("seed-gated"));
+    const p = seeded.probes.find(
+      (x) => x.entry === "GET /api/contacts/{id}" && x.steps.length > 1,
+    )!;
+    const email = (p.steps[0]!.body as { email: string }).email;
+    expect(email).toContain("{{run}}");
+    expect(p.principals.A!.claims.email).toBe(email);
+  });
+});
+
+it("leaves out a gate a request may pass by unasked", async () => {
+  const set = probesOf(await loadFixture("block-bindings"));
+  const gated = (list: readonly { entry: string; rule: { statement: string } }[]) =>
+    list.filter((x) => x.rule.statement.startsWith("requires")).map((x) => x.entry);
+  // `loops` asks once per row found, `twice` in a tenant the request names.
+  for (const entry of ["POST /api/loops", "POST /api/twice"]) {
+    expect(gated(set.probes)).not.toContain(entry);
+    expect(gated(set.notProbed)).toContain(entry);
+  }
+  // `hidden` asks ahead of its loop too.
+  expect(gated(set.probes)).toContain("POST /api/hidden");
+});

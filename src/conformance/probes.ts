@@ -30,7 +30,7 @@ import { claimPathFor } from "../generator/_auth/claim-types.js";
 import { effectivePermissions, roleGrantsTable } from "../ir/plan/effective-permissions.js";
 import { type EntryRules, entryRules, type RuleGate } from "../ir/plan/entry-rules.js";
 import { type Entry, type EntryKind, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
-import type { GateStep } from "../ir/plan/gate-ladder.js";
+import { callGates, type GateStep } from "../ir/plan/gate-ladder.js";
 import type { MaskPointKind } from "../ir/plan/mask-points.js";
 import { responseMaskedFields } from "../ir/plan/mask-points.js";
 import {
@@ -52,12 +52,13 @@ import type {
   SystemIR,
   TypeIR,
   ValueObjectIR,
+  WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
 import { maskedHistoryFields } from "../ir/util/audit-history.js";
 import { valueObjectWire } from "../ir/util/response-wire.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
 import { printGateExpr } from "../ir/util/ui-gate.js";
-import { walkExprDeep } from "../ir/util/walk.js";
+import { walkExprDeep, walkWorkflowStmtChildren } from "../ir/util/walk.js";
 import {
   INVITE_EMAIL_CLAIM,
   INVITE_VERIFIED_CLAIM,
@@ -68,6 +69,7 @@ import {
   holds,
   lengthsRead,
   mentionedLiterals,
+  paramsRead,
   patternsRead,
   rowFieldsRead,
   solve,
@@ -1643,6 +1645,10 @@ class Generator {
           `the gate runs once the body has found its row, and the probe does not know which rows ${entryLabel(entry)} looks for`,
         );
       }
+      const unasked = gate.rung === "inBody" ? this.mayNotAsk(entry, gate.expr) : undefined;
+      if (unasked) {
+        throw new NotDerivable(`${entryLabel(entry)} runs the gate only ${unasked}`);
+      }
       const refusal = call("R", concrete, [{ kind: "status", in: [403] }]);
       if (gate.rung === "beforeLoad") this.beforeLoad.add(refusal);
       steps.push(refusal);
@@ -1688,11 +1694,10 @@ class Generator {
     }
   }
 
-  /** `gate` is a `requires` the handler's or workflow's own body opens with, so
-   *  it is decided before the body looks for any row. */
-  private opensWith(entry: Entry, gate: ExprIR): boolean {
+  /** The bodies `entry` runs: its handler's, or its workflow's starts. */
+  private bodiesOf(entry: Entry): readonly (readonly WorkflowStmtIR[])[] {
     const ctx = this.a.contexts.find((c) => c.name === entry.owner.context);
-    const bodies = [
+    return [
       ...[...(ctx?.commandHandlers ?? []), ...(ctx?.queryHandlers ?? [])]
         .filter((h) => h.name === entry.owner.handler)
         .map((h) => h.statements),
@@ -1700,12 +1705,39 @@ class Generator {
         .filter((c) => c.triggerKind === "command")
         .map((c) => c.statements),
     ];
-    return bodies.some((statements) => {
+  }
+
+  /** `gate` is a `requires` the handler's or workflow's own body opens with, so
+   *  it is decided before the body looks for any row. */
+  private opensWith(entry: Entry, gate: ExprIR): boolean {
+    return this.bodiesOf(entry).some((statements) => {
       const end = statements.findIndex((x) => x.kind !== "requires");
       return statements
         .slice(0, end < 0 ? undefined : end)
         .some((x) => x.kind === "requires" && printGateExpr(x.expr) === printGateExpr(gate));
     });
+  }
+
+  /** Why a request may never be asked `gate` as its own caller, where every
+   *  statement of the body that runs it stands in such a block. */
+  private mayNotAsk(entry: Entry, gate: ExprIR): string | undefined {
+    const ctx = this.a.contexts.find((c) => c.name === entry.owner.context);
+    if (!ctx) return undefined;
+    const asked = printGateExpr(gate);
+    let why: string | undefined;
+    let runs = false;
+    const visit = (s: WorkflowStmtIR, block: string | undefined): void => {
+      const own = s.kind === "requires" ? [s.expr] : [];
+      const gates = [...own, ...callGates(s, ctx, "request").map((g) => g.expr)];
+      if (gates.some((e) => printGateExpr(e) === asked)) {
+        if (block === undefined) runs = true;
+        why ??= block;
+      }
+      const inside = block ?? BLOCK_ASKS[s.kind];
+      walkWorkflowStmtChildren(s, { workflowStmt: (c) => visit(c, inside) });
+    };
+    for (const body of this.bodiesOf(entry)) for (const s of body) visit(s, undefined);
+    return runs ? undefined : why;
   }
 
   private hasPrecondition(entry: Entry): boolean {
@@ -2434,6 +2466,129 @@ class Generator {
     return name !== row.creator && attempt(row.creator, wants) ? row.creator : undefined;
   }
 
+  // ── what a create asks of its caller ──
+
+  /** `p` with each create it counts on sent as the create's own preconditions
+   *  ask: they read what is sent and who sends it, so a body is fitted to its
+   *  caller.  A precondition outside the evaluator is left to the server. */
+  private withinPreconditions(p: Pick<Probe, "principals" | "steps">): {
+    principals: Record<string, PrincipalSpec>;
+    steps: ProbeStep[];
+  } {
+    const principals: Record<string, PrincipalSpec> = { ...p.principals };
+    let steps = [...p.steps];
+    for (const [i, step] of p.steps.entries()) {
+      const create = this.createAt(step);
+      if (!create || !("principal" in step.as) || "token" in step.as) continue;
+      const name = step.as.principal;
+      const fitted = this.fitted(create, steps[i]!.body as Json, principals[name]!, name);
+      if (fitted === "keeps") continue;
+      if (!fitted) {
+        // An attack is refused either way.
+        if (step.role !== "setup") continue;
+        throw new NotDerivable(
+          `no values found that keep the preconditions of ${create.owner.aggregate}'s create`,
+        );
+      }
+      const chosen = this.chosenFor.get(principals[name]!);
+      const spec = { ...principals[name]!, claims: fitted.claims };
+      if (chosen) this.chosenFor.set(spec, chosen);
+      principals[name] = spec;
+      // What the probe asks of the row is asked of the value it now holds.
+      const old = steps[i]!.body as Json;
+      steps = steps.map((s, n) => {
+        if (n === i) return { ...s, body: { ...old, ...fitted.sent } };
+        const expect = Object.entries(fitted.sent).reduce(
+          (checks, [field, now]) => checks.map((c) => withValue(c, field, old[field], now)),
+          s.expect,
+        );
+        const path = Object.entries(fitted.sent).reduce(
+          (at, [field, now]) =>
+            typeof old[field] === "string" && isMarker(old[field]) && typeof now === "string"
+              ? at.replaceAll(old[field], () => now)
+              : at,
+          s.path,
+        );
+        return { ...s, path, expect };
+      });
+    }
+    return { principals, steps };
+  }
+
+  private createAt(step: ProbeStep): Entry | undefined {
+    if (step.method !== "POST") return undefined;
+    return this.entries.find(
+      (e) => e.kind === "create" && e.trigger.via === "http" && e.trigger.path === step.path,
+    );
+  }
+
+  /** The fields of `body`, and the claims of its sender, that keep every
+   *  precondition of `create`: `"keeps"` when they do as they are. */
+  private fitted(
+    create: Entry,
+    body: Json,
+    spec: PrincipalSpec,
+    name: string,
+  ): { sent: Json; claims: PrincipalSpec["claims"] } | "keeps" | undefined {
+    const save = this.rulesOf(create).saves.find((s) => s.aggregate === create.owner.aggregate);
+    const all = (save?.preconditions ?? []).map((p) => p.expr);
+    // A body may name the caller's id, which each principal gets of its own.
+    const asSent = (claims: Json): Json => ({
+      ...Object.fromEntries(
+        Object.entries(claims).map(([k, v]) => [
+          k,
+          typeof v === "string" ? v.replaceAll("{{sub}}", `{{sub:${name}}}`) : v,
+        ]),
+      ),
+      isSystem: false,
+    });
+    const verdict = (e: ExprIR, params: Json, user: Json) => holds(e, { user, params });
+    const user = asSent(spec.claims);
+    const exprs = all.filter((e) => verdict(e, body, user) !== "undecidable");
+    if (exprs.every((e) => verdict(e, body, user) === true)) return "keeps";
+    const types = this.fieldTypes(create);
+    const props = (requestSchemaOf(this.a.openapi, this.op(create))?.properties ?? {}) as Record<
+      string,
+      Json
+    >;
+    const params = [...new Set(exprs.flatMap((e) => [...paramsRead(e)]))].filter((f) => props[f]);
+    const asked = [...new Set(exprs.flatMap((e) => [...userFieldsRead(e)]))];
+    // A claim the caller was given no value for may be one the create asks for.
+    const open = asked.filter(
+      (f) =>
+        spec.claims[f] === null &&
+        f !== this.tenantField &&
+        isText(this.userFields.find((u) => u.name === f)?.type),
+    );
+    const given = Object.fromEntries(open.map((f) => [f, `caller-${f}-{{run}}@probe.example`]));
+    for (const claims of open.length > 0
+      ? [spec.claims, { ...spec.claims, ...given }]
+      : [spec.claims]) {
+      const sender = asSent(claims);
+      const vary = new Map(
+        params.map((f) => [
+          f,
+          dedupe([
+            ...this.candidatesFor(f, props, types, exprs, amounts(body, types)),
+            ...asked.map((u) => sender[u]).filter((v) => typeof v === typeof body[f]),
+          ]),
+        ]),
+      );
+      const found = solve(
+        exprs.map((expr) => ({ expr, want: true })),
+        vary,
+        amounts(body, types),
+        { user: sender },
+      );
+      if (found === "undecidable" || !found) continue;
+      const sent = Object.fromEntries(params.map((f) => [f, onWire(found[f], types.get(f))]));
+      const row = amounts({ ...body, ...sent }, types);
+      if ((save?.invariants ?? []).some((v) => holds(v.expr, { row }) === false)) continue;
+      return { sent, claims };
+    }
+    return undefined;
+  }
+
   // ── membership setup ──
 
   /** The founding of tenant `tenant`: the registry create's body, its `owner` the
@@ -2599,6 +2754,7 @@ class Generator {
   }
 
   private push(p: Omit<Probe, "id" | "entry" | "promise" | "subject"> & { entry: Entry }): void {
+    p = { ...p, ...this.withinPreconditions(p) };
     p = { ...p, ...this.withinReach(p) };
     const made = this.withMembers(p.principals, p.steps);
     p = { ...p, ...made };
@@ -2616,6 +2772,14 @@ class Generator {
 }
 
 // ── small helpers ───────────────────────────────────────────────────────────
+
+/** The blocks whose gates a request may pass by unasked, or be refused at before
+ *  they are asked, and what the probe would have to know. */
+const BLOCK_ASKS: Partial<Record<WorkflowStmtIR["kind"], string>> = {
+  "for-each": "in a loop, once per row it finds, and the probe does not know which rows",
+  "with-tenant": "in a tenant the body enters, and the probe does not know one it may enter",
+  "with-user": "as a principal of the body's own, not as the caller",
+};
 
 /** The path of an entry that addresses one row, its parameter spelled `{id}`
  *  whatever the route calls it (`/notes/found/{note}`).  A path with several
@@ -2725,6 +2889,29 @@ function tellingTexts(value: unknown): string[] {
   if (typeof value === "string") return [value];
   const own = leaves(value).filter((v) => typeof v === "string" && isMarker(v));
   return own.length > 0 ? (own as string[]) : [JSON.stringify(value)];
+}
+
+/** `check` with field `field`'s value `now` where it asks for its value `old`. */
+function withValue(check: Check, field: string, old: unknown, now: unknown): Check {
+  switch (check.kind) {
+    case "json":
+    case "jsonNot": {
+      const about = check.pointer === `/${field}` || check.pointer === `/${field}/value`;
+      return about && check.value === old ? { ...check, value: now } : check;
+    }
+    case "absent":
+    case "present":
+      return typeof now === "string" && isMarker(now)
+        ? { ...check, values: check.values.map((v) => (v === old ? now : v)) }
+        : { ...check, values: check.values.filter((v) => v !== old || v === now) };
+    default:
+      return check;
+  }
+}
+
+function isText(t: TypeIR | undefined): boolean {
+  const b = t && bare(t);
+  return b?.kind === "primitive" && b.name === "string";
 }
 
 function leaves(v: unknown): unknown[] {

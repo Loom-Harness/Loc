@@ -311,11 +311,24 @@ export function lengthsRead(e: ExprIR): Map<string, number[]> {
   return out;
 }
 
-/** `currentUser.f` → `f`, `this.f` / a field reference → `f`. */
+/** The parameters a predicate reads. */
+export function paramsRead(e: ExprIR): Set<string> {
+  const out = new Set<string>();
+  walkExprDeep(e, (n) => {
+    if (n.kind === "ref" && n.refKind === "param") out.add(n.name);
+  });
+  return out;
+}
+
+/** `currentUser.f` → `f`, `this.f` / a field or parameter reference → `f`. */
 function fieldName(e: ExprIR): string | undefined {
   if (e.kind === "member") return e.member;
-  if (e.kind === "ref" && (e.refKind === "this-prop" || e.refKind === "this-vo-prop"))
+  if (
+    e.kind === "ref" &&
+    (e.refKind === "this-prop" || e.refKind === "this-vo-prop" || e.refKind === "param")
+  ) {
     return e.name;
+  }
   return undefined;
 }
 
@@ -358,13 +371,14 @@ const SEARCH_CAP = 20000;
  * Find values for `vary` (each with its candidates) over `base` such that
  * every `wants` predicate evaluates as wanted; the first found in candidate
  * order, `undefined` when there is none, `"undecidable"` when a predicate
- * falls outside the evaluator.
+ * falls outside the evaluator.  The values are `scope`'s: a caller's claims, a
+ * row's fields, or the parameters a caller sends.
  */
 export function solve(
   wants: readonly Want[],
   vary: ReadonlyMap<string, readonly unknown[]>,
   base: Readonly<Record<string, unknown>>,
-  scope: "user" | "row",
+  scope: "user" | "row" | { readonly user: Readonly<Record<string, unknown>> },
 ): Record<string, unknown> | undefined | "undecidable" {
   const keys = [...vary.keys()];
   const lists = keys.map((k) => vary.get(k) ?? []);
@@ -375,7 +389,12 @@ export function solve(
     keys.forEach((k, i) => {
       cand[k] = lists[i]![idx[i]!];
     });
-    const env: EvalEnv = scope === "user" ? { user: cand } : { row: cand };
+    const env: EvalEnv =
+      scope === "user"
+        ? { user: cand }
+        : scope === "row"
+          ? { row: cand }
+          : { user: scope.user, params: cand };
     let ok = true;
     for (const w of wants) {
       let v: unknown;

@@ -83,6 +83,7 @@ export async function runProbe(set: ProbeSet, probe: Probe, env: RunEnv): Promis
   const claims = new Map<string, Record<string, unknown>>();
   for (const [name, spec] of Object.entries(probe.principals)) {
     const sub = env.uuid();
+    vars[`sub:${name}`] = sub;
     // Placeholders naming a saved variable (a registry row's id as the
     // tenant claim) stay until the token is minted.
     claims.set(name, fill(spec.claims, { ...vars, sub }, env) as Record<string, unknown>);
