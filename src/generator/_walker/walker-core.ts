@@ -73,7 +73,6 @@ import { WALKER_LAYOUT_PRIMITIVES } from "../../util/walker-primitive-names.js";
 import { apiReadMemberType } from "../_frontend/optional-member.js";
 import { isValueObjectEquality } from "../_frontend/value-equals.js";
 import type { LoadedPack } from "../_packs/loader.js";
-import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
 import {
   PROVENANCE_LINEAGE_FIELD,
   PROVENANCE_VALUE_FIELD,
