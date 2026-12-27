@@ -13,6 +13,7 @@ import type { ImportMap } from "../_walker/walker-core.js";
 const AUTH_GATE = "~/src/auth/AuthGate";
 const PAGE_PER_PATH = "~/src/lib/page-per-path";
 const ROUTE_PARAMS = "~/src/lib/route-params";
+const ZUSTAND_MIDDLEWARE = "zustand/middleware";
 const SHELL_HOOKS = ["useState", "useEffect", "useMemo"] as const;
 
 const named = (module: string, name: string): string => ref(tsNamed(module, name));
@@ -28,6 +29,9 @@ export const R = {
   /** The `useNavigate` of a live page: it ends with the user's visit. */
   useVisitNavigate: named(PAGE_PER_PATH, "useNavigate"),
   useSession: named(AUTH_GATE, "useSession"),
+  create: named("zustand", "create"),
+  persist: named(ZUSTAND_MIDDLEWARE, "persist"),
+  createJSONStorage: named(ZUSTAND_MIDDLEWARE, "createJSONStorage"),
 };
 
 /** A reader of the route-params module, or its not-found region. */
@@ -40,6 +44,11 @@ export const oneHopRef = (from: string, name: string): string => named(rootModul
 const rootModule = (from: string): string =>
   from.startsWith("../") ? `~/src/${from.slice(3)}` : from;
 
+/** A store module's own lines: zustand's `create`, then its middleware. */
+export const zustandSlots = (): string[] => [
+  tsImportSlot("zustand"),
+  tsImportSlot(ZUSTAND_MIDDLEWARE, { order: ["persist"] }),
+];
 export const authSlot = (): string => tsImportSlot(AUTH_GATE);
 export const visitSlot = (): string => tsImportSlot(PAGE_PER_PATH);
 export const routeParamsSlot = (): string =>
@@ -64,6 +73,9 @@ export function reactSlot(text: string, fragment: boolean, plain: readonly strin
   });
 }
 
+/** The exported name an import clause brings (`type Row`, `Link as RouterLink`). */
+const clauseName = (clause: string): string => clause.replace(/^type /, "").replace(/ as .*$/, "");
+
 /** One slot per module of `imports`, whose names a template spells as plain
  *  text. */
 export function plainSlots(imports: ImportMap): string[] {
@@ -72,7 +84,7 @@ export function plainSlots(imports: ImportMap): string[] {
     .map(([from, names]) => {
       const plain = [...names].sort();
       return tsImportSlot(rootModule(from), {
-        order: plain.map((n) => n.replace(/^type /, "").replace(/ as .*$/, "")),
+        order: plain.map(clauseName),
         exclusive: true,
         inlineType: true,
         plain,
@@ -80,8 +92,8 @@ export function plainSlots(imports: ImportMap): string[] {
     });
 }
 
-/** One slot per module of `uses`, for its hooks: each is referenced where the
- *  file calls it, or `plain`. */
+/** One slot per module of `uses`, in the order given: each name is referenced
+ *  where the file calls it, or a `plain` import clause. */
 export function hookSlots(
   uses: Iterable<{ from: string; name: string; plain?: boolean }>,
 ): string[] {
@@ -92,8 +104,9 @@ export function hookSlots(
   }
   return [...byModule].map(([from, names]) =>
     tsImportSlot(rootModule(from), {
-      order: [...names.keys()].sort(),
+      order: [...names.keys()].sort().map(clauseName),
       exclusive: true,
+      inlineType: true,
       plain: [...names].filter(([, plain]) => plain).map(([name]) => name),
     }),
   );

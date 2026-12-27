@@ -739,7 +739,7 @@ function renderPageModule(
   // stays unconditional) and right before the body `return`, keeping the
   // rules-of-hooks contract intact while short-circuiting the render.
   const gate = renderPageGate(requires, session.usesCurrentUser, i18nPrefix !== undefined);
-  const store = renderStoreWiring(storeUses, srcImportPrefix, storeReserved);
+  const store = renderStoreWiring(storeUses, storeReserved);
   // `toast(<msg>)` from an `action` body / an `Action { then: … }` slot renders
   // as a bare call, so the page has to import the effect the project emits at
   // `src/lib/toast.ts` — without it the symbol is undeclared (F3, TS2304).
@@ -882,22 +882,19 @@ export function storeImports(storeName: string, members: ReadonlySet<string>): s
  *  used member uniformly — the body / action handlers reference the bare local. */
 export function renderStoreWiring(
   usedStores: Map<string, Set<string>> | undefined,
-  srcImportPrefix: string,
   /** The names planned for the file (`storeReservedNames`).  A store member whose
    *  name collides with one of these binds a store-qualified local (`cartLines`)
    *  so the selector binding doesn't shadow/duplicate the page declaration —
    *  matching the body use-site (`storeLocalFor` in walker-core). */
   reserved: ReadonlySet<string> = new Set(),
-): { imports: string; slots: string[]; decls: string } {
-  if (!usedStores || usedStores.size === 0) return { imports: "", slots: [], decls: "" };
-  const importLines: string[] = [];
+): { slots: string[]; decls: string } {
+  if (!usedStores || usedStores.size === 0) return { slots: [], decls: "" };
   const hooks: { from: string; name: string }[] = [];
   const declLines: string[] = [];
   for (const storeName of [...usedStores.keys()].sort()) {
     const from = `../stores/${kebabFile(snake(storeName))}`;
     const names = storeImports(storeName, usedStores.get(storeName)!);
     hooks.push(...names.map((name) => ({ from, name })));
-    importLines.push(`import { ${names.join(", ")} } from "${srcImportPrefix}${from.slice(3)}";`);
     for (const member of [...usedStores.get(storeName)!].sort()) {
       const hooked = storeAwaitingAction(member);
       if (hooked !== undefined) {
@@ -914,7 +911,6 @@ export function renderStoreWiring(
     }
   }
   return {
-    imports: importLines.length > 0 ? `${importLines.join("\n")}\n` : "",
     slots: hookSlots(hooks),
     decls: declLines.length > 0 ? `${declLines.join("\n")}\n` : "",
   };
@@ -1566,7 +1562,7 @@ function renderComponentModule(
   // not yet wired) shouldn't trigger TS lint noise.  We reference
   // them with a `void` block when none made it into `tsx`.
   void usedParams;
-  const store = renderStoreWiring(storeUses, "../", storeReserved);
+  const store = renderStoreWiring(storeUses, storeReserved);
   // Component twin of the page shell's toast import (F3).
   const toastImport = usesToastEffect(body, actions, externFunctions)
     ? `import { toast } from "../lib/toast";\n`

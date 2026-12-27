@@ -314,7 +314,7 @@ function walkMarkup(
   for (const name of notFoundSlot?.usedUserComponents ?? []) usedUserComponents.add(name);
   // A store a region reads is bound by the layout; the walker names the local
   // and leaves the selector to its host.
-  const stores = renderStoreWiring(body.usedStores, "../");
+  const stores = renderStoreWiring(body.usedStores);
   for (const [storeName, members] of body.usedStores) {
     imports.set(`../stores/${snake(storeName)}`, new Set(storeImports(storeName, members)));
   }

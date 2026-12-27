@@ -39,10 +39,10 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { walkStmtExprsDeep } from "../../ir/util/walk.js";
 import { lines } from "../../util/code-builder.js";
-import { upperFirst } from "../../util/naming.js";
+import { kebabFile, snake, upperFirst } from "../../util/naming.js";
 import { storeStorageKey } from "../../util/system-namespace.js";
 import { storeFieldInitJs } from "../_frontend/store-field-init.js";
-import { spellMarkers } from "../_imports/symbol.js";
+import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import {
   defaultInitForJs,
@@ -50,7 +50,6 @@ import {
   storeHookName,
   storeMemberLocal,
 } from "../_walker/js-target-helpers.js";
-import { addImportToMap } from "../_walker/render-primitive.js";
 import { innerNames } from "../_walker/shared/store-reads.js";
 import type { LiveWalkerTarget, StateRef } from "../_walker/target.js";
 import {
@@ -61,6 +60,7 @@ import {
   type WalkContext,
 } from "../_walker/walker-core.js";
 import { emptyWalkerModel, type WalkerModel, walkerAggregatesOf } from "../_walker/walker-model.js";
+import { hookSlots, oneHopRef, plainSlots, R, zustandSlots } from "./react-symbols.js";
 import { type StateTypes, stateType } from "./state-type.js";
 import { renderStoreWiring } from "./walker/page-shell.js";
 import { unshadowShell } from "./walker/shadowing.js";
@@ -201,7 +201,8 @@ function storeHooks(
   if (waiting.length === 0) return { imports: [], hooks: [] };
   const fieldNames = new Set(store.state.map((f) => f.name));
   const imports = new Map<string, Set<string>>();
-  const storeModules: string[] = [];
+  const bound: { from: string; name: string }[] = [];
+  const storeSlots = new Set<string>();
   const hooks: string[] = [];
   for (const action of waiting) {
     const reserved = new Set([action.name, ...action.params.map((p) => p.name)]);
@@ -226,16 +227,14 @@ function storeHooks(
         kind: "query" as const,
         args: [],
         varName: b.varName,
-        hookName: b.hookName,
+        hookName: oneHopRef(b.importFrom, b.hookName),
         argsRendered: b.argsRendered,
       })),
     );
-    for (const b of ctx.dataBindings.values()) addImportToMap(imports, b.importFrom, b.hookName);
-    const own = ctx.usedStores?.get(store.name);
-    const stores = renderStoreWiring(ctx.usedStores, "../", reserved);
-    const others = new Map([...(ctx.usedStores ?? [])].filter(([name]) => name !== store.name));
-    if (own) storeModules.push(...renderStoreWiring(others, "../", reserved).imports.split("\n"));
-    else storeModules.push(...stores.imports.split("\n"));
+    for (const b of ctx.dataBindings.values()) bound.push({ from: b.importFrom, name: b.hookName });
+    // The store's own hook stands in this module, so no import follows from it.
+    const stores = renderStoreWiring(ctx.usedStores, reserved);
+    for (const slot of stores.slots) storeSlots.add(slot);
     const runs = awaitingActions([action], (s, a) => storeMemberLocal(s, a, reserved))
       .get(action.name)!
       .filter((n) => n !== action.name);
@@ -249,7 +248,7 @@ function storeHooks(
         `/** \`${store.name}.${action.name}\`: it awaits, so a component runs it. */`,
         `export function ${storeActionHookName(store.name, action.name)}() {`,
         ...bindings.map((l) => `  ${l}`),
-        spellMarkers(stores.decls).trimEnd() || undefined,
+        stores.decls.trimEnd() || undefined,
         ...handler.split("\n").map((l) => `  ${l}`),
         `  return ${answer};`,
         `}`,
@@ -258,10 +257,13 @@ function storeHooks(
   }
   return {
     imports: [
-      ...[...imports].map(
-        ([from, names]) => `import { ${[...names].sort().join(", ")} } from "${from}";`,
-      ),
-      ...new Set(storeModules.filter(Boolean)),
+      ...hookSlots([
+        ...[...imports].flatMap(([from, names]) =>
+          [...names].map((name) => ({ from, name, plain: true })),
+        ),
+        ...bound,
+      ]),
+      ...storeSlots,
     ],
     hooks,
   };
@@ -409,7 +411,8 @@ export function renderZustandStoreModule(
       }
     : declared;
   const module = renderStoreMembers(store, namespace, cells, i18nPrefix, opensLater);
-  if (!cells) return module;
+  const path = `src/stores/${kebabFile(snake(store.name))}.ts`;
+  if (!cells) return finalizeFrontendModule(module, path);
   const [first, ...rest] = module.split("\n");
   const decimal = hooks.some((h) => /\bDecimal\b/.test(h)) && !module.includes('from "decimal.js"');
   const file = [
@@ -420,7 +423,7 @@ export function renderZustandStoreModule(
     ...rest,
     ...hooks.flatMap((h, i) => (i === 0 ? [h] : ["", h])),
   ].join("\n");
-  return unshadowShell(file, "", {
+  return unshadowShell(finalizeFrontendModule(file, path), "", {
     values: innerNames([], declared.actions),
     actions: new Set(declared.actions.map((a) => a.name)),
   });
@@ -455,7 +458,10 @@ function renderStoreMembers(
   );
   const translates = i18nPrefix !== undefined && storeHoldsText(store);
   const recordImports =
-    [cells?.imports("../").trimEnd(), translates ? 'import { t } from "../i18n";' : undefined]
+    [
+      cells?.imports("../").trimEnd(),
+      ...(translates ? plainSlots(new Map([["../i18n", new Set(["t"])]])) : []),
+    ]
       .filter(Boolean)
       .join("\n") || undefined;
 
@@ -481,17 +487,16 @@ function renderStoreMembers(
     // documented v1 limitation of the persisted tier).
     const storageArg = revivesMoney
       ? [
-          `      storage: createJSONStorage(() => ${backing}, {`,
+          `      storage: ${R.createJSONStorage}(() => ${backing}, {`,
           `        reviver: (key, value) =>`,
           `          ${JSON.stringify(moneyKeys)}.includes(key) && typeof value === "string"`,
           `            ? new Decimal(value)`,
           `            : value,`,
           `      }),`,
         ]
-      : [`      storage: createJSONStorage(() => ${backing}),`];
+      : [`      storage: ${R.createJSONStorage}(() => ${backing}),`];
     return lines(
-      `import { create } from "zustand";`,
-      `import { persist, createJSONStorage } from "zustand/middleware";`,
+      ...zustandSlots(),
       needsDecimal ? `import Decimal from "decimal.js";` : undefined,
       recordImports,
       "",
@@ -501,8 +506,8 @@ function renderStoreMembers(
       ...interfaceLines,
       `}`,
       "",
-      `export const ${hook} = create<${stateType}>()(`,
-      `  persist(`,
+      `export const ${hook} = ${R.create}<${stateType}>()(`,
+      `  ${R.persist}(`,
       `    (set) => ({`,
       ...bodyEntries.map((l) => `    ${l}`),
       `    }),`,
@@ -521,7 +526,7 @@ function renderStoreMembers(
   }
 
   return lines(
-    `import { create } from "zustand";`,
+    ...zustandSlots(),
     needsDecimal ? `import Decimal from "decimal.js";` : undefined,
     recordImports,
     "",
@@ -531,7 +536,7 @@ function renderStoreMembers(
     ...interfaceLines,
     `}`,
     "",
-    `export const ${hook} = create<${stateType}>((set) => ({`,
+    `export const ${hook} = ${R.create}<${stateType}>((set) => ({`,
     ...bodyEntries,
     `}));`,
     "",
@@ -552,7 +557,7 @@ function renderUrlStoreModule(
   const stateFieldNames = store.state.map((f) => f.name);
   const stateSlice = `Pick<${stateType}, ${stateFieldNames.map((n) => JSON.stringify(n)).join(" | ")}>`;
   return lines(
-    `import { create } from "zustand";`,
+    ...zustandSlots(),
     needsDecimal ? `import Decimal from "decimal.js";` : undefined,
     recordImports,
     "",
@@ -579,7 +584,7 @@ function renderUrlStoreModule(
     `  window.history.replaceState(null, "", qs ? \`?\${qs}\` : window.location.pathname);`,
     `}`,
     "",
-    `export const ${hook} = create<${stateType}>((set) => ({`,
+    `export const ${hook} = ${R.create}<${stateType}>((set) => ({`,
     `  ...decodeFromUrl(),`,
     ...actionEntries,
     `}));`,
