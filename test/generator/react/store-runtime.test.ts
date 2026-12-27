@@ -95,7 +95,7 @@ async function stores(address: { search: string }) {
     exports = {};
     loaded.set(name, exports);
     new Function("exports", "require", js)(exports, (id: string) =>
-      id === "zustand" ? { create } : load(id.replace(/^\.\//, "")),
+      id === "zustand" ? { create } : load(id.replace(/^(?:\.\/|\.\.\/stores\/)/, "")),
     );
     return exports;
   };
