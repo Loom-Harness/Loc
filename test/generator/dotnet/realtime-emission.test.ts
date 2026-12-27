@@ -137,6 +137,7 @@ describe("realtime SSE wire — .NET (delivery: broadcast)", () => {
 const TENANT_SYSTEM = `
 system TenantShop {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Organization
     context Fulfillment has handlers {

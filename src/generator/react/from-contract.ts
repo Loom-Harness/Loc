@@ -14,6 +14,7 @@ import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
+import { withFileNames } from "../../util/file-ref.js";
 import { humanize, kebabFile, lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import {
   BASELINE_SECURITY_HEADERS,
@@ -58,7 +59,7 @@ import { pageNamesOfContract } from "../_frontend/page-names.js";
 import { emitPageObjectsForUi } from "../_frontend/page-objects-emit.js";
 import { buildProjectionsApiModule } from "../_frontend/projections-module.js";
 import { renderRealtimeClient } from "../_frontend/realtime.js";
-import { REFUSAL_TOAST_PATH, refusalToastTs } from "../_frontend/refusal-toast.js";
+import { REFUSAL_TOAST_PATH } from "../_frontend/refusal-toast.js";
 import { buildRoutesApiModule, type RouteRead } from "../_frontend/routes-module.js";
 import { jsxChromeText as shellChromeText } from "../_frontend/shell-chrome.js";
 import { brandTokens, prepareThemeFonts, withFontImports } from "../_frontend/theme-preparer.js";
@@ -78,6 +79,7 @@ import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
 import { spellLocals } from "../_symbols/ts-locals.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { collectUiMessages, messageKey, pageKeyPrefix } from "../_walker/i18n-extract.js";
+import { withScreenTexts } from "../_walker/screen-texts.js";
 import { walkerModelOfContract } from "../_walker/walker-model.js";
 import { renderAppsModule } from "./apps.js";
 import { withAttemptKeys } from "./attempt-key.js";
@@ -87,6 +89,7 @@ import {
   REACT_LIB_FORM_FAILURE_TSX,
   REACT_LIB_SCHEMAS_MONEY_TS,
   REACT_LIB_STRICT_FIELD_MAP_TS,
+  REACT_LIB_ZOD_RESOLVER_BLANKS_TS,
   REACT_LIB_ZOD_RESOLVER_TS,
   reactLibApplyServerErrorsTs,
   reactLibFieldErrorTs,
@@ -109,6 +112,7 @@ import {
   withTenantHeaders,
 } from "./org-switch.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
+import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
 import { routeParamsModule } from "./route-params.js";
@@ -116,7 +120,12 @@ import { StateTypes } from "./state-type.js";
 import { renderZustandStoreModule } from "./store-builder.js";
 import { defaultNavSections } from "./templating/preparers/app-shell.js";
 import { renderAppShell, renderMain, renderShellFile, renderTheme } from "./templating/render.js";
-import { REACT_LIB_TOAST, REACT_LIB_TOAST_PATH, uiUsesToastEffect } from "./toast-runtime.js";
+import {
+  REACT_LIB_TOAST_PATH,
+  reactLibToast,
+  reactRefusalToast,
+  uiUsesToastEffect,
+} from "./toast-runtime.js";
 import { tsxTarget } from "./walker/tsx-target.js";
 
 // ---------------------------------------------------------------------------
@@ -234,12 +243,14 @@ export function generateReactFromContract(
       `Deployable '${host.deployable}' (React ui) has no 'ui:' binding. The validator should have caught this; an upstream pipeline (programmatic IR construction?) skipped the AST validator.`,
     );
   }
-  const ui = contractUi.uis.find((u) => u.name === host.uiName);
-  if (!ui) {
+  const declaredUi = contractUi.uis.find((u) => u.name === host.uiName);
+  if (!declaredUi) {
     throw new Error(
       `Deployable '${host.deployable}' (React ui) references ui '${host.uiName}' but no such ui is declared in the system.`,
     );
   }
+
+  const ui = livePack ? withScreenTexts(declaredUi).ui : declaredUi;
 
   // Per-aggregate api modules — always emitted; 1:1 with the
   // aggregate inventory.  Page emission below walks the resolved
@@ -303,6 +314,7 @@ export function generateReactFromContract(
     sessionView: authUi,
     signInNotice: authUi,
     crashPanel: pack.manifest.crashPanel === true,
+    readFailures: livePack,
     liveProblems: true,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
@@ -381,6 +393,7 @@ export function generateReactFromContract(
         livePack
           ? new StateTypes(new Set(pageCtx.aggregateNames), emitCtx.valueObjects)
           : undefined,
+        livePack && i18nEnabled ? `${ui.name}.store.${store.name}` : undefined,
       ),
     );
   }
@@ -469,7 +482,7 @@ export function generateReactFromContract(
   );
   if (authUi) {
     out.set("src/auth/session.ts", AUTH_SESSION_TS);
-    out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled, orgSwitch !== undefined));
+    out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled, orgSwitch !== undefined, livePack));
   }
   // Realtime SSE client (channels.md Part I): when the targeted backend
   // exposes the realtime wire (any `delivery: broadcast` channel; Hono is
@@ -510,13 +523,16 @@ export function generateReactFromContract(
   // reaches it: the realtime `on <chan>.<Event>` path has its own pack-shaped
   // toast and does not want this module.
   if (uiUsesToastEffect(ui)) {
-    out.set(REACT_LIB_TOAST_PATH, REACT_LIB_TOAST);
+    out.set(REACT_LIB_TOAST_PATH, reactLibToast(pack, livePack));
   }
   // Frontend observability: a namespaced loglevel logger + a top-level
   // error boundary.  Both are pack-agnostic shared shell files; main.tsx
   // (per pack) mounts the boundary and the api client logs through the
   // logger.  Output flows through console.* so the playground App-log
   // stream and Playwright console capture pick it up.
+  if (livePack) {
+    out.set("src/platform/use-action.ts", kitFile("react", "src/platform/use-action.ts"));
+  }
   out.set("src/logger.ts", kitFile("react", "src/logger.ts"));
   // The ROOT boundary sits OUTSIDE App.tsx, so it can't reuse the app-shell's
   // chrome tokens — it takes its own `chrome.rootErrorTitle` (its raw string
@@ -541,11 +557,15 @@ export function generateReactFromContract(
   // via the per-action FieldMap instance the form walker passes in.
   // See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/frontend-acl.md.
   out.set("src/lib/strict-field-map.ts", REACT_LIB_STRICT_FIELD_MAP_TS);
-  out.set("src/lib/apply-server-errors.ts", reactLibApplyServerErrorsTs(i18nEnabled));
+  out.set("src/lib/apply-server-errors.ts", reactLibApplyServerErrorsTs(i18nEnabled, livePack));
   out.set("src/lib/form-failure.tsx", REACT_LIB_FORM_FAILURE_TSX);
-  out.set(REFUSAL_TOAST_PATH, refusalToastTs("./apply-server-errors"));
+  if (livePack) out.set(READ_FAILURE_PATH, reactLibReadFailureTsx(i18nEnabled));
+  out.set(REFUSAL_TOAST_PATH, reactRefusalToast(pack, livePack));
   out.set("src/lib/field-error.ts", reactLibFieldErrorTs(i18nEnabled));
-  out.set("src/lib/zod-resolver.ts", REACT_LIB_ZOD_RESOLVER_TS);
+  out.set(
+    "src/lib/zod-resolver.ts",
+    livePack ? REACT_LIB_ZOD_RESOLVER_BLANKS_TS : REACT_LIB_ZOD_RESOLVER_TS,
+  );
   // Theme — every generated app gets a tasteful baseline (indigo
   // primary, medium radius, Inter font) so the bare-Mantine
   // "construction site" look is gone by default.  System-level
@@ -875,7 +895,8 @@ export function generateReactFromContract(
   const pathPrefix = options.pathPrefix ?? "";
   // The locals the emitters reserve are spelled as words (`_symbols/ts-locals.ts`).
   for (const [path, content] of [...out])
-    if (/\.tsx?$/.test(path)) out.replace(path, spellLocals(content));
+    if (/\.tsx?$/.test(path))
+      out.replace(path, spellLocals(livePack ? withFileNames(content) : content));
   if (pathPrefix === "") return out;
   const prefixed = emissionSink("generator/react/from-contract");
   for (const [path, content] of out) {
@@ -991,6 +1012,7 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
         name: p.name,
         location: p.location as "path" | "query",
         wire: p.wire,
+        type: p.type,
       })),
       returnType: recordRefsToEntities(op.responseType),
     });

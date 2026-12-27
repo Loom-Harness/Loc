@@ -17,6 +17,7 @@ import { buildLoomModel, enrichedContexts } from "../_helpers/index.js";
 const FLEET = `
 system Fleets {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
     context Fleet has handlers {
