@@ -198,6 +198,16 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
   },
 };
 
+/** Who says how a table's owner names its columns: each path on which a schema is
+ *  derived or a project emitted, once.  A helper both kinds of backend call never
+ *  opens a scope: it would decide the owner for its caller. */
+const OPENS_A_SCOPE: Record<string, string> = {
+  "src/system/migrations-builder.ts": "a migration chain, as the deployable that runs it",
+  "src/system/index.ts": "the emission of a deployable",
+  "src/conformance/sweep-facts.ts": "the tables of the deployable the leak sweep reads",
+  "src/ir/validate/checks/column-name-checks.ts": "a context's columns, as its host names them",
+};
+
 /** The code of `file`, without its comments and import lines. */
 function codeOf(file: string): string {
   return readFileSync(join(REPO_ROOT, file), "utf8")
@@ -264,5 +274,18 @@ describe("column-names census", () => {
         .map((a) => `${file}: snake(${a})`),
     );
     expect(stale).toEqual([]);
+  });
+
+  it("a naming scope is opened once per path, from the owner's own facts", () => {
+    const opened = liveSourceFiles("src")
+      .map((f) => f.replaceAll("\\", "/"))
+      .filter((f) => f !== HOME)
+      .map((file) => ({ file, code: codeOf(file) }))
+      .filter(({ code }) => /\bwithColumnNaming\(/.test(code));
+    expect(opened.map((o) => o.file).sort()).toEqual(Object.keys(OPENS_A_SCOPE).sort());
+    for (const { file, code } of opened) {
+      const calls = [...code.matchAll(/\bwithColumnNaming\(\s*(\w+)\(/g)].map((m) => m[1]);
+      expect(calls, `${file} opens it once, through columnNamingOf`).toEqual(["columnNamingOf"]);
+    }
   });
 });

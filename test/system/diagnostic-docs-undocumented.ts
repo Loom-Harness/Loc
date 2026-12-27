@@ -165,7 +165,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.migration-backfill-discarded",
   "loom.migration-duplicate-name",
   "loom.migration-sql-empty",
-  "loom.mikroorm-unsupported",
   "loom.missing-effect-marker",
   "loom.modal-controlled-op-form-unsupported",
   "loom.named-lifecycle-dropped",

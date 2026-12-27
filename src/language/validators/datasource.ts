@@ -104,6 +104,14 @@ export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void 
       code: "loom.resource-knob-kind-mismatch",
     });
   }
+  // A context's tables sit in one schema: its event log beside its state.
+  if (ds.schema != null && kind && kind !== "state") {
+    accept(
+      "error",
+      diagMessage("loom.resource-knob-kind-mismatch#schema", { name: ds.name, kind }),
+      { node: ds, property: "schema", code: "loom.resource-knob-kind-mismatch" },
+    );
+  }
   if (ds.isolationLevel && kind === "cache") {
     accept(
       "error",
@@ -124,16 +132,6 @@ export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void 
           storageType: storage.type,
         }),
         { node: ds, property: "schema", code: "loom.resource-knob-storage-mismatch" },
-      );
-    }
-    if (ds.tablePrefix != null && !isRelational(storage.type)) {
-      accept(
-        "error",
-        diagMessage("loom.resource-knob-storage-mismatch#table-prefix", {
-          name: ds.name,
-          storageType: storage.type,
-        }),
-        { node: ds, property: "tablePrefix", code: "loom.resource-knob-storage-mismatch" },
       );
     }
     if (ds.keyPrefix != null && !isCacheStore(storage.type)) {

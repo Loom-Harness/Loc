@@ -74,8 +74,8 @@ describe("hono drizzle schema — index set matches the migrations", () => {
     expect(schema).not.toContain('"employees_kind_idx"');
     expect(schema).not.toContain('"employees_name_idx"');
     // The FK covering indexes do — including an FK no find filters on.
-    expect(declared).toContain("employees_team_idx");
-    expect(declared).toContain("employees_mentor_idx");
+    expect(declared).toContain("employees_team_id_idx");
+    expect(declared).toContain("employees_mentor_id_idx");
     expect(declared).toContain("employees_badge_uq");
   });
 
@@ -134,7 +134,7 @@ describe("hono drizzle schema — part FK and manual indexes", () => {
     expect([...migrated].filter((n) => !declared.has(n))).toEqual([]);
     expect([...declared].filter((n) => !migrated.has(n))).toEqual([]);
     // The ones the schema used to omit: a part's `X id` FK and the manual entries.
-    for (const n of ["lines_team_idx", "lines_qty_idx", "orders_status_placed_at_idx"]) {
+    for (const n of ["lines_team_id_idx", "lines_qty_idx", "orders_status_placed_at_idx"]) {
       expect(declared.has(n), n).toBe(true);
     }
   });

@@ -62,7 +62,7 @@ describe("node (drizzle): tenant-scoped fold", async () => {
     expect(totals).toContain(`"tenant_id" TEXT NOT NULL`);
     // Absence check: tenancy is flat, the row carries no hierarchy-path column.
     expect(totals).not.toContain("data_key");
-    expect(totals).toMatch(/PRIMARY KEY \("tenant_id", "acct"\)/);
+    expect(totals).toMatch(/PRIMARY KEY \("tenant_id", "acct_id"\)/);
     expect(between(sql, `"bookingses"`, ");")).not.toContain("tenant_id");
   });
 

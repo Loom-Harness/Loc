@@ -183,7 +183,6 @@ export const COVERED_ELSEWHERE: readonly string[] = [
   "loom.method-call-unresolved-receiver",
   "loom.migration-duplicate-name",
   "loom.migration-sql-empty",
-  "loom.mikroorm-unsupported",
   "loom.missing-effect-marker",
   "loom.no-system",
   "loom.on-duplicate-subscription",

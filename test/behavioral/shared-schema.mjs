@@ -7,9 +7,11 @@
 // Elixir in both directions, on every behavioural case:
 //
 //   1. the case is also generated with its elixir deployable re-targeted at
-//      node — the same model on the backend whose migrations are the SQL
-//      renderer's;
-//   2. the database is created by that node project's SQL chain, and the elixir
+//      python — the same model on a backend whose migrations are the SQL
+//      renderer's, and which names columns as elixir does: a schema a live
+//      backend owns calls a reference `<name>_id` (`columnNamingOf`,
+//      `src/ir/util/column-name.ts`), so node's chain is not this one;
+//   2. the database is created by that python project's SQL chain, and the elixir
 //      app boots on it without migrating and runs the case's emitted api suite
 //      (reads and writes on tables Ecto did not create);
 //   3. the elixir project's own `mix ecto.migrate` runs into a second database,
@@ -17,48 +19,34 @@
 //      proven on the SQL schema by their own legs, also map the schema elixir
 //      creates.
 //
-// Every case runs; a refusal of the node variant fails the case at generation.
+// Every case runs; a refusal of the python variant fails the case at generation.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
 
-/** `source` with its elixir deployable re-targeted at node: the same model,
- *  generated on the backend whose migrations the SQL renderer writes. */
-export function onNode(source) {
+/** `source` with its elixir deployable re-targeted at python: the same
+ *  model, generated on a backend whose migrations the SQL renderer writes. */
+export function onPython(source) {
   const head = /(\bdeployable\s+\w+\s*\{[^{}]*?platform:\s*)elixir\b/;
   if (!head.test(source)) throw new Error("shared-schema: no `platform: elixir` deployable to re-target");
-  return source.replace(head, "$1node");
+  return source.replace(head, "$1python");
 }
 
-/** The deployable chain's statements on the frozen spelling of the system
- *  tables.  Node keeps its system tables in the deployable's schema under `__`
- *  names (`"<deployable>"."__outbox"`); a frozen backend keeps them unqualified
- *  under `_` names (`systemTablesOf`, docs/migrations.md — a listed known
- *  difference), so the elixir app booting on the node schema finds its own. */
-function onFrozenSystemTables(stmt, schema) {
-  const quoted = `"${schema.replace(/"/g, '""')}".`;
-  return stmt.split(quoted).join("").replace(/"__([a-z_]+)"/g, '"_$1"');
-}
-
-/** Apply the node project's migration chains (the shared schema, rendered by
- *  `sql-pg.ts`) to `pgUrl`, chain by chain in manifest order, each in journal
- *  order — the deployable chain's system tables on the frozen spelling. */
-export async function applySharedSchema(nodeProjectDir, pgUrl) {
-  const root = join(nodeProjectDir, "migrations");
+/** Apply the python project's migration chains (the shared schema, rendered by
+ *  `sql-pg.ts`) to `pgUrl`, chain by chain in manifest order, each in filename
+ *  order, as the project's own runner does. */
+export async function applySharedSchema(projectDir, pgUrl) {
+  const root = join(projectDir, "migrations");
   const { chains } = JSON.parse(readFileSync(join(root, "chains.json"), "utf8"));
   const client = new pg.Client({ connectionString: pgUrl });
   await client.connect();
   try {
     for (const chain of chains) {
       const dir = join(root, chain.folder);
-      const journal = JSON.parse(readFileSync(join(dir, "meta", "_journal.json"), "utf8"));
-      for (const entry of journal.entries) {
-        const sql = readFileSync(join(dir, `${entry.tag}.sql`), "utf8");
-        for (const stmt of sql.split("--> statement-breakpoint")) {
-          if (!stmt.trim()) continue;
-          const systemChain = chain.folder.startsWith("deployables/");
-          await client.query(systemChain ? onFrozenSystemTables(stmt, chain.schema) : stmt);
+      for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+        for (const stmt of readFileSync(join(dir, file), "utf8").split("--> statement-breakpoint")) {
+          if (stmt.trim()) await client.query(stmt);
         }
       }
     }
@@ -83,8 +71,8 @@ export async function ensureDatabase(pgUrl, name) {
 
 /** Every user table's columns, constraints and indexes, as sorted lines — the
  *  schema a backend maps.  Ecto's own bookkeeping (`schema_migrations`, one
- *  per chain schema) is not part of it; the node chain is applied without a
- *  ledger. */
+ *  per chain schema) is not part of it; the python chain is applied without
+ *  a ledger. */
 export async function schemaFingerprint(pgUrl) {
   const client = new pg.Client({ connectionString: pgUrl });
   await client.connect();
@@ -116,44 +104,4 @@ export function fingerprintDiff(expected, actual) {
   const a = new Set(expected);
   const b = new Set(actual);
   return [...expected.filter((l) => !b.has(l)).map((l) => `- ${l}`), ...actual.filter((l) => !a.has(l)).map((l) => `+ ${l}`)];
-}
-
-/** The system tables node creates and a frozen backend may not.  A frozen
- *  backend boots on the node schema with them present and never reads them:
- *
- *  - `_outbox`, `_inbox`: node delivers every listener through the outbox,
- *    while a frozen backend delivers an event no durable channel carries
- *    inline and keeps no outbox (docs/channels.md, a listed known difference);
- *  - `_idempotency_key`: node answers a repeated `Idempotency-Key` from this
- *    table, and a frozen backend reads no key (docs/resources.md). */
-export const NODE_ONLY_TABLES = ["_outbox", "_inbox", "_idempotency_key"];
-
-/** The table a fingerprint line describes. */
-function fingerprintTable(line) {
-  const m =
-    /^column [^.]+\.([^.]+)\./.exec(line) ??
-    /^constraint (?:[^.\s]+\.)?(\S+) /.exec(line) ??
-    / ON (?:[^.\s]+\.)?(\S+) USING /.exec(line);
-  return m?.[1];
-}
-
-/** Whether a fingerprint line is a foreign key from one context's schema into
- *  another's.  Node's migrations declare it, while a frozen backend keeps an
- *  id-only column (docs/migrations.md, "Cross-context references"). */
-function isCrossContextForeignKey(line) {
-  const m = /^constraint (?:([^.\s]+)\.)?\S+ \S+ FOREIGN KEY \([^)]*\) REFERENCES (?:([^.\s(]+)\.)?/.exec(line);
-  return m !== null && m[1] !== m[2];
-}
-
-/** `expected` without what only node's schema has: the node-only tables
- *  `actual` has no line for at all (a frozen schema that creates the table must
- *  still match it), and the cross-context foreign keys `actual` lacks. */
-export function withoutNodeOnlyParts(expected, actual) {
-  const actualLines = new Set(actual);
-  const actualTables = new Set(actual.map(fingerprintTable));
-  return expected.filter((l) => {
-    if (isCrossContextForeignKey(l)) return actualLines.has(l);
-    const t = fingerprintTable(l);
-    return !(NODE_ONLY_TABLES.includes(t) && !actualTables.has(t));
-  });
 }

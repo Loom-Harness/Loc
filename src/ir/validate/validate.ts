@@ -26,6 +26,7 @@ import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks
 import { validateCanWriteScope } from "./checks/can-write-scope-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateCapabilitiesOnEventSourced } from "./checks/capability-event-sourced-checks.js";
+import { validateColumnNameCollisions } from "./checks/column-name-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
 import { validateContextRootNames } from "./checks/context-root-name-checks.js";
 import { validateContractNames } from "./checks/contract-name-checks.js";
@@ -75,7 +76,6 @@ import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
   validateProjectionFills,
-  validateTablePrefixSupport,
   validateTableSteps,
 } from "./checks/migration-checks.js";
 import { validateModelTextOwners } from "./checks/model-text-owner-checks.js";
@@ -210,7 +210,6 @@ import {
   validateHostedTableCollisions,
   validatePersistedTableCollisions,
   validateReservedTableNames,
-  validateReservedTablePrefixes,
 } from "./checks/table-name-checks.js";
 import { validateTargetCapabilities } from "./checks/target-capability-checks.js";
 import { validateTenancy } from "./checks/tenancy-checks.js";
@@ -683,13 +682,8 @@ function validateLoomModelIn(
   // A declared migration block on a SELF-PROVISIONING persistence adapter
   // (dapper / mikroorm): both skip the phase-⑨ chain entirely, so the step
   // would silently no-op (dapper) or drop+add the column (mikroorm).
-  // The other half of self-provisioning (F2-ADP-3): those adapters name every
-  // table UNQUALIFIED, so a context they share with a migration-chain deployable
-  // ends up with two physical tables — and an explicit `schema:` on the binding
-  // is silently dropped.
-  validateTablePrefixSupport(loom, diags);
-  validateReservedTablePrefixes(loom, diags);
   validateHostedTableCollisions(loom, diags);
+  validateColumnNameCollisions(loom, diags);
   // `sensitive(...)` redacts the DEBUG surface (the synthesized `inspect`) and
   // nothing else — the response DTO serves the value in cleartext.  Say so at
   // the declaration until the wire masking lands (M-T3.8 phases 2-4).

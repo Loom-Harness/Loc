@@ -22,6 +22,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "06-behavior-and-statements.md#operation--a-mutating-method",
   "loom.criterion-impure": "10-repositories-and-queries.md#criterion",
   "loom.criterion-retrieval-name-clash": "10-repositories-and-queries.md#retrieval",
+  "loom.column-name-collision": "14-apis-storage-resources-channels.md#column-names",
   "loom.persisted-table-collision": "13-workflows.md#13-workflows",
   "loom.persisted-table-reserved": "14-apis-storage-resources-channels.md#reserved-table-names",
   "loom.find-where-column-column": "10-repositories-and-queries.md#the-queryable-subset",

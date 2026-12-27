@@ -850,7 +850,7 @@ export class DddValidator {
     //     requires redis or inMemory).
     //   - per-kind config knobs (ttl, isolation-
     //     Level) match the declared kind.
-    //   - storage-shaped knobs (schema, tablePrefix, keyPrefix)
+    //   - storage-shaped knobs (schema, keyPrefix)
     //     match the resolved storage's type.
     // See `src/language/validators/datasource.ts`.
     const dataSources = composed.filter((sm) => sm.$type === "Resource") as Resource[];

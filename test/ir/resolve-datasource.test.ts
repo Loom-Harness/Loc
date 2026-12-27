@@ -32,9 +32,7 @@ system Sys {
   storage primary { type: postgres }
   storage events { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary, schema: "orders" }
-  resource ordersEventLog {
-    for: Orders, kind: eventLog, use: events, schema: "events", tablePrefix: "orders_"
-  }
+  resource ordersEventLog { for: Orders, kind: eventLog, use: events }
   resource receiptsState { for: Billing, kind: state, use: primary }
   deployable api {
     platform: dotnet
@@ -80,8 +78,8 @@ describe("resolveDataSourceForAggregate", () => {
     const invoice = ctx.aggregates.find((a) => a.name === "Invoice")!;
     const ds = resolveDataSourceForAggregate(invoice, ctx, sys);
     expect(ds?.name).toBe("ordersEventLog");
-    expect(ds?.schema).toBe("events");
-    expect(ds?.tablePrefix).toBe("orders_");
+    // Its tables follow the context's state resource.
+    expect(resolveDataSourceConfig(invoice, ctx, sys)?.schema).toBe("orders");
   });
 
   it("resolves a different context's aggregate to its own dataSource", async () => {

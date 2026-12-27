@@ -15,6 +15,7 @@ loom.serves-context-unhosted @ 02-systems-and-topology.md#deployable <= A deploy
 loom.datasource-binding-missing @ 02-systems-and-topology.md#deployable <= `dataSources:` is required: the deployable's explicit list of the resource bindings it wires, and it may list several `kind: state` databases.
 loom.deployable-shares-context @ 02-systems-and-topology.md#deployable <= A context belongs to exactly one deployable: hosting it from two is an error, and a deployable that needs another's data calls its api or receives its events.
 loom.removed-resource-kind loom.removed-resource-knob @ 14-apis-storage-resources-channels.md#the-kind--storage-matrix <= There are no `snapshot` or `replica` kinds and no `every` or `retain` knobs;
+nothing to write @ 14-apis-storage-resources-channels.md#the-knobs-and-their-guards <= There is no `tablePrefix:`.
 loom.storage-type-unknown @ not built <= A deployable that hosts a `shreddable` aggregate without one is refused, and one that lists a `vault` with nothing to serve is refused.
 loom.gateway-after-v1 @ 02-systems-and-topology.md#gateway-platform--gathers <= The gateway is not in `version 1`, which refuses it and the `Apps {}` primitive; a `version 1` model has one front door per web deployable.
 nothing to write @ 01-lexical-structure.md#import--multi-file-source <= Plain file loading into one global scope.
@@ -93,6 +94,7 @@ nothing to write @ 10-repositories-and-queries.md#retrieval <= `where` without a
 loom.removed-event-sourced @ 13-workflows.md#apply--the-persistedas-eventlog-fold <= `eventSourced` is removed.
 nothing to write @ 20-observability-provenance.md#provenanced-fields <= On a partial update an omitted `provenanced` field keeps its value and its lineage; only the fields the update writes get new lineage.
 nothing to write @ 03-domain-modeling.md#valueobject <= A value object is stored as columns on every backend and adapter, one schema for all;
+loom.column-name-collision @ 14-apis-storage-resources-channels.md#column-names <= Two fields of one table that give one column are refused (`loom.column-name-collision`).
 loom.assign-into-value-object @ 06-behavior-and-statements.md#assignment----- <= A value object never changes: a write into one of its fields or lists is refused, and the model replaces the value:
 nothing to write @ 03-domain-modeling.md#valueobject <= Loading trusts the store: value-object and part invariants are not re-run when a row is read.
 loom.valueobject-no-required-field @ 03-domain-modeling.md#valueobject <= An optional value object stored as columns is absent when all of its required columns are empty, on every backend; a value object with no required field gets a hint, since it can never read as absent.
@@ -106,13 +108,13 @@ nothing to write @ 16-ui-walker-primitives.md#the-form-family--createform-operat
 nothing to write @ not built <= The `bytes(max:
 loom.reserved-type-name @ 01-lexical-structure.md#names-the-generated-code-binds <= The reserved-names list holds only names the generated code binds: one curated table, refused by one `loom.*` code identically on every target.
 nothing to write @ 14-apis-storage-resources-channels.md#channel--channelsource <= A slot that can point at only one declaration kind is a real reference, resolved and checked by the linker (`channelSource { for:
-loom.handler-one-record @ 03-domain-modeling.md#commandhandler--queryhandler <= A handler takes its record as its only parameter: anything else is an error.
 unenforced #8647 until 2027-03-31 @ not built <= An operation that writes into one (`addr.street := s`, `addr.tags += t`) is refused, and the message names the replacement, which runs the invariant:
 unenforced #8647 until 2027-03-31 @ not built <= There is no list-plus-list, no `list - item` and no method form: removing is `.where(x => x != t)`.
 unenforced #8647 until 2027-03-31 @ not built <= Frozen targets refuse it.
 unenforced #6001 until 2027-03-31 @ not built <= `x with { field: value }` answers a copy of a value object or a payload record with those fields replaced, and there is no `.copy(…)`.
 unenforced #8647 until 2027-03-31 @ not built <= Coming: writing a contained part's own field (`bill.city := t`) is refused in `version 1`.
 unenforced #8581 until 2027-03-31 @ not built <= Coming: two declarations of one kind and name in one scope are refused, and so is a value object as a projection parameter.
+loom.handler-one-record @ 03-domain-modeling.md#commandhandler--queryhandler <= A handler takes its record as its only parameter: anything else is an error.
 loom.handler-duplicate @ 03-domain-modeling.md#commandhandler--queryhandler <= At most one handler per record: a second one is an error.
 loom.workflow-send-handler @ 03-domain-modeling.md#commandhandler--queryhandler <= A record with no handler is a contract only; sending it is an error.
 loom.workflow-send-handler @ 13-workflows.md#send <= A `paged` query is never a bus entry: sending one is an error.

@@ -834,7 +834,7 @@ const rows = await db.select().from(schema.totalses).where(eq(schema.totalses.te
 ```sql
 -- the fold table: one row per (tenant, key)
 "tenant_id" TEXT NOT NULL,
-PRIMARY KEY ("tenant_id", "acct")
+PRIMARY KEY ("tenant_id", "acct_id")
 ```
 
 A fold whose events are all shared (tenant-less) is **exempt**: no tenant column,

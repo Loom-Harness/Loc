@@ -6,6 +6,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import { closableRegistry } from "../../../src/ir/plan/closed-org.js";
+import { withColumnNaming } from "../../../src/ir/util/column-name.js";
 import {
   renderEveryTenant,
   renderOrgsStore,
@@ -37,13 +38,15 @@ interface Row {
 async function store(closable: boolean, usingMikro: boolean, rows: Row[]) {
   const sys = theSystem(await buildLoomModel(model(closable)));
   const source = spellMarkers(
-    renderOrgsStore({
-      sys,
-      usingMikro,
-      asked: closableRegistry(sys),
-      admission: undefined,
-      listsTenants: true,
-    }),
+    withColumnNaming("reference-id", () =>
+      renderOrgsStore({
+        sys,
+        usingMikro,
+        asked: closableRegistry(sys),
+        admission: undefined,
+        listsTenants: true,
+      }),
+    ),
   );
   const pages: string[] = [];
   const answer = (text: string, after: string | undefined): Row[] => {

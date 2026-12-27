@@ -4,11 +4,9 @@
 
 import { describe, expect, it } from "vitest";
 import type { MigrationStep, SchemaSnapshot } from "../../src/ir/types/migrations-ir.js";
-import {
-  MigrationDestructiveError,
-  schemaFromModule,
-} from "../../src/system/migrations-builder.js";
+import { MigrationDestructiveError } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { schemaFromModule } from "../_helpers/live-schema.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { theSystem } from "../_helpers/system-view.js";
 

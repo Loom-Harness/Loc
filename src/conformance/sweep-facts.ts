@@ -24,7 +24,14 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
-import { columnOf, leafColumn, valueColumn } from "../ir/util/column-name.js";
+import {
+  columnNamingOf,
+  columnOf,
+  leafColumn,
+  valueColumn,
+  withColumnNaming,
+} from "../ir/util/column-name.js";
+
 import {
   declaredInstanceReadGates,
   declaredProjectionReadGates,
@@ -215,6 +222,14 @@ export function hasSomethingToProtect(f: SweepFacts): boolean {
 }
 
 export function sweepFacts(
+  sys: SystemIR,
+  deployable: DeployableIR,
+  contexts: readonly BoundedContextIR[],
+): SweepFacts {
+  return withColumnNaming(columnNamingOf(deployable), () => factsOf(sys, deployable, contexts));
+}
+
+function factsOf(
   sys: SystemIR,
   deployable: DeployableIR,
   contexts: readonly BoundedContextIR[],

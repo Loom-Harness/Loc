@@ -22,6 +22,7 @@ export const segments = [
   "saving",
   "save",
   "persisted",
+  "column",
   "exists",
   "history",
 ] as const;
@@ -402,6 +403,16 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts
   // ----------------------------------------------------------------------
+  "loom.column-name-collision": (p: {
+    owner: unknown;
+    first: unknown;
+    second: unknown;
+    column: unknown;
+    table: unknown;
+  }) =>
+    `${p.owner}: ${p.first} and ${p.second} are both stored in column '${p.column}' of ` +
+    `'${p.table}' — a field that holds an id is stored as '<name>_id' (a trailing 'Id' in its ` +
+    `name is dropped), any other as its name in snake case. Rename the field.`,
   "loom.persisted-table-collision": (p: {
     ctx: unknown;
     first: unknown;
@@ -432,10 +443,6 @@ export const messages = {
     `context '${p.ctx}': ${p.owner} persists to table '${p.table}', and table names starting ` +
     `with '_' are reserved for the tables the generated runtime owns (outbox, inbox, timers, ` +
     `migration and seed ledgers). Rename the declaration so its name does not start with '_'.`,
-  "loom.persisted-table-reserved#prefix": (p: { resource: unknown; prefix: unknown }) =>
-    `resource '${p.resource}': tablePrefix "${p.prefix}" starts with '_', and table names ` +
-    `starting with '_' are reserved for the tables the generated runtime owns (outbox, inbox, ` +
-    `timers, migration and seed ledgers). Choose a prefix that does not start with '_'.`,
   "loom.repo-unknown-read": (p: { repoName: unknown; method: unknown; suggestion?: unknown }) =>
     `repository '${p.repoName}' has no method '${p.method}'.${didYouMean(p.suggestion)}  A repository declares no reads of its own: read with get / find(id), getBy / findBy over a declared \`unique (…)\` key, or find / all over a criterion or retrieval.`,
   "loom.repo-unknown-call": (p: {

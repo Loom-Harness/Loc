@@ -172,9 +172,9 @@ context Catalog {
 SELECT p.* FROM products p
 WHERE p.tenant_id = $tenant                                       -- Product's tenancy default
    OR EXISTS (SELECT 1 FROM categories c                       -- Category's own read scope applies
-              WHERE c.id = p.category
+              WHERE c.id = p.category_id
                 AND EXISTS (SELECT 1 FROM category_shares s
-                            WHERE s.category = c.id
+                            WHERE s.category_id = c.id
                               AND s.tenant_id = c.tenant_id    -- the share sits in the row's tenant
                               AND CategoryGranteeIsMe(s)));
 ```

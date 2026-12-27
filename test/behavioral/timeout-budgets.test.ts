@@ -86,7 +86,7 @@ const OWNER_SET: ReadonlySet<string> = new Set([
 /**
  * Legs that run as more than one job, and how many.  `behavioral-e2e-elixir.yml`
  * runs its shared-database leg (D-ONE-SCHEMA) as a sibling of the normal leg:
- * every case storing a value object booted on a node-owned schema does not fit
+ * every case storing a value object booted on a python-owned schema does not fit
  * after the normal leg inside one budget.
  */
 const JOBS: Readonly<Record<string, number>> = {

@@ -21,11 +21,11 @@ import {
   MigrationDestructiveError,
   MigrationShapeChangeError,
   type MigrationWarning,
-  schemaFromModule,
 } from "../../src/system/migrations-builder.js";
 import { canonicalSnapshot, memorySnapshotStore } from "../../src/system/snapshot.js";
 import { snake } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { schemaFromModule } from "../_helpers/live-schema.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { theSystem } from "../_helpers/system-view.js";
@@ -84,7 +84,12 @@ describe("schemaFromModule", () => {
   it("places id first, then declared fields in source order", async () => {
     const { module } = await loadShop();
     const orders = schemaFromModule(module).tables.find((t) => t.name === "orders")!;
-    expect(orders.columns.map((c) => c.name)).toEqual(["id", "customer", "total", "row_version"]);
+    expect(orders.columns.map((c) => c.name)).toEqual([
+      "id",
+      "customer_id",
+      "total",
+      "row_version",
+    ]);
     expect(orders.primaryKey).toEqual(["id"]);
   });
 
@@ -157,14 +162,14 @@ describe("schemaFromModule", () => {
   it("emits a uuid FK column + per-column index for `Target id` references", async () => {
     const { module } = await loadShop();
     const orders = schemaFromModule(module).tables.find((t) => t.name === "orders")!;
-    const customer = orders.columns.find((c) => c.name === "customer")!;
+    const customer = orders.columns.find((c) => c.name === "customer_id")!;
     expect(customer.type).toEqual({ kind: "uuid" });
     expect(customer.nullable).toBe(false);
     expect(orders.foreignKeys).toEqual([
-      { column: "customer", refTable: "customers", onDelete: "restrict" },
+      { column: "customer_id", refTable: "customers", onDelete: "restrict" },
     ]);
     expect(orders.indexes).toEqual([
-      { name: "orders_customer_idx", table: "orders", columns: ["customer"], unique: false },
+      { name: "orders_customer_id_idx", table: "orders", columns: ["customer_id"], unique: false },
     ]);
   });
 
@@ -195,10 +200,10 @@ describe("schemaFromModule", () => {
     const shipments = schemaFromModule(loom.systems[0]!.subdomains[0]!, undefined, (_agg, ctx) =>
       ctx.name.toLowerCase(),
     ).tables.find((t) => t.name === "shipments")!;
-    const orderRef = shipments.columns.find((c) => c.name === "order_ref")!;
+    const orderRef = shipments.columns.find((c) => c.name === "order_ref_id")!;
     expect(orderRef.type).toEqual({ kind: "uuid" });
     expect(shipments.foreignKeys).toEqual([]);
-    expect(shipments.indexes.map((i) => i.name)).toContain("shipments_order_ref_idx");
+    expect(shipments.indexes.map((i) => i.name)).toContain("shipments_order_ref_id_idx");
   });
 
   it("emits part tables with a parent FK and cascade delete", async () => {
@@ -1263,7 +1268,7 @@ system Shop {
     // Root stays columns; the containment folds into a JSONB `lines` column.
     expect(carts.columns.map((c) => c.name)).toEqual([
       "id",
-      "customer",
+      "customer_id",
       "total",
       "row_version",
       "lines",
@@ -1271,7 +1276,7 @@ system Shop {
     expect(carts.columns.find((c) => c.name === "lines")!.type).toEqual({ kind: "json" });
     expect(carts.columns.find((c) => c.name === "total")!.type).toEqual({ kind: "int" });
     // The `Customer id` reference stays a queryable FK column (unlike document).
-    expect(carts.foreignKeys.map((fk) => fk.column)).toEqual(["customer"]);
+    expect(carts.foreignKeys.map((fk) => fk.column)).toEqual(["customer_id"]);
   });
 });
 
@@ -2322,8 +2327,8 @@ system Shop {
       mig.steps.some(
         (s) =>
           s.op === "renameIndex" &&
-          s.from === "carts_customer_idx" &&
-          s.to === "baskets_customer_idx",
+          s.from === "carts_customer_id_idx" &&
+          s.to === "baskets_customer_id_idx",
       ),
     ).toBe(true);
     expect(noDestructive(mig.steps)).toBe(false);
@@ -2432,7 +2437,7 @@ system Shop {
     ).toBe(true);
     expect(out.steps.some((s) => s.op === "createTable" && s.table.name === "carts")).toBe(true);
     // The relational FK index name is freed for the new shape (dropped off the backup).
-    expect(out.steps.some((s) => s.op === "dropIndex" && s.name === "carts_customer_idx")).toBe(
+    expect(out.steps.some((s) => s.op === "dropIndex" && s.name === "carts_customer_id_idx")).toBe(
       true,
     );
     // NO drop — the backup is kept for the data move.
@@ -2636,9 +2641,9 @@ system Shop {
         op: "dropForeignKey",
         table: "orders",
         schema: "orders",
-        column: "cart",
+        column: "cart_id",
       }),
-      'ALTER TABLE "orders"."orders" ADD CONSTRAINT "orders_cart_fkey" FOREIGN KEY ("cart") ' +
+      'ALTER TABLE "orders"."orders" ADD CONSTRAINT "orders_cart_id_fkey" FOREIGN KEY ("cart_id") ' +
         'REFERENCES "orders"."carts" ON DELETE RESTRICT NOT VALID;',
     ]);
   });
