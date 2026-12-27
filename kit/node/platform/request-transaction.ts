@@ -8,6 +8,9 @@
 // What runs ahead of the route, such as the sign-in and the tenant gate, has ended by
 // then: the route decides the isolation level, and a level is fixed at the first
 // statement.
+//
+// A route that calls another service (`callsOutside`) has none around it: its bodies open
+// their own, and no database connection waits for the service.
 import type {
   Context,
   MiddlewareHandler,
@@ -17,6 +20,7 @@ import { findTargetHandler } from "hono/utils/handler";
 import {
   declaredIsolation,
   declaresCount,
+  declaresOutsideCall,
 } from "~/platform/route-isolation";
 import {
   countsBefore,
@@ -33,6 +37,7 @@ export function oneTransaction<Caller>(
   return async (c, next) => {
     const outer = workOf(c);
     const handlers = matchedRoutes(c).map((r) => findTargetHandler(r.handler));
+    if (declaresOutsideCall(handlers)) return next();
     const how = { at: declaredIsolation(handlers), reads: READS.has(c.req.method) };
     // Thrown to roll back: the error of a route is its answer by now, not a throw.
     const undo = new Error("request rolled back");

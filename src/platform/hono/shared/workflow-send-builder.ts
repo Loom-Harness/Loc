@@ -57,6 +57,9 @@ export interface SentRecord {
   /** The start counts its requests (`rateLimited`): the route that starts it
    *  says it is the entry, a `send` does not. */
   readonly counted?: boolean;
+  /** The start waits for another service outside a transaction: the route that starts it
+   *  declares that. */
+  readonly waits?: boolean;
   /** A workflow start whose body, or a start it sends, keys an outside effect:
    *  the send hands it its own effect key as that body's base (`runSent`). */
   readonly keyed?: boolean;

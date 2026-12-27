@@ -80,3 +80,34 @@ export function outsideEffects(
   walkExprDeep(body.returnValue, visit);
   return [...found];
 }
+
+/** Whether `body` calls something outside the system, itself or in a handler it sends to.
+ *  A query, and a workflow start that does not hold its transaction from its first read,
+ *  then run in no transaction of the request: a database connection would wait for that
+ *  call.  Each of their store calls is a short transaction, so two of them may see
+ *  different states. */
+export function callsOutside(
+  body: EffectBody,
+  contexts: EffectScope["contexts"],
+  seen: ReadonlySet<string> = new Set(),
+): boolean {
+  let found = false;
+  const visit = (e: ExprIR): void => {
+    found ||= outsideCallClass(e) !== undefined;
+  };
+  for (const root of body.statements) {
+    walkWorkflowStmtExprsDeep(root, visit);
+    walkWorkflowStmtsDeep(root, (st) => {
+      const key = st.kind === "send" ? `${st.context}.${st.record}` : undefined;
+      if (found || st.kind !== "send" || key === undefined || seen.has(key)) return;
+      const named = contexts.find((c) => c.name === st.context);
+      for (const c of named ? [named] : contexts) {
+        const sent = sentHandler(c, st.record);
+        if (sent !== undefined)
+          found ||= callsOutside(sent.handler, contexts, new Set([...seen, key]));
+      }
+    });
+  }
+  walkExprDeep(body.returnValue, visit);
+  return found;
+}

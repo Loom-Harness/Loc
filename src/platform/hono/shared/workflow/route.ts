@@ -42,13 +42,14 @@ import {
   workflowStartKey,
   workflowWritePoint,
 } from "../../../../ir/plan/index.js";
-import { outsideEffects } from "../../../../ir/plan/outside-effects.js";
+import { callsOutside, outsideEffects } from "../../../../ir/plan/outside-effects.js";
 import {
   workflowRequestParams,
   workflowStartRecord,
 } from "../../../../ir/plan/workflow-request.js";
 import type { SendIR } from "../../../../ir/plan/workflow-sends.js";
 import type { WorkflowStart } from "../../../../ir/plan/workflow-start.js";
+import { createHoldsTransaction } from "../../../../ir/plan/workflow-transaction.js";
 import type {
   EnrichedBoundedContextIR,
   ExprIR,
@@ -317,6 +318,10 @@ function dispatchHead(r: RouteFacts, dispatch: StartDispatch, works: boolean): s
   ];
 }
 
+/** Whether a start of `wf` waits for another service while it holds no transaction. */
+export const waitsOutside = (wf: WorkflowIR, ctx: EnrichedBoundedContextIR): boolean =>
+  !createHoldsTransaction(wf) && callsOutside(wf, [ctx]);
+
 /** The route's declaration, down to its parsed request body. */
 function routeHead(r: RouteFacts): string[] {
   const { wf, ctx, result, split } = r;
@@ -338,6 +343,7 @@ function routeHead(r: RouteFacts): string[] {
         { contexts: [ctx], commitsApart: (send) => leavesDatabase(r, send) },
       ),
       facadeCreate(wf)?.rateLimit !== undefined,
+      waitsOutside(wf, ctx),
     ),
   );
   out.push(`    request: {`);

@@ -3,7 +3,7 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { oneTransaction } from "~/platform/request-transaction";
-import { atIsolation, countsFirst } from "~/platform/route-isolation";
+import { atIsolation, callsOutside, countsFirst } from "~/platform/route-isolation";
 import { type Db, systemScope } from "~/platform/store";
 import { counted, type Delivery, type Work, withWork } from "~/platform/work";
 
@@ -112,5 +112,18 @@ describe("a request", () => {
     });
     expect((await hono.request("/rows", { method: "POST" })).status).toBe(200);
     expect(log).toEqual(["outside: count", "begin", "insert", "commit"]);
+  });
+
+  it("has none on a route that calls another service: each body opens its own", async () => {
+    const log: string[] = [];
+    const { hono, work } = app(log);
+    hono.get("/rate", callsOutside, async (c) => {
+      await work(c).join((work) => sql(work, "rows"));
+      log.push("the service answers");
+      await sql(work(c), "total");
+      return c.text("ok");
+    });
+    expect((await hono.request("/rate")).status).toBe(200);
+    expect(log).toEqual(["begin", "rows", "commit", "the service answers", "outside: total"]);
   });
 });

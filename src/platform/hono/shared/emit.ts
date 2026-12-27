@@ -61,6 +61,7 @@ import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import { projectPackageName } from "../../../util/system-namespace.js";
 import { nodeHasDomainFloorMessages } from "./domain-floor.js";
+import { waitsOutside } from "./workflow/route.js";
 // This orchestrator (project assembly: which files, framework wiring,
 // package.json/Dockerfile) is backend-specific, so it lives with the
 // Hono platform surface and drives the shared neutral emitter library
@@ -1665,6 +1666,7 @@ export function generateTypeScriptForContexts(
       fn: `dispatch${start.record}`,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
       ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
+      ...(waitsOutside(start.body, ctx) ? { waits: true } : {}),
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
         ? {

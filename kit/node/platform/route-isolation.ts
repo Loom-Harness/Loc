@@ -32,6 +32,21 @@ export const countsFirst: (context: unknown, next: () => Promise<void>) => Promi
     [COUNTS]: true,
   });
 
+const APART = Symbol("callsOutside");
+
+/** The route middleware that declares that a route calls another service.  Its store calls
+ *  are transactions of their own, so that no database connection waits for that service.
+ *  It does nothing itself: whoever opens the transaction reads it. */
+export const callsOutside: (context: unknown, next: () => Promise<void>) => Promise<void> =
+  Object.assign((_context: unknown, next: () => Promise<void>): Promise<void> => next(), {
+    [APART]: true,
+  });
+
+/** Whether one of a route's handlers declares that it calls another service. */
+export function declaresOutsideCall(handlers: readonly unknown[]): boolean {
+  return handlers.some((handler) => (handler as { [APART]?: boolean })[APART] === true);
+}
+
 /** Whether one of a route's handlers declares that it counts first. */
 export function declaresCount(handlers: readonly unknown[]): boolean {
   return handlers.some((handler) => (handler as { [COUNTS]?: boolean })[COUNTS] === true);
