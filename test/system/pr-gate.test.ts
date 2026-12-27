@@ -1725,4 +1725,14 @@ describe("the reconcilers reach merge-group heads, and the watchdog posts only s
     expect(wd).toMatch(/^ {2}pull-requests:\s*read/m);
     expect(wd).toMatch(/run: node scripts\/pr-gate\.mjs/);
   });
+
+  it("every job that evaluates may list workflow runs, which the gate reads before a success", () => {
+    for (const file of ["pr-gate.yml", "pr-gate-watchdog.yml"]) {
+      const yml = readFileSync(path.join(workflowsDir, file), "utf8");
+      // The workflow's own block, and each job block that replaces it.
+      const blocks = [...yml.matchAll(/^( *)permissions:\n((?:\1 {2}.*\n)+)/gm)].map((m) => m[2]);
+      expect(blocks.length, file).toBe(file === "pr-gate.yml" ? 2 : 1);
+      for (const block of blocks) expect(block, file).toMatch(/^ +actions: (?:read|write)$/m);
+    }
+  });
 });
