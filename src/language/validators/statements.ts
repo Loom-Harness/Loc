@@ -339,19 +339,19 @@ export function checkAssignOrCall(
   // The value's type is `checkValueSites`'.
   if (stmt.op !== ":=" && targetType.kind !== "array" && !isNumber(targetType)) {
     const absent = targetType.kind === "optional" && isNumber(targetType.inner);
+    const op = stmt.op;
+    const target = pathString(stmt.target);
+    const actual = typeToString(targetType);
     accept(
       "error",
-      diagMessage(
-        absent
-          ? "loom.collection-mutation-non-collection#optional"
-          : "loom.collection-mutation-non-collection",
-        {
-          op: stmt.op,
-          sign: stmt.op === "+=" ? "+" : "-",
-          target: pathString(stmt.target),
-          actual: typeToString(targetType),
-        },
-      ),
+      absent
+        ? diagMessage("loom.collection-mutation-non-collection#optional", {
+            op,
+            target,
+            actual,
+            sign: op === "+=" ? "+" : "-",
+          })
+        : diagMessage("loom.collection-mutation-non-collection", { op, target, actual }),
       { node: stmt, property: "target", code: "loom.collection-mutation-non-collection" },
     );
   }
