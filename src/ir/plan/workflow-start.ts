@@ -124,7 +124,7 @@ export function startHandler(start: WorkflowStart): CommandHandlerIR {
  *  instance) from the state gate's "not allowed now". */
 export const WORKFLOW_STARTED = {
   status: 409,
-  code: "problem.workflow-started",
+  code: "problem.workflow-already-started",
   /** What a form shows. */
   text: "This has already been started.",
 } as const;

@@ -34,7 +34,7 @@
       "path": "/api/workflows/fulfil",
       "status": 409,
       "body": {
-        "code": "problem.workflow-started",
+        "code": "problem.workflow-already-started",
         "detail": "workflow Fulfil already has an instance for {id}",
         "instance": "/api/workflows/fulfil",
         "status": 409,
@@ -48,7 +48,7 @@
       "path": "/api/workflows/kickoff",
       "status": 409,
       "body": {
-        "code": "problem.workflow-started",
+        "code": "problem.workflow-already-started",
         "detail": "workflow Fulfil already has an instance for {id}",
         "instance": "/api/workflows/kickoff",
         "status": 409,
@@ -302,7 +302,7 @@
       "path": "/api/workflows/audit",
       "status": 409,
       "body": {
-        "code": "problem.workflow-started",
+        "code": "problem.workflow-already-started",
         "detail": "workflow Audit already has an instance for {id}",
         "instance": "/api/workflows/audit",
         "status": 409,

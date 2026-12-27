@@ -48,9 +48,9 @@ export async function run() {
     const repeat = await post("/workflows/fulfil", { order, label: "x" }, key);
     check("a repeat under the same Idempotency-Key gets the stored answer", first.status === 204 && repeat.status === 204, { first, repeat });
     const refused = await post("/workflows/fulfil", { order, label: "" });
-    check("a start its own gate refuses says nothing about the instance", refused.status !== 409 && refused.body.code !== "problem.workflow-started", refused);
+    check("a start its own gate refuses says nothing about the instance", refused.status !== 409 && refused.body.code !== "problem.workflow-already-started", refused);
     const second = await post("/workflows/fulfil", { order, label: "x" });
-    check("a second start has its own problem code", second.status === 409 && second.body.code === "problem.workflow-started" && second.body.detail.includes("Fulfil") && second.body.detail.includes(order), second);
+    check("a second start has its own problem code", second.status === 409 && second.body.code === "problem.workflow-already-started" && second.body.detail.includes("Fulfil") && second.body.detail.includes(order), second);
   } finally {
     await pglite.close();
   }

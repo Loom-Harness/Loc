@@ -892,7 +892,7 @@ A workflow that declares both `create(e: X)` and `on(e: X)` is **start-or-contin
 **An instance is started once per key**, a finished one included, for a state-based and an event-sourced workflow alike:
 
 - a start event for a key that has an instance is skipped and logged `workflow_start_skipped`, unless an `on` for the same event continues it;
-- a command start for such a key, from its route or a `send StartX`, is refused with **409** `problem.workflow-started` (its own code, apart from the state gate's), naming the workflow and the key. The stored instance does not change and nothing the body sends or emits happens. A repeat under the same `Idempotency-Key` gets the stored answer;
+- a command start for such a key, from its route or a `send StartX`, is refused with **409** `problem.workflow-already-started` (its own code, apart from the state gate's), naming the workflow and the key. The stored instance does not change and nothing the body sends or emits happens. A repeat under the same `Idempotency-Key` gets the stored answer;
 - of two simultaneous first starts, one wins.
 
 `on` takes events only, so a command cannot start or continue. To act on an instance that exists, write a second command and a command handler, or raise an event the workflow hears with `on(e: …) by …`.
