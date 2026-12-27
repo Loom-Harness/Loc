@@ -24,9 +24,11 @@ import type {
   ObserverIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../../ir/types/loom-ir.js";
+import { tenantField, tenantFieldName } from "../../../ir/util/tenant-field.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
+import { tsBackingSlot } from "../../_symbols/plan.js";
 import { gateNames } from "../gates-builder.js";
 import {
   aggregateGatesModule,
@@ -65,19 +67,23 @@ function eventUsesUser(agg: AggregateIR, event: ObserveEventIR): boolean {
 
 /** Whether `agg` is the built-in audit store under a tenancy. */
 function isTenantedAuditStore(agg: AggregateIR): boolean {
-  return agg.name === AUDIT_ENTRY_AGGREGATE && agg.fields.some((f) => f.name === "tenantId");
+  return agg.name === AUDIT_ENTRY_AGGREGATE && tenantField(agg) !== undefined;
 }
 
 /** A factory builds an entry with no tenant, and its input has none, so that no body
  *  can name one: `insertAll` sets the tenant whose row the entry is about. */
-const HELD_BY_LINES: readonly string[] = [
-  "  /** @internal Its repository only: the tenant whose row this entry is about. */",
-  "  _heldBy(tenantId: string): this {",
-  "    this._tenantId = tenantId;",
-  "    return this;",
-  "  }",
-  "",
-];
+function heldByLines(agg: AggregateIR): string[] {
+  if (!isTenantedAuditStore(agg)) return [];
+  const tenant = tenantFieldName(agg);
+  return [
+    "  /** @internal Its repository only: the tenant whose row this entry is about. */",
+    `  _heldBy(${tenant}: string): this {`,
+    `    this.${tsBackingSlot(tenant)} = ${tenant};`,
+    "    return this;",
+    "  }",
+    "",
+  ];
+}
 
 /** The tenant of a row of `agg`, as an observer of it spells it
  *  (`auditRowTenant`): the registry row itself, its tenant column, or — for a
@@ -98,7 +104,7 @@ export function observerMethodLines(
   const tenanted = ctx.aggregates.some(isTenantedAuditStore);
   const auditOwner = tenanted ? auditOwnerExpr(agg) : undefined;
   return [
-    ...(isTenantedAuditStore(agg) ? HELD_BY_LINES : []),
+    ...heldByLines(agg),
     ...observedEvents(agg).flatMap((event) => {
       const params = [
         ...(event === "create" ? [] : [`persisted: ${agg.name}`]),

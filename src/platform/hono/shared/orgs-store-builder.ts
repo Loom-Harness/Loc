@@ -27,6 +27,7 @@ import { barrel, repositoryModule } from "../../../generator/typescript/layout.j
 import { openRepository, STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { accessRecord } from "../../../ir/plan/access-record.js";
 import type { AskedRegistry } from "../../../ir/plan/closed-org.js";
 import type { OrgAdmission } from "../../../ir/plan/org-admission.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
@@ -158,9 +159,10 @@ function stateOf(sys: SystemIR, plan: AskedRegistry, usingMikro: boolean): strin
 /** One transaction holding an advisory lock on the (tenant, actor, reason, UTC day)
  *  key, so two concurrent first entries of a day make one row. */
 function recordEntry(sys: SystemIR, usingMikro: boolean): string[] {
+  const plan = accessRecord(sys);
   const table = accessRecordTableSql(sys);
-  if (!table) return [];
-  const st = accessRecordStatements(table);
+  if (!plan || !table) return [];
+  const st = accessRecordStatements(table, plan.tenantField);
   const text = (t: string, param: string): string => t.replace(/\{(org|actor|reason)\}/g, param);
   const run = (t: string, mode: string): string =>
     usingMikro

@@ -1,6 +1,10 @@
 import { unionMembers } from "../../../generator/_payload/union-wire.js";
 import type { SourceMapSubRegion } from "../../../generator/_trace/sourcemap.js";
-import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
+import {
+  isTenantScopedStream,
+  type StreamTenantMetadataField,
+  streamTenantMetadata,
+} from "../../../ir/enrich/stream-tenancy.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import {
   createInputFields,
@@ -161,10 +165,10 @@ interface EntityShape {
   /** True when the aggregate is `persistedAs: eventLog` — gates the
    *  fold/rehydrate emission and flips `emit` to push-and-apply. */
   eventSourced?: boolean;
-  /** True when the event-sourced stream carries tenant metadata
+  /** The tenant metadata the event-sourced stream carries
    *  (`stream-tenancy.ts`) — the repository adopts it onto the folded
    *  instance's `tenantOwned` fields. */
-  streamTenant?: boolean;
+  streamTenant?: readonly StreamTenantMetadataField[];
   /** Explicit `create` lifecycle actions (root only).  On an event-sourced
    *  aggregate the (single) create's emit-only body drives an event-sourced
    *  `create(...)` factory — construct an empty shell, run the body so it
@@ -267,7 +271,7 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     operations: a.operations,
     appliers: a.appliers,
     eventSourced: a.persistedAs === "eventLog",
-    streamTenant: isTenantScopedStream(a),
+    streamTenant: isTenantScopedStream(a) ? streamTenantMetadata(a) : undefined,
     creates: a.creates,
     versionField: rowVersionGuarded(a)
       ? a.fields.find((f) => f.name === ROW_VERSION_FIELD)?.name
@@ -1308,8 +1312,8 @@ function renderEntity(
           ...(e.streamTenant
             ? [
                 "  /** @internal Adopt the stream's tenant metadata (stored-event metadata, never an event payload). */",
-                `  _adoptStreamTenant(meta: { ${STREAM_TENANT_METADATA.map((m) => `${m.field}: string | null`).join("; ")} }): void {`,
-                ...STREAM_TENANT_METADATA.map(
+                `  _adoptStreamTenant(meta: { ${e.streamTenant.map((m) => `${m.field}: string | null`).join("; ")} }): void {`,
+                ...e.streamTenant.map(
                   (m) => `    this.${tsBackingSlot(m.field)} = meta.${m.field} as string;`,
                 ),
                 "  }",

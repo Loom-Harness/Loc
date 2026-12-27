@@ -6,6 +6,7 @@
 // tuple a call names.
 
 import { CAPABILITIES_TAG } from "../util/capability-tag.js";
+import { TENANT_FIELD } from "../util/tenant-names.js";
 import { type Aggregate, isUnique } from "./generated/ast.js";
 
 /** Every `unique (…)` tuple of `agg`, inherited ones first, each in its
@@ -21,7 +22,6 @@ function declaredKeyTuples(agg: Aggregate | undefined): string[][] {
  *  (src/macros/prelude.ts).  Spelled here rather than imported from `ir/`:
  *  `language/` knows nothing about `ir/`. */
 const TENANT_OWNED = "tenantOwned";
-const TENANT_COLUMN = "tenantId";
 
 /** A natural-key read's `ignoring` stance, as the read chain spells it. */
 export interface KeyReadBypass {
@@ -47,7 +47,7 @@ export function callableKeyTuples(
     tenantFloored(agg) && !read.bypassAll && !(read.bypass ?? []).includes(TENANT_OWNED);
   if (!floorKept) return tuples;
   return tuples.map((t) =>
-    t.length > 1 && t.includes(TENANT_COLUMN) ? t.filter((c) => c !== TENANT_COLUMN) : t,
+    t.length > 1 && t.includes(TENANT_FIELD) ? t.filter((c) => c !== TENANT_FIELD) : t,
   );
 }
 

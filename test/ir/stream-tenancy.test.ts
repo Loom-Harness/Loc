@@ -32,7 +32,7 @@ describe("stream-tenancy fact", () => {
     const ledger = ctx.aggregates.find((a) => a.name === "Ledger")!;
     const fact = streamTenancyFor(ledger, ctx.aggregates)!;
     expect(fact.metadata.map((m) => m.column)).toEqual(["tenant_id"]);
-    expect(fact.metadata).toBe(STREAM_TENANT_METADATA);
+    expect(fact.metadata).toEqual(STREAM_TENANT_METADATA);
     expect(fact.stamp.map((a) => a.field)).toEqual(["tenantId"]);
     expect(fact.stamp.every((a) => isTenancyStampAssignment(ledger, a))).toBe(true);
   });
@@ -62,7 +62,7 @@ describe("stream-tenancy fact", () => {
     const ctx = await mainCtx();
     expect(eventLogCarriesTenant(ctx)).toBe(true);
     for (const e of ["Opened", "Deposited", "Shelved"]) {
-      expect(eventTenantMetadataFor(ctx, { name: e }), e).toBe(STREAM_TENANT_METADATA);
+      expect(eventTenantMetadataFor(ctx, { name: e }), e).toEqual(STREAM_TENANT_METADATA);
     }
     // The payload stays pure domain data.
     expect(ctx.events.find((e) => e.name === "Opened")!.fields.map((f) => f.name)).toEqual([

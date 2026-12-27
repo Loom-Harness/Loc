@@ -79,7 +79,7 @@ import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { isTpcConcrete, isTphConcrete } from "../util/inheritance.js";
 import { fieldMask } from "../util/mask-of.js";
-import { MEMBERSHIP_ACTIVE_KEY, membershipAggregateOf } from "../util/membership-aggregate.js";
+import { membershipActiveKey, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
@@ -738,7 +738,7 @@ function applyMembershipActiveKey(m: EnrichedSubdomainIR, sys: SystemIR): Enrich
             ...c,
             aggregates: c.aggregates.map((a) =>
               a.name === membership.aggregate.name
-                ? { ...a, activeUniqueKey: MEMBERSHIP_ACTIVE_KEY }
+                ? { ...a, activeUniqueKey: membershipActiveKey(a) }
                 : a,
             ),
           },

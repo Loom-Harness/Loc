@@ -34,6 +34,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { pagesHistoryOf } from "../../../ir/util/paged-run.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
+import { tenantField } from "../../../ir/util/tenant-field.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { lines } from "../../../util/code-builder.js";
 import { ref } from "../../_imports/symbol.js";
@@ -101,7 +102,7 @@ function overrideLines(
   const handle = usingMikro
     ? `${kit("sqlOf")}<${TT.EntityManager}>(db).fork()`
     : `${kit("sqlOf")}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(db)`;
-  const held = store.fields.some((f) => f.name === "tenantId");
+  const held = tenantField(store) !== undefined;
   return [
     "/** Record that the running command entered the tenant of the current frame.  The",
     " *  entry is kept when the command rolls back. */",
