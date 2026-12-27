@@ -13,7 +13,7 @@ system SupportCause {
     admin grants [membersManage, ordersArchive]
     clerk grants [ordersRead]
   }
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[]  sentFrom: string?  causeCopy: string? }
 
   subdomain Shop {
     tenancy using Org { membership using Member(manage: membersManage) }
@@ -79,7 +79,8 @@ system SupportCause {
   }
 
   test e2e "a support person's cause runs with their token permissions and no role" against d {
-    as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000c3", permissions: ["shop.ordersArchive"] }
+    // Claims that take the names of the system principal's own members.
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000c3", permissions: ["shop.ordersArchive"], sentFrom: "claimed", causeCopy: "claimed" }
     in { tenant: acme, reason: "ticket 42" }
     let o = ShopApi.createOrder(title: "Desk")
     expect(ShopApi.sweepAsCause(order: o.id)).toBe(1)

@@ -830,7 +830,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     code: "loom.tenancy-registry-remote-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/tenancy-checks.ts#validateTenantSources",
-    what: "a header or path `tenant:` source resolves the tenant only on the deployable that hosts the registry; a remote resolve comes after `version 1`",
+    what: "a header or path `tenant:` source, and a `with currentTenant` block (#8692), resolve the tenant only on the deployable that hosts the registry; a remote resolve comes after `version 1`",
     mission: "#7552",
     verified: true,
   },

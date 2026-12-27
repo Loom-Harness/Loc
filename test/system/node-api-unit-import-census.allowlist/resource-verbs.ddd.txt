@@ -1,3 +1,1 @@
-resource-verbs.ddd d/desk-api/note.routes.ts repository desk/note.repository
-resource-verbs.ddd d/desk-api/routes.ts host-schema host/schema
 resource-verbs.ddd d/desk-api/routes.ts repository desk/note.repository

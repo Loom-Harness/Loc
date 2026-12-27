@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +36,7 @@ let ddd: string;
 beforeAll(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-verify-"));
   ddd = path.join(tmp, "shop.ddd");
-  fs.writeFileSync(ddd, DDL, "utf8");
+  fs.writeFileSync(ddd, asRoot(DDL), "utf8");
 });
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -62,7 +63,7 @@ function writeResults(name: string, status: "pass" | "fail"): string {
 describe("ddd verify", () => {
   it("refuses a verifying test that asserts nothing, so it never counts as VERIFIED", () => {
     const empty = path.join(tmp, "empty.ddd");
-    fs.writeFileSync(empty, DDL.replace("{ expect(1 + 1).toBe(2) }", "{}"), "utf8");
+    fs.writeFileSync(empty, asRoot(DDL.replace("{ expect(1 + 1).toBe(2) }", "{}")), "utf8");
     const r = run(["verify", empty, "--results", writeResults("go works", "pass"), "--out", tmp]);
     expect(r.status).not.toBe(0);
     expect(r.stderr).toContain('test "go works" verifies TC-001 but asserts nothing');
@@ -252,7 +253,7 @@ describe("ddd verify — missing evidence fails the gate", () => {
     const src = path.join(tmp, "e2e.ddd");
     fs.writeFileSync(
       src,
-      `
+      asRoot(`
       requirement R-001 { type: UserStory  title: "A widget can be created" }
       system VerifyProbe {
         subdomain Core { context Core has handlers {
@@ -269,7 +270,7 @@ describe("ddd verify — missing evidence fails the gate", () => {
       testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }
       
 language Domain { term Widget { plural: Widgets } }
-`,
+`),
       "utf8",
     );
     const suffixed = writeDoc("e2e-suffixed.json", {
@@ -468,7 +469,7 @@ language Domain { term WorkOrder { plural: WorkOrders } }
   let e2e: string;
   beforeAll(() => {
     src = path.join(tmp, "fieldops.ddd");
-    fs.writeFileSync(src, MODEL, "utf8");
+    fs.writeFileSync(src, asRoot(MODEL), "utf8");
     unit = writeDoc("n6-unit.json", {
       testResults: [
         {
@@ -564,7 +565,7 @@ solution SOL-1 for US-1 { title: "gated write-off" entitles [Core.Billing.Invoic
   let gate: string;
   beforeAll(() => {
     model = path.join(tmp, "gated.ddd");
-    fs.writeFileSync(model, SOURCE, "utf8");
+    fs.writeFileSync(model, asRoot(SOURCE), "utf8");
     results = path.join(tmp, "none.json");
     fs.writeFileSync(results, JSON.stringify({ version: 1, results: [] }), "utf8");
     gate = path.join(tmp, "gate.json");

@@ -243,6 +243,7 @@ import {
   validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
   validateHandlerStatements,
+  validateListenersAtMostOnce,
   validateWorkflows,
 } from "./checks/workflow-checks.js";
 import { validateWorkflowSends } from "./checks/workflow-send-checks.js";
@@ -342,6 +343,7 @@ function validateLoomModelIn(
   // channel in its context (ambiguous in-process routing; first-by-declaration
   // wins).  Per-context internally, but gathered here alongside the carried check.
   validateEventChannelAmbiguous([...allContexts(loom)], diags);
+  validateListenersAtMostOnce([...allContexts(loom)], diags);
   // The `as { … }` test principals, against each system's `user { … }` block.
   validateTestPrincipals(loom, diags);
   validateTestTenantContexts(loom, diags);

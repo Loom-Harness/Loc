@@ -9,8 +9,8 @@
 // has already reached every consumer.  On node that was runtime-proven:
 // 1×204 + 2×409 committed ONE debit but THREE reactor-written Audit rows.
 //
-// node: the repositories built on `tx` get a buffering `deferredDispatcher`,
-//       flushed after `db.transaction(...)` resolves.
+// node: the repositories are opened on the `work` of the transaction,
+//       which sends out what they raised once it has committed.
 // .NET: the handler opens an ambient `DomainEventDeferral` scope before
 //       `BeginTransactionAsync` and flushes it after `CommitAsync`; the
 //       repository dispatch loops route through it.

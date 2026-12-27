@@ -21,6 +21,7 @@
 import type { BoundedContextIR, PageIR, ThemeIR } from "../../../ir/types/loom-ir.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
+import { unshadowPages } from "../walker/shadowing.js";
 import { prepareAppShellVM } from "./preparers/app-shell.js";
 import { prepareThemeVM } from "./preparers/theme.js";
 
@@ -148,7 +149,7 @@ export function renderAppShell(
     localeSwitchable,
     subframes?.routes ?? [],
   );
-  return pack.render("app-shell", {
+  const app = pack.render("app-shell", {
     hasRealtimeHandlers,
     ...vm,
     ...(tenantSwitchable
@@ -193,6 +194,10 @@ export function renderAppShell(
       (subframes?.layouts ?? []).some((l) => l.usesNavigate),
     routerPackage: ROUTER_PACKAGE,
   });
+  return unshadowPages(
+    app,
+    vm.lazyPages.map((p) => p.specifier),
+  );
 }
 
 /** Render `src/main.tsx` — provider chain + React-Query client.

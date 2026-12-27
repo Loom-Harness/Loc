@@ -34,11 +34,10 @@ export function tsNotFoundThrow(aggName: string, idExpr: string): string {
  *  reads none.  `render` spells one reference at the throw site.
  *
  *  `owner` is the entity whose members the rule reads: a refusal is an answer
- *  like any other, so a value behind a `mask unless` rides only when whoever the
- *  answer goes to satisfies its predicate (`answerMayCarry`) — the caller of the
- *  request, also where the rule broke in a `with` block that runs as another
- *  principal.  The key is absent for everyone else, whatever the value, and when
- *  there is no caller. */
+ *  like any other, so a value behind a `mask unless` rides only when the caller
+ *  satisfies its predicate (`answerMayCarry`).  The key is absent for everyone else,
+ *  whatever the value, and when there is no caller.  A refusal that leaves a block of
+ *  another tenant or of a service principal carries none (`withoutParams`). */
 export function tsRuleParams(
   rule: { expr: ExprIR; guard?: ExprIR },
   render: (e: ExprIR) => string,

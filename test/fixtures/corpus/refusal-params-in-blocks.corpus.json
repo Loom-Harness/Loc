@@ -50,5 +50,12 @@
     "explicitHandler POST /api/products/reprice-there": "sharedTenancyIdentity",
     "explicitHandler POST /api/products/reprice-there-as-payroll": "sharedTenancyIdentity",
     "explicitHandler POST /api/products/reprice-as-payroll-there": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the 2 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }

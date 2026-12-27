@@ -9,5 +9,12 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "typing": {
+    "ir-differs": {
+      "n": 3,
+      "why": "bare `null` literals: the pass types them never?, the IR's untyped null literal carries the string placeholder",
+      "issue": "#8478"
+    }
+  }
 }

@@ -11,6 +11,7 @@
 // function calling `wire` is what a serializer is; exporting `wire` itself, under
 // any name, is refused.
 
+import { dropTsComments } from "../../util/ts-scan.js";
 import {
   authFile,
   authModule,
@@ -20,7 +21,7 @@ import {
   NODE_FILES,
   NODE_MODULES,
 } from "./layout.js";
-import { MAKES_ITS_CALLER, ON_THE_BRIDGE, UNCONVERTED } from "./store-imports.js";
+import { ON_THE_BRIDGE, UNCONVERTED } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -42,10 +43,10 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.hostBoot,
   NODE_FILES.idempotency,
   NODE_FILES.inboxPurge,
-  NODE_FILES.projections,
   NODE_FILES.purgeAudit,
   NODE_FILES.purgeTenant,
   NODE_FILES.rateLimit,
+  NODE_FILES.reactions,
   NODE_FILES.scheduler,
   NODE_FILES.seed,
   NODE_FILES.sendOnce,
@@ -83,6 +84,8 @@ const KINDS = {
   settles: (path) => path === NODE_FILES.hostApp || path === NODE_FILES.workflows,
   /** Starts work: a request, a tick, a delivered event. */
   entry: (path) => ENTRIES.has(path),
+  /** Runs a body or a fold for a delivered event. */
+  dispatcher: (path) => path === NODE_FILES.workflows || path === NODE_FILES.projections,
   /** Says who a request, a reaction or a `with` block runs as. */
   callers: (path) => path === authFile("callers"),
   /** The store of the request keys, which reads a stored answer. */
@@ -97,8 +100,6 @@ const KINDS = {
   unconverted: (path) => UNCONVERTED.some((u) => u.file.test(path)),
   /** Still opens its repositories for the ambient caller. */
   onTheBridge: (path) => ON_THE_BRIDGE.some((m) => m.file.test(path)),
-  /** Still says itself who it runs for. */
-  makesItsCaller: (path) => MAKES_ITS_CALLER.some((m) => m.file.test(path)),
 } as const satisfies Record<string, (path: string) => boolean>;
 
 type ModuleKind = keyof typeof KINDS;
@@ -186,16 +187,23 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // Records what a row has passed; a store takes it by that record.
     from: kit("gate"),
-    names: ["gatedAsync", "pass", "change"],
+    names: ["gatedAsync", "pass", "change", "mayWrite"],
     only: ["gates"],
     why: "only a gates module (`*.gates.ts`) acts on an aggregate's row",
+  },
+  {
+    // An act takes a row its own request loaded.
+    from: kit("gate"),
+    names: ["asLoaded", "admitted"],
+    only: ["store"],
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) loads a row",
   },
   {
     // A body that made its own caller could pass for a reaction, whose creates run no
     // gate, or for another tenant's user.
     from: kit("store"),
     names: ["principalScope", "reactionScope", "anonymousScope"],
-    only: ["callers", "bridge", "makesItsCaller"],
+    only: ["callers", "bridge"],
     why: "only `platform/auth/callers.ts` says which user a body runs for",
   },
   {
@@ -215,15 +223,35 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: callersModule,
-    names: ["requestCaller", "reactionTo"],
+    names: ["requestCaller", "reactionTo", "holdWork"],
     only: ["entry"],
     why: "only a module that starts work names its caller",
+  },
+  {
+    // Each runs a body as somebody else: in another tenant, as another principal.
+    from: callersModule,
+    names: ["inTenant", "asPrincipal"],
+    only: ["onTheBridge"],
+    why: "only a body with a `with` block runs for another caller",
+  },
+  {
+    from: (module) => `~/${module}` === authModule("middleware"),
+    names: ["systemPrincipalFor"],
+    only: ["callers", "wiring"],
+    why: "only `platform/auth/callers.ts`, and the first-boot seed, makes the system's user",
   },
   {
     from: kit("work"),
     names: ["withWork"],
     only: ["entry"],
     why: "only a module that starts work opens a `work`",
+  },
+  {
+    // It runs its body as the system.
+    from: kit("reactions"),
+    names: ["reacting"],
+    only: ["dispatcher"],
+    why: "only a dispatcher of events runs a body as a reaction",
   },
   {
     from: kit("work"),
@@ -233,7 +261,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: kit("ambientWork"),
-    names: ["ambientWork"],
+    names: ["ambientWork", "dispatcherOf", "inTenant", "asPrincipal"],
     only: ["onTheBridge", "test"],
     why: "a new module takes the `work` of its entry; the list of those that do not yet only shrinks",
   },
@@ -277,15 +305,16 @@ const SPECIFIER = `["'\`]([^"'\`]+)["'\`]`;
  *  static form, 3 its specifier; 4 is the specifier of a call form, which
  *  reaches every name. */
 const REACHES = new RegExp(
-  `(?:^\\s*(import|export)\\s+([^;"'\`]*?)\\s*from\\s*${SPECIFIER})|(?:\\b(?:import|require)\\s*\\(\\s*${SPECIFIER})`,
+  `(?:(?<=^|;)\\s*(import|export)\\s+([^;"'\`]*?)\\s*from\\s*${SPECIFIER})|(?:\\b(?:import|require)\\s*\\(\\s*${SPECIFIER})`,
   "gm",
 );
-/** `import(path)`, `require(path)`: a module nobody can check.  A model may call
+/** `import(path)`, `require(path)`, and a `require` made by `createRequire`: a module nobody can check.  A model may call
  *  an operation `import` or `require`, so a declaration (typed parameters, or a
  *  body after them) is not one, nor is a call of a function the module declares itself. */
 const COMPUTED =
   /(?<![.\w])(?<!function )(import|require)\s*\(\s*(?!["'`)]|\w+\??\s*:|[^()]*\)\s*\{)/g;
 const computesAnImport = (text: string): boolean =>
+  /\bcreateRequire\b/.test(text) ||
   [...text.matchAll(COMPUTED)].some(([, verb]) => !new RegExp(`\\bfunction ${verb}\\b`).test(text));
 
 /** The migrator loads packages a bundler must not see; it runs before any request. */
@@ -395,7 +424,8 @@ export function takenBy(rule: RestrictedImport, reach: Reach): readonly Specifie
 /** Throws when the module at `path` writes an import its kind may not, or hands a
  *  restricted name on.  Reads the finalized `text`, so a hand-written import
  *  line counts as a derived one does. */
-export function assertAllowedImports(path: string, text: string): void {
+export function assertAllowedImports(path: string, source: string): void {
+  const text = dropTsComments(source);
   if (computesAnImport(text) && !COMPUTES_ITS_IMPORTS.has(path))
     throw new Error(`internal: ${path} imports a module whose path is computed`);
   let exported: Set<string> | undefined;

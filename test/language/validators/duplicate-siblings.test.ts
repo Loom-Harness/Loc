@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
+import { validate } from "../../_helpers/versioned.js";
 
-const model = (at: { sys?: string; ctx?: string; ui?: string; root?: string }): string => `version 0
-system S {
+const model = (at: {
+  sys?: string;
+  ctx?: string;
+  ui?: string;
+  root?: string;
+}): string => `system S {
   subdomain D {
     context C {
       event Placed { code: string }

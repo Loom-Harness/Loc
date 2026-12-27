@@ -8,6 +8,8 @@
 //   refused      one of the two is refused and answers 500, its key unused
 //   retried      the same key then runs again and applies once
 //   replayed     the winner's key replays without running
+//   alone, sent  a level a handler has from its data source holds when it commits by
+//                itself; sent from a block it runs at the block's   → `unlessOpen`
 //
 // and under a key, on the same deployables:
 //
@@ -15,10 +17,15 @@
 //   databases    a second database's rows are still its own   → its handle
 //   pool         more requests at once than the pool has connections, each saving
 //                in the second database what it checks in the first, all answer
-//                                 → `databaseHandle` is the request's transaction
+//                                 → `Work.on` finds the open transaction
+//   block        the same without a key, for a workflow that creates the row and sends
+//                to the second database, whose save checks it: the row is seen, and
+//                thirty at once all answer          → the same
+//   with         a keyed handler whose `with currentTenant` block saves in the second
+//                database what it checks in the first   → the same
 //   counted      a `rateLimited` count is taken before the transaction opens:
 //                a 500 keeps it, and more requests at once than the pool holds
-//                all pass                                     → `countsFirst`
+//                all pass                                     → `countsBefore`
 //
 //   DATABASE_URL=… node keyed-isolation.mjs      (from test/behavioral)
 //
@@ -72,8 +79,9 @@ async function freshDatabase(url, name) {
 
 /** Generate `source` for `persistence`, boot its deployable on an empty
  *  database (and an empty one for each variable in `extra`) and run `body`
- *  with a client for it, signed in with `claims`. */
-export async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, pool }, body) {
+ *  with a client for it, signed in with `claims`.  `write` puts the hand-written files
+ *  beside the generated ones, `pool` caps its connections. */
+export async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, write, pool }, body) {
   const results = [];
   const check = (label, ok, detail) => results.push({ name: `${persistence}: ${label}`, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-`));
@@ -85,12 +93,14 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
       withAuthBlock(source).replace(/__PLATFORM__/, persistence === "mikroorm" ? "node { persistence: mikroorm }" : "node"),
     );
     const out = join(genDir, "out");
+    if (write) execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", src, "-o", out], { stdio: "pipe" });
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out], { stdio: "pipe" });
     const deployable = join(out, dir);
+    write?.(deployable);
     if (pool && persistence === "mikroorm") limitMikroPool(deployable, pool);
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
     const url = await freshDatabase(databaseUrl, `${name}_${persistence}`);
-    const env = { ...process.env, DATABASE_URL: url };
+    const env = { ...process.env, DATABASE_URL: url, SCRAPE_TOKEN: "scrape", LOG_LEVEL: "info" };
     if (pool) env.DATABASE_POOL_MAX = String(pool);
     for (const variable of extra)
       env[variable] = await freshDatabase(databaseUrl, `${name}_${persistence}_${variable.toLowerCase()}`);
@@ -98,6 +108,7 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
     env.PORT = String(port);
     server = spawn("npm", ["run", "dev"], { cwd: deployable, stdio: "pipe", detached: true, env });
     let log = "";
+    const ended = new Promise((done) => server.once("exit", done));
     server.stdout.on("data", (d) => { log += d; });
     server.stderr.on("data", (d) => { log += d; });
     await waitForPort(port, 90_000);
@@ -117,7 +128,7 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
       return { status: res.status, body: await res.text() };
     };
     const post = (path, body, key) => send("POST", path, body, key);
-    await body({ url, env, post, send, check, log: () => log.slice(-1500) });
+    await body({ url, env, post, send, check, ended, log: (last = 1500) => log.slice(-last) });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {
@@ -164,6 +175,19 @@ const checkIsolation = (databaseUrl, persistence) =>
     check("replayed: the winner's key answers the first answer and runs nothing", replayed.status === 200 && replayed.body === won.body && (await balance()) === 2, { replayed, won });
     const levels = (await query(url, "select distinct level from ledger.seen")).map((r) => r.level);
     check("level: every keyed write ran serializable", levels.length === 1 && levels[0] === "serializable", { levels });
+
+    // `Credit` names no level: its data source's `repeatableRead` is for a handler that
+    // commits alone.  Sent from a block, it joins the block's transaction.
+    const levelOf = async (send) => {
+      await query(url, "truncate ledger.seen");
+      const answer = await send();
+      const seen = (await query(url, "select distinct level from ledger.seen")).map((r) => r.level);
+      return { status: answer.status, seen, body: answer.body };
+    };
+    const alone = await levelOf(() => post(`/credit/${id}`, { n: 1 }));
+    check("alone: a handler runs at its data source's level", alone.status === 200 && alone.seen.join() === "repeatable read", alone);
+    const sent = await levelOf(() => post("/workflows/pair", { acct: id, first: 1, second: 1 }));
+    check("sent: the same handler joins the block's transaction at its level", sent.status < 300 && sent.seen.join() === "read committed", sent);
   });
 
 // A gate that reads the database (`exists`), on a route that declares a level.
@@ -317,12 +341,73 @@ const checkPool = (databaseUrl, persistence) =>
     },
   );
 
+/** The tenant a block enters: one the registry holds. */
+const TENANT = "a0000000-0000-4000-8000-000000000001";
+
+/** `foreign-id-two-databases.ddd` with a workflow that creates a customer in one database
+ *  and orders for it in the other. */
+function blockSource() {
+  let source = readFileSync(join(REPO, "test", "fixtures", "corpus", "foreign-id-two-databases.ddd"), "utf8");
+  const insert = (before, text) => {
+    if (!source.includes(before)) throw new Error(`the fixture has no '${before}'`);
+    source = source.replace(before, () => `${text}\n${before}`);
+  };
+  insert("      aggregate Vault is", `      workflow Welcome {
+        create(name: string) {
+          let c = send CreateCustomer { name: name }
+          send Orders.Place { item: name, customer: c }
+        }
+      }`);
+  insert("      aggregate Order is", `      published command Place { item: string, customer: Customers.Customer id }
+      commandHandler PlaceIt(cmd: Place) {
+        let o = Order.create(item: cmd.item, customer: cmd.customer, regions: [])
+      }
+      command PlaceIn { tenant: string, item: string, customer: Customers.Customer id }
+      commandHandler PlaceInIt(cmd: PlaceIn): int {
+        with currentTenant = cmd.tenant {
+          let o = Order.create(item: cmd.item, customer: cmd.customer, regions: [])
+        }
+        return 1
+      }`);
+  insert("  term Order {", "  term Welcome { plural: Welcomes }");
+  source = source.replace("api SalesApi has routes(of: Sales)", `api SalesApi has routes(of: Sales) {
+    route POST "/place-in" send Orders.PlaceIn
+  }`);
+  return source;
+}
+
+/** A block that holds a transaction of one database and sends to another, where the
+ *  save reads the first again.  MikroORM refuses the send
+ *  (`loom.datasource-several-databases-unsupported`). */
+const checkBlock = (databaseUrl) =>
+  booted(
+    databaseUrl,
+    "drizzle",
+    blockSource(),
+    { dir: "d", name: "block_pool", extra: ["DATABASE_URL_PG"], claims: { id: "mona", tenantId: TENANT, role: "manager" } },
+    async ({ env, post, check, log }) => {
+      const run = (name) => post("/workflows/welcome", { name }).then((r) => r.status, (e) => e.name);
+      const one = await run("one");
+      check("block: the other database's save sees the row the block has just created", one === 204, { one, log: log() });
+      const answers = await Promise.all(Array.from({ length: 30 }, (_, i) => run(`n${i}`)));
+      const [{ n }] = await query(env.DATABASE_URL_PG, "select count(*)::int as n from orders.orders");
+      check("block: thirty at once all answer, each with its row", answers.every((s) => s === 204) && n === 31, { answers, n, log: log() });
+      const customer = idOf(await post("/customers", { name: "Ada" }));
+      const place = (i) =>
+        post("/place-in", { tenant: TENANT, item: `t${i}`, customer }, `with-${i}`).then((r) => r.status, (e) => e.name);
+      const placed = await Promise.all(Array.from({ length: 30 }, (_, i) => place(i)));
+      const [{ m }] = await query(env.DATABASE_URL_PG, "select count(*)::int as m from orders.orders where item like 't%'");
+      check("with: thirty keyed `with currentTenant` blocks at once all answer, each with its row", placed.every((s) => s === 200) && m === 30, { placed, m, log: log() });
+    },
+  );
+
 /** The checks for both adapters, against the server `databaseUrl` names. */
 export async function runKeyedIsolationChecks(databaseUrl) {
   const results = [];
   for (const persistence of ["drizzle", "mikroorm"])
     for (const check of [checkIsolation, checkGate, checkDatabases, checkPool, checkCounted])
       results.push(...(await check(databaseUrl, persistence)));
+  results.push(...(await checkBlock(databaseUrl)));
   return results;
 }
 
