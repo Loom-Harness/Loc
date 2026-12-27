@@ -51,6 +51,7 @@
 //   - `isWalkableLayoutBody(body)` — predicate the page emitter
 //     uses to decide whether to dispatch to the walker.
 
+import { wholeReadKeys } from "../../ir/plan/grid-read.js";
 import { listEqualityPlan } from "../../ir/plan/list-equality.js";
 import { PAGED_META_MEMBERS } from "../../ir/stdlib/generics.js";
 import { variantTag } from "../../ir/stdlib/unions.js";
@@ -95,10 +96,11 @@ import {
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
 import { localizedModelTextNode } from "./i18n-emit.js";
 import { storeAwaitingMember, storeMemberLocal } from "./js-target-helpers.js";
-import { emitUserComponent } from "./primitives/controls.js";
+import { emitUserComponent, renderQueryView } from "./primitives/controls.js";
 import { isReferencePair } from "./reference-pair.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
 import { wirePackChromeImport } from "./render-primitive.js";
+import { readPartValue, viewOverAnswer } from "./shared/api-answer.js";
 import { describeReceiver, positionalArgs } from "./shared/args.js";
 import { wholeListFact } from "./shared/whole-list.js";
 import { STORE_NOW, type StateNow, withinAction } from "./state-now.js";
@@ -487,6 +489,7 @@ export function walkBody(
   for (const p of apiParams) apiParamNames.set(p.name, p.apiName);
   const ctx: WalkContext = {
     target,
+    ...(target.framework === "react" ? { wholeReads: wholeReadKeys(body) } : {}),
     imports: new Map(),
     pack,
     ...(routeBase !== undefined ? { routeBase } : {}),
@@ -659,6 +662,12 @@ export interface WalkEnv {
   /** Page name → route path, so an `Action`'s `then: navigate(<Page>,
    *  …)` effect targets the page's real declared route. */
   pageRoutes?: ReadonlyMap<string, string>;
+  /** Set where an action's statements render: the reads whose state the actions
+   *  test themselves (`testedInActions`).  The answer of any other read is there
+   *  when the action runs, because the page waits for it. */
+  actionTests?: ReadonlySet<string>;
+  /** The list reads the body takes whole (`wholeReadKeys`).  React only. */
+  wholeReads?: ReadonlySet<string>;
   /** Page route → the gate a menu link to it evaluates (`navLinkGates`).  A
    *  `NavLink` whose route is here renders behind it and sets `usesCurrentUser`. */
   navGates?: ReadonlyMap<string, ExprIR>;
@@ -1124,6 +1133,8 @@ export function walk(
   // expressions (`WalkerTarget.renderTextContentOverride`).
   const text = ctx.target.renderTextContentOverride?.(expr, ctx);
   if (text !== undefined) return text;
+  const answer = viewOverAnswer(expr, ctx);
+  if (answer) return renderQueryView(answer.view, ctx, depth, answer);
   // A data read in child position renders as its access site, interpolated.
   const access = detectDataAccess(expr, ctx);
   if (access) {
@@ -1957,6 +1968,8 @@ export function emitHref(arg: ExprIR, ctx: WalkContext): string {
 export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
   const overridden = ctx.target.renderExprOverride?.(expr, ctx);
   if (overridden !== undefined) return overridden;
+  const readState = readPartValue(expr, ctx, (e) => emitExpr(e, ctx));
+  if (readState !== undefined) return readState;
   // A data read in expression position renders as its access site.
   const access = detectDataAccess(expr, ctx);
   if (access) {
@@ -2713,7 +2726,7 @@ function bindSentWrite(
   call: PageApiCallExpr,
   sent: PageApiSent,
   ctx: WalkContext,
-): { mutationVar: string; mutateArgs: string } {
+): { mutationVar: string; mutateArgs: string; mutateTarget: string } {
   const op = call.pageApiOp;
   const names = call.argNames ?? [];
   const argument = (name: string, type: TypeIR | undefined): string | undefined => {
@@ -2740,7 +2753,8 @@ function bindSentWrite(
       operation: "delete",
       args: [],
     });
-    return { mutationVar, mutateArgs: argument("id", sent.params[0]?.type) ?? '""' };
+    const id = argument("id", sent.params[0]?.type) ?? '""';
+    return { mutationVar, mutateArgs: "undefined", mutateTarget: `{ id: ${id} }` };
   }
   const fields = sent.params.flatMap((p) => {
     const value = argument(p.name, p.type);
@@ -2755,7 +2769,7 @@ function bindSentWrite(
       operation: "create",
       args: [],
     });
-    return { mutationVar, mutateArgs: mutateArgs || "{}" };
+    return { mutationVar, mutateArgs: mutateArgs || "{}", mutateTarget: "{}" };
   }
   const mutationVar = bind({
     kind: "route",
@@ -2763,7 +2777,15 @@ function bindSentWrite(
     operation: "send",
     args: [],
   });
-  return { mutationVar, mutateArgs };
+  // The record is what the path names.
+  const named = sent.params.flatMap((p) =>
+    p.location === "path" ? (argument(p.name, p.type) ?? []) : [],
+  );
+  const mutateTarget =
+    named.length === 0
+      ? "{}"
+      : `{ id: ${named.length === 1 ? `String(${named[0]})` : `[${named.join(", ")}].join("/")`} }`;
+  return { mutationVar, mutateArgs: mutateArgs || "undefined", mutateTarget };
 }
 
 function emitVariantMatch(
@@ -2782,6 +2804,7 @@ function emitVariantMatch(
   const detected = detectDataAccess(stmt.subject, ctx);
   let mutationVar = "";
   let mutateArgs = "{}";
+  let mutateTarget: string | undefined;
   let home: WalkerHome | undefined;
   let resultType: string | undefined;
   const live = isReferencePair(ctx);
@@ -2794,7 +2817,9 @@ function emitVariantMatch(
     const bound = bindSentWrite(stmt.subject as PageApiCallExpr, sent, ctx);
     mutationVar = bound.mutationVar;
     mutateArgs = bound.mutateArgs;
-    resultType = `Awaited<ReturnType<typeof ${mutationVar}.mutateAsync>>`;
+    mutateTarget = bound.mutateTarget;
+    resultType = `WriteAnswer<typeof ${mutationVar}>`;
+    addPageImport(ctx, "../lib/write", "type WriteAnswer");
   } else if (detected) {
     home = ctx.model.homeOfAggregate(detected.aggregateName);
     const agg = ctx.aggregatesByName.get(detected.aggregateName);
@@ -2824,11 +2849,16 @@ function emitVariantMatch(
         if (ctx.lambdaParams.has(e.name)) perCall = true;
         if (isReferencePair(ctx) && !ctx.paramNames.has(e.name)) perCall = true;
       });
-      // Nor can one named by a read's record, which is absent until it answers.
-      if (isReferencePair(ctx) && instance?.includes(".data.")) perCall = true;
     }
+    // A draft names its record when the button is pressed, so one hook serves
+    // every record.
+    if (live) mutateTarget = `{ id: ${routeId} ?? "" }`;
     const binding = bindAccess(detected, ctx, (e) => emitExpr(e, ctx), {
-      ...(perCall ? { perCall } : { bindingArgs: [`${routeId} ?? ""`] }),
+      ...(live
+        ? { bindingArgs: [] }
+        : perCall
+          ? { perCall }
+          : { bindingArgs: [`${routeId} ?? ""`] }),
     });
     mutationVar = binding.varName;
     const params = op?.params ?? [];
@@ -2843,13 +2873,7 @@ function emitVariantMatch(
               return `${p.name}: ${ctx.target.renderRequestArgument?.(value, arg, p.type, ctx) ?? value}`;
             })
             .join(", ")} }`;
-    const maybeAbsent =
-      isReferencePair(ctx) &&
-      detected.instanceId?.kind === "ref" &&
-      detected.instanceId.type?.kind === "optional";
-    mutateArgs = perCall
-      ? `{ id: ${routeId}${maybeAbsent ? ' ?? ""' : ""}, input: ${requestArgs} }`
-      : requestArgs;
+    mutateArgs = perCall && !live ? `{ id: ${routeId}, input: ${requestArgs} }` : requestArgs;
     if (agg && op && !stmt.arms.some((a) => a.ok)) {
       // The op's `or`-union response type — the discriminated union the
       // api-module emits.  The action's `result` narrows on it, and the
@@ -2907,11 +2931,15 @@ function emitVariantMatch(
   const single = answer && answer.kind !== "union" ? answer : undefined;
   // A refusal reaches the `else` as an `ApiError`.
   if (okArm && elseBody && !live) noteAccessErrorType(ctx, addPageImport);
-  if (live && !elseBody) addPageImport(ctx, "../lib/refusal-toast", "showRefusalToast");
+  if (live) {
+    addPageImport(ctx, "../lib/refusal-toast", "showRefusalToast");
+    if (elseBody) addPageImport(ctx, "../lib/write", "EarlierSave");
+  }
 
   return ctx.target.renderVariantMatch({
     mutationVar,
     mutateArgs,
+    ...(mutateTarget === undefined ? {} : { mutateTarget }),
     resultType,
     arms: arms.map(({ tag, binding, body, carried }) => ({
       tag,

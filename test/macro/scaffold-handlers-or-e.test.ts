@@ -40,7 +40,7 @@ describe("handlers over an operation answering `T or E`", () => {
   it("declares the result and answers every variant from its own arm", async () => {
     const settle = squash(await handler(SOURCE, "SettleOrder"));
     expect(settle).toContain("commandHandler SettleOrder(cmd: SettleOrder): int or Unsettled");
-    expect(settle).toContain("let order = Orders.get(cmd.id)");
+    expect(settle).toContain("let order = Order.get(cmd.id)");
     expect(settle).toContain("let result = order.settle()");
     expect(settle).toContain(
       "match result { int value => { return value } Unsettled value => { fail value } }",

@@ -22,7 +22,8 @@ function branchesOf(body: ExprIR): readonly ExprIR[] {
   return [];
 }
 
-function isElement(e: ExprIR, ctx: WalkContext): boolean {
+/** Is `e` a page primitive or a component, which renders as markup? */
+export function isElement(e: ExprIR, ctx: WalkContext): boolean {
   return (
     e.kind === "call" &&
     e.callKind === "free" &&

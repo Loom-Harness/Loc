@@ -1,7 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import { z } from "zod";
 import { formNumber } from "../lib/form-text";
-import { useMutation } from "@tanstack/react-query";
+import { useWrite } from "../lib/write";
 import { api } from "./client";
 
 export const PlaceOrderRequest = z.object({
@@ -16,9 +16,7 @@ export type PlaceOrderFormState = z.input<typeof PlaceOrderRequest>;
 export type PlaceOrderPayload = z.output<typeof PlaceOrderRequest>;
 
 export function usePlaceOrderWorkflow() {
-  return useMutation({
-    mutationFn: async (input: PlaceOrderRequest) => {
-      await api.post(`/workflows/place_order`, input);
-    },
+  return useWrite(async (_to, input: PlaceOrderRequest, headers) => {
+    await api.post(`/workflows/place_order`, input, headers);
   });
 }

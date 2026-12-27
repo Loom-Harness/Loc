@@ -1,0 +1,84 @@
+// Auto-generated.  Do not edit by hand.
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { type Draft, openDraft, type SendWrite, type WriteTarget } from "../platform/draft";
+import { showRefusalToast } from "./refusal-toast";
+
+export { EarlierSave } from "../platform/draft";
+
+export interface Write<I, O> {
+  /** A new draft, for a form: from when it opens until it closes. */
+  begin(target?: WriteTarget): Draft<I, O>;
+  /** The draft of one press, for a button.  A button has no moment of opening, so
+   *  a press after a lost answer finds the draft of the press before it.  Drafts
+   *  are kept by record, in the component that holds the hook, and are gone with
+   *  its page. */
+  press(target?: WriteTarget): Draft<I, O>;
+  /** Send the write of a button.  A press while it runs does nothing; a failure
+   *  is shown in a toast. */
+  click(target: WriteTarget, input: I, done?: () => void): void;
+  /** A write is on its way. */
+  readonly isPending: boolean;
+}
+
+/** What a write answers. */
+export type WriteAnswer<W> = W extends Write<never, infer O> ? O : never;
+
+/** The write `send` makes.  What it changes is not only its own record, so every
+ *  read is refreshed, and the write does not wait for them; one without an answer
+ *  may have changed as much.  `versionedRead` names the read of the record whose
+ *  version the server checks. */
+export function useWrite<I, O>(
+  send: SendWrite<I, O>,
+  versionedRead?: (to: { readonly id?: string }, input: I) => readonly unknown[],
+): Write<I, O> {
+  const queryClient = useQueryClient();
+  const { mutateAsync, isPending } = useMutation({
+    mutationFn: (run: () => Promise<O>) => run(),
+    onSettled: () => void queryClient.invalidateQueries(),
+  });
+  const pressed = useRef(new Map<string, Draft<I, O>>());
+  const begin = (target: WriteTarget = {}): Draft<I, O> =>
+    openDraft<I, O>(
+      (to, input, headers) => mutateAsync(() => send(to, input, headers)),
+      target,
+      (to, input) =>
+        versionedRead &&
+        queryClient.getQueryData<{ rowVersion?: number }>(versionedRead(to, input))?.rowVersion,
+    );
+  const press = (target: WriteTarget = {}): Draft<I, O> => {
+    const id = target.id ?? "";
+    const kept = pressed.current.get(id);
+    if (kept && !kept.settled) return kept;
+    const draft = begin(target);
+    pressed.current.set(id, draft);
+    return draft;
+  };
+  const running = useRef(new Set<string>());
+  const click = (target: WriteTarget, input: I, done?: () => void): void => {
+    const id = target.id ?? "";
+    if (running.current.has(id)) return;
+    running.current.add(id);
+    void press(target)
+      .send(input)
+      .then(done, showRefusalToast)
+      .finally(() => running.current.delete(id));
+  };
+  return { begin, press, click, isPending };
+}
+
+/** The write of a form that is open for as long as its page: one draft, whose
+ *  every answered send is followed by a new attempt. */
+export function useFormWrite<I, O>(write: Write<I, O>): Draft<I, O> & { readonly isPending: boolean } {
+  const [draft] = useState(() => write.begin());
+  return {
+    send: draft.send,
+    get settled() {
+      return draft.settled;
+    },
+    get earlier() {
+      return draft.earlier;
+    },
+    isPending: write.isPending,
+  };
+}

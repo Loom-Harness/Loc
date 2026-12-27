@@ -1,4 +1,4 @@
-[call].awaits — set only where the store action awaits
+[call].awaits
 [call].store
 [call].targetPrivate
 [emit].inOrg

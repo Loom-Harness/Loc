@@ -101,10 +101,10 @@ describe("getHandler — the expanded source", () => {
   it("splices the guarded criterion read and the unique-key read", async () => {
     const printed = printStructural((await parsed(MACRO("node"))).ctx);
     expect(printed).toMatch(
-      /queryHandler GetOrderByCode\(query: GetOrderByCode\): Order requires Staff\(\) \{\s*if let order = Orders\.find\(ByCode\(query\.code\)\) \{\s*return order\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
+      /queryHandler GetOrderByCode\(query: GetOrderByCode\): Order requires Staff\(\) \{\s*if let order = Order\.find\(ByCode\(query\.code\)\) \{\s*return order\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
     );
     expect(printed).toMatch(
-      /queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Items\.getBy\(sku: query\.sku\)\s*return item\s*\}/,
+      /queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Item\.getBy\(sku: query\.sku\)\s*return item\s*\}/,
     );
   });
 
@@ -211,7 +211,7 @@ describe("getHandler — the aggregate's read gate", () => {
     );
     // The ungated aggregate's read carries no gate.
     expect(printed).toMatch(
-      /queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Items/,
+      /queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Item/,
     );
   });
 

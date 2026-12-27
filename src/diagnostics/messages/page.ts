@@ -36,6 +36,10 @@ export const messages = {
   "loom.action-absent-state-write#optional": (p: { path: unknown; state: unknown }) =>
     `'${p.path}' is written, but state '${p.state}' is optional, so the other fields may not ` +
     `exist. Assign the whole value, or make '${p.state}' required and give it an initial value.`,
+  // src/ir/validate/checks/ui-unresolved-ref-checks.ts
+  "loom.page-navigate-unknown": (p: { name: unknown; path: unknown; suggestion?: unknown }) =>
+    `\`navigate(${p.name})\` names no page of this ui, and no page is served at \`${p.path}\`.` +
+    `${didYouMean(p.suggestion)} Name a page, or write the path as a string.`,
   "loom.page-unlinked": (p: { page: unknown; route: unknown }) =>
     `Page '${p.page}' (${p.route}) is unlinked: no menu entry or link points to it. ` +
     'It still builds; link it from the frame\'s `nav:` (`NavLink { Page() }`, for a page without parameters) or from a page (`Anchor { "Open", to: Page(…) }`), or reach it by URL on purpose.',
@@ -444,8 +448,8 @@ export const messages = {
     `binding — the record comes from the page's \`:id\` route param.)`,
   "loom.datagrid-paged-read": (p: { read: unknown }) =>
     `\`${p.read}\` answers one page of rows and its route takes no \`page\` and \`pageSize\` query ` +
-    `parameters, so this \`DataGrid\` could never load the rest: it would sort and filter the first ` +
-    `page as if it were all.  Let the route take both, or show the rows in a paged \`Table\` ` +
+    `parameters, so this page could never load the rest: it would sort, filter, count or list the ` +
+    `first page as if it were all.  Let the route take both, or show the rows in a paged \`Table\` ` +
     `(\`serverPaged: true\`, \`totalPages: rows.totalPages\`).`,
   "loom.datagrid-selection-not-state": (p: { where: unknown; where2: unknown; label: unknown }) =>
     `DataGrid 'selection:' must name a \`string[]\` field declared in this ` +

@@ -119,7 +119,7 @@ describe("For directly inside a QueryView data lambda", () => {
     const files = await generateSystemFiles(SRC);
     const tsx = files.get("web/src/pages/p1.tsx")!;
     // The `.map` sits in the QueryView's expression slot behind a fragment.
-    expect(tsx).toContain("<>{item.data.items.map(");
+    expect(tsx).toContain("<>{allItem.data.map(");
     // And the whole module is syntactically valid TSX — the assertion the
     // string checks above exist to protect.  (`{…}` here parsed as an object
     // literal with an invalid property: "',' expected.")

@@ -41,7 +41,7 @@ describe("built-in aggregates", () => {
     const ctx = enrichedContexts(await buildLoomModel(system())).find((c) => c.name === "C")!;
     const agg = ctx.aggregates.find((a) => a.name === "DeadLetter");
     expect(agg?.builtin).toBe(true);
-    expect(ctx.repositories.map((r) => r.name)).toContain("DeadLetters");
+    expect(ctx.repositories.map((r) => r.name)).toContain("DeadLetterRepository");
     expect(agg?.operations.map((o) => o.name)).toEqual(["retry", "discard"]);
   });
 
@@ -136,7 +136,7 @@ describe("built-in aggregates", () => {
   });
 
   it("reserves the names everywhere", async () => {
-    for (const name of ["DeadLetter", "DeadLetters", "DeadLetterResponse"]) {
+    for (const name of ["DeadLetter", "DeadLetterRepository", "DeadLetterResponse"]) {
       const { diagnostics } = await parseString(`context X { valueObject ${name} { v: int } }`);
       expect(diagnostics.map((d) => d.message).join("\n"), name).toMatch(
         /is a declaration Loom provides/,

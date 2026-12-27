@@ -47,6 +47,23 @@ describe("Hono: context integration test emission (Phase 3a)", () => {
     expect(f).toContain('describe("Ordering (integration)"');
   });
 
+  // What the MikroORM test does is run by `scripts/context-integration-e2e.sh`;
+  // this holds that it names nothing a MikroORM project does not have.
+  it("connects through the project's own adapter under `persistence: mikroorm`", async () => {
+    const files = await generateSystemFiles(
+      SRC.replace("platform: node ", "platform: node { persistence: mikroorm } "),
+    );
+    const f = get(files, "test/ordering.integration.test.ts")!;
+    expect(f).not.toMatch(/drizzle|host\/schema|from "pg"/);
+    const deps = JSON.parse(get(files, "api/package.json")!).dependencies;
+    const packages = [...f.matchAll(/from "([^."][^"]*)"/g)].map((m) => m[1]!);
+    expect(packages.filter((p) => p !== "vitest")).toEqual(["@mikro-orm/postgresql"]);
+    expect(deps).toHaveProperty("@mikro-orm/postgresql");
+    const local = [...f.matchAll(/(?:from |import\()"\.\.\/([^"]+)"/g)].map((m) => m[1]!);
+    expect(local).toContain("mikro-orm.config");
+    expect(local.filter((m) => !files.has(`api/${m}.ts`))).toEqual([]);
+  });
+
   it("emits nothing for a context with no integration test", async () => {
     const files = await generateSystemFiles(SRC.replace(/test "persists[\s\S]*?\}\n/, ""));
     expect(get(files, "integration.test.ts")).toBeUndefined();

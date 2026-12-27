@@ -258,7 +258,11 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
   // targets the page's real path (only routable pages are included).
   const pageRoutes = new Map<string, string>();
   for (const page of ui.pages) {
-    if (page.route) pageRoutes.set(page.name, page.route);
+    if (!page.route) continue;
+    pageRoutes.set(page.name, page.route);
+    // Also under the route: generated pages of several areas share a name
+    // (`Detail`), and a form asks whether a route exists.
+    pageRoutes.set(page.route, page.route);
   }
   // Menu links to a gated page render behind that page's gate.
   const navGates = navLinkGates(ui, ctx.authUi ?? false);

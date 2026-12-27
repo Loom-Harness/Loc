@@ -222,14 +222,12 @@ describe("path parameters are percent-encoded in the generated client", () => {
     expect(client).toContain("encodeURIComponent(String(value));");
 
     const mod = fileEndingWith(files, "src/api/order.ts");
-    // `ifMatch` joins the import when the aggregate has a guarded write
-    // (F-023 — `versioned` is applied by default, so this fixture has one).
-    expect(mod).toContain('import { api, ifMatch, pathSegment } from "./client";');
+    expect(mod).toContain('import { api, pathSegment } from "./client";');
     // The by-id read, the destroy and every operation POST.
     expect(mod).toContain("await api.get(`/orders/${pathSegment(id)}`)");
-    expect(mod).toContain("await api.delete(`/orders/${pathSegment(id)}`)");
+    expect(mod).toContain("await api.delete(`/orders/${pathSegment(to.id)}`, headers)");
     // No raw interpolation of an id into a path survives anywhere in the module.
-    expect(mod).not.toMatch(/`\/orders\/\$\{id\}/);
+    expect(mod).not.toMatch(/`\/orders\/\$\{(to\.)?id\}/);
   });
 
   it("seg leaves a UUID byte-identical but neutralises a path-breaking id", () => {

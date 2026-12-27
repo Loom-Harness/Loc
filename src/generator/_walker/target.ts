@@ -649,6 +649,9 @@ export interface VariantMatchSpec {
   /** Already-rendered arguments spliced into `<mutationVar>.mutateAsync(<args>)`
    *  — the op's request payload built from the awaited call's args (or `{}`). */
   mutateArgs: string;
+  /** What the write is about, for a target that sends it through a draft
+   *  (`<mutationVar>.press(<mutateTarget>).send(<mutateArgs>)`). */
+  mutateTarget?: string;
   /** The op's `or`-union response type name (`PlaceOrderOrderResponse`) — the
    *  discriminated union the frontend api-module emits, which the page-shell has
    *  been told to import.  A statically-typed target (TSX) annotates `result`
@@ -703,6 +706,13 @@ export interface DataBinding {
    *  query live-refetches when a bound filter input changes; React
    *  ignores it (re-render passes fresh args every render). */
   reactiveQuery?: boolean;
+  /** What the page as a whole does about this read (`noteWait`).  `"answer"`: it
+   *  is shown once the read has answered, because an action uses the answer.
+   *  `"failure"`: it is shown at once, and a failed read shows its message in the
+   *  page's place, because no element tests for one. */
+  waits?: "answer" | "failure";
+  /** The page tests whether the read failed (`order.error != null`). */
+  testsFailure?: true;
 }
 
 /** One call into the generated translation runtime, handed to the

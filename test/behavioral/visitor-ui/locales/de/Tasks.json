@@ -1,4 +1,5 @@
 {
   "Level.value.High": "Hoch",
-  "Level.value.Low": "Niedrig"
+  "Level.value.Low": "Niedrig",
+  "Task.rule.titleIsRequired": "Der Titel fehlt noch"
 }

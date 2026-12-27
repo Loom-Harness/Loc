@@ -3,6 +3,7 @@
   "version": "v4",
   "stack": "v3",
   "formControl": "form.control",
+  "datetimeInput": "instant",
   "emits": {
     "theme": "theme.hbs",
     "main": "main.hbs",
@@ -27,6 +28,8 @@
     "components-ui-skeleton": "components-ui-skeleton.hbs",
     "components-ui-dialog": "components-ui-dialog.hbs",
     "components-ui-datetime-input": "components-ui-datetime-input.hbs",
+    "components-ui-json-input": "components-ui-json-input.hbs",
+    "components-ui-file-input": "components-ui-file-input.hbs",
     "components-ui-dropdown-menu": "components-ui-dropdown-menu.hbs",
     "components-ui-frame": "components-ui-frame.hbs",
     "components-ui-tooltip": "components-ui-tooltip.hbs",
@@ -36,6 +39,7 @@
     "field-input-money": "field-input-money.hbs",
     "field-input-bool": "field-input-bool.hbs",
     "field-input-date": "field-input-date.hbs",
+    "field-input-json": "field-input-json.hbs",
     "field-input-datetime": "field-input-datetime.hbs",
     "field-input-id-select": "field-input-id-select.hbs",
     "field-input-id-text": "field-input-id-text.hbs",
@@ -316,6 +320,12 @@
         "named": ["Input"]
       }
     ],
+    "field-input-json": [
+      {
+        "from": "@/components/ui/json-input",
+        "named": ["JsonInput"]
+      }
+    ],
     "field-input-datetime": [
       {
         "from": "@/components/ui/datetime-input",
@@ -455,8 +465,8 @@
     ],
     "field-input-file": [
       {
-        "from": "@/components/ui/input",
-        "named": ["Input"]
+        "from": "@/components/ui/file-input",
+        "named": ["FileInput"]
       },
       {
         "from": "../api/client",
@@ -467,6 +477,10 @@
       {
         "from": "../lib/refusal-toast",
         "named": ["showRefusalToast"]
+      },
+      {
+        "from": "@/components/ui/file-input",
+        "named": ["FileInput"]
       },
       {
         "from": "@/components/ui/input",

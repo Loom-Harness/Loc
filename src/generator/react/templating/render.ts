@@ -20,6 +20,7 @@
 
 import type { BoundedContextIR, PageIR, ThemeIR } from "../../../ir/types/loom-ir.js";
 import type { LoadedPack } from "../../_packs/loader.js";
+import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
 import { unshadowPages } from "../walker/shadowing.js";
 import { prepareAppShellVM } from "./preparers/app-shell.js";
@@ -151,6 +152,8 @@ export function renderAppShell(
   );
   const app = pack.render("app-shell", {
     hasRealtimeHandlers,
+    // `page-per-path.ts`; a frozen pack keeps a page mounted across records.
+    pagesPerPath: !isBuiltinFrozenPack(pack.manifest?.name),
     ...vm,
     ...(tenantSwitchable
       ? {
