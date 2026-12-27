@@ -557,9 +557,9 @@ npm run dev
 \`\`\`
 
 The app works as \`api_runtime\`, which owns no table, and only the migrations run
-as the owner.  An app with append-only tables (\`is changeAudited\`,
-\`is appendOnly\`) refuses to start with the owner in \`DATABASE_URL\`.  Set the
-other variables of the \`api\` service in \`docker-compose.yml\` the same way.
+as the owner.  An app with rows that nobody may change (\`is changeAudited\`,
+\`is appendOnly\`, the records of who entered another tenant) refuses to start with
+the owner in \`DATABASE_URL\`.  Set the other variables of the \`api\` service in \`docker-compose.yml\` the same way.
 
 `;
 

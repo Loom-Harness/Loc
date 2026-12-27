@@ -1,6 +1,7 @@
 // `migrations/runtime-grants.json`: which rights the app's own database role loses, table
 // by table.  What the database then refuses is test/e2e/runtime-role.test.ts.
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
@@ -36,5 +37,17 @@ describe("the rights an app's role loses", () => {
       { schema: closed, table: "entries", revoke: ["UPDATE", "DELETE"] },
     ]);
     expect(await revoked(source, open)).toEqual([]);
+  });
+
+  it("leave an access record's two moving columns open, and nothing else of it", async () => {
+    const source = readFileSync("test/fixtures/corpus/access-record.ddd", "utf8");
+    expect(await revoked(source.replaceAll("__PLATFORM__", "node"), "d")).toEqual([
+      {
+        schema: "directory",
+        table: "access_records",
+        revoke: ["UPDATE", "DELETE"],
+        columns: ["last_seen", "count"],
+      },
+    ]);
   });
 });

@@ -270,10 +270,14 @@ GRANT CONNECT ON DATABASE shop TO shop_app;
 ```
 
 The compose stack sets all three. They matter for the tables an app only ever adds
-to (`is changeAudited`, `is appendOnly`): the owner takes `UPDATE` and `DELETE` on
-them from the app's role, which binds neither a superuser nor the owner itself.
-So an app with such a table refuses to start when `DATABASE_URL` names a superuser,
-the owner, a member of the owner or a role that still holds the right. The error
+to (`is changeAudited`, `is appendOnly`) and for the
+[access records](tenancy.md#the-access-reason-and-the-access-record) of an app whose
+callers may enter another tenant: the owner takes `UPDATE` and `DELETE` on them from
+the app's role, which binds neither a superuser nor the owner itself. Of an access
+record the app may still move `last_seen` and `count`, which every further entry of
+the day does. So an app with such a table refuses to start when `DATABASE_URL` names a superuser,
+the owner, a member of the owner or a role that still holds the right, on the table or
+on one of its columns. The error
 names the role and the tables. `cron:` timers keep their queue in the `pgboss`
 schema, which the owner creates and the app's role works in.
 

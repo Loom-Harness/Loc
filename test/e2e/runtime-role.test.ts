@@ -65,6 +65,7 @@ interface Booted {
   asRuntime: string;
   base: string;
   server: PgServer;
+  appDir: string;
 }
 
 /** A corpus fixture, as `withRuntimeRole` takes it. */
@@ -117,6 +118,7 @@ async function withRuntimeRole(
       asRuntime: urlFor(server, ROLE, ROLE, "d"),
       base: h.handle.base,
       server,
+      appDir,
     });
   } finally {
     killChild(child);
@@ -238,6 +240,56 @@ describe.skipIf(!ENABLED)(
         },
         false,
       );
+    }, 480_000);
+
+    it("an access record can be counted up by the app's role, and not otherwise changed", async () => {
+      await withRuntimeRole(corpus("access-record.ddd"), async ({ owner, asRuntime, base }) => {
+        const [HOME, OTHER] = ["a1", "b2"].map((n) => `00000000-0000-4000-8000-0000000000${n}`);
+        const claims = { id: "sam", tenantId: HOME, role: "support" };
+        const enter = () =>
+          fetch(`${base}/api/notes`, {
+            headers: {
+              "x-dev-claims": Buffer.from(JSON.stringify(claims)).toString("base64"),
+              "x-tenant-context": OTHER!,
+              "x-access-reason": "ticket 1",
+            },
+          }).then((r) => r.status);
+        expect([await enter(), await enter()]).toEqual([200, 200]);
+        const row = `SELECT actor, reason, count FROM directory.access_records`;
+        expect(run(owner, row).out).toBe("sam|ticket 1|2");
+        for (const change of [
+          "UPDATE directory.access_records SET reason = 'x'",
+          "UPDATE directory.access_records SET actor = 'x', count = 1",
+          "UPDATE directory.access_records SET tenant_id = 'x'",
+          "UPDATE directory.access_records SET first_seen = now()",
+          "DELETE FROM directory.access_records",
+        ]) {
+          expect(run(asRuntime, change).out, change).toMatch(/permission denied for table/);
+        }
+        expect(run(owner, row).out).toBe("sam|ticket 1|2");
+      });
+    }, 480_000);
+
+    it("a right on one column of a protected table is refused at the start too", async () => {
+      await withRuntimeRole(corpus("append-only.ddd"), async ({ owner, asRuntime, appDir }) => {
+        // Granted by somebody else, so no REVOKE of the owner takes it back.
+        for (const sql of [
+          "CREATE ROLE d_other",
+          "GRANT USAGE ON SCHEMA ledger TO d_other",
+          "GRANT UPDATE (memo) ON ledger.entries TO d_other",
+          `GRANT d_other TO ${ROLE}`,
+        ])
+          expect(run(owner, sql).ok, sql).toBe(true);
+        try {
+          const env = { DATABASE_URL: asRuntime, MIGRATOR_DATABASE_URL: owner };
+          const { code, out } = refusal(appDir, { ...env, PORT: String(await freePort()) });
+          expect(code, out).toBe(1);
+          expect(out).toContain("can change what this app never changes: ledger.entries");
+        } finally {
+          run(owner, "DROP OWNED BY d_other");
+          run(owner, "DROP ROLE d_other");
+        }
+      });
     }, 480_000);
 
     it("a role the REVOKE does not bind is refused at the start", async () => {

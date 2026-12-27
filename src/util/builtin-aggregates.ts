@@ -108,6 +108,9 @@ export interface BuiltinAggregate {
   /** Capabilities its declaration carries (prelude names): `appendOnly` makes
    *  its save refuse every update and delete. */
   readonly capabilities: readonly string[];
+  /** Set where a stored row is a record nobody may alter, yet the runtime moves some
+   *  of its fields: these, and nothing else of the row.  The database holds it. */
+  readonly movedFields?: readonly string[];
   readonly fields: readonly BuiltinField[];
   readonly operations: readonly BuiltinOperation[];
 }
@@ -330,6 +333,7 @@ export const ACCESS_RECORD_AGGREGATE: BuiltinAggregate = {
     "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant",
   store: { kind: "context", indexes: [["actor", "reason"]] },
   capabilities: [],
+  movedFields: ["lastSeen", "count"],
   fields: [
     {
       name: "actor",

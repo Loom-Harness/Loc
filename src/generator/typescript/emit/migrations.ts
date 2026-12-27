@@ -5,6 +5,7 @@ import type { MigrationStep, MigrationsIR } from "../../../ir/types/migrations-i
 import type { SystemIR } from "../../../ir/types/system.js";
 import { splitTransactionalSteps } from "../../../ir/util/migration-steps.js";
 import { refusesAlways } from "../../../ir/util/save-preconditions.js";
+import { builtinDescriptor } from "../../../util/builtin-aggregates.js";
 import { contentHash } from "../../../util/content-hash.js";
 import { snake } from "../../../util/naming.js";
 import {
@@ -192,7 +193,7 @@ function renderRuntimeGrants(
   sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
   tables: SystemTables,
 ): string {
-  const rows: { schema: string; table: string; revoke: string[] }[] = [];
+  const rows: { schema: string; table: string; revoke: string[]; columns?: string[] }[] = [];
   const contexts = (sys?.subdomains ?? []).flatMap((sd) => sd.contexts);
   for (const chain of chains) {
     // The deployable's own chain holds no aggregate.  A context's tables are its
@@ -202,9 +203,10 @@ function renderRuntimeGrants(
     if (!ctx) continue;
     const stored = chain.migrations.at(-1)?.next.tables ?? [];
     for (const agg of ctx.aggregates) {
+      const moved = agg.builtin ? builtinDescriptor(agg.name).movedFields : undefined;
       const revoke = [
-        ...(refusesAlways(agg, "update") ? ["UPDATE"] : []),
-        ...(refusesAlways(agg, "delete") ? ["DELETE"] : []),
+        ...(moved || refusesAlways(agg, "update") ? ["UPDATE"] : []),
+        ...(moved || refusesAlways(agg, "delete") ? ["DELETE"] : []),
       ];
       const table = stored.find((t) => t.name === aggregateTableName(agg, ctx.aggregates));
       if (
@@ -212,7 +214,12 @@ function renderRuntimeGrants(
         table &&
         !rows.some((r) => r.table === table.name && r.schema === (table.schema ?? "public"))
       ) {
-        rows.push({ schema: table.schema ?? "public", table: table.name, revoke });
+        rows.push({
+          schema: table.schema ?? "public",
+          table: table.name,
+          revoke,
+          ...(moved ? { columns: moved.map(snake) } : {}),
+        });
       }
     }
   }
@@ -421,7 +428,8 @@ const q = (id: string): string => \`"\${id.replace(/"/g, '""')}"\`;
 
 interface RuntimeGrants {
   systemSchema?: string;
-  revoke: { schema: string; table: string; revoke: string[] }[];
+  /** \`columns\`: those of the table the role may still update. */
+  revoke: { schema: string; table: string; revoke: string[]; columns?: string[] }[];
 }
 
 const readGrants = (root: string): RuntimeGrants =>
@@ -487,7 +495,11 @@ async function grantRuntimeRole(
     for (const schema of schemas) await grantSchema(owner, schema, role);
     for (const r of manifest.revoke) {
       if (!schemas.includes(r.schema)) continue;
-      await owner.execute(sql.raw(\`REVOKE \${r.revoke.join(", ")} ON \${q(r.schema)}.\${q(r.table)} FROM \${q(role)}\`));
+      const table = \`\${q(r.schema)}.\${q(r.table)}\`;
+      await owner.execute(sql.raw(\`REVOKE \${r.revoke.join(", ")} ON \${table} FROM \${q(role)}\`));
+      if (r.columns) {
+        await owner.execute(sql.raw(\`GRANT UPDATE (\${r.columns.map(q).join(", ")}) ON \${table} TO \${q(role)}\`));
+      }
     }
   });
 }
@@ -502,18 +514,23 @@ export async function requireRuntimeRole(
 ): Promise<void> {
   const { url = "DATABASE_URL", migratorUrl = "MIGRATOR_DATABASE_URL" } = config;
   const open: string[] = [];
-  for (const { schema, table, revoke } of readGrants(config.migrationsFolder).revoke) {
-    const { rows } = await db.execute<{ superuser: boolean; owner: boolean; allowed: boolean }>(
+  for (const { schema, table, revoke, columns = [] } of readGrants(config.migrationsFolder).revoke) {
+    const { rows } = await db.execute<{ superuser: boolean; owner: boolean; allowed: boolean; column: boolean }>(
       sql\`select r.rolsuper as superuser,
                  pg_has_role(current_user, c.relowner, 'MEMBER') as owner,
-                 has_table_privilege(c.oid, \${revoke.join(", ")}) as allowed
+                 has_table_privilege(c.oid, \${revoke.join(", ")}) as allowed,
+                 \${revoke.includes("UPDATE")} and exists (
+                   select from pg_catalog.pg_attribute a
+                    where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+                      and has_column_privilege(c.oid, a.attnum, 'UPDATE')
+                      and a.attname <> all (string_to_array(\${columns.join(",")}, ','))) as column
             from pg_catalog.pg_class c
             join pg_catalog.pg_namespace n on n.oid = c.relnamespace
             join pg_catalog.pg_roles r on r.rolname = current_user
            where n.nspname = \${schema} and c.relname = \${table}\`,
     );
     const row = rows[0];
-    if (row?.superuser || row?.owner || row?.allowed) open.push(\`\${schema}.\${table} (\${revoke.join(", ")})\`);
+    if (row?.superuser || row?.owner || row?.allowed || row?.column) open.push(\`\${schema}.\${table} (\${revoke.join(", ")})\`);
   }
   if (open.length === 0) return;
   throw new Error(
