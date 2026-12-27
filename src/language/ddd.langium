@@ -2283,7 +2283,7 @@ fragment CallableSigModifiers:
 // (`loom.requires-in-body`).  A gate is a `CondExpr`, as an `if` condition is:
 // the declaration's body block follows it, and a full `Expression` would read
 // `requires currentUser.role == admin { … }` as a builder call `admin { … }`.
-// A `??` or ternary gate is parenthesised.  A `rateLimited` clause comes last:
+// A ternary, `match` or `Name { … }` in a gate is parenthesised.  A `rateLimited` clause comes last:
 // it is not a gate but a count, taken once every gate has passed.
 fragment CallableGates:
     ('requires' gates+=CondExpr)* ('when' when=CondExpr)? (limits+=RateLimit)*;
