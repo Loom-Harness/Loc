@@ -771,23 +771,6 @@ function existsEntry(
   return `[${T.raw}((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
 }
 
-/** A predicate with no FilterQuery spelling, as one raw fragment over the
- *  root alias (see `existsEntry`). */
-function rawPredicateEntry(e: ExprIR, acc: string, aggs: readonly EnrichedAggregateIR[]): string {
-  const scope: ExistsSqlScope = {
-    outer: "${a}",
-    rows: new Map(),
-    acc,
-    aggs,
-    assocs: [],
-    params: [],
-  };
-  const sql = rawPredicateSql(e, scope);
-  if (sql === null) throw new Error(`mikroorm: unsupported '${e.kind}' predicate`);
-  const body = sql.replace(/`/g, "\\`");
-  return `[${T.raw}((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
-}
-
 function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): string | null {
   // The enclosing context's aggregate, else another hosted context's: MikroORM
   // maps every context's tables into one schema, so the table name is enough.
