@@ -18,7 +18,7 @@ import { parseString } from "../_helpers/parse.js";
 const opts = {
   name: "myApp",
   platform: "node",
-  design: "mantine",
+  design: "shadcn",
   invocation: "node /loom/bin/cli.js",
 } as const;
 const readme = renderReadme(opts);
