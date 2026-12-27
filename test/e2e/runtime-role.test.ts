@@ -260,7 +260,7 @@ describe.skipIf(!ENABLED)(
 
         const owner = urlFor(server, OWNER, OWNER, "d");
         const PORT = String(await freePort());
-        const cases = {
+        const cases: Record<string, Record<string, string>> = {
           // The member can act as the owner, so it could undo the REVOKE.
           [OWNER]: { DATABASE_URL: owner },
           [MEMBER]: {

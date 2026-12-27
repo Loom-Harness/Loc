@@ -247,7 +247,9 @@ describe("system / module / deployable", () => {
       // starting/complete bracket it and failed sits in the catch — no
       // per-migration migration_applied seam (Python/.NET emit that).
       expect(idx).toMatch(/baseLogger\.info\(\{ event: "migrations_starting" \}\)/);
-      expect(idx).toMatch(/migrate\(owner, \{ migrationsFolder: "\.\/migrations", runtime: db \}\)/);
+      expect(idx).toMatch(
+        /migrate\(owner, \{ migrationsFolder: "\.\/migrations", runtime: db \}\)/,
+      );
       expect(idx).toMatch(/baseLogger\.info\(\{ event: "migrations_complete" \}\)/);
       expect(idx).toMatch(
         /baseLogger\.error\(\{ event: "migration_failed", error: bootMigrationError\(err\) \}\)/,
