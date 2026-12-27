@@ -253,6 +253,7 @@ describe("loom.reactor-gate-unsatisfiable across contexts", () => {
   const model = (o: { read?: string; field?: string; send?: string; platform?: string }) => `
 system S {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org { }
     context Dir has handlers { aggregate Org has crud { name: string } }
