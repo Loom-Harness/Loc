@@ -378,7 +378,8 @@ export function principalCopy(user: Record<string, unknown>): Record<string, unk
 ```
 
 Each audit row also records `tenant_id` — the changed row's owner (a registry
-row is its own, a `tenantOwned` row its `tenant`, null outside tenancy) —
+row is its own, a `tenantOwned` row its `tenant`; a row of shared data takes the
+tenant the command ran in, null when it had none) —
 and `operating_tenant`, the tenant the command ran in. A `sensitive(…)` field's value
 enters the row in clear; the trail is refused (403) until a `policy { read
 AuditEntry requires … }` line names an auditor permission, and only the retention purge removes it. `secret` and

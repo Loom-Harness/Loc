@@ -69,6 +69,26 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     expect(sql).not.toMatch(/plans_tenant_id/);
   });
 
+  it("derives nothing from a tenant field an author wrote by hand", async () => {
+    const files = await generateSystemFiles(
+      withPlurals(
+        tenancySystem(
+          `aggregate Invoice {
+            number: string
+            tenant: Organization id
+            filter this.tenant == currentTenant
+            unique (number)
+          }`,
+        ),
+      ),
+    );
+    const sql = sqlOf(files);
+    expect(sql).toMatch(/"invoices"[^;]*"tenant_id" UUID NOT NULL/);
+    expect(sql).not.toMatch(/invoices_tenant_id_id_idx/);
+    // The key is the author's: unique across tenants.
+    expect(sql).toMatch(/CREATE UNIQUE INDEX "?invoices_number_uq"? ON \S+ \("?number"?\)/);
+  });
+
   it("rides MigrationsIR into the Ecto migration on the elixir backend", async () => {
     const files = await generateSystemFiles(
       withPlurals(

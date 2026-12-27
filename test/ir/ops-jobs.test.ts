@@ -83,7 +83,7 @@ describe("the tenant purge", () => {
       await buildLoomModel(
         model(
           `aggregate Invoice is tenantOwned has crud { number: string }
-           aggregate Listing has crud { tenantId: string }
+           aggregate Listing has crud { tenant: Org id  filter this.tenant == currentTenant }
            aggregate AuditRecord has crud { note: string }`,
           "term Invoice { plural: Invoices } term Listing { plural: Listings } term AuditRecord { plural: AuditRecords }",
         ),
