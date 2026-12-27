@@ -36,8 +36,8 @@ export function renderApplication(
   // dataset via the `_seed` marker, so re-boots are no-ops.
   // Empty ⇒ byte-identical.
   seedModules: readonly string[] = [],
-  // Boot-time lines logged right after `server_starting` (the dev-stub
-  // on/off line of an `auth: required` system with no `auth { oidc }`).
+  // Boot-time lines logged right after `server_starting` (the check of the
+  // required auth settings).
   // Empty ⇒ byte-identical.
   bootLogLines: readonly string[] = [],
 ): string {

@@ -23,6 +23,7 @@ system Acme {
     role: string
     permissions: string[]
   }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context S has handlers {
       aggregate Order is optimisticallyConcurrent {

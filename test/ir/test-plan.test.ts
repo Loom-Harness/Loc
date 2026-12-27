@@ -16,6 +16,7 @@ import { theSystem } from "../_helpers/system-view.js";
 const SRC = `
   system S {
     user { id: string  role: string  permissions: string[]  email: string  customer: Customer id  since: datetime  nick: string? }
+    auth { provider: keycloak  enforcement: opt }
     subdomain D {
       permissions { view, edit implies view }
       context C has handlers {
@@ -84,7 +85,7 @@ describe("assertionPlan", () => {
 });
 
 describe("testPrincipal", () => {
-  it("carries every declared claim at its dev-stub value, overrides replacing", async () => {
+  it("carries every declared claim at its default value, overrides replacing", async () => {
     const loom = await buildLoomModel(SRC);
     const shape = testPrincipalShape(theSystem(loom));
     const values = (overrides?: Parameters<typeof testPrincipal>[1]) =>

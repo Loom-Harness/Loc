@@ -42,6 +42,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string, apiBody: string) => `
 system Denials {
   user { id: string  level: int }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Sales has handlers {
       aggregate Order {

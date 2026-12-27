@@ -5,6 +5,7 @@
 system DeadLettersTwoContexts {
   roles { porter, clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Halls has handlers {
       event Rung { row: Note id, volume: int }
