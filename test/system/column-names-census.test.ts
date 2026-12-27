@@ -151,6 +151,9 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
   "src/ir/validate/checks/system-compose-channel-checks.ts": {
     "d.name": "compose service",
   },
+  "src/ir/validate/checks/ui-unresolved-ref-checks.ts": {
+    "target.name": "page path",
+  },
   "src/platform/hono/shared/adapters/ports-runtime.ts": {
     adapter: "file name",
   },

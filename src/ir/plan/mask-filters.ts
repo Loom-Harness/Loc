@@ -79,9 +79,10 @@ export function secretFilters(
   // The hidden fields of the events a stored-event column was found to hold.
   const inStoredEvent = new Set<string>();
   const columnLabel = (owner: string, member: string): Label => {
-    const logs = homesOf(owner, ctx, contexts).filter((home) =>
-      home.aggregates.some((a) => a.name === owner && storedEventField(a) === member),
-    );
+    const logs = homesOf(owner, ctx, contexts).filter((home) => {
+      const agg = home.aggregates.find((a) => a.name === owner);
+      return agg !== undefined && storedEventField(agg) === member;
+    });
     if (logs.length === 0) return own.memberLabel(owner, member);
     const vias = logs
       .flatMap((home) => home.events)
