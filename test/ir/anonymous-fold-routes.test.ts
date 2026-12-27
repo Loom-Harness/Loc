@@ -27,7 +27,7 @@ system Folds {
       }
       event Published { plan: Plan id }
       event Paid is tenantOwned { plan: Plan id }
-      projection Overview keyed by plan ${gates.overview} {
+      projection Overview key: plan ${gates.overview} {
         plan: Plan id
         n: int
         ${events}

@@ -56,7 +56,7 @@ system EphemeralListenersSys {
           send CreateReceipt { order: e.order, customer: e.customer, bySystem: currentUser.isSystem }
         }
       }
-      projection Shipments keyed by order {
+      projection Shipments key: order {
         order: Order id
         shipped: int
         on(e: OrderShipped) {

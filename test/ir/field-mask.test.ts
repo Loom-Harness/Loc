@@ -168,7 +168,7 @@ describe("field mask — IR gates", () => {
         customerId: ${opts.sibling ? "Crm.Customer" : "Customer"} id
         total: int
       }
-      projection OrderLeak keyed by orderId {
+      projection OrderLeak key: orderId {
         orderId: Order id
         who: string
         leaked: string
@@ -263,7 +263,7 @@ describe("field mask — IR gates", () => {
           emit Raised { ${emitFields} }
         }
       }
-      projection SalaryBoard keyed by who {
+      projection SalaryBoard key: who {
         who: P id
         newSalary: money
         on(e: Raised) by e.who {
@@ -382,7 +382,7 @@ describe("field mask — projection and workflow state", () => {
   resource st { for: C, kind: state, use: db }
   deployable api { platform: ${platformSource(plat)} contexts: [C] dataSources: [st] port: 8080 auth: required serves: none }
 }`;
-  const column = (mask: string) => `projection Seen keyed by p {
+  const column = (mask: string) => `projection Seen key: p {
         p: P id
         n: int ${mask}
         on(w: Went) { n := n + 1 }

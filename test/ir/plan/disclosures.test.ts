@@ -71,7 +71,7 @@ system Clinic {
         join Doctor as d on v.doctor
         select doctorName = d.name
       }
-      projection Overview keyed by patient {
+      projection Overview key: patient {
         patient: Patient id
         reason: string sensitive(phi) of patient ${M}
         on(e: Admitted) { reason := e.reason }

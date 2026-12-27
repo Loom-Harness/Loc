@@ -1016,27 +1016,27 @@ describe(".NET generator", () => {
             creditLimit := creditLimit + amount
           }
         }
-        workflow ser transactional(serializable) {
+        workflow ser transactional: serializable {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
     }
-        workflow rr transactional(repeatableRead) {
+        workflow rr transactional: repeatableRead {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
     }
-        workflow ru transactional(readUncommitted) {
+        workflow ru transactional: readUncommitted {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
     }
-        workflow rc transactional(readCommitted) {
+        workflow rc transactional: readCommitted {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
     }
-        workflow plain transactional {
+        workflow plain transactional: default {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }

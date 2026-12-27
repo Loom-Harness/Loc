@@ -36,7 +36,7 @@ system S {
         }
         apply(e: Tagged) { ${fold} }
       }
-      projection Folded keyed by log {
+      projection Folded key: log {
         log: Log id
         addr: Addr
         on(e: Tagged) { ${fold.startsWith("addr") ? fold : ""} }

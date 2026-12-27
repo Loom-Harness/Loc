@@ -29,7 +29,7 @@ system MoneyForm {
         ref: string
         total: ${totalType}
       }
-      workflow IssueInvoice transactional {
+      workflow IssueInvoice transactional: default {
         create(ref: string, total: ${totalType}) {
           send CreateInvoice { ref: ref, total: total }
         }

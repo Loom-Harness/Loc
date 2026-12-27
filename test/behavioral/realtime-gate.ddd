@@ -23,12 +23,12 @@ system RealtimeGateSys {
       event OrderReviewed { order: Order id }
       // Two folded rows a ui listens to: the fold of a gated event and of an
       // ungated one.
-      projection OrderBoard keyed by order {
+      projection OrderBoard key: order {
         order: Order id
         placed: int
         on(e: OrderPlaced) { placed := placed + 1 }
       }
-      projection NoteBoard keyed by note {
+      projection NoteBoard key: note {
         note: Note id
         touched: int
         on(e: NoteTouched) { touched := touched + 1 }

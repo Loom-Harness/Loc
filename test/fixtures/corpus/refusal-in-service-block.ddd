@@ -37,7 +37,7 @@ system RefusalInServiceBlock {
         return 1
       }
       command Relay { id: Order id, limit: int }
-      workflow relay transactional {
+      workflow relay transactional: default {
         create(cmd: Relay): int requires true {
           with currentUser = Booker { send Close { id: cmd.id, limit: cmd.limit } }
           return 1

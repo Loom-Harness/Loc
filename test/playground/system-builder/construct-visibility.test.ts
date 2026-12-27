@@ -92,7 +92,7 @@ const SRC = `system Shop {
       }
       criterion OrdersById(id: int) of Order = this.id == id
       criterion OrdersOpen of Order = true
-      projection OrderRow(limit: int) keyed by sku requires permissions.read {
+      projection OrderRow(limit: int) key: sku requires permissions.read {
         total: decimal
         on(e: Placed) {
           total := 1

@@ -112,7 +112,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
   it("gates a folded projection read with the projection's own gate", async () => {
     const proj = (gate: string) => `event Placed { order: Order id }
         channel L { carries: Placed  delivery: broadcast  retention: ephemeral }
-        projection Overview keyed by order${gate} {
+        projection Overview key: order${gate} {
           order: Order id
           count: int
           on(e: Placed) { count += 1 }

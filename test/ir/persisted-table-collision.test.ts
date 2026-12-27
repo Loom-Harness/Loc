@@ -119,7 +119,7 @@ describe("loom.persisted-table-collision", () => {
     const msgs = await collisions(`
       aggregate Tick has crud { n: int }
       event Tock { tick: Tick id  n: int }
-      projection Tick keyed by tick { tick: Tick id  n: int  on(e: Tock) by e.tick { n := e.n } }
+      projection Tick key: tick { tick: Tick id  n: int  on(e: Tock) by e.tick { n := e.n } }
      `);
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain(
@@ -186,7 +186,7 @@ system K {
     aggregate Truck extends Asset is optimisticallyConcurrent, has crud { axles: int }
     event Placed { order: Order id  total: int }
     workflow fulfil { order: Order id  create(e: Placed) by e.order { } }
-    projection OrderTotals keyed by orderId {
+    projection OrderTotals key: orderId {
       orderId: Order id
       total: int
       on(e: Placed) by e.order { total := e.total }

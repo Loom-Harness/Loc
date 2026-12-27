@@ -99,7 +99,7 @@ describe("a projection over a read-gated aggregate of its own context", () => {
 
 describe("a projection over a source that carries its own gate", () => {
   const folded = (gate: string) =>
-    `projection Seen keyed by booking ${gate} { booking: Booking id  n: int  on(e: Booked) { n += 1 } }
+    `projection Seen key: booking ${gate} { booking: Booking id  n: int  on(e: Booked) { n += 1 } }
      projection Busy { n: int  from Seen as s  select n = s.n }`;
 
   it("is refused without one, naming the source", async () => {
@@ -125,7 +125,7 @@ describe("what the rule leaves alone", () => {
 
   it("a folded projection, which keeps what its events carry", async () => {
     const body = `${POLICY}
-      projection Seen keyed by booking { booking: Booking id  n: int  on(e: Booked) { n += 1 } }`;
+      projection Seen key: booking { booking: Booking id  n: int  on(e: Booked) { n += 1 } }`;
     expect(await messages({ body })).toEqual([]);
   });
 
@@ -149,7 +149,7 @@ describe("a folded projection over events of a read-gated aggregate", () => {
       channel Desks { carries: Opened  delivery: broadcast  retention: ephemeral }
       aggregate Desk { name: string  create(name: string) { name := name  emit Opened { desk: id, name: name } } }`;
   const fold = (header = "") =>
-    `projection Seen keyed by desk ${header} { desk: Desk id  name: string  on(e: Opened) { name := e.name } }`;
+    `projection Seen key: desk ${header} { desk: Desk id  name: string  on(e: Opened) { name := e.name } }`;
   const warned = async (body: string) =>
     validateLoomModel(await buildLoomModel(model({ body }))).filter((d) => d.code === FOLDED);
 

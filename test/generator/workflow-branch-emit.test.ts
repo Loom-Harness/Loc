@@ -28,7 +28,7 @@ system R { subdomain S { context A has handlers {
   event Reacted { at: datetime }
   event Kick { p: P id, name: string }
   channel Life { carries: [Kick, Reacted] delivery: broadcast retention: ephemeral }
-  workflow ThenEmit transactional { create(n: string) {
+  workflow ThenEmit transactional: default { create(n: string) {
     if let p = P.find(Named(n)) { emit Hit { at: now() } }
   } }
   workflow ElseEmit { create(n: string) {

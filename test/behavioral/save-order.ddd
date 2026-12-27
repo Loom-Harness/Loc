@@ -44,12 +44,12 @@ system SaveOrder {
       }
 
       command Reserve { wallet: Wallet id }
-      commandHandler Reserve(cmd: Reserve) isolation(serializable) {
+      commandHandler Reserve(cmd: Reserve) isolationLevel: serializable {
         let w = Wallet.get(cmd.wallet)
         w.put(1)
       }
       command Receipt { wallet: Wallet id }
-      commandHandler Receipt(cmd: Receipt) isolation(serializable) {
+      commandHandler Receipt(cmd: Receipt) isolationLevel: serializable {
         let w = Wallet.get(cmd.wallet)
         files.put("receipts/" + w.name, w.name)
         w.put(1)

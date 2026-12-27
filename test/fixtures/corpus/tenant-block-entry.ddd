@@ -54,7 +54,7 @@ system TenantBlockEntry {
         let note = Note.create(text: cmd.text)
         return 1
       }
-      workflow founding transactional {
+      workflow founding transactional: default {
         create(cmd: Found): Org id {
           let org = send RaiseOrg { name: cmd.name }
           with currentTenant = org { send FileNote { text: cmd.text } }
@@ -68,7 +68,7 @@ system TenantBlockEntry {
         Orgs.remove(org)
         return 1
       }
-      workflow folding transactional {
+      workflow folding transactional: default {
         create(cmd: Fold): int {
           send DropOrg { org: cmd.org }
           with currentTenant = cmd.org { send FileNote { text: cmd.text } }

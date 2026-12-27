@@ -147,7 +147,7 @@ subdomain Sales {
     aggregate Order is optimisticallyConcurrent, has crud { priority: Priority  stage: Stage }
   }
   context Shipping {
-    projection Queue keyed by order {
+    projection Queue key: order {
       order: Orders.Order id                           // an id: always usable
       priority: Orders.Priority?                       // published
       on(e: Orders.OrderPlaced) { priority := e.priority }

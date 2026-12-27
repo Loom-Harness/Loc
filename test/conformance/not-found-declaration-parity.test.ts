@@ -63,12 +63,12 @@ system NotFoundDecl {
       criterion WalletsByRef(r: string) of Wallet = this.ownerRef == r
       criterion WalletsMaybeByRef(r: string) of Wallet = this.ownerRef == r
 
-      workflow spend transactional {
+      workflow spend transactional: default {
         create(walletId: Wallet id, amount: decimal) {
           send DebitWallet { id: walletId, amount: amount }
         }
       }
-      workflow spendByRef transactional {
+      workflow spendByRef transactional: default {
         create(ref: string, amount: decimal) {
           if let w = Wallet.find(WalletsByRef(ref)) {
             send DebitWallet { id: w.id, amount: amount }
@@ -77,7 +77,7 @@ system NotFoundDecl {
           }
         }
       }
-      workflow jot transactional {
+      workflow jot transactional: default {
         create(text: string) {
           send CreateNote { text: text }
         }

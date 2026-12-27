@@ -37,7 +37,7 @@ system MaskReads {
         }
         operation pay(amount: int) { emit Paid { employee: this.id, amount: amount } }
       }
-      projection Payments keyed by employee {
+      projection Payments key: employee {
         employee: Employee id
         total: int mask unless currentUser.role == hr
         count: int

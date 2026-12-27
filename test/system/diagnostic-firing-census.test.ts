@@ -3848,7 +3848,7 @@ system AccumOptional {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id, n: int }
-    projection Overview keyed by order {
+    projection Overview key: order {
       order: Order id
       seen: int?
       on(e: OrderPlaced) { seen += e.n }
@@ -3959,7 +3959,7 @@ system NoStart {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
-    projection Overview keyed by order {
+    projection Overview key: order {
       order: Order id
       placedAt: datetime
       on(e: OrderPlaced) { placedAt := e.at }
@@ -3978,7 +3978,7 @@ system S {
     channel Bookings { carries: Booked  delivery: broadcast  retention: ephemeral }
     aggregate Booking { guest: string  create(guest: string) { guest := guest  emit Booked { booking: id, guest: guest } } }
     policy { read Booking requires currentUser.role == clerk }
-    projection Seen keyed by booking { booking: Booking id  guest: string  on(e: Booked) { guest := e.guest } }
+    projection Seen key: booking { booking: Booking id  guest: string  on(e: Booked) { guest := e.guest } }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -4001,7 +4001,7 @@ system KeyAssign {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id }
-    projection Overview keyed by order {
+    projection Overview key: order {
       order: Order id
       placed: bool
       on(e: OrderPlaced) { order := e.order  placed := true }
@@ -4017,7 +4017,7 @@ system S {
     context C has handlers {
       aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
       event Went { p: P id }
-      projection Seen keyed by p {
+      projection Seen key: p {
         p: P id mask unless currentUser.role == admin
         on(w: Went) { p := w.p }
       }
@@ -4041,7 +4041,7 @@ system S {
     repoOnly(`    aggregate Thing has crud { name: string  operation tag() { emit Tagged { thing: id } } }
     event Tagged is tenantOwned { thing: Thing id }
     channel L { carries: Tagged  delivery: broadcast  retention: ephemeral }
-    projection Tags keyed by thing {
+    projection Tags key: thing {
       thing: Thing id
       count: int
       on(e: Tagged) { count += 1 }
@@ -4077,7 +4077,7 @@ system S {
       published event Accepted { quote: Quote id }
       channel L { carries: Accepted  delivery: broadcast  retention: ephemeral }
       policy { allow local on Quote as q when currentUser.role == customer where q.customerId == currentUser.customerId }
-      projection Overview keyed by quote {
+      projection Overview key: quote {
         quote: Quote id
         on(e: Accepted) { }
       }
@@ -5424,7 +5424,7 @@ system S {
       code: string
       operation book(amount: int) { emit Booked { ref: code, amount: amount } }
     }
-    projection Totals keyed by ref {
+    projection Totals key: ref {
       ref: string
       paid: int
       on(e: Paid) { paid := e.amount }
@@ -5452,7 +5452,7 @@ system S {
       owner: string
       operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
     }
-    projection Totals keyed by acct {
+    projection Totals key: acct {
       acct: Acct id
       paid: int
       on(e: Paid) { paid := e.amount }
@@ -6744,7 +6744,7 @@ system S {
         status: string
         operation assign() { status := "Assigned" }
       }
-      workflow scheduleWorkOrder transactional {
+      workflow scheduleWorkOrder transactional: default {
         create(workOrderId: WorkOrder id, assignTo: Technician id) {
           let tech = Technician.get(assignTo)
           precondition tech.skills.count > 0
@@ -6928,7 +6928,7 @@ system S {
     }`),
   // A workflow `send` (D-WORKFLOW-STEPS).  Each fixture is the `sendModel`
   // system with one defect in the create body or the topology.
-  "loom.workflow-send-handler": sendModel(`send Audit { qty: 1 }`, false, " transactional"),
+  "loom.workflow-send-handler": sendModel(`send Audit { qty: 1 }`, false, " transactional: default"),
   // A send joins the block's transaction, so the handler cannot run at a level
   // of its own there.
   "loom.workflow-send-isolation": `
@@ -6936,7 +6936,7 @@ system S {
   subdomain M { context C has handlers {
     aggregate Stock has crud { qty: int  operation take(n: int) { qty := qty - n } }
     command Take { stock: Stock id }
-    commandHandler Take(cmd: Take) isolation(serializable) {
+    commandHandler Take(cmd: Take) isolationLevel: serializable {
       let s = Stock.get(cmd.stock)
       s.take(1)
     }
@@ -6950,16 +6950,16 @@ system S {
   "loom.workflow-send-placement": sendModel(
     `send Release { qty: 1 }`,
     false,
-    " transactional",
+    " transactional: default",
   ).replace(
     "commandHandler ReleaseHandler(cmd: Release) { }",
     "commandHandler ReleaseHandler(cmd: Release) { send Audit { qty: 1 } }",
   ),
-  "loom.workflow-send-record": sendModel(`send Nope { }`, false, " transactional"),
+  "loom.workflow-send-record": sendModel(`send Nope { }`, false, " transactional: default"),
   "loom.workflow-send-result-unmatched": sendModel(
     `let r = send Reserve { qty: 1 }`,
     false,
-    " transactional",
+    " transactional: default",
   ),
   // A workflow's instance reads apply no field mask.
   "loom.workflow-state-mask": `
@@ -6985,7 +6985,7 @@ system S {
   "loom.workflow-step-cross-storage": sendModel(
     `send Billing.Charge { amount: 1 }`,
     true,
-    " transactional",
+    " transactional: default",
   ),
   // `step`, `undo` and `final` come in a later language version.
   "loom.workflow-steps-later-version": `
@@ -6994,7 +6994,7 @@ system S {
     context Ordering {
       command Release { qty: int }
       commandHandler ReleaseHandler(cmd: Release) { }
-      workflow Place transactional {
+      workflow Place transactional: default {
         create(qty: int) {
           step release { send Release { qty: qty } } final
         }

@@ -11,7 +11,7 @@ system Shop {
   subdomain S {
     context Sales has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { code: string }
-      workflow PlaceOrder transactional {
+      workflow PlaceOrder transactional: default {
         create(ref: string) {
           send CreateOrder { code: ref }
         }

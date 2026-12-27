@@ -133,7 +133,7 @@ describe("group-by shape gates", () => {
   it("rejects group by without a from source", async () => {
     expect(
       await codes(
-        context(`projection Nope keyed by orderId { orderId: Order id  n: int
+        context(`projection Nope key: orderId { orderId: Order id  n: int
           on(e: OrderPlaced) { n := 1 }
           group by o.status }`),
       ),
@@ -143,7 +143,7 @@ describe("group-by shape gates", () => {
   it("rejects group by over a keyed projection", async () => {
     expect(
       await codes(
-        context(`projection Nope(customer: Customer id) keyed by customerId { customerId: Customer id  orders: int
+        context(`projection Nope(customer: Customer id) key: customerId { customerId: Customer id  orders: int
           from Order as o
           group by o.customerId
           select customerId = o.customerId, orders = count() }`),

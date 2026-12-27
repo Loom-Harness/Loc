@@ -176,7 +176,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "ui.ts": 20,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
-  // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;
+  // `CommandHandlerIR.isolation`: present only on `isolationLevel: <level>`;
   // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
   // rows carry a tenant; `branchAnswer` (a create, a command and a query handler):
   // present only on a body that answers from the branches of its last statement

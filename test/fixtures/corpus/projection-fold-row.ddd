@@ -16,7 +16,7 @@ system FoldRow {
         operation place() { emit Paid { who: id, pay: money("9.00"), rate: 1.5, at: now(), home: home } }
       }
       event Paid { who: Employee id, pay: money, rate: decimal, at: datetime, home: Addr }
-      projection Overview keyed by who {
+      projection Overview key: who {
         who: Employee id
         pay: money mask unless currentUser.role == agent
         rate: decimal

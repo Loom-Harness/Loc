@@ -61,7 +61,7 @@ const SOURCE = `system Undo {
       }
       aggregate Hold has crud { order: Order id }
       event Shipped is tenantOwned { order: Order id }
-      projection Shipments keyed by order {
+      projection Shipments key: order {
         order: Order id
         times: int
         on(e: Shipped) { times := times + 1 }

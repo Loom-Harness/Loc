@@ -24,7 +24,7 @@ system HiddenRowFields {
         apply(e: Tried) { name := name }
       }
 
-      projection Codes keyed by door {
+      projection Codes key: door {
         door: Door id
         name: string
         last: string secret

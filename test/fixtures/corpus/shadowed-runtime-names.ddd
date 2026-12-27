@@ -65,7 +65,7 @@ system ShadowedRuntimeNames {
         retention: ephemeral
       }
 
-      projection BoxBoard keyed by box {
+      projection BoxBoard key: box {
         box: Box id
         found: AggregateNotFoundError?
         store: NodePgDatabase?

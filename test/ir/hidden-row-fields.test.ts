@@ -49,7 +49,7 @@ describe("a field no read answers", () => {
   it.each([
     [
       "a projection's key",
-      "projection P keyed by note { note: Note id internal  n: int  on(r: Rung) { n := 1 } }",
+      "projection P key: note { note: Note id internal  n: int  on(r: Rung) { n := 1 } }",
       "loom.mask-row-field Work/projection/P.note",
     ],
     [
@@ -120,7 +120,7 @@ describe("a field no read answers", () => {
     ],
     [
       "a projection",
-      `projection P keyed by note { note: Note id  tone: string secret  on(r: Rung) { tone := r.tone } }
+      `projection P key: note { note: Note id  tone: string secret  on(r: Rung) { tone := r.tone } }
       response NoteResponse { text: string }
       response LineResponse { size: int }
       response Tone { tone: string }
@@ -148,7 +148,7 @@ describe("a field no read answers", () => {
     ["the workflow's own state", WATCH],
     [
       "a folded column",
-      "projection P keyed by note { note: Note id  n: int internal  on(r: Rung) { n := r.volume } }",
+      "projection P key: note { note: Note id  n: int internal  on(r: Rung) { n := r.volume } }",
     ],
     [
       "an `internal` state field, read off an instance",
@@ -169,7 +169,7 @@ describe("a field no read answers", () => {
   it("is in nothing an entry serves of the three", async () => {
     const loom = await load(`${WATCH}
       channel Bells { carries: Rung  delivery: broadcast  retention: ephemeral }
-      projection P keyed by note { note: Note id  n: int internal  t: string secret
+      projection P key: note { note: Note id  n: int internal  t: string secret
         on(r: Rung) { n := r.volume  t := r.tone } }`);
     const sys = theSystem(loom);
     const contexts = sys.subdomains[0]!.contexts;

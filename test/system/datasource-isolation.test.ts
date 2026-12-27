@@ -28,7 +28,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            workflow bumpCredit transactional {
+            workflow bumpCredit transactional: default {
       create(customerId: Customer id, amount: decimal) {
               send AddCredit { id: customerId, amount: amount }
             }
@@ -67,7 +67,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            workflow bumpCredit transactional(readCommitted) {
+            workflow bumpCredit transactional: readCommitted {
       create(customerId: Customer id, amount: decimal) {
               send AddCredit { id: customerId, amount: amount }
             }
@@ -143,7 +143,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            workflow bumpCredit transactional {
+            workflow bumpCredit transactional: default {
       create(customerId: Customer id, amount: decimal) {
               send AddCredit { id: customerId, amount: amount }
             }
@@ -191,7 +191,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            workflow bumpCredit transactional {
+            workflow bumpCredit transactional: default {
       create(customerId: Customer id, amount: decimal) {
               send AddCredit { id: customerId, amount: amount }
             }
@@ -222,7 +222,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
 
   // node: the drizzle and MikroORM adapters spell the level differently, but
   // both must resolve it the same way the other backends do — the workflow's
-  // own `transactional(<level>)`, else its context's state dataSource default.
+  // own `transactional: <level>`, else its context's state dataSource default.
   // String tier: the isolation option is wiring no booted leg observes.
   const nodeModel = (platform: string, workflowHeader: string, dsIsolation = "serializable") =>
     bindUiApis(`
@@ -270,7 +270,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
   });
 
   it("node workflow's explicit isolation overrides the dataSource default", async () => {
-    const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional(repeatableRead)"));
+    const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional: repeatableRead"));
     expect(body).toMatch(/\}, "repeatable read"\)/);
     expect(body).not.toMatch(/"serializable"/);
   });

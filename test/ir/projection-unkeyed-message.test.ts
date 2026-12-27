@@ -6,7 +6,7 @@ import { parseString } from "../_helpers/parse.js";
 
 // F30 — `loom.projection-event-unkeyed` used to render ONE message for two
 // different defects.  For a KEYED projection whose event lacks the key field it
-// named the field; for a SINGLETON (no `keyed by` at all) `correlationField` is
+// named the field; for a SINGLETON (no `key:` at all) `correlationField` is
 // absent, so the same text interpolated it as the literal `undefined` and asked
 // the author to add a field nobody can name.  Refusing a keyless fold is
 // intentional (10-repositories-and-queries.md); only the wording was wrong.
@@ -32,7 +32,7 @@ system Shop {
 describe("loom.projection-event-unkeyed wording", () => {
   it("names the missing key field when the projection IS keyed", async () => {
     const m = await unkeyedMessage(`
-      projection ByOrder keyed by order {
+      projection ByOrder key: order {
         order: Order id
         n: int
         on(e: StockMoved) { n := n + 1 }
@@ -40,7 +40,7 @@ describe("loom.projection-event-unkeyed wording", () => {
     expect(m).toContain("that event has no 'order' field to route by");
   });
 
-  it("never interpolates `undefined` for a SINGLETON — it asks for `keyed by`", async () => {
+  it("never interpolates `undefined` for a SINGLETON — it asks for `key:`", async () => {
     const m = await unkeyedMessage(`
       projection Totals {
         n: int

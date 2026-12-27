@@ -284,7 +284,7 @@ workflow Fulfilment {
     send RefundAccount { id: account, amount: total }
   }
 }
-workflow Transfer transactional(serializable) { create(cmd: MoveFunds) { send Debit {…}  send Credit {…} } }
+workflow Transfer transactional: serializable { create(cmd: MoveFunds) { send Debit {…}  send Credit {…} } }
 ```
 
 ### Transactions
@@ -439,7 +439,7 @@ There is no lock construct and no automatic retry inside a request. An aggregate
 | Refused commit | Two requests that change the same rows at once can be refused by the database: a serialization failure, or a deadlock. Answers 409 `problem.concurrent-write`, nothing of the request is stored, and it can be sent again as it is; where the body may already have sent a mail, changed a file or called another service, the answer says so. A command handler that changes several loaded rows writes them in id order, so two of them do not deadlock. | today |
 | Save-time preconditions | `precondition onUpdate persisted.status == Draft else AlreadySubmitted` makes a transition hold under concurrent edits. | today |
 | Unit of work | A command handler is one transaction and reads inside it. A workflow block (`create`, `on`) is one transaction for what it writes: its sends run as written and join it, the transaction opens at the first send (a short one at the end if there is none) and commits the state row, the sends and the outbox rows together. It holds none while it reads before the first send, unless the workflow has state. A block of a workflow with state, kept as a row or as an event stream, holds its transaction from loading its instance until it commits, so requests and reactions that start or continue one instance take turns, and each sees what the one before it wrote. What a block waits for is the instance's name (workflow, tenant and key), not its row or events: a start has none yet, and two starts of one key still run one after the other. Other instances are not affected. A save of a row loaded earlier only updates it: when another request deleted the row in between, it stays deleted and the save answers 404, or 409 where the aggregate is `optimisticallyConcurrent`. | today |
-| `transactional[(level)]` on a body | Holds the transaction from the first read. `transactional(serializable)` is the documented answer for check-then-act across rows. A refused serializable commit is not retried: it answers 409 (`problem.concurrent-write`). A command handler states its level with `isolation(<level>)`; the default is the data source's `isolationLevel:`. | today |
+| `transactional[(level)]` on a body | Holds the transaction from the first read. `transactional: serializable` is the documented answer for check-then-act across rows. A refused serializable commit is not retried: it answers 409 (`problem.concurrent-write`). A command handler states its level with `isolationLevel: <level>`; the default is the data source's `isolationLevel:`. | today |
 | Multi-aggregate atomic change | A workflow block whose sends all target the same database commits them together; `transactional` adds the isolation level for check-then-act. | today |
 | `unique (…)` | The only declarative cross-row guarantee. | today |
 | `loom.effect-in-transaction` | A hint when an outside call precedes the commit. | today |

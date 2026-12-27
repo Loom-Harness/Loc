@@ -67,7 +67,7 @@ system NodeDataSafety {
       }
       channel Payments { carries: Paid  retention: ephemeral }
       channel Asks { carries: Asked  retention: ephemeral }
-      projection Totals keyed by acct {
+      projection Totals key: acct {
         acct: Account id
         paid: money
         rates: decimal
@@ -100,7 +100,7 @@ system NodeDataSafety {
       // --- projection-fold-reads-value-object ---
       valueObject Mark { n: int  note: string? }
       event Hit { acct: Account id, m: Mark }
-      projection Last keyed by acct {
+      projection Last key: acct {
         acct: Account id
         mark: Mark = Mark { n: 0 }
         seen: Mark?

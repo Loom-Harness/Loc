@@ -424,7 +424,7 @@ system DevPlatform {
             }
 
             // Transactional workflow with explicit isolation level.
-            workflow promoteToProduction transactional(serializable) {
+            workflow promoteToProduction transactional: serializable {
               create(buildId: Build id) requires currentUser.role == admin {
                   send PromoteBuild { id: buildId, env: "production" }
               }

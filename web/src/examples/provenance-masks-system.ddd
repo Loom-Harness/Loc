@@ -121,7 +121,7 @@ system Payroll {
       criterion TopPerformers(min: int) of Employee = this.rating >= min
       criterion HighEarners of Employee = this.salary >= 100000
 
-      workflow closeMonth transactional {
+      workflow closeMonth transactional: default {
         create(department: Department id) requires currentUser.role == hr || currentUser.role == admin {
           send StartMonth { id: department }
           let staff = Employee.all(InDepartment(department), page: { offset: 0, limit: 500 })

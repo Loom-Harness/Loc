@@ -435,7 +435,7 @@ system S {
   },
   "CommandHandler.isolation": {
     resolves: "loom.value-unknown",
-    fixture: slotFx(menuSys({ handler: "isolation(serialisable)" }), "serialisable"),
+    fixture: slotFx(menuSys({ handler: "isolationLevel: serialisable" }), "serialisable"),
   },
   "Channel.delivery": {
     resolves: "loom.value-unknown",
@@ -474,6 +474,6 @@ system S {
   },
   "Workflow.isolation": {
     resolves: "loom.value-unknown",
-    fixture: slotFx(menuSys({ workflow: "transactional(serialisable)" }), "serialisable"),
+    fixture: slotFx(menuSys({ workflow: "transactional: serialisable" }), "serialisable"),
   },
 };

@@ -483,7 +483,7 @@ const readSys = (body: string) =>
       abstract aggregate Party is optimisticallyConcurrent { name: string }
       aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
       aggregate Widget is optimisticallyConcurrent, has crud { code: string }
-      projection Overview keyed by orderId {
+      projection Overview key: orderId {
         orderId: Widget id
         total: int
         on(e: Placed) { total := total + e.qty }

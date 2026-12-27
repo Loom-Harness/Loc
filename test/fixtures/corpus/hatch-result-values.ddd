@@ -15,7 +15,7 @@ system HatchResultValues {
       error Declined { missing: money, until: datetime }
       event Paid { account: Account id, amount: money }
       aggregate Account is optimisticallyConcurrent, has crud { owner: string }
-      projection Paying keyed by account {
+      projection Paying key: account {
         account: Account id
         paid: money mask unless currentUser.role == hr
         on(p: Paid) { paid := paid + p.amount }

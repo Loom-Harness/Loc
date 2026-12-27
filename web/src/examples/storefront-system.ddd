@@ -197,7 +197,7 @@ system StorefrontSystem {
       // precondition throws and the order creation rolls back too.
       // Invoke via POST /workflows/checkout with body
       //   { customerId, walletId, productId, unitPrice: { amount, currency }, qty }
-      workflow checkout transactional {
+      workflow checkout transactional: default {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }

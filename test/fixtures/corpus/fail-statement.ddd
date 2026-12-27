@@ -74,7 +74,7 @@ system FailStatement {
         }
       }
 
-      workflow Move transactional {
+      workflow Move transactional: default {
         create(src: Account id, dst: Account id, amt: int): int or Refused {
           let r = send Charge { acct: src, n: amt }
           match r {

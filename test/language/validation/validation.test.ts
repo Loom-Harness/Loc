@@ -1861,7 +1861,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
           o.addCredit(cmd.amount)
         }
 
-        workflow topUp transactional {
+        workflow topUp transactional: default {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
           send AddCreditCustomer { id: customerId, amount: amount }
@@ -2141,7 +2141,7 @@ language Domain { term Customer { plural: Customers } }
             o.addCredit(cmd.amount)
           }
 
-          workflow w transactional(${level}) {
+          workflow w transactional: ${level} {
       create(customerId: Customer id, amount: decimal) {
             send AddCreditCustomer { id: customerId, amount: amount }
           }

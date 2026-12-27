@@ -157,7 +157,7 @@ system BankingSystem {
       // thing rolls back.  Both accounts must already exist.
       // Invoke via POST /workflows/transfer_funds with body
       //   { fromAccount, toAccount, amount: { amount, currency } }
-      workflow transferFunds transactional {
+      workflow transferFunds transactional: default {
         create(fromAccount: Account id, toAccount: Account id, amount: Money) {
           precondition transferAmountMustBePositive: amount.amount > 0
           precondition transferMustBeBetweenTwoDifferentAccounts: fromAccount != toAccount

@@ -35,7 +35,7 @@ system Banking {
         }
       }
 
-      workflow RegisterAccount transactional {
+      workflow RegisterAccount transactional: default {
         create(holder: string, balance: Money) {
           precondition holderMustNotAlreadyHaveAnAccount: Registration.isEmailAvailable(holder)
           send CreateAccount { holder: holder, balance: balance }

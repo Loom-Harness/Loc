@@ -213,7 +213,7 @@ describe("parsing & validation of examples", () => {
         }
     }
 
-        workflow noop transactional {
+        workflow noop transactional: default {
       create(amount: decimal) {
           precondition amount > 0
         }

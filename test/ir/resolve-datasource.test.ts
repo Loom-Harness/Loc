@@ -186,7 +186,7 @@ describe("resolveWorkflowIsolation", () => {
 system Sys {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent { x: int }
-    workflow doIt transactional(serializable) {
+    workflow doIt transactional: serializable {
       create() { }
     }
   } }
@@ -207,7 +207,7 @@ system Sys {
 system Sys {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent { x: int }
-    workflow doIt transactional {
+    workflow doIt transactional: default {
       create() { }
     }
   } }
@@ -228,7 +228,7 @@ system Sys {
 system Sys {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent { x: int }
-    workflow doIt transactional {
+    workflow doIt transactional: default {
       create() { }
     }
   } }
@@ -250,7 +250,7 @@ system Sys {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent { x: int }
     aggregate B persistedAs: eventLog { y: int }
-    workflow doIt transactional {
+    workflow doIt transactional: default {
       create() { }
     }
   } }

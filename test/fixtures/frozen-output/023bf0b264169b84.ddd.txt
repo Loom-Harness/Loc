@@ -1,4 +1,4 @@
-// Every transaction a `transactional(<level>)` workflow opens runs at that
+// Every transaction a `transactional: <level>` workflow opens runs at that
 // level: its command `create` and its reactions — an `on(e)` reactor and an
 // event-started `create` — alike (`bodyIsolation`, src/ir/plan/
 // workflow-transaction.ts).  A workflow without `transactional` pins none, so
@@ -37,7 +37,7 @@ system WorkflowReactionIsolation {
       }
       criterion InBin(b: Bin id) of Item = bin == b
       // Serializable: its event-started `create` and its `on` reactor.
-      workflow Pinned transactional(serializable) {
+      workflow Pinned transactional: serializable {
         bin: Bin id
         create(e: BinCleared) by e.bin {
           let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })

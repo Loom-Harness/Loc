@@ -39,7 +39,7 @@ system R {
         operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
       }
       channel Ev { carries: Paid  retention: ephemeral }
-      projection Totals keyed by acct {
+      projection Totals key: acct {
         acct: Acct id
         paid: int
         on(e: Paid) { paid := e.amount }
