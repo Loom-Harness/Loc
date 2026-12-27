@@ -85,13 +85,6 @@ function storeRefused(leak: MaskedStore, source: string): LoomDiagnostic {
   };
 }
 
-/** A `migration` block that copies a masked value where its mask is lost. */
-export function validateMigrationMasks(loom: LoomModel, diags: LoomDiagnostic[]): void {
-  const copies = migrationCopies(loom);
-  for (const leak of copies.stores) diags.push(storeRefused(leak, leak.unit));
-  reportExposures(copies.exposures, diags);
-}
-
 /** Whether a declaration of `ctx` hides a field from some reader. */
 const hidesAField = (ctx: BoundedContextIR): boolean =>
   [
@@ -101,6 +94,13 @@ const hidesAField = (ctx: BoundedContextIR): boolean =>
     ...ctx.projections.map((p) => ({ fields: p.stateFields })),
     ...ctx.workflows.map((w) => ({ fields: w.stateFields ?? [] })),
   ].some((h) => h.fields.some((f) => fieldMask(f) || f.access === "secret"));
+
+/** A `migration` block that copies a masked value where its mask is lost. */
+export function validateMigrationMasks(loom: LoomModel, diags: LoomDiagnostic[]): void {
+  const copies = migrationCopies(loom);
+  for (const leak of copies.stores) diags.push(storeRefused(leak, leak.unit));
+  reportExposures(copies.exposures, diags);
+}
 
 export function validateMaskSinks(
   ctx: BoundedContextIR,
