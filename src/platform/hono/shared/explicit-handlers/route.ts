@@ -10,7 +10,7 @@ import {
   EVENT_STREAM_METHOD,
   recordsEvents,
 } from "../../../../generator/typescript/event-stream-read.js";
-import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { openOnWork, repositoryRef } from "../../../../generator/typescript/open-repository.js";
 import {
   answerHeld,
@@ -31,12 +31,11 @@ import { entryLimits } from "../../../../ir/plan/rate-limit.js";
 import { readCall } from "../../../../ir/plan/read-signature.js";
 import { commitsApart } from "../../../../ir/plan/workflow-sends.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
-import {
-  type ApiIR,
-  type EnrichedBoundedContextIR,
-  exprUsesCurrentUser,
-  type FindIR,
-  type RouteIR,
+import type {
+  ApiIR,
+  EnrichedBoundedContextIR,
+  FindIR,
+  RouteIR,
 } from "../../../../ir/types/loom-ir.js";
 import {
   pagedRowRead,
@@ -51,7 +50,7 @@ import {
 import { type RoutedParamSource, routedParamBindings } from "../../../../ir/util/routed-handler.js";
 import { blankTsLiterals } from "../../../../util/ts-scan.js";
 import { gateActs } from "../body-acts.js";
-import { WORK } from "../body-frame.js";
+import { currentUserLine, WORK } from "../body-frame.js";
 import { commandMiddlewareLines } from "../command-entry.js";
 import { answeredPage, answerLines, answerSchema } from "../handler-answer.js";
 import { pagedListCall, pagedListSchema } from "../paged-list-route.js";
@@ -225,11 +224,6 @@ function emitPagedRunHandler(
         evaluated,
       })
     : undefined;
-  if (call?.bindsPrincipal ?? evaluated.some(exprUsesCurrentUser)) {
-    out.push(
-      `    const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
-    );
-  }
   out.push(
     ...renderWorkflowStmtChunks(
       gates,
@@ -306,11 +300,17 @@ function emitPagedRunHandler(
     `    const result = await ${repoVar}.${pageMethodName(ctx, run.aggName, pagedRunFindName(run))}(${call.args.join(", ")});`,
   );
   const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
-  out.push(...maskBind(runMasked, "route"));
+  out.push(...maskBind(runMasked));
   out.push(...answerLines(answeredPage(run.aggName, "result", ctx, h.name), 200));
   out.push(`  },`);
   out.push(`);`);
   return [head, out];
+}
+
+/** `body` with the caller and the `work` it names bound ahead of it. */
+function framed(body: readonly string[], database: string | undefined): string[] {
+  const lines = [...currentUserLine(body, "    "), ...body];
+  return [...bindsWork(lines, database), ...lines];
 }
 
 /** The request's `work`, for a body that names it: on the database of its context, in
@@ -367,7 +367,7 @@ export function emitRouteHandler(
   // item serialized.
   if (!h.extern && h.returnType && pagedReturn(h.returnType)) {
     const [head, body] = emitPagedRunHandler(api.name, route, h, ctx);
-    return [...head, ...bindsWork(body, database), ...body];
+    return [...head, ...framed(body, database)];
   }
   const request = bindRouteRequest({ route, h, ctx });
   const { materialised } = request;
@@ -377,8 +377,6 @@ export function emitRouteHandler(
     ctx,
     request,
     hatchHost,
-    hostPrincipal,
-    starts: start !== undefined,
     emitTrace,
   });
   const { paramExprs } = locals;
@@ -416,8 +414,7 @@ export function emitRouteHandler(
       effects,
       counts: entryLimits(h, ctx).length > 0 || start?.dispatch.counted === true,
     }),
-    ...bindsWork(written, database),
-    ...written,
+    ...framed(written, database),
     `  },`,
     `);`,
   ];

@@ -253,7 +253,7 @@ export function entryHandlerBody(
   const hasEmit = workflowEmits(h.statements).length > 0;
   const counted = countedEntry(h, ctx, paramExprs, crossOrg, principal, mode === "dispatch");
   out.push(...counted.lines);
-  out.push(...maskBind(answersMasked(h.returnType, ctx), mode));
+  out.push(...maskBind(answersMasked(h.returnType, ctx)));
   out.push(`    const __rollback = new Error("expected failure");`);
   out.push(`    let ${REFUSED} = undefined as ${refusalType(er, ctx)} | undefined;`);
   const inTx: string[] = [];

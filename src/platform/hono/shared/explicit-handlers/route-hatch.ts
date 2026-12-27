@@ -31,13 +31,7 @@ import type { Materialised } from "./request.js";
 import { maskBind } from "./responses.js";
 import { type AnsweredBody, exitLines, type RouteAnswers } from "./route-answers.js";
 import type { RequestLocals } from "./route-registration.js";
-import {
-  CURRENT_USER_BIND,
-  externImplRef,
-  type Handler,
-  handlerKebab,
-  hasDispatchEntry,
-} from "./shared.js";
+import { externImplRef, type Handler, handlerKebab, hasDispatchEntry } from "./shared.js";
 
 /** An extern handler's route body: no DSL body — no workflow statements.  The
  *  generated wrapper (`handlerHatch`: gates, unit of work, call, commit, events)
@@ -54,7 +48,7 @@ export function hatchBody(at: {
   readonly answers: RouteAnswers;
 }): AnsweredBody {
   const { h, ctx, hatchHost, materialised, answers } = at;
-  const { paramExprs, principalAtDoor } = at.locals;
+  const { paramExprs } = at.locals;
   const { hasReturn, success } = answers;
   const out: string[] = [];
   const hatch = handlerHatch(h, ctx, hatchHost)!;
@@ -71,7 +65,7 @@ export function hatchBody(at: {
   /** The serialized `__result`, and the lines ahead of it. */
   const writtenAnswer = (t: TypeIR): HatchAnswer => {
     if (success.body === "id-object") return { pre: [], value: "__result" };
-    const mask = maskBind(answersMasked(t, ctx, "written"), dispatched ? "dispatch" : "route");
+    const mask = maskBind(answersMasked(t, ctx, "written"));
     const own = inTx
       ? answeredInTransaction(t, "__result", ctx, h.name, declaredErrors, ctx.name, "written")
       : undefined;
@@ -124,7 +118,6 @@ export function hatchBody(at: {
     }
     return { lines: out, dispatch };
   }
-  if (hatch.ctx.principal && !principalAtDoor) out.push(CURRENT_USER_BIND);
   out.push(...wrapper);
   return { lines: out };
 }

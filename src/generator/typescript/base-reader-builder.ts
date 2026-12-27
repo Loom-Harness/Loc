@@ -546,7 +546,7 @@ function baseReadHandlerHead(
 ): string[] {
   if (gates.length === 0 && masked.size === 0) return [];
   return [
-    `${pad}const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
+    `${pad}const currentUser = ${T.requestWork}(c).caller.user ?? null;`,
     ...gates.map(
       (g) =>
         `${pad}if (!currentUser || !(${renderModuleExpr(ladderPredicates(findLadder(g.find))[0])})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,

@@ -21,7 +21,6 @@ import {
 } from "../../../generator/typescript/codec-spelling.js";
 import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import {
-  authModule,
   barrel,
   inContext,
   NODE_MODULES,
@@ -175,9 +174,7 @@ function emitHistoryRoute(
   out.push(`  async (c) => {`);
   out.push(`    const { id } = c.req.valid("param");`);
   if (findGateUsesCurrentUser(find)) {
-    out.push(
-      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
-    );
+    out.push(`    const currentUser = ${T.requestWork}(c).caller.user;`);
   }
   if (findGate) {
     // The history read is the derived find `history`, so its 403 `detail` is

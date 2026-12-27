@@ -52,7 +52,7 @@ describe("node/Hono projection `requires` gate emission", () => {
   it("a gated projection reads currentUser and throws 403 before the query", async () => {
     const r = await routes();
     const body = handlerBody(r, "AdminOrders");
-    expect(body).toContain('.get("currentUser")');
+    expect(body).toContain("const currentUser = work.caller.user;");
     expect(body).toMatch(
       /if \(!\(.*currentUser\.role === "admin"\)\)+ throw new ForbiddenError\("Forbidden: projection AdminOrders"\);/,
     );

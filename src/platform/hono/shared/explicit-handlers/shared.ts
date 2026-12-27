@@ -1,14 +1,10 @@
 // What every part of a context's route and dispatch emission names: the handler,
-// its file and dispatch spellings, the caller bind.
+// its file and dispatch spellings.
 
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../../generator/_symbols/plan.js";
-import {
-  authModule,
-  contextFiles,
-  handlerImplModule,
-} from "../../../../generator/typescript/layout.js";
+import { contextFiles, handlerImplModule } from "../../../../generator/typescript/layout.js";
 import type { CachedHandlerRead } from "../../../../ir/plan/cache.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import type { EntryKind } from "../../../../ir/plan/entry-surface.js";
@@ -23,9 +19,6 @@ import type {
 } from "../../../../ir/types/loom-ir.js";
 import { commandedOperation, handlerAction } from "../../../../ir/util/handler-action.js";
 import { snake } from "../../../../util/naming.js";
-
-/** A route handler body's binding of the request principal. */
-export const CURRENT_USER_BIND = `    const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
 
 export type Handler = CommandHandlerIR | QueryHandlerIR;
 

@@ -1265,17 +1265,12 @@ language Domain { term Order { plural: Orders } }
       expect(mw).toMatch(/return user as User;/);
     });
 
-    it("aggregate operation referencing currentUser gains a User parameter and the route threads currentUser into the call", async () => {
+    it("aggregate operation referencing currentUser gains a User parameter, which its gated function reads off the work", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
       const order = nodeFile(files, "domain/order.ts")!;
       expect(order).toMatch(/cancel\([^)]*currentUser: User[^)]*\)/);
       expect(order).toMatch(/currentUser\.role/);
-      const route = apiRoutes(files);
       const dispatch = [...files].find(([p]) => p.endsWith("orders/dispatch.ts"))![1];
-      // The context's Variables map doesn't declare `currentUser`, so the
-      // read goes through a cast (`(c as unknown as { get(k: "currentUser") … })`)
-      // — a bare `c.get("currentUser")` fails to type-check (key never).
-      expect(route).toMatch(/const currentUser = \(c as unknown as \{ get\(k: "currentUser"\)/);
       expect(dispatch).toMatch(/cancelOrder\(work, order/);
     });
 

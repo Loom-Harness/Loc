@@ -844,9 +844,7 @@ function emitQueryProjectionRoute(
     if (gateParams.length > 0)
       out.push(`    const { ${gateParams.map((q) => q.name).join(", ")} } = args;`);
     if (gate && exprUsesCurrentUser(gate)) {
-      out.push(
-        `    const currentUser = (__c as unknown as { get(k: "currentUser"): ${TT.User} }).get("currentUser");`,
-      );
+      out.push(`    const currentUser = ${TS.requestWork}(__c).caller.user;`);
     }
     if (gate) {
       out.push(

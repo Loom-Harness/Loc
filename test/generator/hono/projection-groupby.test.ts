@@ -81,7 +81,7 @@ describe("hono grouped aggregation `requires` gate", () => {
     const files = await generateSystemFiles(withPlurals(GATED));
     const routes = [...files].find(([k]) => k.endsWith("api/routes.ts"))![1];
     const p = [...files].find(([k]) => k.endsWith("host/query-projections.store.ts"))![1];
-    expect(routes).toContain('.get("currentUser")');
+    expect(routes).toContain("const currentUser = work.caller.user;");
     expect(routes).toContain(
       'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError("Forbidden: projection AdminSalesByStatus");',
     );

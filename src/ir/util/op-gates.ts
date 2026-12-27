@@ -406,32 +406,6 @@ export function createBodyUsesCurrentUser(agg: {
   return createBodyStatements(agg).some(stmtUsesCurrentUser);
 }
 
-/** True when a workflow / handler body constructs (`let x = Agg.create(…)`) an
- *  aggregate whose create body reads `currentUser`, at any depth — the body
- *  must then bind a principal to pass the factory.  Complements
- *  {@link workflowNeedsCurrentUser}, which answers for the operations a body
- *  calls. */
-export function bodyCreatesNeedCurrentUser(
-  statements: readonly WorkflowStmtIR[],
-  ctx: {
-    aggregates: readonly {
-      name: string;
-      creates?: readonly OperationIR[];
-      persistedAs?: string;
-    }[];
-  },
-): boolean {
-  let found = false;
-  for (const top of statements) {
-    walkWorkflowStmtsDeep(top, (s) => {
-      if (found || s.kind !== "factory-let") return;
-      const agg = ctx.aggregates.find((a) => a.name === s.aggName);
-      if (agg && createBodyUsesCurrentUser(agg)) found = true;
-    });
-  }
-  return found;
-}
-
 /** True for a `requires` enrichment put on an operation because of a masked
  *  field (`src/ir/enrich/mask-gates.ts`): the write of one, or a lookup by one.
  *  It is no gate the author chose for the operation. */

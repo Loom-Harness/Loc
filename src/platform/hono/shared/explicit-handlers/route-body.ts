@@ -280,12 +280,7 @@ export function routeBody(at: {
     const retExpr = reads.answered(v, (e) =>
       renderExprWithParams(e, paramExprs, "this", readScope),
     );
-    out.push(
-      ...maskBind(
-        sent === undefined && answersMasked(type, ctx),
-        dispatchesRecord ? "dispatch" : "route",
-      ),
-    );
+    out.push(...maskBind(sent === undefined && answersMasked(type, ctx)));
     // A `T?` entity return answers its miss as the find-absence 404: bind the
     // value once, refuse null, serialize the binding.
     const absentIs404 = !!ret && routedAbsenceAnswers404(h, ctx);
