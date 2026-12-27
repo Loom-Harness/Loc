@@ -206,6 +206,7 @@ import { originOf } from "../macro-origin.js";
 import { resolvePageLink } from "../page-link.js";
 import { sendAnswer } from "../send-result.js";
 import { stdFunction } from "../stdlib.js";
+import { headsApiMember } from "../ui-apis.js";
 import type { DeclIndex } from "./decl-index.js";
 import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.js";
 import { primitiveFieldType } from "./primitive-fields.js";
@@ -1100,7 +1101,7 @@ export class Elaborator {
       return Ty.prim("bool");
     }
     if (f.selectAggregates && name === "count") return Ty.prim("int");
-    if (f.ctx || f.ui || f.e2e) {
+    if ((f.ctx || f.ui || f.e2e) && !(f.ui && headsApiMember(name, node))) {
       const enums = this.index.enumsDeclaringValue(name, node);
       const e = enums[0];
       if (e)
