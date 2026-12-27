@@ -16,7 +16,7 @@
 //   red        report the failed run on the issue of each kind that failed
 //   recovered  close an issue once no workflow's latest run on `main` fails in it
 //
-// Both then CATCH UP: GitHub does not deliver every `workflow_run` event, and a job
+// Both then CATCH UP: a `workflow_run` event can fail to arrive, and a job
 // cut off by its own time limit ends `cancelled`, which wakes neither mode.  So each
 // run also reports every workflow whose latest run on `main` is red and is on no
 // issue yet.
