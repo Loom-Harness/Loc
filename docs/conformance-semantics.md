@@ -2295,6 +2295,43 @@ the conforming backends, and the fix that established it.
 - **Provenance.** #8307, #8309, #8329. Tier: **behavioral** —
   `test/behavioral/wire-golden/stored-number-range.json`.
 
+### RS-50 · A request key the route does not declare is a 422 at that key, never dropped
+- **Guarantee.** An HTTP request carries only what its route reads. A query key
+  the route does not declare, or a field its JSON body record does not declare,
+  is refused with `field.unknown` at that key. The answer names the key and
+  lists the accepted ones, in the message and in `params: { field, accepted }`,
+  beside the other faults of the same input (a misspelt field also leaves a
+  required one missing). Nested records, lists of records and the matching arm
+  of a union are checked the same way. An answer lists at most 20 such keys.
+- **A field the route does not write.** Where the route is one aggregate's
+  create or operation, a body field the aggregate's response record has and the
+  route does not take (`id`, `rowVersion`, a `managed` field) is refused with
+  `field.read-only` instead, in the same shape: it exists and cannot be set
+  here. The answer is the same for every caller, so it never confirms a name a
+  caller may not see: an `internal`, `secret` or `mask unless` field is refused
+  as `field.unknown`. So is every field but `id` and `rowVersion` where not all
+  callers of the route may read the record: its by-id read has a gate, asks for
+  a sign-in the route does not, or is not served, or a `deny`, a conditional
+  read level or a filter on `currentUser` leaves some callers without a row.
+- **What the runtime reads.** `page`, `pageSize`, `sort` and `dir` are declared
+  by the routes that page. The `tenant` query parameter is accepted on the
+  link-only `GET` routes that read it, and nowhere else. Headers are not checked.
+- **Trigger.** `GET /api/orders?status=open` on a list with no such parameter;
+  `POST /api/orders {"code": "A", "colour": "red"}`.
+- **Observable.** `422`, `errors: [{ pointer: "/status", code: "field.unknown",
+  params: { field: "status", accepted: ["page", "pageSize", "sort", "dir"] } }]`.
+- **Not part of the guarantee (named).** A route whose body is a `raw body` or a
+  form: a foreign client dictates that format, so what it adds, to the body or
+  the query, is ignored. A route that takes no body, such as an operation
+  without parameters or a `DELETE`, reads none and accepts any (RS-39); its
+  query is checked.
+  An event and a stored row are not requests, so a key that another version of
+  the model wrote is still accepted.
+- **Conforms.** node (both persistence adapters). The frozen backends drop the
+  key.
+- **Provenance.** #3868. Tier: **behavioral** — `test/behavioral/unknown-input.mjs`,
+  since the typed client of a `test e2e` block cannot send such a key.
+
 ## Adding a rule
 
 When a cross-backend runtime bug is fixed:

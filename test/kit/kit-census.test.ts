@@ -88,7 +88,7 @@ describe("runtime kit census", () => {
       if (f === "platform/auth/session-cookie.ts") continue;
       // `serve()` ships with a project that has a route, and the writer of a
       // `reply { }` block with one that has such a block; both are checked below.
-      if (f === "platform/route.ts" || f === "platform/reply.ts") continue;
+      if (["route", "known-input", "reply"].some((n) => f === `platform/${n}.ts`)) continue;
       // The row marks, the wait for an act and the unit of work ship with the gates
       // modules (`src/generator/typescript/gates-builder.ts`); their verbatim-copy
       // check is below.
@@ -134,6 +134,9 @@ describe("runtime kit census", () => {
     );
     expect(files.get("d/platform/route.ts")).toBe(
       readFileSync(join(root, "platform/route.ts"), "utf8"),
+    );
+    expect(files.get("d/platform/known-input.ts")).toBe(
+      readFileSync(join(root, "platform/known-input.ts"), "utf8"),
     );
     expect(files.has("d/platform/reply.ts")).toBe(false);
     for (const f of ["row", "gate", "work"])

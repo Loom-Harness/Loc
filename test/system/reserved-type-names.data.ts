@@ -53,6 +53,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "LateStoreCall",
     // Nor does its record of a row (`platform/gate.ts`), which names the `work` it is for.
     "HandedWork",
+    // Nor does its route registration (`platform/route.ts`).
+    "KnownBeside",
     // The kit's reply writer (`platform/reply.ts`) binds no model name.
     "AnswerContext",
     "Wire",

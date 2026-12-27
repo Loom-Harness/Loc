@@ -2939,6 +2939,9 @@ export function generateTypeScriptForContexts(
     if ([...out.values()].some((text) => text.includes(module)))
       out.set(file, kitFile("node", file));
   }
+  // `serve()` imports the check of what a request may carry.
+  if (out.has(NODE_FILES.route))
+    out.set(NODE_FILES.knownInput, kitFile("node", NODE_FILES.knownInput));
 
   // The test clock ships as kit source, only for a model whose tests move time.
   if (system && usesTestClock(system.sys)) {

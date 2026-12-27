@@ -20,15 +20,18 @@ import {
 } from "../../../../generator/typescript/read-record.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
-import { requiresSignIn } from "../../../../ir/plan/entry-surface.js";
+import { type EntrySurface, requiresSignIn } from "../../../../ir/plan/entry-surface.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
+import { linkOnlyRoutes } from "../../../../ir/plan/link-tenant.js";
 import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
 import { outsideEffects } from "../../../../ir/plan/outside-effects.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
 import { entryLimits } from "../../../../ir/plan/rate-limit.js";
+import { readOnlyInputFields } from "../../../../ir/plan/read-only-input.js";
 import { readCall } from "../../../../ir/plan/read-signature.js";
+import { tenantSourceOf } from "../../../../ir/plan/tenant-source.js";
 import { commitsApart } from "../../../../ir/plan/workflow-sends.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import {
@@ -38,6 +41,7 @@ import {
   type FindIR,
   type RouteIR,
 } from "../../../../ir/types/loom-ir.js";
+import { tenantContextPlan } from "../../../../ir/util/current-tenant.js";
 import {
   pagedRowRead,
   pagedRunArgs,
@@ -49,6 +53,7 @@ import {
   returnedListRead,
 } from "../../../../ir/util/paged-run.js";
 import { type RoutedParamSource, routedParamBindings } from "../../../../ir/util/routed-handler.js";
+import { LINK_TENANT_PARAM } from "../../../../util/principal.js";
 import { blankTsLiterals } from "../../../../util/ts-scan.js";
 import { gateActs } from "../body-acts.js";
 import { WORK } from "../body-frame.js";
@@ -349,6 +354,8 @@ export function emitRouteHandler(
   database?: string,
   /** The deployable's contexts, which a started workflow may send to. */
   contexts: readonly EnrichedBoundedContextIR[] = [ctx],
+  /** What the deployable answers, and to whom.  Absent for a dispatch entry. */
+  surface?: EntrySurface,
 ): string[] {
   // Whether the route's caller is resolved: a deployable with no sign-in emits
   // no principal module, so a body there is handed no principal.
@@ -417,6 +424,45 @@ export function emitRouteHandler(
     ...bindsWork(written, database),
     ...written,
     `  },`,
+    ...knownBeside(
+      readsLinkTenant(api.name, route, ctx, cacheHost) ? [LINK_TENANT_PARAM] : [],
+      surface && request.bodySlots.length > 0
+        ? readOnlyInputFields(
+            h,
+            ctx,
+            request.bodySlots.map((s) => s.wire),
+            api.name,
+            surface,
+          )
+        : [],
+    ),
     `);`,
   ];
+}
+
+/** The keys the route knows beside its declared ones (`KnownBeside`), as the last
+ *  argument of `serve()`; none, no argument. */
+function knownBeside(query: readonly string[], readOnly: readonly string[]): string[] {
+  const given = Object.entries({ query, readOnly }).filter(([, keys]) => keys.length > 0);
+  if (given.length === 0) return [];
+  return [`  { ${given.map(([k, keys]) => `${k}: ${JSON.stringify(keys)}`).join(", ")} },`];
+}
+
+/** Whether the runtime reads the tab's tenant from the query of `route`: a link a
+ *  browser follows, on a deployable that consults the operating tenant. */
+function readsLinkTenant(
+  apiName: string,
+  route: RouteIR,
+  ctx: EnrichedBoundedContextIR,
+  host: CacheHost | undefined,
+): boolean {
+  if (!host || route.method !== "GET") return false;
+  const { sys, deployable } = host;
+  const source = tenantSourceOf(sys, deployable);
+  if (source?.kind === "path" || !tenantContextPlan(sys, deployable.contextNames, source).gate)
+    return false;
+  const api = sys.apis.find((a) => a.name === apiName);
+  if (!api) return false;
+  const links = linkOnlyRoutes([{ ...api, routes: [route] }], [ctx], sys.subdomains);
+  return links.length > 0;
 }

@@ -21,6 +21,9 @@ const DIR = "src/platform/hono/shared/skeleton-shell";
 /** The modules the shell may import, from the repository root. */
 const ALLOWED = new Set([
   "src/generator/_auth/claim-decode.ts",
+  "src/generator/_kit/kit.ts",
+  // The table of project file names, for the kit file the shell copies.
+  "src/generator/typescript/layout.ts",
   "src/ir/plan/referenced-delete.ts",
   // Orders the contract's own operations; it reads their method and path alone.
   "src/ir/plan/route-order.ts",

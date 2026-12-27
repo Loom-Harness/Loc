@@ -799,7 +799,7 @@ answers a raw body or a redirect) carries the tab's tenant as the `tenant`
 query parameter, and the node backend reads it on those routes in place of
 `x-tenant-context`. Membership still decides entry; a tenant entered without one
 needs a reason, which a link cannot send, so the request answers 400. Every
-other route ignores the parameter. A route may not bind its own `tenant` query
+other route refuses the parameter with a 422. A route may not bind its own `tenant` query
 parameter (`loom.route-tenant-param-reserved`), and a frozen backend refuses the
 link.
 
