@@ -19,7 +19,10 @@ system SignOutUi {
       aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
+        operation greet() { emit CustomerGreeted { customer: id } }
       }
+      event CustomerGreeted { customer: Customer id }
+      channel Live { carries: CustomerGreeted  delivery: broadcast  retention: ephemeral }
     }
   }
   api SalesApi has routes(of: Sales)

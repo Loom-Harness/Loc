@@ -120,12 +120,6 @@
     "removeItem": "Remove"
   },
   "imports": {
-    "form-op-module": [
-      {
-        "from": "../api/client",
-        "named": ["ApiError"]
-      }
-    ],
     "primitive-button": [
       {
         "from": "@/components/ui/button",

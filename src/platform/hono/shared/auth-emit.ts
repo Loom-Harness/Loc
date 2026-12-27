@@ -82,7 +82,7 @@ import {
   RETURN_TO_URL_PATTERN,
   SIGN_IN_FAILED_PARAM,
 } from "../../../util/return-to.js";
-import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
+import { RUNTIME_HEADERS, SESSION_USER_PARAM } from "../../../util/runtime-wire-names.js";
 import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
@@ -733,7 +733,10 @@ const sessionUser = (claims: UserClaims): string => encodeURIComponent([${sessio
     ? `
   // The page says whose session it was opened in: sign-ins in other tabs share
   // the cookie.  A caller that is no page of the app sends no such header.
-  const openedBy = c.req.header("${RUNTIME_HEADERS.sessionUser}");
+  // An event stream carries no header, so its address names the user.
+  const openedBy =
+    c.req.header("${RUNTIME_HEADERS.sessionUser}") ??
+    (route?.endsWith("/realtime/events") ? c.req.query("${SESSION_USER_PARAM}") : undefined);
   if (openedBy !== undefined && openedBy !== sessionUser(claims)) {
     c.header("${RUNTIME_HEADERS.sessionUser}", sessionUser(claims));
     return unauthorized(c, "another user is signed in than the one this page was opened by");

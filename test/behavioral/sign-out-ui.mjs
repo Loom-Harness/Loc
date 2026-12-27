@@ -172,6 +172,27 @@ export async function signOutProbe(page, origin) {
     if (customers.includes("typed by demo")) throw new Error("the second user saved the first one's form");
     await asleep.close();
   });
+  await check("an event stream of another user's page is refused", async () => {
+    await logIn(page, "demo");
+    const me = (await page.request.get(meUrl)).headers()["x-session-user"];
+    const connect = (user) =>
+      page.evaluate(
+        async (url) => {
+          const stop = new AbortController();
+          // The harness holds an open stream's headers back, so no answer is a yes.
+          const answer = await Promise.race([
+            fetch(url, { credentials: "include", signal: stop.signal }).then((r) => r.status),
+            new Promise((resolve) => setTimeout(() => resolve(200), 2000)),
+          ]);
+          stop.abort();
+          return answer;
+        },
+        `${meUrl.replace(ME, "/realtime/events")}?sessionUser=${encodeURIComponent(user)}`,
+      );
+    const own = await connect(me);
+    const others = await connect("someone-else");
+    if (own !== 200 || others !== 401) throw new Error(`own ${own}, another user's ${others}`);
+  });
   await check("a store kept in the browser belongs to the user who filled it", async () => {
     const note = page.getByTestId("note");
     await logIn(page, "demo");
