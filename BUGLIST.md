@@ -14,4 +14,4 @@ State of 27 December, about 17:55 UTC, main 85847bfbf1. Criteria: HANDOVER-BUG9.
 | unheld |  |
 
 Holders set by the coordinator on 27 December: 8929 EVT2; 8906 ARCH1; 8870 BUG15; 8893 LEAK1; 8916 8065 TOOL1; 8935 8936 WEB1.
-Later holders: 8942 8616 TOOL1; 8944 8945 UI1; 8948 BUG15; 8937 UI1; 8939 BUGX; 8940 BUG15; 8943 claimed on claude/workflow-start-once.
+Later holders: 8942 LANG1; 8616 BUGX; 8944 8945 UI1; 8948 BUG15; 8937 UI1; 8939 BUGX; 8940 BUG15; 8943 claimed on claude/workflow-start-once.
