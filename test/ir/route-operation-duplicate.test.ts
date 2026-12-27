@@ -39,10 +39,11 @@ describe("an operation named like a workflow's start", () => {
   const twice = `workflow Twice { create(fooId: Foo id) { let f = Foo.get(fooId) } }`;
 
   it("is refused when a routed handler takes the start's name", async () => {
-    const handler = `commandHandler StartTwice(fooId: Foo id) { let f = Foo.get(fooId) }`;
-    expect(await errors(`route POST "/x/{fooId}" -> C.StartTwice`, `${twice}\n${handler}`)).toEqual(
-      [CODE],
-    );
+    const handler = `command Poke { fooId: Foo id }
+    commandHandler StartTwice(p: Poke) { let f = Foo.get(p.fooId) }`;
+    expect(await errors(`route POST "/x/{fooId}" send C.Poke`, `${twice}\n${handler}`)).toEqual([
+      CODE,
+    ]);
   });
 
   it("is not reported for a route of the start's own at another path, named by the workflow", async () => {
