@@ -1,5 +1,6 @@
 import { fansOutToReplicas } from "../../../ir/plan/channel-plan.js";
 import { ref } from "../../_imports/symbol.js";
+
 // Generated `http/channels.ts` — the broker transport module (M-T4.4
 // slices 2–4, design §4–5).  Emitted only when the deployable wires at
 // least one broker-bound channelSource via `channels:`; channel-less
@@ -37,6 +38,7 @@ import {
 import { CHANNEL_CONSUMER, CHANNEL_RECONNECT } from "../../_channels/delivery-policy.js";
 import { decodeField, type WireValueObjectFields } from "../../_channels/wire-codec.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed, tsPrivate } from "../../_imports/ts.js";
+import { LogEvents } from "../../_obs/log-events.js";
 import { TS_RUNTIME } from "../../_symbols/plan.js";
 import { tsEnvelopeInstant } from "../codec-spelling.js";
 import { authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
@@ -174,6 +176,7 @@ export function renderChannelsModule(
             "  /** The raising principal's tenant (ruling D1) — this deployable's",
             "   * reactor runs as the system principal OF this tenant. */",
             "  tenantid?: string;",
+            "  sentfrom?: string;",
             "  /** The originating user id — audit and logs only. */",
             `  ${DELIVERY_ENVELOPE.attr.causedBy}?: string;`,
           ]
@@ -699,10 +702,11 @@ export function renderChannelsModule(
             " * is omitted, never sent as null (CloudEvents extensions are strings). */",
             "function originAttributes(",
             `  origin: ${TT.EventOrigin} | null,`,
-            `): Pick<EventEnvelope, "${DELIVERY_ENVELOPE.attr.tenant}" | "${DELIVERY_ENVELOPE.attr.causedBy}"> {`,
+            `): Pick<EventEnvelope, "${DELIVERY_ENVELOPE.attr.tenant}" | "${DELIVERY_ENVELOPE.attr.causedBy}" | "${DELIVERY_ENVELOPE.attr.sentFrom}"> {`,
             "  if (origin === null) return {};",
             "  return {",
-            "    ...(origin.tenant === null ? {} : { tenantid: origin.tenant }),",
+            "    // Named on every tenant event: a consumer that finds none does not guess it.",
+            `    ...(origin.tenant === null ? {} : { tenantid: origin.tenant, ${DELIVERY_ENVELOPE.attr.sentFrom}: origin.sentFrom ?? origin.tenant }),`,
             `    ...(origin.causedBy === null ? {} : { ${DELIVERY_ENVELOPE.attr.causedBy}: origin.causedBy }),`,
             "  };",
             "}",
@@ -710,8 +714,17 @@ export function renderChannelsModule(
             "/** The inverse: the origin a received envelope names, or null when it",
             " * names none (a producer without auth, a timer-raised event). */",
             `function originOf(envelope: EventEnvelope): ${TT.EventOrigin} | null {`,
-            `  const { tenantid, ${DELIVERY_ENVELOPE.attr.causedBy} } = envelope;`,
+            `  const { tenantid, ${DELIVERY_ENVELOPE.attr.causedBy}, ${DELIVERY_ENVELOPE.attr.sentFrom} } = envelope;`,
             `  if (tenantid === undefined && ${DELIVERY_ENVELOPE.attr.causedBy} === undefined) return null;`,
+            "  if (tenantid !== undefined) {",
+            "    // Sender unknown: no user of the envelope's is taken on trust.",
+            `    if (${DELIVERY_ENVELOPE.attr.sentFrom} === undefined) {`,
+            `      ${ref(tsNamed(obsModule("log"), "baseLogger"))}.${LogEvents.envelopeSenderUnknown.level}({ event: "${LogEvents.envelopeSenderUnknown.event}", tenant_context: tenantid, type: envelope.type, id: envelope.id });`,
+            "      return { tenant: tenantid, causedBy: null };",
+            "    }",
+            "    // Between two tenants only the system and the sending one cross.",
+            `    if (${DELIVERY_ENVELOPE.attr.sentFrom} !== tenantid) return { tenant: tenantid, causedBy: null, actor: null, cause: null, sentFrom: ${DELIVERY_ENVELOPE.attr.sentFrom} };`,
+            "  }",
             `  return { tenant: tenantid ?? null, causedBy: ${DELIVERY_ENVELOPE.attr.causedBy} ?? null };`,
             "}",
             "",

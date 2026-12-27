@@ -326,6 +326,13 @@ export const LogEvents = {
     level: "warn",
     fields: ["event_type", "tenant_context", "reason"],
   },
+  /** A tenant event's envelope names no sending tenant (`sentfrom`): its
+   *  `causedby` is not taken on trust. */
+  envelopeSenderUnknown: {
+    event: "envelope_sender_unknown",
+    level: "warn",
+    fields: ["tenant_context", "type", "id"],
+  },
   /** The tenant purge job ran without `--confirm`: what it would delete from one
    *  database.  Fields as on `tenantPurged`. */
   tenantPurgePlanned: {
