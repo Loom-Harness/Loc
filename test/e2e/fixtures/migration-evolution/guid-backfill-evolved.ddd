@@ -1,3 +1,5 @@
+version 1
+
 // Guid backfill evolution gate — EVOLVED model (v2), paired with
 // field-default-base.ddd (v1).  The ONE difference is a required `guid` field
 // added to an aggregate already in the migration baseline, filled for the

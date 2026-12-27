@@ -1,3 +1,5 @@
+version 1
+
 // The ways a masked value leaves through what a body returns: each exit here but
 // `Whole`, whose answer the serializer masks, copies `Emp.pay` into its result
 // (#7841).  The compiler refuses each of them.

@@ -1,3 +1,5 @@
+version 1
+
 // A `File` field bound to an `objectStore` — the root `POST /files` +
 // `GET /files/{key}` pair every backend mounts for it (M-T1.2).
 //

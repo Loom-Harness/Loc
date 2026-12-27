@@ -1,3 +1,5 @@
+version 1
+
 // The crud `update` is a JSON Merge Patch (RFC 7396, RS-47): a key the body
 // leaves out keeps the stored value, `null` clears an optional field, and a
 // value sets it.  `null` on a REQUIRED field is refused at the wire (422,

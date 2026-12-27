@@ -1,3 +1,5 @@
+version 1
+
 // `ignoring` filter-bypass clause (named-filter-bypass.md §11) on .NET (the
 // EF `IgnoreQueryFilters`).  Compiles every read site under
 // `dotnet build /warnaserror`:

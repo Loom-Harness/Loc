@@ -1,3 +1,5 @@
+version 1
+
 // Repro: workflow `sweep` and aggregate `Sweep` both map to table `sweeps`.
 // `ddd parse` is clean (loom.workflow-name-collision is case-sensitive);
 // the generated node backend fails tsc (duplicate `sweeps` table) and the

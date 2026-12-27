@@ -1,3 +1,5 @@
+version 1
+
 // The built-in `Money` value object and `Currency` enum: a model names them
 // without declaring them.  `Currency` is the ISO 4217 codes written bare
 // (`currency: EUR`); `Money` is `{ amount: money, currency: Currency }`.

@@ -1,3 +1,5 @@
+version 1
+
 // A UI test that gives the optional fields of a create form a value: the page
 // object fills the inputs the form shows, and leaves the ones the test omits.
 system OptionalCreate {

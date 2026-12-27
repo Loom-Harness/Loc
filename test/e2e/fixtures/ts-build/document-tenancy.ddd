@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-02 Slice B — a PRINCIPAL-referencing capability filter
 // (`filter this.tenantId == currentUser.tenantId`) on a `shape: document`
 // aggregate, on the Hono/Drizzle (node) backend.  A document aggregate stores

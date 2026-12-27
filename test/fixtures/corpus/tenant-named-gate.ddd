@@ -1,3 +1,5 @@
+version 1
+
 // A header source (`tenant: header "x-tenant"`) in a system with no membership aggregate
 // (docs/tenancy.md): the header only NAMES the tenant, and naming one admits nobody.
 // The switch gate reads the registry through its own read scope, so only a

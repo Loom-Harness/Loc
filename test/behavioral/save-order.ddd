@@ -1,3 +1,5 @@
+version 1
+
 // Requests that change the same rows at once (`save-order.mjs`).
 system SaveOrder {
   subdomain Bank {

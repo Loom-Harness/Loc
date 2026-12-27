@@ -1,3 +1,5 @@
+version 1
+
 // One detail page whose dialogs are opened more than once, which only a browser
 // can show.  Booted by `run-ui.mjs` (`textProbe: "reopened-dialog"`).
 system ReopenedDialog {

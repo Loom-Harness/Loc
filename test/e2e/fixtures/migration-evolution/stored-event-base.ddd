@@ -1,3 +1,5 @@
+version 1
+
 // Stored-event evolution gate — release 1.  An event-sourced account whose
 // deposits are appended to the log by this release and replayed by the next.
 // `__PLATFORM__` is swapped by the harness.

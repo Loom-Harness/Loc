@@ -1,3 +1,5 @@
+version 1
+
 // GROUP BY: a GROUPED query-time projection (M-T4.2) — `group by <col>, …`
 // makes the aggregate/per-row `select` MIX legal.  One row per distinct value
 // of the grouping columns, aggregates computed per group IN SQL

@@ -1,3 +1,5 @@
+version 1
+
 // OIDC turnkey auth on Phoenix (D-AUTH-OIDC) — an `auth { oidc }` block makes
 // the generated Auth plug a REAL OIDC verifier (joken + joken_jwks against the
 // issuer's JWKS), pulls {:joken, ...} + {:joken_jwks, ...} + :inets/:ssl into

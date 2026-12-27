@@ -1,3 +1,5 @@
+version 1
+
 // shape: `money` LITERALS written in a unit-test body — an operation argument,
 // a create input, a domain-service argument and a matcher's expected value —
 // the witness that each one reaches the backend's exact decimal, never a

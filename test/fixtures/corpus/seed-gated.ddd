@@ -1,3 +1,5 @@
+version 1
+
 // Whom a create gate judges (docs/auth.md → "The system principal";
 // D-REACTOR-SYSTEM-PRINCIPAL): everybody.  A user is judged as signed in.  A reaction
 // and the first-boot `seed` run as the system principal, which passes only a gate that

@@ -1,3 +1,5 @@
+version 1
+
 // shape: an empty list literal `[]` as one branch of a ternary.
 //
 // The ternary's type is the other branch's list type, and the `[]` has to be

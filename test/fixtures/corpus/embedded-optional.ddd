@@ -1,3 +1,5 @@
+version 1
+
 // shape: embedded with an OPTIONAL single containment (`contains note: Memo?`)
 // left unset — the null jsonb cell must round-trip on every backend.
 system EmbOpt {

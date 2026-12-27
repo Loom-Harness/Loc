@@ -5,6 +5,8 @@
 // This pins that the tagged-union method signature + the route translation
 // compile under strict tsc.
 
+version 1
+
 context Shop {
   // An `error` payload — the route maps a result tagged with it to a 404
   // ProblemDetails instead of serializing it as a 200 body.

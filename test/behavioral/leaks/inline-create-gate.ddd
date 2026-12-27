@@ -1,3 +1,5 @@
+version 1
+
 // A create written in a workflow or a command handler, for a caller the
 // aggregate's create refuses: by its own `requires`, and by `policy { write }`.
 system LeakInlineCreate {

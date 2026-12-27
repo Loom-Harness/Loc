@@ -9,6 +9,8 @@
 //
 // Pack-neutral: the matrix injects `design: <pack>` per shard.
 
+version 1
+
 system ActionShowcase {
 
   subdomain Sales {

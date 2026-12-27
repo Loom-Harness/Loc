@@ -1,3 +1,5 @@
+version 1
+
 // The delivery relay's runtime checks (delivery-relay.mjs): one durable event,
 // two listeners — a keyed fold that records arrival order and a keyed
 // workflow whose effect is rolled back when the event is poison — and a

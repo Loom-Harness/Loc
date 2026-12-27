@@ -1,0 +1,59 @@
+version 1
+
+// Roster bounded context — minimal test fixture exercising
+// reference-collection join tables (`X id[]` fields).
+//
+// Two aggregates with a many-to-many relationship from Trainer to
+// Pokemon:
+//   - `party`  — references to up to six Pokemon a trainer carries
+//   - `caught` — every Pokemon they've ever caught
+//
+// Both lower to join tables (`trainer_party`, `trainer_caught`) with
+// composite PK + ordinal position.  The `holdingInParty` find
+// demonstrates `this.<refColl>.contains(...)` lowered to a subquery
+// against the join table.
+subdomain Roster {
+context Roster has handlers {
+
+  aggregate Pokemon is optimisticallyConcurrent, has crud {
+    species: string check speciesIsRequired: species.trim().length > 0
+    level: int
+    invariant levelMustBeAtLeastOne: level >= 1
+    invariant levelCannotExceedOneHundred: level <= 100
+    derived display: string = species
+  }
+
+  aggregate Trainer is optimisticallyConcurrent, has crud {
+    name: string check trainerNameIsRequired: name.trim().length > 0
+    party: Pokemon id[]
+    caught: Pokemon id[]
+    invariant partyCannotHoldMoreThanSixPokemon: party.count <= 6
+    derived partyIsFull: bool = party.count == 6
+    operation addToParty(pokemon: Pokemon id) {
+      precondition partyMustHaveRoomForAnotherPokemon: party.count < 6
+      party += pokemon
+      caught += pokemon
+    }
+    operation removeFromParty(pokemon: Pokemon id) {
+      precondition partyMustNotBeEmpty: party.count > 0
+      party -= pokemon
+    }
+    derived display: string = name
+  }
+
+  criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
+}
+}
+
+// The deployment: one node backend hosting the context, persisted to postgres.
+system Roster {
+  storage db { type: postgres }
+  resource rosterState { for: Roster, kind: state, use: db }
+  api RosterApi has routes(of: Roster)
+  deployable roster { platform: node, contexts: [Roster], dataSources: [rosterState], serves: RosterApi }
+}
+
+language Domain {
+  term Pokemon { plural: Pokemons }
+  term Trainer { plural: Trainers }
+}

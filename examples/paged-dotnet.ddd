@@ -1,3 +1,5 @@
+version 1
+
 // The paged list read on the .NET backend — exercises P3b generic-carrier
 // emission (Paged<T> record + CountAsync/Skip/Take repository + paged CQRS
 // query/handler + controller page/pageSize action) under

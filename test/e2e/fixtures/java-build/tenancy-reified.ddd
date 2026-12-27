@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-01 residual — a PRINCIPAL (tenancy) capability filter AND-ed into a
 // REIFIED `criterion` retrieval on java.  A retrieval whose `where:` is exactly
 // a criterion reference reads via `JpaSpecificationExecutor.findAll(spec)`,

@@ -3,7 +3,7 @@
 // `if let` and answers `notFound`, a `match` statement over a union result,
 // the statement and value forms of a variant `match` over a parse result, and a
 // value object replaced by a copy `with` one field changed.
-version 0
+version 1
 
 system Library {
   context Lending {

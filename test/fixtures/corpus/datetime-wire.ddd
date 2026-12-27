@@ -1,3 +1,5 @@
+version 1
+
 // RS-38 — the `datetime` wire form is MILLISECONDS (ledger `F2-W-06`,
 // D-ABSENT-JOIN-DATETIME-WIRE).
 //

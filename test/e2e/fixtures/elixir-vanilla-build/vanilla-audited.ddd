@@ -1,3 +1,5 @@
+version 1
+
 // Per-action `audited` on the VANILLA (plain Ecto/Phoenix, non-Ash) foundation
 // — audit-and-logging.md.  The vanilla codegen now EMITS audit-record capture
 // for all three audited command shapes, the port of the node / .NET / Java /

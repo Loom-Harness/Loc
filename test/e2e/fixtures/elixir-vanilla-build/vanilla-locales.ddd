@@ -1,3 +1,5 @@
+version 1
+
 // RUNTIME LOCALE NEGOTIATION on Phoenix HEEx — the fixture that makes the
 // per-PR Elixir gate COMPILE the locale plug, the LiveView `on_mount` hook, the
 // generated matcher, the `<html lang dir>` root layout, the app-shell

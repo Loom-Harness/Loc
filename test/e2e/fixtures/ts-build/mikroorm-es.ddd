@@ -1,3 +1,5 @@
+version 1
+
 // MikroORM event-sourcing fixture (appliers, MikroORM edition): a
 // `persistence: mikroorm` node deployable hosting a `persistedAs: eventLog`
 // aggregate.  Exercises the EntityManager event store (read stream → fold,

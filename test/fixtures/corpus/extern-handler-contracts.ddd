@@ -1,3 +1,5 @@
+version 1
+
 // Every result shape a hand-written (`extern`) handler can declare, and the
 // types its scaffolded stub imports.
 //

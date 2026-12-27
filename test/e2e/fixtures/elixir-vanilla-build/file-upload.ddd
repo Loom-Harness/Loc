@@ -1,3 +1,5 @@
+version 1
+
 // File upload/download on Elixir/Phoenix (M-T1.2 slice 2d).  A `File` field
 // stores its FileRef ({url,key,contentType,size}) in a :map (jsonb) column; the
 // deployable serves app-level POST /files / GET /files/:key over the bound

@@ -1,3 +1,5 @@
+version 1
+
 // A save-time precondition (`precondition onUpdate|onDelete <expr> else <Error>`):
 // the predicate is checked by the store, atomically with the write it guards.
 //

@@ -1,3 +1,5 @@
+version 1
+
 // `x with { field: value }`: a value object or a payload record with some fields
 // replaced.  The value it starts from stays as it was, every field left out is kept, and a
 // value object's invariants run on the result.

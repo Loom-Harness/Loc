@@ -1,3 +1,5 @@
+version 1
+
 // A command handler is one transaction on every backend.  Its loop saves each
 // row at the end of its iteration, then a later row refuses: the handler
 // answers 422 and none of the rows it saved before the failure stay.

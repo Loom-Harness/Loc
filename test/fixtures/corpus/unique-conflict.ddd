@@ -1,3 +1,5 @@
+version 1
+
 // A `unique (...)` natural-key invariant, enforced by the database on every
 // leg: a duplicate write answers 409 with one RFC 7807 body, never a 201 and
 // never a 500.

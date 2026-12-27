@@ -1,3 +1,5 @@
+version 1
+
 // A file is read through the row that holds it, wherever the row stores it.
 // Checked by `file-access.mjs`.
 //

@@ -1,3 +1,5 @@
+version 1
+
 // Seed data on a deployable that keeps state in two databases: `Sales` on
 // the `main` storage, `Billing` on `ledger`.  Each database runs the datasets
 // of its own contexts at first boot and keeps its own seed marker.  Both

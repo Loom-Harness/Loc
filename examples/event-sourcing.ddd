@@ -1,3 +1,5 @@
+version 1
+
 // Event-sourcing example (appliers A2) — a ledger Account whose truth is
 // its event stream.  The `create` and `operation` bodies decide and `emit`;
 // the `apply(...)` blocks fold events into state.  Hosted on Hono, the

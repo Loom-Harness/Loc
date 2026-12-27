@@ -1,3 +1,5 @@
+version 1
+
 // shape: a GUARDED not-null rule (`x != null when …`) whose field the request
 // leaves out — on the aggregate and on a value-collection element.
 //

@@ -1,3 +1,5 @@
+version 1
+
 // A handler that changes a row and then removes it: the change is saved while the
 // row is there (its event is raised, its history row written), then the row goes.
 //

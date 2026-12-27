@@ -1,3 +1,5 @@
+version 1
+
 // shape: a command handler body that changes a row loaded before a branch INSIDE the
 // branch — an `if let` branch, a `match` arm — around ordinary calls on the
 // same row.

@@ -1,3 +1,5 @@
+version 1
+
 // The state of an event-sourced aggregate before any event assigns it.  Each
 // field starts at its declared default, else `null` for `T?`, else its type's
 // zero, so a read answers and a `when` gate decides right after the create,

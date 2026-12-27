@@ -1,3 +1,5 @@
+version 1
+
 // The OIDC login shell on the frontends that render no api call.
 //
 // `auth: ui` plus an `auth { oidc }` system over static pages: every route

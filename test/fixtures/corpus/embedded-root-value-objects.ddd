@@ -1,3 +1,5 @@
+version 1
+
 // Single value objects on the root of a `shape: embedded` aggregate.  The root
 // is a normal row, so each is its leaf columns there, as on a relational root;
 // only the contained part folds into JSON.

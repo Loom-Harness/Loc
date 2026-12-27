@@ -1,3 +1,5 @@
+version 1
+
 // shape: a NAMED rule whose predicate reads an entity-part COLLECTION — the
 // witness that a rule's wire `params` carry only the values a message can
 // print (scalars, ids, enums, value objects), never a collection or a part.

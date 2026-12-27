@@ -1,3 +1,5 @@
+version 1
+
 // The absent-claim rule where a row rule runs over an event log
 // (`absent-claim-rules.ddd` holds the other places): the rule's `when` is
 // decided in memory, and a caller without the claim reads no stream.

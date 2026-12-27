@@ -1,3 +1,5 @@
+version 1
+
 // A bare number written where the model declares a `money`: every argument of a call, every
 // answer of a body and a later arm of a `match` hold a decimal value, as `total := 5` does.
 system NumberSlots {

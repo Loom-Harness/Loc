@@ -1,3 +1,5 @@
+version 1
+
 // What a workflow's `create` answers when the value does not leave as it is held
 // in memory: amounts at their fixed scale, a whole second without a fraction, a
 // value object as its fields, an omitted optional as null, and the workflow's own

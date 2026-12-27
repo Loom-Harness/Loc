@@ -1,3 +1,5 @@
+version 1
+
 // `list + item`: a new list, one item longer; the list on the left stays as it was.
 // It is how an operation adds to a list inside a value object, which never changes: the
 // object is replaced, so its invariants run on the longer list.

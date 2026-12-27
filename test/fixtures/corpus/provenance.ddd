@@ -1,3 +1,5 @@
+version 1
+
 // Provenanced stored fields (provenance.md): each write to a `provenanced`
 // field becomes an immutable per-write-site rule snapshot.  Backend-only;
 // the value and its lineage ride the wire together as ONE `Provenanced<T>`

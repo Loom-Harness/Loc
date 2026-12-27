@@ -1,3 +1,5 @@
+version 1
+
 // `observe` on the write join points: a body run after the write, in the
 // save's transaction, reading the row after the write (`this`) and before it
 // (`persisted`).

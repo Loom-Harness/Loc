@@ -1,0 +1,151 @@
+// ── Inventory subdomain — split out of the Acme ERP project.
+// A top-level `subdomain` composes into the single `system` declared in
+// main.ddd (implicit-system-composition).
+
+// A root-level (ambient) value object declared at file scope, alongside
+// the `system` whose Inventory context constructs it by name in operation
+// bodies (`Quantity { … }`).  Root-level VOs in the same document are
+// constructible from any context here — see findValueObjectByName /
+// checkBuilderCallType.  (It references the imported UnitOfMeasure enum.)
+valueObject Quantity {
+  value: decimal
+  unit: UnitOfMeasure
+  invariant quantityCannotBeNegative: value >= 0
+  derived label: string = value + " " + unit
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  INVENTORY — products, warehouses and stock on hand.
+// ════════════════════════════════════════════════════════════════════
+subdomain Inventory {
+  context Inventory has handlers {
+
+    enum MovementKind { Receipt, Issue, Transfer, Adjustment }
+
+    event StockReceived { item: StockItem id, quantity: decimal, at: datetime }
+    event StockIssued   { item: StockItem id, quantity: decimal, at: datetime }
+
+    aggregate Product is optimisticallyConcurrent, has crud {
+      sku: string check skuMayContainOnlyUppercaseLettersDigitsAndHyphens: sku.matches("^[A-Z0-9-]*$")
+      name: string check productNameIsRequired: name.trim().length > 0
+      uom: UnitOfMeasure = Each
+      unitCost: Money
+      active: bool = true
+      invariant skuIsRequired: sku.length > 0
+      derived display: string = sku
+    }
+
+    aggregate Warehouse is optimisticallyConcurrent, has crud {
+      code: string
+      name: string check warehouseNameIsRequired: name.trim().length > 0
+      location: Address
+      invariant warehouseCodeIsRequired: code.length > 0
+      derived display: string = code
+    }
+
+    // Stock on hand for a (product, warehouse) pair.  guid identity is
+    // explicit; `lastCountedAt` is server-stamped (`managed`).
+    aggregate StockItem is optimisticallyConcurrent, has crud {
+      productId: Product id
+      warehouseId: Warehouse id
+      onHand: Quantity
+      reorderPoint: decimal = 0
+      lastCountedAt: datetime managed
+
+      derived belowReorder: bool = onHand.value <= reorderPoint
+      derived display: string = onHand.label
+
+      invariant reorderPointCannotBeNegative: reorderPoint >= 0
+
+      operation receive(qty: Quantity) {
+        precondition receivedQuantityMustBePositive: qty.value > 0
+        onHand := Quantity { value: onHand.value + qty.value, unit: onHand.unit }
+        emit StockReceived { item: id, quantity: qty.value, at: now() }
+      }
+
+      operation issue(qty: Quantity) {
+        precondition issuedQuantityMustBePositive: qty.value > 0
+        precondition quantityCannotExceedStockOnHand: onHand.value >= qty.value
+        onHand := Quantity { value: onHand.value - qty.value, unit: onHand.unit }
+        emit StockIssued { item: id, quantity: qty.value, at: now() }
+      }
+
+      operation markCounted() {
+        lastCountedAt := now()
+      }
+
+      test "stock cannot be issued below the quantity on hand" verifies TC-INV-1 {
+        let s = StockItem.create(
+          productId: "00000000-0000-0000-0000-000000000001",
+          warehouseId: "00000000-0000-0000-0000-000000000002",
+          onHand: { value: 5, unit: Each },
+          reorderPoint: 1
+        )
+        s.receive(Quantity { value: 10, unit: Each })
+        expect(s.issue(Quantity { value: 100, unit: Each })).toThrow()
+      }
+    }
+
+    // An append-only movement record (its own guid identity).
+    aggregate StockMovement is optimisticallyConcurrent, has crud {
+      productId: Product id
+      fromWarehouse: Warehouse id?
+      toWarehouse: Warehouse id?
+      kind: MovementKind
+      quantity: Quantity
+      occurredAt: datetime managed
+      derived display: string = "Movement " + kind
+      invariant movedQuantityMustBePositive: quantity.value > 0
+    }
+
+    // Criterion over a plain column == parameter — SQL-lowerable, unlike
+    // a value-object-member comparison (`onHand.value <= reorderPoint`
+    // lives only in the in-memory `belowReorder` derived above).
+    criterion InWarehouse(w: Warehouse id) of StockItem = warehouseId == w
+
+    retrieval ItemsToRecount(w: Warehouse id) of StockItem {
+      where InWarehouse(w)
+      sort:  [reorderPoint desc]
+    }
+
+    criterion ProductsBySku(sku: string) of Product = this.sku == sku
+    criterion ProductsActive of Product = this.active == true
+    criterion WarehousesByCode(code: string) of Warehouse = this.code == code
+    criterion StockItemsByProduct(productId: Product id) of StockItem = this.productId == productId
+    criterion StockMovementsByProduct(productId: Product id) of StockMovement = this.productId == productId
+
+    command CountStockItem { id: StockItem id }
+    commandHandler CountStockItemHandler(cmd: CountStockItem) {
+      let o = StockItem.get(cmd.id)
+      o.markCounted()
+    }
+
+    // Non-transactional cycle-count sweep: page a warehouse's stock and
+    // stamp each row's count time (per-iteration save commits as it goes).
+    workflow recountWarehouse {
+      create(w: Warehouse id) {
+        let items = StockItem.all(ItemsToRecount(w), page: { offset: 0, limit: 100 })
+        for s in items {
+          send CountStockItem { id: s.id }
+        }
+      }
+    }
+
+    seed default {
+      Product { sku: "WIDGET-1", name: "Standard Widget", uom: Each,
+                unitCost: { amount: 3.50, currency: USD }, active: true }
+      Product { sku: "GADGET-2", name: "Deluxe Gadget", uom: Each,
+                unitCost: { amount: 8.00, currency: USD }, active: true }
+      Warehouse { code: "WH-MAIN", name: "Main Distribution Centre",
+                  location: { line1: "10 Logistics Rd", city: "Springfield", region: "IL", postalCode: "62702", country: US } }
+    }
+  }
+}
+
+language Domain {
+  term Product { plural: Products }
+  term Warehouse { plural: Warehouses }
+  term StockItem { plural: StockItems }
+  term StockMovement { plural: StockMovements }
+  term recountWarehouse { plural: recountWarehouses }
+}

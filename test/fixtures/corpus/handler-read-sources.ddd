@@ -1,3 +1,5 @@
+version 1
+
 // A query handler that answers what another part of the model already answers: a
 // sent query's result, a projection's row, a workflow's instance.  Answered
 // whole, such a value goes out as its own read shows it, a masked field still

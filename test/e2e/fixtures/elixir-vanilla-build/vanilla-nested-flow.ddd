@@ -1,3 +1,5 @@
+version 1
+
 // Nested control flow (and the non-flat statement kinds) inside vanilla (plain
 // Ecto/Phoenix) workflow bodies.
 // Before this, the vanilla emitter lowered a `for-each` body / `if-let` branch

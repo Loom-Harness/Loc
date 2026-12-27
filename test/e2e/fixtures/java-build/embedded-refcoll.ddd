@@ -1,3 +1,5 @@
+version 1
+
 // shape: embedded with a reference collection (`X id[]`) — the jsonb
 // id-array column rides a per-target AttributeConverter so the bare id
 // `value`s serialise through the Jackson FormatMapper (M-T6.19).

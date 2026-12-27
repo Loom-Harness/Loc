@@ -1,3 +1,5 @@
+version 1
+
 // A workflow's instance rows belong to the tenant that started them, and are keyed
 // by (tenant, correlation key) (docs/tenancy.md → "Workflow instances"): the
 // instance routes answer a caller of another tenant with an empty list and a 404,

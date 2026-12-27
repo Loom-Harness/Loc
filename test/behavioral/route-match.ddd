@@ -1,3 +1,5 @@
+version 1
+
 // Which route's rule a request is held to, where two patterns fit one path
 // (docs/auth.md → "Routes answered without sign-in").  `route-match.mjs` calls
 // the generated node code with and without a token.

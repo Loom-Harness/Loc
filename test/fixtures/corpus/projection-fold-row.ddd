@@ -1,3 +1,5 @@
+version 1
+
 // The row of a folded projection, holding each kind of stored value: a masked
 // money, a decimal, a date, an enum and a value object kept as columns, one of
 // them a decimal.  Every kind leaves the list and the by-key read in its declared

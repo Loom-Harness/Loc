@@ -1,3 +1,5 @@
+version 1
+
 // Tenant-scoped folded projections (`fold-tenancy.ts`).  A fold over events of
 // `tenantOwned` producers stamps each row with the event's tenant (read from
 // the event metadata — the dispatching frame's event origin), keys the row by

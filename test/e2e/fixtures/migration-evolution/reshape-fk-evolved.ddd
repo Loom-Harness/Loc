@@ -1,3 +1,5 @@
+version 1
+
 // Reshape FK gate — EVOLVED model (v2): `Cart` is reshaped to a document; `Order`
 // survives and still references it, also through `spare`, a reference an entry
 // between the two adds.

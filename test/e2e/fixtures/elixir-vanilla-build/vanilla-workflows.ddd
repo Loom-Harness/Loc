@@ -1,3 +1,5 @@
+version 1
+
 // Slice 5c body-lowering follow-up — exercises `factory-let` and
 // `op-call` body lowering on a vanilla workflow.  The fixture's
 // `createAndComplete` workflow creates a Task then immediately calls

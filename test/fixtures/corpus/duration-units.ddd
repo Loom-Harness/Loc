@@ -1,3 +1,5 @@
+version 1
+
 // A duration as a whole number: `toDays()` / `toHours()` / `toMinutes()`,
 // each cut TOWARD ZERO on every backend (a negative span of 2 days 23 h 59 min
 // is -2 days, -71 hours, -4319 minutes — never -3 / -72).  Hosts disagree by

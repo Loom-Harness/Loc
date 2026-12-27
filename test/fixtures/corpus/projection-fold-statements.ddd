@@ -1,3 +1,5 @@
+version 1
+
 // Folded projection — the FULL pure-fold statement vocabulary, not just `:=`.
 //
 // `checkProjections` (src/ir/validate/checks/projection-checks.ts, `foldImpurity`)

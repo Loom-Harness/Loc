@@ -1,3 +1,5 @@
+version 1
+
 // A workflow whose state holds value objects: one required, one absent at
 // first, one nested with money, decimals and an absent part.  The row stores
 // their leaf columns; the body works on the objects, before and after a reload,

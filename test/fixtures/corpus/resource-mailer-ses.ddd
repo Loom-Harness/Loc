@@ -1,3 +1,5 @@
+version 1
+
 // The Amazon SES mailer observed at runtime.  Every leg boots this against an
 // in-process SES fake (test/support/fakes/ses.mjs) over the emulation core,
 // reached through the endpoint override the client reads

@@ -1,3 +1,5 @@
+version 1
+
 // shape: embedded for the Python backend: the root stays a normal
 // queryable row — `id` plus its flattened scalar / `X id` columns,
 // exactly like the relational root — but each containment folds into one

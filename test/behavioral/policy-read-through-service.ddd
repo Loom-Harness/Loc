@@ -1,3 +1,5 @@
+version 1
+
 // `policy { read X requires … }` decides who may read X through a domain
 // service too.
 //

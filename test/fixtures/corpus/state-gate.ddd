@@ -1,3 +1,5 @@
+version 1
+
 // `when` canCommand state gate (criterion.md): the operation evaluates the
 // predicate before mutating and auto-exposes a GET can-query companion.
 system WhenShop {

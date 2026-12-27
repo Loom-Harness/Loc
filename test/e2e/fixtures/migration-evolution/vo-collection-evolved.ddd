@@ -1,3 +1,5 @@
+version 1
+
 // Value-collection evolution gate (M-T2.15 / #2864 D1) — the EVOLVED model (v2).
 //
 // Paired with vo-collection-base.ddd (v1).  The ONLY difference is the added

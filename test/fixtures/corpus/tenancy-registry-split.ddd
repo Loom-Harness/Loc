@@ -1,3 +1,5 @@
+version 1
+
 // A flat registry on one deployable, and an `auth: required` deployable beside
 // it that hosts only shared (`crossTenant`) data.
 //

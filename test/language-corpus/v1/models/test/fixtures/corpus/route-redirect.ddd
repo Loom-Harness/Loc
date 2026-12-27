@@ -1,0 +1,67 @@
+version 1
+
+// A redirect is a success status the api keys by the sent record
+// (`httpStatus Go -> 302`) whose reply names the target in a
+// `header "Location"` binding; there is no redirect kind.  The Location must
+// be a same-origin path, the deployable's own origin, or one of its
+// `origins:` — checked when the route answers, so a stored link that points
+// elsewhere answers 500 `problem.redirect-not-allowed` instead of an open
+// redirect.
+system RouteRedirect {
+  subdomain Links {
+    context Links has handlers {
+      aggregate Link is optimisticallyConcurrent {
+        code: string
+      }
+      response Target {
+        url: string
+      }
+      query Go {
+        code: string
+      }
+      queryHandler Go(q: Go): Target {
+        return Target { url: "/landing/" + q.code }
+      }
+      query Away {
+        host: string
+      }
+      queryHandler Away(q: Away): Target {
+        return Target { url: "https://" + q.host + "/welcome" }
+      }
+    }
+  }
+  api LinksApi has routes(of: Links) {
+    httpStatus Go -> 302
+    httpStatus Away -> 303
+    route GET "/s/{code}" send Links.Go reply { url: header "Location" }
+    route GET "/away" send Links.Away { host: query "to" } reply { url: header "Location" }
+  }
+  storage pg { type: postgres }
+  resource linksState { for: Links, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Links]
+    dataSources: [linksState]
+    serves: LinksApi
+    origins: ["https://shop.example"]
+    port: 4000
+  }
+
+  test e2e "the host aggregate's reads stay plain" against d {
+    expect(LinksApi.listLinks().items.length).toBe(0)
+    expect(LinksApi.getLinkById(id: "00000000-0000-4000-8000-000000000000")).toThrow(404)
+  }
+
+  test e2e "a redirect answers its status with the Location the record names" against d {
+    expect(LinksApi.go(code: "abc").url).toBe("/landing/abc")
+    expect(LinksApi.away(host: "shop.example").url).toBe("https://shop.example/welcome")
+  }
+
+  test e2e "a Location outside the allowed origins is refused" against d {
+    expect(LinksApi.away(host: "evil.example")).toThrow(500)
+  }
+}
+
+language Domain {
+  term Link { plural: Links }
+}

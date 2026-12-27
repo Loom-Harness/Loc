@@ -187,6 +187,8 @@ The contract also pins the navigational results: `FindSymbolResult = NavSymbol |
 A `.ddd` source with a cross-aggregate bare type reference (which the scope provider forbids):
 
 ```ddd
+version 1
+
 system Shop {
   context Sales {
     aggregate Order is optimisticallyConcurrent { line: Item }

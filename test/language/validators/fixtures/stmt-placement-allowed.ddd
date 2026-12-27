@@ -1,3 +1,5 @@
+version 1
+
 // THE OVER-FIRE GUARD for `src/language/validators/stmt-placement.ts`.
 //
 // All three gated statements in the homes that DO lower them, in one source:

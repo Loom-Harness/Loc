@@ -1,5 +1,7 @@
 // Helpdesk v1 — first cut: customers raise tickets, agents work them.
 
+version 1
+
 system Helpdesk {
 
   subdomain Support {

@@ -1,3 +1,5 @@
+version 1
+
 // A deployable that only listens, in a system whose requests name their tenant
 // by a header (`listener-only.mjs`).  `keeper` serves no api, so it declares no
 // `tenant:`: its listener runs in the tenant of the event it reacts to, and what

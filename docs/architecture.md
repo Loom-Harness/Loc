@@ -411,6 +411,8 @@ nothing else.
 ## End-to-end example
 
 ```ddd
+version 1
+
 system Acme {
   subdomain Sales {
     context Orders has handlers {

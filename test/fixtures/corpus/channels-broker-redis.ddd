@@ -1,3 +1,5 @@
+version 1
+
 // The redis arm of the channel transport matrix: the `channels-broker`
 // producer bound to a `redis` storage with the one combo redis ships
 // (`broadcast`/`ephemeral` — pub/sub, nothing kept).  The behavioural legs run

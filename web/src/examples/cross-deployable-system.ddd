@@ -7,6 +7,8 @@
 // Try it: POST /orders on `ordersSvc` (target picker) to create an order, then
 // POST the `fulfil` workflow on `shippingSvc` with that order's id.
 
+version 1
+
 system CrossDeployable {
   subdomain Orders {
     context Orders has handlers {

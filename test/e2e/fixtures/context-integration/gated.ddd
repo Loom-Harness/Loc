@@ -1,3 +1,5 @@
+version 1
+
 // Context-integration e2e fixture, node only: a generated test runs as its own user, and
 // is no way around a gate (D-GATED-WRITES).  Each create and operation goes through the
 // gated function, judged for the principal the test names.  `shop.ddd` beside it is the

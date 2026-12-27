@@ -1,3 +1,5 @@
+version 1
+
 // `internal` and `secret` where no response record declares the field
 // (docs/language-reference/03-domain-modeling.md → "What `internal` and
 // `secret` promise"): an event's field, a folded projection's column and a

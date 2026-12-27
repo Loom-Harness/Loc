@@ -1,3 +1,5 @@
+version 1
+
 // Event-sourced applier folds over value-object / enum fields (P4.3).  Compiled
 // by `build-generated-elixir-vanilla` so an inline VO constructor in a fold —
 // which renders to a plain map on vanilla (no struct module is emitted) —

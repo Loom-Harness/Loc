@@ -1,3 +1,5 @@
+version 1
+
 // `snapshot(x)` / `changes(a, b)` over an aggregate row.
 //
 // A snapshot is the aggregate's response record without its `managed` and

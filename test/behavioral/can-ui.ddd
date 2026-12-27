@@ -7,6 +7,8 @@
 // ask before the form is filled, its trigger stays enabled, and the submit
 // answers 409 once the ticket is closed.
 
+version 1
+
 system CanUiSystem {
   subdomain Desk {
     context Support has handlers {

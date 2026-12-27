@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-03 (vanilla) — a reference-collection (`X id[]` → `many_to_many`)
 // `add`/`remove` inside an `or`-union *returning* operation.  The returning-op
 // emitter previously omitted the enriched aggregate from its render context, so

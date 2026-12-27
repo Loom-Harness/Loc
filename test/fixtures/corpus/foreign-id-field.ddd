@@ -1,3 +1,5 @@
+version 1
+
 // An `X id` on a HOSTED declaration whose target aggregate lives in a sibling
 // context the deployable does NOT host.
 //

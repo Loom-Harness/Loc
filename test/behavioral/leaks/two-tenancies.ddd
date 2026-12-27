@@ -1,3 +1,5 @@
+version 1
+
 // Two tenancies in one system (docs/tenancy.md → "Several tenancies").  Each
 // deployable is swept as an app of its own tenancy: its clinics, or its labs,
 // see none of each other's rows, whatever the other claim of the token says.

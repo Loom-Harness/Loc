@@ -1,3 +1,5 @@
+version 1
+
 // The one sort order on the frontends (owner ruling 173): a page body's
 // `sortBy` is stable, compares text by CODE POINT and an enum by its member
 // name, and puts an empty key last ascending (first descending) — the same

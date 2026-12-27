@@ -1,3 +1,5 @@
+version 1
+
 // `tenancy by user.<claim>` where the claim is NOT named `tenantId`.
 //
 // Every other tenancy fixture (tenancy-owned, tenancy-filter,

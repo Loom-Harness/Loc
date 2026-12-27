@@ -9,6 +9,8 @@
 // `dotnet build /warnaserror` — the nested `_Create(State)` seam + the
 // dictionary-threaded `Map` signatures are the type-sensitive parts.
 
+version 1
+
 system DapperNestedParts {
   api OrdersApi has routes(of: Sales)
 

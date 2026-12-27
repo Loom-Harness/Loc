@@ -1,3 +1,5 @@
+version 1
+
 // Field defaults on the create-input contract.
 //
 // An `= <expr>` default moves a field from the REQUIRED to the OMITTABLE side

@@ -1,3 +1,5 @@
+version 1
+
 // The by-id read cache on a redis store: `cache-by-id` with `storage hot`
 // switched to `type: redis`, run on the valkey sidecar.  The same scenarios
 // prove the redis clients (ioredis, redis-py, Lettuce, StackExchange.Redis,

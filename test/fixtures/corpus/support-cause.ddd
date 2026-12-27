@@ -1,3 +1,5 @@
+version 1
+
 // `with currentUser = cause` when the cause is a support person (#7378 Q5).
 //
 // Sam's home tenant is the platform's Support tenant.  The registry rung `allow on

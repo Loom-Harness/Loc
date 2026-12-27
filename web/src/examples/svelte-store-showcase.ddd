@@ -15,6 +15,8 @@
 // used action functions and bind one `$derived` per used field.  Pack-neutral:
 // the matrix injects `design: <pack>` per shard.
 
+version 1
+
 system SvelteStoreShowcase {
 
   subdomain Sales {

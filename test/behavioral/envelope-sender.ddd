@@ -1,3 +1,5 @@
+version 1
+
 // Runtime fixture for envelope-sender.mjs: a reaction stamps who caused the
 // event onto the row it writes, so what a consumer takes from an envelope shows.
 system EnvelopeSender {

@@ -1,3 +1,5 @@
+version 1
+
 // Exception-less operation returns on the .NET backend (exception-less.md, A3
 // — dotnet slice).  An `operation foo(): X or NotFound` emits:
 //   - a pure Domain union (Domain/Orders/OrderOrNotFound.cs) the aggregate

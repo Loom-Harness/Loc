@@ -3,6 +3,8 @@
 // adds a node backend + a `web` deployable (React ui) so the generator emits a
 // frontend the iframe can mount.
 
+version 1
+
 system InventorySystem {
 
   // Warehouse-y amber for the demo — physical-goods vibe.

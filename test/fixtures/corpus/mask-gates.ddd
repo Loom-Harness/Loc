@@ -1,3 +1,5 @@
+version 1
+
 // A masked field's gate follows the value, not the place it is written in
 // (docs/auth.md → "Where a masked value flows"): a caller the mask refuses may
 // not change the field through an operation that hands the value on, and may

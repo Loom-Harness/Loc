@@ -1,3 +1,5 @@
+version 1
+
 // A create that answers the original record on a retry: each branch of a
 // terminal `if let … else`, and each arm of a terminal `match`, returns a
 // value of the plain declared type, and may read the lets of its own branch.

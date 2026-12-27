@@ -1,0 +1,96 @@
+// OIDC auth in the playground — the generated backend runs its REAL OIDC
+// verifier against the playground's in-browser identity provider: signature
+// checked against the provider's JWKS, `iss` / `aud` / `exp` checked, claims
+// projected onto `currentUser`.  The Auth tab lists the personas of the
+// generated dev Keycloak realm (`keycloak/realm.json`) and mints a token for
+// the one you pick; the API console and the preview send it as
+// `Authorization: Bearer …`.  The preview's "Sign in" runs the generated
+// login handshake instead: `/api/auth/login` → the provider's login page
+// (pick a persona) → `/api/auth/callback` (code + PKCE) → session cookies,
+// refreshed on expiry and cleared by "Sign out".
+//
+// Try it: as `demo` `close` is refused with 403; `demo-admin` holds the
+// `support.closeNotes` permission (a realm role) and goes through.  Each
+// persona sees only the notes of its own tenant (the `tenantId` claim).
+
+version 1
+
+system Desk {
+  user {
+    id: guid
+    role: string
+    permissions: string[]
+    tenantId: string
+  }
+
+  auth {
+    enforcement: opt
+    provider: keycloak
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+      audience: "desk-api"
+    }
+    claims: { permissions: "realm_access.roles" }
+  }
+
+  // Every note belongs to the tenant of the user who wrote it (the
+  // `tenantId` claim), and a reader sees only its own tenant's notes.
+
+  subdomain Support {
+    tenancy using Org
+    permissions { closeNotes }
+
+    // The registry is shared data, so it lives in a context without `multitenancy`.
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
+        name: string check orgNameIsRequired: name.trim().length > 0
+        derived display: string = name
+      }
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.permissions.contains(permissions.closeNotes) }
+    }
+    context Notes has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent has crud {
+        body: string check noteBodyIsRequired: body.trim().length > 0
+        open: bool immutable
+
+        operation close() requires currentUser.permissions.contains(permissions.closeNotes) {
+          open := false
+        }
+      }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource noteState { for: Notes, kind: state, use: primary }
+  api DeskApi has routes(of: Support)
+
+  ui DeskWeb has pages(of: [DeskApi]), home {
+  }
+
+  deployable api {
+    platform: node
+    contexts: [Directory, Notes]
+    serves: DeskApi
+    dataSources: [directoryState, noteState]
+    port: 3000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: DeskWeb { DeskApi: api }
+    port: 3001
+    auth: ui
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+}

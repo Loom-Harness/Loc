@@ -1,3 +1,5 @@
+version 1
+
 // M-T5.7 — a CROSS-AGGREGATE `X id` reference to a TPH CONCRETE, on the .NET
 // backend.  Sibling of `tph.ddd`, which covers the hierarchy's own emission;
 // this one covers the identity type that crosses OUT of it.

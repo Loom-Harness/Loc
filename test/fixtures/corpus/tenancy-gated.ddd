@@ -1,3 +1,5 @@
+version 1
+
 // The M2 exit model: a system with tenancy, a `requires` gate, an invariant
 // and a workflow together, the model the briefs, the contract's `x-rules` and
 // the conformance probes are judged on (docs/loom-artifacts.md).  It is

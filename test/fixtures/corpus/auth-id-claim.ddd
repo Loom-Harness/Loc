@@ -1,3 +1,5 @@
+version 1
+
 // An id-typed user claim (auth.md): `customerId: Customer id?` in the system's
 // `user { … }` block — the claim shape naming a GENERATED DOMAIN SYMBOL rather
 // than a scalar.

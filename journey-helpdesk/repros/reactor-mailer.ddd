@@ -1,3 +1,5 @@
+version 1
+
 // Repro: a resource call (mailer) inside an EVENT-triggered workflow starter.
 // `ddd parse` is clean; `generate system` throws on java and elixir
 // (swap `platform: java` for `elixir` to see the second crash).

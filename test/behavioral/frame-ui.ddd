@@ -1,3 +1,5 @@
+version 1
+
 // The frame around every routed page (`frame:`) and its menus, in a browser.
 //
 // The ui's frame carries a banner, a navigation landmark built from `Nav` /

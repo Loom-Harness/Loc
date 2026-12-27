@@ -1,3 +1,5 @@
+version 1
+
 // shape: a `decimal` arithmetic chain inside a domain service whose last
 // operand is a call to a SIBLING service operation — the witness that the
 // call types as its declared `decimal` return, so the whole chain stays exact

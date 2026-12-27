@@ -1,3 +1,5 @@
+version 1
+
 // The still-referenced DELETE served through a scaffolded destroy handler —
 // the twin of the derived destroy route's FK-restrict arm, spelled with
 // `context … has handlers` + `api … has routes(of: …)`.

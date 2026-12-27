@@ -1,3 +1,5 @@
+version 1
+
 // A context naming the tenancy it joins: `has multitenancy(<Registry>)`, bare or
 // qualified by the registry's subdomain.
 system TenancyJoin {

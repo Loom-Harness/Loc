@@ -1,3 +1,5 @@
+version 1
+
 // The registry rung `allow [write] on <Registry> when …`, and cross-tenant reach
 // in code (docs/tenancy.md → "The registry rung").
 //

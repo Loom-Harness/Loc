@@ -1,3 +1,5 @@
+version 1
+
 // Python (FastAPI) fullstack embed — Angular arm.
 // A `platform: python` deployable hosts a `framework: angular` ui block,
 // embedding the Angular SPA under ClientApp/.  Angular's `ng build`

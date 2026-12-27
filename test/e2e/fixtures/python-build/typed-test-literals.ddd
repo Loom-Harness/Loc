@@ -1,3 +1,5 @@
+version 1
+
 // Compile-gate fixture for F2 — an id / datetime LITERAL passed to an
 // operation parameter from inside a `test` block.  Python half; the TS twin is
 // `test/e2e/fixtures/ts-build/typed-test-literals.ddd`.

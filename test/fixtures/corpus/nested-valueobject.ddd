@@ -1,3 +1,5 @@
+version 1
+
 // A value object whose OWN field is a value object (`Addr.geo: Geo`) — the
 // shape nothing in the corpus reached, and the one that made two backends
 // disagree with the schema sitting beside them.

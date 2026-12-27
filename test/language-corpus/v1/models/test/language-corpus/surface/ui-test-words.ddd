@@ -1,0 +1,25 @@
+version 1
+
+// Surface fixture: a ui test names an aggregate by its plural, and a plural that
+// is a keyword of the language is a name after the dot (`ui.requires`).
+system Desk {
+  subdomain Work {
+    context Work has handlers {
+      aggregate Need has crud { label: string }
+    }
+  }
+  api WorkApi has routes(of: Work)
+  storage pg { type: postgres }
+  resource st { for: Work, kind: state, use: pg }
+  ui Web has pages(of: [WorkApi]), home { }
+  deployable d { platform: node, contexts: [Work], dataSources: [st], serves: WorkApi, port: 4000 }
+  deployable w { platform: web, design: shadcn, targets: d, ui: Web { WorkApi: d }, port: 3000 }
+
+  test e2e "a need is written on its page" against w {
+    let n = ui.requires.create({ label: "a desk" })
+    expect(n.label).toBe("a desk")
+  }
+}
+language Domain {
+  term Need { plural: Requires }
+}

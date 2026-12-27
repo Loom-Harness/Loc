@@ -1,3 +1,5 @@
+version 1
+
 // Domain and derived type names that a Java unit's platform imports also bind.
 //
 // The Java emitters spell a platform type bare and a domain type through a

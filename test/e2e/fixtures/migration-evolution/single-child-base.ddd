@@ -1,3 +1,5 @@
+version 1
+
 // Single-child uniqueness gate — BASE model (v1): `shipments` is a collection
 // containment, so its parent FK carries a plain (non-unique) index.
 system SingleChild {

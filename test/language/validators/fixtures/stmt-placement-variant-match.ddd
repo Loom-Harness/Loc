@@ -1,3 +1,5 @@
+version 1
+
 // REFUSED SHAPE — `loom.variant-match-placement`.
 //
 // The statement form of `match` (arms that run statements) in a block-bodied

@@ -1,3 +1,5 @@
+version 1
+
 // An `observe` body appends a row with `X.create(…)`: the row is built by its
 // aggregate's factory and written on the observed save's transaction, after
 // the observed write.  Only an aggregate that refuses every update and delete

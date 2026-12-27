@@ -1,3 +1,5 @@
+version 1
+
 // Exception-less operation returns: `T or Error` tagged-union result.
 system RU {
   subdomain D {

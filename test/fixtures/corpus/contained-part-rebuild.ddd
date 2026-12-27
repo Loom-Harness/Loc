@@ -1,3 +1,5 @@
+version 1
+
 // shape: a NESTED contained child (`Line.notes`) is removed by REBUILDING its
 // parent part — the sibling of `contained-part-removal` (M-T6.94).
 //

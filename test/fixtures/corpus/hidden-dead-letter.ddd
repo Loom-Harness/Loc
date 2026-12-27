@@ -1,3 +1,5 @@
+version 1
+
 // An event's `internal` and `secret` fields in a dead letter
 // (docs/language-reference/03-domain-modeling.md → "What `internal` and
 // `secret` promise"): its `payload` is the stored event, shown to whoever may

@@ -1,3 +1,5 @@
+version 1
+
 // `tenant: header` with a `membership` and a registry rung (docs/tenancy.md).
 // The caller has no home tenant.  A member enters the named tenant by the
 // membership, giving no reason; support staff, who are members of nothing, enter

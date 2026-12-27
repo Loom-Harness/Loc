@@ -1,3 +1,5 @@
+version 1
+
 // The Phoenix translated-locale behavioural fixture (`run-heex-ui.mjs i18n`).
 //
 // The LiveView twin of `../i18n-ui/i18n-ui.ddd`: one page per locale claim the

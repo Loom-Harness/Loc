@@ -1,3 +1,5 @@
+version 1
+
 // A gated operation called through a domain service, from a command handler and from
 // a workflow (#7898).
 system LeakService {

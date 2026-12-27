@@ -1,3 +1,5 @@
+version 1
+
 // Database seeding (`seed`) on the vanilla (plain Ecto) backend — port of
 // the former seeding fixture.  Scalar + enum fields only, so the vanilla
 // create-action seed path (priv/repo/seeds.exs) compiles trivially under

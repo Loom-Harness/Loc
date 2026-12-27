@@ -37,6 +37,8 @@
 //      Runtime → API the same reads return those fields as null.
 //      {"role": "hr"} brings everything back.
 
+version 1
+
 system Payroll {
   roles { hr admin }
 

@@ -17,6 +17,8 @@
 // Shaped like `sales-system.ddd`'s Product (sku + Money) so the smoke's
 // create/read round-trip applies unchanged.
 
+version 1
+
 system BootSmoke {
   subdomain Catalog {
     context Sales has handlers {

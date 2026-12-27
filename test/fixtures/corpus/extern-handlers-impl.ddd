@@ -1,3 +1,5 @@
+version 1
+
 // A hand-written extern handler, booted with its implementation in place.
 // `extern-handlers` holds the scaffold stub's contract (the 501 an unfilled
 // body answers, on every backend); this fixture ships a filled-in node body

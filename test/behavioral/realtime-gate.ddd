@@ -1,3 +1,5 @@
+version 1
+
 // Runtime fixture for realtime-gate.mjs: what a read gate refuses does not reach
 // the same caller through the event stream.  An aggregate's event and a
 // workflow's event, each gated, beside an ungated one.

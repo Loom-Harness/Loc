@@ -1,3 +1,5 @@
+version 1
+
 // A webhook: a provider POSTs a signed body to the route, and the handler
 // verifies the signature over the exact bytes it received before it keeps
 // anything.  The route's binding block binds the record's `payload` to the raw

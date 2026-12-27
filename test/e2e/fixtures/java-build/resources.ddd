@@ -1,3 +1,5 @@
+version 1
+
 system RC {
   subdomain D {
     context Sales has handlers {

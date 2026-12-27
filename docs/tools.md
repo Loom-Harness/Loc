@@ -173,6 +173,8 @@ with a hint showing the `system` to add — platform and database are the
 author's choice, so there is no implicit default deployable:
 
 ```ddd
+version 1
+
 // The lines the hint adds:
 system SalesSystem {
   storage db { type: postgres }

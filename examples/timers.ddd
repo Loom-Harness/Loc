@@ -1,3 +1,5 @@
+version 1
+
 // timers.ddd — `timerSource`: time as an event source (scheduling.md, M-T4.1).
 //
 // A `timerSource` fires a plain domain `event` on a wall-clock cadence; a

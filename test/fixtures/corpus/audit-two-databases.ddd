@@ -1,3 +1,5 @@
+version 1
+
 // Two contexts of one deployable use the audit store, each on a database of its
 // own: an entry is written on the connection of the row it is about, and each
 // context's address reads its own database.

@@ -1,3 +1,5 @@
+version 1
+
 // Level rules on data with no tenant (docs/target-language.md section 8,
 // "Authorization"): a system with no `tenancy`, where each buyer sees their own
 // orders.

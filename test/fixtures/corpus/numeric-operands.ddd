@@ -1,3 +1,5 @@
+version 1
+
 // shape: RIGHT-HAND money/decimal operands — the commutative shapes the
 // validator admits that no fixture had ever written down.
 //

@@ -1,3 +1,5 @@
+version 1
+
 // Every response an aggregate leaves by redacts its `mask unless` fields,
 // whoever wrote the body that returned it: a hand-written (`extern`) handler's
 // domain objects, a `T or E` result of a handler, a workflow or an operation,

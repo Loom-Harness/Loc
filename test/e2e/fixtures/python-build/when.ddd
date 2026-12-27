@@ -1,3 +1,5 @@
+version 1
+
 // `when` state gate (criterion.md, use site 2) for the Python backend.
 // A `when`-gated operation evaluates its predicate against the loaded
 // aggregate before the body runs (false → 409 DisallowedError) and

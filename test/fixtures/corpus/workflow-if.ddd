@@ -1,3 +1,5 @@
+version 1
+
 // A plain `if <cond> { … } else { … }` in workflow and handler bodies
 // (13-workflows.md, "Body vocabulary").  Each case is witnessed by the rows it
 // leaves behind, read back through the generated routes.

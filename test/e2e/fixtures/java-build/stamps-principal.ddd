@@ -1,3 +1,5 @@
+version 1
+
 system PS {
   user { id: guid  name: string }
   auth { provider: keycloak  enforcement: opt }

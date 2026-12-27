@@ -1,3 +1,5 @@
+version 1
+
 // A refusal raised inside a `with currentTenant` block is answered without the values its
 // rule read (docs/auth.md → `mask unless`).  They may be values of the tenant entered, also
 // under the name of an argument, and the caller may be nobody there.  The status, the

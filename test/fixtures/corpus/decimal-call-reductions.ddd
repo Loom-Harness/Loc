@@ -1,3 +1,5 @@
+version 1
+
 // shape: a `sum` / `avg` whose λ body is a CALL returning `decimal`.
 //
 // A reduction picks its fold from the type of its λ body: a decimal body

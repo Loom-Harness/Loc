@@ -1,3 +1,5 @@
+version 1
+
 // Unique keys are per tenant (docs/tenancy.md → "Unique keys are per tenant").
 //
 // `Item.sku` is unique inside each tenant: its index leads with `tenant_id`, so

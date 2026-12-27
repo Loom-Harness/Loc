@@ -1,3 +1,5 @@
+version 1
+
 // A folded projection over a tenant's events: its rows are read by that tenant only.
 system LeakFold {
   roles { hr staff }

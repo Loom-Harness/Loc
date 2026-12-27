@@ -1,3 +1,5 @@
+version 1
+
 // Events of one order that arrive at once (`fold-concurrency.mjs`), folded into
 // one projection row and handled by one instance of each workflow: a state row
 // and an event stream.  `Kept` travels a durable queue, so its listeners claim

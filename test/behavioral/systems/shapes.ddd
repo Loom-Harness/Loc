@@ -16,6 +16,8 @@
 //         and read back (`items += …` on both document and embedded).
 //   RS-2  enum declared casing survives the jsonb blob (`CartStatus` → "Open").
 
+version 1
+
 system Shapes {
 
   subdomain Shopping {

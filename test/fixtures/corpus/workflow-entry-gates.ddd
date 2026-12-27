@@ -1,3 +1,5 @@
+version 1
+
 // A workflow body is not a way round the gates its aggregate's own routes run.
 //
 //   * `Repo.remove(x)` is the aggregate's `destroy`: its `requires` runs in the

@@ -1,3 +1,5 @@
+version 1
+
 // React `auth: ui` guard (D-AUTH-OIDC, Phase 6) — a Hono backend with
 // auth: required + an auth { oidc } block, and a React frontend that
 // mounts the route guard via auth: ui.  The LOOM_TS_BUILD shard tscs the

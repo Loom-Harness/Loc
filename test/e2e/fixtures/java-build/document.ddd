@@ -1,3 +1,5 @@
+version 1
+
 system DOC {
   subdomain D {
     context Cms has handlers {

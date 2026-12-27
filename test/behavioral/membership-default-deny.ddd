@@ -1,3 +1,5 @@
+version 1
+
 // `membership using` under `enforcement: denyByDefault`, booted: every member
 // the entry writes carries its gate, and none of them closes the entry's own
 // listeners — the founding invite and the erase-everywhere fan-out still run.

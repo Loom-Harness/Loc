@@ -1,3 +1,5 @@
+version 1
+
 // An extern query answering an aggregate: the row reaches the caller through the same masks as any read (#7782).
 system LeakExtern {
   roles { hr staff }

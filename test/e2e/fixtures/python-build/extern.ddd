@@ -1,3 +1,5 @@
+version 1
+
 // Extern operations for the Python backend (docs/extern.md): the .ddd
 // body carries only preconditions; the user-supplied handler owns the
 // mutation.  The generated aggregate opens a controlled mutation

@@ -1,3 +1,5 @@
+version 1
+
 // shape: an operation REMOVES a contained child — and the removal has to reach
 // the database, not just the in-memory struct (M-T6.94).
 //

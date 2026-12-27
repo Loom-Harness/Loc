@@ -1,3 +1,5 @@
+version 1
+
 // The built-in `DeadLetter` aggregate's runtime checks (dead-letters.mjs): a
 // durable event whose listener fails while its gate is shut parks after the
 // retry policy, shows as a dead letter of its tenant only, behind the read

@@ -1,3 +1,5 @@
+version 1
+
 // Every workflow block is one transaction, and no keyword asks for it.
 //
 //   Pair      two sends in a plain `create`; the second is refused, so the

@@ -1,3 +1,5 @@
+version 1
+
 // A VALUE-OBJECT PARAM whose invariants refuse the value — on a workflow's
 // `create` and on an aggregate operation.
 //

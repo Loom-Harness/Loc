@@ -1,3 +1,5 @@
+version 1
+
 // The twin of `tph` spelled with `handlers` + `routes(of:)`: every
 // write reaches the shared discriminated table through a scaffolded handler.
 // The create handler's factory-let `Car.create(…)` passes the abstract base's

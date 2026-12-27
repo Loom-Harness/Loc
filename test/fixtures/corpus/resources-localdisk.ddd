@@ -1,3 +1,5 @@
+version 1
+
 // The localDisk arm of the object-store matrix (resources.md): a workflow
 // reads, writes and deletes objects in a `localDisk` store.  The behavioural
 // legs hand each resource an empty directory through `<RES>_DIR`, so the

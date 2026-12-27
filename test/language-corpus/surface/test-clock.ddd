@@ -1,6 +1,6 @@
 // Surface fixture: the `test e2e` statements no shipped model writes —
 // `advance <duration>`, `settle`, `expect(settle).toPark()` and `fail send`.
-version 0
+version 1
 
 system Clocked {
   subdomain Billing {

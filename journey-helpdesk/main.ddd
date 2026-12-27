@@ -16,6 +16,8 @@
 //  * "agents want a 'my queue' and 'unassigned'"  → user-aware reads
 //  * "email the customer when resolved"           → mailer
 
+version 1
+
 system Helpdesk {
   roles { agent }
 

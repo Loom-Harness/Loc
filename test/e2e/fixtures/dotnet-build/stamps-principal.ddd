@@ -1,3 +1,5 @@
+version 1
+
 // Lifecycle stamps on .NET (audit-style) — the EF Core AuditableInterceptor.
 // Timestamp stamps (`createdAt := now()` → DateTime.UtcNow) and a PRINCIPAL
 // stamp (`createdBy := currentUser` → the request principal's id, read from the

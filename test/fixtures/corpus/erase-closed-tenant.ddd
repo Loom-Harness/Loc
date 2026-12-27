@@ -1,3 +1,5 @@
+version 1
+
 // Erasing a person goes to each of their tenants on its own (docs/language-reference/
 // 17-auth.md → "Membership").  A tenant that cannot be entered keeps its own delivery
 // parked and leaves the others erased.  Reopening a tenant is an operator's act outside the

@@ -1,3 +1,5 @@
+version 1
+
 // A workflow body without `transactional` writes once, at its end, yet every
 // read in it returns the rows as the body has already changed them: a row read
 // twice is the same copy, a row it created is found by its id, and a list

@@ -1,3 +1,5 @@
+version 1
+
 // Effective permissions without membership: the token's `role` claim is the
 // caller's role, and that role's catalogue grants join the token's own
 // `permissions`.  A role outside the catalogue grants nothing.

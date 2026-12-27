@@ -1,3 +1,5 @@
+version 1
+
 // Where a workflow's start form goes, driven by its generated page object on the
 // built app: a run that answers a record's id opens that record, and one that
 // answers nothing opens the workflow index.  The page object's submit waits for

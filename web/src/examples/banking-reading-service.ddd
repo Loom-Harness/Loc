@@ -1,3 +1,5 @@
+version 1
+
 // Domain-services rev.4 Slice 1 — the `reading` tier on TS / Hono (trailblazer).
 //
 // `Registration.isEmailAvailable` is a READING-tier domainService: it runs a

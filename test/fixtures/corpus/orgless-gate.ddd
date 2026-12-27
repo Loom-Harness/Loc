@@ -1,3 +1,5 @@
+version 1
+
 // Gates on tenant-less data (docs/tenancy.md → "An event's tenant and shared data").
 //
 // `Plan` is shared data (its context has no multitenancy): no tenant frames a request on it, so its

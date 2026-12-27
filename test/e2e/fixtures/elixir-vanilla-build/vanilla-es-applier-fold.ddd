@@ -1,3 +1,5 @@
+version 1
+
 // M-T6.2 — event-sourced applier folds that MUTATE state (drained, no gate).
 // Before M-T6.2 the vanilla fold renderer handled only `:=` / `let` and emitted
 // a silent `# unsupported applier statement: add|remove` comment for a compound

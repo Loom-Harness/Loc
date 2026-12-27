@@ -1,3 +1,5 @@
+version 1
+
 // `handlers` carries an operation whose `requires` reads a repository
 // through `exists`: the handler's call evaluates the gate through the
 // quantified aggregate's repository, so `POST /racks/{id}/relabel` answers 403

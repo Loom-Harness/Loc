@@ -1,3 +1,5 @@
+version 1
+
 // Compile-gate fixture for the `ignoring` filter-bypass clause (named-filter-
 // bypass.md §11) on node/Hono.  node honors a bypass by OMITTING the bypassed
 // capability's predicate from the Drizzle `and(...)` chain; `ignoring *` drops

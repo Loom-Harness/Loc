@@ -1,3 +1,5 @@
+version 1
+
 // Shared-database gate — two node deployables migrating ONE database.
 //
 // Each deployable keeps its system tables (the outbox here) and its own

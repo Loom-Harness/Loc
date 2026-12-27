@@ -1,3 +1,5 @@
+version 1
+
 // Two folds side by side: `Overview` folds an event of no tenant, so its rows are
 // shared data and anyone may read them, directly or through `Glance`; `Totals`
 // folds a tenant's event, so its rows are read by that tenant only.

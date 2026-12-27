@@ -1,3 +1,5 @@
+version 1
+
 // Vanilla LiveView REALTIME-TOAST fixture — the `handle_info` half of
 // `on <chan>.<Event>(e) { toast(<expr>) refetch(<Agg>) }`, compiled for real.
 //

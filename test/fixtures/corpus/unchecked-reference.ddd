@@ -1,3 +1,5 @@
+version 1
+
 // `X id unchecked` stores the id as given: no admission probe on save and no
 // foreign key, so the row it names may be missing or deleted afterwards.  The
 // checked sibling field of the same type still refuses a missing target (422)

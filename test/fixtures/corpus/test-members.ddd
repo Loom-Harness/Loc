@@ -1,3 +1,5 @@
+version 1
+
 // `as { …, role: clerk }` where roles are memberships (docs/target-language.md
 // section 8): the suite gives the person an active membership with that role in
 // the tenant the clause names, so a test needs no seed row and no invite.

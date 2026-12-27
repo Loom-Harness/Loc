@@ -1,3 +1,5 @@
+version 1
+
 // The `startsWith` PREFIX-MATCH filter operator (docs/stdlib.md → `string`;
 // `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/tenancy-authorization-final-surface.md` decision 2 — the
 // one genuinely-new operator the reconciled tenancy surface needs, since a

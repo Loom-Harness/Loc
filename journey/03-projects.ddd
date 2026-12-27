@@ -1,3 +1,5 @@
+version 1
+
 // Stage 3 — a system, not a table. Tasks now live under Projects.
 // New surface exercised: a second aggregate, a cross-aggregate reference
 // (`Project id`), reads through the aggregate (`Task.all(…)`), a reusable

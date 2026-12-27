@@ -4,6 +4,8 @@
 // backend (PGlite, in-process) from one origin, and runs the emitted smoke spec
 // in headless Chromium.  Vue renders no api call, so the pages are static.
 
+version 1
+
 requirement US-001 {
   type: UserStory
   title: "A customer can place an order"

@@ -1,3 +1,5 @@
+version 1
+
 // A value object referenced ACROSS a context boundary — `Billing.Receipt.shipTo`
 // resolves to `valueobject Addr` declared in the sibling context `Directory`,
 // with nothing imported and nothing re-declared.

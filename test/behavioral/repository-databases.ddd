@@ -1,3 +1,5 @@
+version 1
+
 // An abstract base whose rows are in the second of a deployable's two databases, for
 // repository-work.mjs.
 system TwoStores {

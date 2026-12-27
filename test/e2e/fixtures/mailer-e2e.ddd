@@ -1,3 +1,5 @@
+version 1
+
 // Runtime e2e fixture for the mailer (smtp) resource kind — M-T4.6.
 // A workflow whose body is a single `mail.send(...)` so the boot test can
 // drive `POST /api/workflows/notify` and assert the message landed in a

@@ -1,3 +1,5 @@
+version 1
+
 // Dapper event-sourcing fixture (appliers, Dapper edition): a
 // `persistence: dapper` dotnet deployable hosting a `persistedAs: eventLog`
 // aggregate.  Exercises the raw-Npgsql event store (read stream → fold,

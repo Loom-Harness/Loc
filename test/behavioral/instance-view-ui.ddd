@@ -1,3 +1,5 @@
+version 1
+
 // A started workflow's page, in a browser (`instance-view-ui.mjs`).
 //
 // `ShipDetail` shows the `Ship` instance the api's `getShipInstance` read

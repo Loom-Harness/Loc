@@ -16,6 +16,8 @@
 // callable `cart.<action>`).  Pack-neutral: the matrix injects `design: <pack>`
 // per shard.
 
+version 1
+
 system VueStoreShowcase {
 
   subdomain Sales {

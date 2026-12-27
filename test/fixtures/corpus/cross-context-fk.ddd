@@ -1,3 +1,5 @@
+version 1
+
 // A reference into another context that shares the writer's database is a
 // foreign key `ON DELETE RESTRICT` (docs/migrations.md → "Cross-context
 // foreign keys"): the producer's context is hosted beside the writer, so the

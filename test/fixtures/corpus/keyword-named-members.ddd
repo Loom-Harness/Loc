@@ -1,3 +1,5 @@
+version 1
+
 // Keywords that name an operation, its parameter or an enum value, and that a
 // target language also reserves.  The one name rule admits them; node renders
 // them, the frozen targets refuse them (`name:keyword@member`), so the fixture

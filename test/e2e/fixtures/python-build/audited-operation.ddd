@@ -1,3 +1,5 @@
+version 1
+
 // Per-operation `audited` (audit-and-logging.md) on the Python / FastAPI
 // backend — the port of the node / .NET / Java runtime.  An audited public
 // operation appends a who/what/when + before/after wire-DTO snapshot row into

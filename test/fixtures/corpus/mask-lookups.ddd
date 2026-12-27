@@ -1,3 +1,5 @@
+version 1
+
 // A lookup by a masked field asks for the mask first (docs/auth.md → "Where a
 // masked value flows"), also where it is no query of its own: the `requires` or
 // `when` of an operation, a create or a destroy that asks whether another row

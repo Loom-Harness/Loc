@@ -1,3 +1,5 @@
+version 1
+
 // What `ignoring` drops, and what a listener reads, on an aggregate with level
 // rules (docs/target-language.md section 8, "Authorization").
 //

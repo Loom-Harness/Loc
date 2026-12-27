@@ -1,6 +1,8 @@
 // The Dropdown menu-button fixture (`dropdown-ui.mjs`, spec `dropdown-ui.pw.ts`).
 // One page holds a Dropdown whose items are links; the spec drives it by keyboard.
 
+version 1
+
 system DropdownUiSystem {
   subdomain Desk {
     context Support has handlers {

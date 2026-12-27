@@ -1,3 +1,5 @@
+version 1
+
 // Workflow and reactor bodies whose names and reads the Hono emitter has to
 // get right, each observed through the rows the body leaves behind.
 //

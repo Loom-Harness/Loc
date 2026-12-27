@@ -1,3 +1,5 @@
+version 1
+
 // A `shape: document` aggregate applies its `stamp onUpdate` on every update,
 // as a relational one does: the whole blob is rewritten with the update stamps
 // laid over it, and a field only an `onCreate` stamp writes keeps its stored

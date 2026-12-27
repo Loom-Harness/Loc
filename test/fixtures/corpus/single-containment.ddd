@@ -1,3 +1,5 @@
+version 1
+
 // Single (non-collection) containment — hidden _parent one-to-one.
 system SC {
   subdomain D {

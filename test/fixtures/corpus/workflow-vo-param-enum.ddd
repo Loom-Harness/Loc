@@ -1,3 +1,5 @@
+version 1
+
 // A workflow value-object param arrives as JSON (string keys, enum values as
 // strings) and is read in the body as the value object: its enum field compares
 // to an enum value, its int field takes arithmetic.  A param left as raw

@@ -1,3 +1,5 @@
+version 1
+
 // Lifecycle stamps on the VANILLA (plain Ecto/Phoenix, non-Ash) foundation.
 // `is timestamped, attributed` adds the managed `createdAt`/`updatedAt`/`createdBy`/`updatedBy`
 // audit fields + the onCreate/onUpdate stamps (createdAt/updatedAt := now(),

@@ -1,3 +1,5 @@
+version 1
+
 // A value-object collection on an ENTITY PART (`Rule.conditions: Cond[]`).
 //
 // The shared migration gives the part's list its own id-less child table,

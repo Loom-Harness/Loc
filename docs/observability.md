@@ -345,8 +345,8 @@ database password; a real deployment replaces it in both places.
 {
   "build": "9fa38644…5e1918a9e3",
   "schema": { "deployable": "20260101000000_api_runtime", "contexts": { "Accounts": "20260102000000_accounts_initial", "Sales": null } },
-  "toolchain": "0.1.0",
-  "language": 0
+  "toolchain": "1.0.0",
+  "language": 1
 }
 ```
 

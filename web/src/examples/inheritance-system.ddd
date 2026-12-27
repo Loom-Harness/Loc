@@ -16,6 +16,8 @@
 //     folded back into state by the `apply(...)` bodies.  Contrast with
 //     every other example, where the aggregate's current row IS the truth.
 
+version 1
+
 system InheritanceSystem {
 
   theme {

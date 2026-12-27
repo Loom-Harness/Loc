@@ -1,3 +1,5 @@
+version 1
+
 // Cross-context move gate — the EVOLVED model (v2).  See move-base.ddd.
 //
 // `Note` and `Ledger` now live in context `B` of the new module Archive; the
