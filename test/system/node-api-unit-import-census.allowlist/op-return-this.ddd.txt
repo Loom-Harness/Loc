@@ -1,3 +1,1 @@
-op-return-this.ddd d/bank-api/account.routes.ts repository ledger/account.repository
-op-return-this.ddd d/bank-api/routes.ts host-schema host/schema
 op-return-this.ddd d/bank-api/routes.ts repository ledger/account.repository

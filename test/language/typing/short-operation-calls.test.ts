@@ -3,7 +3,7 @@
 // the model hold for both spellings.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const model = (call: string, page = "") => `system S {
   subdomain Orders { context Orders has handlers {

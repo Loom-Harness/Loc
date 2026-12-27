@@ -134,3 +134,42 @@ describe("moveKeys", () => {
     expect(out.get("Sales")).toEqual({ "A.field.x": "old", "A.field.y": "mine" });
   });
 });
+
+describe("detectRenames - a rule keyed under another action", () => {
+  it("follows a precondition whose key gained its operation, whatever its text", () => {
+    const base = {
+      "Sales.Order.rule.inStock": "Only {stock} left",
+      "Sales.Order.rule.positive": "Positive",
+    };
+    const theirs = {
+      "Sales.Order.confirm.rule.inStock": "In stock",
+      "Sales.Order.rule.positive": "Positive",
+    };
+    expect(pairs(detectRenames(base, theirs))).toEqual({
+      "Sales.Order.rule.inStock": "Sales.Order.confirm.rule.inStock (inferred)",
+    });
+  });
+
+  it("follows an operation rename, and a type rename through a migration step", () => {
+    const base = { "Sales.Order.confirm.rule.inStock": "In stock" };
+    expect(pairs(detectRenames(base, { "Sales.Order.place.rule.inStock": "In stock" }))).toEqual({
+      "Sales.Order.confirm.rule.inStock": "Sales.Order.place.rule.inStock (inferred)",
+    });
+    expect(
+      pairs(
+        detectRenames(
+          base,
+          { "Sales.Purchase.confirm.rule.inStock": "In stock" },
+          { columns: [], tables: [{ from: "Order", to: "Purchase" }] },
+        ),
+      ),
+    ).toEqual({
+      "Sales.Order.confirm.rule.inStock": "Sales.Purchase.confirm.rule.inStock (declared)",
+    });
+  });
+
+  it("leaves a name two actions took up alone", () => {
+    const theirs = { "Sales.Order.a.rule.x": "X", "Sales.Order.b.rule.x": "X" };
+    expect(detectRenames({ "Sales.Order.rule.x": "X" }, theirs)).toEqual([]);
+  });
+});

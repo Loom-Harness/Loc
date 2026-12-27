@@ -10,10 +10,11 @@ import { loadProjectFromVfs } from "../../web/src/build/project-loader.js";
 import { MemoryVfs } from "../../web/src/vfs/memory-vfs.js";
 import { generateSystemFilesFromLoom } from "../_helpers/generate.js";
 import { nodeFile } from "../_helpers/node-layout.js";
+import { asRoots } from "../_helpers/versioned.js";
 
 function makeVfs(files: Record<string, string>): MemoryVfs {
   const vfs = new MemoryVfs();
-  vfs.hydrate(Object.entries(files));
+  vfs.hydrate(Object.entries(asRoots(files)));
   return vfs;
 }
 

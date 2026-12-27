@@ -19,7 +19,6 @@
 // menu.  A link's gate is its page's own `requires` (`src/ir/plan/nav-link-gate.ts`),
 // so none is spelled here.
 
-import { AstUtils } from "langium";
 import { projectNodes } from "../../../language/composed-roots.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
@@ -166,7 +165,7 @@ function orgSwitch(ui: Ui, opts: { apis: readonly Api[]; facts?: MacroFacts }): 
   const byPath = uiHosts(ui).some((d) => {
     const target = d.targets?.$refText;
     const backend = target
-      ? AstUtils.streamAllContents(AstUtils.findRootNode(ui)).find(
+      ? projectNodes(ui).find(
           (n) => n.$type === "Deployable" && (n as { name?: string }).name === target,
         )
       : d;
@@ -263,8 +262,7 @@ function navSections(ui: Ui, pages: readonly SitePage[]): Expression[] {
       ]),
     ];
   };
-  const root = AstUtils.findRootNode(ui);
-  const declared = AstUtils.streamAllContents(root).toArray();
+  const declared = projectNodes(ui).toArray();
   const listed = declared.filter((n): n is Aggregate => isAggregate(n) && !n.isAbstract);
   // An aggregate's other pages, the author's included, are reached from its list.
   for (const a of listed)

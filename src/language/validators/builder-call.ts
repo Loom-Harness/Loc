@@ -210,8 +210,11 @@ export function checkFileUploadBinding(model: Model, accept: ValidationAcceptor)
       }
     }
     if (!field) continue; // unresolved ref — not this check's concern
+    // `File?` is the honest type of a file not chosen yet: the upload writes
+    // the same reference into either.
     const t = resolveTypeRef(field.type);
-    if (t.kind === "primitive" && t.name === "File") continue;
+    const bound = t.kind === "optional" ? t.inner : t;
+    if (bound.kind === "primitive" && bound.name === "File") continue;
     accept("error", diagMessage("loom.file-upload-not-file-field", { name, t: describeType(t) }), {
       node: bindEntry,
       property: "value",

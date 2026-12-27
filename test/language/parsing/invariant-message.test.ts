@@ -2,10 +2,10 @@
 // …`); `message` is an ordinary field/identifier name.
 
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Aggregate, Invariant, Model, Property } from "../../../src/language/generated/ast.js";
+import { parseHelper } from "../../_helpers/versioned.js";
 
 describe("invariant/check/precondition rule names", () => {
   let parse: ReturnType<typeof parseHelper>;

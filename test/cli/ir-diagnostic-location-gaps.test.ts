@@ -6,7 +6,7 @@
 // wire range, which resolves the same `origin` the CLI prefix does.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // 0-based lines (the wire shape) — see the comments on each declaration.
 const SOURCE = `system Help {

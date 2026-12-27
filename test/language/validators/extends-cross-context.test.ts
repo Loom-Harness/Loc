@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
+import { validate } from "../../_helpers/versioned.js";
 
 async function codes(contexts: string): Promise<(string | undefined)[]> {
   const { diagnostics } = await validate(
-    `version 0\nsystem S { subdomain D { ${contexts} } subdomain E { context G { aggregate G1 { n: int } } } }`,
+    `system S { subdomain D { ${contexts} } subdomain E { context G { aggregate G1 { n: int } } } }`,
   );
   return diagnostics.map((d) => d.code).filter((c) => c?.startsWith("loom.extends-"));
 }
