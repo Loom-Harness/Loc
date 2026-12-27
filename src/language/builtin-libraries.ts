@@ -17,17 +17,17 @@
 //   LoomQueueStats   payload QueueStats { depth: int, consumers: int }
 //                    — seen by a context that calls a queue's `stats()`
 //                    (`builtin-queue-stats.ts`)
-//   LoomDeadLetters  aggregate DeadLetter, repository DeadLetters,
+//   LoomDeadLetters  aggregate DeadLetter, repository DeadLetterRepository,
 //                    response DeadLetterResponse — seen by a context that
 //                    declares a durable channel; tenant-owned under a
 //                    tenancy (`builtin-dead-letters.ts`)
-//   LoomAccessRecords aggregate AccessRecord, repository AccessRecords,
+//   LoomAccessRecords aggregate AccessRecord, repository AccessRecordRepository,
 //                    response AccessRecordResponse — seen by the tenancy
 //                    registry's context where the registry rung lets a caller
 //                    switch into a foreign tenant; tenant-owned
 //                    (`builtin-access-records.ts`)
 //   LoomAuditEntries enum AuditKind, aggregate AuditEntry (append-only),
-//                    repository AuditEntries, response AuditEntryResponse —
+//                    repository AuditEntryRepository, response AuditEntryResponse —
 //                    seen by a context that names the audit store; tenant-owned
 //                    under a system with a tenancy (`builtin-audit-entries.ts`)
 //

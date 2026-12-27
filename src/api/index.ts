@@ -33,6 +33,7 @@ import { deployableView } from "../ir/util/tenancy-view.js";
 import { typeLabel } from "../ir/util/type-label.js";
 import { CREATE_POSITION_CODE } from "../ir/validate/checks/create-position-checks.js";
 import { IR_ILL_FORMED_CODE } from "../ir/validate/checks/lowering-checks.js";
+import { MEMBER_UNRESOLVED_CODE } from "../ir/validate/checks/member-resolution-checks.js";
 import { UNRESOLVED_TYPE_CODE } from "../ir/validate/checks/unresolved-type-checks.js";
 import {
   type LoomDiagnostic,
@@ -167,8 +168,8 @@ function hasParseError(diagnostics: Diagnostic[]): boolean {
   });
 }
 
-/** `loom.unresolved-type`, `loom.ir-ill-formed` and the factory-call position
- *  speak only for a model nothing else refuses; the IR layer cannot see the
+/** `loom.unresolved-type`, `loom.ir-ill-formed`, `loom.member-unresolved` and the
+ *  factory-call position speak only for a model nothing else refuses; the IR layer cannot see the
  *  AST layer's errors, so a host holding both drops them when it has some. */
 function withoutUnresolvedBackstop(langium: Diagnostic[], ir: LoomDiagnostic[]): LoomDiagnostic[] {
   if (!langium.some((d) => d.severity === 1)) return ir;
@@ -178,6 +179,7 @@ function withoutUnresolvedBackstop(langium: Diagnostic[], ir: LoomDiagnostic[]):
       d.code !== UNRESOLVED_TYPE_CODE &&
       d.code !== IR_ILL_FORMED_CODE &&
       d.code !== CREATE_POSITION_CODE &&
+      d.code !== MEMBER_UNRESOLVED_CODE &&
       d.code !== "loom.unknown-method",
   );
 }
@@ -572,15 +574,21 @@ export async function skeleton(
     }
     const { files, deployableMigrations } = generateSystemsFromLoom(loom);
     const entry = opts.modelPath ?? "model.ddd";
-    const bundle = renderSkeleton({
-      files,
-      sys: deployableView(sys, sys.deployables.find((d) => d.name === deployable)!),
-      deployable,
-      sources: [{ path: entry, text: source }],
-      migrations: deployableMigrations.get(deployable) ?? [],
-      entry,
-      form: opts.form ?? "a",
-    });
+    let bundle: ReadonlyMap<string, string>;
+    try {
+      bundle = renderSkeleton({
+        files,
+        sys: deployableView(sys, sys.deployables.find((d) => d.name === deployable)!),
+        deployable,
+        sources: [{ path: entry, text: source }],
+        migrations: deployableMigrations.get(deployable) ?? [],
+        entry,
+        form: opts.form ?? "a",
+      });
+    } catch (err) {
+      if (err instanceof SkeletonTargetError) return { files: [], error: err.message };
+      throw err;
+    }
     return {
       deployable,
       files: [...bundle].map(([path, content]) => ({ path, content })),

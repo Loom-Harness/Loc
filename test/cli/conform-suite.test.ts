@@ -176,6 +176,7 @@ it("clerk against other", async () => expect(await ask()).toBe("other"));
           wire: [],
           conventions: [],
           notProbed: [],
+          unprobed: [],
         },
         suite,
       );

@@ -23,7 +23,7 @@ system UngatedAccessRecords {
 
       criterion ForReason(why: string) of AccessRecord = this.reason == why
       domainService Peek {
-        operation noAccess(why: string): bool { return AccessRecords.find(ForReason(why)) == null }
+        operation noAccess(why: string): bool { return AccessRecord.find(ForReason(why)) == null }
       }
       query AccessedViaService { id: string }
       queryHandler AccessedViaService(q: AccessedViaService): bool {

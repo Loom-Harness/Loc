@@ -23,7 +23,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../generator/_obs/log-events.js";
 import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
-import { FILE_KEY_DIGEST_TS } from "../../../generator/typescript/file-keys.js";
+import { fileKeyDigest } from "../../../generator/typescript/file-keys.js";
 import { NODE_FILES, NODE_MODULES, resourceModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type {
@@ -228,7 +228,7 @@ export function renderPurgeStore(jobs: OpsJobs): string {
                 `const keysIn = (r: Rows): string =>`,
                 `  \`SELECT m[1] AS key FROM \${r.table} AS r, regexp_matches(r::text, '(\${FILE_KEY})', 'g') AS m WHERE \${r.where}\`;`,
                 ``,
-                ...FILE_KEY_DIGEST_TS,
+                ...fileKeyDigest(ref(tsNamed("node:crypto", "createHash"))),
                 ``,
                 `/** The keys of the tenant's files that \`rows\` hold. */`,
                 `async function filesIn(conn: Conn, rows: readonly Rows[], tenant: string): Promise<string[]> {`,

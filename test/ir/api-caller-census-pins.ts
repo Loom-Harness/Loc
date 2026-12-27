@@ -495,6 +495,7 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
     "route:GET /api/tickets": R.autoFindAll,
   },
   "broad/node-data-safety": {
+    "route:GET /api/meters": R.autoFindAll,
     "route:POST /api/stages/{id}/update": R.crudishUpdate,
     "route:DELETE /api/stages/{id}": R.destroy,
     "route:GET /api/stages": R.autoFindAll,

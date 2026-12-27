@@ -30,7 +30,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import { FILE_KEY_DIGEST_TS, memberNames } from "../../../generator/typescript/file-keys.js";
+import { fileKeyDigest, memberNames } from "../../../generator/typescript/file-keys.js";
 import {
   barrel,
   NODE_MODULES,
@@ -343,7 +343,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       tsImportSlot(NODE_MODULES.errors),
       tsImportSlot(NODE_MODULES.wire),
       "",
-      ...FILE_KEY_DIGEST_TS,
+      ...fileKeyDigest("createHash"),
       "",
       "/** The two shapes a stored key has: minted here, or a bare uuid. */",
       "const KEY_SHAPE =",

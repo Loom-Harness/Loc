@@ -1174,7 +1174,7 @@
             "operationId": "<volatile:key>"
           },
           {
-            "action": "MemberEraseEverywhere",
+            "action": "MemberEraseInTenant.MemberEraseDue",
             "actor": {
               "causedBy": "tia",
               "homeTenant": null,
