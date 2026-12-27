@@ -100,6 +100,72 @@
     },
     {
       "seq": 5,
+      "method": "GET",
+      "path": "/api/quotes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "due": "<timestamp>",
+            "floor": null,
+            "id": "<volatile:key>",
+            "isDue": false,
+            "margin": {
+              "lineage": {
+                "computedValue": "10.0000",
+                "inputs": [
+                  {
+                    "path": "cost",
+                    "value": "10.0000"
+                  }
+                ],
+                "snapshotId": "<volatile:key>",
+                "target": {
+                  "field": "margin",
+                  "type": "Quote"
+                }
+              },
+              "value": "10.0000"
+            },
+            "openedBy": "<uuid>",
+            "stage": "Draft",
+            "title": "a"
+          },
+          {
+            "due": "<timestamp>",
+            "floor": null,
+            "id": "<volatile:key>",
+            "isDue": false,
+            "margin": {
+              "lineage": {
+                "computedValue": "20.0000",
+                "inputs": [
+                  {
+                    "path": "cost",
+                    "value": "10.0000"
+                  }
+                ],
+                "snapshotId": "<volatile:key>",
+                "target": {
+                  "field": "margin",
+                  "type": "Quote"
+                }
+              },
+              "value": "20.0000"
+            },
+            "openedBy": "<uuid>",
+            "stage": "Draft",
+            "title": "b"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
       "method": "PATCH",
       "path": "/api/quotes",
       "status": 405,
@@ -113,7 +179,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 7,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -127,7 +193,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 8,
       "method": "POST",
       "path": "/api/quotes",
       "status": 400,
@@ -141,7 +207,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -155,7 +221,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,

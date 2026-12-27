@@ -65,6 +65,7 @@ system CreateBodyPrincipal {
     let handled = QuotesApi.getQuoteById(id: opened.id)
     expect(handled.stage).toBe(Draft)
     expect(handled.margin.value).toBe("20.0000")
+    expect(QuotesApi.listQuotes().total).toBe(2)
   }
 }
 

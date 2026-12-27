@@ -91,12 +91,17 @@ system CreateBodyBuilds {
     expect(read.lines.any(l => l.product == "tea" && l.units == 2)).toBe(true)
     expect(read.lines.any(l => l.product == "card" && l.units == 1)).toBe(true)
 
+    // The operation the create used, on its own route.
+    let plain = SalesApi.createOrder(buyer: "cid", gift: "card", rush: false)
+    SalesApi.expediteOrder(id: plain.id)
+    expect(SalesApi.getOrderById(id: plain.id).speed).toBe(Express)
+
     // A body that leaves an invariant broken is refused, and stores nothing.
     expect(SalesApi.createOrder(buyer: "bob", rush: false)).toThrow(422)
     // A failing precondition answers before the body goes on.
     expect(SalesApi.createOrder(buyer: "b", gift: "card", rush: false)).toThrow(422)
     let listed = SalesApi.listOrders(sortKey: "buyer", sortDir: "asc")
-    expect(listed.total).toBe(1)
+    expect(listed.total).toBe(2)
   }
 }
 
