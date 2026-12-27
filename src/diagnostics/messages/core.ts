@@ -556,6 +556,4 @@ export const messages = {
     "and read through the aggregate in a body: `<Aggregate>.find(<Name>(…))` for one row, " +
     "`<Aggregate>.all(<Name>(…))` for many; a `queryHandler` serves it. A `repository` block holding " +
     "the `find` is deleted with it.",
-  "loom.parse-error#access-modifier-after-default": (p: { modifier: unknown; fixed: unknown }) =>
-    `The access modifier '${p.modifier}' goes before the default: \`${p.fixed}\`.`,
 } satisfies Record<string, MessageEntry>;

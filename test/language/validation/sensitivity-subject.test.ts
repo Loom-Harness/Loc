@@ -23,11 +23,11 @@ const missing = async (members: string): Promise<string[]> => {
 
 describe("whose data a sensitive field is", () => {
   const holders: [string, (clause: string) => string][] = [
-    ["an aggregate", (c) => `aggregate Visit has crud { note: string ${c} internal }`],
+    ["an aggregate", (c) => `aggregate Visit has crud { internal note: string ${c} }`],
     [
       "a contained part",
       (c) =>
-        `aggregate Visit has crud { contains lines: Line[]  entity Line { note: string ${c} internal } }`,
+        `aggregate Visit has crud { contains lines: Line[]  entity Line { internal note: string ${c} } }`,
     ],
     ["a value object", (c) => `valueObject Contact { note: string ${c} }`],
     ["an event", (c) => `event Noted { note: string ${c} }`],
@@ -41,7 +41,7 @@ describe("whose data a sensitive field is", () => {
   it("offers the row's references before the row itself", async () => {
     const at = async (fields: string) =>
       (
-        await missing(`aggregate Visit has crud { ${fields} note: string sensitive(pii) internal }`)
+        await missing(`aggregate Visit has crud { ${fields} internal note: string sensitive(pii) }`)
       )[0];
     const alone = await at("");
     expect(alone).toContain("`of this`");
@@ -61,9 +61,9 @@ describe("whose data a sensitive field is", () => {
 
   it("never offers the tenant or the editor of the row, though an author may name them", async () => {
     const visit = (clause: string) => `aggregate Visit is tenantOwned, attributed has crud {
-      seen: Doctor id managed
+      managed seen: Doctor id
       patient: Patient id
-      note: string sensitive(pii) ${clause} internal
+      internal note: string sensitive(pii) ${clause}
     }`;
     const [message] = await missing(visit(""));
     expect(message).toContain("`of patient`");
@@ -75,7 +75,7 @@ describe("whose data a sensitive field is", () => {
     const [message] = await missing(`aggregate Visit has crud {
       patient: Patient id
       contains lines: Line[]
-      entity Line { note: string sensitive(pii) internal }
+      entity Line { internal note: string sensitive(pii) }
     }`);
     expect(message).toContain("`of patient`");
   });

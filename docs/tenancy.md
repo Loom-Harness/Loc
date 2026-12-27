@@ -113,7 +113,7 @@ system Billder {
     number: string
     amountDue: decimal
     // — what `is tenantOwned` expands to —
-    tenantId: string internal
+    internal tenantId: string
     stamp onCreate { tenantId := currentUser.tenantId }
     filter this.tenantId == currentUser.tenantId
   }
@@ -499,7 +499,7 @@ reference. The frozen backends check every reference on every save.
 
 ```ddd
 aggregate AgentRun is tenantOwned {
-  agent: Agent id immutable
+  immutable agent: Agent id
   operation settle(cost: decimal) { … }
 }
 ```

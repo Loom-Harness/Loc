@@ -46,7 +46,8 @@ const TARGETS: readonly {
 ];
 
 function model(backend: string, frontend: string | null, userVersion: boolean): string {
-  const v = (type: string): string => (userVersion ? `\n        version: ${type}` : "");
+  const v = (type: string, access = ""): string =>
+    userVersion ? `\n        ${access}version: ${type}` : "";
   const be =
     backend === "elixir"
       ? `deployable be { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A ui: Web port: 4000 }`
@@ -67,7 +68,7 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
   subdomain S {
     context C has handlers {
       aggregate Doc is optimisticallyConcurrent, has crud {
-        title: string${v("int immutable = 1")}
+        title: string${v("int = 1", "immutable ")}
       }
       aggregate Art is optimisticallyConcurrent, has crud {
         title: string${v("string")}

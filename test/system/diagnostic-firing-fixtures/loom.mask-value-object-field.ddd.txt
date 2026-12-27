@@ -1,7 +1,7 @@
 system S {
   subdomain M {
     context C has handlers {
-      valueObject Contact { city: string  phone: string secret }
+      valueObject Contact { city: string  secret phone: string }
       event Moved { to: Contact }
     }
   }

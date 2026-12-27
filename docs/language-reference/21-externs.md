@@ -312,7 +312,7 @@ context Billing has handlers {
 }
 
 storage provider { type: restApi, config: { baseUrl: "https://pay.example.com" } }
-adapter StripeGateway(apiKey: string secret, retries: int?) for Billing.PaymentGateway { use: provider }
+adapter StripeGateway(secret apiKey: string, retries: int?) for Billing.PaymentGateway { use: provider }
 
 deployable api { platform: node  contexts: [Billing]  adapters: [StripeGateway]  serves: BillingApi  … }
 ```

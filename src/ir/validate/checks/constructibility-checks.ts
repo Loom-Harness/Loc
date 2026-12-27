@@ -21,7 +21,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // created — which is not a per-backend detail but a property of the MODEL, and
 // exactly why this is a validate-time refusal rather than an emitter seed:
 //
-//   aggregate Thing has crud { label: string  total: money managed }
+//   aggregate Thing has crud { label: string  managed total: money }
 //
 // | backend | what the synthesized create does with `total` |
 // |---|---|
@@ -65,8 +65,8 @@ import type { LoomDiagnostic } from "./diagnostic.js";
  *  keeping the table at the IR layer rather than in one emitter.
  *
  *  It is deliberately NOT `bool`-and-collections only.  Refusing every other
- *  type would reject `placedAt: datetime managed` (the placement-stamp idiom),
- *  `loginCount: int managed` (a counter) and `adminNotes: string internal` —
+ *  type would reject `managed placedAt: datetime` (the placement-stamp idiom),
+ *  `managed loginCount: int` (a counter) and `internal adminNotes: string` —
  *  all three of which node and python already construct correctly today. The
  *  shape that genuinely cannot be created is the one with NO seed: `money`
  *  emits `null` into a non-nullable `Decimal` on every backend. */

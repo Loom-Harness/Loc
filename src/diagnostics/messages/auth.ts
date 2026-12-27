@@ -131,6 +131,8 @@ export const messages = {
   // `audited`, the two duplicate-member rules, and the three containment
   // rules.
   // --- the M-T9.56 drain of `match.ts` ------------------------------------
+  "loom.field-access-line": (p: { word: unknown; field: unknown }) =>
+    `'${p.word}' stands on another line than '${p.field}', the field it marks. Write it in front of its field: '${p.word} ${p.field}: …'.`,
   "loom.field-default-not-constant": (p: { owner: unknown; name: unknown; found: unknown }) =>
     `default for '${p.owner}.${p.name}' reads ${p.found}, but a field default is evaluated where no instance exists yet — ` +
     `notably the create-request wire schema, which every client sees. ` +

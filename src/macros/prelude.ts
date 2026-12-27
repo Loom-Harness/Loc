@@ -176,7 +176,7 @@ function buildShareable(): Capability {
   return capability(SHAREABLE_CAPABILITY, [] as CapabilityMember[]);
 }
 
-/** `capability optimisticallyConcurrent { rowVersion: int token = 1 }` — the
+/** `capability optimisticallyConcurrent { token rowVersion: int = 1 }` — the
  * optimistic-concurrency marker (optimistic-concurrency.md).  ONE synthetic
  * field: `rowVersion: int` with `token` access (echoed by the client on update
  * as a precondition, dropped from create/update editable bodies, present on

@@ -139,8 +139,8 @@ system MyMeetings {
         name: string
         description: string
         location: GroupLocation
-        proposalMember: Member id immutable
-        status: ProposalStatus managed = InVerification
+        immutable proposalMember: Member id
+        managed status: ProposalStatus = InVerification
         derived display: string = name
         // The proposer is a create input pinned to the caller: a stamp from
         // currentUser lands at INSERT, after the create body emitted the event.
@@ -163,12 +163,12 @@ system MyMeetings {
       // caller an (organizing) member?", and a gate can only ask that of a row
       // (`exists` does not look into parts), so a membership is its own aggregate.
       aggregate MeetingGroup is timestamped, attributed, optimisticallyConcurrent {
-        proposal: MeetingGroupProposal id immutable
+        immutable proposal: MeetingGroupProposal id
         name: string
         description: string
         location: GroupLocation
-        creator: Member id immutable
-        paymentDateTo: datetime? managed
+        immutable creator: Member id
+        managed paymentDateTo: datetime?
         derived display: string = name
         // MeetingCanBeOrganizedOnlyByPayedGroupRule's predicate.
         function isPaid(): bool = paymentDateTo != null && paymentDateTo >= now()
@@ -191,12 +191,12 @@ system MyMeetings {
       // MeetingGroupMemberCannotBeAddedTwiceRule is the unique index plus the
       // `when !isActive` gate on rejoin.
       aggregate MeetingGroupMember is timestamped, attributed, optimisticallyConcurrent {
-        group: MeetingGroup id immutable
-        member: Member id immutable
-        role: GroupMemberRole managed = Member
-        joinedDate: datetime managed
-        isActive: bool managed = true
-        leaveDate: datetime? managed
+        immutable group: MeetingGroup id
+        immutable member: Member id
+        managed role: GroupMemberRole = Member
+        managed joinedDate: datetime
+        managed isActive: bool = true
+        managed leaveDate: datetime?
         unique (group, member)
         stamp onCreate { joinedDate := now() }
 
@@ -222,20 +222,20 @@ system MyMeetings {
 
       // -------------------------------------------------------------- Meeting
       aggregate Meeting is timestamped, attributed, optimisticallyConcurrent {
-        meetingGroup: MeetingGroup id immutable
-        title: string immutable
-        term: MeetingTerm immutable
-        description: string immutable
-        location: MeetingLocation immutable
-        limits: MeetingLimits immutable
-        rsvpTerm: Term immutable
-        eventFee: Money? immutable
-        creator: Member id immutable
-        changeMember: Member id? managed
-        changeDate: datetime? managed
-        cancelDate: datetime? managed
-        cancelMember: Member id? managed
-        isCanceled: bool managed = false
+        immutable meetingGroup: MeetingGroup id
+        immutable title: string
+        immutable term: MeetingTerm
+        immutable description: string
+        immutable location: MeetingLocation
+        immutable limits: MeetingLimits
+        immutable rsvpTerm: Term
+        immutable eventFee: Money?
+        immutable creator: Member id
+        managed changeMember: Member id?
+        managed changeDate: datetime?
+        managed cancelDate: datetime?
+        managed cancelMember: Member id?
+        managed isCanceled: bool = false
         contains attendees: MeetingAttendee[]
         contains notAttendees: MeetingNotAttendee[]
         contains waitlist: MeetingWaitlistMember[]
@@ -481,8 +481,8 @@ system MyMeetings {
 
       // ------------------------------------------- MeetingCommentingConfiguration
       aggregate MeetingCommentingConfiguration is optimisticallyConcurrent {
-        meeting: Meeting id immutable
-        isCommentingEnabled: bool managed = true
+        immutable meeting: Meeting id
+        managed isCommentingEnabled: bool = true
         unique (meeting)
         create(meeting: Meeting id) requires IsSystem() {
           emit MeetingCommentingConfigurationCreated { meeting: meeting, enabled: true }
@@ -505,13 +505,13 @@ system MyMeetings {
 
       // ------------------------------------------------------- MeetingComment
       aggregate MeetingComment is timestamped, attributed, optimisticallyConcurrent {
-        meeting: Meeting id immutable
-        author: Member id immutable
-        inReplyTo: MeetingComment id? immutable
-        comment: string immutable
-        editDate: datetime? managed
-        isRemoved: bool managed = false
-        removedByReason: string managed = ""
+        immutable meeting: Meeting id
+        immutable author: Member id
+        immutable inReplyTo: MeetingComment id?
+        immutable comment: string
+        managed editDate: datetime?
+        managed isRemoved: bool = false
+        managed removedByReason: string = ""
         derived display: string = comment
 
         // CommentTextMustBeProvidedRule — an invariant holds on create and edit.
@@ -549,8 +549,8 @@ system MyMeetings {
 
       // ----------------------------------------------- MeetingMemberCommentLike
       aggregate MeetingMemberCommentLike is optimisticallyConcurrent {
-        comment: MeetingComment id immutable
-        member: Member id immutable
+        immutable comment: MeetingComment id
+        immutable member: Member id
         // CommentCannotBeLikedByTheSameMemberMoreThanOnceRule — set-level, 409.
         unique (comment, member)
         create(comment: MeetingComment id, member: Member id) requires IsMe(member) requires exists MeetingComment as c where c.id == comment && (exists Meeting as m where m.id == c.meeting && (exists MeetingGroupMember as gm where gm.group == m.meetingGroup && gm.member == currentUser.memberId && gm.isActive)) {
@@ -566,7 +566,7 @@ system MyMeetings {
       // Meetings' copy of Payments' subscription expiry.  Upstream keys it by the
       // member id; Loom ids are generated, so `unique (member)` stands in.
       aggregate MemberSubscription is optimisticallyConcurrent {
-        member: Member id immutable
+        immutable member: Member id
         expirationDate: datetime
         unique (member)
         create(member: Member id, expirationDate: datetime) requires IsSystem() {
@@ -684,17 +684,17 @@ system MyMeetings {
       // so the decision is flattened.
 
       aggregate AdminMeetingGroupProposal is optimisticallyConcurrent {
-        proposal: Meetings.MeetingGroupProposal id immutable
-        name: string immutable
-        description: string immutable
-        city: string immutable
-        countryCode: string immutable
-        proposalMember: Meetings.Member id immutable
-        proposalDate: datetime immutable
-        decisionCode: DecisionCode managed = NoDecision
-        decisionDate: datetime? managed
-        decisionUser: string? managed
-        rejectReason: string? managed
+        immutable proposal: Meetings.MeetingGroupProposal id
+        immutable name: string
+        immutable description: string
+        immutable city: string
+        immutable countryCode: string
+        immutable proposalMember: Meetings.Member id
+        immutable proposalDate: datetime
+        managed decisionCode: DecisionCode = NoDecision
+        managed decisionDate: datetime?
+        managed decisionUser: string?
+        managed rejectReason: string?
         derived status: AdminProposalStatus =
           match { decisionCode == Accept => Verified, decisionCode == Reject => Rejected, else => ToVerify }
         derived display: string = name
@@ -760,7 +760,7 @@ system MyMeetings {
       // user's Guid with Meetings' Member.  Loom ids are generated per aggregate,
       // so the link to the member is an explicit field.
       aggregate Payer is optimisticallyConcurrent {
-        member: Meetings.Member id immutable
+        immutable member: Meetings.Member id
         derived display: string = `payer of {member}`
         unique (member)
         create(member: Meetings.Member id) requires currentUser.isSystem { }
@@ -773,7 +773,7 @@ system MyMeetings {
         period: SubscriptionPeriod
         category: PriceListItemCategory
         price: Money
-        isActive: bool managed = true
+        managed isActive: bool = true
         derived display: string = countryCode
         // ValueOfMoneyMustNotBeNegativeRule
         invariant valueOfMoneyMustNotBeNegative: price.amount >= money("0")
@@ -801,11 +801,11 @@ system MyMeetings {
       policy PaysFor(p: Payer id): bool = exists Payer as x where x.id == p && x.member == currentUser.memberId
 
       aggregate SubscriptionPayment is optimisticallyConcurrent {
-        payer: Payer id immutable
-        period: SubscriptionPeriod immutable
-        countryCode: string immutable
-        value: Money immutable
-        status: PaymentStatus managed = WaitingForPayment
+        immutable payer: Payer id
+        immutable period: SubscriptionPeriod
+        immutable countryCode: string
+        immutable value: Money
+        managed status: PaymentStatus = WaitingForPayment
         create(payer: Payer id, period: SubscriptionPeriod, countryCode: string, value: Money) requires currentUser.isSystem {
           emit SubscriptionPaymentCreated { payment: id, payer: payer, period: period, countryCode: countryCode, value: value }
         }
@@ -821,12 +821,12 @@ system MyMeetings {
       }
 
       aggregate SubscriptionRenewalPayment is optimisticallyConcurrent {
-        payer: Payer id immutable
-        subscription: Subscription id immutable
-        period: SubscriptionPeriod immutable
-        countryCode: string immutable
-        value: Money immutable
-        status: PaymentStatus managed = WaitingForPayment
+        immutable payer: Payer id
+        immutable subscription: Subscription id
+        immutable period: SubscriptionPeriod
+        immutable countryCode: string
+        immutable value: Money
+        managed status: PaymentStatus = WaitingForPayment
         create(payer: Payer id, subscription: Subscription id, period: SubscriptionPeriod, countryCode: string, value: Money) requires currentUser.isSystem {
           emit SubscriptionRenewalPaymentCreated { payment: id, payer: payer, subscription: subscription, period: period, countryCode: countryCode, value: value }
         }
@@ -837,11 +837,11 @@ system MyMeetings {
       }
 
       aggregate Subscription is optimisticallyConcurrent {
-        payer: Payer id immutable
-        period: SubscriptionPeriod managed = Month
-        countryCode: string immutable
-        status: SubscriptionStatus managed = Active
-        expirationDate: datetime managed
+        immutable payer: Payer id
+        managed period: SubscriptionPeriod = Month
+        immutable countryCode: string
+        managed status: SubscriptionStatus = Active
+        managed expirationDate: datetime
         derived display: string = countryCode
         // SubscriptionDateExpirationCalculator: a month is 30 days here
         // (calendar `addMonths` is not in today's language).
@@ -870,10 +870,10 @@ system MyMeetings {
       }
 
       aggregate MeetingFee is optimisticallyConcurrent {
-        payer: Payer id immutable
-        meeting: Meetings.Meeting id immutable
-        value: Money immutable
-        status: PaymentStatus managed = WaitingForPayment
+        immutable payer: Payer id
+        immutable meeting: Meetings.Meeting id
+        immutable value: Money
+        managed status: PaymentStatus = WaitingForPayment
         create(payer: Payer id, meeting: Meetings.Meeting id, value: Money) requires currentUser.isSystem {
           emit MeetingFeeCreated { fee: id, payer: payer, meeting: meeting, value: value }
         }

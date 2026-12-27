@@ -32,7 +32,7 @@ describe("field access — printer round-trip", () => {
   it.each(MODIFIERS)("`%s` survives parse → print → parse", (modifier) => {
     const src = `context T {
   aggregate A {
-    payload: string ${modifier}
+    ${modifier} payload: string
   }
 }`;
     const orig = parseRawResult(src);
@@ -45,7 +45,7 @@ describe("field access — printer round-trip", () => {
     const ctx = (orig.value as Model).members[0]!;
     const printed = printStructural(ctx);
     expect(printed, `printed source should contain the modifier`).toContain(
-      `payload: string ${modifier}`,
+      `${modifier} payload: string`,
     );
 
     // Splice the printed text back over the context's range and re-parse.
@@ -59,7 +59,7 @@ describe("field access — printer round-trip", () => {
   it("`token` (non-nullable) survives parse → print → parse", () => {
     const src = `context T {
   aggregate A {
-    payload: int token
+    token payload: int
   }
 }`;
     const orig = parseRawResult(src);
@@ -68,7 +68,7 @@ describe("field access — printer round-trip", () => {
 
     const ctx = (orig.value as Model).members[0]!;
     const printed = printStructural(ctx);
-    expect(printed).toContain("payload: int token");
+    expect(printed).toContain("token payload: int");
 
     const cst = ctx.$cstNode!;
     const text = src.slice(0, cst.offset) + printed + src.slice(cst.end);

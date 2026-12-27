@@ -89,7 +89,7 @@ Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prel
 | `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`managed`) + `filter !this.isDeleted` |
 | `tenantOwned` | `tenantId` (`internal`) + the principal-claim stamp + the tenant read filter ([Tenancy](../tenancy.md)) |
 | `tenantRegistry` | none — marks the flat tenant registry aggregate |
-| `optimisticallyConcurrent` | `rowVersion: int token = 1` — the optimistic-concurrency marker |
+| `optimisticallyConcurrent` | `token rowVersion: int = 1` — the optimistic-concurrency marker |
 
 ## `crud`
 
@@ -103,8 +103,8 @@ Pass `updateOnly: true` to suppress `create`/`destroy` — for composing with a 
 aggregate Product is optimisticallyConcurrent, has crud {
   name: string
   price: decimal
-  sku: string immutable        // create-only: dropped from update
-  createdAt: datetime managed  // server-seeded: dropped from both
+  immutable sku: string        // create-only: dropped from update
+  managed createdAt: datetime  // server-seeded: dropped from both
 }
 ```
 == expanded
@@ -112,8 +112,8 @@ aggregate Product is optimisticallyConcurrent, has crud {
 aggregate Product is optimisticallyConcurrent {
   name: string
   price: decimal
-  sku: string immutable
-  createdAt: datetime managed
+  immutable sku: string
+  managed createdAt: datetime
 
   operation update(name: string, price: decimal) {   // sku, createdAt absent
     name := name
@@ -349,7 +349,7 @@ An operation with a `when` guard whose gates read no parameter gets a **permissi
 context Support has handlers {
   aggregate Ticket is optimisticallyConcurrent {
     owner: string
-    closed: bool managed = false
+    managed closed: bool = false
     operation close() when !closed { closed := true }
     operation reassign(to: string) requires to != owner when !closed { owner := to }
   }

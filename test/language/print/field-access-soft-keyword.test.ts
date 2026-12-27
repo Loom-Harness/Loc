@@ -64,7 +64,7 @@ describe("field-access modifier keywords — soft-keyword admission", () => {
 });
 
 describe("field-access modifier keywords — hard-keyword position", () => {
-  // Conversely: in the access slot of Property, the same words
+  // Conversely: in the access slot in front of a Property, the same words
   // ARE reserved and select the modifier semantics.
 
   it.each(MODIFIERS)("`%s` is recognised as the field-access modifier", async (modifier) => {
@@ -72,7 +72,7 @@ describe("field-access modifier keywords — hard-keyword position", () => {
       context T {
         aggregate A {
           label: string ${modifier === "token" ? "" : ""}
-          payload: ${modifier === "token" ? "int" : "string"} ${modifier}
+          ${modifier} payload: ${modifier === "token" ? "int" : "string"}
         }
       }
     `);

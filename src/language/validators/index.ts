@@ -41,6 +41,7 @@ export { checkDuplicateSiblings } from "./duplicate-siblings.js";
 export { checkDuplicateNames } from "./duplicates.js";
 export { checkEventStreamNames } from "./event-stream.js";
 export { checkFailStatements } from "./fail-statement.js";
+export { checkFieldAccessLines } from "./field-access-line.js";
 export {
   checkForeignNames,
   checkHostedSubscriptionNameClashes,

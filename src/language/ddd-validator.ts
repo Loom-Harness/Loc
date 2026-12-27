@@ -75,6 +75,7 @@ import {
   checkFactoryCreateFields,
   checkFactoryCreateFieldTypes,
   checkFailStatements,
+  checkFieldAccessLines,
   checkFileUploadBinding,
   checkForeignInternal,
   checkForeignNames,
@@ -319,6 +320,8 @@ export class DddValidator {
     // An aggregate factory call `Agg.create(…)`, in any body: the retired
     // record form, and an argument list that maps onto no create-input record.
     guard("create-args", model, () => checkCreateArgs(model, accept));
+    // A field's access word stands on the field's own line.
+    guard("field-access-line", model, () => checkFieldAccessLines(model, accept));
     // Match expressions: warn on a missing `else` arm.
     // Type-checking arm conditions is best-effort here (the lowering's
     // type system is the source of truth); structural checks run

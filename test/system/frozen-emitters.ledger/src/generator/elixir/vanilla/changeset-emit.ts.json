@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "Comments only: they spell a field with its access word in front, as the language does (#8913).",
+  "reviewUntil": "2027-01-26",
+  "hash": "4a0acdc44be7818fba4df733adf1bb2b7f82e6d1aa1033579085f58cec1cbcb1"
+}

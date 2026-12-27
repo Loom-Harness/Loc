@@ -718,7 +718,7 @@ create/update/destroy, while the update still writes every field.
 **The fix is on the field, not the gate** — mark it `immutable`:
 
 ```ddd
-  status: ClaimStatus immutable
+  immutable status: ClaimStatus
 ```
 
 `immutable` is a *wire* constraint (read ✓ / create ✓ / update ✗), so the
@@ -737,7 +737,7 @@ shapes, because the bypass is the same for each:
 
 `immutable` closes the update half only: the field stays on the `create` input,
 so a client can still start an instance in any state. For a state field with a
-default, `managed` (`status: TicketStatus managed = New`) closes both — the
+default, `managed` (`managed status: TicketStatus = New`) closes both — the
 warning says so for the `when`/`precondition` shapes.
 
 #### Header `requires` clause (authorization.md §11.3)

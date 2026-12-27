@@ -1069,7 +1069,7 @@ export function renderReturningOpFunction(
 
     // The `versioned` counter bump, on the RETURNING-operation write path.
     //
-    // `versioned` declares `version: int token = 1`, incremented per command
+    // `versioned` declares `token version: int = 1`, incremented per command
     // (`src/macros/prelude.ts`), and the named-operation path in `context-emit.ts`
     // bumps it the same way.  Without the bump here an exception-less
     // `T or Error` operation would persist its field write and leave `version`

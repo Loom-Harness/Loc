@@ -739,7 +739,7 @@ system EShop {
         destUrl: string check urlRequired: destUrl.trim().length > 0
         // WORKAROUND: upstream returns the token to its owner; a mask cannot
         // read the row (loom.field-mask-not-current-user), so it is write-only.
-        token: string? sensitive(cred) of this secret
+        secret token: string? sensitive(cred) of this
         userId: string
         create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string)
       }

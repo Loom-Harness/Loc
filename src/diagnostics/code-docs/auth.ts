@@ -12,6 +12,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.audit-history-closed": "../audit.md#who-may-read-the-trail",
   "loom.audit-entry-position": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   // --- src/language/validators/types.ts (M-T9.56 drain) --------------------
+  "loom.field-access-line": "03-domain-modeling.md#access-modifiers",
   "loom.field-mask-principal-without-auth":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-event-broker":

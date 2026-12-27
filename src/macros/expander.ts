@@ -780,7 +780,7 @@ function settleRowVersionMember(
   return "collision";
 }
 
-/** An aggregate that writes the counter out — `rowVersion: int token`, the
+/** An aggregate that writes the counter out — `token rowVersion: int`, the
  *  members `optimisticallyConcurrent` unfolds to — is versioned as one that
  *  applies the capability. */
 function tagWrittenCounter(agg: Aggregate): void {

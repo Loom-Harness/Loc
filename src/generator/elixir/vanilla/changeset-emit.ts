@@ -321,7 +321,7 @@ function renderChangeset(
       return value === null ? null : `    |> __default(:${snake(f.name)}, ${value})`;
     })
     .filter((l): l is string => l !== null);
-  // A server-owned field (`openedAt: datetime managed`) is off the create input
+  // A server-owned field (`managed openedAt: datetime`) is off the create input
   // and carries no default: it takes the language-defined absent value from the
   // shared seed table, the value every other backend's create factory names.
   // Without it the insert put a NULL into its `null: false` column (500).

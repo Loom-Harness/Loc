@@ -1629,7 +1629,7 @@ export function declaredProperties(target: Aggregate): readonly Property[] {
  *      field nor its stamp exists when crud reads the host.
  *
  * The filters cover non-overlapping concerns: a user-declared
- * `slug: string immutable` is excluded by (2) alone; a macro-added
+ * `immutable slug: string` is excluded by (2) alone; a macro-added
  * `createdAt: datetime` is excluded by (1) regardless of whether the
  * macro thought to set `access: "managed"`.
  *
