@@ -64,11 +64,11 @@ describe("scaffolded Detail — a soft delete redirects to the list", () => {
     expect(detail, "projects/detail.tsx was not emitted").toBeDefined();
     const src = detail!;
 
-    // The mutation hook is hoisted, fired with no arguments, and followed by the
+    // The mutation hook is hoisted, fired on the record, and followed by the
     // redirect — pinned as ONE expression so a redirect that lands on some other
     // handler cannot satisfy it.
     expect(src).toContain(
-      'void softDeleteProject.mutateAsync({}).then(() => { navigate("/projects"); }, showRefusalToast)',
+      'softDeleteProject.click({ id: project.data?.id ?? "" }, {}, () => { navigate("/projects"); })',
     );
     // The redirect the pre-change `navigate` resolver produced for any
     // non-page-ref argument.  Its absence is the whole point.

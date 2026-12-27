@@ -923,17 +923,6 @@ function unknownEnvelopeMember(e: ExprIR, envelope: ReadonlySet<string>): string
 //     generated code, far from its cause in the `.ddd`.
 // -------------------------------------------------------------------------
 
-/** What a `DataGrid` in a page's or component's body may name. */
-export function checkDataGrid(
-  body: ExprIR | undefined,
-  state: readonly StateFieldIR[],
-  where: string,
-  diags: LoomDiagnostic[],
-): void {
-  checkDataGridSelection(body, state, where, diags);
-  checkDataGridPagedRead(body, where, diags);
-}
-
 function checkDataGridSelection(
   body: ExprIR | undefined,
   state: readonly StateFieldIR[],
@@ -973,6 +962,18 @@ function checkDataGridSelection(
       });
     }
   });
+}
+
+/** What a `DataGrid` on a body needs: its selection's cell and a read that
+ *  walks its pages. */
+export function checkDataGrid(
+  body: ExprIR | undefined,
+  state: readonly StateFieldIR[],
+  where: string,
+  diags: LoomDiagnostic[],
+): void {
+  checkDataGridSelection(body, state, where, diags);
+  checkDataGridPagedRead(body, where, diags);
 }
 
 /** `loom.datagrid-paged-read` — a view that needs every row of a paged read whose route

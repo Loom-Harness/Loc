@@ -5,6 +5,11 @@ import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { replacesShell } from "../../ir/plan/page-frame.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
+import {
+  awaitedCallsOf,
+  awaitingHosts,
+  awaitingStoreActions,
+} from "../../ir/util/awaited-calls.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
 import { forEachUiExpr } from "../../ir/util/model-exprs.js";
@@ -15,13 +20,14 @@ import { API_BASE_PATH } from "../../util/api-base.js";
 import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { withFileNames } from "../../util/file-ref.js";
-import { humanize, kebabFile, lowerFirst, snake, upperFirst } from "../../util/naming.js";
+import { humanize, kebabFile, lowerFirst, snake } from "../../util/naming.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
 } from "../../util/security-headers.js";
+import { routeSegmentFor } from "../../util/storage-names.js";
 import {
   e2ePackageName,
   projectPackageName,
@@ -60,7 +66,14 @@ import { emitPageObjectsForUi } from "../_frontend/page-objects-emit.js";
 import { buildProjectionsApiModule } from "../_frontend/projections-module.js";
 import { renderRealtimeClient } from "../_frontend/realtime.js";
 import { REFUSAL_TOAST_PATH } from "../_frontend/refusal-toast.js";
-import { buildRoutesApiModule, type RouteRead } from "../_frontend/routes-module.js";
+import {
+  buildRoutesApiModule,
+  needsSend,
+  type RouteRead,
+  type RouteWrite,
+  sentThroughRoutes,
+} from "../_frontend/routes-module.js";
+import { routesModuleScope } from "../_frontend/routes-scope.js";
 import { jsxChromeText as shellChromeText } from "../_frontend/shell-chrome.js";
 import { brandTokens, prepareThemeFonts, withFontImports } from "../_frontend/theme-preparer.js";
 import { contractUsesMoney, contractUsesProvenance } from "../_frontend/usage-flags.js";
@@ -94,6 +107,7 @@ import {
   REACT_LIB_ZOD_RESOLVER_TS,
   reactLibApplyServerErrorsTs,
   reactLibFieldErrorTs,
+  reactLibFormFailureTsx,
 } from "./emit-templates.js";
 import {
   emitExternFrames,
@@ -112,6 +126,7 @@ import {
   renderTenantModule,
   withTenantHeaders,
 } from "./org-switch.js";
+import { PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX } from "./page-per-path.js";
 import { keptStores, renderOwnStores, withPageUser } from "./page-user.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
@@ -129,6 +144,7 @@ import {
   uiUsesToastEffect,
 } from "./toast-runtime.js";
 import { tsxTarget } from "./walker/tsx-target.js";
+import { DRAFT_PARAMS_PATH, draftParamsTs, WRITE_PATH, WRITE_TS } from "./write-runtime.js";
 
 // ---------------------------------------------------------------------------
 // React + React Query + Zod + Mantine generator.
@@ -288,7 +304,7 @@ function reactProject(
         records: contract.wire.records,
         perCallOps,
         rulesSkipLeftOut: livePack,
-        refreshesAll: livePack,
+        drafts: livePack,
       }),
     );
   }
@@ -337,6 +353,7 @@ function reactProject(
     readFailures: livePack,
     liveProblems: true,
     errorTexts: livePack,
+    drafts: livePack,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
   const emitCtx = {
@@ -418,6 +435,14 @@ function reactProject(
         livePack
           ? new StateTypes(new Set(pageCtx.aggregateNames), emitCtx.valueObjects)
           : undefined,
+        livePack
+          ? {
+              pack,
+              model: emitCtx.walkerModel,
+              apiParams: ui.apiParams,
+              awaiting: awaitingStoreActions(ui),
+            }
+          : undefined,
         livePack && i18nEnabled ? `${ui.name}.store.${store.name}` : undefined,
         ownStores.includes(store),
       ),
@@ -435,7 +460,7 @@ function reactProject(
       buildWorkflowsApiModule(
         clientWfs,
         workflowsModuleScopeOfContract(contract, contextNames, host.serves),
-        { refreshesAll: livePack },
+        { drafts: livePack },
       ),
     );
   }
@@ -468,18 +493,19 @@ function reactProject(
     );
   }
 
-  if (routeReads.length > 0) {
-    const exported = new Map<string, string>();
-    for (const [path, src] of out) {
-      if (!path.startsWith("src/api/")) continue;
-      for (const m of src.matchAll(/^export const (\w+) =/gm)) {
-        if (!exported.has(m[1]!)) exported.set(m[1]!, `./${path.slice("src/api/".length, -3)}`);
-      }
-    }
-    const listSchemas = new Set(
-      clientProjs.filter((p) => p.many).map((p) => `${upperFirst(p.name)}Response`),
+  const routeWrites = livePack
+    ? routeWritesOf([...awaitingHosts(ui), ...contractUi.components])
+    : [];
+  if (routeReads.length + routeWrites.length > 0) {
+    const listed = clientProjs.filter((p) => p.many).map((p) => p.name);
+    const scope = routesModuleScope(
+      contract,
+      out,
+      listed,
+      new Set(pageCtx.aggregateNames),
+      emitCtx.valueObjects,
     );
-    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported, { listSchemas }));
+    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, scope, { writes: routeWrites }));
   }
 
   for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host), livePack)) {
@@ -492,7 +518,7 @@ function reactProject(
   // `page { requires … }` gate).  Drives the session client + route guard emits.
   // A frozen pack keeps the client it was frozen with.
   const kitSource = kitFile("react", "src/api/client.ts");
-  const keyed = livePack ? withAttemptKeys(kitSource) : kitSource;
+  const keyed = livePack ? withAttemptKeys(kitSource, routeWrites.some(needsSend)) : kitSource;
   const kitClient = livePack && authUi ? withPageUser(keyed) : keyed;
   out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
@@ -569,7 +595,12 @@ function reactProject(
   // logger.  Output flows through console.* so the playground App-log
   // stream and Playwright console capture pick it up.
   if (livePack) {
-    out.set("src/platform/use-action.ts", kitFile("react", "src/platform/use-action.ts"));
+    for (const file of ["use-action", "attempt-key", "draft"]) {
+      const path = `src/platform/${file}.ts`;
+      out.set(path, kitFile("react", path));
+    }
+    out.set(DRAFT_PARAMS_PATH, draftParamsTs(host.dedupesRequests === true));
+    out.set(WRITE_PATH, WRITE_TS);
   }
   out.set("src/logger.ts", kitFile("react", "src/logger.ts"));
   // The ROOT boundary sits OUTSIDE App.tsx, so it can't reuse the app-shell's
@@ -596,7 +627,10 @@ function reactProject(
   // See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/frontend-acl.md.
   out.set("src/lib/strict-field-map.ts", REACT_LIB_STRICT_FIELD_MAP_TS);
   out.set("src/lib/apply-server-errors.ts", reactLibApplyServerErrorsTs(i18nEnabled, livePack));
-  out.set("src/lib/form-failure.tsx", REACT_LIB_FORM_FAILURE_TSX);
+  out.set(
+    "src/lib/form-failure.tsx",
+    livePack ? reactLibFormFailureTsx(i18nEnabled) : REACT_LIB_FORM_FAILURE_TSX,
+  );
   if (livePack) out.set(READ_FAILURE_PATH, reactLibReadFailureTsx(i18nEnabled));
   out.set(REFUSAL_TOAST_PATH, reactRefusalToast(pack, livePack));
   out.set("src/lib/field-error.ts", reactLibFieldErrorTs(i18nEnabled));
@@ -792,6 +826,7 @@ function reactProject(
       orgSwitch !== undefined,
     ),
   );
+  if (livePack) out.set(PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX);
   if (orgSwitch) {
     out.set(REACT_TENANT_LIB_PATH, renderTenantModule(orgSwitch));
     out.set(REACT_ORG_SWITCH_PATH, renderOrgSwitchModule(orgSwitch, i18nEnabled));
@@ -1042,7 +1077,7 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
   forEachUiExpr(ui, ({ expr: e }) => {
     if (e.kind !== "call" || e.callKind !== "page-api-op" || links.has(e)) return;
     const op = e.pageApiOp;
-    if (op.kind !== "route" || !op.responseType) return;
+    if (op.kind !== "route" || op.method !== "GET" || !op.responseType) return;
     const seen = reads.get(op.operationId);
     reads.set(op.operationId, {
       once: seen?.once === true || !whole.has(e),
@@ -1076,4 +1111,23 @@ function handWrittenRecords(
     );
     return record ? [{ name, fields: record.fields }] : [];
   });
+}
+
+/** The writes the actions of `hosts` await that go out through `routes.ts`, one
+ *  per operation id. */
+function routeWritesOf(hosts: Parameters<typeof awaitedCallsOf>[0]): RouteWrite[] {
+  const writes = new Map<string, RouteWrite>();
+  for (const { pageApiOp: op } of awaitedCallsOf(hosts)) {
+    if (!op.sent || !sentThroughRoutes(op)) continue;
+    writes.set(op.operationId, {
+      operationId: op.operationId,
+      method: op.method,
+      path: op.path,
+      sent: op.sent,
+      ...(op.kind === "operation" && op.sent.ifMatch
+        ? { guard: { tag: routeSegmentFor(op.aggregate), id: "id" } }
+        : {}),
+    });
+  }
+  return [...writes.values()];
 }

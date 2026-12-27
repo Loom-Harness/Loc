@@ -316,6 +316,8 @@ function messageCatalog(sys: EnrichedDeclaredSystemIR): Record<string, string> {
         readFailures: pickerLabelsFor(sys, ui) !== undefined,
         liveProblems: formats.has("tsx"),
         errorTexts: pickerLabelsFor(sys, ui) !== undefined,
+        // The frontends that label a picker are the ones on a live design pack.
+        drafts: pickerLabelsFor(sys, ui) !== undefined,
         fallbackLabels: formats.has("heex"),
         // Feliz's navbar and Flutter's app bar label an untitled page by name.
         pageNames: formats.has("flutter")

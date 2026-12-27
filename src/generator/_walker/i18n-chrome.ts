@@ -460,6 +460,9 @@ export interface FormSentenceScope {
   /** The rendering frontend words a declared `error` by its own key, so the
    *  text of every one the ui's contexts can answer belongs in the catalog. */
   readonly errorTexts?: boolean;
+  /** The rendering frontend sends its writes through drafts, so
+   *  {@link EARLIER_SAVE_CHROME} belongs in the catalog. */
+  readonly drafts?: boolean;
   /** The rendering target emits {@link FALLBACK_LABEL_CHROME} placeholders. */
   readonly fallbackLabels?: boolean;
   /** The rendering frontend labels an untitled page by its name, so that page's
@@ -786,6 +789,18 @@ export const CRASH_PANEL_CHROME: Record<string, string> = {
   [chromeKey("notifications")]: "Notifications",
 };
 
+/** What a submit shows when an earlier one of the same form or button, whose
+ *  answer was lost, was saved after all, or may have been
+ *  (`kit/react/src/platform/draft.ts`), and the link beside it.  The live
+ *  frontend sends its writes through drafts; no other says this. */
+export const EARLIER_SAVE_CHROME: Record<string, string> = {
+  [chromeKey("earlierSaved")]:
+    "Your first save went through. What you changed since then is not saved yet.",
+  [chromeKey("earlierUnknown")]:
+    "This may already have been saved. Check before you save it again.",
+  [chromeKey("earlierOpen")]: "Open",
+};
+
 /** What a failed read adds to the `unreachable` sentence: the button that asks
  *  again. */
 const READ_FAILURE_CHROME: Record<string, string> = {
@@ -985,6 +1000,7 @@ export function chromeMergedWhenEnabled(
       const key = errorVariantCode(e.context, e.name);
       out[key] = modelTextDefaultOfKey(key);
     }
+  if (scope?.drafts) Object.assign(out, EARLIER_SAVE_CHROME);
   if (ui && uiCalls(ui, (c) => c.name === "ProvenanceInfo")) Object.assign(out, PROVENANCE_CHROME);
   const namesFiles = (c: ExprIR & { kind: "call" }): boolean =>
     c.name === "InstanceView" || (c.name === "FileLink" && !c.argNames?.includes("label"));

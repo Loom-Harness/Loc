@@ -74,9 +74,9 @@ mutation-hook mechanism, not a free effect statement.)
 
 ## `match await` — awaiting a remote command
 
-When an action needs to run a remote, `Result`-returning aggregate operation
-(one declared `operation foo(): Agg or SomeError`), it **awaits** the call as the
-subject of a `match` and discriminates the returned union:
+When an action sends a write, it **awaits** the call as the subject of a `match` and
+names what comes back. An aggregate operation that answers a union (one declared
+`operation foo(): Agg or SomeError`):
 
 ```ddd
 error Rejected { reason: string }
@@ -124,6 +124,76 @@ action cancel(o: Order) {
   match await SalesApi.cancelOrder(id: o.id) {
     Ok => { toast("Cancelled") }
     else => { message := "Refused" }
+  }
+}
+```
+
+- **Any write an api routes can be awaited**: a create, a delete, an operation, a
+  `commandHandler`, a workflow start. The success arm has one rule for all of them: it
+  binds what the route answers per the api contract, nothing more.
+
+  | The route answers | Success arm |
+  |---|---|
+  | a create: `{ id }` | `Order id o => …` |
+  | nothing (204): a delete, a void operation or handler, most workflow starts | `Ok => …` |
+  | a declared value: a handler's or a workflow `create`'s result | `Receipt r => …`, `int n => …` |
+  | a declared union `T or E` | one arm per variant |
+  | `T?` | `T t => …`; `else` also runs when the value is absent |
+
+  Another type is refused (`loom.match-unknown-variant`). A read is not awaited: it goes in
+  a `QueryView`. These run on React with the `shadcn` pack; the frozen frontends await
+  aggregate operations only, and refuse the others (`loom.target-frozen-unsupported`).
+
+```ddd
+action place() {
+  match await SalesApi.createOrder(code: code) {
+    Order id o => { navigate(OrderDetail(o)) }
+    else => { message := "Not placed" }
+  }
+}
+action book() {
+  match await SalesApi.startBook(seats: 2) {
+    Receipt r => { message := `Booked {string(r.number)}` }
+    SoldOut s => { message := `{string(s.left)} left` }
+  }
+}
+```
+
+```tsx
+const place = useAction(async () => {
+  let answer: { value: Awaited<ReturnType<typeof createOrder.mutateAsync>> } | undefined;
+  try {
+    answer = { value: await createOrder.mutateAsync({ code: code }) };
+  } catch {
+    // `else` below answers every failure.
+  }
+  if (answer) {
+    const o = answer.value.id;
+    navigate(("/orders/" + String(o)));
+  } else {
+    setMessage("Not placed");
+  }
+});
+```
+
+  A create and a delete go out through the hooks of the aggregate's api module. Every other
+  one has a `useSend<Operation>` hook in `src/api/routes.ts`, which reads the page's loaded
+  queries again after the write.
+
+- **A store action awaits the same way.** It names the record it acts on, since a store has
+  no route id. A page runs it like any store action (`onClick: Cart.checkout`), and the
+  button waits with it. On React with the `shadcn` pack it is a hook beside the store
+  (`useCartCheckout` in `src/stores/cart.ts`), and its arms write the store's fields as they
+  are when the answer comes back. The frozen frontends refuse it.
+
+```ddd
+store Cart {
+  state { note: string = "" }
+  action checkout(id: Order id) {
+    match await SalesApi.placeOrder(id: id) {
+      Ok => { note := "Placed" }
+      else => { note := "Not placed" }
+    }
   }
 }
 ```
@@ -301,6 +371,13 @@ A form (`CreateForm`, `OperationForm`, `WorkflowForm`) shows the server's messag
 on the form, and the user reloads and submits again. A `match await` action does
 not tell a 409 apart from the operation's own error, so use a form where a lost
 race has to be reported.
+
+## A lost answer
+
+A press after an answer was lost repeats the request, so the operation runs once
+([ch. 16](language-reference/16-ui-walker-primitives.md#what-a-pages-write-is-about)).
+If an argument changed in between and the first request turns out to have been
+saved, no arm runs: a toast says so, and the action ends there.
 
 ## Parameter defaults — `param: T = <expr>`
 

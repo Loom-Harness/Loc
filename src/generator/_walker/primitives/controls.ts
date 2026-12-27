@@ -189,7 +189,11 @@ export function emitButton(
   const loading = anyNamedArgExpr(call, "loading", ctx);
   // The control of an action that awaits waits with it.
   const busy =
-    onClickAction && !onClickAction.storeName ? busyExpr(onClickAction.actionName, ctx) : undefined;
+    onClickAction?.storeName === undefined
+      ? onClickAction && busyExpr(onClickAction.actionName, ctx)
+      : onClickAction.awaits
+        ? `${handlerLocal(onClickAction, ctx)}.busy`
+        : undefined;
   // Variant + icon slot.  `variant: "primary" | "secondary"
   // | "ghost"` maps to each pack's idiomatic rank ("filled" / "outline"
   // / "subtle" on Mantine, "default" / "outline" / "ghost" on shadcn).
@@ -217,7 +221,7 @@ export function emitButton(
     closeIndent: "  ".repeat(depth),
     onClick: onClickHandler,
     hasOnClick: onClickHandler !== undefined,
-    ...busyControl(busy, disabled),
+    ...busyControl(joinBusy(busy, isReferencePair(ctx) ? loading : undefined), disabled),
     loading,
     hasLoading: loading !== undefined,
     variant,
@@ -248,6 +252,22 @@ function busyExpr(actionName: string, ctx: WalkContext): string | undefined {
   return awaited.length > 0
     ? awaited.map((name) => `${targetIdent(ctx, name)}.busy`).join(" || ")
     : undefined;
+}
+
+/** The waits of a control's own `loading:` and of the action it starts, as one. */
+function joinBusy(busy: string | undefined, loading: string | undefined): string | undefined {
+  return busy && loading ? `(${loading}) || ${busy}` : (busy ?? loading);
+}
+
+/** The click of a button that sends a write of its own: `useWrite` runs it once,
+ *  and shows a refusal in a toast. */
+export function clickedWrite(
+  write: string,
+  id: string,
+  input: string,
+  thenJs: string | undefined,
+): string {
+  return `${write}.click({ id: ${id} }, ${input}${thenJs ? `, () => { ${thenJs}; }` : ""})`;
 }
 
 /** The template values of a control that is disabled and marked `aria-busy`
@@ -364,12 +384,14 @@ export function emitAction(
   // loaded-state behaviour, since the coalesce is only reachable while the
   // receiver is still pending.
   const idExpr = `${emitExpr(opRef.receiver, ctx)}?.id ?? ""`;
+  const drafts = isReferencePair(ctx);
   if (!ctx.actionMutations.some((m) => m.localVar === localVar)) {
     ctx.actionMutations.push({
       localVar,
       hookName,
       aggCamel: lowerFirst(agg.name),
-      idExpr,
+      // A draft names its record when it opens.
+      ...(drafts ? {} : { idExpr }),
     });
   }
   // `when`-gated op: hoist its `can_<op>` probe the same way (every shell
@@ -386,10 +408,11 @@ export function emitAction(
   }
   const thenArg = namedArgValue(call, "then");
   const thenJs = thenArg ? emitActionThen(thenArg, ctx) : undefined;
-  const mutateCall = `${localVar}.mutateAsync({})`;
   // A refused action leaves the page as it was and shows the refusal in a toast.
-  addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
-  const onClick = `() => void ${mutateCall}.then(${thenJs ? `() => { ${thenJs}; }` : "undefined"}, showRefusalToast)`;
+  if (!drafts) addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
+  const onClick = drafts
+    ? `() => ${clickedWrite(localVar, idExpr, "{}", thenJs)}`
+    : `() => void ${localVar}.mutateAsync({}).then(${thenJs ? `() => { ${thenJs}; }` : "undefined"}, showRefusalToast)`;
   const button = renderPrimitive(ctx, "primitive-button", {
     label: actionButtonLabel(ctx, agg, op.name),
     onClick,
@@ -436,7 +459,8 @@ function emitRowAction(
   const thenArg = namedArgValue(call, "then");
   const thenJs = thenArg ? emitActionThen(thenArg, ctx) : undefined;
   const label = actionButtonLabel(ctx, agg, op.name);
-  addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
+  const drafts = isReferencePair(ctx);
+  if (!drafts) addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
   if (ctx.target.framework === "react") {
     const child = `${op.baseName}RowAction`;
     if (!ctx.actionMutations.some((m) => m.localVar === child)) {
@@ -449,7 +473,9 @@ function emitRowAction(
       const local = lowerFirst(`${op.name}${agg.name}`);
       const button = renderPrimitive(ctx, "primitive-button", {
         label,
-        onClick: `() => void ${local}.mutateAsync({}).then(() => onDone?.(), showRefusalToast)`,
+        onClick: drafts
+          ? `() => ${local}.click({ id }, {}, onDone)`
+          : `() => void ${local}.mutateAsync({}).then(() => onDone?.(), showRefusalToast)`,
         hasOnClick: true,
         ...pendingControl(`${local}.isPending`, undefined, ctx),
         testidAttr: " data-testid={testid}",
@@ -459,9 +485,9 @@ function emitRowAction(
       ctx.hoistedModuleDecls ??= [];
       ctx.hoistedModuleDecls.push(
         [
-          `/** One row's \`${op.name}\` button: its own component, so its hook is bound to that row's id. */`,
+          `/** One row's \`${op.name}\` button: its own component, so ${drafts ? "it waits for its own write" : "its hook is bound to that row's id"}. */`,
           `function ${child}({ id, testid, onDone }: { id: string; testid?: string; onDone?: () => void }) {`,
-          `  const ${local} = ${hookName}(id);`,
+          `  const ${local} = ${hookName}(${drafts ? "" : "id"});`,
           `  return ${button};`,
           `}`,
         ].join("\n"),
@@ -991,13 +1017,19 @@ export function emitUserComponent(
   }
   const attrs: string[] = [];
   const childrenExprs: ExprIR[] = [];
+  const records: string[] = [];
+  const pass = (name: string, arg: ExprIR, type: TypeIR | undefined): void => {
+    attrs.push(componentAttr(name, arg, ctx, depth, type));
+    const record = recordOf(arg, type, ctx);
+    if (record) records.push(record);
+  };
   let nextParamCursor = 0;
   for (let i = 0; i < call.args.length; i++) {
     const arg = call.args[i]!;
     const namedTarget = argNames[i];
     if (namedTarget !== undefined) {
       const param = params.find((p) => p.name === namedTarget);
-      attrs.push(componentAttr(namedTarget, arg, ctx, depth, param?.type));
+      pass(namedTarget, arg, param?.type);
       continue;
     }
     // Advance the cursor past any params that were already filled
@@ -1008,13 +1040,19 @@ export function emitUserComponent(
     const param = params[nextParamCursor];
     if (param) {
       nextParamCursor += 1;
-      attrs.push(componentAttr(param.name, arg, ctx, depth, param.type));
+      pass(param.name, arg, param.type);
     } else {
       // No more declared params — extra positional arg becomes a
       // JSX child.
       childrenExprs.push(arg);
     }
   }
+  // Another record is another instance: what was typed for one is not carried to
+  // the next.
+  if (records.length > 0 && isReferencePair(ctx))
+    attrs.unshift(
+      `key={${records.length === 1 ? records[0] : `[${records.join(", ")}].join("/")`}}`,
+    );
   const open = attrs.length > 0 ? `<${call.name} ${attrs.join(" ")}` : `<${call.name}`;
   if (childrenExprs.length === 0) {
     return `${open} />`;
@@ -1027,6 +1065,21 @@ export function emitUserComponent(
     .map((c) => walk(c, ctx, depth + 1, "children"))
     .join(`\n${indent}`);
   return `${open}>\n${indent}${childTsx}\n${closeIndent}</${call.name}>`;
+}
+
+/** The id of the record an argument hands to a component: an `X id`, or an
+ *  aggregate's own.  A page starts anew for every parameter of its path, but a path
+ *  does not change while the user types.  A text argument does, and would clear the
+ *  component on every keystroke, so it names no record here: a component told its
+ *  record by a text key keeps its state when that key changes. */
+function recordOf(arg: ExprIR, type: TypeIR | undefined, ctx: WalkContext): string | undefined {
+  const t = type?.kind === "optional" ? type.inner : type;
+  if (t?.kind === "id") return emitArgument(arg, ctx);
+  if (t?.kind === "entity" && ctx.aggregatesByName.has(t.name)) {
+    const record = emitArgument(arg, ctx);
+    return `${/^[\w.?!]+$/.test(record) ? record : `(${record})`}?.id`;
+  }
+  return undefined;
 }
 
 /** Render a single user-component attribute, name included

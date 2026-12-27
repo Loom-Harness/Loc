@@ -70,7 +70,7 @@ export interface DetectedApiCall {
    *                            `operation` is `read` — a projection read takes
    *                            no operation, since the projection IS the row.
    *    `"route"`             — Pattern J on an explicit route; `aggregateName` carries the
-   *                            operation id and `operation` is `read`. */
+   *                            operation id and `operation` is `read`, or `send` for an awaited write. */
   kind: "aggregate" | "workflow-instance" | "projection" | "route";
   /** The instance an operation call acts on, when the call names it
    *  (`SalesApi.shipOrder(id: o.id, …)`); absent when the page's route id

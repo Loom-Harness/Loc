@@ -1,9 +1,11 @@
 // Auto-generated.  Do not edit by hand.
-import { useNavigate, Link as RouterLink } from "react-router";
+import { Link as RouterLink } from "react-router";
+import { useNavigate } from "../../lib/page-per-path";
 import { CreateCustomerRequest, type CreateCustomerFormState, useCreateCustomer } from "../../api/customer";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { FormFailure } from "../../lib/form-failure";
+import { useFormWrite } from "../../lib/write";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,7 +16,7 @@ import { toast as sonnerToast } from "sonner";
 
 export default function CustomerNew() {
   const navigate = useNavigate();
-  const create = useCreateCustomer();
+  const create = useFormWrite(useCreateCustomer());
   const form = useForm<CreateCustomerFormState, unknown, CreateCustomerRequest>({
     resolver: zodResolver(CreateCustomerRequest),
     defaultValues: { username: "", email: "", age: 0 },
@@ -32,15 +34,10 @@ export default function CustomerNew() {
       <Card>
         <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {
-                  // The router names every visit of a page: a slow save does not pull
-                  // the user off the one they have moved on to.
-                  const visit = window.history.state?.key;
                   try {
-                    const created = await create.mutateAsync(values);
+                    const created = await create.send(values);
                     sonnerToast.success(t("chrome.created.Customer", "Customer created"));
-                    if (window.history.state?.key === visit) {
-                      navigate(`/customers/${created.id}`);
-                    }
+                    navigate(`/customers/${created.id}`);
                   } catch (e) {
                     applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
                   }
@@ -97,9 +94,9 @@ export default function CustomerNew() {
               )}
             />
     
-              <FormFailure error={form.formState.errors.root?.submit} testid="customers-new-error" />
+              <FormFailure error={form.formState.errors.root?.submit} testid="customers-new-error" href={ create.earlier === undefined ? undefined : create.earlier === "unknown" ? "/customers" : `/customers/${create.earlier.saved.id}` } />
               <div className="mt-4 flex justify-end gap-2">
-                <Button type="submit" disabled={ create.isPending } data-testid="customers-new-submit">{t("Customers.Customer.op.create", "Create")}</Button>
+                <Button type="submit" disabled={ create.isPending || form.formState.isSubmitting } data-testid="customers-new-submit">{t("Customers.Customer.op.create", "Create")}</Button>
               </div>
             </div>
           </form>

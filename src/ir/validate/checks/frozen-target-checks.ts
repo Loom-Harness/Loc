@@ -34,6 +34,7 @@ import { CONTRACT_VERBS } from "../../../util/repository-contract.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { switchLeavesHomeTenant } from "../../plan/access-record.js";
+import { awaitedWrite } from "../../plan/awaited-result.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
@@ -92,6 +93,7 @@ import type {
   UiIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
+import { awaitedCallsOf, awaitingHosts } from "../../util/awaited-calls.js";
 import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
@@ -876,6 +878,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "match:routedWrite@ui": {
+    label: "`match await` on a create, a delete, a handler or a workflow start",
+    ui: (ui, sys) =>
+      awaitedCallsOf(awaitingHosts(ui))
+        .filter((c) => c.pageApiOp.kind !== "operation" && awaitedWrite(sys, c))
+        .map((c) => ({
+          what: `\`${c.pageApiOp.apiName}.${c.pageApiOp.operationId}\``,
+          source: ui.name,
+          origin: undefined,
+        })),
   },
   "member:hiddenField@row": {
     label: "an `internal` or `secret` field of an event, a projection or a workflow's state",

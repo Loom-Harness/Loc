@@ -46,9 +46,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromiumLaunchOptions, playwrightFallbackArgs } from "./browser-fallback.mjs";
 import { copyLocales, localesBeside } from "./case-source.mjs";
+import { pagePerPathProbe } from "./page-per-path-ui.mjs";
 import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
 import { unchangedSaveProbe } from "./unchanged-save-ui.mjs";
 import { uploadTimeProbe } from "./upload-time-ui.mjs";
+import { writeDraftProbe } from "./write-draft-ui.mjs";
 import {
   driveAddRider,
   driveAddVehicle,
@@ -474,6 +476,23 @@ async function uploadTimeUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "visitor"` — what a German visitor reads when a record is
+ *  missing, the server is down or a write is refused (`visitor-ui.mjs`). */
+async function visitorUiProbe(origin) {
+  const name =
+    "visitor probe: a missing record, a server that does not answer, one toaster, and every text translated";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await visitorProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 /** `textProbe: "unchanged-save"` — the update form of `unchanged-save-ui.ddd`,
  *  opened on records of every field type and saved as it is. */
 async function unchangedSaveUiProbe(origin) {
@@ -509,17 +528,32 @@ async function reopenedDialogUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
-/** `textProbe: "visitor"` — what a German visitor reads when a record is
- *  missing, the server is down or a write is refused (`visitor-ui.mjs`). */
-async function visitorUiProbe(origin) {
-  const name =
-    "visitor probe: a missing record, a server that does not answer, one toaster, and every text translated";
+/** `textProbe: "page-per-path"`: one route opened on two records, on the pages
+ *  of `page-per-path-ui.ddd`. */
+async function pagePerPathUiProbe(origin) {
+  const name = "page-per-path probe: what was typed for one record stays with it";
   execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
   let why;
   try {
-    why = await visitorProbe(browser, origin);
+    why = await pagePerPathProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "write-draft"`: lost, late and repeated writes on the pages of
+ *  `write-draft-ui.ddd`. */
+async function writeDraftUiProbe(origin) {
+  const name = "write-draft probe: a write reaches the server once, whatever became of its answer";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await writeDraftProbe(browser, origin);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -823,6 +857,26 @@ async function runCase(c) {
           await uploadTimeUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "upload-time probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "page-per-path") {
+        results.push(
+          await pagePerPathUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "page-per-path probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "write-draft") {
+        results.push(
+          await writeDraftUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "write-draft probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
