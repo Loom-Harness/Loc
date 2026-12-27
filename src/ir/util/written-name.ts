@@ -4,11 +4,7 @@
 // stands nowhere in the model.  Whatever prints a binding for a person (a diagnostic, a
 // diagram) asks here; whatever looks a binding up uses the IR name.
 
-/** Carried by a binding, and by whatever names it, where the IR's name is not the
- *  author's: on an `op-call` it is the written name of its `target`. */
-export interface Written {
-  written?: string;
-}
+import type { Written } from "../types/origin.js";
 
 type Named =
   | { readonly name: string }

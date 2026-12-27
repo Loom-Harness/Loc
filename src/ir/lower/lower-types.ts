@@ -65,9 +65,9 @@ import type {
   TypeIR,
   UserIR,
 } from "../types/loom-ir.js";
+import type { Written } from "../types/origin.js";
 import type { ApiOperationIR } from "../util/api-surface.js";
 import type { RouteOperation } from "../util/route-operations.js";
-import type { Written } from "../util/written-name.js";
 
 /** Synthetic entity name used to type the `currentUser` magic
  *  identifier.  Member access on the user shape resolves through
