@@ -32,10 +32,15 @@ export default function CustomerNew() {
       <Card>
         <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {
+                  // The router names every visit of a page: a slow save does not pull
+                  // the user off the one they have moved on to.
+                  const visit = window.history.state?.key;
                   try {
                     const created = await create.mutateAsync(values);
                     sonnerToast.success(t("chrome.created.Customer", "Customer created"));
-                    navigate(`/customers/${created.id}`);
+                    if (window.history.state?.key === visit) {
+                      navigate(`/customers/${created.id}`);
+                    }
                   } catch (e) {
                     applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
                   }

@@ -192,5 +192,15 @@ export async function reactCompileProbe(page, origin) {
   await page.waitForTimeout(1500);
   await say("writes-n", "4", "after the workflow");
 
+  // Two actions of one page, each on its own record.
+  await page.goto(`${origin}/pair/${task.id}/${bumped.id}`);
+  const count = async (id) => (await (await fetch(`${origin}/api/tasks/${id}`)).json()).n;
+  const before = [await count(task.id), await count(bumped.id)];
+  await page.getByTestId("pair-second").click();
+  await page.getByText("second", { exact: true }).waitFor({ timeout: 10_000 }).catch(() => {});
+  const after = [await count(task.id), await count(bumped.id)];
+  if (after[0] !== before[0] || after[1] !== before[1] + 1)
+    why.push(`pair: Second changed the two counts from ${before} to ${after}`);
+
   return why;
 }

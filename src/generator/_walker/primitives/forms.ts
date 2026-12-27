@@ -251,7 +251,11 @@ export function emitDestroyForm(
   const confirmMsg = localizedPageChromeValue(ctx, sentenceChromeName("deleteConfirm", agg.name));
   // A refused delete leaves the page as it was and shows the refusal in a toast.
   addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
-  const onClick = `() => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(id ?? "").then(() => { ${thenJs}; }, showRefusalToast); }`;
+  // As the pack's create form: a slow delete does not pull the user off the page
+  // they have moved on to.
+  const onClick = isReferencePair(ctx)
+    ? `() => { if (!window.confirm(${confirmMsg})) return; const visit = window.history.state?.key; void ${localVar}.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { ${thenJs}; } }, showRefusalToast); }`
+    : `() => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(id ?? "").then(() => { ${thenJs}; }, showRefusalToast); }`;
   const testidNamespace = stringNamed(call, "testid") ?? `${routeSegmentFor(agg.name)}-destroy`;
   ctx.collectedTestids.add(testidNamespace);
   // A caller the destroy's `requires` refuses does not see the button, as with
@@ -1243,8 +1247,6 @@ function emitFormOfOperation(
   if (wantsRecord && !ctx.paramNames.has(instanceName)) {
     addImport(ctx, `../api/${lowerFirst(agg.name)}`, `${agg.name}Response`);
   }
-  // The dialog refuses a save of values an older version filled in.
-  if (wantsRecord && op.ifMatch) addImportsForPrimitive(ctx, "form-op-module");
   ctx.collectedTestids.add(testidNamespace);
   ctx.collectedTestids.add(`${testidNamespace}-form`);
   ctx.collectedTestids.add(`${testidNamespace}-submit`);

@@ -34,6 +34,7 @@ import {
   emitValueObjectSchema,
   formTextZod,
   schemaRef,
+  zodForRequest as zodForFormRequest,
 } from "./zod-schemas.js";
 
 // ---------------------------------------------------------------------------
@@ -215,7 +216,10 @@ export function buildWorkflowsApiModule(
     lines.push(`export const ${base}Request = z.object({`);
     const isRecord = (name: string): boolean => !!scope.payloadFields(wf.context, name);
     for (const p of wf.params) {
-      lines.push(`  ${p.name}: ${zodForRequest(p.type, isRecord)},`);
+      // The reference frontend parses a start form as it does an aggregate's: a
+      // blank optional field is no value.
+      const zod = options.refreshesAll ? zodForFormRequest : zodForRequest;
+      lines.push(`  ${p.name}: ${zod(p.type, isRecord)},`);
     }
     lines.push(`});`);
     lines.push(`export type ${base}Request = z.infer<typeof ${base}Request>;`);

@@ -51,6 +51,7 @@
 //   - `isWalkableLayoutBody(body)` — predicate the page emitter
 //     uses to decide whether to dispatch to the walker.
 
+import { wholeReadKeys } from "../../ir/plan/grid-read.js";
 import { listEqualityPlan } from "../../ir/plan/list-equality.js";
 import { PAGED_META_MEMBERS } from "../../ir/stdlib/generics.js";
 import { variantTag } from "../../ir/stdlib/unions.js";
@@ -82,6 +83,7 @@ import { escapeHtmlAttr } from "./a11y-emit.js";
 import {
   type ActionMutationState,
   bindAccess,
+  boundToOther,
   detectDataAccess,
   noteAccessErrorType,
   type OpGateState,
@@ -482,6 +484,7 @@ export function walkBody(
   for (const p of apiParams) apiParamNames.set(p.name, p.apiName);
   const ctx: WalkContext = {
     target,
+    ...(target.framework === "react" ? { wholeReads: wholeReadKeys(body) } : {}),
     imports: new Map(),
     pack,
     ...(routeBase !== undefined ? { routeBase } : {}),
@@ -649,6 +652,8 @@ export interface WalkEnv {
    *  test themselves (`testedInActions`).  The answer of any other read is there
    *  when the action runs, because the page waits for it. */
   actionTests?: ReadonlySet<string>;
+  /** The list reads the body takes whole (`wholeReadKeys`).  React only. */
+  wholeReads?: ReadonlySet<string>;
   /** Page route → the gate a menu link to it evaluates (`navLinkGates`).  A
    *  `NavLink` whose route is here renders behind it and sets `usesCurrentUser`. */
   navGates?: ReadonlyMap<string, ExprIR>;
@@ -2704,8 +2709,13 @@ function emitVariantMatch(
       // Nor can one named by a read's record, which is absent until it answers.
       if (isReferencePair(ctx) && instance?.includes(".data.")) perCall = true;
     }
+    // The hoisted hook is bound to one record, so a write to another one hands
+    // the record over too.
+    const hoistedId = `${routeId} ?? ""`;
+    if (ctx.target.framework === "react" && boundToOther(detected, [hoistedId], ctx))
+      perCall = true;
     const binding = bindAccess(detected, ctx, (e) => emitExpr(e, ctx), {
-      ...(perCall ? { perCall } : { bindingArgs: [`${routeId} ?? ""`] }),
+      ...(perCall ? { perCall } : { bindingArgs: [hoistedId] }),
     });
     mutationVar = binding.varName;
     const params = op?.params ?? [];

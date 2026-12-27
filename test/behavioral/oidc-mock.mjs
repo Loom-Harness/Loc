@@ -70,7 +70,7 @@ export const DEMO_PERSONA = {
 };
 
 /** A login principal holding `role`, named after it. */
-const rolePersona = (role) => ({ username: role, password: role, claims: { sub: randomUUID(), role } });
+const rolePersona = (role) => ({ username: role, password: role, claims: { sub: randomUUID(), role, realm_access: { roles: role } } });
 
 /** Start the issuer a signed-in UI suite logs in through: no auto-login, so the
  *  suite's own global setup has to fill the login page.  With `demoRole` the

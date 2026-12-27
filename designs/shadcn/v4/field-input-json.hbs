@@ -1,0 +1,13 @@
+<FormField
+          control={form.control}
+          name="{{path}}"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{{#if labelExpr}}{ {{{labelExpr}}} }{{else}}{{label}}{{/if}}</FormLabel>
+              <FormControl>
+                <JsonInput data-testid="{{testId}}" {...field}{{#if clearable}} optional{{/if}} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />

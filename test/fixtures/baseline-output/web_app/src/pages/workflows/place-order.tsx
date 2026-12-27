@@ -36,10 +36,15 @@ export default function PlaceOrderWorkflow() {
       <Card>
         <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {
+                  // The router names every visit of a page: a slow save does not pull
+                  // the user off the one they have moved on to.
+                  const visit = window.history.state?.key;
                   try {
                     await run.mutateAsync(values);
                     sonnerToast.success(t("chrome.operationDone", "Done"));
-                    navigate("/workflows");
+                    if (window.history.state?.key === visit) {
+                      navigate("/workflows");
+                    }
                   } catch (e) {
                     applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
                   }

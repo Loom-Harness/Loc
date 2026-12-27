@@ -113,9 +113,9 @@ export function useDeleteProduct() {
 export function useUpdateProduct(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: UpdateProductRequest) => {
+    mutationFn: async ({ "if-match": filledFrom, ...input }: UpdateProductRequest & { "if-match"?: number }) => {
       const loaded = queryClient.getQueryData<ProductResponse>(["products", id]);
-      await api.post(`/products/${pathSegment(id)}/update`, input, ifMatch(loaded?.rowVersion));
+      await api.post(`/products/${pathSegment(id)}/update`, input, ifMatch(filledFrom ?? loaded?.rowVersion));
     },
     onSuccess: () => void queryClient.invalidateQueries(),
   });

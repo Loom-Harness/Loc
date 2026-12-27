@@ -75,6 +75,7 @@ import {
   RETURN_TO_URL_PATTERN,
   SIGN_IN_FAILED_PARAM,
 } from "../../../util/return-to.js";
+import { RUNTIME_HEADERS, SESSION_USER_PARAM } from "../../../util/runtime-wire-names.js";
 import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
@@ -549,6 +550,33 @@ function renderMiddleware(
       : "";
   const idField = actorIdField(user);
   const stampActorId = idField ? `\n  if (ctx) ctx.actorId = String(user.${idField});` : "";
+  // Every tab of a browser shares the session cookie, so a page can outlive the
+  // session it was drawn for.  The page names that session's user, and a request
+  // under another one is refused before anything of the app runs.
+  const sessionUserKey = [...(idField ? [idField] : []), ...(tenantClaim ? [tenantClaim] : [])]
+    .map((f) => `claims.${f} ?? ""`)
+    .join(", ");
+  const guardsPage = idField !== null;
+  const sessionUserSeam = guardsPage
+    ? `
+/** The user a session is of${tenantClaim ? ", and their home tenant" : ""}, as a header carries it. */
+const sessionUser = (claims: UserClaims): string => encodeURIComponent([${sessionUserKey}].join(" "));
+`
+    : "";
+  const sessionUserCheck = guardsPage
+    ? `
+  // The page says whose session it was opened in: sign-ins in other tabs share
+  // the cookie.  A caller that is no page of the app sends no such header.
+  // An event stream carries no header, so its address names the user.
+  const openedBy =
+    c.req.header("${RUNTIME_HEADERS.sessionUser}") ??
+    (route?.endsWith("/realtime/events") ? c.req.query("${SESSION_USER_PARAM}") : undefined);
+  if (openedBy !== undefined && openedBy !== sessionUser(claims)) {
+    c.header("${RUNTIME_HEADERS.sessionUser}", sessionUser(claims));
+    return unauthorized(c, "another user is signed in than the one this page was opened by");
+  }
+  if (route === "GET ${AUTH_BASE_PATH}/me") c.header("${RUNTIME_HEADERS.sessionUser}", sessionUser(claims));`
+    : "";
   // The caller's home tenant: the tenancy claim value, "" when absent.  Read only
   // by the operating-scope switch gate.
   // A header or path source names the tenant and has no home tenant.
@@ -928,8 +956,7 @@ ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
  *  a client reading the OpenAPI document needs no token. */
 /** The 401 problem body.  \`WWW-Authenticate\` is required on every 401 (RFC 9110
  *  §15.5.2): it tells the client how to authenticate. */
-function unauthorized(c: Context) {
-  const detail = \`no valid credentials for \${c.req.method} \${c.req.path}\`;
+function unauthorized(c: Context, detail = \`no valid credentials for \${c.req.method} \${c.req.path}\`) {
   return answerProblem(
     c,
     401,
@@ -941,6 +968,7 @@ function unauthorized(c: Context) {
     { "www-authenticate": 'Bearer realm="api", error="invalid_token"' },
   );
 }
+${sessionUserSeam}
 export const authMiddleware = createMiddleware<{
   Variables: { currentUser: User${accessVar} };
 }>(async (c, next) => {
@@ -966,7 +994,7 @@ export const authMiddleware = createMiddleware<{
   } catch (err) {
     if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);
     return unauthorized(c);
-  }
+  }${sessionUserCheck}
   ${granted(buildUser)}
   // Attach the principal to the ambient frame (read by non-HTTP code via
   // requireCurrentUser) and to the Hono context (read by route handlers

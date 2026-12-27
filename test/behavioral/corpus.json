@@ -146,6 +146,7 @@
       "api": false,
       "unit": false,
       "ui": true,
+      "loginAs": ["clerk"],
       "textProbe": "sign-out",
       "oidcLogin": true
     },
@@ -164,6 +165,14 @@
       "unit": false,
       "ui": true,
       "textProbe": "upload-time"
+    },
+    {
+      "name": "unchanged-save-ui",
+      "ddd": "test/behavioral/unchanged-save-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "unchanged-save"
     },
     {
       "name": "reopened-dialog-ui",

@@ -236,14 +236,37 @@ const attemptKey = (): string =>
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
+// The keys of the writes that got no answer, by what they ask.  The user is told
+// to try again, and the server may have done the write already.  Asked again on
+// another visit, the same write is a new one.
+const unanswered = new Map<string, string>();
+
+/** Did the server leave open whether the write was done?  No answer, a gateway's
+ *  5xx, or "the first request is still running". */
+const leftOpen = (err: unknown): boolean =>
+  !(err instanceof ApiError) ||
+  err.status >= 500 ||
+  (err.status === 409 && (err.body as { code?: unknown } | null)?.code === "problem.internal");
+
+/** Send a write under a key.  The next press of the same write repeats the key of
+ *  one that got no answer, and the server answers with what it stored. */
+async function submit(path: string, init: RequestInit & { method: string }): Promise<unknown> {
+  const visit = (window.history.state as { key?: string } | null)?.key ?? "";
+  const what = `${visit} ${init.method} ${path} ${String(init.body ?? "")}`;
+  const key = unanswered.get(what) ?? attemptKey();
+  unanswered.delete(what);
+  try {
+    return await request(path, { ...init, headers: { "idempotency-key": key, ...init.headers } });
+  } catch (err) {
+    if (leftOpen(err)) unanswered.set(what, key);
+    throw err;
+  }
+}
+
 export const api = {
   get: (path: string) => request(path, { method: "GET" }),
   post: (path: string, body: unknown, headers?: Record<string, string>) =>
-    request(path, {
-      method: "POST",
-      body: JSON.stringify(body ?? {}),
-      headers: { "idempotency-key": attemptKey(), ...headers },
-    }),
+    submit(path, { method: "POST", body: JSON.stringify(body ?? {}), headers }),
   upload: (path: string, form: FormData) => rawUpload(path, form),
   // Convenience for the FileUpload primitive: wraps a single File in a
   // FormData (the browser sets the multipart boundary) and POSTs it to the
@@ -255,5 +278,5 @@ export const api = {
     form.append("file", file);
     return rawUpload("/files", form) as Promise<FileRef>;
   },
-  delete: (path: string) => request(path, { method: "DELETE", headers: { "idempotency-key": attemptKey() } }),
+  delete: (path: string) => submit(path, { method: "DELETE" }),
 };

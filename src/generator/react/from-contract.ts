@@ -111,6 +111,7 @@ import {
   renderTenantModule,
   withTenantHeaders,
 } from "./org-switch.js";
+import { keptStores, renderOwnStores, withPageUser } from "./page-user.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
@@ -355,6 +356,7 @@ export function generateReactFromContract(
       packChrome,
       host.sourceLocale,
       formScope,
+      livePack ? contextNames : [],
     );
     for (const [locale, content] of translated) {
       out.set(`src/locales/${locale}.json`, content);
@@ -387,6 +389,8 @@ export function generateReactFromContract(
   // Store modules (named-actions-and-stores.md §3, Stage 5) — one Zustand
   // module per `store Cart { … }` at `src/stores/<snake>.ts`.  Page/component
   // shells import these (`../stores/cart`) and bind the hook per used member.
+  // Under a sign-in, a store the browser keeps belongs to the user who filled it.
+  const ownStores = livePack && authUi ? keptStores(ui.stores) : [];
   for (const store of ui.stores) {
     out.set(
       `src/stores/${kebabFile(snake(store.name))}.ts`,
@@ -397,6 +401,7 @@ export function generateReactFromContract(
           ? new StateTypes(new Set(pageCtx.aggregateNames), emitCtx.valueObjects)
           : undefined,
         livePack && i18nEnabled ? `${ui.name}.store.${store.name}` : undefined,
+        ownStores.includes(store),
       ),
     );
   }
@@ -469,7 +474,8 @@ export function generateReactFromContract(
   // `page { requires … }` gate).  Drives the session client + route guard emits.
   // A frozen pack keeps the client it was frozen with.
   const kitSource = kitFile("react", "src/api/client.ts");
-  const kitClient = livePack ? withAttemptKeys(kitSource) : kitSource;
+  const keyed = livePack ? withAttemptKeys(kitSource) : kitSource;
+  const kitClient = livePack && authUi ? withPageUser(keyed) : keyed;
   out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
     "src/api/client.params.ts",
@@ -486,7 +492,16 @@ export function generateReactFromContract(
   );
   if (authUi) {
     out.set("src/auth/session.ts", AUTH_SESSION_TS);
-    out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled, orgSwitch !== undefined, livePack));
+    out.set(
+      "src/auth/AuthGate.tsx",
+      authGateTsx(i18nEnabled, orgSwitch !== undefined, livePack, ownStores.length > 0),
+    );
+    if (ownStores.length > 0) {
+      out.set(
+        "src/auth/own-stores.ts",
+        renderOwnStores(ownStores, systemNamespace(host.system), (s) => kebabFile(snake(s.name))),
+      );
+    }
   }
   // Realtime SSE client (channels.md Part I): when the targeted backend
   // exposes the realtime wire (any `delivery: broadcast` channel; Hono is
@@ -507,6 +522,7 @@ export function generateReactFromContract(
         "API_BASE_URL",
         host.realtime.credential,
         livePack && listens,
+        livePack && authUi,
       ),
     );
   }
@@ -787,7 +803,7 @@ export function generateReactFromContract(
   // block (money already imports `z`) or, money-free, ships the standalone
   // provenance file.  Emitted only when something in the project uses either.
   // The form text-parse rule every form's request schema parses through.
-  out.set("src/lib/form-text.ts", formTextModuleTs("zod"));
+  out.set("src/lib/form-text.ts", formTextModuleTs("zod", livePack));
   if (usesMoney || usesProvenance) {
     let schemas = usesMoney ? REACT_LIB_SCHEMAS_MONEY_TS : "";
     if (usesProvenance) {

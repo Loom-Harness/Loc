@@ -142,9 +142,9 @@ export function useConfirmOrder(id: string) {
 export function useUpdateOrder(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: UpdateOrderRequest) => {
+    mutationFn: async ({ "if-match": filledFrom, ...input }: UpdateOrderRequest & { "if-match"?: number }) => {
       const loaded = queryClient.getQueryData<OrderResponse>(["orders", id]);
-      await api.post(`/orders/${pathSegment(id)}/update`, input, ifMatch(loaded?.rowVersion));
+      await api.post(`/orders/${pathSegment(id)}/update`, input, ifMatch(filledFrom ?? loaded?.rowVersion));
     },
     onSuccess: () => void queryClient.invalidateQueries(),
   });

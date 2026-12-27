@@ -111,9 +111,9 @@ export function useDeleteCustomer() {
 export function useUpdateCustomer(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: UpdateCustomerRequest) => {
+    mutationFn: async ({ "if-match": filledFrom, ...input }: UpdateCustomerRequest & { "if-match"?: number }) => {
       const loaded = queryClient.getQueryData<CustomerResponse>(["customers", id]);
-      await api.post(`/customers/${pathSegment(id)}/update`, input, ifMatch(loaded?.rowVersion));
+      await api.post(`/customers/${pathSegment(id)}/update`, input, ifMatch(filledFrom ?? loaded?.rowVersion));
     },
     onSuccess: () => void queryClient.invalidateQueries(),
   });

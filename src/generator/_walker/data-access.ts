@@ -72,6 +72,18 @@ function recordBinding(binding: DataBinding, ctx: WalkContext): DataBinding {
   }
 }
 
+/** Whether this body has already bound the hook of `access` with other
+ *  arguments than `args`. */
+export function boundToOther(
+  access: DataAccess,
+  args: readonly string[],
+  ctx: WalkContext,
+): boolean {
+  const { varName } = ctx.target.bindDataAccess(access, () => "", ctx);
+  const bound = ctx.dataBindings.get(varName);
+  return bound !== undefined && bound.argsRendered.join() !== args.join();
+}
+
 const sameCall = (a: DataBinding, b: DataBinding): boolean =>
   a.hookName === b.hookName && a.argsRendered.join(", ") === b.argsRendered.join(", ");
 
