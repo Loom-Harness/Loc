@@ -33,6 +33,7 @@ import { databaseOf } from "../util/databases.js";
 import { tenantFieldName } from "../util/tenant-field.js";
 import { classifyTenantStance } from "../util/tenant-stance.js";
 import { eventLogTable } from "./event-log.js";
+import { foldTables } from "./fold-parts.js";
 import type { ChainHistory } from "./migration-chains.js";
 import { workflowInstanceRowScope } from "./route-scope.js";
 import type { SystemTables } from "./system-tables.js";
@@ -120,7 +121,7 @@ function ownedTables(
       .filter((a) => classifyTenantStance(a, sys) === "tenantOwned")
       .map((a) => [aggregateTableName(a, ctx.aggregates), tenantFieldName(a)] as const),
     ...(logged ? [[eventLogTable(ctx.name), undefined] as const] : []),
-    ...ctx.projections
+    ...foldTables(ctx.projections)
       .filter((p) => foldTenancyFor(p))
       .map((p) => [projectionTableName(p), undefined] as const),
     ...instances.map((w) => [workflowStateTable(w), undefined] as const),
@@ -194,7 +195,10 @@ export function tenantPurge(
   const derived = new Map(
     contexts.map((c) => [
       c.name,
-      new Set([...c.projections.map(projectionTableName), ...c.workflows.map(workflowStateTable)]),
+      new Set([
+        ...foldTables(c.projections).map(projectionTableName),
+        ...c.workflows.map(workflowStateTable),
+      ]),
     ]),
   );
   return {

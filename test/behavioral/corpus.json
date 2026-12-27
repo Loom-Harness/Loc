@@ -150,6 +150,14 @@
       "oidcLogin": true
     },
     {
+      "name": "action-ui",
+      "ddd": "test/behavioral/action-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "action"
+    },
+    {
       "name": "upload-time-ui",
       "ddd": "test/behavioral/upload-time-ui.ddd",
       "api": false,
@@ -209,6 +217,14 @@
       "textProbe": "instance-view"
     },
     {
+      "name": "plain-page-ui",
+      "ddd": "test/behavioral/plain-page-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "plain-page"
+    },
+    {
       "name": "state-types-ui",
       "ddd": "test/behavioral/state-types-ui.ddd",
       "api": false,
@@ -223,6 +239,15 @@
       "unit": false,
       "ui": true,
       "textProbe": "react-compile"
+    },
+    {
+      "name": "visitor-ui",
+      "ddd": "test/behavioral/visitor-ui/visitor-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "visitor",
+      "signedIn": true
     },
     {
       "name": "sort-order-ui-react",

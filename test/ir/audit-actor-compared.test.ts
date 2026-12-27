@@ -10,6 +10,7 @@ import { parseString } from "../_helpers/parse.js";
 const model = (criterion: string) => `system S {
   roles { admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
     aggregate Note is changeAudited has crud { body: string }
     ${criterion}

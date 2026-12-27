@@ -95,7 +95,8 @@ system VoRootKernel {
     expect(read.route.destination.value).toBe("USNYC")
     expect(read.tag.value).toBe("NLRTM")
 
-    FreightApi.updateShipment(id: sh.id, reference: "SH-2", route: { origin: { value: "FRLEH" }, destination: { value: "CNSHA" } }, tag: { value: "BEANR" })
+    // Written as the value object it is, the tag is sent as the record of its fields.
+    FreightApi.updateShipment(id: sh.id, reference: "SH-2", route: { origin: { value: "FRLEH" }, destination: { value: "CNSHA" } }, tag: UnLocode { value: "BEANR" })
     let updated = FreightApi.getShipmentById(id: sh.id)
     expect(updated.route.origin.value).toBe("FRLEH")
     expect(updated.tag.value).toBe("BEANR")

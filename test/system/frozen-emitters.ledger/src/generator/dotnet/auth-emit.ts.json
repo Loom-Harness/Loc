@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "The sign-in-free list is read from src/util/platform-paths.ts; same paths, same order.",
-  "reviewUntil": "2027-01-25",
-  "hash": "e159330465c75b14763281d585838402efb294ea8f3c7bd283e501768bac9006"
+  "kind": "flow-through",
+  "why": "Every model names an audience, so the arm that skipped the aud check is gone; the sign-in-free list is read from src/util/platform-paths.ts, same paths in the same order; the output of a declared audience is unchanged",
+  "reviewUntil": "2027-01-26",
+  "hash": "9a3eb3f0549bdb0f1a5da1b99b97456baa04ca2af31a109f4440e08b192eea95"
 }

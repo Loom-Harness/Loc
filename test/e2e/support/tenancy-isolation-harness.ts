@@ -1,9 +1,8 @@
 // Shared harness for the cross-tenant isolation e2e across backends.
 //
 // The HTTP assertion sequence is backend-agnostic: every Loom backend emits
-// the same REST surface and (since the dev-stub `x-dev-claims` parity
-// fix) honours an injected base64-JSON claim header, so a single sequence can
-// prove isolation on node / dotnet / python / java / elixir.  Only the boot
+// the same REST surface and reads its caller from a token of the one trusted
+// issuer, so a single sequence can prove isolation on node / dotnet / python / java / elixir.  Only the boot
 // mechanics differ per backend (own test file), so those stay per-backend; the
 // postgres sidecar + the assertions live here.
 

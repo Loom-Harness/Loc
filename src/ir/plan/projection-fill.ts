@@ -22,6 +22,7 @@ import { isMaterializedProjection } from "../types/loom-ir.js";
 import { sqlRenderableExpr } from "../util/sql-renderable-expr.js";
 import { tenantField } from "../util/tenant-field.js";
 import { mapExprChildren, walkExprDeep } from "../util/walk.js";
+import { foldParts } from "./fold-parts.js";
 
 export type ProjectionFillProblem =
   | { slug: "word"; word: string }
@@ -33,6 +34,7 @@ export type ProjectionFillProblem =
   | { slug: "field-shape"; field: string }
   | { slug: "duplicate-field"; field: string }
   | { slug: "unlisted-field"; field: string }
+  | { slug: "shared-field"; field: string }
   | { slug: "required-null"; field: string }
   | { slug: "expression"; field: string }
   | { slug: "type"; field: string }
@@ -135,7 +137,11 @@ export function resolveProjectionFill<C extends BoundedContextIR>(
 
   const columns: { field: string; value: ExprIR }[] = [];
   const seen = new Set<string>();
+  // The rows a fill writes are tenants': what shared events fill is not in them.
+  const { own, shared } = foldParts(projection);
   for (const s of intent.fill.selects) {
+    if (s.field !== own.correlationField && shared?.stateFields.some((f) => f.name === s.field))
+      return no({ slug: "shared-field", field: s.field });
     const target = projection.stateFields.find((f) => f.name === s.field);
     if (!target) return no({ slug: "unknown-field", field: s.field });
     if (seen.has(s.field)) return no({ slug: "duplicate-field", field: s.field });
@@ -158,7 +164,7 @@ export function resolveProjectionFill<C extends BoundedContextIR>(
     }
     columns.push({ field: s.field, value });
   }
-  const unlisted = projection.stateFields.find((f) => !seen.has(f.name));
+  const unlisted = own.stateFields.find((f) => !seen.has(f.name));
   if (unlisted) return no({ slug: "unlisted-field", field: unlisted.name });
   let filter: ExprIR | undefined;
   if (intent.fill.filter) {

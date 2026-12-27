@@ -4,6 +4,7 @@
 // (its channel is `ephemeral`).
 system AnonymousListener {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Desk {
     context Front has handlers {

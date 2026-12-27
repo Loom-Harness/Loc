@@ -26,6 +26,7 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 ```ddd
 system Billder {
   user { id: guid  email: string  tenantId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Billing {
     tenancy using Organization                  // the registry
@@ -317,7 +318,7 @@ declares a `permissions { }` block: it carries every declared permission (the
 `<subdomain>.<name>` runtime strings) through whichever claim `permissions`
 reads — the flat user attribute, or realm roles when it is mapped onto
 `realm_access.roles`. Every other id-typed claim (`agentId: Agent id?`) is
-seeded with the all-zero uuid the dev stub uses, and the realm's user profile
+seeded with the all-zero uuid, and the realm's user profile
 sets `unmanagedAttributePolicy: ENABLED`, so a claim attribute granted later
 through the admin console survives into the token.
 
@@ -460,7 +461,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `<Agg>.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.ignoring-read-after-write` | a read with `ignoring tenantOwned` / `*` after the body's transaction has written — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter) | error |
-| `loom.tenancy-folded-projection-mixed` | a folded projection over a shared (tenant-less) event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
+| `loom.projection-shared-field` | a folded projection over shared and tenant events where both write one field, or a handler reads a field the other side fills — see [Folded projections](#folded-projections--rows-carry-the-events-tenant) | error |
 | `loom.tenancy-tenantless-gate` | a gate on tenant-less rows (a shared aggregate's policy gates, row rules and `requires`; a tenant-less workflow's instance read gate; the dead letters once some can have no tenant; the registry's create) reading `currentUser.role` or `currentTenant` — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
 | `loom.tenancy-tenantless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-workflow` | a query-time projection `from <Workflow>` whose instance rows carry a tenant — see [Workflow instances](#workflow-instances--rows-carry-the-starters-tenant) | error |
@@ -837,12 +838,45 @@ PRIMARY KEY ("tenant_id", "acct")
 ```
 
 A fold whose events are all shared (tenant-less) is **exempt**: no tenant column,
-unscoped reads. A fold mixing shared and tenant events is refused
-(`loom.tenancy-folded-projection-mixed`): a shared event carries no
-tenant, so its rows could be neither shared nor tenant-owned. Every other fold
+unscoped reads. Every other fold
 is scoped, whoever raises its events: a tenant event raised by a shared
 aggregate folds under the raiser's tenant. A query-time projection over a scoped fold
 (`from Totals`) is refused (`loom.tenancy-projection-over-scoped-fold`).
+
+A scoped fold may also take **shared events**. What they write is stored once for
+every tenant, in a table of its own, and each read lays it beside the tenant's row
+by key:
+
+```ddd
+projection StockBoard keyed by product {
+  product: Catalogue.Product id
+  units: int
+  price: money
+  on(e: Stocked) { units += e.units }              // a tenant event
+  on(e: Catalogue.Priced) { price := e.price }     // a shared event
+}
+```
+
+```sql
+-- per tenant                               -- once
+"stock_boards" (product, units, tenant_id)   "stock_board_shared" (product, price)
+```
+
+```ts
+// node — host/projections.store.ts
+const rows = await conn.select().from(schema.stockBoards).where(visible);
+const found = await conn.select().from(schema.stockBoardShared).where(inArray(schema.stockBoardShared.product, rows.map((row) => row.product)));
+return rows.map((row) => ({ ...start, ...shared.get(row.product), ...row }));
+```
+
+- A shared event is one write however many tenants there are, and a tenant whose row
+  comes later sees the shared events raised before it.
+- A key only a shared event has touched is no tenant's row, so no read shows it.
+- A field is filled by tenant events or by shared ones, not both, and a handler
+  reads only the fields of its own side (`loom.projection-shared-field`). Combine
+  the two where you read the row.
+- The two sides meet on the projection's key, so both events must name it.
+- The frozen backends refuse such a fold (`loom.target-frozen-unsupported`).
 
 The fact is `foldTenancyVerdict` / `foldTenancyFor`
 (`src/ir/enrich/fold-tenancy.ts`); node (Drizzle and MikroORM), `dotnet` (EF
@@ -1831,6 +1865,33 @@ for await (const o of everyTenant(db)) {
 ### The `with` statement
 
 `with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller. A block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; otherwise it is null there, as after a delivery between two tenants. An event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
+
+A block enters any open tenant its value names. When the value comes from the request,
+the caller names it, and a gate outside the block does not hold them to their own
+tenants: it is judged with their role and permissions where the request works. The warning says so
+(`loom.with-tenant-override`). With `membership using`, a gate on the role or a
+permission inside the block is judged by the caller's membership in the tenant entered,
+and refuses who has none:
+
+```ddd
+commandHandler PostInHandler(cmd: PostIn): int {
+  with currentTenant = cmd.org {
+    requires currentUser.role == editor      // the role held in `cmd.org`
+    let n = Note.create(text: cmd.text)
+  }
+  return 1
+}
+```
+
+```ts
+// board/dispatch.ts
+await inTenant(work, cmd.org, { site: "Board:805" }, async (work) => {
+  const currentUser = work.caller.user;       // role: that of the active membership in `cmd.org`, else null
+  if (!((!currentUser.isSystem) && (currentUser.role === "editor"))) throw new ForbiddenError("Forbidden: currentUser.role == editor");
+```
+
+Without a membership the caller has one role everywhere, so check the value against the
+tenants they may name before the block.
 
 A refusal raised inside a `with currentTenant` block, by whatever rule, answers its
 status, code and text without `params` (node): the values its rule read may be those of the

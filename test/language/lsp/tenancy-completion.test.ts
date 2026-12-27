@@ -22,6 +22,7 @@ describe("tenancy claim LSP completion", () => {
     const text = `
 system Billder {
   user { id: guid  email: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Billing {
     tenancy using Organization
     context Accounts {

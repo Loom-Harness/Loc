@@ -141,6 +141,7 @@ describe("validator: a web deployable of an `auth: required` backend", () => {
     bindUiApis(`
     system S {
       user { id: string }
+      auth { provider: keycloak  enforcement: opt }
       ${BASE}
       ui WebApp { }
       deployable api { platform: node, contexts: [C], auth: required, port: 3000, serves: none }

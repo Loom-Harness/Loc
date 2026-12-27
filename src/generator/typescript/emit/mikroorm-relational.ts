@@ -37,7 +37,6 @@ import {
   servedPerContext,
 } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
@@ -853,7 +852,7 @@ export function renderMikroRepository(
     `    ${T.requestLog}().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${find}", rows: ${rowsExpr} });`;
 
   const findMethods = [...(repo?.finds ?? []), ...synthProjectionFinds(agg.name, ctx)].map((f) => {
-    const name = lowerFirst(f.name);
+    const { name } = f;
     const paged = pagedReturn(f.returnType);
     const isList = f.returnType.kind === "array";
     // A find whose own `where` names `currentUser` gains a trailing

@@ -23,6 +23,7 @@ const model = ({ body, confirm, header, policy, more }: Parts) => `
 system S {
   roles { booker grants [bookingsConfirm]  auditor }
   user { id: string  role: string  region: string?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   user Booker { role: booker }
   user Auditor { role: auditor }
   subdomain D {
@@ -178,6 +179,7 @@ describe("a public route in a tenant system", () => {
 system S {
   roles { booker }
   user { id: string  role: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   user Booker { role: booker }
   subdomain D {
     tenancy using Org
