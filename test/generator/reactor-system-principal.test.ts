@@ -64,9 +64,9 @@ async function file(platform: string, suffix: string): Promise<string> {
 describe("reactor binds the system principal (ruling D1)", () => {
   it("node: runs in the event's frame and every emitted symbol is bound", async () => {
     const files = await generateSystemFiles(system("node", GATE));
-    const wf = files.get("api/host/workflows.ts") ?? "";
+    const relay = files.get("api/host/outbox.ts") ?? "";
     // The reaction runs in its event's frame, whose caller is the system principal.
-    expect(wf).toContain("await runAsEventOrigin(origin, () =>");
+    expect(relay).toContain("await runAsEventOrigin(origin, () =>");
     expect(files.get("api/ord/order.gates.ts") ?? "").toContain(
       "(work.caller.user.isSystem === true) ||",
     );
