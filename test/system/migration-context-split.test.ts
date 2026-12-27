@@ -67,7 +67,9 @@ describe("a context split while a reference stays behind", () => {
       .filter((e) => e.module === "A")
       .at(-1)!
       .schema.tables.find((t) => t.name === "ord")!;
-    expect(ords.foreignKeys).toMatchObject([{ column: "cust", refTable: "cust", refSchema: "b" }]);
+    expect(ords.foreignKeys).toMatchObject([
+      { column: "cust_id", refTable: "cust", refSchema: "b" },
+    ]);
     // Recorded whole: the same model again changes nothing.
     expect(
       recordPendingMigrations(await buildLoomModel(V2), chain, { name: "x", now: "2026" }),
