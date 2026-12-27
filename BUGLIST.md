@@ -18,3 +18,4 @@ Later holders: 8942 LANG1; 8616 LANG1; 8944 8945 UI1; 8948 BUG15; 8937 UI1; 8939
 claude/bugx-group12 @edf1909cec is held by ARCH1 for train 11 (BUGX closed).
 8956: claude/tool1-playground-e2e @f72915ff05, handed to FIX2 (train number not confirmed). 8957 (speed), 8958, 7098, 8962 are not counted.
 8713: ARCHA2, planned for train 12.
+To do when train 10 lands on main: tell ARCHA2 (session_01EvP37HDTH8ByrxZt8QgRjZ, #8713); behaviour-check train 10 fixes.
