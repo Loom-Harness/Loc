@@ -56,7 +56,6 @@ import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { componentKeyPrefix, pageKeyPrefix } from "../_walker/i18n-extract.js";
 import { type WalkerModel, walkerWorkflowsOf } from "../_walker/walker-model.js";
-import { isWalkableLayoutBody } from "./body-walker.js";
 import { renderExternComponentStub } from "./component-stub.js";
 import {
   buildExternFunctionShim,
@@ -201,7 +200,7 @@ export function deriveExtraRoutesFromUi(
   for (const page of ui.pages) {
     if (!page.route) continue;
     if (classifyPage(page, nameCtx).kind !== "custom") continue;
-    if (isWalkableLayoutBody(page.body, userComponents)) {
+    if (page.body) {
       const route: import("./templating/preparers/app-shell.js").ExtraPageRoute = {
         // Both halves come from the page's emit identity, NOT from `page.name`.
         // The component name must match what `emitPagesForUi` writes into the
@@ -378,7 +377,7 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
     // always walker-eligible.  `classifyPage` distinguishes scaffold pages (the
     // per-aggregate page-object emitter above handles those) from `custom` ones
     // (which get the walker-side per-page page-object).
-    if (isWalkableLayoutBody(page.body, userComponents)) {
+    if (page.body) {
       // `page.emitPath` overrides the default
       // `src/pages/<page-snake>.tsx` location.  Set by lowering from the
       // `area` containment path, or by the scaffold expander to land

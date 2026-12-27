@@ -1136,6 +1136,8 @@ export function walk(
       }
       if (expr.lit === "bool") return ctx.target.renderInterpolation(expr.value);
       if (expr.lit === "null") return ctx.target.renderInterpolation("null");
+      if (expr.lit === "now")
+        return ctx.target.renderInterpolation(ctx.target.exprLiteral(expr.lit, expr.value));
       return ctx.target.renderInterpolation(expr.value);
     case "ref":
       // Refs to a lambda-bound param resolve to its

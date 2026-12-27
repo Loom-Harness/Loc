@@ -364,6 +364,8 @@ export const messages = {
     (p.wanted
       ? `Write \`route: "${p.wanted}"\`.`
       : "A page route starts with `/` and writes a parameter as a whole part, `/:id`."),
+  "loom.page-missing-body": (p: { page: unknown }) =>
+    `Page '${p.page}' has no 'body:', so there is nothing to show and no page is generated. Write one: \`body: Heading { "${p.page}" }\`.`,
   "loom.page-route-params#unset": (p: { page: unknown; route: unknown; names: unknown }) =>
     `Page '${p.page}' takes ${p.names}, which its route "${p.route}" never sets. Put each in the route, written \`:name\`, or remove the parameter.`,
   "loom.page-route-params#undeclared": (

@@ -9,10 +9,9 @@
 //
 //   F10  `body: match { … }` — the documented wizard pattern
 //        (page-metamodel §7/§12).  `isWalkableLayoutBody` admitted only
-//        `call` and `ternary`, so REACT and SVELTE — the only two emitters
-//        that gate on it — dropped the page entirely: no file, no route, no
-//        diagnostic.  VUE renders it, because it walks unconditionally and
-//        never consults the predicate.  Vue is therefore the control: it
+//        `call` and `ternary`, so an emitter that gates on it dropped the page
+//        entirely: no file, no route, no diagnostic.  SVELTE gates on it; REACT
+//        and VUE generate a page for every body.  Vue is the control: it
 //        proves the walker's `match` arms were always complete and only the
 //        predicate was wrong.
 //
@@ -85,8 +84,8 @@ async function sourceMatching(framework: string, re: RegExp): Promise<string> {
 }
 
 describe("a parenthesised page body is walkable", () => {
-  // react and svelte gate on isWalkableLayoutBody; vue walks unconditionally
-  // and is the control that the body itself renders.
+  // svelte gates on isWalkableLayoutBody; react and vue walk unconditionally
+  // and are the control that the body itself renders.
   for (const framework of ["react", "svelte", "vue"]) {
     it(`${framework}: emits the page rather than dropping it silently`, async () => {
       const paths = await pathsFor(framework);
@@ -99,7 +98,6 @@ describe("a parenthesised page body is walkable", () => {
 });
 
 describe("F10 — a bare `match` page body is walkable", () => {
-  // react and svelte are the two emitters that gate on isWalkableLayoutBody.
   for (const framework of ["react", "svelte"]) {
     it(`${framework}: emits the page rather than dropping it silently`, async () => {
       const paths = await pathsFor(framework);
@@ -142,4 +140,23 @@ describe("F12 — a method call in a `KeyValueRow` value slot renders", () => {
       expect(src.match(/"abc"\.toUpperCase\(\)/g) ?? []).toHaveLength(2);
     });
   }
+});
+
+describe("react generates a page for every body", () => {
+  it.each([
+    ["a list", "For { each: xs, x => Text { x } }", "xs.map((x"],
+    ["a text", '"plain"', "<>plain</>"],
+    ["a value", "xs.count", "<>{(xs).length}</>"],
+  ])("%s", async (_, body, rendered) => {
+    const files = await generateSystemFiles(
+      sys("react").replace(
+        "page Paren {",
+        `page Bare { route: "/bare" state { xs: string[] = [] } body: ${body} } page Paren {`,
+      ),
+    );
+    const at = (re: RegExp) => [...files].filter(([p]) => re.test(p)).map(([, c]) => c);
+    expect(at(/src\/pages\/bare\.tsx$/).join()).toContain(rendered);
+    expect(at(/src\/App\.tsx$/).join()).toContain('path="/bare"');
+    expect(at(/e2e\/pages\/bare\.ts$/)).toHaveLength(1);
+  });
 });

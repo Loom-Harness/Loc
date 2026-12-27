@@ -3400,6 +3400,7 @@ system S {
     port: 3001
   }
 }`,
+  "loom.page-missing-body": uiMembers('page P { route: "/p"  title: "P" }'),
   // `Stat(label, value)` is a fixed two-slot shape, not a children container —
   // a third positional is rendered by no design pack (A7's arity half).
   "loom.page-primitive-extra-children": `

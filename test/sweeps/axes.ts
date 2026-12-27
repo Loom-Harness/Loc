@@ -513,6 +513,27 @@ export function pageCells(): Cell[] {
       );
     }),
   );
+  // A body that is a value or a list, with no layout around it, on a page and in a component.
+  const bodies = Object.entries({
+    list: "For { each: xs, x => Text { x } }",
+    text: '"plain"',
+    template: "`n {n}`",
+    number: "n",
+    sum: "n + 1",
+    flag: "lit",
+    absent: "s",
+    choice: 'lit ? "x" : "y"',
+    count: "xs.count",
+    money: 'money("1.5")',
+    clock: "now()",
+    nothing: "null",
+  }).map(([k, body]) => {
+    const state = "state { xs: string[] = []  n: int = 1  lit: bool = true  s: string? }";
+    return cell(
+      `body.${k}`,
+      `component Bare() { ${state} body: ${body} } ${at(`${state} body: ${body}`)} page Q { route: "/q" body: Stack { Bare() } }`,
+    );
+  });
   // The setter of `state { n }` stands aside for a page's or a component's own `setN`.
   const setters = cell(
     "names.setter",
@@ -554,7 +575,20 @@ export function pageCells(): Cell[] {
       pages: `page P { route: "/p" state { n: int = 1 } body: Stack { ${[table("listCAuditEntries", "action"), table("listC2AuditEntries", "action"), table("listCDeadLetters", "type"), table("listC2DeadLetters", "type")].join(", ")} } }`,
     }),
   };
-  return [...slots, ...actions, ...props, setters, ...routed, held];
+  // `loom.api-call-argument` sends a call that takes a row's value into a component of its own: a
+  // read and a probe there, for a loaded record and for each row of a list.
+  const rowCalls = cell(
+    "rowCalls",
+    `component Quote(h: H id, k: string) { body: Stack { QueryView { of: A.byPath(k: k), data: n => Text { \`{n}\` } }, match { can A.shipH(id: h, c: k) => Text { "yes" } else => Text { "no" } } } }
+     ${at("body: QueryView { of: A.getHById(id: id), data: r => Quote { h: r.id, k: r.f } }")}
+     page L { route: "/l" body: QueryView { of: A.listHs(), data: rows => Stack { For { each: rows, r => Quote { h: r.id, k: r.f } } } } }`,
+    'f: string operation ship(c: string) when f != "z" { f := c }',
+    {
+      body: "query ByPath { k: string } queryHandler ByPath(q: ByPath): int { return 1 }",
+      routes: 'route GET "/by-path/{k}" send C.ByPath',
+    },
+  );
+  return [...slots, ...actions, ...props, setters, ...routed, held, rowCalls, ...bodies];
 }
 
 export const storageCells = (): Cell[] => typed("storage", STORAGE);

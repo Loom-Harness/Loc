@@ -50,3 +50,15 @@ describe("a page route", () => {
     expect(await routeFindings(page("P", "/p/:id"), "mantine")).toEqual([]);
   });
 });
+
+describe("a page without a body", () => {
+  const codes = async (ui: string): Promise<(string | undefined)[]> =>
+    (await validate(`system S { ui Web { ${ui} } }`)).diagnostics
+      .map((d) => d.code)
+      .filter((c) => c === "loom.page-missing-body");
+
+  it("is refused, because no page would be generated", async () => {
+    expect(await codes('page P { route: "/p" title: "P" }')).toEqual(["loom.page-missing-body"]);
+    expect(await codes('page P { route: "/p" title: "P" body: "p" }')).toEqual([]);
+  });
+});
