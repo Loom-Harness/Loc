@@ -546,7 +546,20 @@ export function pageCells(): Cell[] {
       },
     ),
   );
-  return [...slots, ...actions, ...props, setters, ...routed];
+  // `loom.api-call-argument` sends a call that takes a row's value into a component of its own: a
+  // read and a probe there, for a loaded record and for each row of a list.
+  const rowCalls = cell(
+    "rowCalls",
+    `component Quote(h: H id, k: string) { body: Stack { QueryView { of: A.byPath(k: k), data: n => Text { \`{n}\` } }, match { can A.shipH(id: h, c: k) => Text { "yes" } else => Text { "no" } } } }
+     ${at("body: QueryView { of: A.getHById(id: id), data: r => Quote { h: r.id, k: r.f } }")}
+     page L { route: "/l" body: QueryView { of: A.listHs(), data: rows => Stack { For { each: rows, r => Quote { h: r.id, k: r.f } } } } }`,
+    'f: string operation ship(c: string) when f != "z" { f := c }',
+    {
+      body: "queryHandler ByPath(k: string): int { return 1 }",
+      routes: 'route GET "/by-path/{k}" -> C.ByPath',
+    },
+  );
+  return [...slots, ...actions, ...props, setters, ...routed, rowCalls];
 }
 
 export const storageCells = (): Cell[] => typed("storage", STORAGE);
