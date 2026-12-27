@@ -85,7 +85,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     expect(exs).toMatch(/create index\(:invoices, \[:tenant_id, :id\]/);
   });
 
-  // Absence: rows carry `tenantId` only, so no materialized-path index exists.
+  // Absence: rows carry `tenant` only, so no materialized-path index exists.
   it("derives no `data_key` index on any table", async () => {
     const files = await generateSystemFiles(
       withPlurals(
@@ -98,10 +98,10 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     expect(sqlOf(files)).not.toMatch(/data_key/);
   });
 
-  it("does not duplicate a hand-declared single-column unique (tenantId) index", async () => {
+  it("does not duplicate a hand-declared single-column unique (tenant) index", async () => {
     const files = await generateSystemFiles(
       withPlurals(
-        tenancySystem(`aggregate Invoice is tenantOwned { number: string  unique (tenantId) }`),
+        tenancySystem(`aggregate Invoice is tenantOwned { number: string  unique (tenant) }`),
       ),
     );
     const sql = sqlOf(files);

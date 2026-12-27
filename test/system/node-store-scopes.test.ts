@@ -58,7 +58,7 @@ const DROPS: readonly {
     undo: "a read scope drops its tenant",
     at: { ...MEMBERS, store: "d/people/read-scopes.ts" },
     after: "function memberScope",
-    from: /eq\(schema\.members\.tenantId, .*?\)/,
+    from: /eq\(schema\.members\.tenant, .*?\)/,
     to: "undefined",
     found: /#activeRole: queries tenant rows and takes no scope/,
   },

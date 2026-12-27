@@ -90,7 +90,7 @@ describe("built-in AuditEntry", () => {
       (c) => c.name === "C",
     )!;
     const agg = ctx.aggregates.find((a) => a.name === "AuditEntry");
-    expect(agg?.fields.map((f) => f.name)).toContain("tenantId");
+    expect(agg?.fields.map((f) => f.name)).toContain("tenant");
     expect(agg?.capabilities).toEqual(expect.arrayContaining(["appendOnly", "tenantOwned"]));
   });
 

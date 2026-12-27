@@ -255,7 +255,7 @@ system Shop {
     const r = await step(shared(), shared({ name: "Tally", step: FILLED }));
     expect(r.created.sort()).toEqual(["tally", "tally_shared"]);
     expect(r.sql).toEqual([
-      'INSERT INTO "sales"."tally" ("org", "total", "tenant_id") SELECT "org", "total", "tenant_id" FROM "sales"."order"',
+      'INSERT INTO "sales"."tally" ("org_id", "total", "tenant_id") SELECT "org_id", "total", "tenant_id" FROM "sales"."order"',
     ]);
     expect(r.said).toHaveLength(1);
     expect(r.said[0]).toContain("field(s) 'label' of projection 'Tally' are filled by shared");

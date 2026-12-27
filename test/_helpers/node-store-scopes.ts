@@ -56,7 +56,7 @@ const hasTenant = (table: ts.Node, calls: NodeCalls): boolean =>
   calls
     .declarationsOf(table)
     .some(
-      (d) => ts.isVariableDeclaration(d) && /\btenantId\b/.test(d.initializer?.getText() ?? ""),
+      (d) => ts.isVariableDeclaration(d) && /\btenant(Id)?: /.test(d.initializer?.getText() ?? ""),
     );
 
 /** The names in `body` whose value comes from `param`, of a `work` from its caller. */
@@ -153,14 +153,14 @@ const behindReadScope = (q: Query, calls: NodeCalls): boolean =>
         ),
   );
 
-/** `eq(<table>.tenantId, …)` somewhere in `scope`. */
+/** `eq(<table>.tenant, …)` somewhere in `scope`; a runtime table spells it `tenantId`. */
 function comparesTenantOf(scope: ts.Node, table: ReadonlySet<ts.Node>, calls: NodeCalls): boolean {
   if (ts.isCallExpression(scope) && scope.expression.getText() === "eq") {
     const column = scope.arguments[0];
     if (
       column &&
       ts.isPropertyAccessExpression(column) &&
-      column.name.text === "tenantId" &&
+      (column.name.text === "tenant" || column.name.text === "tenantId") &&
       calls
         .declarationsOf(
           ts.isPropertyAccessExpression(column.expression)
@@ -181,7 +181,7 @@ const readsUnownedInstances = (chain: ts.Node): boolean =>
     const [column, value] = e.arguments;
     return (
       e.expression.getText() === "eq" &&
-      /\.tenantId$/.test(column?.getText() ?? "") &&
+      /\.tenant(Id)?$/.test(column?.getText() ?? "") &&
       !!value &&
       ts.isStringLiteral(value) &&
       value.text === INSTANCE_UNKNOWN_TENANT
