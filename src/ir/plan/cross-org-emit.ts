@@ -39,7 +39,7 @@ import type {
   SystemIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
+import { tenantFieldName } from "../util/tenant-field.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren } from "../util/walk.js";
 
 type EmitStmt = Extract<WorkflowStmtIR, { kind: "emit" }>;
@@ -111,7 +111,7 @@ export interface PartnerLinkPlan {
   readonly context: BoundedContextIR;
   /** The field naming the other tenant (`other`). */
   readonly field: string;
-  /** The row's own tenant (`tenantId`). */
+  /** The field naming the row's own tenant. */
   readonly tenantField: string;
 }
 
@@ -129,7 +129,7 @@ export function partnerLink(sys: SystemIR): PartnerLinkPlan | undefined {
           aggregate,
           context,
           field: partnershipNames(host).field,
-          tenantField: TENANT_OWNED_TENANT_ID_FIELD,
+          tenantField: tenantFieldName(aggregate),
         };
       }
     }

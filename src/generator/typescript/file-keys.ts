@@ -16,10 +16,11 @@ const rowPaths = (paths: readonly FilePath[]): string[][] =>
   paths.map((p) => p.map((s) => DOMAIN_NAMES.ts.prop(s.name)));
 
 /** `digest`: how a key names its tenant and its uploader, in the file store that
- *  mints keys and in the purge that finds a tenant's files by them. */
-export const FILE_KEY_DIGEST_TS: readonly string[] = [
+ *  mints keys and in the purge that finds a tenant's files by them.  `createHash` is
+ *  how the file names node's function. */
+export const fileKeyDigest = (createHash: string): readonly string[] => [
   "const digest = (uuid: string, id: string): string =>",
-  '  createHash("sha256").update(`${uuid}\\0${id}`).digest("hex").slice(0, 32);',
+  `  ${createHash}("sha256").update(\`\${uuid}\\0\${id}\`).digest("hex").slice(0, 32);`,
 ];
 
 /** The first statement of the `save` of an aggregate that holds a `File` or sends

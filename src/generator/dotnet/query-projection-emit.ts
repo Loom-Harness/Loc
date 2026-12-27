@@ -1,4 +1,5 @@
 import { projectionSourceTableName } from "../../ir/enrich/storage-names.js";
+import { ladderPredicates, projectionLadder } from "../../ir/plan/gate-ladder.js";
 import { type ProjectionQueryParam, projectionQueryParams } from "../../ir/plan/index.js";
 import { projectionSourceIn } from "../../ir/plan/route-scope.js";
 import {
@@ -283,7 +284,7 @@ function renderHandler(
   // `find … requires <gate>`: a `currentUser`-only predicate evaluated BEFORE
   // the read; failure throws `ForbiddenException` (→ 403 via the
   // DomainExceptionFilter).  Mirrors the .NET find gate (cqrs/queries.ts).
-  const requires = proj.query!.requires;
+  const [requires] = ladderPredicates(projectionLadder(proj));
   const gateUsesUser = exprUsesCurrentUser(requires);
   if (requires) {
     collectCsExprUsings(requires, usings, ns);
@@ -826,7 +827,7 @@ function renderAggregateHandler(
       : undefined;
   if (filter && !usingDapper) collectCsExprUsings(filter, usings, ns);
 
-  const requires = proj.query!.requires;
+  const [requires] = ladderPredicates(projectionLadder(proj));
   const gateUsesUser = exprUsesCurrentUser(requires);
   if (requires) {
     collectCsExprUsings(requires, usings, ns);
@@ -1024,7 +1025,7 @@ function renderGroupedHandler(
   if (filter && !usingDapper) collectCsExprUsings(filter, usings, ns);
 
   // Authorization gate (default-deny) — same shape as the singleton arm.
-  const requires = proj.query!.requires;
+  const [requires] = ladderPredicates(projectionLadder(proj));
   const gateUsesUser = exprUsesCurrentUser(requires);
   if (requires) {
     collectCsExprUsings(requires, usings, ns);
@@ -1304,7 +1305,7 @@ function renderWorkflowHandler(
   for (const s of proj.query!.selects ?? []) collectCsExprUsings(s.expr, usings, ns);
 
   // Authorization gate (default-deny) — same shape as the aggregate handler.
-  const requires = proj.query!.requires;
+  const [requires] = ladderPredicates(projectionLadder(proj));
   const gateUsesUser = exprUsesCurrentUser(requires);
   if (requires) {
     collectCsExprUsings(requires, usings, ns);
@@ -1444,7 +1445,7 @@ function renderProjectionSourceHandler(
   for (const s of proj.query!.selects ?? []) collectCsExprUsings(s.expr, usings, ns);
 
   // Authorization gate (default-deny) — same shape as the aggregate/workflow handler.
-  const requires = proj.query!.requires;
+  const [requires] = ladderPredicates(projectionLadder(proj));
   const gateUsesUser = exprUsesCurrentUser(requires);
   if (requires) {
     collectCsExprUsings(requires, usings, ns);

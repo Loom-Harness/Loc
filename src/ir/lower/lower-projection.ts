@@ -33,6 +33,7 @@ import {
   isProperty,
   isWorkflow,
 } from "../../language/generated/ast.js";
+import { loweredProjectionQuery } from "../types/lowered.js";
 
 /** What a projection's `from` may name. */
 type ProjectionSourceDecl = Aggregate | Workflow | Projection;
@@ -229,7 +230,7 @@ function lowerProjectionQuery(p: Projection, env: Env): ProjectionQueryIR {
   // endpoint access before any row exists, so it may reference only the
   // principal (+ constants).  A source-field ref is then an unknown ref the
   // validator rejects (the projection twin of the find gate).
-  if (p.gate) query.requires = lowerExpr(p.gate, env);
+  if (p.gate) loweredProjectionQuery(query).requires = lowerExpr(p.gate, env);
   if (sourceName) query.source = sourceName;
   const sourceHome = sourceRef?.$container;
   if (sourceHome && isBoundedContext(sourceHome)) query.sourceContext = sourceHome.name;

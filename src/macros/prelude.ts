@@ -36,6 +36,7 @@ import {
 import { PRINCIPAL_REF_MARK, PRINCIPAL_TYPE_NAME } from "../util/principal.js";
 import { ROW_VERSION_FIELD } from "../util/row-version.js";
 import { SNAPSHOT_FN, TYPE_NAME_FN } from "../util/snapshot-names.js";
+import { TENANT_FIELD } from "../util/tenant-names.js";
 import {
   binaryExpr,
   boolLit,
@@ -145,11 +146,13 @@ function buildSoftDeletable(): Capability {
  * the ROW column this capability provides; it never changes. */
 function buildTenantOwned(): Capability {
   return capability("tenantOwned", [
-    field("tenantId", primType("string"), { access: "internal" }),
+    field(TENANT_FIELD, primType("string"), { access: "internal" }),
     ...contextStamp({
-      onCreate: [{ field: "tenantId", value: nameRef("currentTenant") }],
+      onCreate: [{ field: TENANT_FIELD, value: nameRef("currentTenant") }],
     }),
-    contextFilter(binaryExpr(memberAccess(thisRef(), "tenantId"), "==", nameRef("currentTenant"))),
+    contextFilter(
+      binaryExpr(memberAccess(thisRef(), TENANT_FIELD), "==", nameRef("currentTenant")),
+    ),
   ] as CapabilityMember[]);
 }
 

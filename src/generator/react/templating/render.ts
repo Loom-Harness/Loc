@@ -20,6 +20,7 @@
 
 import type { BoundedContextIR, PageIR, ThemeIR } from "../../../ir/types/loom-ir.js";
 import type { LoadedPack } from "../../_packs/loader.js";
+import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
 import { unshadowPages } from "../walker/shadowing.js";
 import { prepareAppShellVM } from "./preparers/app-shell.js";
@@ -43,7 +44,8 @@ export function renderTheme(t: ThemeIR | undefined, pack: LoadedPack): string {
   return pack.render("theme", prepareThemeVM(t));
 }
 
-/** Render `src/App.tsx` — routing + provider chain + sidebar. */
+/** Render `src/App.tsx` — routing + provider chain + sidebar — and say whether it
+ *  imports `src/lib/page-per-path.tsx`. */
 export function renderAppShell(
   aggs: readonly import("./preparers/app-shell.js").AppShellAggregate[],
   workflows: readonly { readonly name: string }[],
@@ -129,7 +131,7 @@ export function renderAppShell(
   /** The ui places a tenant switcher: the root re-renders when the tab's tenant
    *  changes, so the links that carry it follow. */
   tenantSwitchable = false,
-): string {
+): { app: string; importsPagePerPath: boolean } {
   const vm = prepareAppShellVM(
     aggs,
     workflows,
@@ -148,6 +150,7 @@ export function renderAppShell(
     uiPages,
     localeSwitchable,
     subframes?.routes ?? [],
+    !isBuiltinFrozenPack(pack.manifest?.name),
   );
   const app = pack.render("app-shell", {
     hasRealtimeHandlers,
@@ -194,10 +197,13 @@ export function renderAppShell(
       (subframes?.layouts ?? []).some((l) => l.usesNavigate),
     routerPackage: ROUTER_PACKAGE,
   });
-  return unshadowPages(
-    app,
-    vm.lazyPages.map((p) => p.specifier),
-  );
+  return {
+    app: unshadowPages(
+      app,
+      vm.lazyPages.map((p) => p.specifier),
+    ),
+    importsPagePerPath: vm.importsPagePerPath ?? false,
+  };
 }
 
 /** Render `src/main.tsx` — provider chain + React-Query client.
