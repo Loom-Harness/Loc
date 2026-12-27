@@ -1,3 +1,2 @@
-workflow-read-only-load.ddd d/desks-api/routes.ts host-repository-ports host/repository-ports
 workflow-read-only-load.ddd d/desks-api/routes.ts repository desks/badge.repository
 workflow-read-only-load.ddd d/desks-api/routes.ts repository desks/seat.repository

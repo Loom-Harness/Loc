@@ -91,8 +91,9 @@ describe("generics — position restriction (P3b)", () => {
     const { diagnostics } = await parseString(`context C {
       aggregate Order { region: string }
       criterion InRegion(rgn: string) of Order = region == rgn
-      queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Order.all(InRegion(rgn))
+      query ListInRegion { rgn: string }
+      queryHandler ListInRegion(q: ListInRegion): Order paged {
+        let r = Order.all(InRegion(q.rgn))
         return r
       }
     }`);

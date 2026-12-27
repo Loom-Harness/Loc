@@ -120,8 +120,9 @@ system ReadAuditSys {
         return v
       }
 
-      queryHandler Findings(visit: Visit id): FindingResponse[] {
-        let v = Visit.get(visit)
+      query Findings { visit: Visit id }
+      queryHandler Findings(q: Findings): FindingResponse[] {
+        let v = Visit.get(q.visit)
         return v.findings
       }
 
@@ -133,30 +134,35 @@ system ReadAuditSys {
       }
 
       projection VisitTotals { visits: int  from Visit as v  select visits = count() }
-      queryHandler CardCount(): int {
+      query CardCount { }
+      queryHandler CardCount(q: CardCount): int {
         let totals = VisitTotals.get()
         return totals.visits
       }
 
       // A body that reads a row and answers nothing of it.
-      queryHandler WasAdmitted(visit: Visit id): bool {
-        let a = Admissions.get(visit)
-        return a.visit == visit
+      query WasAdmitted { visit: Visit id }
+      queryHandler WasAdmitted(q: WasAdmitted): bool {
+        let a = Admissions.get(q.visit)
+        return a.visit == q.visit
       }
 
-      queryHandler Cards(): VisitCard paged {
+      query Cards { }
+      queryHandler Cards(q: Cards): VisitCard paged {
         let cards = VisitCard.all()
         return cards
       }
 
-      queryHandler AdmissionPage(): Admissions paged {
+      query AdmissionPage { }
+      queryHandler AdmissionPage(q: AdmissionPage): Admissions paged {
         let rows = Admissions.all()
         return rows
       }
 
       criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
-      queryHandler Trail(row: string): AuditEntryResponse paged {
-        let r = AuditEntries.all(ReadsOf(row))
+      query Trail { row: string }
+      queryHandler Trail(q: Trail): AuditEntryResponse paged {
+        let r = AuditEntries.all(ReadsOf(q.row))
         return r
       }
     }
@@ -176,12 +182,12 @@ system ReadAuditSys {
     }
   }
   api CareApi has routes(of: Care) {
-    route GET "/visits/{visit}/ward-findings" -> Wards.Findings
-    route GET "/cards/count" -> Wards.CardCount
-    route GET "/cards" -> Wards.Cards
-    route GET "/admission-page" -> Wards.AdmissionPage
-    route GET "/visits/{visit}/was-admitted" -> Wards.WasAdmitted
-    route GET "/trail/{row}" -> Wards.Trail
+    route GET "/visits/{visit}/ward-findings" send Wards.Findings
+    route GET "/cards/count" send Wards.CardCount
+    route GET "/cards" send Wards.Cards
+    route GET "/admission-page" send Wards.AdmissionPage
+    route GET "/visits/{visit}/was-admitted" send Wards.WasAdmitted
+    route GET "/trail/{row}" send Wards.Trail
   }
   storage pg { type: postgres }
   resource wardsState { for: Wards, kind: state, use: pg }

@@ -167,7 +167,8 @@ describe("block-body function — non-queryable", () => {
       wrap(
         `function big(): bool { let t = n  return t > 100 }`,
         `criterion Heavy of A = big()
-      queryHandler ListHeavy(): A[] {
+      query ListHeavy { }
+      queryHandler ListHeavy(q: ListHeavy): A[] {
         let r = A.all(Heavy())
         return r
       }`,

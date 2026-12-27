@@ -33,11 +33,13 @@ system RealtimeGateSys {
         touched: int
         on(e: NoteTouched) { touched := touched + 1 }
       }
-      queryHandler orderRows(): OrderBoard paged {
+      query OrderRows { }
+      queryHandler orderRows(q: OrderRows): OrderBoard paged {
         let rows = OrderBoard.all()
         return rows
       }
-      queryHandler noteRows(): NoteBoard paged {
+      query NoteRows { }
+      queryHandler noteRows(q: NoteRows): NoteBoard paged {
         let rows = NoteBoard.all()
         return rows
       }
@@ -64,8 +66,8 @@ system RealtimeGateSys {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   api SalesApi has routes(of: Sales) {
-    route GET "/order-board" -> Orders.orderRows
-    route GET "/note-board" -> Orders.noteRows
+    route GET "/order-board" send Orders.OrderRows
+    route GET "/note-board" send Orders.NoteRows
   }
   ui Web {
     page Boards {

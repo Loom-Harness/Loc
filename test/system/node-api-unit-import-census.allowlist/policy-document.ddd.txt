@@ -1,4 +1,2 @@
-policy-document.ddd d/main-api/routes.ts host-repository-ports host/repository-ports
-policy-document.ddd d/main-api/routes.ts repository main/note.repository
 policy-document.ddd d/main-api/routes.ts repository main/thing.repository
 policy-document.ddd d/main-api/routes.ts repository registry/org.repository

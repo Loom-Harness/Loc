@@ -24,26 +24,33 @@ system LeakMaskedExits {
         operation payOf(e: Emp): int { return e.pay }
       }
 
-      queryHandler Scalar(emp: Emp id): int { let e = Emp.get(emp) return e.pay }
-      queryHandler ThroughLet(emp: Emp id): int { let e = Emp.get(emp) let p = e.pay return p }
-      queryHandler ThroughService(emp: Emp id): int { let e = Emp.get(emp) return Pay.payOf(e) }
-      queryHandler InPayload(emp: Emp id): Card { let e = Emp.get(emp) return Card { pay: e.pay } }
-      queryHandler Whole(emp: Emp id): Emp { let e = Emp.get(emp) return e }
-      commandHandler InUnion(emp: Emp id): Card or Refused { let e = Emp.get(emp) return Card { pay: e.pay } }
-      commandHandler InError(emp: Emp id): string or TooMuch { let e = Emp.get(emp) fail TooMuch { pay: e.pay } }
+      query Scalar { emp: Emp id }
+      queryHandler Scalar(q: Scalar): int { let e = Emp.get(q.emp) return e.pay }
+      query ThroughLet { emp: Emp id }
+      queryHandler ThroughLet(q: ThroughLet): int { let e = Emp.get(q.emp) let p = e.pay return p }
+      query ThroughService { emp: Emp id }
+      queryHandler ThroughService(q: ThroughService): int { let e = Emp.get(q.emp) return Pay.payOf(e) }
+      query InPayload { emp: Emp id }
+      queryHandler InPayload(q: InPayload): Card { let e = Emp.get(q.emp) return Card { pay: e.pay } }
+      query Whole { emp: Emp id }
+      queryHandler Whole(q: Whole): Emp { let e = Emp.get(q.emp) return e }
+      command InUnion { emp: Emp id }
+      commandHandler InUnion(cmd: InUnion): Card or Refused { let e = Emp.get(cmd.emp) return Card { pay: e.pay } }
+      command InError { emp: Emp id }
+      commandHandler InError(cmd: InError): string or TooMuch { let e = Emp.get(cmd.emp) fail TooMuch { pay: e.pay } }
       workflow AnswerPay {
         create(emp: Emp id): int { let e = Emp.get(emp) return e.pay }
       }
     }
   }
   api WorkApi has routes(of: Core) {
-    route GET "/exits/scalar/{emp}" -> Work.Scalar
-    route GET "/exits/let/{emp}" -> Work.ThroughLet
-    route GET "/exits/service/{emp}" -> Work.ThroughService
-    route GET "/exits/payload/{emp}" -> Work.InPayload
-    route GET "/exits/whole/{emp}" -> Work.Whole
-    route POST "/exits/union/{emp}" -> Work.InUnion
-    route POST "/exits/error/{emp}" -> Work.InError
+    route GET "/exits/scalar/{emp}" send Work.Scalar
+    route GET "/exits/let/{emp}" send Work.ThroughLet
+    route GET "/exits/service/{emp}" send Work.ThroughService
+    route GET "/exits/payload/{emp}" send Work.InPayload
+    route GET "/exits/whole/{emp}" send Work.Whole
+    route POST "/exits/union/{emp}" send Work.InUnion
+    route POST "/exits/error/{emp}" send Work.InError
   }
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }

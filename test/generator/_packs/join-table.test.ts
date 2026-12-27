@@ -20,8 +20,9 @@ const SRC = `
       caught: Pokemon id[]
     }
     criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
-    queryHandler HoldingInParty(pokemon: Pokemon id): Trainer[] {
-      let r = Trainer.all(TrainersHoldingInParty(pokemon))
+    query HoldingInParty { pokemon: Pokemon id }
+    queryHandler HoldingInParty(q: HoldingInParty): Trainer[] {
+      let r = Trainer.all(TrainersHoldingInParty(q.pokemon))
       return r
     }
   }
@@ -87,8 +88,9 @@ describe("reference-collection join tables (TS/Hono)", () => {
         aggregate Pokemon { species: string }
         aggregate Trainer { name: string  party: Pokemon id[] }
         criterion TrainersHolding(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
-        queryHandler Holding(pokemon: Pokemon id): Trainer[] {
-          let r = Trainer.all(TrainersHolding(pokemon))
+        query Holding { pokemon: Pokemon id }
+        queryHandler Holding(q: Holding): Trainer[] {
+          let r = Trainer.all(TrainersHolding(q.pokemon))
           return r
         }
       }
@@ -101,7 +103,8 @@ describe("reference-collection join tables (TS/Hono)", () => {
         aggregate Pokemon { species: string }
         aggregate Trainer { name: string  party: Pokemon id[] }
         criterion TrainersBig of Trainer = this.party.count > 0
-        queryHandler Big(): Trainer[] {
+        query Big { }
+        queryHandler Big(q: Big): Trainer[] {
           let r = Trainer.all(TrainersBig)
           return r
         }

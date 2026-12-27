@@ -43,8 +43,9 @@ system Tree {
         filter UnderRoot
       }
       criterion Under(prefix: string) of Doc = this.path.startsWith(prefix)
-      queryHandler ListUnder(prefix: string): Doc[] {
-        let r = Doc.all(Under(prefix))
+      query ListUnder { prefix: string }
+      queryHandler ListUnder(q: ListUnder): Doc[] {
+        let r = Doc.all(Under(q.prefix))
         return r
       }
     }
