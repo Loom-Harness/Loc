@@ -20,7 +20,7 @@ import {
   type QueryHandlerIR,
 } from "../../../ir/types/loom-ir.js";
 import { mergedFrom } from "../../../ir/util/merge-contexts.js";
-import { answeredValue } from "./json-revive.js";
+import { type AnsweredField, type AnswerShapes, answeredRecord } from "./json-revive.js";
 import { holdsProjectionRows } from "./projection-query-routes-builder.js";
 import { projectionRowValue } from "./projection-store-builder.js";
 import { readsLocal } from "./read-locals.js";
@@ -59,6 +59,7 @@ export function rowReads<T extends WorkflowStmtTarget>(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
 ): { target: T; answered: (e: ExprIR, render: (e: ExprIR) => string) => string } {
+  const shapes: AnswerShapes = { records: new Map(), valueObjects: ctx.valueObjects };
   /** What a body that answers the read `name` whole hands out, where that is not
    *  the local `name`. */
   const wholes = new Map<string, string>();
@@ -108,10 +109,11 @@ export function rowReads<T extends WorkflowStmtTarget>(
               )
             : readAs(st.name);
         const held = holdsProjectionRows(p, ctx);
-        const fields = p.wireShape ?? [];
+        const fields = answeredFields(p);
+        const value = (row: string) => answeredRecord(fields, row, shapes);
         // The reader answers the row as its route does, which is the only form it has.
-        if (reads && fields.some((f) => answeredValue(f.type, "v", ctx) !== "v"))
-          return computed(st.name, many, held, (row) => answeredRow(p, row, ctx), readAs, indent);
+        if (reads && value("e") !== "e")
+          return computed(st.name, many, held, value, readAs, indent);
         return held ? heldAs(st.name, st.name, readAs(st.name)) : readAs(st.name);
       },
       historyLet: (st, indent) => {
@@ -122,18 +124,13 @@ export function rowReads<T extends WorkflowStmtTarget>(
   };
 }
 
-/** An answered `row` of the query-time projection `p` as the values a body computes on. */
-function answeredRow(p: ProjectionIR, row: string, ctx: EnrichedBoundedContextIR): string {
+/** The fields of a row the query-time projection `p` answers. */
+function answeredFields(p: ProjectionIR): AnsweredField[] {
   const masked = new Set((p.query?.rowMasks ?? []).map((m) => m.field));
-  const fields = (p.wireShape ?? []).flatMap((f) => {
-    const at = `${row}.${f.name}`;
-    const value = answeredValue(f.type.kind === "optional" ? f.type.inner : f.type, at, ctx);
-    if (value === at) return [];
-    if (f.optional || f.type.kind === "optional")
-      return [`${f.name}: ${at} == null ? null : ${value}`];
-    // The mask flow lets a body compute on a masked field only where the caller
-    // passes the mask, so there it holds a value.
-    return [`${f.name}: ${masked.has(f.name) ? `${at} == null ? null! : ` : ""}${value}`];
-  });
-  return `{ ...${row}, ${fields.join(", ")} }`;
+  return (p.wireShape ?? []).map((f) => ({
+    name: f.name,
+    type: f.type,
+    optional: f.optional,
+    masked: masked.has(f.name),
+  }));
 }

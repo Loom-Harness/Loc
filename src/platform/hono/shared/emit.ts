@@ -185,7 +185,6 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
-import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
 import { buildEmbeddedRepositoryFile } from "../../../generator/typescript/repository-embedded-builder.js";
@@ -393,7 +392,7 @@ import {
   startKeys,
   workflowBodiesFile,
 } from "./workflow-builder.js";
-import { answerRecords, resultRevival, structuralResultTs } from "./workflow-send-builder.js";
+import { answerShapes, resultInDomain } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
 /** The member of the principal naming the tenant it works in: the operating
@@ -1628,8 +1627,7 @@ export function generateTypeScriptForContexts(
     return database === undefined ? {} : { database };
   };
   const sentRecords = new Map<string, SentRecord>();
-  /** The contexts with the records their answers are spelled by. */
-  const answerContexts = contexts.map((c) => ({ ...c, payloads: answerRecords(c) }));
+  const answers = answerShapes(contexts);
   const recordEntry = (ctx: EnrichedBoundedContextIR, record: string, fn: string): void => {
     const payload = ctx.payloads.find((p) => p.name === record);
     const returnType = handlerFor(ctx, record)?.returnType;
@@ -1639,8 +1637,7 @@ export function generateTypeScriptForContexts(
       fields: payload?.fields ?? [],
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
-      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx, answerRecords(ctx)) } : {}),
-      ...resultRevival(returnType, answerContexts),
+      ...resultInDomain(returnType, answers),
     });
   };
   for (const ctx of contexts)
@@ -1668,14 +1665,7 @@ export function generateTypeScriptForContexts(
       fields: sentRecord(ctx, start.record)?.fields ?? [],
       ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
       ...databaseOfRecord(start.context),
-      ...(answer.kind === "result"
-        ? {
-            resultTs: structuralResultTs(answer.type, ctx, answerRecords(ctx)),
-            ...resultRevival(answer.type, answerContexts),
-          }
-        : answer.kind === "instance-id"
-          ? { resultTs: renderModuleType(answer.type) }
-          : {}),
+      ...(answer.kind === "result" ? resultInDomain(answer.type, answers) : {}),
     });
   }
   // A start is keyed when its body keys an outside effect (an api call, a port

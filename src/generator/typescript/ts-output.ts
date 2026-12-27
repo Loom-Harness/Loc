@@ -6,6 +6,7 @@ import { isModelModule } from "./layout.js";
 import { assertNoRawWriter } from "./raw-writers.js";
 import { assertCallerFromWork } from "./request-caller.js";
 import { assertAllowedImports } from "./restricted-imports.js";
+import { assertTypedBodies } from "./typed-bodies.js";
 
 type Resolve = (module: string, path: string | undefined) => string;
 
@@ -43,6 +44,7 @@ export class TsOutputMap extends EmissionSink {
     });
     assertNoRawWriter(path, resolved);
     assertCallerFromWork(path, resolved);
+    assertTypedBodies(path, resolved);
     const spelling = respell(resolved);
     this.spellings.set(path, spelling);
     const { text } = spelling;

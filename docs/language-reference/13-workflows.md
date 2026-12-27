@@ -43,10 +43,11 @@ workflow fulfillment requires currentUser.role == supervisor {
 == node
 ```ts
 // <api>/routes.ts — route GET "/workflows/fulfillment/instances", listed by routes(of:)
-const currentUser = (c as unknown as { get(k: "currentUser"): User }).get("currentUser");
+const work = requestWork(c);
+const currentUser = work.caller.user;
 if (!((!currentUser.isSystem) && (currentUser.role === "supervisor"))) throw new ForbiddenError("Forbidden: workflow fulfillment instances");
-const result = await readFulfillmentInstancePage(db, query.page, query.pageSize);
-return c.json(result, 200);
+const result = await readFulfillmentInstancePage(work, query.page, query.pageSize);
+return answer(c, …, 200);
 ```
 == dotnet
 ```csharp
@@ -143,7 +144,7 @@ export async function startPlaceOrder(work: Work<StoreCaller>, record: { custome
   const customers = new CustomerRepository(work);
   const customer = await customers.getById(customerId);
   await work.transaction(async (work) => {
-    const order = (await dispatchCreateOrder(work, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
+    const order = await dispatchCreateOrder(work, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt });
     workflowEvents.push({ type: "OrderPlaced", order: order, at: placedAt });
     await work.raise(raisedBy(work.caller, workflowEvents)); // sent once this commits
   });
@@ -260,7 +261,7 @@ export async function startOpenAccount(work: Work<StoreCaller>, record: { owner:
   …
   let workflowResult!: string;
   await work.transaction(async (work) => {
-    const account = (await dispatchCreateAccount(work, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
+    const account = await dispatchCreateAccount(work, { owner: owner, number: number, balance: 0 });
     workflowResult = account;
   });
   return workflowResult;
@@ -1285,7 +1286,7 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
   ```ts
   // node: http/sales-dispatch.ts
-  const p = (await dispatchProductInfo(work, { product: q.product })) as unknown as { name: string; price: number };
+  const p = await dispatchProductInfo(work, { product: q.product });
   return ({ name: p.name, price: p.price }) as unknown;
   ```
 

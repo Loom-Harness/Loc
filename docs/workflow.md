@@ -715,7 +715,7 @@ if (n === 0) {
   throw rollback;
 }
 await work.transaction(async (work) => {
-  const after = (await dispatchCredit(work, { acct: target, n: n })) as unknown as number;
+  const after = await dispatchCredit(work, { acct: target, n: n });
   if (after > 100) {
     workflowResult = { type: "Refused", ...(({ reason: "over the limit" }) as Record<string, unknown>) };
     throw rollback;

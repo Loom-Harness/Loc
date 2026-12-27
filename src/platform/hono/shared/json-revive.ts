@@ -8,8 +8,8 @@ import {
   renderModuleType,
 } from "../../../generator/typescript/render-module-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import { variantTag } from "../../../ir/stdlib/unions.js";
-import type { BoundedContextIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
+import type { BoundedContextIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
 
 /** True when a value of type `t` is not its own JSON: it holds an instant, a
  *  money amount or a value object. */
@@ -46,10 +46,25 @@ export function needsRevival(t: TypeIR, contexts: readonly BoundedContextIR[]): 
   }
 }
 
+/** A field of an answered record. */
+export interface AnsweredField {
+  readonly name: string;
+  readonly type: TypeIR;
+  readonly optional: boolean;
+  /** Its `mask unless` answers a refused caller null. */
+  readonly masked: boolean;
+}
+
+/** What an answer is spelled by: the declared records and value objects it names. */
+export interface AnswerShapes {
+  readonly records: ReadonlyMap<string, readonly AnsweredField[]>;
+  readonly valueObjects: readonly ValueObjectIR[];
+}
+
 /** `at`, an answered value whose type the compiler knows, as the domain value of type
  *  `t`: what `reviveTs` does for stored JSON, with nothing to assert.  `at` itself where the
  *  two are one. */
-export function answeredValue(t: TypeIR, at: string, ctx: BoundedContextIR): string {
+export function answeredValue(t: TypeIR, at: string, shapes: AnswerShapes): string {
   switch (t.kind) {
     case "primitive":
       if (t.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-read", at);
@@ -57,28 +72,66 @@ export function answeredValue(t: TypeIR, at: string, ctx: BoundedContextIR): str
     case "id":
       return `${T.Ids}.${t.targetName}Id(${at})`;
     case "optional": {
-      const value = answeredValue(t.inner, at, ctx);
+      const value = answeredValue(t.inner, at, shapes);
       return value === at ? at : `(${at} == null ? null : ${value})`;
     }
     case "array": {
-      const element = answeredValue(t.element, "__v", ctx);
-      return element === "__v" ? at : `${at}.map((__v) => ${element})`;
+      const element = answeredValue(t.element, "__v", shapes);
+      if (element === "__v") return at;
+      // An object literal as an arrow's body needs its parentheses.
+      return `${at}.map((__v) => ${element.startsWith("{") ? `(${element})` : element})`;
     }
     case "valueobject": {
-      const vo = ctx.valueObjects.find((v) => v.name === t.name);
+      const vo = shapes.valueObjects.find((v) => v.name === t.name);
       if (!vo) return at;
       const args = vo.fields.map((f) =>
         answeredValue(
           f.optional && f.type.kind !== "optional" ? { kind: "optional", inner: f.type } : f.type,
           `${at}.${f.name}`,
-          ctx,
+          shapes,
         ),
       );
       return `new ${domainTypeRef(t.name)}(${args.join(", ")})`;
     }
+    case "entity": {
+      const fields = shapes.records.get(t.name);
+      return fields ? answeredRecord(fields, at, shapes) : at;
+    }
+    case "union":
+      return t.variants.reduceRight((rest, v) => {
+        const type = JSON.stringify(variantTag(v));
+        const value = isScalarVariant(v)
+          ? answeredValue(v, `${at}.value`, shapes)
+          : answeredValue(v, at, shapes);
+        if (value === at || value === `${at}.value`) return rest;
+        const arm = isScalarVariant(v) ? `{ type: ${type} as const, value: ${value} }` : value;
+        return `${at}.type === ${type} ? ${arm} : ${rest}`;
+      }, at);
     default:
       return at;
   }
+}
+
+/** `at`, an answered record, as the values a body computes on: `at` itself where each
+ *  field is one already. */
+export function answeredRecord(
+  fields: readonly AnsweredField[],
+  at: string,
+  shapes: AnswerShapes,
+): string {
+  const changed = fields.flatMap((f) => {
+    const held = `${at}.${f.name}`;
+    const type = f.type.kind === "optional" ? f.type.inner : f.type;
+    const value = answeredValue(type, held, shapes);
+    if (f.optional || f.type.kind === "optional")
+      return value === held ? [] : [`${f.name}: ${held} == null ? null : ${value}`];
+    // The mask flow lets a body compute on a masked field only where the caller
+    // passes the mask, so there it holds a value.
+    if (f.masked)
+      return [`${f.name}: ${value === held ? `${held}!` : `${held} == null ? null! : ${value}`}`];
+    return value === held ? [] : [`${f.name}: ${value}`];
+  });
+  return changed.length === 0 ? at : `{ ...${at}, ${changed.join(", ")} }`;
 }
 
 /** `json` (a value read back from JSON the body stored) as the value of type
