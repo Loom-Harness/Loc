@@ -86,11 +86,11 @@ system Demo {
   ui WebApp {
     component QtyInput(onQty: action(int)) extern from "widgets/qty-input"
     component QtyPick(onQty: action(int), onFlag: action(bool), onPrice: action(money), qty: int, price: money) {
-      body: Stack(
-        Button("qty", onClick: onQty(qty)),
-        Button("flag", onClick: onFlag(true)),
-        Button("price", onClick: onPrice(price))
-      )
+      body: Stack {
+        Button { "qty", onClick: onQty(qty) },
+        Button { "flag", onClick: onFlag(true) },
+        Button { "price", onClick: onPrice(price) }
+      }
     }
     page Home { route: "/" body: Heading { "home" } }
   }

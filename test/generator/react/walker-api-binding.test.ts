@@ -86,7 +86,7 @@ language Domain { term Customer { plural: Customers } }
     expect(content).toMatch(/const customer = useCustomerById\(slug\);/);
     expect(content).toMatch(/<p [^>]*>\{customer\.isLoading\}<\/p>/);
     // The param consumed by the hook arg gets destructured in the shell.
-    expect(content).toMatch(/const \{ slug \} = useParams<\{ slug: string \}>\(\);/);
+    expect(content).toMatch(/const \{ slug = "" \} = useParams<\{ slug: string \}>\(\);/);
   });
 
   it("magic route id: getCustomerById(id: id) binds `id` from useParams even with no declared param", async () => {

@@ -115,7 +115,7 @@ A `slot?` parameter declares an optional slot: its props field is optional, and 
 Firing an `action(T)` parameter takes one `T`, and firing a bare `action` takes nothing (`loom.call-arg-type`, `loom.call-arg-count`). The action a caller passes for it accepts a `T`, or takes no parameter (`loom.component-prop-type`):
 
 ```ddd
-component Pick(n: int, onPick: action(int)) { body: Button("Pick", onClick: onPick(n)) }
+component Pick(n: int, onPick: action(int)) { body: Button { "Pick", onClick: onPick(n) } }
 
 page Home {
   route: "/"
