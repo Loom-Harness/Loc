@@ -43,7 +43,7 @@ describe("the path of an api route", () => {
         "loom.route-path-reserved",
       ]);
     expect((await errors('route GET "/health" send C.Total')).join()).toContain(
-      "`GET /health` is reserved for a built-in route of deployable 'd'",
+      "loom.route-path-reserved: api 'A': 'GET /health' is the name of a route the generated runtime answers",
     );
     expect(await errors('route GET "/healthy" send C.Total')).toEqual([]);
   });

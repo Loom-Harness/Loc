@@ -7,8 +7,7 @@ import { BUILTIN_AGGREGATES } from "./builtin-aggregates.js";
 import { RUNTIME_ROUTES } from "./runtime-wire-names.js";
 import { routeSegmentFor } from "./storage-names.js";
 
-/** The operations endpoints, served at the root and so out of reach of every
- *  modelled route, which is served under `API_BASE_PATH`. */
+/** The operations endpoints, served at the root. */
 export const OPERATIONS_PATHS = {
   health: "/health",
   ready: "/ready",
@@ -16,6 +15,19 @@ export const OPERATIONS_PATHS = {
   openapi: "/openapi.json",
   info: "/info",
 } as const;
+
+/** Each route the runtime answers beside `API_BASE_PATH`, as method and path.  A
+ *  modelled route takes none of these names, so nobody mistakes the one for the
+ *  other. */
+const BESIDE_API: ReadonlySet<string> = new Set([
+  ...Object.values(OPERATIONS_PATHS).map((p) => `GET ${p}`),
+  ...Object.values(RUNTIME_ROUTES).map((p) => `POST ${p}`),
+]);
+
+/** Whether a modelled route is written like one the runtime answers beside the
+ *  api's base (`GET /health`). */
+export const isNamedBesideApi = (route: { readonly method: string; readonly path: string }) =>
+  BESIDE_API.has(`${route.method.toUpperCase()} ${route.path.toLowerCase()}`);
 
 /** The live event stream. */
 export const REALTIME_BASE_PATH = `${API_BASE_PATH}/realtime`;

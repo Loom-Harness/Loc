@@ -164,7 +164,7 @@ A `GET` or `DELETE` route reads a list parameter from one repeated query key: `i
 
 ### Reserved route addresses
 
-Every route is served under `/api`, and the generated runtime keeps some addresses there for its own routes: `/api/auth`, `/api/files`, `/api/realtime` and the built-in aggregates' (`/api/audit_entries`, `/api/dead_letters`, `/api/access_records`). A route whose first segment is one of them, in any letter case, is refused on every target, and so is one whose leading placeholder can spell one of the addresses there (`/{a}/{b}`, `/{x}/me`, `/{scope}/events`) → `loom.route-path-reserved`. The same holds for an aggregate whose plural gives it such an address. The routes Loom writes for a built-in aggregate stay legal when written out.
+Every route is served under `/api`, and the generated runtime keeps some addresses there for its own routes: `/api/auth`, `/api/files`, `/api/realtime` and the built-in aggregates' (`/api/audit_entries`, `/api/dead_letters`, `/api/access_records`). A route whose first segment is one of them, in any letter case, is refused on every target, and so is one whose leading placeholder can spell one of the addresses there (`/{a}/{b}`, `/{x}/me`, `/{scope}/events`) → `loom.route-path-reserved`. The names of the routes it answers beside `/api` (`GET /health`, `/ready`, `/metrics`, `/info`, `/openapi.json`) are refused too, and only as written: `/healthz` is free. The same holds for an aggregate whose plural gives it such an address. The routes Loom writes for a built-in aggregate stay legal when written out.
 
 ```ddd
 route GET "/auth/login-history" -> People.LoginHistory   // refused

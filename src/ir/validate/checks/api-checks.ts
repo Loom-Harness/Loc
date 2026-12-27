@@ -13,7 +13,6 @@ import { isStdlibError } from "../../../util/error-defaults.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
-import { entrySurface, httpEntries } from "../../plan/entry-surface.js";
 import {
   routeContext,
   routeHandler,
@@ -30,7 +29,6 @@ import type {
   EnrichedLoomModel,
   QueryHandlerIR,
   RouteIR,
-  SystemIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -877,38 +875,6 @@ function mountKey(route: { method: string; path: string }): string {
 function routeTarget(route: RouteIR, contexts: ReadonlyMap<string, BoundedContextIR>): string {
   const ctx = contexts.get(routeContext(route));
   return (ctx && routeHandlerName(route, ctx)) ?? `${routeContext(route)}:${route.path}`;
-}
-
-/** `loom.route-path-builtin`: a route of a served api named like one the
- *  deployable serves beside the api's base (`/health`).  The addresses under the
- *  base are `loom.route-path-reserved`'s (`platform-path-checks.ts`). */
-export function validateRouteBuiltinPaths(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const all = sys.subdomains.flatMap((sd) => sd.contexts);
-  for (const d of sys.deployables) {
-    if (descriptorFor(d.platform).isFrontend) continue;
-    const contexts = all.filter((c) => d.contextNames.includes(c.name));
-    const builtin = new Set(
-      httpEntries(entrySurface({ deployable: d, contexts, sys }))
-        .filter((e) => e.role !== "api")
-        .map((e) => mountKey(e.trigger)),
-    );
-    for (const api of sys.apis) {
-      if (!d.serves.includes(api.name)) continue;
-      for (const route of api.routes) {
-        if (!builtin.has(mountKey(route))) continue;
-        diags.push({
-          severity: "error",
-          code: "loom.route-path-builtin",
-          message: diagMessage("loom.route-path-builtin", {
-            method: route.method,
-            path: route.path,
-            deployable: d.name,
-          }),
-          source: `${sys.name}/${api.name}`,
-        });
-      }
-    }
-  }
 }
 
 /** `loom.serves-route-duplicate`: a backend deployable mounts every route of

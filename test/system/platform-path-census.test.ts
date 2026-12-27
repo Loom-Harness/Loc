@@ -12,6 +12,7 @@ import { deployableView } from "../../src/ir/util/tenancy-view.js";
 import { API_BASE_PATH } from "../../src/util/api-base.js";
 import {
   HANDSHAKE_PATHS,
+  isNamedBesideApi,
   OPERATIONS_PATHS,
   RESERVED_API_SEGMENTS,
   reservedAddressOf,
@@ -25,8 +26,8 @@ import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 /** Fixtures that between them serve every kind of platform route. */
 const WITNESSES = ["auth-oidc", "file-download", "acronym-names"];
 
-const infrastructure = async (): Promise<{ kind: string; path: string }[]> => {
-  const out: { kind: string; path: string }[] = [];
+const infrastructure = async (): Promise<{ kind: string; method: string; path: string }[]> => {
+  const out: { kind: string; method: string; path: string }[] = [];
   for (const name of WITNESSES) {
     const model = await buildLoomModel(corpusSourceFor(name, "node"));
     for (const declared of model.systems) {
@@ -36,7 +37,7 @@ const infrastructure = async (): Promise<{ kind: string; path: string }[]> => {
         const contexts = all.filter((c) => deployable.contextNames.includes(c.name));
         for (const e of entrySurface({ deployable, contexts, sys }).entries)
           if (e.role === "infrastructure" && e.trigger.via === "http" && !e.trigger.subtree)
-            out.push({ kind: e.kind, path: e.trigger.path });
+            out.push({ kind: e.kind, method: e.trigger.method, path: e.trigger.path });
       }
     }
   }
@@ -54,6 +55,9 @@ describe("platform-path census", () => {
         : !atRoot.has(path) && !path.startsWith("/__test/"),
     );
     expect(missing).toEqual([]);
+    // …and each one beside the api's base is a name no modelled route takes.
+    for (const { method, path } of entries.filter((e) => !e.path.startsWith(`${API_BASE_PATH}/`)))
+      expect(isNamedBesideApi({ method, path }), `${method} ${path}`).toBe(true);
     // The witnesses reach each family the table reserves.
     const reached = new Set(
       entries

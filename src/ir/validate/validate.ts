@@ -10,7 +10,6 @@ import {
   validateApiHttpStatuses,
   validateApplicationHandlers,
   validateDeployableOrigins,
-  validateRouteBuiltinPaths,
   validateRoutes,
   validateServedApiContexts,
   validateServedRouteDuplicates,
@@ -358,7 +357,6 @@ function validateLoomModelIn(
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
     validateServedRouteDuplicates(sys, diags);
-    perTenancy(sys, diags, validateRouteBuiltinPaths);
     validateRateLimitReach(sys, diags);
     // A custom `design:` pack is loaded and checked here, when the host can
     // read it — the loader would otherwise be the first to find its defects.

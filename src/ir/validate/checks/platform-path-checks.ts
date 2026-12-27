@@ -1,8 +1,8 @@
 // `loom.route-path-reserved` — a modelled route at an address the generated
-// runtime keeps for itself (`src/util/platform-paths.ts`).
+// runtime keeps for itself (`src/util/platform-paths.ts`), on every target.
 //
-// The full served address decides, on every target: `/healthz` is served at
-// `/api/healthz` and meets nothing.  The routes Loom writes for a built-in
+// Under `/api` the full served address decides.  Beside it the runtime keeps the
+// exact names (`GET /health`), so `/healthz` is free.  The routes Loom writes for a built-in
 // aggregate stand under its segment; the same routes written out (`unfold`)
 // are those routes, so each is allowed at its own address alone.
 
@@ -10,7 +10,11 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { builtinAggregate, servedPerContext } from "../../../util/builtin-aggregates.js";
 import { snake } from "../../../util/naming.js";
-import { RESERVED_API_SEGMENTS, reservedAddressOf } from "../../../util/platform-paths.js";
+import {
+  isNamedBesideApi,
+  RESERVED_API_SEGMENTS,
+  reservedAddressOf,
+} from "../../../util/platform-paths.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { resolveRoute } from "../../plan/route-handler.js";
 import type { AggregateIR, BoundedContextIR, RouteIR, SystemIR } from "../../types/loom-ir.js";
@@ -71,6 +75,17 @@ export function validatePlatformPaths(
   }
   for (const api of sys.apis) {
     for (const route of api.routes) {
+      if (isNamedBesideApi(route)) {
+        const label = `${route.method.toUpperCase()} ${route.path}`;
+        diags.push({
+          severity: "error",
+          code: "loom.route-path-reserved",
+          message: diagMessage("loom.route-path-reserved#beside", { api: api.name, route: label }),
+          source: `${api.name}/${label}`,
+          origin: route.origin,
+        });
+        continue;
+      }
       const address = reservedAddressOf(route.path);
       if (!address || taken.has(address) || isBuiltinsOwn(route, contexts)) continue;
       const label = `${route.method.toUpperCase()} ${route.path}`;
