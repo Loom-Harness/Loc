@@ -265,7 +265,7 @@ export function buildSvelteApiModule(
     lines.push(`}`);
   }
   lines.push("");
-  lines.push(...pickerOptionsHook(agg.name, tag, allPaged?.name, "createQuery"));
+  lines.push(...pickerOptionsHook(agg.name, tag, allPaged?.name));
   lines.push("");
 
   lines.push(`export function use${agg.name}ById(id: () => string | undefined) {`);

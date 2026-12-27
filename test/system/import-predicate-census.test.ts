@@ -40,20 +40,28 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-const ROOTS = ["src/generator/typescript", "src/platform/hono"];
+/** The roots of each emitted surface, and its live count: lower the count in the
+ *  PR that removes sites. */
+const SURFACES = {
+  node: { roots: ["src/generator/typescript", "src/platform/hono"], ceiling: 59 },
+  react: {
+    roots: ["src/generator/react", "src/generator/_frontend", "src/generator/_walker"],
+    ceiling: 63,
+  },
+} as const;
+const ROOTS = Object.values(SURFACES).flatMap((s): readonly string[] => s.roots);
 
 const IMPORT_LITERAL = /["'`]import (type )?[{*\w]/;
-
-/** Live count — lower it in the PR that removes sites. */
-const CEILING = 59;
 
 const SAME_LINE = /(\?|:|&&|\|\||=>|\bpush\(|\badd\(|\bunshift\()\s*$/;
 const PREV_LINE = /(\?|&&|\|\||=>)\s*$/;
 const COMMENT_LINE = /^\s*(\/\/|\/\*|\*)/;
 
-function predicatedImportSites(): { file: string; line: number; text: string }[] {
+function predicatedImportSites(
+  roots: readonly string[],
+): { file: string; line: number; text: string }[] {
   const sites: { file: string; line: number; text: string }[] = [];
-  for (const root of ROOTS) {
+  for (const root of roots) {
     for (const file of liveSourceFiles(path.join(repoRoot, root))) {
       const src = fs.readFileSync(file, "utf8").split("\n");
       src.forEach((text, i) => {
@@ -76,10 +84,13 @@ function predicatedImportSites(): { file: string; line: number; text: string }[]
 const ROOT_FLOOR: Record<string, number> = {
   "src/generator/typescript": 50,
   "src/platform/hono": 18,
+  "src/generator/react": 20,
+  "src/generator/_frontend": 40,
+  "src/generator/_walker": 20,
 };
 
 describe("hand-predicated import census (M-T9.84)", () => {
-  it("reaches both roots", () => {
+  it("reaches every root", () => {
     for (const root of ROOTS) {
       expectReach(
         `${root} .ts files`,
@@ -89,14 +100,16 @@ describe("hand-predicated import census (M-T9.84)", () => {
     }
   });
 
-  it("predicated import sites equal the ratcheted ceiling", () => {
-    const n = predicatedImportSites().length;
+  it.each(
+    Object.entries(SURFACES),
+  )("%s: predicated import sites equal the ratcheted ceiling", (surface, { roots, ceiling }) => {
+    const n = predicatedImportSites(roots).length;
     expect(
       n,
-      n > CEILING
-        ? `node grew a hand-predicated import (${n} > ${CEILING}). Write the usage through ref(sym) so the import is derived instead of adding a predicate.`
-        : `node dropped to ${n} predicated import sites — lower CEILING to ${n} in this PR.`,
-    ).toBe(CEILING);
+      n > ceiling
+        ? `${surface} grew a hand-predicated import (${n} > ${ceiling}). Write the usage through ref(sym) so the import is derived instead of adding a predicate.`
+        : `${surface} dropped to ${n} predicated import sites — lower its ceiling to ${n} in this PR.`,
+    ).toBe(ceiling);
   });
 
   it("the detector reaches its target shapes (vacuity guard)", () => {
