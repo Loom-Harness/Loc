@@ -21,8 +21,15 @@ can read every other header, and a setting has the same name in a header as insi
 braces (`isolationLevel:` on a resource, `key:` on a channel). `transactional: default`
 rather than a bare word, so the setting has one form.
 
-The same holds inside the braces: a setting there has its colon too
-(`covers: [Order.ship]` on a `testCase`, `entitles: [Order]` on a `solution`).
+**Inside the braces.** The same holds: a setting has its colon (`covers: [Order.ship]`
+on a `testCase`, `entitles: [Order]` on a `solution`, `port: 3000` on a
+`deployable`). These have none because they are not settings:
+- a block: `oidc { … }`, `apps { … }`, `state { … }`, `tenancy using X { … }`;
+- a condition: `requires …` on a page, `where …` in a `retrieval`, a projection's
+  query clauses;
+- an entry, one of many: `route … send …`, `httpStatus X -> 404`, `use x = …`;
+- a list behind the entry's own name: `admin grants [ … ]`,
+  `orders.write implies [ … ]`.
 
 **Consequence.** A new header modifier is placed by this rule, not by its
 value type.
