@@ -26,7 +26,7 @@ function changeOf(e: EffectIR): string | undefined {
   if (e.kind === "create") return `${e.aggName}.create(…)`;
   if (e.kind === "delete") return `${e.aggName}.remove(…)`;
   if (e.kind === "mutate" && e.target.kind === "aggregate")
-    return `${e.target.name}.${e.target.op}(…)`;
+    return `${e.target.name ?? e.target.aggName}.${e.target.op}(…)`;
   return undefined;
 }
 

@@ -29,6 +29,9 @@ export function buildPageObjectModule(
   /** How `open(id)` reaches the detail page.  `"href"` clicks the row's link
    *  to that page; the default clicks a `-row-<id>-link` test id. */
   rowLink: "test-id" | "href" = "test-id",
+  /** `create` also fills the optional fields the test gives.  A frozen target's
+   *  page object fills the required ones. */
+  fillsOptional = false,
 ): string {
   const slug = routeSegmentFor(agg.name);
   const aggCap = upperFirst(agg.name);
@@ -39,8 +42,6 @@ export function buildPageObjectModule(
   // and no ListPage.create() (which would dangle on the dropped types/route).
   const restCreate = agg.restCreate;
   const ops = agg.operations;
-  // The New-page fill targets the inputs the CreateForm actually renders:
-  // the non-optional fields of the create request.
   const required = agg.createFields.filter((f) => !f.optional);
   const ctx = agg.scope;
 
@@ -124,6 +125,14 @@ export function buildPageObjectModule(
       const block = agg.createChoices?.has(f.name)
         ? choiceFill(`input`, f.name, testId)
         : fillBlock(`input`, f.name, f.type, ctx, testId, selectStyle);
+      lines.push(...block.map((l) => `    ${l}`));
+    }
+    for (const f of fillsOptional ? agg.createFields : []) {
+      if (!f.optional) continue;
+      const testId = `${slug}-new-input-${f.name}`;
+      const block = agg.createChoices?.has(f.name)
+        ? choiceFill(`input`, f.name, testId)
+        : optionalFill(`input`, f.name, f.type, ctx, testId, selectStyle);
       lines.push(...block.map((l) => `    ${l}`));
     }
     lines.push(`    return this;`);
@@ -290,6 +299,29 @@ function choiceFill(inputVar: string, path: string, testId: string): string[] {
     `    await __f.fill(${accessor}!);`,
     `  }`,
     `}`,
+  ];
+}
+
+/** Fill an optional field of a create form when the test gives it a value.  An
+ *  optional value object is behind its presence box.  A file is picked, not
+ *  typed, and rows are added, so neither is filled here. */
+function optionalFill(
+  inputVar: string,
+  path: string,
+  t: TypeIR,
+  ctx: AnyTypeScope,
+  testId: string,
+  selectStyle: SelectStyle,
+): string[] {
+  const inner = unwrapOpt(t);
+  if (inner.kind === "array" || (inner.kind === "primitive" && inner.name === "File")) return [];
+  const [, ...rest] = fillBlock(inputVar, path, t, ctx, testId, selectStyle);
+  return [
+    `if (${inputVar}.${path} != null) {`,
+    ...(inner.kind === "valueobject"
+      ? [`  await this.page.getByTestId("${testId}-present").check();`]
+      : []),
+    ...rest,
   ];
 }
 

@@ -1,0 +1,3 @@
+{
+  "test/conformance/probes.test.ts#d94bc3dd81 :: unknown{unresolved-name}": {"n": 2, "why": "`currentUser.role` in the filter and the stamp of a capability declared beside the system's `user` block: the pass types a capability on its own, where no user's claims are in reach"}
+}
