@@ -352,7 +352,7 @@ export const messages = {
     `client to read through: generate either fails on the generated page or emits an import of ` +
     `an api module that is never written. Fix one of: add '${p.ctx}' to '${p.targetName}' ` +
     `(its 'contexts:' and a served api); drop '${p.subdomain}' from the ui's ` +
-    `'scaffold(subdomains: …)' or remove the pages reading it; or host those pages in a ` +
+    `'pages(of: …)' or remove the pages reading it; or host those pages in a ` +
     `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
     `reading several backends is not supported yet.`,
   "loom.ui-aggregate-unserved#picker": (p: Record<string, unknown>) =>
@@ -496,7 +496,7 @@ export const messages = {
     `but deployable '${p.deployable}' renders this page with ${p.framework}, which reaches the ` +
     `read over HTTP, and its backend serves no \`GET\` route for that handler.  The find has ` +
     `no route of its own, so the client would call a path that ` +
-    `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
+    `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … send <record>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
   "loom.ui-instance-view-of": (p: { site: unknown }) =>

@@ -46,7 +46,7 @@ function system(pageBody: string, unpaged = false): string {
       }
       api SalesApi has routes(of: Sales)
       ui Web {
-        page Detail {
+        page Detail(id: Order id) {
           route: "/o/:id"
           ${pageBody}
         }
@@ -61,7 +61,7 @@ function system(pageBody: string, unpaged = false): string {
         serves: SalesApi
         port: 3000
       }
-      deployable webApp { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
+      deployable webApp { platform: web design: shadcn, targets: api, ui: Web { SalesApi: api }, port: 3001 }
     }
   `);
 }
@@ -74,7 +74,7 @@ async function detailTsx(pageBody: string, unpaged = false): Promise<string> {
 
 const SINGLE_BODY = `
   body: QueryView {
-    of: SalesApi.Order.byId(id),
+    of: SalesApi.getOrderById(id: id),
     single: true,
     loading: Loader {},
     empty: Empty { "none" },
@@ -105,7 +105,7 @@ describe("page-body read lambda binding carries the record type", () => {
   it("types a `string` member's concat as a concat (the rule still applies)", async () => {
     const tsx = await detailTsx(`
       body: QueryView {
-        of: SalesApi.Order.byId(id),
+        of: SalesApi.getOrderById(id: id),
         single: true,
         loading: Loader {},
         empty: Empty { "none" },
@@ -120,7 +120,7 @@ describe("page-body read lambda binding carries the record type", () => {
     const tsx = await detailTsx(
       `
       body: QueryView {
-        of: SalesApi.Order.all,
+        of: SalesApi.listOrder(),
         loading: Loader {},
         empty: Empty { "none" },
         data: rows => For { each: rows, o => Text { string(o.qty + 1) } }}`,
@@ -137,10 +137,11 @@ describe("page-body read lambda binding carries the record type", () => {
     const tsx = await detailTsx(
       `
       body: QueryView {
-        of: SalesApi.Order.all,
+        of: SalesApi.listOrder(),
+        paged: true,
         loading: Loader {},
         empty: Empty { "none" },
-        data: rows => Table { rows: rows, Column { field: "qty" } }}`,
+        data: rows => Table { rows: rows.items, Column { "Qty", o => o.qty } }}`,
       true,
     );
     expect(tsx).toContain("order.data");

@@ -58,41 +58,6 @@
     {
       "seq": 5,
       "method": "POST",
-      "path": "/api/changed",
-      "status": 200,
-      "body": 1
-    },
-    {
-      "seq": 6,
-      "method": "POST",
-      "path": "/api/changed_all",
-      "status": 200,
-      "body": 2
-    },
-    {
-      "seq": 7,
-      "method": "POST",
-      "path": "/api/changed",
-      "status": 422,
-      "body": {
-        "code": "problem.field-invalid",
-        "detail": "One or more fields are invalid.",
-        "errors": [
-          {
-            "code": "field.missing",
-            "message": "qty is required",
-            "pointer": "/e/qty"
-          }
-        ],
-        "instance": "/api/changed",
-        "status": 422,
-        "title": "Validation failed",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 8,
-      "method": "POST",
       "path": "/api/added",
       "status": 422,
       "body": {
@@ -102,7 +67,7 @@
           {
             "code": "field.missing",
             "message": "qty is required",
-            "pointer": "/e/qty"
+            "pointer": "/line/qty"
           }
         ],
         "instance": "/api/added",
@@ -112,7 +77,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 6,
       "method": "POST",
       "path": "/api/added",
       "status": 422,
@@ -123,7 +88,7 @@
           {
             "code": "field.type-mismatch",
             "message": "Invalid input: expected object, received number",
-            "pointer": "/e/price"
+            "pointer": "/line/price"
           }
         ],
         "instance": "/api/added",
@@ -133,28 +98,7 @@
       }
     },
     {
-      "seq": 10,
-      "method": "POST",
-      "path": "/api/changed",
-      "status": 422,
-      "body": {
-        "code": "problem.field-invalid",
-        "detail": "One or more fields are invalid.",
-        "errors": [
-          {
-            "code": "field.type-mismatch",
-            "message": "Invalid discriminator value. Expected 'Add' | 'Drop' | 'Price'",
-            "pointer": "/e/type"
-          }
-        ],
-        "instance": "/api/changed",
-        "status": 422,
-        "title": "Validation failed",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 11,
+      "seq": 7,
       "method": "POST",
       "path": "/api/items/{id}/hold",
       "status": 200,
@@ -167,7 +111,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 8,
       "method": "POST",
       "path": "/api/items/{id}/place",
       "status": 200,
@@ -182,7 +126,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 9,
       "method": "PATCH",
       "path": "/api/items",
       "status": 405,
@@ -196,7 +140,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 10,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -210,7 +154,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 11,
       "method": "POST",
       "path": "/api/items",
       "status": 400,
@@ -224,7 +168,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 12,
       "method": "POST",
       "path": "/api/items/{id}/hold",
       "status": 404,
@@ -241,7 +185,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 13,
       "method": "POST",
       "path": "/api/items/{id}/hold",
       "status": 404,
@@ -258,7 +202,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 14,
       "method": "POST",
       "path": "/api/items/{id}/hold",
       "status": 404,

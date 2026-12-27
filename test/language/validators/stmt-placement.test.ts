@@ -130,8 +130,9 @@ system S {
 system S {
   subdomain D { context C {
     aggregate Order is optimisticallyConcurrent, has crud { code: string }
-    queryHandler Code(note: string?): string {
-      match note {
+    query Code { note: string? }
+    queryHandler Code(q: Code): string {
+      match q.note {
         string s => { return s }
         else => { }
       }

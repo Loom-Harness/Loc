@@ -5,7 +5,7 @@
 // many words, because "the key is a real stored column on every backend" — and
 // then every way of using it was refused:
 //
-//     queryHandler ListById(i: Part id): Part[] { let r = Part.all(ById(i))  return r }
+//     queryHandler ListById(q: ListById): Part[] { let r = Part.all(ById(q.i))  return r }
 //     -> loom.retrieval-where-unknown-field: unknown field 'this.id' on aggregate 'Part'
 //
 // So you could declare the predicate and not call it (F-003).  The one lookup
@@ -58,7 +58,7 @@ describe("a criterion on `this.id` is usable, not just declarable", () => {
 
   it("USING it from a repository read is accepted too", async () => {
     const src = sys(
-      `${CRITERION}\n     \n      queryHandler ListById(i: Part id): Part[] {\n        let r = Part.all(ById(i))\n        return r\n      }`,
+      `${CRITERION}\n     \n      query ListById { i: Part id }  queryHandler ListById(q: ListById): Part[] {\n        let r = Part.all(ById(q.i))\n        return r\n      }`,
     );
     expect(await errors(src)).toEqual([]);
   });
@@ -74,7 +74,7 @@ describe("a criterion on `this.id` is usable, not just declarable", () => {
     // Acceptance is worth nothing if the generated query is wrong — this is the
     // half that says the relaxation was safe rather than merely quiet.
     const src = sys(
-      `${CRITERION}\n     \n      queryHandler ListById(i: Part id): Part[] {\n        let r = Part.all(ById(i))\n        return r\n      }`,
+      `${CRITERION}\n     \n      query ListById { i: Part id }  queryHandler ListById(q: ListById): Part[] {\n        let r = Part.all(ById(q.i))\n        return r\n      }`,
     );
     const files = await generateSystemFiles(src);
     const repo = [...files].find(([p]) => p.endsWith("/part.repository.ts"))![1];
@@ -86,7 +86,7 @@ describe("a criterion on `this.id` is usable, not just declarable", () => {
     // strict field-list check that stops the generator emitting SQL against a
     // column that does not exist.
     const src = sys(
-      `      criterion Bogus() of Part = this.nope == "x"\n     \n      queryHandler ListBogus(): Part[] {\n        let r = Part.all(Bogus())\n        return r\n      }`,
+      `      criterion Bogus() of Part = this.nope == "x"\n     \n      query ListBogus { }  queryHandler ListBogus(q: ListBogus): Part[] {\n        let r = Part.all(Bogus())\n        return r\n      }`,
     );
     const codes = await errors(src);
     expect(codes.length).toBeGreaterThan(0);

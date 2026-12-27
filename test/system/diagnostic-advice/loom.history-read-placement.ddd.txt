@@ -2,7 +2,8 @@
 system S {
   subdomain M { context C has handlers {
 aggregate Order is changeAudited has crud { name: string }
-    queryHandler H(id: Order id): AuditEntry paged { let h = Order.history(id)
+    query H { id: Order id }
+    queryHandler H(q: H): AuditEntry paged { let h = Order.history(q.id)
       return h }
   } }
 }

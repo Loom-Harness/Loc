@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SRC = (pages: string, design = "shadcn"): string => `
+const SRC = (pages: string): string => `
 system L {
   subdomain S { context C has handlers {
     enum Color { Red, Green }
@@ -18,7 +18,7 @@ system L {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: Api port: 4000 }
-  deployable w { platform: web targets: d ui: Web ${design === "shadcn" ? "{ Api: d }" : ""} design: ${design} port: 4001 }
+  deployable w { platform: web targets: d ui: Web { Api: d } design: shadcn port: 4001 }
 }
 language Domain { term Tag { plural: Tags } term Item { plural: Items } term note { plural: notes } }
 `;
@@ -27,8 +27,8 @@ const LIST = `page ItemList { route: "/items" body: Heading { "Items" } }`;
 const DETAIL = `page ItemDetail(id: Item id) { route: "/items/:id" body: DestroyForm { Api.destroyItem } }`;
 const NOTE = `page Note { route: "/note" body: WorkflowForm { Api.startNote } }`;
 
-const appOf = async (pages: string, design?: string) => {
-  const files = await generateSystemFiles(SRC(pages, design));
+const appOf = async (pages: string) => {
+  const files = await generateSystemFiles(SRC(pages));
   return (name: string): string => {
     const hit = [...files].find(([p]) => p.startsWith("w/src/") && p.endsWith(name));
     expect(
@@ -72,15 +72,6 @@ describe("where a form lands", () => {
 
   it("goes home after a delete without a list", async () => {
     expect((await appOf(DETAIL))("item-detail.tsx")).toContain('navigate("/")');
-  });
-
-  it("is unchanged on a frozen pack", async () => {
-    const at = await appOf(
-      NEW.replace("Api.createItem", "of: Item") + NOTE.replace("Api.startNote", "runs: note"),
-      "mantine",
-    );
-    expect(at("new-item.tsx")).toContain("navigate(`/items/${created.id}`)");
-    expect(at("note.tsx")).toContain('navigate("/workflows")');
   });
 });
 

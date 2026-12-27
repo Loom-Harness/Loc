@@ -65,7 +65,7 @@ system Desk {
   resource noteState { for: Notes, kind: state, use: primary }
   api DeskApi has routes(of: Support)
 
-  ui DeskWeb has scaffold(subdomains: [Support], api: [DeskApi]) {
+  ui DeskWeb has pages(of: [DeskApi]), home {
   }
 
   deployable api {
@@ -80,7 +80,7 @@ system Desk {
 
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: DeskWeb { DeskApi: api }
     port: 3001

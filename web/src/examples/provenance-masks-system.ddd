@@ -135,7 +135,7 @@ system Payroll {
 
   api PayrollApi has routes(of: People), pagedRoute(of: TopPerformers), pagedRoute(of: HighEarners)
 
-  ui PayrollWeb has scaffold(subdomains: [People], api: [PayrollApi]) {
+  ui PayrollWeb has pages(of: [PayrollApi]), home {
     // A hand-written explanation page: each provenanced value with its rule
     // in words, beside the lineage disclosure.  The lineage itself is opaque
     // to a page body, so the inputs come from ProvenanceInfo.
@@ -143,7 +143,7 @@ system Payroll {
       route: "/employees/:id/explain"
       title: "How was this computed?"
       body: QueryView {
-        of: PayrollApi.Employee.byId(id),
+        of: PayrollApi.getEmployeeById(id: id),
         single: true,
         error: Alert { "Couldn't load this employee" },
         data: e => Stack {
@@ -174,7 +174,7 @@ system Payroll {
               Text { "Derived: salary + bonus — masked like the salary it reads." }
             }
           },
-          Anchor { "Back to the employee", to: "/employees/" + e.id },
+          Anchor { "Back to the employee", to: Employees.Detail(e.id) },
           testid: "explain-employee"
         }
       }
@@ -184,7 +184,7 @@ system Payroll {
       route: "/departments/:id/explain"
       title: "How was this computed?"
       body: QueryView {
-        of: PayrollApi.Department.byId(id),
+        of: PayrollApi.getDepartmentById(id: id),
         single: true,
         error: Alert { "Couldn't load this department" },
         data: e => Stack {
@@ -225,7 +225,7 @@ system Payroll {
               Text { "Derived: headroom = budget − payroll; over budget = payroll > budget." }
             }
           },
-          Anchor { "Back to the department", to: "/departments/" + e.id },
+          Anchor { "Back to the department", to: Departments.Detail(e.id) },
           testid: "explain-department"
         }
       }
@@ -237,12 +237,12 @@ system Payroll {
       body: Stack {
         Heading { "Top performers (rating ≥ 10)", level: 2 },
         QueryView {
-          of: PayrollApi.Employee.findAllByTopPerformers(10),
+          of: PayrollApi.listEmployeeByTopPerformers(min: 10),
           error: Alert { "Couldn't load top performers" },
           empty: Empty { "Nobody rated 10 or more yet — run Review on an employee." },
           data: rows => Table {
             rows: rows,
-            Column { "Employee", e => Anchor { e.name, to: "/employees/" + e.id } },
+            Column { "Employee", e => Anchor { e.name, to: Employees.Detail(e.id) } },
             Column { "Rating", e => Text { e.rating } },
             Column { "Standing", e => Text { e.standing } },
             Column { "Why", e => ProvenanceInfo { of: e, field: "rating" } },
@@ -251,12 +251,12 @@ system Payroll {
         },
         Heading { "Earning 100k or more", level: 2 },
         QueryView {
-          of: PayrollApi.Employee.findAllByHighEarners(),
+          of: PayrollApi.listEmployeeByHighEarners(),
           error: Alert { "Not available to your role — this query filters on the masked salary." },
           empty: Empty { "Nobody earns that much." },
           data: rows => Table {
             rows: rows,
-            Column { "Employee", e => Anchor { e.name, to: "/employees/" + e.id } },
+            Column { "Employee", e => Anchor { e.name, to: Employees.Detail(e.id) } },
             Column { "Salary", e => Money { e.salary } },
             Column { "Total comp", e => Money { e.totalComp } }
           }
@@ -274,7 +274,7 @@ system Payroll {
     dataSources: [staffState], port: 3000,
     auth: required
   }
-  deployable webApp { platform: web design: mantine targets: api ui: PayrollWeb { PayrollApi: api } port: 3001 }
+  deployable webApp { platform: web design: shadcn targets: api ui: PayrollWeb { PayrollApi: api } port: 3001 }
 }
 
 language Domain {

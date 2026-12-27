@@ -18,7 +18,7 @@
 // definition" — that no booted tier observes cheaply (a missing rule is a
 // layout difference, not an error).  The one behaviour that matters most,
 // breadcrumbs on a single row, is asserted on the rendered page in
-// test/behavioral/heex-ui-roundtrip.pw.ts.
+// test/behavioral/heex-ui-shell.pw.ts.
 // ---------------------------------------------------------------------------
 
 import * as fs from "node:fs";

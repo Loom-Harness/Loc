@@ -26,8 +26,9 @@ system EmbFilter {
         entity WishItem { sku: string }
       }
       criterion WishlistsByLabel(l: string) of Wishlist = label == l
-      queryHandler GetWishlistByLabel(l: string): Wishlist {
-        if let x = Wishlist.find(WishlistsByLabel(l)) { return x } else { notFound "not_found" }
+      query GetWishlistByLabel { l: string }
+      queryHandler GetWishlistByLabel(q: GetWishlistByLabel): Wishlist {
+        if let x = Wishlist.find(WishlistsByLabel(q.l)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -107,8 +108,9 @@ system EmbTenancy {
         operation addItem(sku: string) { items += Item { sku: sku } }
       }
       criterion OrdersByCode(code: string) of Order = this.code == code
-      queryHandler GetOrderByCode(code: string): Order {
-        if let x = Order.find(OrdersByCode(code)) { return x } else { notFound "not_found" }
+      query GetOrderByCode { code: string }
+      queryHandler GetOrderByCode(q: GetOrderByCode): Order {
+        if let x = Order.find(OrdersByCode(q.code)) { return x } else { notFound "not_found" }
       }
     }
   }

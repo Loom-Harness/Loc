@@ -46,41 +46,54 @@ system PagedLocals {
         code: string  region: string  offset: int  total: int  totalPages: int  items: int
       }
       criterion OrderPlain(region: string) of Order = this.region == region
-      queryHandler PageOrderPlain(region: string): Order paged { let r = Order.all(OrderPlain(region))  return r }
+      query PageOrderPlain { region: string }
+      queryHandler PageOrderPlain(q: PageOrderPlain): Order paged { let r = Order.all(OrderPlain(q.region))  return r }
       criterion OrderByOffset(offset: int) of Order = this.offset == offset
-      queryHandler PageOrderByOffset(offset: int): Order paged { let r = Order.all(OrderByOffset(offset))  return r }
+      query PageOrderByOffset { offset: int }
+      queryHandler PageOrderByOffset(q: PageOrderByOffset): Order paged { let r = Order.all(OrderByOffset(q.offset))  return r }
       criterion OrderByTotal(total: int, totalPages: int) of Order = this.total == total && this.totalPages == totalPages
-      queryHandler PageOrderByTotal(total: int, totalPages: int): Order paged { let r = Order.all(OrderByTotal(total, totalPages))  return r }
+      query PageOrderByTotal { total: int  totalPages: int }
+      queryHandler PageOrderByTotal(q: PageOrderByTotal): Order paged { let r = Order.all(OrderByTotal(q.total, q.totalPages))  return r }
       criterion OrderByItems(items: int, countRows: int, rootRows: int, sortColumns: string, sortColumn: string, orderBy: string) of Order = this.items == items && this.region == sortColumn
-      queryHandler PageOrderByItems(items: int, countRows: int, rootRows: int, sortColumns: string, sortColumn: string, orderBy: string): Order paged { let r = Order.all(OrderByItems(items, countRows, rootRows, sortColumns, sortColumn, orderBy))  return r }
+      query PageOrderByItems { items: int  countRows: int  rootRows: int  sortColumns: string  sortColumn: string  orderBy: string }
+      queryHandler PageOrderByItems(q: PageOrderByItems): Order paged { let r = Order.all(OrderByItems(q.items, q.countRows, q.rootRows, q.sortColumns, q.sortColumn, q.orderBy))  return r }
       criterion OrderRun(query: int, result: int, rootRows: int, rootIds: int, page: int) of Order = this.items == query && this.total == result && this.offset == rootRows && this.totalPages == rootIds && this.items == page
-      queryHandler RunOrder(query: int, result: int, rootRows: int, rootIds: int, page: int): Order[] { let r = Order.all(OrderRun(query, result, rootRows, rootIds, page))  return r }
-      queryHandler OneOrder(query: int, result: int, rootRows: int, rootIds: int, page: int): Order? { let r = Order.find(OrderRun(query, result, rootRows, rootIds, page))  return r }
+      query RunOrder { query: int  result: int  rootRows: int  rootIds: int  page: int }
+      queryHandler RunOrder(q: RunOrder): Order[] { let r = Order.all(OrderRun(q.query, q.result, q.rootRows, q.rootIds, q.page))  return r }
+      query OneOrder { query: int  result: int  rootRows: int  rootIds: int  page: int }
+      queryHandler OneOrder(q: OneOrder): Order? { let r = Order.find(OrderRun(q.query, q.result, q.rootRows, q.rootIds, q.page))  return r }
       aggregate Basket has crud {
         n: int
         contains lines: BasketLine[]
         entity BasketLine { sku: string }
       }
       criterion BasketRun(query: int, result: int, rootRows: int, rootIds: int, page: int) of Basket = this.n == query && this.n == result && this.n == rootRows && this.n == rootIds && this.n == page
-      queryHandler RunBasket(query: int, result: int, rootRows: int, rootIds: int, page: int): Basket[] { let r = Basket.all(BasketRun(query, result, rootRows, rootIds, page))  return r }
+      query RunBasket { query: int  result: int  rootRows: int  rootIds: int  page: int }
+      queryHandler RunBasket(q: RunBasket): Basket[] { let r = Basket.all(BasketRun(q.query, q.result, q.rootRows, q.rootIds, q.page))  return r }
       criterion BasketPaged(query: int, result: int, rootRows: int, rootIds: int) of Basket = this.n == query && this.n == result && this.n == rootRows && this.n == rootIds
-      queryHandler PageBasket(query: int, result: int, rootRows: int, rootIds: int): Basket paged { let r = Basket.all(BasketPaged(query, result, rootRows, rootIds))  return r }
+      query PageBasket { query: int  result: int  rootRows: int  rootIds: int }
+      queryHandler PageBasket(q: PageBasket): Basket paged { let r = Basket.all(BasketPaged(q.query, q.result, q.rootRows, q.rootIds))  return r }
       criterion OrderBySort(sortable: string, sortField: string, orderBy: string, total: int, items: int) of Order = this.code == sortable && this.region == sortField && this.total == total
-      queryHandler PageOrderBySort(sortable: string, sortField: string, orderBy: string, total: int, items: int): Order paged { let r = Order.all(OrderBySort(sortable, sortField, orderBy, total, items))  return r }
+      query PageOrderBySort { sortable: string  sortField: string  orderBy: string  total: int  items: int }
+      queryHandler PageOrderBySort(q: PageOrderBySort): Order paged { let r = Order.all(OrderBySort(q.sortable, q.sortField, q.orderBy, q.total, q.items))  return r }
       aggregate Doc has crud { total: int  offset: int }
       criterion DocByTotal(total: int, offset: int, totalPages: int, items: int, matched: int) of Doc = this.total == total && this.offset == offset
-      queryHandler PageDocByTotal(total: int, offset: int, totalPages: int, items: int, matched: int): Doc paged { let r = Doc.all(DocByTotal(total, offset, totalPages, items, matched))  return r }
+      query PageDocByTotal { total: int  offset: int  totalPages: int  items: int  matched: int }
+      queryHandler PageDocByTotal(q: PageDocByTotal): Doc paged { let r = Doc.all(DocByTotal(q.total, q.offset, q.totalPages, q.items, q.matched))  return r }
       criterion DocRun(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int) of Doc = this.total == query && this.offset == result && this.total == rootRows && this.total == rootIds && this.total == page && this.total == rows
-      queryHandler RunDoc(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int): Doc[] { let r = Doc.all(DocRun(query, result, rootRows, rootIds, page, rows))  return r }
+      query RunDoc { query: int  result: int  rootRows: int  rootIds: int  page: int  rows: int }
+      queryHandler RunDoc(q: RunDoc): Doc[] { let r = Doc.all(DocRun(q.query, q.result, q.rootRows, q.rootIds, q.page, q.rows))  return r }
       aggregate Emb has crud {
         total: int  offset: int
         contains lines: Line[]
         entity Line { sku: string }
       }
       criterion EmbByTotal(total: int, offset: int, totalPages: int, items: int, countRows: int) of Emb = this.total == total && this.offset == offset
-      queryHandler PageEmbByTotal(total: int, offset: int, totalPages: int, items: int, countRows: int): Emb paged { let r = Emb.all(EmbByTotal(total, offset, totalPages, items, countRows))  return r }
+      query PageEmbByTotal { total: int  offset: int  totalPages: int  items: int  countRows: int }
+      queryHandler PageEmbByTotal(q: PageEmbByTotal): Emb paged { let r = Emb.all(EmbByTotal(q.total, q.offset, q.totalPages, q.items, q.countRows))  return r }
       criterion EmbRun(query: int, result: int, rootRows: int, rootIds: int, page: int) of Emb = this.total == query && this.offset == result && this.total == rootRows && this.total == rootIds && this.total == page
-      queryHandler RunEmb(query: int, result: int, rootRows: int, rootIds: int, page: int): Emb[] { let r = Emb.all(EmbRun(query, result, rootRows, rootIds, page))  return r }
+      query RunEmb { query: int  result: int  rootRows: int  rootIds: int  page: int }
+      queryHandler RunEmb(q: RunEmb): Emb[] { let r = Emb.all(EmbRun(q.query, q.result, q.rootRows, q.rootIds, q.page))  return r }
       aggregate Account persistedAs: eventLog {
         owner: string
         balance: int
@@ -89,9 +102,11 @@ system PagedLocals {
       }
       event AccountOpened { accountRef: Account id, owner: string }
       criterion AccountByOwner(owner: string, total: int, offset: int, totalPages: int, items: int, matched: int) of Account = this.owner == owner && this.balance == total
-      queryHandler PageAccountByOwner(owner: string, total: int, offset: int, totalPages: int, items: int, matched: int): Account paged { let r = Account.all(AccountByOwner(owner, total, offset, totalPages, items, matched))  return r }
+      query PageAccountByOwner { owner: string  total: int  offset: int  totalPages: int  items: int  matched: int }
+      queryHandler PageAccountByOwner(q: PageAccountByOwner): Account paged { let r = Account.all(AccountByOwner(q.owner, q.total, q.offset, q.totalPages, q.items, q.matched))  return r }
       criterion AccountRun(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int, all: int) of Account = this.balance == query && this.balance == result && this.balance == rootRows && this.balance == rootIds && this.balance == page && this.balance == rows && this.balance == all
-      queryHandler RunAccount(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int, all: int): Account[] { let r = Account.all(AccountRun(query, result, rootRows, rootIds, page, rows, all))  return r }
+      query RunAccount { query: int  result: int  rootRows: int  rootIds: int  page: int  rows: int  all: int }
+      queryHandler RunAccount(q: RunAccount): Account[] { let r = Account.all(AccountRun(q.query, q.result, q.rootRows, q.rootIds, q.page, q.rows, q.all))  return r }
     }
   }
   api A has routes(of: S)

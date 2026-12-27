@@ -52,44 +52,44 @@ const SITES: readonly [string, string, string, string][] = [
   ],
   [
     "a read by id",
-    'commandHandler H(i: Item id) { let x = Item.get(i)  x.rename("a") }',
-    'commandHandler H(i: Item id[]) { let x = Item.get(i)  x.rename("a") }',
+    'command H { i: Item id }  commandHandler H(cmd: H) { let x = Item.get(cmd.i)  x.rename("a") }',
+    'command H { i: Item id[] }  commandHandler H(cmd: H) { let x = Item.get(cmd.i)  x.rename("a") }',
     "loom.call-arg-type",
   ],
   [
     "a read by id with nothing",
-    'commandHandler H(i: Item id) { let x = Item.get(i)  x.rename("a") }',
-    'commandHandler H() { let x = Item.get()  x.rename("a") }',
+    'command H { i: Item id }  commandHandler H(cmd: H) { let x = Item.get(cmd.i)  x.rename("a") }',
+    'command H { }  commandHandler H(cmd: H) { let x = Item.get()  x.rename("a") }',
     "loom.call-arg-count",
   ],
   [
     "a read by key",
-    'commandHandler H(n: string) { let x = Item.getBy(name: n)  x.rename("a") }',
-    'commandHandler H(n: int) { let x = Item.getBy(name: n)  x.rename("a") }',
+    'command H { n: string }  commandHandler H(cmd: H) { let x = Item.getBy(name: cmd.n)  x.rename("a") }',
+    'command H { n: int }  commandHandler H(cmd: H) { let x = Item.getBy(name: cmd.n)  x.rename("a") }',
     "loom.call-arg-type",
   ],
   [
     "a named slot of a list read",
-    "queryHandler Q(): int { let x = Item.all(Every, page: { offset: 0, limit: 3 })  return x.count }",
-    "queryHandler Q(): int { let x = Item.all(Every, pages: { offset: 0, limit: 3 })  return x.count }",
+    "query Q { }  queryHandler Q(q: Q): int { let x = Item.all(Every, page: { offset: 0, limit: 3 })  return x.count }",
+    "query Q { }  queryHandler Q(q: Q): int { let x = Item.all(Every, pages: { offset: 0, limit: 3 })  return x.count }",
     "loom.call-arg-unknown",
   ],
   [
     "a resource verb's argument",
-    "commandHandler H(k: string) { disk.put(k, k) }",
-    "commandHandler H(k: int) { disk.put(k, k) }",
+    "command H { k: string }  commandHandler H(cmd: H) { disk.put(cmd.k, cmd.k) }",
+    "command H { k: int }  commandHandler H(cmd: H) { disk.put(cmd.k, cmd.k) }",
     "loom.call-arg-type",
   ],
   [
     "a resource verb's argument count",
-    "commandHandler H(k: string) { disk.put(k, k) }",
-    "commandHandler H(k: string) { disk.put(k) }",
+    "command H { k: string }  commandHandler H(cmd: H) { disk.put(cmd.k, cmd.k) }",
+    "command H { k: string }  commandHandler H(cmd: H) { disk.put(cmd.k) }",
     "loom.call-arg-count",
   ],
   [
     "a resource verb bound with let",
-    "queryHandler Q(k: string): string { let u = disk.signedUrl(k)  return u }",
-    "queryHandler Q(k: int): string { let u = disk.signedUrl(k)  return u }",
+    "query Q { k: string }  queryHandler Q(q: Q): string { let u = disk.signedUrl(q.k)  return u }",
+    "query Q { k: int }  queryHandler Q(q: Q): string { let u = disk.signedUrl(q.k)  return u }",
     "loom.call-arg-type",
   ],
   [
@@ -166,8 +166,8 @@ const SITES: readonly [string, string, string, string][] = [
   ],
   [
     "`id` in a handler, which has no row",
-    "commandHandler H(a: int): bool { precondition a >= 1  return true }",
-    "commandHandler H(a: int): bool { precondition a >= id  return true }",
+    "command H { a: int }  commandHandler H(cmd: H): bool { precondition cmd.a >= 1  return true }",
+    "command H { a: int }  commandHandler H(cmd: H): bool { precondition cmd.a >= id  return true }",
     "loom.unknown-name",
   ],
   [
@@ -202,8 +202,8 @@ const SITES: readonly [string, string, string, string][] = [
   ],
   [
     "a list in a create",
-    'commandHandler H(t: string[]) { let x = Item.create(name: "a", qty: 1, tags: t) }',
-    'commandHandler H(t: string) { let x = Item.create(name: "a", qty: 1, tags: t) }',
+    'command H { t: string[] }  commandHandler H(cmd: H) { let x = Item.create(name: "a", qty: 1, tags: cmd.t) }',
+    'command H { t: string }  commandHandler H(cmd: H) { let x = Item.create(name: "a", qty: 1, tags: cmd.t) }',
     "loom.create-field-type",
   ],
   [
@@ -250,8 +250,8 @@ const SITES: readonly [string, string, string, string][] = [
   ],
   [
     "an if condition",
-    'commandHandler H(i: Item id, n: int) { let x = Item.get(i)  if n > 0 { x.rename("a") } }',
-    'commandHandler H(i: Item id, n: int) { let x = Item.get(i)  if n { x.rename("a") } }',
+    'command H { i: Item id  n: int }  commandHandler H(cmd: H) { let x = Item.get(cmd.i)  if cmd.n > 0 { x.rename("a") } }',
+    'command H { i: Item id  n: int }  commandHandler H(cmd: H) { let x = Item.get(cmd.i)  if cmd.n { x.rename("a") } }',
     "loom.if-not-bool",
   ],
 ];
@@ -409,7 +409,10 @@ describe("a name that is declared, though not where it is used", () => {
       "`id` in a test",
       'test "t" for Item { let i = Item.create(name: "a", qty: 1, tags: [])  expect(id == i.id).toBe(true) }',
     ],
-    ["an aggregate's name as a value", "queryHandler Q(): int { let x = Item  return 3 }"],
+    [
+      "an aggregate's name as a value",
+      "query Q { }  queryHandler Q(q: Q): int { let x = Item  return 3 }",
+    ],
     ["a criterion body", "criterion K(m: int) of Item = qty > zork"],
     [
       "a sibling's parameter",

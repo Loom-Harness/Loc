@@ -6,8 +6,9 @@ system LocalsSys {
       criterion ByRows(rows: string, r: string, x: string, result: string) of Ticket = label == rows && label == r && label == x && label == result
       criterion Uni(result: string, problem: string) of Ticket = label == result && label == problem
       criterion PagedT(offset: int, total: int, items: string, sortColumn: string, totalPages: int) of Ticket = qty == offset && qty == total && label == items && label == sortColumn && qty == totalPages
-      queryHandler ListPagedT(offset: int, total: int, items: string, sortColumn: string, totalPages: int): Ticket paged {
-        let r = Ticket.all(PagedT(offset, total, items, sortColumn, totalPages))
+      query ListPagedT { offset: int  total: int  items: string  sortColumn: string  totalPages: int }
+      queryHandler ListPagedT(q: ListPagedT): Ticket paged {
+        let r = Ticket.all(PagedT(q.offset, q.total, q.items, q.sortColumn, q.totalPages))
         return r
       }
       retrieval RetP(p: string, sql: string, conn: string, pg: string, x: string) of Ticket { where label == p && label == x }

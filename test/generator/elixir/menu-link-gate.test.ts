@@ -43,8 +43,8 @@ ${authBits}  subdomain Sales {
     }
   }
   ui Web {
-    page Admin { route: "/admin" ${gateClause} body: Stack { Heading("Admin", level: 1) } }
-    page Public { route: "/public" body: Stack { Heading("Public", level: 1) } }
+    page Admin { route: "/admin" ${gateClause} body: Stack { Heading { "Admin", level: 1 } } }
+    page Public { route: "/public" body: Stack { Heading { "Public", level: 1 } } }
   }
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }

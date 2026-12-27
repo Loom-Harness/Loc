@@ -14,7 +14,6 @@ export const UNCONVERTED: readonly { readonly file: RegExp; readonly rows: strin
  *  shrinks, and its length is pinned (`store-module-imports.test.ts`); with the last
  *  entry the bridge goes. */
 export const ON_THE_BRIDGE: readonly { readonly file: RegExp; readonly opens: string }[] = [
-  { file: /^[^/]+\/routes\.ts$/, opens: "those of a `with` block a route runs itself" },
   { file: /^[^/]+\/dispatch\.ts$/, opens: "those of a handler with a `with` block" },
   { file: /^host\/workflows\.ts$/, opens: "those of a `with` block of a workflow body" },
   { file: /^[^/]+\/history\.store\.ts$/, opens: "the audit entry" },

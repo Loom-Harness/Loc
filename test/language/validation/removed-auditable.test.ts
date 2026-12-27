@@ -24,7 +24,8 @@ describe("the retired `auditable` capability", () => {
     [
       "bypassed",
       `aggregate Order { code: string }
-       queryHandler All(): Order[] { let r = Order.all() ignoring auditable return r }`,
+       query All { }
+       queryHandler All(q: All): Order[] { let r = Order.all() ignoring auditable return r }`,
     ],
   ])("is refused when %s, naming the split", async (_what, body, top) => {
     const errors = (await codes(body, top)).join("\n");

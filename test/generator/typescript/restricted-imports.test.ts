@@ -79,7 +79,7 @@ describe("the table", () => {
     },
     "only a body with a `with` block": {
       line: 'import { inTenant } from "../platform/auth/callers";',
-      admits: ["sales/dispatch.ts", "sales-api/routes.ts", "host/workflows.ts"],
+      admits: ["sales/dispatch.ts", "host/workflows.ts"],
     },
     "only `platform/auth/callers.ts`, and": {
       line: 'import { systemPrincipalFor } from "../platform/auth/middleware";',

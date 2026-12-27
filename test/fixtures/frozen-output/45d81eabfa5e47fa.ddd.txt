@@ -14,30 +14,10 @@ system Track {
   storage db { type: postgres }
   resource fldState { for: Fld, kind: state, use: db }
   ui WebApp {
-    page Assets {
-      route: "/assets"
-      state { lookup: guid = "" }
-      body: Stack {
-        Heading { "Assets", level: 1 },
-        Field { "Serial", bind: lookup },
-        QueryView {
-          of: TrackApi.Asset.all,
-          empty: Text { "No assets" },
-          data: rows => For { each: rows, a => Text { a.label } }
-        },
-        CreateForm { of: Asset }
-      }
-    }
-    page AssetDetail {
-      route: "/assets/:id"
-      body: Stack {
-        Heading { "Asset", level: 1 },
-        OperationForm { of: Asset, op: retag }
-      }
-    }
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
   deployable api { platform: node contexts: [Fld] dataSources: [fldState] serves: TrackApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { TrackApi: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
 language Domain {
