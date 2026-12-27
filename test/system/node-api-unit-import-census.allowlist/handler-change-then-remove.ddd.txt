@@ -1,3 +1,1 @@
-handler-change-then-remove.ddd d/bank-api/routes.ts host-repository-ports host/repository-ports
-handler-change-then-remove.ddd d/bank-api/routes.ts other accounts/account.gates
 handler-change-then-remove.ddd d/bank-api/routes.ts repository accounts/account.repository
