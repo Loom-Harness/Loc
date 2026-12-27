@@ -1,3 +1,2 @@
-mask-gates.ddd d/people-api/routes.ts host-repository-ports host/repository-ports
 mask-gates.ddd d/people-api/routes.ts repository staff/desk.repository
 mask-gates.ddd d/people-api/routes.ts repository staff/emp.repository
