@@ -4,7 +4,7 @@ system Helpdesk {
   roles { agent }
   user {
     id: string
-    role: string
+    roles: string[]
     email: string
     permissions: string[]
     // OPTIONAL: a principal may simply not carry it.  A token WITHOUT the claim
@@ -23,7 +23,7 @@ system Helpdesk {
       clientId: env("OIDC_CLIENT_ID")
     }
     sessions: cookie
-    claims: { role: "realm_access.roles" }
+    claims: { roles: "realm_access.roles" }
   }
   subdomain Support {
     permissions { close }
@@ -31,7 +31,7 @@ system Helpdesk {
       aggregate Ticket is optimisticallyConcurrent, has crud {
         subject: string
         open: bool
-        operation close() requires currentUser.role == agent {
+        operation close() requires currentUser.roles.contains(agent) {
           open := false
         }
         // An ABSENT optional claim is null, so this gate refuses a token
@@ -60,7 +60,7 @@ system Helpdesk {
         operation reassign() requires currentUser.permissions.contains(close) {
           open := true
         }
-        operation triage() requires currentUser.levels.count == 0 && currentUser.role == agent {
+        operation triage() requires currentUser.levels.count == 0 && currentUser.roles.contains(agent) {
           open := true
         }
       }
@@ -82,8 +82,8 @@ system Helpdesk {
   // generated OIDC verifier validates a real bearer JWT against the issuer's
   // JWKS.  The behavioural harness stands up an in-process mock issuer
   // (test/behavioral/oidc-mock.mjs) in place of Keycloak and forwards a signed
-  // token via E2E_BEARER_TOKEN whose `realm_access.roles == "agent"` satisfies
-  // `requires currentUser.role == agent`.  The real JWT path runs end to end:
+  // token via E2E_BEARER_TOKEN whose `realm_access.roles` holds `agent`, which satisfies
+  // `requires currentUser.roles.contains(agent)`.  The real JWT path runs end to end:
   // discovery → JWKS → signature/issuer verify → claim projection → guard.  A
   // backend whose verifier rejects the valid token, or mis-maps the role claim,
   // fails to close the ticket and the read still shows `open == true`.

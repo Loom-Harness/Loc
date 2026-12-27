@@ -20,7 +20,7 @@ system Demo {
     enforcement: opt
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }
     sessions: cookie
-    claims: { role: "realm_access.roles" }
+    claims: { role: "access.role" }
   }
   subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
   api A has routes(of: S)

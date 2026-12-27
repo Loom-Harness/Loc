@@ -122,7 +122,7 @@ system Helpdesk {
       clientId: env("OIDC_CLIENT_ID")
     }
     sessions: cookie
-    claims: { role: "realm_access.roles" }
+    claims: { role: "access.role" }
   }
   subdomain S {
     context C has handlers {

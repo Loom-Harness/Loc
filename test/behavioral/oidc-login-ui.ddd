@@ -8,12 +8,12 @@
 // the emulated OIDC provider (`oidcLogin` in corpus.json); `__FRONTEND__` and
 // `__FRAMEWORK__` are filled per case (test/behavioral/frontend-fixture.mjs).
 system OidcLoginUi {
-  user { id: string  role: string }
+  user { id: string  roles: string[] }
   auth {
     enforcement: opt
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
     sessions: cookie
-    claims: { role: "realm_access.roles" }
+    claims: { roles: "realm_access.roles" }
   }
   subdomain Sales {
     context Customers has handlers {

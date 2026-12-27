@@ -53,6 +53,10 @@ export const messages = {
     "`auth` names no `provider:` and no client. Write `provider: keycloak`, which reads the client from OIDC_CLIENT_ID, or add `clientId:` to the `oidc { … }` block.",
   "loom.auth-unknown-claim-field": (p: { field: unknown }) =>
     `claim mapping targets unknown user field '${p.field}'.`,
+  "loom.auth-claim-is-list": (p: { field: unknown; path: unknown }) =>
+    `user field '${p.field}' reads the claim '${p.path}', which is always a list, so no token can fill it and every sign-in is refused. Declare it as a list, \`${p.field}: string[]\`, and ask \`currentUser.${p.field}.contains(…)\`; or map it to a claim that holds one value.`,
+  "loom.auth-claim-may-be-list": (p: { field: unknown; path: unknown }) =>
+    `user field '${p.field}' reads the claim '${p.path}', which most providers send as a list, and a token that does is refused. If yours does, declare \`${p.field}: string[]\` and ask \`currentUser.${p.field}.contains(…)\`. If it sends one value, map a claim whose name says so.`,
 
   // src/language/validators/deployable.ts
   "loom.auth-ui-target-open": (p: { name: unknown; targetName: unknown }) =>

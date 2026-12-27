@@ -1176,7 +1176,7 @@ describe(".NET generator", () => {
         auth {
           provider: keycloak
           oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
-          claims: { role: "realm_access.roles" }
+          claims: { role: "access.role" }
         }
         subdomain Sales {
           context Orders has handlers {
