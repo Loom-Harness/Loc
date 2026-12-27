@@ -1836,10 +1836,13 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "A caller passes a literal control name or one `writtenPageControls` lists, and that list holds the four cases of the switch.",
   },
   "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler": {
+    guardedBy: ["loom.handler-one-record", "loom.handler-duplicate"],
+  },
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler$2": {
     invariant:
       "The aggregate is the one the handler's own `X.history(id)` statement names, which lowering resolved in this context; no .ddd input reaches it.",
   },
-  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler$2": {
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler$3": {
     invariant:
       "The paged route is emitted only for a handler `routedPagedRun` names, which is either a row read — an event stream or an audit trail (rendered above the throw) — or a paged run; no .ddd input reaches it.",
   },
