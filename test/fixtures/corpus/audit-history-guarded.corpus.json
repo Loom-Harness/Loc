@@ -7,10 +7,8 @@
     "//": "The history read behind its guards.  Employee's reads are UNGATED, so the mask is their only authz surface; its history takes the gate of `read AuditEntry`.  Payslip's gated reads are refused by the ladder; only its by-id read (ungated, masked) is pinned.",
     "find GET /api/employees": "maskIsNotAStatus",
     "getById GET /api/employees/{id}": "maskIsNotAStatus",
-    "explicitHandler GET /api/audit_entries": "trailGate",
-    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
-    "find GET /api/audit_entries": "trailGate",
-    "getById GET /api/audit_entries/{id}": "trailGate"
+    "explicitHandler GET /api/audit_entries/staff": "trailGate",
+    "explicitHandler GET /api/audit_entries/staff/{id}": "trailGate"
   },
   "authzLadder": {
     "//": [

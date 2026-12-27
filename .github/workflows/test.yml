@@ -34,6 +34,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # In the merge queue: did the PR already pass this workflow on the very same tree?
+  # docs/ci-gating.md, "The same tree is not tested twice".
+  same-tree:
+    name: same-tree (test)
+    if: github.event_name == 'merge_group'
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: ./.github/workflows/queue-same-tree.yml
+    with:
+      workflow: test.yml
+      job: 'tests passed'
+
   # The fast vitest suite, sharded across N runners with `vitest --shard`.
   #
   # vitest.config.ts splits the suite into three projects: `unit` (shares one
@@ -46,7 +62,8 @@ jobs:
   # denominators together (test/system/corpus-shard-partition.test.ts pins them).
   test:
     name: test (shard ${{ matrix.shard }}/8)
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    needs: same-tree
+    if: ${{ !cancelled() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.same-tree.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       # Don't cancel sibling shards when one fails — we want the full
@@ -88,7 +105,8 @@ jobs:
   # matrix and the `/4` denominators together.
   corpus:
     name: test (corpus censuses ${{ matrix.shard }}/4)
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    needs: same-tree
+    if: ${{ !cancelled() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.same-tree.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -217,7 +235,8 @@ jobs:
   # not wall-clock (docs/ci-gating.md, "Draft PRs and the runner queue").
   lint:
     name: lint + web-tsc
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    needs: same-tree
+    if: ${{ !cancelled() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.same-tree.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -280,7 +299,7 @@ jobs:
   # change without editing branch-protection rules.
   tests-passed:
     name: tests passed
-    needs: [test, corpus, lint]
+    needs: [test, corpus, lint, same-tree]
     # `!cancelled()` so the rollup still runs (and reports red) when a real
     # job fails, but SKIPS on cancellation — otherwise a superseded run's
     # skipped need trips the gate and the stale SHA shows a spurious failure
@@ -291,6 +310,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Gate on upstream job results
+        # The one accepted skip: the PR passed this workflow on the same tree.
+        if: github.event_name != 'merge_group' || needs.same-tree.outputs.skip != 'true'
         run: |
           echo "test=${{ needs.test.result }} corpus=${{ needs.corpus.result }} lint=${{ needs.lint.result }}"
           [ "${{ needs.test.result }}" = "success" ] \

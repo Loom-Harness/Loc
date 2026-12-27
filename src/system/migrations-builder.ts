@@ -3905,6 +3905,21 @@ function buildMigrationsIn(
       (routedFixups.get(home) ?? routedFixups.set(home, []).get(home)!).push(f);
     }
   }
+  // The tables this generation's steps move or rename, old place → new one.  A
+  // foreign key into one follows it: Postgres keeps the constraint on the
+  // table, whatever schema and name the table goes to.
+  const relocated = new Map<string, { schema: string | undefined; name: string }>();
+  for (const u of chains) {
+    for (const tr of tableStepPlans.get(keyOf(u))!.tableRenames) {
+      const from = tr.fromSchema === undefined ? tr.schema : (tr.fromSchema ?? undefined);
+      if (
+        chainHolding(from, tr.from) === undefined ||
+        holds(baselineOf.get(keyOf(u)), tr.schema, tr.to)
+      )
+        continue;
+      relocated.set(qkey(from, tr.from), { schema: tr.schema, name: tr.to });
+    }
+  }
   // Each context's recorded stored events, after this generation's table
   // steps carried the moved streams with them.
   const storedBefore = movedStoredEvents(
@@ -3934,16 +3949,12 @@ function buildMigrationsIn(
     // hands to another chain, plus the ones a move brings in.
     const leaving = handedOff.get(key);
     const arriving = received.get(key) ?? [];
+    const staying = (baseline?.tables ?? []).filter((t) => !leaving?.has(qkey(t.schema, t.name)));
+    const following = followRelocations([...staying, ...arriving], relocated);
     const diffBaseline: SchemaSnapshot | null =
-      leaving === undefined && arriving.length === 0
+      leaving === undefined && arriving.length === 0 && !following.changed
         ? baseline
-        : {
-            ...(baseline ?? { schemaVersion: 1 }),
-            tables: [
-              ...(baseline?.tables ?? []).filter((t) => !leaving?.has(qkey(t.schema, t.name))),
-              ...arriving,
-            ],
-          };
+        : { ...(baseline ?? { schemaVersion: 1 }), tables: following.tables };
     // Reshape detection (M-T2.4): a saving-shape or inheritance-strategy flip
     // is a full-table data move the column diff can't express.  Detect it up
     // front so it raises the dedicated `loom.migration-shape-change` error (or
@@ -4301,6 +4312,9 @@ function buildMigrationsIn(
             ...[...(leaving?.values() ?? [])].map(
               (comment): MigrationStep => ({ op: "sqlComment", comment }),
             ),
+            // Recorded so the chain's schema names the key's target where it
+            // now is; without a generation the next diff would replace the key.
+            ...following.comments.map((comment): MigrationStep => ({ op: "sqlComment", comment })),
             ...newData.filter((d) => !d.before).map(toExec),
           ],
           baseline,
@@ -4381,6 +4395,156 @@ function buildMigrationsIn(
     });
   }
   return out;
+}
+
+/** `deltas` with each foreign key another chain holds into a table that goes
+ *  released by the chain that lets the table go.  A key lives in its holder's
+ *  chain, which may apply after the target's, and Postgres refuses to drop a
+ *  table a key still points at.  Two ways for the table to go:
+ *
+ *   - `dropTable`: the key is dropped ahead of it.  The holder's own diff drops
+ *     its column or key too, whichever chain applies first.
+ *   - renamed to a reshape's backup: Postgres carries the key along, so every
+ *     new row would have to name a row of the backup.  The key is dropped and,
+ *     when the holder keeps the reference, added again on the fresh table with
+ *     the stored rows unchecked, as `reshapeFkRepoints` does within a chain. */
+export function releaseForeignKeys(deltas: readonly MigrationDelta[]): MigrationDelta[] {
+  const held = deltas.flatMap((holder) =>
+    (holder.baseline?.tables ?? []).flatMap((table) =>
+      table.foreignKeys.flatMap((fk) =>
+        fk.refSchema === undefined ? [] : [{ holder, table, fk }],
+      ),
+    ),
+  );
+  if (held.length === 0) return [...deltas];
+  const into = (delta: MigrationDelta, schema: string | undefined, name: string) =>
+    held.filter((h) => h.holder !== delta && h.fk.refSchema === schema && h.fk.refTable === name);
+  /** Holder → the columns whose key the reshaped chain now points elsewhere. */
+  const repointed = new Map<MigrationDelta, Set<string>>();
+  const released = deltas.map((delta) => {
+    const steps: MigrationStep[] = [];
+    const added: MigrationStep[] = [];
+    for (const step of delta.steps) {
+      if (step.op === "dropTable") {
+        for (const { table, fk } of into(delta, step.schema, step.name)) {
+          steps.push({
+            op: "dropForeignKey",
+            table: table.name,
+            schema: table.schema,
+            column: fk.column,
+          });
+        }
+      } else if (
+        step.op === "renameTable" &&
+        isReshapeBackup(step.to) &&
+        !isReshapeBackup(step.from)
+      ) {
+        for (const { holder, table, fk } of into(delta, step.schema, step.from)) {
+          // The holder as its own generation leaves it: that one goes first
+          // when it renames the table (`generationWaits`).
+          const place = placeAfter(holder, table, fk.column);
+          steps.push({ op: "dropForeignKey", ...place });
+          const kept = holder.next.tables
+            .find((t) => t.schema === place.schema && t.name === place.table)
+            ?.foreignKeys.find((f) => f.column === place.column);
+          if (!kept) continue;
+          added.push({
+            op: "addForeignKey",
+            table: place.table,
+            schema: place.schema,
+            fk: kept,
+            validate: false,
+          });
+          const keys = repointed.get(holder) ?? new Set<string>();
+          repointed.set(holder, keys.add(repointKey(place.schema, place.table, place.column)));
+        }
+      }
+      steps.push(step);
+    }
+    return steps.length === delta.steps.length ? delta : { ...delta, steps: [...steps, ...added] };
+  });
+  return released.map((delta, i) => {
+    const keys = repointed.get(deltas[i]!);
+    if (!keys) return delta;
+    const steps = withoutRepointedKeys([...delta.steps], keys);
+    return steps.length === delta.steps.length
+      ? delta
+      : {
+          ...delta,
+          steps: [
+            ...steps,
+            {
+              op: "sqlComment" as const,
+              comment: `the reshaped table's migration points the foreign key at its new shape`,
+            },
+          ],
+        };
+  });
+}
+
+/** Where `delta` leaves `column` of `table`, which its baseline holds. */
+function placeAfter(
+  delta: MigrationDelta,
+  table: TableShape,
+  column: string,
+): { table: string; schema: string | undefined; column: string } {
+  let at = { table: table.name, schema: table.schema, column };
+  for (const s of delta.steps) {
+    if (s.op === "renameTable") {
+      const from = s.fromSchema === undefined ? s.schema : (s.fromSchema ?? undefined);
+      if (s.from === at.table && from === at.schema) {
+        at = { ...at, table: s.to, schema: s.schema };
+      }
+    } else if (
+      s.op === "renameColumn" &&
+      s.table === at.table &&
+      s.schema === at.schema &&
+      s.from === at.column
+    ) {
+      at = { ...at, column: s.to };
+    }
+  }
+  return at;
+}
+
+/** `tables` with every foreign key into a relocated table naming the table where
+ *  this generation leaves it, relative to where it leaves the key's own table.
+ *  `comments` names each key of a table that stays put whose target's schema or
+ *  name another chain changes: that chain's step does the work, so the key's own
+ *  chain has only the fact to record. */
+function followRelocations(
+  tables: readonly TableShape[],
+  relocated: ReadonlyMap<string, { schema: string | undefined; name: string }>,
+): { tables: TableShape[]; comments: string[]; changed: boolean } {
+  const comments: string[] = [];
+  let changed = false;
+  const out = tables.map((t) => {
+    const place = relocated.get(qkey(t.schema, t.name));
+    const home = place ? place.schema : t.schema;
+    let moved = false;
+    const foreignKeys = t.foreignKeys.map((fk) => {
+      const was = { schema: fk.refSchema ?? t.schema, name: fk.refTable };
+      const now = relocated.get(qkey(was.schema, was.name)) ?? was;
+      const { refSchema: _was, ...rest } = fk;
+      const next: FKShape = {
+        ...rest,
+        refTable: now.name,
+        ...(now.schema === home || now.schema === undefined ? {} : { refSchema: now.schema }),
+      };
+      if (next.refTable === fk.refTable && next.refSchema === fk.refSchema) return fk;
+      moved = true;
+      if (!place && next.refSchema !== undefined) {
+        comments.push(
+          `${qualifiedName(t.schema, t.name)}.${fk.column} keeps its foreign key: ${qualifiedName(was.schema, was.name)} is now ${qualifiedName(now.schema, now.name)}`,
+        );
+      }
+      return next;
+    });
+    if (!moved) return t;
+    changed = true;
+    return { ...t, foreignKeys };
+  });
+  return { tables: out, comments, changed };
 }
 
 /** Finds, in `baseline`, the table `next` holds now: itself, or the one this

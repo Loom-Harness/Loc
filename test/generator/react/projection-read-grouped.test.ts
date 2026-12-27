@@ -114,15 +114,15 @@ describe("grouped projection bindings in a page", () => {
     // not the singleton's `.data &&` object check.
     const page = (
       await files(
-        `QueryView { of: SalesApi.listSalesByStatus(),
+        `QueryView { of: SalesApi.listSalesByStatus(page: 1, pageSize: 5), paged: true,
           empty: Text { "No data" },
           data: rows => Table {
             Column { "Status", o => o.status },
             Column { "Revenue", o => o.revenue },
-            rows: rows } }`,
+            rows: rows.items } }`,
       )
     ).get("src/pages/dash.tsx")!;
-    expect(page).toContain("const listSalesByStatus = useListSalesByStatus();");
+    expect(page).toContain("const listSalesByStatus = useListSalesByStatus(1, 5);");
     expect(page).toContain("listSalesByStatus.data && listSalesByStatus.data.items.length === 0");
     expect(page).toContain("listSalesByStatus.data && listSalesByStatus.data.items.length > 0");
     expect(page).not.toContain("unresolved");

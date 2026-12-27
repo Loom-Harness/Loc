@@ -205,7 +205,7 @@ describe("F10 — a workflow that reads declares the 404 it answers", () => {
     expect(await statuses.elixir("/workflows/jot")).not.toContain(404);
   });
 
-  it("the five declare the SAME set for each workflow", async () => {
+  it("the five declare the SAME set for each workflow, beside node's version conflict", async () => {
     // What `conformance-parity` diffs.  Pinned here so a backend that drifts
     // fails on a 4-second unit run instead of in a nightly compose boot.
     for (const [nodePath, javaPath, exPath, netAttr] of [
@@ -218,7 +218,11 @@ describe("F10 — a workflow that reads declares the 404 it answers", () => {
       ],
       ["/jot", "/api/workflows/jot", "/workflows/jot", "JotWorkflow("],
     ] as const) {
-      const node = (await statuses.node(/host\/workflows\.ts$/, nodePath)).filter((s) => s >= 400);
+      // Node also declares the 409 of a body that can lose a version race; the frozen
+      // targets leave it out.  `openapi-reference-answers.test.ts` holds that one.
+      const node = (await statuses.node(/host\/workflows\.ts$/, nodePath)).filter(
+        (s) => s >= 400 && s !== 409,
+      );
       const py = await statuses.python(/workflow_routes\.py$/, nodePath);
       const net = await statuses.dotnet(/WorkflowsController\.cs$/, netAttr);
       const java = await statuses.java(javaPath);

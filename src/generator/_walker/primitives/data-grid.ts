@@ -57,10 +57,13 @@ import {
   positionalArgs,
   stringNamed,
 } from "../shared/args.js";
+import { choosesElements } from "../shared/cell-body.js";
+import { viewOverDirectRead } from "../shared/direct-read.js";
 import { cellRowAggregate, extendRowScope, isDecimalLikeField } from "../shared/row-field-type.js";
 import type { DataGridColumn } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
 import { emitExpr, propagateChildFlags, walk } from "../walker-core.js";
+import { emitQueryView } from "./controls.js";
 import { columnAccessorKey, columnIsFilterable, gridColumns } from "./data-grid-shape.js";
 
 /** The column-visibility toggle's LABEL, for the `columnVisibility: true`
@@ -101,6 +104,8 @@ export function emitDataGrid(
   depth: number,
 ): string {
   const rowsArg = namedArgValue(call, "rows");
+  const view = viewOverDirectRead(call, rowsArg, ctx);
+  if (view) return emitQueryView(view, ctx, depth);
   const rowsExpr = rowsArg ? emitExpr(rowsArg, ctx) : "[]";
 
   const multiSort = boolNamed(call, "multiSort");
@@ -357,7 +362,14 @@ function resolveColumn(
     // required one (M-T1.33).
     const childCtx: WalkContext = extendRowScope(ctx, accessorArg.param, rowVar, cellAggregate);
     const b = accessorArg.body;
-    cell = b.kind === "call" ? walk(b, childCtx, depth, "value") : `{${emitExpr(b, childCtx)}}`;
+    cell =
+      b.kind === "call" || choosesElements(b, childCtx)
+        ? walk(b, childCtx, depth, "value")
+        : `{${emitExpr(b, childCtx)}}`;
+    // React returns the cell from a function, where a bare `{…}` is an object
+    // literal: a fragment makes it an element.
+    if (ctx.target.framework === "react" && cell.startsWith("{"))
+      cell = ctx.target.wrapMultiRoot?.(cell) ?? cell;
     propagateChildFlags(ctx, childCtx);
   }
 

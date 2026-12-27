@@ -117,6 +117,9 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
   "src/ir/util/resolve-datasource.ts": {
     "ctx.name": "schema",
   },
+  "src/ir/util/wire-policy.ts": {
+    "c.name": "route segment",
+  },
   "src/ir/util/workflow-command-route.ts": {
     "c.name": "route segment",
     "wf.name": "route segment",

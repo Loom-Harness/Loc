@@ -77,7 +77,7 @@ export function renderPgStep(step: MigrationStep): string {
         `DROP CONSTRAINT IF EXISTS ${ident(step.name)};`
       );
     case "addForeignKey":
-      return renderAddForeignKey(step.table, step.schema, step.fk);
+      return renderAddForeignKey(step.table, step.schema, step.fk, step.validate !== false);
     case "dropForeignKey":
       return renderDropForeignKey(step.table, step.schema, step.column);
     case "renameIndex":
@@ -344,20 +344,27 @@ function fkConstraintName(table: string, column: string): string {
 /** `ADD CONSTRAINT … NOT VALID`, then `VALIDATE CONSTRAINT`: the stored rows are
  *  checked after the constraint already guards new writes, under a lock that
  *  lets them continue. */
-function renderAddForeignKey(table: string, schema: string | undefined, fk: FKShape): string {
+function renderAddForeignKey(
+  table: string,
+  schema: string | undefined,
+  fk: FKShape,
+  validate: boolean,
+): string {
   const t = qualified(schema, table);
   const name = ident(fkConstraintName(table, fk.column));
   return (
     `ALTER TABLE ${t} ADD CONSTRAINT ${name} ` +
     `FOREIGN KEY (${ident(fk.column)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
-    `ON DELETE ${fk.onDelete.toUpperCase()} NOT VALID;\n` +
-    `ALTER TABLE ${t} VALIDATE CONSTRAINT ${name};`
+    `ON DELETE ${fk.onDelete.toUpperCase()} NOT VALID;` +
+    (validate ? `\nALTER TABLE ${t} VALIDATE CONSTRAINT ${name};` : "")
   );
 }
 
 /** Drops the foreign key of `column` whatever it is called: its name depends on
  *  how it was created, and keeps the table's and column's old names after a
- *  rename.  One line, so a statement splitter keeps the block whole. */
+ *  rename.  A table or key that is gone already leaves nothing to do, so another
+ *  context's chain can drop the key whichever of the two applies first.  One
+ *  line, so a statement splitter keeps the block whole. */
 export function renderDropForeignKey(
   table: string,
   schema: string | undefined,
@@ -369,7 +376,7 @@ export function renderDropForeignKey(
     `DO $$ DECLARE fk name; BEGIN ` +
     `FOR fk IN SELECT c.conname FROM pg_constraint c JOIN pg_attribute a ` +
     `ON a.attrelid = c.conrelid AND c.conkey = ARRAY[a.attnum] ` +
-    `WHERE c.contype = 'f' AND c.conrelid = ${t}::regclass AND a.attname = ${literal(column)} ` +
+    `WHERE c.contype = 'f' AND c.conrelid = to_regclass(${t}) AND a.attname = ${literal(column)} ` +
     `LOOP EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', ${t}, fk); END LOOP; END $$;`
   );
 }
