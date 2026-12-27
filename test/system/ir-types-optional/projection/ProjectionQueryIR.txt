@@ -1,0 +1,8 @@
+groupBy
+joinMasks
+rowMasks
+selects
+selects.aggregate
+source
+sourceAlias
+sourceContext
