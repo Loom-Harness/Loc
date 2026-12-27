@@ -98,8 +98,9 @@ const signInFailed = takeSignInFailure();
 
 /** Asks for sign-in before a page that needs it, in place of the page and its
  *  frame, on the page's own address: signing in comes back to it.  A public page
- *  shows either way, once the session check has answered or failed; when the
- *  server did not answer it, a page that needs sign-in says so. */
+ *  shows either way, once it is known whether somebody is signed in: when the
+ *  server cannot say, it shows as for a visitor, and a closed page says what went
+ *  wrong. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [probe, setProbe] = useState(0);

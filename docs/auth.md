@@ -1971,6 +1971,9 @@ link and an operation's button that a gate hides are hidden from a visitor.
 frame, and signing in comes back to it. A visitor who follows a link from a public
 page to a closed one gets the same.
 
+**When the server cannot say who is signed in** (it is down, or answers 5xx), a public
+page shows as for a visitor. A closed one says what went wrong and offers to ask again.
+
 **When the session ends** under a public page, the page stays. `currentUser` becomes
 null, the data read for the user is dropped, and what is on screen is read again as
 a visitor. A write the ended session refused is not sent again: it was meant as the
@@ -2947,9 +2950,8 @@ event belongs to none. The answer varies by credential (`Vary: Authorization,
 Cookie`), and a known caller's is `Cache-Control: private, no-store`.
 
 A `send` route that binds the raw body (a webhook) judges its sender itself, so no
-token is read there and `currentUser` is refused. The dev stub takes a request
-without `x-dev-claims` for nobody on these routes. A verifier of your own names what
-it reads a credential from as the second argument of `registerUserVerifier`; without
+token is read there and `currentUser` is refused. A verifier of your own names
+what it reads a credential from as the second argument of `registerUserVerifier`; without
 it, that is the `Authorization` header or the session cookie.
 
 The frozen backends keep their fixed list of

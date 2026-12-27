@@ -92,6 +92,22 @@ export async function publicPagesProbe(browser, origin) {
     });
   }
 
+  // ---- the server cannot say who is there ---------------------------------
+  await check("no answer to the session check: a public page shows, a closed one says so and asks again", async () => {
+    const ME = "**/api/auth/me";
+    await page.route(ME, (route) => route.fulfill({ status: 503, contentType: "text/plain", body: "down" }));
+    await page.goto(`${origin}/`);
+    await shown(page, "hello visitor").waitFor();
+    await page.goto(`${origin}/tasks`);
+    const failure = page.getByTestId("session-failure");
+    await failure.waitFor();
+    await gone(page, "Tasks");
+    if (await signIn.isVisible()) throw new Error("it asks for sign-in");
+    await page.unroute(ME);
+    await failure.getByRole("button").click();
+    await closedAt("/tasks", "Tasks");
+  });
+
   // ---- a closed page and back ---------------------------------------------
   await check("a link from the public page to a closed one asks for sign-in there", async () => {
     await page.goto(`${origin}/`);
