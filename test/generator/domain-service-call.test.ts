@@ -9,7 +9,7 @@ import { renderCsExpr } from "../../src/generator/dotnet/render-expr.js";
 import { renderExpr as renderElixirExpr } from "../../src/generator/elixir/render-expr.js";
 import { renderJavaExpr } from "../../src/generator/java/render-expr.js";
 import { renderPyExpr } from "../../src/generator/python/render-expr.js";
-import { renderTsExpr } from "../../src/generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../src/generator/typescript/render-expr.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { pyDerivedImports } from "../_helpers/py-imports.js";
 
@@ -26,7 +26,7 @@ const CALL: ExprIR = {
 
 describe("domain-service call rendering — every backend leaf", () => {
   it("TS: Pricing.quote(cart, customer)", () => {
-    expect(renderTsExpr(CALL)).toBe("Pricing.quote(cart, customer)");
+    expect(spellMarkers(renderModuleExpr(CALL))).toBe("Pricing.quote(cart, customer)");
   });
 
   it(".NET: Pricing.Quote(cart, customer)", () => {

@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "reads a field's mask through ir/util/mask-of (wireMask / wireMaskable / seenWhen); same object, same output",
-  "reviewUntil": "2027-01-23",
-  "hash": "d1d85d4d9cab5dda44c8a69418f2e04def1d46cca4e7b0316b05b2f3547265e8"
+  "why": "A workflow start's operationId is read from the shared command-bus plan (workflowStartOperation), as the reference contract does; only the name changes.",
+  "reviewUntil": "2027-01-25",
+  "hash": "8cb9033aec7784dcf109836ce185bacffb0c0efc9b1b61df01f61b62e11b1986"
 }

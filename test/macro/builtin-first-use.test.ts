@@ -54,7 +54,7 @@ const LATE_STATS = writes("loomTestLateStats", true, () =>
 );
 const FIRST_AUDIT = writes("loomTestFirstAudit", false, () =>
   queryHandler("Trail", takes("Trail"), primType("int"), [
-    read("AuditEntries", "all"),
+    read("AuditEntry", "all"),
     returnStmt(intLit(1)),
   ]),
 );

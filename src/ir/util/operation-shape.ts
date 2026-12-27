@@ -22,6 +22,7 @@ import {
   type RepositoryIR,
   type TypeIR,
 } from "../types/loom-ir.js";
+import { loweredFind } from "../types/lowered.js";
 import {
   type ApiMethod,
   type ApiOperationIR,
@@ -154,7 +155,8 @@ export function getByIdOperation(
   const byId = byIdRouteFind(repo);
   // A write that addresses a row passes the by-id read's gate first, on a
   // backend that orders reads before writes.
-  const _writesReadGated = statuses?.readsBeforeWrites === true && byId?.requires !== undefined;
+  const _writesReadGated =
+    statuses?.readsBeforeWrites === true && (byId && loweredFind(byId).requires) !== undefined;
   return shape(
     agg,
     statuses,
@@ -164,7 +166,7 @@ export function getByIdOperation(
     `${base}/{id}`,
     [idParam()],
     entityType(agg.name),
-    errorStatuses("getById", byId?.requires !== undefined, resolveStatus),
+    errorStatuses("getById", (byId && loweredFind(byId).requires) !== undefined, resolveStatus),
     byId ? { find: byId } : undefined,
   );
 }
@@ -184,7 +186,8 @@ export function destroyOperation(
   const byId = byIdRouteFind(repo);
   // A write that addresses a row passes the by-id read's gate first, on a
   // backend that orders reads before writes.
-  const writesReadGated = statuses?.readsBeforeWrites === true && byId?.requires !== undefined;
+  const writesReadGated =
+    statuses?.readsBeforeWrites === true && (byId && loweredFind(byId).requires) !== undefined;
 
   return shape(
     agg,
@@ -239,7 +242,8 @@ export function commandOperation(
   const byId = byIdRouteFind(repo);
   // A write that addresses a row passes the by-id read's gate first, on a
   // backend that orders reads before writes.
-  const writesReadGated = statuses?.readsBeforeWrites === true && byId?.requires !== undefined;
+  const writesReadGated =
+    statuses?.readsBeforeWrites === true && (byId && loweredFind(byId).requires) !== undefined;
   const slug = snake(op.routeSlug ?? op.name);
 
   return shape(
@@ -296,7 +300,7 @@ export function gateProbeOperation(
     // exactly as that read does (the gate ladder, docs/auth.md): the read
     // gate's 403, the read scope's 404.  The operation's own `requires`
     // and `when` answer `{ allowed: false }`.
-    errorStatuses("getById", byId?.requires !== undefined, resolveStatus),
+    errorStatuses("getById", (byId && loweredFind(byId).requires) !== undefined, resolveStatus),
     { operation: op },
   );
 }
@@ -322,7 +326,7 @@ export function listOperation(
     base,
     findParams(all),
     all.returnType,
-    findErrorStatuses(all, all.requires !== undefined, agg.name, statuses),
+    findErrorStatuses(all, loweredFind(all).requires !== undefined, agg.name, statuses),
     { find: all },
   );
 }

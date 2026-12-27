@@ -2,7 +2,7 @@
 
 The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, page-grouping `area`s, and the `has pages(of: …)` macro that synthesises CRUD pages from the apis the ui calls. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
 
-> **Grammar:** `Ui`, `UiMember`, `UiNotification`, `UiFunction`, `Page`, `PageProp`, `Component`, `ComponentDecl`, `Store`, `StoreDecl`, `StateBlock`, `StateField`, `DerivedProp`, `ActionDecl`, `Area`, `FrameClause`, `SubframeClause` · **Validators:** `loom.web-deployable-missing-ui` (+ `feliz`/`flutter` siblings) · `loom.ui-framework-unhostable` · `loom.ui-binding-unmountable-platform` · `loom.ui-page-path-collision` · `loom.ui-page-slot-collision` · `loom.unresolved-page-ref` · `loom.component-missing-body` · `loom.slot-out-of-position` · `loom.slot-outside-component` · `loom.component-prop-type` · `loom.user-component-deferred-target` · `loom.ui-duplicate-area` · `loom.store-lifetime-invalid` · `loom.store-url-field-invalid` · `loom.store-state-inline-write` · `loom.missing-effect-marker` · `loom.effect-in-lambda` · `loom.instance-effect-needs-route-id` · `loom.op-form-needs-route-id` · **Docs:** [`../page-metamodel.md`](../page-metamodel.md), [`../actions.md`](../actions.md), [`../scaffold-macros.md`](../scaffold-macros.md)
+> **Grammar:** `Ui`, `UiMember`, `UiNotification`, `UiFunction`, `Page`, `PageProp`, `Component`, `ComponentDecl`, `Store`, `StoreDecl`, `StateBlock`, `StateField`, `DerivedProp`, `ActionDecl`, `Area`, `FrameClause`, `SubframeClause` · **Validators:** `loom.web-deployable-missing-ui` (+ `feliz`/`flutter` siblings) · `loom.ui-framework-unhostable` · `loom.ui-binding-unmountable-platform` · `loom.ui-page-path-collision` · `loom.ui-page-slot-collision` · `loom.unresolved-page-ref` · `loom.page-navigate-unknown` · `loom.api-answer-out-of-place` · `loom.component-missing-body` · `loom.slot-out-of-position` · `loom.slot-outside-component` · `loom.component-prop-type` · `loom.user-component-deferred-target` · `loom.ui-duplicate-area` · `loom.store-lifetime-invalid` · `loom.store-url-field-invalid` · `loom.store-state-inline-write` · `loom.missing-effect-marker` · `loom.effect-in-lambda` · `loom.instance-effect-needs-route-id` · `loom.op-form-needs-route-id` · **Docs:** [`../page-metamodel.md`](../page-metamodel.md), [`../actions.md`](../actions.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
 The page metamodel is **framework-neutral**: one `ui { … }` source lowers onto **six** frontends — React (`react`), Vue 3 (`vue`), SvelteKit (`svelte`), Angular (`angular`), Feliz F#/Fable/Elmish (`feliz`) and Flutter/Dart+Riverpod (`flutter`) — plus the server-rendered `phoenixLiveView` framework hosted by a `platform: elixir` deployable. You switch target by the bound deployable's `platform:` (or the ui's `framework:`). Every `frontend` tab below is **real generated output** from the same `.ddd` — only the host framework's idiom differs.
 
@@ -102,7 +102,7 @@ Other `PageProp`s: `title:` (an expression, so it may interpolate), `requires <e
 **Route parameters.** `route:` takes a `STRING` that starts with `/` and writes a parameter as a whole part, `/:id` (`loom.page-route-invalid`). Every declared parameter is in the route, and where a page calls its api (React with `shadcn`) every part of the route is declared (`loom.page-route-params`); declared parameters (`page OrderConsole(customerId: string)`) type the framework's route-param hook, and every declared name the body references is destructured from it. `id` is magic: a `/…/:id` route binds `id` (and instance-op effects and `OperationForm` resolve against it) even when the page declares no parameter list.
 
 
-Two pages that resolve to the same emit path are rejected by `loom.ui-page-path-collision` (a page's identity is its area path plus its name), and two pages claiming the same scaffold archetype slot by `loom.ui-page-slot-collision` — only one of them would be reachable from the router. A name in a rendered slot that resolves to no route param, `state` field, `derived` binding, lambda parameter or store field raises `loom.unresolved-page-ref` (the walker would otherwise emit a comment and silently drop the content).
+Two pages that resolve to the same emit path are rejected by `loom.ui-page-path-collision` (a page's identity is its area path plus its name), and two pages claiming the same scaffold archetype slot by `loom.ui-page-slot-collision` — only one of them would be reachable from the router. A bare name anywhere in a page, component, frame or store (a table cell, a `match` arm, a `derived`, an action body) that resolves to no route param, `state` field, `derived` binding, lambda parameter, `let`, store field or enum value raises `loom.unresolved-page-ref` (the walker would otherwise emit a comment and silently drop the content). `navigate(<Page>)` with a name that is no page is `loom.page-navigate-unknown`, unless the path of that name (`/order_rows` for `OrderRows`) is a page's.
 
 ## `component` — reusable region tree
 
@@ -263,6 +263,8 @@ A component with no `body:` (and no `extern from "…"`) is rejected by `loom.co
 ## `state` / `derived` / `action`
 
 A `state { … }` block declares reactive local fields (`name: Type = init`); `derived name: Type = Expr` is a computed read; writes use `:=`. Each lowers to the framework's native reactivity primitive — and that mapping **is** the cross-framework divergence.
+
+A page's state belongs to its path. When a parameter of the path changes (`/orders/1` to `/orders/2`), React with the `shadcn` pack opens the page anew: `state` is back at its initial values, forms are empty and dialogs are closed, so nothing typed for one record is saved on another. A changed query string keeps the state, and a [`store`](#store--shared-client-state-with-a-lifetime) outlives both.
 
 ```ddd
 page Counter {
@@ -576,7 +578,7 @@ ui WebApp {
 
 | Code | When |
 |---|---|
-| `loom.link-unknown-page` | `Admin.Nope()` — the area exists, the page does not |
+| `loom.link-unknown-page` | `Admin.Nope()` — the area exists, the page does not; or a link to a primitive or component name that no page has |
 | `loom.link-args` | the link does not pass exactly the page's declared parameters, unnamed and in order |
 | `loom.link-arg-type` | an argument does not fit the parameter's declared type |
 | `loom.link-params-undeclared` | the page's route has placeholders but the page declares no parameters |
@@ -584,7 +586,7 @@ ui WebApp {
 | `loom.link-path-string` | a `to:` written as a path of the app (`"/orders"`) in a ui on the reference pair; an in-page `#anchor` or an absolute URL is allowed |
 | `loom.link-position` | a page link written anywhere but a link target |
 
-A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store, api or channel parameter over an area of the same name.
+A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store, api or channel parameter over an area of the same name. Where a link target is written a primitive or component cannot be meant, so `navigate(Button())` and `to: Card()` name the pages `Button` and `Card` (and are `loom.link-unknown-page` when no such page exists).
 
 ## Frames
 

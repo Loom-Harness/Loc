@@ -21,6 +21,7 @@ import {
   refusesAlways,
   savePreconditionTokenField,
 } from "../../ir/util/save-preconditions.js";
+import { tenantField } from "../../ir/util/tenant-field.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { refType, tsNamed } from "../_imports/ts.js";
@@ -28,6 +29,7 @@ import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { gateNames, tenantArgs } from "./gates-builder.js";
 import { aggregateGatesModule } from "./layout.js";
 import { openOnWork } from "./open-repository.js";
+import { domainClassType } from "./render-module-expr.js";
 import { deletesByRowVersion } from "./repository-guarded-write.js";
 import { EXPECTED_PARAM, expectedParam } from "./save-precondition-repo.js";
 import { T } from "./ts-symbols.js";
@@ -86,13 +88,13 @@ export function saveOpening(
       : [
           `    if (!${T.assertPassed}(this.#work, row, "changed", ${JSON.stringify(agg.name)})) return;`,
         ]),
-    `    await this.#write(row as unknown as ${agg.name}${asksNew ? ", false" : ""}${passed ? `, ${passed}` : ""});`,
+    `    await this.#write(row as unknown as ${domainClassType(agg)}${asksNew ? ", false" : ""}${passed ? `, ${passed}` : ""});`,
     ...(refusesAlways(agg, "update") ? [] : [`    ${T.saved}(row);`]),
     `  }`,
     "",
     `  async insert(row: ${rowType(agg, ctx, "fresh")}): Promise<${storedRowType(agg, ctx)}> {`,
     `    ${T.assertPassed}(this.#work, row, "new", ${JSON.stringify(agg.name)});`,
-    `    await this.#write(row as unknown as ${agg.name}${asksNew ? ", true" : ""});`,
+    `    await this.#write(row as unknown as ${domainClassType(agg)}${asksNew ? ", true" : ""});`,
     `    ${T.stored}(row);`,
     `    return row as unknown as ${storedRowType(agg, ctx)};`,
     `  }`,
@@ -111,7 +113,7 @@ export function saveOpening(
     asksNew
       ? "  /** Inserts a new row, updates a stored one. */"
       : "  /** Writes the row, new or stored. */",
-    `  async #write(aggregate: ${agg.name}${asksNew ? ", isNew: boolean" : ""}${params}): Promise<void> {`,
+    `  async #write(aggregate: ${domainClassType(agg)}${asksNew ? ", isNew: boolean" : ""}${params}): Promise<void> {`,
   ].join("\n");
 }
 
@@ -143,9 +145,9 @@ export function insertAllMember(
   row: string,
 ): string[] {
   if (agg.name !== AUDIT_ENTRY_AGGREGATE) return [];
-  const tenanted = agg.fields.some((f) => f.name === "tenantId");
+  const tenanted = tenantField(agg) !== undefined;
   const fresh = rowType(agg, ctx, "fresh");
-  const entry = (r: string): string => `(${r} as unknown as ${agg.name})`;
+  const entry = (r: string): string => `(${r} as unknown as ${domainClassType(agg)})`;
   return [
     "",
     `  /** @internal Entries the app itself writes, in one INSERT.  An entry is written once, so`,

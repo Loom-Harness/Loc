@@ -83,6 +83,7 @@ describe("channel transport vocabulary", () => {
       "scopeid",
       "tenantid",
       "causedby",
+      "sentfrom",
     ]);
   });
 });

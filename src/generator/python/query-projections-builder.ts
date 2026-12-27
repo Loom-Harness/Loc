@@ -1,3 +1,4 @@
+import { ladderPredicates, projectionLadder } from "../../ir/plan/gate-ladder.js";
 import { projectionQueryParams } from "../../ir/plan/index.js";
 import type {
   AggregateIR,
@@ -268,7 +269,7 @@ function projectionRoute(
   // binds the request principal off the request scope; a failing gate raises
   // ForbiddenError (→ 403) BEFORE the query runs, the read-side twin of a find
   // `requires` gate.
-  const gate = proj.query!.requires;
+  const [gate] = ladderPredicates(projectionLadder(proj));
   const needsUser = queryProjectionUsesCurrentUser(proj) || !!gate;
   // A parameterised projection binds its parameters from the QUERY STRING —
   // FastAPI infers that from a plain scalar function parameter, exactly as a
@@ -408,7 +409,7 @@ function aggregateProjectionRoute(
   const row = schemaRow(rowClassName(source));
   const slug = snake(proj.name);
   const fn = N.stem(proj.name);
-  const gate = proj.query!.requires;
+  const [gate] = ladderPredicates(projectionLadder(proj));
   const needsUser = queryProjectionUsesCurrentUser(proj) || !!gate;
   const sig = [
     ...projectionParamSig(proj, ctx),
@@ -505,7 +506,7 @@ function groupedProjectionRoute(
   const row = schemaRow(rowClassName(source));
   const slug = snake(proj.name);
   const fn = N.stem(proj.name);
-  const gate = proj.query!.requires;
+  const [gate] = ladderPredicates(projectionLadder(proj));
   const needsUser = queryProjectionUsesCurrentUser(proj) || !!gate;
   const sig = [
     ...projectionParamSig(proj, ctx),
@@ -630,7 +631,7 @@ function rowSourcedProjectionRoute(
   // A `requires` gate (default-deny) — or a currentUser-scoped select — binds the
   // request principal off the request scope; a failing gate raises ForbiddenError
   // (→ 403) BEFORE the saga read runs.
-  const gate = proj.query!.requires;
+  const [gate] = ladderPredicates(projectionLadder(proj));
   const needsUser = queryProjectionUsesCurrentUser(proj) || !!gate;
   const sig = [
     ...projectionParamSig(proj, ctx),

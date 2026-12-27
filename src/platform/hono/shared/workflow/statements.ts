@@ -56,7 +56,6 @@ import {
   type WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
 import type { RequiresStmtIR } from "../../../../ir/util/op-gates.js";
-import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../../../ir/util/walk.js";
 import { notFoundStmtDetail } from "../../../../ir/util/wire-policy.js";
 import { type RepoOp, repoOpVerb, repoVerbMethod } from "../../../../util/repository-contract.js";
@@ -256,9 +255,9 @@ export function honoWorkflowStmtTarget(
     // A block that names the row's own tenant holds by construction.
     return guard.rows.flatMap((row) => {
       const local = DOMAIN_NAMES.ts.binding(row.name);
-      if (org === `${local}.${TENANT_ROW_FIELD}`) return [];
+      if (org === `${local}.${guard.tenantField}`) return [];
       return [
-        `${indent}if (String(${local}.${TENANT_ROW_FIELD}) !== String(${org})) throw new ${T.ForbiddenError}(${JSON.stringify(
+        `${indent}if (String(${local}.${guard.tenantField}) !== String(${org})) throw new ${T.ForbiddenError}(${JSON.stringify(
           `Forbidden: '${row.written}' belongs to another tenant than the block that writes it`,
         )});`,
       ];
@@ -355,7 +354,7 @@ export function honoWorkflowStmtTarget(
       // delivery and dispatch that run after the block has closed.
       const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
       return [
-        `${indent}if (!(await ${WORK}.run((db) => ${mw("crossOrgAllowed")}(db, ${JSON.stringify(st.eventName)})))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to a tenant that is not a partner of the sending tenant`)});`,
+        `${indent}if (!(await ${mw("crossOrgAllowed")}(${WORK}, ${JSON.stringify(st.eventName)}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to a tenant that is not a partner of the sending tenant`)});`,
         ...raise(`${mw("raiseInFrame")}<${TT.Events}.DomainEvent>({ ${fieldList} })`),
       ];
     },

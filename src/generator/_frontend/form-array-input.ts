@@ -66,6 +66,35 @@ const react: ArrayInputRenderer = (f) => {
   ].join("\n");
 };
 
+/** React on the live pack: the pack's own field parts, so a list looks like the
+ *  inputs around it and says why it was refused. */
+const reactField: ArrayInputRenderer = (f) => {
+  const labelled = label(f, "{", "}");
+  const field = (inner: readonly string[]): string =>
+    [
+      `<FormField control={${f.control}} name="${f.path}" render={({ field: __list }) => (`,
+      "            <FormItem>",
+      ...inner,
+      "              <FormMessage />",
+      "            </FormItem>",
+      "          )} />",
+    ].join("\n");
+  if (f.input.kind === "choice")
+    return field([
+      `              <fieldset data-testid="${f.testId}" className="space-y-2"><legend className="text-sm font-medium leading-none">${labelled}</legend>`,
+      `                <div className="flex flex-wrap gap-x-4 gap-y-2">{(${f.input.optionsTs}).map((__o) => (`,
+      `                  <label key={__o.value} className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" data-testid={\`${f.testId}-option-\${__o.value}\`} checked={((__list.value ?? []) as string[]).includes(__o.value)} onChange={(e) => __list.onChange(e.currentTarget.checked ? [...((__list.value ?? []) as string[]), __o.value] : ((__list.value ?? []) as string[]).filter((__v) => __v !== __o.value))} />{__o.label}</label>`,
+      "                ))}</div>",
+      "              </fieldset>",
+    ]);
+  return field([
+    `              <FormLabel>${labelled}</FormLabel>`,
+    "              <FormControl>",
+    `                <Input data-testid="${f.testId}" defaultValue={((__list.value ?? []) as unknown[]).join(", ")} onChange={(e) => __list.onChange(${splitItems("e.currentTarget.value", f.input.element)})} />`,
+    "              </FormControl>",
+  ]);
+};
+
 /** Vue and Svelte read the value through the form's reactive `values`. */
 const valuesRead = (path: string): string => `form.values.${path}`;
 
@@ -102,6 +131,12 @@ const ARRAY_INPUT_RENDERERS: Record<"react" | "vue" | "svelte", ArrayInputRender
   svelte,
 };
 
-export function arrayInputRendererFor(framework: string): ArrayInputRenderer | undefined {
+/** `livePack`: React on a pack that takes new rendering, whose field parts the
+ *  input uses. */
+export function arrayInputRendererFor(
+  framework: string,
+  livePack = false,
+): ArrayInputRenderer | undefined {
+  if (livePack) return reactField;
   return (ARRAY_INPUT_RENDERERS as Record<string, ArrayInputRenderer>)[framework];
 }

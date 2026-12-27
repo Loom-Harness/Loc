@@ -29,7 +29,7 @@ import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { storedRowType } from "./marked-rows.js";
 import { findParamBindings, pagedLocalNames } from "./paged-locals.js";
-import { renderTsExpr, renderTsType } from "./render-expr.js";
+import { renderModuleExpr, renderModuleType } from "./render-module-expr.js";
 import { aggregateRetrievals, inMemoryFieldCompare } from "./repository-document-builder.js";
 import { streamRowFilter } from "./stream-row-filter.js";
 import { T } from "./ts-symbols.js";
@@ -75,10 +75,10 @@ export function inMemoryRunMethod(
   const methodName = queryMethodName(ctx, retrieval.name);
   const L = runLocals(retrieval.params);
   const params = [
-    ...retrieval.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`),
+    ...retrieval.params.map((p) => `${N.binding(p.name)}: ${renderModuleType(p.type)}`),
     `${L.page}?: { offset?: number; limit?: number }`,
   ].join(", ");
-  const conds = [opts.capability, renderTsExpr(retrieval.where, { thisName: "x" })]
+  const conds = [opts.capability, renderModuleExpr(retrieval.where, { thisName: "x" })]
     .filter((c): c is string => c != null && c !== "")
     .map((c) => `(${c})`);
   const bindPrincipal =

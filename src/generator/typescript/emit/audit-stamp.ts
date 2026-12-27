@@ -43,6 +43,7 @@ import { missingClaimMessage, requiredClaimStamps } from "../../../ir/util/princ
 import { stampsReadAggregate } from "../../../ir/util/stamp-self-read.js";
 import { stampEventsFor } from "../../../ir/util/stamped-fields.js";
 import { lines } from "../../../util/code-builder.js";
+import { ref } from "../../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { tsBackingSlot } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, NODE_MODULES, obsModule } from "../layout.js";
@@ -183,16 +184,18 @@ function stampUpdateFn(agg: EnrichedAggregateIR): string {
   return `stampUpdate${agg.name}`;
 }
 
+const helperRef = (name: string): string => ref(tsNamed(NODE_MODULES.auditStamp, name));
+
 function instanceArg(agg: EnrichedAggregateIR, branch: StampBranch): string {
   return stampReadsAggregate(agg, branch) ? `, ${INSTANCE}` : "";
 }
 
 function rawInsertCall(agg: EnrichedAggregateIR, row: string, by?: string): string {
-  return `${stampInsertFn(agg)}(${row}${instanceArg(agg, "insert")}${by ? `, ${by}` : ""})`;
+  return `${helperRef(stampInsertFn(agg))}(${row}${instanceArg(agg, "insert")}${by ? `, ${by}` : ""})`;
 }
 
 function rawUpdateCall(agg: EnrichedAggregateIR, row: string, by?: string): string {
-  return `${stampUpdateFn(agg)}(${row}${instanceArg(agg, "update")}${by ? `, ${by}` : ""})`;
+  return `${helperRef(stampUpdateFn(agg))}(${row}${instanceArg(agg, "update")}${by ? `, ${by}` : ""})`;
 }
 
 /** The method on the aggregate that copies a branch's stamped columns of the
@@ -296,13 +299,6 @@ export function stampsOnUpdate(agg: EnrichedAggregateIR): boolean {
   return updateStampEntries(agg).length > 0;
 }
 
-/** The repository's import of `agg`'s stamp helpers.  `update: false` for a
- *  save path that only inserts. */
-export function stampImportLine(agg: EnrichedAggregateIR, opts: { update: boolean }): string {
-  const names = opts.update ? [stampInsertFn(agg), stampUpdateFn(agg)] : [stampInsertFn(agg)];
-  return `import { ${names.join(", ")} } from "${NODE_MODULES.auditStamp}";`;
-}
-
 /** The `db/audit-stamp.ts` helper module: one `stampInsert<Agg>` /
  *  `stampUpdate<Agg>` pair per audited aggregate.  `stampInsert<Agg>` fills
  *  that aggregate's full create+update field set on a fresh row;
@@ -327,8 +323,8 @@ export function renderAuditStampHelper(
 }
 
 /** Why a tenant-owned insert with neither a principal nor a tenant fails. */
-const TENANTLESS_WRITE_MESSAGE =
-  "Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside `with currentTenant = o.tenantId { … }`.";
+const tenantlessWriteMessage = (tenantField: string): string =>
+  `Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside \`with currentTenant = o.${tenantField} { … }\`.`;
 
 function renderAggregateStamps(
   agg: EnrichedAggregateIR,
@@ -398,7 +394,7 @@ function renderAggregateStamps(
     tenant?.kind === "column"
       ? [
           `  if (!ctx?.currentUser && (row.${tenant.field} == null || row.${tenant.field} === "")) {`,
-          `    throw new ${T.ForbiddenError}(${JSON.stringify(TENANTLESS_WRITE_MESSAGE)});`,
+          `    throw new ${T.ForbiddenError}(${JSON.stringify(tenantlessWriteMessage(tenant.field))});`,
           "  }",
         ]
       : [];

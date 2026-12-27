@@ -125,9 +125,9 @@ function renderTsxMoneyArithmetic(
  *  by the cross-target conformance test
  *  (`walker-target-contract.test.ts`) that exercises the contract
  *  shared with `heexTarget`. */
-/** A conditional arm stands in expression position, where a child's
- *  `{footer}` would read as an object literal: a fragment holds it. */
-function asExpression(rendered: string): string {
+/** A conditional arm and a `return` stand in expression position, where a
+ *  child's `{footer}` would read as an object literal: a fragment holds it. */
+export function asExpression(rendered: string): string {
   return rendered.startsWith("{") && rendered.endsWith("}") ? `<>${rendered}</>` : rendered;
 }
 

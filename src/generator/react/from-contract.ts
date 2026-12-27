@@ -111,6 +111,7 @@ import {
   renderTenantModule,
   withTenantHeaders,
 } from "./org-switch.js";
+import { PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX } from "./page-per-path.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
@@ -269,6 +270,8 @@ export function generateReactFromContract(
         responses: contract.wire.responses,
         records: contract.wire.records,
         perCallOps,
+        rulesSkipLeftOut: livePack,
+        refreshesAll: livePack,
       }),
     );
   }
@@ -378,6 +381,7 @@ export function generateReactFromContract(
     walkerTarget: tsxTarget,
     spellPath: kebabFile,
     rowLink: "href",
+    fillsOptional: livePack,
   });
   for (const [path, content] of pageObjects) out.set(path, content);
 
@@ -409,6 +413,7 @@ export function generateReactFromContract(
       buildWorkflowsApiModule(
         clientWfs,
         workflowsModuleScopeOfContract(contract, contextNames, host.serves),
+        { refreshesAll: livePack },
       ),
     );
   }
@@ -452,7 +457,7 @@ export function generateReactFromContract(
     out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported, { listSchemas }));
   }
 
-  for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host))) {
+  for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host), livePack)) {
     out.set(path, content);
   }
   out.set("e2e/package.json", e2ePackageJson(e2ePackageName(host.system, host.deployable)));
@@ -705,49 +710,48 @@ export function generateReactFromContract(
   const creatable = new Set(
     contract.wire.operations.filter((o) => o.kind === "create").map((o) => o.aggregate),
   );
-  out.set(
-    "src/App.tsx",
-    renderAppShell(
-      scaffoldedAggregates.map((a) => ({ name: a.name, creatable: creatable.has(a.name) })),
-      scaffoldedWorkflows,
-      host.system,
-      sidebarOverride,
-      extraRoutes,
-      pack,
-      hasScaffoldHome,
-      outOfShellRoutes,
-      namedLayouts,
-      layoutImports,
-      observableWorkflows,
-      hasRealtimeHandlers,
-      hasWorkflowsIndex,
-      authUi,
-      i18nEnabled,
-      // Where each conventional page ACTUALLY landed.  The shell's
-      // per-aggregate / -workflow loops must NOT rebuild
-      // `./pages/<plural>/list` by convention: that diverges from
-      // `page.emitPath` the moment the author re-declares a scaffold page
-      // inside an `area { … }`, and the shell then imports the scaffolded
-      // module while the author's page becomes a silently unreachable file.
-      buildPageModuleIndex(ui, pageCtx),
-      // The ui's pages, so a DEFAULT sidebar entry inherits the `requires`
-      // gate of the page it links to (M-T3.15-C3): a scaffolded List page
-      // clones the `find all … requires` gate that guards the very read it
-      // makes, so an ungated default entry advertised a route the backend
-      // refuses.
-      ui.pages,
-      localeSwitchable,
-      uiFrame && {
-        jsx: uiFrame.jsx,
-        notFoundJsx: uiFrame.notFoundJsx,
-        usesNavigate: uiFrame.usesNavigate,
-        usesCurrentUser: uiFrame.usesCurrentUser,
-        storeDecls: uiFrame.storeDecls,
-      },
-      subframeShell,
-      orgSwitch !== undefined,
-    ),
+  const shell = renderAppShell(
+    scaffoldedAggregates.map((a) => ({ name: a.name, creatable: creatable.has(a.name) })),
+    scaffoldedWorkflows,
+    host.system,
+    sidebarOverride,
+    extraRoutes,
+    pack,
+    hasScaffoldHome,
+    outOfShellRoutes,
+    namedLayouts,
+    layoutImports,
+    observableWorkflows,
+    hasRealtimeHandlers,
+    hasWorkflowsIndex,
+    authUi,
+    i18nEnabled,
+    // Where each conventional page ACTUALLY landed.  The shell's
+    // per-aggregate / -workflow loops must NOT rebuild
+    // `./pages/<plural>/list` by convention: that diverges from
+    // `page.emitPath` the moment the author re-declares a scaffold page
+    // inside an `area { … }`, and the shell then imports the scaffolded
+    // module while the author's page becomes a silently unreachable file.
+    buildPageModuleIndex(ui, pageCtx),
+    // The ui's pages, so a DEFAULT sidebar entry inherits the `requires`
+    // gate of the page it links to (M-T3.15-C3): a scaffolded List page
+    // clones the `find all … requires` gate that guards the very read it
+    // makes, so an ungated default entry advertised a route the backend
+    // refuses.
+    ui.pages,
+    localeSwitchable,
+    uiFrame && {
+      jsx: uiFrame.jsx,
+      notFoundJsx: uiFrame.notFoundJsx,
+      usesNavigate: uiFrame.usesNavigate,
+      usesCurrentUser: uiFrame.usesCurrentUser,
+      storeDecls: uiFrame.storeDecls,
+    },
+    subframeShell,
+    orgSwitch !== undefined,
   );
+  out.set("src/App.tsx", shell.app);
+  if (shell.importsPagePerPath) out.set(PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX);
   if (orgSwitch) {
     out.set(REACT_TENANT_LIB_PATH, renderTenantModule(orgSwitch));
     out.set(REACT_ORG_SWITCH_PATH, renderOrgSwitchModule(orgSwitch, i18nEnabled));

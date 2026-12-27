@@ -96,6 +96,7 @@ import {
   NOT_BLANK_SHAPE,
 } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
+import { DEFAULT_TENANT_CLAIM } from "../util/tenant-names.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type {
   MacroDefinition,
@@ -1354,7 +1355,7 @@ function resolveTenancyAnchor(root: AstNode, claim: string | undefined, tenancy:
         first &&
         isMemberSuffix(first) &&
         node.head.name === "currentUser" &&
-        first.member === "tenantId"
+        first.member === DEFAULT_TENANT_CLAIM
       ) {
         first.member = claim;
       }
@@ -1367,7 +1368,7 @@ function resolveTenancyAnchor(root: AstNode, claim: string | undefined, tenancy:
     const container = node.$container;
     const prop = node.$containerProperty;
     if (!container || !prop) continue;
-    const repl = memberAccess(nameRef("currentUser"), "tenantId");
+    const repl = memberAccess(nameRef("currentUser"), DEFAULT_TENANT_CLAIM);
     Reflect.set(repl, "$container", container);
     Reflect.set(repl, "$containerProperty", prop);
     const idx = node.$containerIndex;
