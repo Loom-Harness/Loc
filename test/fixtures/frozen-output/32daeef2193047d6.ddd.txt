@@ -10,7 +10,8 @@ system Sys {
       }
       
       criterion AllRows of Doc = this.subject != ""
-      queryHandler GetAllRows(): Doc {
+      query GetAllRows { }
+      queryHandler GetAllRows(q: GetAllRows): Doc {
         if let d = Doc.find(AllRows) ignoring * {
           return d
         } else {
@@ -18,7 +19,8 @@ system Sys {
         }
       }
       criterion Normal of Doc = this.subject != ""
-      queryHandler GetNormal(): Doc {
+      query GetNormal { }
+      queryHandler GetNormal(q: GetNormal): Doc {
         if let d = Doc.find(Normal) {
           return d
         } else {

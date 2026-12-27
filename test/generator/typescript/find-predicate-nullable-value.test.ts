@@ -29,24 +29,29 @@ system X {
     criterion ByTech(t: Technician id?) of WorkOrder = this.technicianId == t
     criterion Above(p: int?) of WorkOrder = this.priority > p
     criterion Exact(t: Technician id) of WorkOrder = this.technicianId == t
-    queryHandler ListMine(): WorkOrder[] {
+    query ListMine { }
+    queryHandler ListMine(q: ListMine): WorkOrder[] {
       let r = WorkOrder.all(Mine())
       return r
     }
-    queryHandler ListNotMine(): WorkOrder[] {
+    query ListNotMine { }
+    queryHandler ListNotMine(q: ListNotMine): WorkOrder[] {
       let r = WorkOrder.all(NotMine())
       return r
     }
-    queryHandler ListByTech(t: Technician id?): WorkOrder[] {
-      let r = WorkOrder.all(ByTech(t))
+    query ListByTech { t: Technician id? }
+    queryHandler ListByTech(q: ListByTech): WorkOrder[] {
+      let r = WorkOrder.all(ByTech(q.t))
       return r
     }
-    queryHandler ListAbove(p: int?): WorkOrder[] {
-      let r = WorkOrder.all(Above(p))
+    query ListAbove { p: int? }
+    queryHandler ListAbove(q: ListAbove): WorkOrder[] {
+      let r = WorkOrder.all(Above(q.p))
       return r
     }
-    queryHandler ListExact(t: Technician id): WorkOrder[] {
-      let r = WorkOrder.all(Exact(t))
+    query ListExact { t: Technician id }
+    queryHandler ListExact(q: ListExact): WorkOrder[] {
+      let r = WorkOrder.all(Exact(q.t))
       return r
     }
     policy { read WorkOrder requires true }

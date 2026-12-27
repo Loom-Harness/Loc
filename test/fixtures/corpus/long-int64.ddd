@@ -61,16 +61,19 @@ system LongInt64 {
       }
 
       criterion SeenAtLeast(min: long) of Video as v = v.views >= min
-      queryHandler ListSeenAtLeast(min: long): Video paged {
-        let r = Video.all(SeenAtLeast(min))
+      query ListSeenAtLeast { min: long }
+      queryHandler ListSeenAtLeast(q: ListSeenAtLeast): Video paged {
+        let r = Video.all(SeenAtLeast(q.min))
         return r
       }
-      queryHandler ViewsAbove(min: long): Video paged {
-        let r = Video.all(SeenAtLeast(min))
+      query ViewsAbove { min: long }
+      queryHandler ViewsAbove(q: ViewsAbove): Video paged {
+        let r = Video.all(SeenAtLeast(q.min))
         return r
       }
-      queryHandler ViewsOf(videoId: Video id): long {
-        let v = Video.get(videoId)
+      query ViewsOf { videoId: Video id }
+      queryHandler ViewsOf(q: ViewsOf): long {
+        let v = Video.get(q.videoId)
         return v.views
       }
 
@@ -132,9 +135,9 @@ system LongInt64 {
   }
 
   api MediaApi has routes(of: Media) {
-    route GET "/videos/seen/{min}" -> Media.ListSeenAtLeast
-    route GET "/videos/above" -> Media.ViewsAbove
-    route GET "/videos/{videoId}/views" -> Media.ViewsOf
+    route GET "/videos/seen/{min}" send Media.ListSeenAtLeast
+    route GET "/videos/above" send Media.ViewsAbove
+    route GET "/videos/{videoId}/views" send Media.ViewsOf
     httpStatus TooMany -> 409
   }
 

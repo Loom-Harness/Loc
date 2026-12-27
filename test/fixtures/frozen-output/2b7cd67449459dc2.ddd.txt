@@ -17,34 +17,39 @@ system Bank {
       criterion NearCap(q: money) of Account = balance.round(2) >= q
       criterion AtLeastQty(n: int) of Account = qty.min(n) == n
       criterion AccountsByRound(q: money) of Account = this.balance.round(2) > q
-      queryHandler ListAccountsByRound(q: money): Account paged {
-        let r = Account.all(AccountsByRound(q))
+      query ListAccountsByRound { q: money }
+      queryHandler ListAccountsByRound(request: ListAccountsByRound): Account paged {
+        let r = Account.all(AccountsByRound(request.q))
         return r
       }
       criterion AccountsByRoundNoPlaces(q: money) of Account = this.balance.round() > q
-      queryHandler ListAccountsByRoundNoPlaces(q: money): Account paged {
-        let r = Account.all(AccountsByRoundNoPlaces(q))
+      query ListAccountsByRoundNoPlaces { q: money }
+      queryHandler ListAccountsByRoundNoPlaces(request: ListAccountsByRoundNoPlaces): Account paged {
+        let r = Account.all(AccountsByRoundNoPlaces(request.q))
         return r
       }
       criterion AccountsByAbsQty(n: int) of Account = this.qty.abs() > n
-      queryHandler ListAccountsByAbsQty(n: int): Account paged {
-        let r = Account.all(AccountsByAbsQty(n))
+      query ListAccountsByAbsQty { n: int }
+      queryHandler ListAccountsByAbsQty(q: ListAccountsByAbsQty): Account paged {
+        let r = Account.all(AccountsByAbsQty(q.n))
         return r
       }
       criterion AccountsByMinBal(q: money) of Account = this.balance.min(this.cap) == q
-      queryHandler ListAccountsByMinBal(q: money): Account paged {
-        let r = Account.all(AccountsByMinBal(q))
+      query ListAccountsByMinBal { q: money }
+      queryHandler ListAccountsByMinBal(request: ListAccountsByMinBal): Account paged {
+        let r = Account.all(AccountsByMinBal(request.q))
         return r
       }
       criterion AccountsByCeil(q: money) of Account = this.balance.ceil() >= q
-      queryHandler ListAccountsByCeil(q: money): Account paged {
-        let r = Account.all(AccountsByCeil(q))
+      query ListAccountsByCeil { q: money }
+      queryHandler ListAccountsByCeil(request: ListAccountsByCeil): Account paged {
+        let r = Account.all(AccountsByCeil(request.q))
         return r
       }
     }
   }
   api LedgerApi has routes(of: Banking) {
-    route GET "/accounts/by_round" -> Ledger.ListAccountsByRound
+    route GET "/accounts/by_round" send Ledger.ListAccountsByRound
   }
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }

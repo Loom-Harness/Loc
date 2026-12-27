@@ -31,7 +31,7 @@ describe("loom.repository-unknown", () => {
   it("names an undeclared aggregate and the aggregates the context reads", async () => {
     const errs = await errors(
       model(
-        `queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainerz.all(HasPoke(p))  return x }`,
+        `query Owners { p: Pokemon id }  queryHandler Owners(q: Owners): Trainer[] { let x = Trainerz.all(HasPoke(q.p))  return x }`,
       ),
     );
     expect(errs.map((e) => e.code)).toEqual(["loom.repository-unknown"]);
@@ -43,7 +43,9 @@ describe("loom.repository-unknown", () => {
 
   it("reports `get` on an undeclared name too", async () => {
     const errs = await errors(
-      model(`queryHandler One(t: Trainer id): Trainer { let x = Trainerz.get(t)  return x }`),
+      model(
+        `query One { t: Trainer id }  queryHandler One(q: One): Trainer { let x = Trainerz.get(q.t)  return x }`,
+      ),
     );
     expect(errs.map((e) => e.code)).toEqual(["loom.repository-unknown"]);
   });
@@ -51,7 +53,7 @@ describe("loom.repository-unknown", () => {
   it("stays silent on a read through the aggregate's own name", async () => {
     const errs = await errors(
       model(
-        `queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainer.all(HasPoke(p))  return x }`,
+        `query Owners { p: Pokemon id }  queryHandler Owners(q: Owners): Trainer[] { let x = Trainer.all(HasPoke(q.p))  return x }`,
       ),
     );
     expect(errs).toEqual([]);
@@ -60,7 +62,7 @@ describe("loom.repository-unknown", () => {
   it("leaves a collection quantifier on a value alone", async () => {
     const errs = await errors(
       model(
-        `queryHandler Any(t: Trainer id, p: Pokemon id): bool { let x = Trainer.get(t)  return x.party.all(q => q == p) }`,
+        `query Any { t: Trainer id  p: Pokemon id }  queryHandler Any(request: Any): bool { let x = Trainer.get(request.t)  return x.party.all(q => q == request.p) }`,
       ),
     );
     expect(errs).toEqual([]);
@@ -134,18 +136,27 @@ describe("`Agg.all()` in a context test is the list read", () => {
 // resolve against in any body, so one AST check speaks for all of them.
 describe("loom.repo-unknown-call", () => {
   const bodies: [string, (c: string) => string][] = [
-    ["commandHandler let", (c) => `commandHandler H(t: Trainer id) { let a = ${c}(t) }`],
-    ["commandHandler statement", (c) => `commandHandler H(t: Trainer id) { ${c}(t) }`],
-    ["queryHandler nested", (c) => `queryHandler H(t: Trainer id): string { return ${c}(t).name }`],
+    [
+      "commandHandler let",
+      (c) => `command H { t: Trainer id }  commandHandler H(cmd: H) { let a = ${c}(cmd.t) }`,
+    ],
+    [
+      "commandHandler statement",
+      (c) => `command H { t: Trainer id }  commandHandler H(cmd: H) { ${c}(cmd.t) }`,
+    ],
+    [
+      "queryHandler nested",
+      (c) => `query H { t: Trainer id }  queryHandler H(q: H): string { return ${c}(q.t).name }`,
+    ],
     [
       "lambda",
       (c) =>
-        `queryHandler H(ts: Trainer id[]): string[] { let n = ts.map(t => ${c}(t).name)  return n }`,
+        `query H { ts: Trainer id[] }  queryHandler H(q: H): string[] { let n = q.ts.map(t => ${c}(t).name)  return n }`,
     ],
     [
       "match arm",
       (c) =>
-        `queryHandler H(t: Trainer id, x: bool): string { return match { x => ${c}(t).name, else => "" } }`,
+        `query H { t: Trainer id  x: bool }  queryHandler H(q: H): string { return match { q.x => ${c}(q.t).name, else => "" } }`,
     ],
     ["workflow create", (c) => `workflow W { create(t: Trainer id) { let a = ${c}(t) } }`],
     [
@@ -187,7 +198,9 @@ describe("loom.repo-unknown-call", () => {
 
   it("suggests the verb a generated method name stands for", async () => {
     const [e] = await errors(
-      model(`commandHandler H(t: Trainer id) { let a = Trainer.getById(t) }`),
+      model(
+        `command H { t: Trainer id }  commandHandler H(cmd: H) { let a = Trainer.getById(cmd.t) }`,
+      ),
     );
     expect(e!.message).toContain("Write 'Trainer.get(…)'");
   });
@@ -197,7 +210,7 @@ describe("loom.repo-unknown-call", () => {
     ["the undeclared default", "TrainerRepository", ""],
   ])("speaks for the repository's own name (%s) where no other check does", async (_, repo, lang) => {
     const errs = await errors(
-      `${lang}\n${model(`commandHandler H(t: Trainer id) { ${repo}.bogus(t) }`)}`,
+      `${lang}\n${model(`command H { t: Trainer id }  commandHandler H(cmd: H) { ${repo}.bogus(cmd.t) }`)}`,
     );
     expect(errs.map((e) => e.code)).toEqual(["loom.repo-unknown-call"]);
     expect(errs[0]!.message).toContain("On 'Trainer' you can call 'create(…)' or read with 'get'");
@@ -210,10 +223,9 @@ describe("loom.repo-unknown-call", () => {
   });
 
   it("says where a foreign aggregate lives", async () => {
-    const src = model(`commandHandler H(t: Trainer id) { let a = Far.getById(t) }`).replace(
-      /\} \}\n\}$/,
-      "} context E { aggregate Far has crud { name: string } } }\n}",
-    );
+    const src = model(
+      `command H { t: Trainer id }  commandHandler H(cmd: H) { let a = Far.getById(cmd.t) }`,
+    ).replace(/\} \}\n\}$/, "} context E { aggregate Far has crud { name: string } } }\n}");
     const hit = (await errors(src)).filter((e) => e.code === "loom.repo-unknown-call");
     expect(hit[0]!.message).toContain("an aggregate of context 'E'");
   });
@@ -226,9 +238,10 @@ describe("loom.repo-unknown-call", () => {
           apply(e: Opened) { owner := e.owner }
         }
         event Opened { ledger: Ledger id  owner: string }
-        commandHandler H(t: Trainer id) {
-          let a = Trainer.get(t)
-          let b = Trainer.find(t)
+        command H { t: Trainer id }
+        commandHandler H(cmd: H) {
+          let a = Trainer.get(cmd.t)
+          let b = Trainer.find(cmd.t)
           let l = Ledger.open("x")
           precondition a.name != "" && b != null
         }
@@ -240,7 +253,7 @@ describe("loom.repo-unknown-call", () => {
   it("leaves a local of the same name alone", async () => {
     const errs = await errors(
       model(
-        `queryHandler H(ts: Trainer id[]): bool[] { let n = ts.map(Trainer => Trainer.bogus())  return n }`,
+        `query H { ts: Trainer id[] }  queryHandler H(q: H): bool[] { let n = q.ts.map(Trainer => Trainer.bogus())  return n }`,
       ),
     );
     expect(errs.filter((e) => e.code === "loom.repo-unknown-call")).toEqual([]);

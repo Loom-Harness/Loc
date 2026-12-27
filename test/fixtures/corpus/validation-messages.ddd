@@ -83,14 +83,15 @@ system MessagedRules {
         }
       }
       criterion ProductsByName(n: string) of Product = this.name == n
-      queryHandler ListProductsByName(n: string): Product[] {
-        let r = Product.all(ProductsByName(n))
+      query ListProductsByName { n: string }
+      queryHandler ListProductsByName(q: ListProductsByName): Product[] {
+        let r = Product.all(ProductsByName(q.n))
         return r
       }
     }
   }
   api CatalogApi has routes(of: Sales) {
-    route GET "/products/by_name/{n}" -> Catalog.ListProductsByName
+    route GET "/products/by_name/{n}" send Catalog.ListProductsByName
   }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }

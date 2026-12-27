@@ -23,18 +23,21 @@ system Shop {
       aggregate Customer is optimisticallyConcurrent { name: string }
       aggregate Tag is optimisticallyConcurrent { label: string }
       criterion OrdersByCode(code: string) of Order = this.code == code
-      queryHandler ListByCode(code: string): Order paged {
-        let r = Order.all(OrdersByCode(code))
+      query ListByCode { code: string }
+      queryHandler ListByCode(q: ListByCode): Order paged {
+        let r = Order.all(OrdersByCode(q.code))
         return r
       }
       criterion OrdersConfirmed of Order = this.status == confirmed
-      queryHandler ListConfirmed(): Order paged {
+      query ListConfirmed { }
+      queryHandler ListConfirmed(q: ListConfirmed): Order paged {
         let r = Order.all(OrdersConfirmed())
         return r
       }
       criterion OrdersInCity(city: string) of Order = this.shipTo.city == city
-      queryHandler ListInCity(city: string): Order paged {
-        let r = Order.all(OrdersInCity(city))
+      query ListInCity { city: string }
+      queryHandler ListInCity(q: ListInCity): Order paged {
+        let r = Order.all(OrdersInCity(q.city))
         return r
       }
     }

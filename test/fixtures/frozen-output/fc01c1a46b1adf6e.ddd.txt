@@ -22,30 +22,34 @@ system NullSafeFilters {
       criterion NotHigh of Ticket = !(this.priority > 5)
       criterion NotTitledWithMemo(t: string, q: string) of Ticket = !(this.title == t && this.memo == q)
 
-      queryHandler ListMemoIsNot(q: string): Ticket[] {
-        let r = Ticket.all(MemoIsNot(q))
+      query ListMemoIsNot { q: string }
+      queryHandler ListMemoIsNot(request: ListMemoIsNot): Ticket[] {
+        let r = Ticket.all(MemoIsNot(request.q))
         return r
       }
-      queryHandler ListPriorityIsNot(p: int): Ticket[] {
-        let r = Ticket.all(PriorityIsNot(p))
+      query ListPriorityIsNot { p: int }
+      queryHandler ListPriorityIsNot(q: ListPriorityIsNot): Ticket[] {
+        let r = Ticket.all(PriorityIsNot(q.p))
         return r
       }
-      queryHandler ListNotHigh(): Ticket[] {
+      query ListNotHigh { }
+      queryHandler ListNotHigh(q: ListNotHigh): Ticket[] {
         let r = Ticket.all(NotHigh)
         return r
       }
-      queryHandler ListNotTitledWithMemo(t: string, q: string): Ticket[] {
-        let r = Ticket.all(NotTitledWithMemo(t, q))
+      query ListNotTitledWithMemo { t: string  q: string }
+      queryHandler ListNotTitledWithMemo(request: ListNotTitledWithMemo): Ticket[] {
+        let r = Ticket.all(NotTitledWithMemo(request.t, request.q))
         return r
       }
     }
   }
 
   api TicketsApi has routes(of: Desk) {
-    route GET "/tickets/memo-is-not/{q}" -> Tickets.ListMemoIsNot
-    route GET "/tickets/priority-is-not/{p}" -> Tickets.ListPriorityIsNot
-    route GET "/tickets/not-high" -> Tickets.ListNotHigh
-    route GET "/tickets/not-titled-with-memo/{t}/{q}" -> Tickets.ListNotTitledWithMemo
+    route GET "/tickets/memo-is-not/{q}" send Tickets.ListMemoIsNot
+    route GET "/tickets/priority-is-not/{p}" send Tickets.ListPriorityIsNot
+    route GET "/tickets/not-high" send Tickets.ListNotHigh
+    route GET "/tickets/not-titled-with-memo/{t}/{q}" send Tickets.ListNotTitledWithMemo
   }
 
   storage primary { type: postgres }
