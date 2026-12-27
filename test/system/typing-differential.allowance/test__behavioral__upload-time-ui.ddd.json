@@ -1,3 +1,0 @@
-{
-  "test/behavioral/upload-time-ui.ddd :: ir-differs": {"n": 4, "why": "the frame the scaffold writes and the Programme page: their Frame / Nav / NavSection / NavLink / Anchor / Group / QueryView / Stack / FileLink builder calls lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"}
-}
