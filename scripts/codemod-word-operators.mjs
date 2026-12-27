@@ -159,7 +159,7 @@ const CODE =
   /===|!==|\bconst\b|\bawait [a-z]\w*\.|\bfunction\b[^:]*\)\s*\{|\bif \(|=> \{|;\s*$|;\n|\bdef(?:p|module)?\b|\bpublic\b|\bvar\b|\breturn \(|<\/|\{!|\bnpm\b|\bcd |\bgit\b|\bgenerate system\b|(?:^|(?:&&|\|\|) )(?:node|npx|curl|docker|mix|dotnet|rm|mkdir|test) |\?\.|\bsql`|\$\d|::|\b(?:select|SELECT)\b[^{]*\b(?:from|FROM)\b|information_schema|\bList\.|\buv run\b|\bisSystem\(\)|\bdbError\b|\bUPDATE \w+/m;
 /** A Loom declaration, or a clause whose expression follows. */
 const LOOM =
-  /\b(?:system|subdomain|context|aggregate|valueObject|entity|workflow|projection|domainService|criterion|retrieval|policy|capability|page|component|ui|deployable)\s+(?:[\w$]|\{)|\b(?:requires|precondition|invariant|when|where|filter|check|unless|emit|operation|derived|allow|deny|stamp|commandHandler|queryHandler)\s+\S|\bexists \w+ as\b|\bcurrentUser\./;
+  /\b(?:system|subdomain|context|aggregate|valueObject|entity|workflow|projection|domainService|criterion|retrieval|policy|capability|page|component|ui|deployable)\s+(?:[\w$]|\{)|\b(?:requires|precondition|invariant|when|where|filter|check|unless|if|emit|operation|derived|allow|deny|stamp|commandHandler|queryHandler)\s+\S|\bexists \w+ as\b|\bcurrentUser\./;
 
 function rewriteScript(file, text, note) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
@@ -178,7 +178,8 @@ function rewriteScript(file, text, note) {
     s = s.replace(/\\(["`])/g, " $1");
     if (!hasOperator(s)) return;
     const line = source.getLineAndCharacterOfPosition(n.getStart()).line + 1;
-    if (CODE.test(s.replace(/\/\/.*/g, ""))) {
+    // Only Loom assigns with `:=`, so `if (a && b) { c := d }` is no host code.
+    if (CODE.test(s.replace(/\/\/.*/g, "").replace(/\bif \((?=.*:=)/g, "if"))) {
       if (/\b(?:system|context|aggregate)\s+[A-Z]\w*\s*(?:has|is|\{)/.test(s))
         note(line, "a model that also holds another language");
       return;
@@ -242,9 +243,9 @@ export function rewriteFile(file, text) {
   return { out, notes };
 }
 
-/** The compiler's own sources, generated baselines and the rewrites themselves. */
+/** The compiler's own sources, generated baselines, printed IR and the rewrites themselves. */
 const NEVER =
-  /^src\/|^web\/src\/(?!examples)|^scripts\/|baseline-output|^packages\/|^kit\/|^experience_gathered|word-operators\.test/;
+  /^src\/|^web\/src\/(?!examples)|^scripts\/|baseline-output|^packages\/|^kit\/|^experience_gathered|word-operators\.test|row-scope\.test/;
 const tracked = () =>
   execFileSync("git", ["ls-files"], { encoding: "utf8", maxBuffer: 1 << 28 })
     .split("\n")

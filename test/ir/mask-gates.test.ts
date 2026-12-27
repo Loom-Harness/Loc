@@ -127,7 +127,7 @@ describe("mask write gate", () => {
       ["a stored part the caller chose", "main := x > 0 ? spare : main"],
       ["the same, by a branch", "if (x > 0) { main := spare }"],
       ["the same, held by a local", "let l = spare  if (x > 0) { main := l }"],
-      ["a stored part inside a part", "if (x > 0 && box != null) { main := box.inner }"],
+      ["a stored part inside a part", "if (x > 0 and box != null) { main := box.inner }"],
       ["an item of a list the caller picked", "main := lines.where(l => l.label == t).first()"],
       ["another stored list", "lines := x > 0 ? others : lines"],
       ["a stored part a derived answers", "main := x > 0 ? other : main"],
@@ -140,7 +140,7 @@ describe("mask write gate", () => {
       ],
       [
         "the same, where a branch chose",
-        'if (x > 0 && box != null) { box := Box { note: "n", inner: box.second } }',
+        'if (x > 0 and box != null) { box := Box { note: "n", inner: box.second } }',
       ],
       [
         "a new part inside a part",
@@ -159,8 +159,8 @@ describe("mask write gate", () => {
         "a choice held by a local, inside a part",
         'let i = x > 0 ? spare : main  box := Box { note: "n", inner: i }',
       ],
-      ["what a part's function answers", "if (x > 0 && box != null) { main := box.got() }"],
-      ["what a part's derived answers", "if (x > 0 && box != null) { main := box.seen }"],
+      ["what a part's function answers", "if (x > 0 and box != null) { main := box.got() }"],
+      ["what a part's derived answers", "if (x > 0 and box != null) { main := box.seen }"],
       ["a part written before", "spare := main  if (x > 0) { main := spare }"],
       [
         "a list built from a stored one",

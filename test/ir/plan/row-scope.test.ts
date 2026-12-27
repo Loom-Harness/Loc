@@ -123,7 +123,7 @@ describe("rowScope — the parts of the law", () => {
     expect(write.shares).toEqual([]);
     expect(read.reachArms).toEqual([{ level: "local", when: [], fallback: true }]);
     expect(show(composeRowScope(read)!)).toBe(
-      "(this.tenantId == currentUser.operatingTenant) or (<exists>)",
+      "(this.tenantId == currentUser.operatingTenant) || (<exists>)",
     );
     // No write share: the write scope is the floor alone.
     expect(show(composeRowScope(write)!)).toBe("this.tenantId == currentUser.operatingTenant");
@@ -136,7 +136,7 @@ describe("rowScope — the parts of the law", () => {
     expect(s.reachArms.map((a) => a.rows && show(a.rows))).toEqual(["(this.done)"]);
     expect(isPolicyShaped(s)).toBe(true);
     expect(show(composeRowScope(s)!)).toBe(
-      '(currentUser.role == "lead") and ((this.tenantId == currentUser.operatingTenant) and (this.done))',
+      '(currentUser.role == "lead") && ((this.tenantId == currentUser.operatingTenant) && (this.done))',
     );
   });
 
@@ -166,7 +166,7 @@ describe("rowScope — the parts of the law", () => {
     ]);
     expect(isPolicyShaped(read)).toBe(true);
     expect(show(composeRowScope(read)!)).toBe(
-      '(this.id == currentUser.operatingTenant) or (currentUser.role == "auditor")',
+      '(this.id == currentUser.operatingTenant) || (currentUser.role == "auditor")',
     );
     // The system principal's reach is the floor alone, rung or not.
     expect(show(composeRowScope(read, { principal: "system" })!)).toBe(
@@ -205,19 +205,19 @@ describe("authzTruth — an absent claim is unknown", () => {
 
   it("admits only on a definitely-true answer", () => {
     expect(show(authzTruth(roleIs, "admit"))).toBe(
-      '(currentUser.role != null) and (currentUser.role == "clerk")',
+      '(currentUser.role != null) && (currentUser.role == "clerk")',
     );
   });
 
   it("lets a deny remove unless the answer is definitely false", () => {
     expect(show(authzTruth(roleIs, "deny"))).toBe(
-      'not ((currentUser.role != null) and (currentUser.role != "clerk"))',
+      '!((currentUser.role != null) && (currentUser.role != "clerk"))',
     );
   });
 
   it("swaps the questions under `!`", () => {
     expect(show(authzTruth(not(roleIs), "admit"))).toBe(
-      '(currentUser.role != null) and (currentUser.role != "clerk")',
+      '(currentUser.role != null) && (currentUser.role != "clerk")',
     );
   });
 
@@ -231,7 +231,7 @@ describe("authzTruth — an absent claim is unknown", () => {
   it("guards each atom of a disjunction by the claims it reads", () => {
     const e = bin("||", roleIs, bin("==", claim("dept"), str("ops")));
     expect(show(authzTruth(e, "admit"))).toBe(
-      '((currentUser.role != null) and (currentUser.role == "clerk")) or ((currentUser.dept != null) and (currentUser.dept == "ops"))',
+      '((currentUser.role != null) && (currentUser.role == "clerk")) || ((currentUser.dept != null) && (currentUser.dept == "ops"))',
     );
   });
 
