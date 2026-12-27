@@ -8,6 +8,10 @@
 //   node scripts/rewrite-pass.mjs check-order [n] [file…]  apply every step to n files in
 //                                                  two orders and compare
 //
+// After `apply all`, the typing ledger's keys have moved; re-key it once, or
+// its test is red:
+//   LOOM_TYPING_DIFF_REKEY=origin/main npx vitest run test/system/typing-differential.test.ts
+//
 // A step is a script that takes `[--dry-run] <file>…`, prints `write <file>` or
 // `same <file>` for each, and exits 0, or 2 when it leaves something to a
 // person.  Needs `npm run build`.
