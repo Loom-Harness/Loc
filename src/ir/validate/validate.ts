@@ -84,6 +84,7 @@ import { validateObservers } from "./checks/observe-checks.js";
 import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
 import { validateOrglessGates } from "./checks/orgless-gate-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
+import { validatePartListOrder } from "./checks/part-order-checks.js";
 import { validatePermissionRefs } from "./checks/permission-ref-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
 import { validatePortBindings, validatePortContext } from "./checks/port-checks.js";
@@ -553,6 +554,7 @@ function validateLoomModelIn(
     validatePersistedTableCollisions(c, diags);
     validateReservedTableNames(c, diags);
     validateEntityPartParams(c, diags);
+    validatePartListOrder(c, diags);
     validateResponseRecords(c, diags);
     validateAggregateTestBodies(c, diags);
     validateTestStatementVocabulary(c, diags);

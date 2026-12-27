@@ -28,6 +28,11 @@ export interface Into {
 }
 
 export const messages = {
+  "loom.containment-order-lost": (p: { list: string }) =>
+    `\`${p.list}\` is set to a sorted list, and the sort would be lost: a part list always reads in ` +
+    `the order its parts were added.  Sort it where it is read ` +
+    `(\`${p.list}.sortBy(…)\` in a \`derived\`, a query or a page), or, for an order the user picks, ` +
+    `give the part a field such as \`rank\` and sort by that.`,
   "loom.containment-cycle": (p: { agg: unknown; chain: unknown; part: unknown }) =>
     `Aggregate '${p.agg}' has a containment cycle: ${p.chain}. An aggregate is loaded as a ` +
     `whole, so a part that contains itself (directly or through a chain) has no finite shape. ` +

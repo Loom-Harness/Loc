@@ -189,6 +189,20 @@ function eagerContainsOf(agg: EnrichedAggregateIR): { c: ContainmentIR; part: En
     .filter((x): x is { c: ContainmentIR; part: EntityPartIR } => !!x.part);
 }
 
+/** The query for the rows of a part table.  A part list is read ordered by `id`:
+ *  ids are UUIDv7 and one process makes them in increasing order, also within a
+ *  millisecond, so that is the order the parts were made in.  A single part has
+ *  no order. */
+function partRowsQuery(
+  c: ContainmentIR,
+  childTable: string,
+  dbExpr: string,
+  where: string,
+): string {
+  const rows = `await ${dbExpr}.select().from(schema.${childTable}).where(${where})`;
+  return c.collection ? `${rows}.orderBy(schema.${childTable}.id)` : rows;
+}
+
 /** Bulk-load every containment (collection + singular) into a per-parent
  *  `Map` keyed off the already-loaded `rootIds`, emitted at 4-space
  *  indent against its `conn`.  Shared verbatim by the two array-returning
@@ -203,7 +217,7 @@ function bulkLoadContainmentLines(
 ): string[] {
   return eagerContains.flatMap(({ c, part }) => {
     const childTable = tsTableConst(part.name);
-    const head = `    const ${storedLocal(c.name)}Rows = await ${CONN}.select().from(schema.${childTable}).where(inArray(schema.${childTable}.parentId, ${ids}));`;
+    const head = `    const ${storedLocal(c.name)}Rows = ${partRowsQuery(c, childTable, CONN, `inArray(schema.${childTable}.parentId, ${ids})`)};`;
     // Load this part's OWN nested containments first (keyed by its row ids) so
     // the hydrate below can reference their `<name>ByParent` maps.  Empty for a
     // leaf part → byte-identical single-level output.
@@ -258,7 +272,7 @@ function nestedContainLoads(
       const ncTable = tsTableConst(ncPart.name);
       const rowsLocal = `${storedLocal(nc.name)}Rows`;
       const out = [
-        `${indent}const ${rowsLocal} = await ${dbExpr}.select().from(schema.${ncTable}).where(inArray(schema.${ncTable}.parentId, ${rowsVar}.map((r) => r.id)));`,
+        `${indent}const ${rowsLocal} = ${partRowsQuery(nc, ncTable, dbExpr, `inArray(schema.${ncTable}.parentId, ${rowsVar}.map((r) => r.id))`)};`,
         // Recurse deeper before grouping THIS level.
         ...nestedContainLoads(ncPart, rowsLocal, dbExpr, indent, agg, ctx),
       ];
@@ -460,13 +474,13 @@ function txCallbackBody(
     const nested = nestedContainLoads(part, `${storedLocal(c.name)}Rows`, "tx", "      ", agg, ctx);
     if (c.collection) {
       return [
-        `      const ${storedLocal(c.name)}Rows = await tx.select().from(schema.${childTable}).where(eq(schema.${childTable}.parentId, id));`,
+        `      const ${storedLocal(c.name)}Rows = ${partRowsQuery(c, childTable, "tx", `eq(schema.${childTable}.parentId, id)`)};`,
         ...nested,
         `      const ${storedLocal(c.name)} = ${storedLocal(c.name)}Rows.map((r) => ${hydrateEntityExpr(part, "r", agg, ctx)});`,
       ];
     }
     return [
-      `      const ${storedLocal(c.name)}Rows = await tx.select().from(schema.${childTable}).where(eq(schema.${childTable}.parentId, id)).limit(1);`,
+      `      const ${storedLocal(c.name)}Rows = ${partRowsQuery(c, childTable, "tx", `eq(schema.${childTable}.parentId, id)`)}.limit(1);`,
       ...nested,
       `      const ${storedLocal(c.name)} = ${storedLocal(c.name)}Rows.length > 0 ? ${hydrateEntityExpr(part, `${storedLocal(c.name)}Rows[0]!`, agg, ctx)} : null;`,
     ];

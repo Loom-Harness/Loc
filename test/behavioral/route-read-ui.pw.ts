@@ -200,3 +200,20 @@ test("a list read through a handle shows its rows, its total and its empty text"
   await expect(page.getByTestId("handle-list")).toHaveText("no seats");
   await expect(page.getByTestId("handle-table").locator("th").first()).toHaveText("Name");
 });
+
+test("a page reads the response record a route answers: one, a list, a page and a hand-written one", async ({
+  page,
+}) => {
+  const id = await seat(page, "Balcony", 12);
+  await page.goto(`/seat-records/${id}`);
+  await expect(page.getByTestId("record-one")).toHaveText("Balcony");
+  await expect(page.getByTestId("record-list")).toHaveText("Balcony");
+  await expect(page.getByTestId("record-page")).toContainText("Balcony");
+  await expect(page.getByTestId("note-label")).toHaveText("Balcony");
+  // Each value element carries the test id the page gives it, an empty one too.
+  await expect(page.getByTestId("note-price")).toHaveText(/12\.50/);
+  await expect(page.getByTestId("note-at")).toContainText(String(new Date().getFullYear()));
+  await expect(page.getByTestId("note-until")).toHaveText("—");
+  await expect(page.getByTestId("note-block")).toHaveText("B");
+  await expect(page.getByTestId("note-side")).toHaveText("left");
+});
