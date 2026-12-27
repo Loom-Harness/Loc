@@ -289,7 +289,6 @@ export const SITES = {
     "WorkflowIR.instanceWireShape",
     "WorkflowIR.params",
     "WorkflowIR.stateFields",
-    "WorkflowIR.statements",
     "WorkflowIR.subscriptions",
   ]),
   /** Sites the walk deliberately does NOT name as its own, because it reaches
@@ -308,7 +307,9 @@ export const SITES = {
    *  - `ExistsReadIR.args` are the row-free subterms of their `exists` node's
    *    own `where` — the very same objects, which the walk reaches there.
    *  - `ProjectionQueryIR.rowMasks` and `joinMasks` hold the predicates of the `mask unless`
-   *    fields the row reads, which the walk reaches on those fields. */
+   *    fields the row reads, which the walk reaches on those fields.
+   *  - `WorkflowIR.statements` is the body of the workflow's primary `create`,
+   *    the same array, which the walk reaches on that create. */
   aliased: new Set<string>([
     "BoundedContextIR.siblingValueObjects",
     "ExistsReadIR.args",
@@ -324,6 +325,7 @@ export const SITES = {
     "EnrichedDeclaredSystemIR.tenancyViews",
     "ProjectionQueryIR.joinMasks",
     "ProjectionQueryIR.rowMasks",
+    "WorkflowIR.statements",
   ]),
   inert: new Map<string, string>([]),
 } as const;
@@ -365,10 +367,14 @@ function forEachBodyExpr(body: Body, visit: (e: ExprIR, site: string) => void): 
   }
 }
 
+/** An alias lists nodes another body already holds, so it is skipped: a check
+ *  would report each of its findings once per listing. */
 const exprsOf =
   (visit: ExprVisitor) =>
-  (body: Body): void =>
+  (body: Body): void => {
+    if (body.alias) return;
     forEachBodyExpr(body, (expr, site) => visit({ expr, source: body.source, site, ui: body.ui }));
+  };
 
 /** {@link forEachModelExpr} narrowed to one bounded context — every
  *  expression a context holds (aggregates, workflows, finds, handlers, …),
