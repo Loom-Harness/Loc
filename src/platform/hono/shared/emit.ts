@@ -2924,7 +2924,7 @@ export function generateTypeScriptForContexts(
     writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
     if (anyTimerUsesCron(ownedTimers)) {
-      out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
+      out.set(schedulerFile("cron-tick"), kitFile("node", schedulerFile("cron-tick")));
     }
     if (ownedTimers.some((t) => t.cadence.kind !== "cron")) {
       out.set(schedulerFile("interval-tick"), kitFile("node", schedulerFile("interval-tick")));
@@ -3269,8 +3269,6 @@ function projectPackageJson(
     : { ...pins.dependencies };
   const devDependencies = {
     ...(mikro ? { ...devDepsNoDrizzle } : { ...pins.devDependencies }),
-    // pg-boss (the durable cron-timer store, scheduling.md) ships its
-    // own types, so no @types devDep is needed for the timer path.
     // Types for the amqplib broker dep — devDep so the
     // generated project's `tsc --noEmit` resolves `import amqp from "amqplib"`.
     ...(opts.withRabbitChannels ? { "@types/amqplib": "0.10.8" } : {}),
@@ -3323,11 +3321,9 @@ function projectPackageJson(
           // OIDC token verification (D-AUTH-OIDC) — jose owns JWKS fetch +
           // signature/claims validation in the generated verifier.
           ...(opts.withOidc ? { jose: JOSE_VERSION } : {}),
-          // Durable timer scheduler (scheduling.md) — pg-boss runs
-          // cron: timers as Postgres-backed durable jobs (single-fire + retry);
-          // cron-parser computes the previous boundary for the coalesce-once
-          // catch-up.  An `every:`-only deployable needs neither (in-process).
-          ...(opts.withCronTimers ? { "pg-boss": "12.38.0", "cron-parser": "5.10.2" } : {}),
+          // cron-parser reads a `cron:` timer's scheduled times; an
+          // `every:`-only deployable needs no dependency.
+          ...(opts.withCronTimers ? { "cron-parser": "5.10.2" } : {}),
           // Broker transport — ioredis (MIT, design §6a)
           // speaks RESP to the compose-provisioned Valkey sidecar.
           ...(opts.withRedisChannels ? { ioredis: "5.11.1" } : {}),
@@ -3714,7 +3710,7 @@ function indentBlock(text: string): string {
  * `opts` carries the browser's answers, each defaulting to the deployed
  * behaviour: `verifier: "dev-stub"` (no IdP is reachable from the preview),
  * `infra: "in-process"` (no broker and no second Postgres connection — the
- * brokers become one in-memory transport and `cron:` timers run in-process),
+ * brokers become one in-memory transport),
  * and `channelTransport` (the seam an emulated broker plugs into).
  */
 function renderProjectBootTs(cfg: ProjectEntryConfig): string {
@@ -3883,6 +3879,16 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     cfg.dropsClosedOrgs
       ? `${T.dropClosedOrgs}(${dispatcher}${handle === undefined ? "" : `, ${handle}`})`
       : dispatcher;
+  // A tick goes out the way a command's events do: a durable one is captured
+  // in the outbox, a broker-bound one published.
+  const timerChain = (): string => {
+    const captured = outboxRelay
+      ? `${T.createOutboxDispatcher}(db, inProcessEvents)`
+      : "inProcessEvents";
+    return timerTicksOverBroker
+      ? `${T.channelPublishTee}(channelTransports, ${captured})`
+      : captured;
+  };
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
 const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
@@ -4004,15 +4010,10 @@ const stopOutboxRelay = (): void => {
 }${
   hasTimers
     ? `// Timer sources: infrastructure fires tick events on a
-// wall-clock cadence.  cron: timers run on pg-boss (durable, retried,
-// single-fire across replicas); every: timers run in-process under an
-// advisory lock.  \`infra: "in-process"\` runs both in this process alone:
-// no pg-boss (it opens its own Postgres connection) and no lock.
-const stopTimers = await ${T.startTimerScheduler}(db, ${
-        timerTicksOverBroker
-          ? `${T.channelPublishTee}(channelTransports, inProcessEvents)`
-          : "inProcessEvents"
-      }, { infra: opts.infra });
+// wall-clock cadence.  A tick is an ordinary event, raised once for its
+// scheduled time or period across replicas: a durable one is recorded in the
+// outbox, like a command's events.
+const stopTimers = await ${T.startTimerScheduler}(db, ${timerChain()});
 `
     : ""
 }`;
@@ -4101,8 +4102,8 @@ export interface BootOptions {
    *  ${DEV_AUTH_ENV}=1.  \`"dev-stub"\`: always the dev stub, switched on. */
   verifier?: "configured" | "dev-stub";
   /** \`"external"\` (default): broker drivers from CHANNEL_*_URL and
-   *  pg-boss for \`cron:\` timers.  \`"in-process"\`: one in-memory transport for
-   *  every channel binding and an in-process \`cron:\` loop — no durability,
+   *  timers over the database.  \`"in-process"\`: one in-memory transport for
+   *  every channel binding — no durability,
    *  no retry, no cross-replica single-fire. */
   infra?: "external" | "in-process";${
     cfg.databases

@@ -1,7 +1,7 @@
 // The node kit's scheduler pieces (`kit/node/platform/scheduler`), run as the
 // real source a deployable with timers ships.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createInProcessCronBoss } from "~/platform/scheduler/cron-boss";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createCronTick, scheduledAtOrBefore } from "~/platform/scheduler/cron-tick";
 import { createIntervalTick } from "~/platform/scheduler/interval-tick";
 
 describe("node kit: interval tick", () => {
@@ -45,33 +45,58 @@ describe("node kit: interval tick", () => {
   });
 });
 
-describe("node kit: in-process cron boss", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-01-01T00:00:30Z"));
-  });
-  afterEach(() => vi.useRealTimers());
+describe("node kit: cron tick", () => {
+  const at = (iso: string): number => new Date(iso).getTime();
+  /** The store's claim: one winner per scheduled time, the mark only moving on. */
+  const marks = () => {
+    let mark = 0;
+    return async (scheduled: Date): Promise<string[] | undefined> => {
+      if (scheduled.getTime() <= mark) return undefined;
+      mark = scheduled.getTime();
+      return [scheduled.toISOString()];
+    };
+  };
 
-  it("runs a scheduled worker at each cron boundary until stopped", async () => {
-    const boss = createInProcessCronBoss();
-    const worker = vi.fn().mockResolvedValue(undefined);
-    await boss.start();
-    await boss.work("q", worker);
-    await boss.schedule("q", "* * * * *", {}, {});
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(worker).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(worker).toHaveBeenCalledTimes(2);
-    await boss.stop();
-    await vi.advanceTimersByTimeAsync(120_000);
-    expect(worker).toHaveBeenCalledTimes(2);
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("reads the schedule in UTC, the scheduled instant included", () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    const nine = "2026-01-02T09:00:00.000Z";
+    expect(scheduledAtOrBefore("0 9 * * *", at(nine)).toISOString()).toBe(nine);
+    expect(scheduledAtOrBefore("0 9 * * *", at(nine) - 1).toISOString()).toBe(
+      "2026-01-01T09:00:00.000Z",
+    );
   });
 
-  it("send runs the worker at once (the catch-up replay)", async () => {
-    const boss = createInProcessCronBoss();
-    const worker = vi.fn().mockResolvedValue(undefined);
-    await boss.work("q", worker);
-    await boss.send("q", {}, {});
-    expect(worker).toHaveBeenCalledTimes(1);
+  it("raises one tick per scheduled time across two replicas", async () => {
+    const claim = marks();
+    const dispatch = vi.fn().mockResolvedValue(undefined);
+    const replicas = [1, 2].map(() => createCronTick("t", "* * * * *", claim, dispatch));
+    for (const second of ["00", "30"]) {
+      for (const tick of replicas) await tick(at(`2026-01-01T00:01:${second}Z`));
+    }
+    expect(dispatch.mock.calls).toEqual([["2026-01-01T00:01:00.000Z"]]);
+  });
+
+  it("raises one tick, for the latest time, after downtime", async () => {
+    const dispatch = vi.fn().mockResolvedValue(undefined);
+    const tick = createCronTick("t", "0 * * * *", marks(), dispatch);
+    await tick(at("2026-01-01T05:30:00Z"));
+    expect(dispatch.mock.calls).toEqual([["2026-01-01T05:00:00.000Z"]]);
+  });
+
+  it("asks a failed claim again, and never raises a claimed tick twice", async () => {
+    const claim = vi
+      .fn<(scheduled: Date) => Promise<string[] | undefined>>()
+      .mockRejectedValueOnce(new Error("database down"))
+      .mockResolvedValue(["tick"]);
+    const dispatch = vi.fn().mockRejectedValue(new Error("boom"));
+    const tick = createCronTick("t", "0 * * * *", claim, dispatch);
+    const now = at("2026-01-01T05:00:01Z");
+    await tick(now);
+    await tick(now);
+    await tick(now);
+    expect(claim).toHaveBeenCalledTimes(2);
+    expect(dispatch).toHaveBeenCalledTimes(1);
   });
 });

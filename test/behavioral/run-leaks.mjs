@@ -37,7 +37,7 @@ import { promisify } from "node:util";
 import pg from "pg";
 import { MIGRATOR_IMPORT, applyMigrationsStmt, databasesOfDeployable } from "./emitted-schema.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
-import { NO_CRON, cases, ddds, generateHere } from "./generated-app.mjs";
+import { cases, ddds, generateHere } from "./generated-app.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { diffLineFiles, writeLineFiles } from "../_helpers/line-files.ts";
 
@@ -130,7 +130,7 @@ async function sweepCase(c) {
       const bundle = join(work, `${t.deployable.name}.mjs`);
       const entry = join(work, `${t.deployable.name}.entry.mts`);
       writeFileSync(entry, entrySource(dir, t.facts, databases?.urls));
-      await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "error", plugins: [NO_CRON] });
+      await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "error" });
       fakes.backendStarting();
       reports.push(await inWorker(bundle, { ...fakes.env, ...databases?.env, SCRAPE_TOKEN, LOG_LEVEL: "silent", SECURE_TRANSPORT: "false", OIDC_ISSUER: "http://127.0.0.1:1", OIDC_CLIENT_ID: "sweep", OIDC_AUDIENCE: "sweep" }));
     } finally {

@@ -255,7 +255,7 @@ async function start(
       // the engine's choice: the configured one (under `auth { oidc }`, the
       // generated OIDC verifier against the infra worker's fake identity
       // provider) or the dev stub.  Its brokers are the infra worker's
-      // emulated ones (one facade per binding), and `cron:` runs in-process.
+      // emulated ones (one facade per binding).
       const broker = infra ? new BrokerClient(infra) : null;
       const booted = await mod.bootApp(db, {
         verifier,

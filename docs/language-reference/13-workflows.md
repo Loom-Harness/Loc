@@ -1043,7 +1043,9 @@ Gates (`src/language/validators/timer.ts` for the cadence, `src/ir/validate/chec
 
 Every timer fires once per period across the replicas of its owning deployable and across deployables that share its storage ([D-TIMER-SINGLE-FIRE](../decisions/D-TIMER-SINGLE-FIRE.md)).
 
-A `cron:` timer runs on its backend's durable job runner. Single-fire across replicas, automatic retry and missed-boundary catch-up come from the runner, not from Loom.
+A `cron:` timer on node fires one tick per scheduled time across replicas, read in UTC. A poll claims the latest scheduled time by moving the timer's "last fired" mark in `__timer_runs` forward, in the transaction that writes the tick's delivery rows; only the replica that moved the mark raises the tick. After downtime there is one catch-up tick, for the most recent missed time; a timer's first boot records a mark and replays nothing. A tick is then an ordinary event: a listener on a durable channel is retried and parked by the delivery rule, and the timer itself has no retry count. An `at: datetime` field carries the scheduled time.
+
+On the frozen backends a `cron:` timer runs on the backend's job runner, and these differ from the node promise: the runner retries a failed body by its own count, the tick is not written in one transaction with a mark, and the time zone and missed-run behaviour are the runner's.
 
 An `every:` timer runs in-process. It polls at half the period, and each poll claims the current period in the `__timer` table with one upsert that advances the row only when it is behind. Only the poll that advances it dispatches the tick. On node the period comes from the process clock (the one a test's `advance` moves), and on the other backends from the database clock; the claim only moves forward, so clock skew between replicas cannot fire a period twice. A period is fired at most once: a replica that dies between the claim and the dispatch loses that period's fire. Periods during which no replica ran are skipped, not replayed.
 
@@ -1054,19 +1056,25 @@ if (!claimed) return; // another poll — on any replica — already fired this 
 await events.dispatch(build());
 ```
 
-The `cron:` runners, per backend:
+The `cron:` timer, per backend:
 
 ::: tabs backend
 == node
 ```ts
-// scheduler.ts — pg-boss recurring job (+ a _timer_runs catch-up ledger)
-const queue = "timer_nightly";
-await boss.createQueue(queue);
-await boss.work(queue, async () => {
-  await events.dispatch({ type: "SweepTick", at: new Date() });
-  baseLogger.info({ event: "timer_fired", timer: "nightly" });
-});
-await boss.schedule(queue, "0 2 * * *", {}, { retryLimit: 3, retryBackoff: true });
+// host/scheduler.ts — one claim per scheduled time (platform/scheduler/cron-tick.ts)
+const tick = createCronTick(
+  "sweep",
+  "0 2 * * *",
+  (at) => {
+    const event: Events.DomainEvent = { type: "SweepTick", at: at };
+    return rows.tick("timer_sweep", at, async (tx) =>
+      events.recordDurable ? events.recordDurable([event], tx) : [event],
+    );
+  },
+  (event) => events.dispatch(event),
+);
+await tick();
+const handle = setInterval(() => void tick(), 1000);
 ```
 == dotnet
 ```csharp

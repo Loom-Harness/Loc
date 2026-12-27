@@ -3,24 +3,22 @@
 // A `timerSource` fires a plain domain event on a wall-clock cadence.  This
 // builder renders `scheduler.ts`, splitting the owned timers by cadence:
 //
-//   • `cron:` timers run on **pg-boss** — a Postgres-backed durable job queue.
-//     pg-boss owns single-fire across replicas (native, no advisory lock),
-//     persists each run, and retries a failed body with backoff.  pg-boss does
-//     NOT back-fill a cron window missed while every replica was down (its
-//     `shouldSendIt` gate only sends when the last boundary is < 60s old), so a
-//     tiny `_timer_runs` watermark drives a **coalesce-once catch-up** on
-//     boot: if the previous boundary is > 60s old and later than the last
-//     recorded fire, we replay it exactly once.
+//   • `cron:` timers fire once per scheduled time, in UTC.  A poll reads the
+//     latest scheduled time and claims it by moving the timer's mark in
+//     `_timer_runs` forward, in the transaction that writes the tick's delivery
+//     rows.  Only the replica that moved the mark raises the tick.  After
+//     downtime the latest scheduled time is newer than the mark, so there is
+//     one catch-up tick (`kit/node/platform/scheduler/cron-tick.ts`).
 //
 //   • `every:` (sub-minute) timers stay **in-process**: a `setInterval` poll at
 //     half the period, each poll claiming the current period's row in
 //     `_timer` (`timerClaimSql`, decision D-TIMER-SINGLE-FIRE).  One
 //     replica — or one deployable on a shared storage — wins each period.
 //     Durability is meaningless for a high-frequency poll — resume-at-next-
-//     period is the correct behaviour — and pg-boss cron is minute-granular.
+//     period is the correct behaviour.
 //
-// Every tick constructs its event struct and dispatches it through the SAME
-// in-process dispatcher the sagas route through, so an `on(t)` / `create(t) by`
+// Every tick constructs its event struct and dispatches it the way a command's
+// events go out, so an `on(t)` / `create(t) by`
 // reactor fires with no new machinery.  Emitted ONLY when the deployable owns at
 // least one timerSource; a timer-free deployable is byte-identical to before.
 
@@ -39,13 +37,13 @@ import { timerClaimSql, timerPollMs } from "../../../util/timer.js";
  *  datetimes get the fire time, id fields get a fresh id (a new saga instance
  *  per tick — the `create(t) by t.<id>` semantics), and any other scalar gets a
  *  type-safe zero. */
-function tickFieldValue(field: FieldIR): string {
+function tickFieldValue(field: FieldIR, at: string): string {
   const t = field.type;
   if (t.kind === "id") return `${T.Ids}.new${t.targetName}Id()`;
   if (t.kind === "primitive") {
     switch (t.name) {
       case "datetime":
-        return "new Date()";
+        return at;
       case "date":
         // The fire time's UTC calendar date — `datetime.toDate()`'s rule.
         return tsTodayCalendarDate();
@@ -69,15 +67,15 @@ function tickFieldValue(field: FieldIR): string {
 
 /** The object literal that constructs one tick event: the `type` discriminator
  *  plus every declared field, synthesised. */
-function tickStruct(event: EventIR): string {
+function tickStruct(event: EventIR, at = "new Date()"): string {
   const parts = [
     `type: "${event.name}"`,
-    ...event.fields.map((f) => `${f.name}: ${tickFieldValue(f)}`),
+    ...event.fields.map((f) => `${f.name}: ${tickFieldValue(f, at)}`),
   ];
   return `{ ${parts.join(", ")} }`;
 }
 
-/** Split a deployable's owned timers by cadence — cron (→ pg-boss, durable) vs
+/** Split a deployable's owned timers by cadence — cron (claimed per scheduled time) vs
  *  interval (→ in-process). */
 function partitionByCadence(timers: readonly TimerSourceIR[]): {
   cron: TimerSourceIR[];
@@ -91,9 +89,8 @@ function partitionByCadence(timers: readonly TimerSourceIR[]): {
   return { cron, interval };
 }
 
-/** Whether any owned timer uses a real cron expression.  Gates the durable
- *  `pg-boss` + `cron-parser` dependencies (a deployable with only `every:`
- *  timers needs neither). */
+/** Whether any owned timer uses a real cron expression.  Gates the
+ *  `cron-parser` dependency. */
 export function anyTimerUsesCron(timers: readonly TimerSourceIR[]): boolean {
   return timers.some((ts) => ts.cadence.kind === "cron");
 }
@@ -103,8 +100,8 @@ export function anyTimerUsesCron(timers: readonly TimerSourceIR[]): boolean {
  *  database's. */
 const NOW_SLOT = "__NOW_MS__";
 
-/** `platform/timers.store.ts`: the timers' own rows — the `cron:` catch-up
- *  watermark and the `every:` period claim.  Both are platform rows, plain SQL
+/** `platform/timers.store.ts`: the timers' own rows — the `cron:` "last fired"
+ *  mark and the `every:` period claim.  Both are platform rows, plain SQL
  *  on either adapter: drizzle spells a statement `execute(sql`…`)` answering
  *  `{ rows }`, MikroORM `execute(sql, params)` answering the
  *  rows.  The scheduler names a timer; it never hands the store a statement. */
@@ -115,19 +112,20 @@ export function renderTimerStore(
 ): string {
   const { cron, interval } = partitionByCadence(timers);
   const runs = tables.ref("timerRuns");
-  // One statement over the timer named `queue`, or over none.
-  const rows = (text: string, conn = "conn"): string =>
+  const run = (text: string, conn = "conn"): string =>
     usingMikro
-      ? `(await ${conn}.execute(${JSON.stringify(text.replace("${queue}", "?"))}${text.includes("${queue}") ? ", [queue]" : ""})) as unknown[]`
-      : `(await ${conn}.execute(${T.sql}\`${text}\`)).rows as unknown[]`;
-  const run = (text: string, conn?: string): string =>
-    rows(text, conn).replace(/^\((await .*)\)(?:\.rows)? as unknown\[\]$/s, "$1");
+      ? `await ${conn}.execute(${JSON.stringify(text)})`
+      : `await ${conn}.execute(${T.sql}\`${text}\`)`;
   const schema = tables.schemaRef();
   const ddl = [
     ...(schema === undefined ? [] : [`CREATE SCHEMA IF NOT EXISTS ${schema}`]),
     `CREATE TABLE IF NOT EXISTS ${runs} (timer text PRIMARY KEY, last_fired_at timestamptz NOT NULL DEFAULT now())`,
   ];
-  const mark = `INSERT INTO ${runs} (timer, last_fired_at) VALUES (\${queue}, now()) ON CONFLICT (timer)`;
+  // The mark only moves forward, so one caller per scheduled time gets a row.
+  const claimAt = (timer: string, at: string): string =>
+    `INSERT INTO ${runs} AS t (timer, last_fired_at) VALUES (${timer}, ${at}) ON CONFLICT (timer)`;
+  const onward =
+    "DO UPDATE SET last_fired_at = EXCLUDED.last_fired_at WHERE t.last_fired_at < EXCLUDED.last_fired_at RETURNING t.timer";
   const claims = interval.flatMap((ts) =>
     ts.cadence.kind === "every"
       ? [
@@ -154,8 +152,8 @@ export function renderTimerStore(
     "  return {",
     ...(cron.length > 0
       ? [
-          "    /** Create the watermark table.  Self-owned, as pg-boss owns its schema, so",
-          "     *  it never enters a migration. */",
+          "    /** Create the watermark table.  Self-owned, so it never enters a",
+          "     *  migration. */",
           "    async prepare(): Promise<void> {",
           // The table is DDL: it is created as the migrator, which the runtime role is not.
           ...(usingMikro
@@ -166,19 +164,26 @@ export function renderTimerStore(
                 "      });",
               ]),
           "    },",
-          "    /** Record that `queue` fired now. */",
-          "    async fired(queue: string): Promise<void> {",
-          `      ${run(`${mark} DO UPDATE SET last_fired_at = now()`)};`,
+          "    /** Record `at` as `timer`'s first mark, unless it has one. */",
+          "    async baseline(timer: string, at: Date): Promise<void> {",
+          usingMikro
+            ? `      await conn.execute(${JSON.stringify(`${claimAt("?", "?")} DO NOTHING`)}, [timer, at]);`
+            : `      await conn.execute(${T.sql}\`${claimAt("${timer}", "${at}")} DO NOTHING\`);`,
           "    },",
-          "    /** Record now as `queue`'s first watermark, unless it has one. */",
-          "    async baseline(queue: string): Promise<void> {",
-          `      ${run(`${mark} DO NOTHING`)};`,
-          "    },",
-          "    async lastFired(queue: string): Promise<Date | undefined> {",
-          `      const seen = ${rows(`SELECT last_fired_at FROM ${runs} WHERE timer = \${queue}`)};`,
-          "      // The driver returns timestamptz as a string — coerce before compare.",
-          "      const raw = (seen[0] as { last_fired_at: string | Date } | undefined)?.last_fired_at;",
-          "      return raw != null ? new Date(raw) : undefined;",
+          "    /** Claim the scheduled time `at` of `timer`, and run `record` in the same",
+          "     *  transaction.  Answers undefined to every caller but the first. */",
+          "    async tick<T>(timer: string, at: Date, record: (tx: unknown) => Promise<T>): Promise<T | undefined> {",
+          usingMikro
+            ? lines(
+                "      return conn.transactional(async (tx) => {",
+                `        const won = (await tx.execute(${JSON.stringify(`${claimAt("?", "?")} ${onward}`)}, [timer, at])) as unknown[];`,
+              )
+            : lines(
+                "      return conn.transaction(async (tx) => {",
+                `        const won = (await tx.execute(${T.sql}\`${claimAt("${timer}", "${at}")} ${onward}\`)).rows;`,
+              ),
+          "        return won.length > 0 ? record(tx) : undefined;",
+          "      });",
           "    },",
         ]
       : []),
@@ -199,8 +204,11 @@ export function renderTimerStore(
   );
 }
 
-/** The pg-boss durable block for the `cron:` timers (one queue + worker +
- *  schedule + coalesce-once catch-up per timer). */
+/** How often a `cron:` timer asks whether a scheduled time has passed. */
+const CRON_POLL_MS = 1000;
+
+/** The `cron:` timers: a poll per timer over the kit's tick, which claims each
+ *  scheduled time once (`platform/scheduler/cron-tick.ts`). */
 function cronBlock(
   timers: readonly TimerSourceIR[],
   eventByName: Map<string, EventIR>,
@@ -209,53 +217,34 @@ function cronBlock(
   const jobs = timers.flatMap((ts) => {
     if (ts.cadence.kind !== "cron") return [];
     const event = eventByName.get(ts.event);
-    const struct = event ? tickStruct(event) : `{ type: "${ts.event}" }`;
-    const queue = `timer_${ts.name}`;
+    const struct = event ? tickStruct(event, "at") : `{ type: "${ts.event}" }`;
+    const queue = JSON.stringify(`timer_${ts.name}`);
     const cronLit = JSON.stringify(ts.cadence.cron);
-    const nameLit = JSON.stringify(ts.name);
     return [
       lines(
-        `  // timerSource ${ts.name} { for: ${ts.event}, cron: ${ts.cadence.cron} } — durable (pg-boss)`,
+        `  // timerSource ${ts.name} { for: ${ts.event}, cron: ${ts.cadence.cron} } — UTC, one tick per scheduled time`,
         `  {`,
-        `    const queue = ${JSON.stringify(queue)};`,
-        `    await boss.createQueue(queue);`,
-        `    await boss.work(queue, async () => {`,
-        `      await events.dispatch(${struct});`,
-        `      await rows.fired(queue);`,
-        `      baseLogger.info({ event: "timer_fired", timer: ${nameLit} });`,
-        `    });`,
-        `    // Durable schedule: single-fire across replicas + retry with backoff.`,
-        `    await boss.schedule(queue, ${cronLit}, {}, { retryLimit: 3, retryBackoff: true });`,
-        `    // Coalesce-once catch-up: pg-boss does not back-fill a boundary missed`,
-        `    // while every replica was down.  On the FIRST boot (no watermark) we`,
-        `    // establish a baseline WITHOUT retro-firing — a fresh deploy must not`,
-        `    // replay historical boundaries.  On a later boot, if the previous`,
-        `    // boundary is > 60s old (outside pg-boss's own send window, so no`,
-        `    // double-fire) and later than the last recorded run, replay it once.`,
-        `    {`,
-        `      const prev = ${T.CronExpressionParser}.parse(${cronLit}, { currentDate: new Date() }).prev().toDate();`,
-        `      const ageSec = (Date.now() - prev.getTime()) / 1000;`,
-        `      const last = await rows.lastFired(queue);`,
-        `      if (!last) {`,
-        `        await rows.baseline(queue);`,
-        `      } else if (ageSec >= 60 && last.getTime() < prev.getTime()) {`,
-        `        await boss.send(queue, {}, { singletonKey: prev.toISOString() });`,
-        `        baseLogger.info({ event: "timer_catchup", timer: ${nameLit}, boundary: prev.toISOString() });`,
-        `      }`,
-        `    }`,
+        // The first boot records a mark without firing: a new deployment does
+        // not replay the times before it existed.
+        `    await rows.baseline(${queue}, ${T.scheduledAtOrBefore}(${cronLit}, Date.now()));`,
+        `    const tick = ${T.createCronTick}(`,
+        `      ${JSON.stringify(ts.name)},`,
+        `      ${cronLit},`,
+        `      (at) => {`,
+        `        const event: Events.DomainEvent = ${struct};`,
+        `        return rows.tick(${queue}, at, async (tx) =>`,
+        `          events.recordDurable ? events.recordDurable([event], tx) : [event],`,
+        `        );`,
+        `      },`,
+        `      (event) => events.dispatch(event),`,
+        `    );`,
+        `    await tick();`,
+        `    const handle = setInterval(() => void tick(), ${CRON_POLL_MS});`,
+        `    disposers.push(() => clearInterval(handle));`,
         ...(testClock
           ? [
-              `    // An advance of the test clock is downtime the timer slept through:`,
-              `    // one catch-up tick when a boundary fell inside it.`,
-              `    disposers.push(`,
-              `      ${T.onClockAdvance}(async (from, to) => {`,
-              `        const boundary = ${T.CronExpressionParser}.parse(${cronLit}, { currentDate: new Date(to), tz: "UTC" }).prev().toDate();`,
-              `        if (boundary.getTime() <= from) return;`,
-              `        await events.dispatch(${struct});`,
-              `        await rows.fired(queue);`,
-              `        baseLogger.info({ event: "timer_fired", timer: ${nameLit} });`,
-              `      }),`,
-              `    );`,
+              `    // An advance of the test clock is time the timer slept through.`,
+              `    disposers.push(${T.onClockAdvance}((_from, to) => tick(to)));`,
             ]
           : []),
         `  }`,
@@ -264,25 +253,9 @@ function cronBlock(
   });
 
   return [
-    "  // ── cron timers: pg-boss (durable, retried, single-fire across replicas) ──",
-    '  // `infra: "in-process"` swaps in the in-memory stand-in: pg-boss',
-    "  // opens its own Postgres connection, which not every host has.",
-    `  const boss: ${TT.CronBoss} =`,
-    '    opts.infra === "in-process"',
-    `      ? ${T.createInProcessCronBoss}()`,
-    `      : new ${T.PgBoss}({ connectionString: process.env.MIGRATOR_DATABASE_URL ?? process.env.DATABASE_URL });`,
-    '  boss.on("error", (err) =>',
-    '    baseLogger.error({ event: "timer_emit_failed", timer: "(pg-boss)",',
-    "      error: err instanceof Error ? err.message : String(err) }),",
-    "  );",
-    "  await boss.start();",
-    "  // Watermark for the coalesce-once catch-up (pg-boss has no missed-window",
-    "  // back-fill).  Self-owned — created here like pg-boss creates its own",
-    "  // schema, so it never enters the domain MigrationsIR.",
+    "  // ── cron timers: each scheduled time is claimed by one replica ──",
+    "  // The mark table is self-owned, so it never enters the domain MigrationsIR.",
     "  await rows.prepare();",
-    "  disposers.push(async () => {",
-    "    await boss.stop();",
-    "  });",
     "",
     ...jobs,
   ];
@@ -364,21 +337,17 @@ export function renderTimerScheduler(
 
   return lines(
     "// Auto-generated — durable timer scheduler.",
-    "// cron: → pg-boss (durable, retried, single-fire); every: → in-process.",
-    tsImportSlot("pg-boss"),
-    tsImportSlot("cron-parser"),
+    "// cron: one tick per scheduled time, in UTC; every: one tick per period.",
     tsImportSlot(barrel("ids")),
     `import type * as Events from "${barrel("events")}";`,
     `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     tsImportSlot(authModule("middleware")),
     `import { baseLogger } from "${obsModule("log")}";`,
     "",
-    "// Starts every owned timer.  Async: pg-boss boot is async, and the returned",
-    "// disposer awaits a clean pg-boss shutdown.",
+    "// Starts every owned timer; the returned disposer stops them.",
     "export async function startTimerScheduler(",
     `  db: ${TT.Db},`,
     `  ${systemFrame ? "dispatcher" : "events"}: ${TT.DomainEventDispatcher},`,
-    '  opts: { infra?: "external" | "in-process" } = {},',
     "): Promise<() => Promise<void>> {",
     "  const disposers: Array<() => void | Promise<void>> = [];",
     `  const rows = ${T.openTimers}(db, ${T.systemScope}("timers"));`,
@@ -388,6 +357,11 @@ export function renderTimerScheduler(
           "  // system principal, with no tenant.",
           `  const events: ${TT.DomainEventDispatcher} = {`,
           `    dispatch: (event) => ${ref(tsNamed(authModule("middleware"), "runAsEventOrigin"))}({ tenant: null, causedBy: null }, () => dispatcher.dispatch(event)),`,
+          ...(cron.length > 0
+            ? [
+                `    recordDurable: dispatcher.recordDurable && ((raised, tx) => ${ref(tsNamed(authModule("middleware"), "runAsEventOrigin"))}({ tenant: null, causedBy: null }, () => dispatcher.recordDurable!(raised, tx))),`,
+              ]
+            : []),
           "  };",
         ]
       : []),
