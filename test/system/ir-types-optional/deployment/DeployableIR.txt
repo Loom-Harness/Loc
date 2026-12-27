@@ -1,0 +1,12 @@
+adapterNames
+apps
+auth
+design
+designBaseDir
+favicon
+gathers
+persistence
+targetName
+tenant
+uiFramework
+uiName
