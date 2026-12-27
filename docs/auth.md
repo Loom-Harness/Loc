@@ -1728,6 +1728,27 @@ is what it is for.
 - *what a call did.*  `if cost > 100 { emit Review { … } }` or
   `if cost > 100 { price := 100 }` shows in the event or in the new price, and
   a rule of the row may refuse what the branch wrote;
+- *which declared error a handler took*, once the sender stores it.  Recording
+  "rejected" after a limit check is an ordinary thing to do, and a refusal has no
+  `exposed(…)` to mark it with.  The same fact computed as a value has one, and so is
+  refused without it (`p.cost < 5 ? 0 : 1`):
+
+  ```ddd
+  match r {
+    Low l => { send MakeMemo { text: "cheap" } }      // accepted: tells that cost is low
+    int n => { send MakeMemo { text: "dear" } }
+  }
+  ```
+
+- *what a read found by it*.  The read is gated for the present caller; which rows it
+  found, or how many, is not followed into what the body does with them:
+
+  ```ddd
+  criterion Dear(n: int) of Product = this.cost > n
+  let found = Product.all(Dear(100))                  // 403 for a caller the mask refuses
+  let m = Memo.create(count: found.count)             // accepted: the count is stored in clear
+  ```
+
 - *hand-written code*: an `extern` operation, a port or a hatch that reads the
   row can answer or refuse as it likes;
 - *a rule tightened after rows were stored*: a stored row that breaks the new
