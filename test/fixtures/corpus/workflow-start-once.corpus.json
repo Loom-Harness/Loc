@@ -1,0 +1,6 @@
+{
+  "title": "a workflow instance is started once per key: a second command start is 409, a second start event is skipped",
+  "doc": "workflow",
+  "backends": ["node"],
+  "note": "A declared difference on the frozen backends, which run `create` again for a key that has an instance."
+}

@@ -466,6 +466,11 @@ function answerInWrite({ wf, ctx, result, er, home, writePoint }: RouteFacts) {
     : undefined;
 }
 
+/** A command start of a key that has an instance changes nothing: it is
+ *  refused, naming the workflow and the key. */
+const refuseStarted = (wf: WorkflowIR, key: string): string =>
+  `throw new ${T.DisallowedError}(\`workflow ${wf.name} already has an instance for \${${key}}\`);`;
+
 /** The body's statements and its one write, in the plan's order.  The
  *  transaction callback closes at the commit; only the spelling of each step is
  *  Hono's. */
@@ -524,12 +529,16 @@ function routeWrites(r: RouteFacts): string[] {
   head.push(...stores.open(repos, bodyInd));
   if (corrParam) {
     const fresh = allocateLiteral(wf, ctx, { keyExpr: corrParam.name });
+    // The load holds the instance to the end of the transaction
+    // (`createHoldsTransaction`), so of two first starts one is refused.
     head.push(
-      `${bodyInd}const state: ${workflowStateType(wf)} = (await ${run}.load(${corrParam.name})) ?? ${fresh};`,
+      `${bodyInd}if (await ${run}.load(${corrParam.name})) ${refuseStarted(wf, corrParam.name)}`,
+      `${bodyInd}const state: ${workflowStateType(wf)} = ${fresh};`,
     );
   } else if (streamParam) {
     head.push(
-      `${bodyInd}const { state } = await ${run}.load(${streamKey});`,
+      `${bodyInd}const { state, started } = await ${run}.load(${streamKey});`,
+      `${bodyInd}if (started) ${refuseStarted(wf, streamKey)}`,
       `${bodyInd}void state;`,
     );
   }
