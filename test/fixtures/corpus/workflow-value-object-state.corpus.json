@@ -38,7 +38,7 @@
   },
   "typing": {
     "ir-differs": {
-      "n": 2,
+      "n": 1,
       "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
     }
   }
