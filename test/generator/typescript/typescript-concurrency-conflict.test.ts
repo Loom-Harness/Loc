@@ -96,11 +96,11 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
   it("onError maps ConcurrencyError to 409 Conflict with a distinct `conflict` event", async () => {
     const routes = fileEndingWith(
       await generateSystemFiles(withPlurals(nodeSystem("is optimisticallyConcurrent"))),
-      "customer.routes.ts",
+      "platform/error-answers.ts",
     );
     expect(routes).toContain("ConcurrencyError");
     expect(routes).toContain("if (err instanceof ConcurrencyError) {");
-    expect(routes).toContain('event: "conflict", aggregate: "Customer"');
+    expect(routes).toContain('event: "conflict", ...named,');
     expect(routes).toContain(
       'return problem(409, "Conflict", err.message, "problem.version-conflict");',
     );

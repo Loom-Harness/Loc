@@ -65,9 +65,9 @@ describe("structural-conflict status — app-wide fold (enrichment)", () => {
 });
 
 describe("structural-conflict status — Hono route translation", () => {
-  const orderRoutes = async (apiBody: string) => {
+  const errorAnswers = async (apiBody: string) => {
     const files = await generateSystemFiles(SYS(apiBody));
-    return [...files.entries()].find(([p]) => p.endsWith("order.routes.ts"))?.[1] ?? "";
+    return [...files.entries()].find(([p]) => p.endsWith("platform/error-answers.ts"))?.[1] ?? "";
   };
 
   const apiRoutes = async (apiBody: string) => {
@@ -76,7 +76,7 @@ describe("structural-conflict status — Hono route translation", () => {
   };
 
   it("emits the hardcoded 409 for the unique + when arms with no override (byte-identical default)", async () => {
-    const routes = await orderRoutes("");
+    const routes = await errorAnswers("");
     expect(routes).toContain(
       'return problem(409, "Conflict", "A resource with these values already exists.", "problem.unique-conflict");',
     );
@@ -86,7 +86,7 @@ describe("structural-conflict status — Hono route translation", () => {
   });
 
   it("retargets both the runtime arm and the OpenAPI declaration under an override", async () => {
-    const routes = await orderRoutes(
+    const routes = await errorAnswers(
       "{ httpStatus UniquenessConflict -> 422 httpStatus Disallowed -> 423 }",
     );
     // Runtime arms move to the overridden status.

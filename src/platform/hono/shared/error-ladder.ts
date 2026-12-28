@@ -1,10 +1,11 @@
 // The `app.onError` of a Hono router that serves domain routes: the one ladder
 // that maps every domain fault to its RFC 7807 answer, logs it at its catalog
-// level and counts it in `domain_faults_total`.  A router serving one
-// aggregate's derived routes and a router serving an api's explicit routes
-// share it, so a fault answers, logs and counts alike wherever it is raised.
+// level and counts it in `domain_faults_total`.  The project holds it once, in
+// `platform/error-answers.ts`; a router serving one aggregate's derived routes
+// and a router serving an api's explicit routes both use it, so a fault answers,
+// logs and counts alike wherever it is raised.
 //
-// Arms are gated on what the served aggregates can raise: a model with no
+// Arms are gated on what the deployable's aggregates can raise: a model with no
 // `unique` key has no unique-violation arm, one with no versioned aggregate no
 // conflict arm.  The log lines name the aggregate only when the router serves
 // exactly one.
@@ -49,20 +50,15 @@ type StructuralStatuses = BoundedContextIR["structuralErrorStatuses"];
 
 /** What a router's ladder answers. */
 export interface ErrorLadderScope {
-  /** The contexts whose routes the router serves: the app-wide status fold and
-   *  the domain-floor answer are read off them. */
+  /** The contexts the deployable hosts: the app-wide status fold and the
+   *  domain-floor answer are read off them. */
   readonly contexts: readonly BoundedContextIR[];
-  /** The aggregates whose faults the ladder can see. */
-  readonly aggregates: readonly AggregateIR[];
-  /** The aggregate the router is for, named in each fault's log line; absent
-   *  when it serves several. */
-  readonly aggregate?: string;
-  /** The router raises the not-implemented stub's 501 (an extern body). */
+  /** Some route raises the not-implemented stub's 501 (an extern body). */
   readonly externBody: boolean;
-  /** The router serves a command handler that reaches a delete, so it
-   *  answers the still-referenced refusal (`ReferencedInUseError`). */
+  /** Some handler or workflow reaches a delete, so the ladder answers the
+   *  still-referenced refusal (`ReferencedInUseError`). */
   readonly referencedDelete?: boolean;
-  /** The router serves a `rateLimited` handler or create, so it answers 429. */
+  /** Some handler or create is `rateLimited`, so the ladder answers 429. */
   readonly rateLimited?: boolean;
 }
 
@@ -93,15 +89,18 @@ export function raisesNotImplemented(
   );
 }
 
-/** The ladder: `app.onError((err, c) => { … });`, indented two spaces. */
-export function errorLadderLines(scope: ErrorLadderScope): string[] {
-  const { aggregates, contexts } = scope;
+/** A router's use of the ladder.  `aggregate` is the one aggregate the router is
+ *  for, named in each fault's log line; absent when it serves several. */
+export const errorLadderUse = (aggregate?: string): string =>
+  `  app.onError(${ref(tsNamed(NODE_MODULES.errorAnswers, "answerErrors"))}(${aggregate ? JSON.stringify(aggregate) : ""}));`;
+
+/** `platform/error-answers.ts` — the ladder itself. */
+export function renderErrorAnswers(scope: ErrorLadderScope): string {
+  const { contexts } = scope;
+  const aggregates = contexts.flatMap((c) => c.aggregates);
   const structuralMap: StructuralStatuses = contexts[0]?.structuralErrorStatuses;
-  const named = scope.aggregate ? `aggregate: ${JSON.stringify(scope.aggregate)}, ` : "";
-  const hasDangling = writesCanTripDanglingReference(
-    contexts.flatMap((c) => c.aggregates),
-    aggregates,
-  );
+  const named = "...named, ";
+  const hasDangling = writesCanTripDanglingReference(aggregates);
   const hasUniqueKeys = aggregatesHaveUniqueKeys(aggregates);
   const canConflict = aggregates.some((a) => aggregateCanConflict(a));
   const floorAnswer = contexts.some(nodeHasDomainFloorAnswer);
@@ -134,12 +133,20 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   if (scope.referencedDelete) statuses.add(referenced.status);
   if (scope.rateLimited) statuses.add(RATE_LIMITED_STATUS);
   const union = [...statuses].sort((a, b) => a - b).join(" | ");
-  const pgCode = (code: string): string =>
-    `err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === ${JSON.stringify(code)})`;
+  const pgCode = (code: string): string => `${T.sqlState}(err) === ${JSON.stringify(code)}`;
   const internal = wireStatus("internal");
 
   const lines: string[] = [];
-  lines.push(`  app.onError((err, c) => {`);
+  lines.push(
+    "// Auto-generated.  Do not edit by hand.",
+    `import type { Context } from "hono";`,
+    "",
+    "/** The `app.onError` of a router: every error a route raises, as its problem",
+    " *  document, log line and fault count.  `aggregate` is named in the log line. */",
+    "export function answerErrors(aggregate?: string): (err: Error, c: Context) => Response {",
+    "  const named = aggregate === undefined ? {} : { aggregate };",
+    "  return (err, c) => {",
+  );
   lines.push(...databaseArmLines());
   lines.push(`    const traceId = c.get("requestId") ?? "";`);
   lines.push(
@@ -206,7 +213,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   if (hasUniqueKeys) {
     lines.push(`    if (${pgCode(PG_UNIQUE_VIOLATION)}) {`);
     lines.push(
-      `      ${renderHonoLogCall("disallowed", `${named}message: (err as { constraint?: string }).constraint ?? (err as { cause?: { constraint?: string } }).cause?.constraint ?? "unique_violation", status: ${uniquenessStatus}`)}`,
+      `      ${renderHonoLogCall("disallowed", `${named}message: ${T.violatedConstraint}(err) ?? "unique_violation", status: ${uniquenessStatus}`)}`,
     );
     lines.push(`      ${T.recordDomainFault}("disallowed");`);
     lines.push(
@@ -228,9 +235,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
     );
     lines.push(`    }`);
   }
-  lines.push(
-    ...savePreconditionArmLines(contexts.map((c) => ({ ...c, aggregates: [...aggregates] }))),
-  );
+  lines.push(...savePreconditionArmLines(contexts));
   // An unfilled extern body throws the not-implemented stub: the
   // implementation is absent (501), not a server fault.  The message names the
   // file to fill in and goes to the log only.
@@ -277,6 +282,6 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   lines.push(
     `    return problem(${internal}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
   );
-  lines.push(`  });`);
-  return lines;
+  lines.push("  };", "}", "");
+  return lines.join("\n");
 }

@@ -66,8 +66,9 @@ describe("notFound — per-backend emission raises the by-id miss's own error", 
     expect(handlers).toMatch(
       /import \{[^}]*AggregateNotFoundError[^}]*\} from "\.\.\/kernel\/errors"/,
     );
-    const routes = fileWith(files, "serve(app,");
-    expect(routes).toMatch(
+    expect(fileWith(files, "serve(app,")).toContain("answerErrors(");
+    const answers = [...files].find(([p]) => p.endsWith("platform/error-answers.ts"))?.[1];
+    expect(answers).toMatch(
       /if \(err instanceof AggregateNotFoundError\) \{[\s\S]*?return problem\(404/,
     );
     const wf = [...files.entries()].find(([p]) => p.endsWith("d/host/workflows.ts"))?.[1];

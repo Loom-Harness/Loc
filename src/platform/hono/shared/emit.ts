@@ -47,6 +47,7 @@ import {
   systemPrincipalIdValue,
   systemSlots,
 } from "../../../ir/plan/principal-copy.js";
+import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import {
@@ -176,6 +177,8 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
 import {
+  integerFunctions,
+  renderIntegers,
   renderStoredNumbers,
   storedNumberFunctions,
   TS_NUMERIC,
@@ -352,7 +355,7 @@ import { bindTenantStatesLine, renderClosedOrgDelivery } from "./closed-org-buil
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { renderEffectKeys } from "./effect-key-builder.js";
-import { raisesNotImplemented } from "./error-ladder.js";
+import { raisesNotImplemented, renderErrorAnswers } from "./error-ladder.js";
 import {
   buildContextBusFile,
   buildContextDispatchFile,
@@ -2937,6 +2940,23 @@ export function generateTypeScriptForContexts(
   if ([...out.values()].some((text) => text.includes(isolationModule)))
     out.set(NODE_FILES.routeIsolation, kitFile("node", NODE_FILES.routeIsolation));
 
+  // The error answers ship where a router uses them.
+  if (
+    [...out.values()].some((text) =>
+      text.includes(`${NODE_FILES.errorAnswers.replace(/\.ts$/, "")}"`),
+    )
+  ) {
+    out.set(
+      NODE_FILES.errorAnswers,
+      renderErrorAnswers({
+        contexts,
+        externBody: emitNotImplemented,
+        referencedDelete: handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
+        rateLimited: contexts.some((c) => rateLimitsOf(c).length > 0),
+      }),
+    );
+  }
+
   // The write-only marks ship where a schema has such a member, the `json` schema
   // where a request carries one, the reply writer where a route has a `reply { … }`
   // block, `serve()` where there is a route, and the refused commit's answer where an
@@ -2947,6 +2967,7 @@ export function generateTypeScriptForContexts(
     NODE_FILES.reply,
     NODE_FILES.route,
     NODE_FILES.refusedCommit,
+    NODE_FILES.sqlState,
   ]) {
     const module = `/${file.replace(/\.ts$/, "")}"`;
     if ([...out.values()].some((text) => text.includes(module)))
@@ -3031,6 +3052,8 @@ export function generateTypeScriptForContexts(
 
   const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));
   if (storedNumbers.size > 0) out.set(NODE_FILES.storedNumbers, renderStoredNumbers(storedNumbers));
+  const integers = new Set([...out.values()].flatMap(integerFunctions));
+  if (integers.size > 0) out.set(NODE_FILES.integers, renderIntegers(integers));
 
   // A typed api client reading a callee's money imports the schema helper too.
   const projectUsesMoney =

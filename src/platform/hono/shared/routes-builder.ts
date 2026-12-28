@@ -55,7 +55,6 @@ import {
   servesDerivedRoute,
 } from "../../../ir/plan/index.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
-import { observerAppendTargets } from "../../../ir/plan/observers.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { serverDefaultedFields } from "../../../ir/plan/server-default.js";
 import {
@@ -106,7 +105,7 @@ import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
-import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
+import { errorLadderUse } from "./error-ladder.js";
 import {
   enumSchemaDecls,
   PROVENANCE_LINEAGE_DECL,
@@ -587,19 +586,7 @@ export function buildRoutesFile(
 
   // The ladder every domain router shares (`error-ladder.ts`): each fault answers,
   // logs and counts alike wherever it is raised.
-  lines.push(
-    ...errorLadderLines({
-      aggregate: agg.name,
-      // A save of `agg` also writes the rows its observers append, so it
-      // raises what their writes raise (a unique key, a dangling reference).
-      aggregates: [
-        agg,
-        ...observerAppendTargets(agg).flatMap((t) => ctx.aggregates.filter((a) => a.name === t)),
-      ],
-      contexts: [ctx],
-      externBody: raisesNotImplemented([agg]),
-    }),
-  );
+  lines.push(errorLadderUse(agg.name));
   lines.push("");
   lines.push(`  return app;`);
   lines.push(`}`);

@@ -54,7 +54,7 @@ const ARMS: Record<string, { real: string[]; log: string }> = {
       'this.detail = "Forbidden";',
       'return problem(403, "Forbidden", err.detail, "problem.forbidden");',
     ],
-    log: 'event: "forbidden", aggregate: "Ticket", message: err.message, status: 403',
+    log: 'event: "forbidden", ...named, message: err.message, status: 403',
   },
   dotnet: {
     real: ['Problem(context, 403, "Forbidden", "Forbidden", traceId, "problem.forbidden");'],
