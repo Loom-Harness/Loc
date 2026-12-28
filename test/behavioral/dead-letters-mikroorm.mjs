@@ -60,12 +60,12 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
       const row = () => q("select id from d.__outbox where dead_at is not null and payload->>'order' = $1", [order]);
       await until(async () => (await row()).length === 1);
       const [{ id }] = await row();
-      await q("update d.__outbox set tenant = '00000000-0000-4000-8000-0000000000a1', destination = 'Fulfil', last_error = 'the gate is shut' where id = $1", [id]);
+      await q("update d.__outbox set tenant_id = '00000000-0000-4000-8000-0000000000a1', destination = 'Fulfil', last_error = 'the gate is shut' where id = $1", [id]);
       return { gate, order, id };
     };
     const first = await park();
-    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant, dead_at) values (gen_random_uuid(), now(), 'OtherEvent', '{}', 5, '00000000-0000-4000-8000-0000000000a1', now())");
-    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant, dispatched_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 1, '00000000-0000-4000-8000-0000000000a1', now())");
+    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'OtherEvent', '{}', 5, '00000000-0000-4000-8000-0000000000a1', now())");
+    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dispatched_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 1, '00000000-0000-4000-8000-0000000000a1', now())");
 
     const list = await send(reader, "GET", "/api/dead_letters/orders");
     const letter = list.body?.items?.[0];
