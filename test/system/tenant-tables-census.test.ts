@@ -81,8 +81,36 @@ function mismatch({ where, table, tenancy }: Classified): string[] {
   return out;
 }
 
+/** A tenancy whose context stores a file and a lineage, which no corpus model has. */
+const FILES = `system Files {
+  user { id: string  tenantId: Org id  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain M {
+    tenancy using Org
+    context D has handlers { aggregate Org has crud { name: string } }
+    context C has handlers {
+      aggregate Paper is tenantOwned, has crud { doc: File?  total: int provenanced = 0 }
+    }
+  }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  storage disk { type: localDisk }
+  resource dst { for: D, kind: state, use: db }
+  resource st { for: C, kind: state, use: db }
+  resource files { for: C, kind: objectStore, use: disk }
+  deployable d {
+    platform: node  contexts: [D, C]  dataSources: [dst, st, files]  serves: A
+    port: 4000  auth: required  tenant: user.tenantId
+  }
+}
+language L { term Org { plural: Orgs }  term Paper { plural: Papers } }`;
+
+/** The tables of a live runtime whose rows name a tenant.  A row change is recorded
+ *  as an `AuditEntry` there, an aggregate like any other. */
+const RUNTIME = ["__idempotency_key", "__outbox", "__upload", "provenance_records"];
+
 const corpus = async (): Promise<Classified[]> => {
-  const out: Classified[] = [];
+  const out: Classified[] = classified("files", await buildLoomModel(FILES));
   for (const f of CORPUS) {
     const source = corpusSourceFor(f.id, "node");
     if (!source.includes("tenancy using")) continue;
@@ -106,6 +134,8 @@ describe("tenant tables census", () => {
       all.map((c) => `${c.tenancy?.class}${c.tenancy?.parentTable ? " child" : ""}`),
     );
     expect([...reached].sort()).toEqual(["mixed", "none", "tenant", "tenant child"]);
+    const names = new Set(all.map((c) => c.table.name));
+    expect(RUNTIME.filter((t) => !names.has(t))).toEqual([]);
     expect(all.flatMap(mismatch)).toEqual([]);
   }, 120_000);
 
