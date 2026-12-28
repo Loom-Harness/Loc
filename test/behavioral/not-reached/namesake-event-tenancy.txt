@@ -1,0 +1,3 @@
+d DELETE /api/orgs/{id} (refused)
+d POST /api/orgs (refused)
+d POST /api/orgs/{id}/update (refused)

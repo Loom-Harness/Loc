@@ -1,0 +1,13 @@
+{
+  "title": "a listener takes the tenant and the masks of the event it names, whatever another context declares under that name",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

@@ -1,0 +1,118 @@
+// Two contexts declare events of one name and give them different tenants and
+// masks.  `Old` comes first and no deployable hosts it: its `PlanNoted` is shared
+// and its `pay` open, its `Posted` is a tenant's and its `text` masked.  The
+// listeners of `Desk` name the other two, so each fold and each reaction takes the
+// tenant and the masks of the declaration it names.
+system NamesakeEvents {
+  roles { hr clerk }
+  user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Archive {
+    context Old has handlers {
+      aggregate Plan is optimisticallyConcurrent has crud { title: string }
+      published event PlanNoted { plan: Plan id, title: string, pay: int }
+      published event Posted is tenantOwned {
+        title: string
+        text: string mask unless currentUser.role == hr
+      }
+    }
+  }
+  subdomain Desk {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      policy { write Org requires currentUser.isSystem }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Plans has handlers, multitenancy {
+      aggregate Plan is optimisticallyConcurrent has crud {
+        title: string
+        pay: int mask unless currentUser.role == hr
+        operation note() { emit PlanNoted { plan: id, title: title, pay: pay } }
+      }
+      published event PlanNoted {
+        plan: Plan id
+        title: string
+        pay: int mask unless currentUser.role == hr
+      }
+    }
+    context News has handlers {
+      aggregate Post is optimisticallyConcurrent {
+        title: string
+        text: string
+        create(title: string, text: string) requires true { title := title  text := text }
+        operation publish() requires true { emit Posted { post: id, title: title, text: text } }
+      }
+      policy { read Post requires true }
+      published event Posted { post: Post id, title: string, text: string }
+    }
+    context Views has handlers {
+      projection PlanNotes key: plan {
+        plan: Plans.Plan id
+        title: string
+        pay: int mask unless currentUser.role == hr
+        on(e: Plans.PlanNoted) by e.plan { title := e.title  pay := e.pay }
+      }
+      projection PostNotes key: post {
+        post: News.Post id
+        title: string
+        text: string
+        on(e: News.Posted) by e.post { title := e.title  text := e.text }
+      }
+      aggregate FollowUp is tenantOwned, optimisticallyConcurrent has crud { title: string }
+      workflow follow {
+        on(e: Plans.PlanNoted) { send CreateFollowUp { title: e.title } }
+      }
+    }
+  }
+  api DeskApi has routes(of: Desk)
+  storage pg { type: postgres }
+  resource directory { for: Directory, kind: state, use: pg }
+  resource plans { for: Plans, kind: state, use: pg }
+  resource news { for: News, kind: state, use: pg }
+  resource views { for: Views, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Plans, News, Views]
+    dataSources: [directory, plans, news, views]
+    serves: DeskApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a tenant's event keeps its tenant and its mask beside a shared namesake" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr" }
+    let plan = DeskApi.createPlan(title: "raise", pay: 7)
+    DeskApi.notePlan(id: plan.id)
+    expect(DeskApi.getPlanNotes(key: plan.id).pay).toBe(7)
+    expect(DeskApi.listFollowUps().items.where(f => f.title == "raise").count).toBe(1)
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(DeskApi.getPlanNotes(key: plan.id).title).toBe("raise")
+    expect(DeskApi.getPlanNotes(key: plan.id).pay).toBe(null)
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "hr" }
+    expect(DeskApi.listPlanNotes().items.length).toBe(0)
+    expect(DeskApi.getPlanNotes(key: plan.id)).toThrow(404)
+    expect(DeskApi.listFollowUps().items.length).toBe(0)
+  }
+
+  test e2e "a shared event stays shared and open beside a tenant's masked namesake" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr" }
+    let post = DeskApi.createPost(title: "news", text: "open")
+    DeskApi.publishPost(id: post.id)
+    expect(DeskApi.getPostNotes(key: post.id).text).toBe("open")
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    expect(DeskApi.getPostNotes(key: post.id).text).toBe("open")
+    expect(DeskApi.listPostNotes().items.where(p => p.title == "news").count).toBe(1)
+  }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Plan { plural: Plans }
+  term Post { plural: Posts }
+  term FollowUp { plural: FollowUps }
+}

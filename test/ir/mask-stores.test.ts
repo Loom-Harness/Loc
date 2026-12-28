@@ -5,6 +5,7 @@
 // refusals; `snapshot-changes` boots one accepted with `exposed(…)`.
 
 import { describe, expect, it } from "vitest";
+import { maskedStateLoggedInClear } from "../../src/ir/plan/mask-stores.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -599,7 +600,8 @@ describe("a masked event field of another context", () => {
 
 describe("two contexts declaring one event name", () => {
   // A fold names its event through its context, so that declaration's mask is
-  // the one the column must carry, whatever the other declaration says.
+  // the one the column must carry, whatever the other declaration says: an event
+  // is matched by its context and name wherever it is delivered.
   it.each([
     ["admitted into a column carrying the named one's mask", MASK, []],
     ["refused into a column carrying none, as the other has", "", ["Views/View.on(Moved)"]],
@@ -632,6 +634,46 @@ describe("two contexts declaring one event name", () => {
     expect(errors).toEqual([]);
     const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
     expect(refused.map((d) => d.source)).toEqual(expected);
+  });
+});
+
+describe("a namesake that a reader is answered", () => {
+  // `Views` hides the column its fold fills from an open field.  That is a leak
+  // only while somebody is answered the event the fold names; a namesake's stream
+  // answers nothing of it.
+  const LIVE = "channel Live { carries: Moved  delivery: broadcast  retention: ephemeral }";
+  it.each([
+    ["the event the fold names is streamed", LIVE, "", 1],
+    ["only the namesake is streamed", "", LIVE, 0],
+  ])("%s", async (_, own, namesake, count) => {
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr }
+      user { id: guid  role: string }
+      auth { provider: keycloak }
+      subdomain Core {
+        context Other has handlers { published event Moved { pay: int } ${namesake} }
+        context Src has handlers {
+          published event Moved { who: Acct id, pay: int }
+          aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }
+          ${own}
+        }
+        context Views has handlers {
+          projection View key: who {
+            who: Src.Acct id
+            pay: int ${MASK}
+            on(e: Src.Moved) by e.who { pay := e.pay }
+          }
+        }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 auth: required }
+      deployable o { platform: node contexts: [Other] serves: none port: 4001 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    const contexts = toLoomModel(ast)
+      .systems.flatMap((x) => x.subdomains)
+      .flatMap((x) => x.contexts);
+    const views = contexts.find((c) => c.name === "Views")!;
+    expect(maskedStateLoggedInClear(views, contexts).leaks).toHaveLength(count);
   });
 });
 
