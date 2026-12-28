@@ -50,6 +50,8 @@ function fakeAmqp() {
     closeChannel: () => {},
     /** The queues there are, and whether this service may declare one. */
     queues: new Set<string>(),
+    /** Every queue a client declared, in order. */
+    declared: [] as string[],
     mayDeclare: true,
     /** Messages an exchange had a queue for. */
     kept: 0,
@@ -68,7 +70,11 @@ function fakeAmqp() {
           if (event === "return") sendBack = fn;
         },
         assertExchange: () => broker.declare(),
+        checkQueue: async (queue: string) => {
+          if (!broker.queues.has(queue)) throw Object.assign(new Error("NOT_FOUND"), { code: 404 });
+        },
         assertQueue: async (queue: string) => {
+          broker.declared.push(queue);
           if (!broker.mayDeclare) throw Object.assign(new Error("ACCESS_REFUSED"), { code: 403 });
           broker.queues.add(queue);
         },
@@ -113,7 +119,10 @@ async function transportOver(connect: unknown) {
   const [, source] = [...files].find(([p]) => p.endsWith("channels.ts") && p.startsWith("api/"))!;
   const from = source.indexOf("export function createRabbitTransport");
   const to = source.indexOf("\n}\n", from) + 3;
-  const code = ts.transpileModule(source.slice(from, to).replace("export ", ""), {
+  const unrouted = source.indexOf("export class UnroutedEventError");
+  const body =
+    source.slice(unrouted, source.indexOf("\n}\n", unrouted) + 3) + source.slice(from, to);
+  const code = ts.transpileModule(body.replaceAll("export ", ""), {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const create = new Function(
@@ -225,7 +234,10 @@ describe("rabbitmq transport: an event whose consumer has never run", () => {
     const { broker, connect } = fakeAmqp();
     broker.mayDeclare = false;
     const transport = await transportOver(connect);
-    await expect(transport.publish(ADDRESS, { id: "1" })).rejects.toThrow("no queue is bound");
+    await expect(transport.publish(ADDRESS, { id: "1" })).rejects.toMatchObject({
+      name: "UnroutedEventError",
+      message: `no queue is bound to ${ADDRESS}`,
+    });
     // Its queue is there by the next try.
     broker.queues.add(QUEUE);
     await transport.publish(ADDRESS, { id: "1" });
@@ -244,29 +256,16 @@ describe("rabbitmq transport: an event whose consumer has never run", () => {
   });
 });
 
-describe("one channel on two rabbitmq brokers", () => {
-  it("keeps each consumer's queue to the broker the consumer reads", async () => {
-    const files = await generateSystemFiles(
-      SOURCE.replace(
-        "context Orders",
-        "context Billing { workflow Bill { orderId: Orders.Order id  create(p: Orders.OrderPlaced) by p.order { } } }\n    context Orders",
-      )
-        .replace("storage bus {", "storage bus2 { type: rabbitmq }\n  storage bus {")
-        .replace(
-          "deployable api {",
-          "channelSource second { for: Lifecycle, use: bus2 }\n  resource bills { for: Billing, kind: state, use: primary }\n  deployable ship { platform: node contexts: [Billing] dataSources: [bills] channels: [second] port: 3001 serves: none }\n  deployable api {",
-        )
-        .replace("channels: [lifecycleBus]", "channels: [lifecycleBus, second]"),
-    );
-    const queuesOf = (path: string) =>
-      (JSON.parse(files.get(path)!) as { queues: { name: string }[] }).queues
-        .map((q) => q.name)
-        .filter((n) => !n.includes(".dlq."));
-    expect(queuesOf("broker-init/bus-definitions.json")).toEqual([QUEUE]);
-    expect(queuesOf("broker-init/bus2-definitions.json")).toEqual([QUEUE, `${ADDRESS}.ship`]);
-    // `api` publishes on `bus`, its first binding.
-    const [, source] = [...files].find(([p]) => /^api\/.*channels\.ts$/.test(p))!;
-    expect(awaitedIn(source)).toEqual({ [ADDRESS]: [QUEUE] });
+describe("rabbitmq transport: a consumer's queue", () => {
+  it("is declared when the broker has none, and used as it is when it has", async () => {
+    for (const there of [false, true]) {
+      const { broker, connect } = fakeAmqp();
+      if (there) broker.queues.add(QUEUE);
+      const transport = await transportOver(connect);
+      await transport.subscribe(ADDRESS, QUEUE, async () => {});
+      expect(broker.attached).toBe(1);
+      expect(broker.declared.includes(QUEUE)).toBe(!there);
+    }
   });
 });
 

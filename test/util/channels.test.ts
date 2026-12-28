@@ -57,7 +57,7 @@ describe("channel transport vocabulary", () => {
   });
 
   it("derives dot-hierarchical addresses and per-deployable consumer groups", () => {
-    const addr = channelAddress(brokerTopology("acme"), "Orders", "Lifecycle");
+    const addr = channelAddress(brokerTopology("acme", "api"), "Orders", "Lifecycle");
     expect(addr).toBe("acme.Orders.Lifecycle");
     expect(consumerGroup(addr, "shipApi")).toBe("acme.Orders.Lifecycle.shipApi");
   });

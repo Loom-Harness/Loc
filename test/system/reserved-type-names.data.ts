@@ -29,6 +29,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Loaded",
     "New",
     "OpenHandles",
+    "Parked",
     "ReadOnlyRow",
     "Removed",
     "ResultOf",
@@ -196,10 +197,11 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Decimal",
     "DisallowedError",
     "Document",
-    // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
+    // obs/query-error.ts patches the adapter's error; that unit binds no model name.
     "ArrayType",
     "DrizzleQueryError",
     "LostRow",
+    "PostgreSqlPlatform",
     "PgTimestamp",
     "Element",
     "EntityManager",
@@ -320,6 +322,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "URL",
     "URLSearchParams",
     "Uint8Array",
+    "UnroutedEventError",
     "Uppercase",
     "User",
     "UserClaims",

@@ -1,0 +1,3 @@
+d GET /api/dead_letters/halls/{id} (no row)
+d POST /api/dead_letters/halls/{id}/discard (no row)
+d POST /api/dead_letters/halls/{id}/retry (no row)
