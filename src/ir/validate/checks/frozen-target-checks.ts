@@ -102,6 +102,7 @@ import type { OriginRef } from "../../types/origin.js";
 import { awaitedCallsOf, awaitingHosts } from "../../util/awaited-calls.js";
 import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
+import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { isListPlusItem } from "../../util/collection-op-site.js";
 import { registryContextName } from "../../util/current-tenant.js";
@@ -111,6 +112,7 @@ import { requestRecordFor } from "../../util/handler-contracts.js";
 import { chainsJoins } from "../../util/join-read.js";
 import { hasListMembership } from "../../util/list-membership.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
+import { createBodyWrites } from "../../util/op-gates.js";
 import { pagedRowRead, pagingControls, returnedListRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
 import { handlesVisitors } from "../../util/principal-presence.js";
@@ -1711,6 +1713,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "stmt:write@createBody": {
+    label: "a `create` body that changes the new row",
+    backend: (ctx) =>
+      ctx.aggregates
+        .filter((a) => createBodyWrites(a).length > 0)
+        .map((a) => ({
+          what: `'${ctx.name}.${a.name}.create'`,
+          source: `${ctx.name}/${a.name}`,
+          origin: canonicalCreate(a)?.origin ?? a.origin,
+        })),
   },
   "storage:severalDatabases@deployable": {
     label: "a deployable that keeps state in more than one Postgres database",

@@ -42,7 +42,7 @@ import {
   repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
-import { openOnWork, STORE_WORK } from "../../../generator/typescript/open-repository.js";
+import { openAside, STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { recordsRow } from "../../../generator/typescript/read-record.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { fileUrlExpr } from "../../../generator/typescript/repository-wire-builder.js";
@@ -327,7 +327,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       `    visible: async (work: ${STORE_WORK}, id: string) => {`,
       ...(usesUser ? [`      const currentUser = ${T.userOf}(work.caller);`] : []),
       ...(gate === undefined ? [] : [`      if (!(${renderModuleExpr(gate)})) return null;`]),
-      `      const repo = ${openOnWork(repo)};`,
+      `      const repo = ${openAside(repo)};`,
       `      const row = await repo.findById(${idType}(id));`,
       `      return row ? ${wire} : null;`,
       "    },",

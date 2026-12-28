@@ -617,7 +617,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       if (type.kind !== "array")
         return { stmt: ownSum(stmt, stmt.value, type, env), envAfter: env };
     }
-    const prov = provSiteFor(path, stmt.value, stmt, env);
+    const prov = provSiteFor(path, stmt.value, stmt, env, stmt.op);
     if (stmt.op === ":=") {
       // Contextual lowering: a numeric literal flowing into a
       // money-typed target lowers as money — `subtotal := 0.50`
@@ -705,7 +705,7 @@ function ownSum(
     target,
     value: ownSumValue(value, name, op, type, env),
     targetType: type,
-    prov: provSiteFor(target, value, stmt, env, `${name} ${op} ${text}`),
+    prov: provSiteFor(target, value, stmt, env, ":=", { op, text: `${name} ${op} ${text}` }),
   };
 }
 

@@ -10,11 +10,12 @@
 // without importing across platform folders (the one-directional layering
 // rule: `generator/<platform>` knows nothing about other platforms).
 
-import { snake, uniqueIndexName } from "../../util/naming.js";
+import { uniqueIndexName } from "../../util/naming.js";
 import { tableNameFor } from "../../util/storage-names.js";
 import { uniqueKeyFields } from "../plan/unique-key.js";
 import type { AggregateIR, FieldIR, UniqueKeyIR } from "../types/loom-ir.js";
 import { loweredAggregate, loweredUniqueKey } from "../types/lowered.js";
+import { columnNamed } from "./column-name.js";
 
 /** The aggregate pool a base is resolved within — a context's aggregate
  *  list.  All helpers take this so the base/concrete relationship resolves
@@ -266,7 +267,7 @@ export function uniqueKeyIndex(
   pool: AggPool,
 ): { table: string; name: string; columns: string[]; discriminator?: string } {
   const table = tableNameFor(tableOwnerName(agg, pool));
-  const columns = uniqueKeyFields(agg, uk).map((c) => snake(c));
+  const columns = uniqueKeyFields(agg, uk).map((c) => columnNamed(agg.fields, c));
   const own =
     isTphConcrete(agg, pool) &&
     !ancestorUniqueKeySet(agg, pool).has(loweredUniqueKey(uk).columns.join(","));

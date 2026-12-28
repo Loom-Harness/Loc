@@ -47,6 +47,28 @@ export function validateCacheReads(sys: SystemIR, diags: LoomDiagnostic[]): void
             source,
             ...(origin ? { origin } : {}),
           });
+        } else if (u.reason === "holds-a-list-of-ids") {
+          diags.push({
+            severity: "warning",
+            code: "loom.cache-read-uncached",
+            message: diagMessage("loom.cache-read-uncached#holds-a-list-of-ids", {
+              aggregate: u.aggregate,
+              resource: u.resource,
+            }),
+            source,
+            ...(origin ? { origin } : {}),
+          });
+        } else if (u.reason === "reads-the-clock") {
+          diags.push({
+            severity: "warning",
+            code: "loom.cache-read-uncached",
+            message: diagMessage("loom.cache-read-uncached#reads-the-clock", {
+              aggregate: u.aggregate,
+              resource: u.resource,
+            }),
+            source,
+            ...(origin ? { origin } : {}),
+          });
         } else {
           diags.push({
             severity: "warning",

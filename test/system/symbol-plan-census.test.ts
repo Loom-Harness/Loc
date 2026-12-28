@@ -111,7 +111,6 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
       count: 4,
       standing: "SQL alias of an aggregate column, read back off the raw result row",
     },
-    { call: "snake(key.column)", count: 1, standing: "SQL column of a group-by key" },
   ],
   "src/generator/typescript/base-reader-builder.ts": [],
   "src/generator/typescript/in-memory-run.ts": [],
@@ -129,18 +128,10 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
   "src/generator/typescript/emit/mikroorm-embedded.ts": [],
   "src/generator/typescript/emit/mikroorm-event-sourced.ts": [],
   "src/generator/typescript/emit/mikroorm-filter.ts": [
-    { call: "snake(col)", count: 1, standing: "SQL column of a filtered field" },
     {
       call: "snake(e.binding)",
       count: 1,
       standing: "SQL alias of an `exists` binding's subquery row",
-    },
-    { call: "snake(outerCol)", count: 1, standing: "SQL column of the outer query" },
-    { call: "snake(x.member)", count: 1, standing: "SQL column of a joined row" },
-    {
-      call: "snake(`${x.receiver.member}_${x.member}`)",
-      count: 1,
-      standing: "SQL column of a flattened value-object leaf",
     },
   ],
   "src/generator/typescript/emit/mikroorm-relational.ts": [],

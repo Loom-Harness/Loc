@@ -63,6 +63,7 @@ import {
   constructionBlockingInvariants,
   isConstructible,
 } from "../../enrich/wire-projection.js";
+import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import type { AggregateIR, ExprIR, LoomModel } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { forEachModelExpr } from "../../util/model-exprs.js";
@@ -146,12 +147,16 @@ export function validateCreateCallSites(loom: LoomModel, diags: LoomDiagnostic[]
       }
 
       // --- 2. a required create-input field is missing ---------------------
-      const input = buildCreateInput(agg);
+      const input = [
+        ...buildCreateInput(agg).map((c) => ({ name: c.field.name, required: c.requiredInput })),
+        ...inputOnlyCreateParams(agg).map((p) => ({
+          name: p.name,
+          required: p.type.kind !== "optional",
+        })),
+      ];
 
       const supplied = new Set(call.fields);
-      const missing = input
-        .filter((c) => c.requiredInput && !supplied.has(c.field.name))
-        .map((c) => c.field.name);
+      const missing = input.filter((c) => c.required && !supplied.has(c.name)).map((c) => c.name);
       if (missing.length === 0) return;
       const key = `mf|${agg.name}|${source}|${missing.join(",")}`;
       if (seen.has(key)) return;
@@ -163,7 +168,7 @@ export function validateCreateCallSites(loom: LoomModel, diags: LoomDiagnostic[]
           agg: agg.name,
           missing: missing.map((n) => `\`${n}\``).join(", "),
           plural: missing.length === 1 ? "is" : "are",
-          input: input.map((c) => `\`${c.field.name}\``).join(", "),
+          input: input.map((c) => `\`${c.name}\``).join(", "),
         }),
         source,
       });

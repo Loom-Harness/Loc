@@ -396,8 +396,9 @@ return js.length;
 
 An `emit` is no write. Whatever reacts to an event (a workflow, a timer's listener, a
 projection) runs in a transaction of its own, after the one that raised it has
-committed, so its reads see committed rows. The rule reads the model: in a
-[hand-written handler](extern.md) nothing checks the order, so keep it there yourself.
+committed, so its reads see committed rows. The rule reads the model. In a
+[hand-written handler](extern.md) the same read throws at run time when its transaction
+has already stored a row.
 
 If the cross-tenant read is deliberate, gate it behind an explicit
 platform-admin `requires` and keep it off tenant-facing APIs; the warning
@@ -1356,6 +1357,7 @@ two decisions, and the time between them is the operator's.
 | The tenant's delivery rows, dead letters included | Deleted |
 | The lineage of its `provenanced` fields ([`provenance.md`](provenance.md#how-long-lineage-is-kept)) | Deleted |
 | Uploaded files those rows hold, and the tenant's uploads no row holds | Deleted, unless a row that stays holds the file too |
+| By-id answers in a [cache](resources.md#the-by-id-read-cache--kind-cache) | Not touched: nobody is admitted to the closed tenant to read one, and each goes at its ttl |
 | Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
 | The registry row | Kept: it says the tenant is closed |
 | Another tenant's rows and shared data, also where they name the tenant (a partner link or a share that points to it) | Kept, and counted in the output |

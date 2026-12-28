@@ -104,6 +104,14 @@ describe("the table", () => {
       line: 'import { own } from "../platform/work";',
       admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
     },
+    "only `platform/gate.ts` runs a step": {
+      line: 'import { afterwards } from "../platform/work";',
+      admits: ["platform/gate.ts"],
+    },
+    "only the by-id cache": {
+      line: 'import { onceSettled } from "~/platform/gate";',
+      admits: ["platform/cache/by-id-cache.ts"],
+    },
     "only a context's history store": {
       line: 'import { afterSettled } from "../platform/settled-writes";',
       admits: ["sales/history.store.ts"],

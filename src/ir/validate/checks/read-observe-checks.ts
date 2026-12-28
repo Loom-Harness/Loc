@@ -13,6 +13,7 @@ import {
   writtenGatheredAnswers,
 } from "../../plan/disclosures.js";
 import { entrySurface } from "../../plan/entry-surface.js";
+import { homesOf } from "../../plan/mask-scope.js";
 import {
   declaredReadObservers,
   hasReadObservers,
@@ -275,10 +276,12 @@ export function validateDisclosures(sys: SystemIR, diags: LoomDiagnostic[]): voi
           `${ctx.name}/${record.name}`,
         );
       }
-      for (const c of copiedDisclosures(ctx)) {
-        const root =
-          ctx.aggregates.find((a) => a.parts.some((p) => p.name === c.owner))?.name ?? c.owner;
-        if (!records(ctx, { kind: "aggregate", name: root }, c)) continue;
+      for (const c of copiedDisclosures(ctx, all)) {
+        const recorded = homesOf(c.owner, ctx, all).some((home) => {
+          const root = home.aggregates.find((a) => a.parts.some((p) => p.name === c.owner));
+          return records(home, { kind: "aggregate", name: root?.name ?? c.owner }, c);
+        });
+        if (!recorded) continue;
         reportUnnamed(
           diagMessage("loom.disclosure-unnamed#copy", {
             unit: c.unit,

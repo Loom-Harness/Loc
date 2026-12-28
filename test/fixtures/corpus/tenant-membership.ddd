@@ -78,6 +78,19 @@ system Mem {
       aggregate Doc is timestamped, attributed, optimisticallyConcurrent has sharing, crud {
         title: string
       }
+      // Read from the cache, where a `Doc` is not: its sharing asks the shares.
+      aggregate Payslip is optimisticallyConcurrent has crud {
+        person: string
+        amount: int mask unless currentUser.role == admin
+      }
+      aggregate Topic is optimisticallyConcurrent has crud {
+        name: string
+      }
+      // Not read from the cache: deleting a `Topic` takes its id out of the list.
+      aggregate Post is optimisticallyConcurrent has crud {
+        title: string
+        topics: Topic id[]
+      }
       policy {
         allow share on Doc when currentUser.role == admin
         allow local on Doc when currentUser.role == admin
@@ -112,10 +125,12 @@ system Mem {
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: People, kind: state, use: primary }
+  storage hot { type: inMemory }
+  resource peopleCache { for: People, kind: cache, use: hot, ttl: 5m }
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, People]
-    dataSources: [directoryState, state]
+    dataSources: [directoryState, state, peopleCache]
     serves: MemApi
     port: 4000
     auth: required
@@ -382,6 +397,37 @@ system Mem {
     expect(MemApi.getDocById(id: doc.id).title).toBe("Plan")
   }
 
+  test e2e "a cached read answers by the role the member holds now, and by the shares there are now" against d {
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    let m = MemApi.createMember(email: "ria@x.test", role: "admin")
+    let slip = MemApi.createPayslip(person: "Sam", amount: 5000)
+    let doc = MemApi.createDoc(title: "Plan")
+    as { id: "ria", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "ria@x.test", emailVerified: true }
+    expect(MemApi.getPayslipById(id: slip.id).amount).toBe(5000)
+    expect(MemApi.getPayslipById(id: slip.id)).toBeCached()
+    // No write to the payslip: only the member's own row changes.
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    MemApi.changeRoleMember(id: m.id, role: "clerk")
+    as { id: "ria", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "ria@x.test" }
+    expect(MemApi.getPayslipById(id: slip.id).amount).toBe(null)
+    // A share opens the doc, and its revocation closes it, though the doc is not written.
+    expect(MemApi.getDocById(id: doc.id)).toThrow(404)
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    let share = MemApi.createDocShare(doc: doc.id, user: "ria", write: false)
+    as { id: "ria", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "ria@x.test" }
+    expect(MemApi.getDocById(id: doc.id).title).toBe("Plan")
+    expect(MemApi.getDocById(id: doc.id).title).toBe("Plan")
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    MemApi.revokeDocShare(id: share.id)
+    as { id: "ria", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "ria@x.test" }
+    expect(MemApi.getDocById(id: doc.id)).toThrow(404)
+    // A membership that ended reads nothing, cached or not.
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    MemApi.revokeMember(id: m.id)
+    as { id: "ria", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "ria@x.test" }
+    expect(MemApi.getPayslipById(id: slip.id)).toThrow(403)
+  }
+
   // Every entry belongs to the tenant of the row it is about, so an admin reads
   // none of another tenant's, and each carries the tenant and request it was
   // written in.
@@ -399,12 +445,25 @@ system Mem {
     as { id: "anon", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "anon@acme.test" }
     expect(MemApi.trail(row: ours.id)).toThrow(403)
   }
+
+  test e2e "a deleted row leaves the lists that named it" against d {
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    let hiring = MemApi.createTopic(name: "Hiring")
+    let news = MemApi.createTopic(name: "News")
+    let post = MemApi.createPost(title: "We grow", topics: [hiring.id, news.id])
+    expect(MemApi.getPostById(id: post.id).topics.count).toBe(2)
+    MemApi.destroyTopic(id: hiring.id)
+    expect(MemApi.getPostById(id: post.id).topics.count).toBe(1)
+  }
 }
 
 language Domain {
   term Org { plural: Orgs }
   term Member { plural: Members }
   term Doc { plural: Docs }
+  term Payslip { plural: Payslips }
+  term Topic { plural: Topics }
+  term Post { plural: Posts }
   term MemberErasure { plural: MemberErasures }
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }
   term DocShare { plural: DocShares }

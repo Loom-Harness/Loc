@@ -551,6 +551,31 @@ changes an aggregate; a workflow gets them through the handlers it sends to.
   the end unless an operation changes it afterwards.
 - **Loaded aggregates** (`Order.get` etc.) are saved only if at
   least one operation was invoked on them inside the body.
+- **A row read twice is one copy.** On node, `Order.get(id)`, a `find`, a list
+  and an `if let` that answer the same row in one body answer the same copy, in a
+  `with currentTenant` block too: what each variable changes adds up, and is stored
+  by one save. A query still asks the database, so a
+  filter does not see a change that is not saved yet. A row somebody else changed
+  between two reads is a new copy; saving the first is then a version conflict, where
+  the aggregate is `optimisticallyConcurrent`.
+
+  ```ddd
+  commandHandler Twice(cmd: Twice) {
+    let first = Order.get(cmd.order)
+    let second = Order.get(cmd.order)
+    first.addPoint()
+    second.addPoint()    // two points
+  }
+  ```
+
+  ```ts
+  const first = await orders.getById(cmd.order);
+  const second = await orders.getById(cmd.order);   // the same object
+  const changedFirst = await addPointOrder(work, first);
+  const changedSecond = await addPointOrder(work, second);
+  await orders.save(changedFirst);
+  await orders.save(changedSecond);                 // nothing left to save
+  ```
 - **A row the body changed and then removes** is saved just before the removal
   (or before the `if`, `match` or loop that holds it): the change raises its
   events and leaves its history, and then the row goes. This holds on the live

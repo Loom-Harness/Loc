@@ -97,6 +97,24 @@ export function readsAcrossTenants(
   return [...(read.own ?? []), find, retrieval].some(dropsTenant);
 }
 
+/** The declared finds and the retrievals over `aggName` that answer rows of other
+ *  tenants, by their IR names. */
+export function widenedReadsOf(
+  ctx: CrossTenantCtx,
+  aggName: string,
+): { readonly finds: readonly string[]; readonly retrievals: readonly string[] } {
+  if (!isTenantOwned(ctx, aggName)) return { finds: [], retrievals: [] };
+  return {
+    finds: ctx.repositories
+      .filter((r) => r.aggregateName === aggName)
+      .flatMap((r) => r.finds.filter(dropsTenant).map((f) => f.name)),
+    retrievals: (ctx.retrievals ?? [])
+      .filter((r) => r.targetType.kind === "entity" && r.targetType.name === aggName)
+      .filter(dropsTenant)
+      .map((r) => r.name),
+  };
+}
+
 /** True when `e` is, or reads, a marked binding or a domain-service read that
  *  answers rows of other tenants. */
 function carries(ctx: CrossTenantCtx, e: ExprIR, rows: ReadonlySet<string>): boolean {

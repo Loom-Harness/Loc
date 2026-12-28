@@ -11,8 +11,8 @@
 import { aggregateTableName } from "../../ir/enrich/storage-names.js";
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import type { SystemIR } from "../../ir/types/loom-ir.js";
+import { columnNamed } from "../../ir/util/column-name.js";
 import { resolveContextSchema } from "../../ir/util/resolve-datasource.js";
-import { snake } from "../../util/naming.js";
 
 /** The membership table, qualified as a statement names it. */
 export function membershipTable(sys: SystemIR, plan: MembershipRolePlan): string {
@@ -24,7 +24,7 @@ export function membershipTable(sys: SystemIR, plan: MembershipRolePlan): string
 /** `SELECT 1` of `user`'s active membership in `tenant`, with `{user}` and `{tenant}`
  *  tokens for the driver's own parameter syntax. */
 export function activeMembershipSql(sys: SystemIR, plan: MembershipRolePlan): string {
-  const q = (field: string): string => `"${snake(field)}"`;
+  const q = (field: string): string => `"${columnNamed(plan.aggregate.fields, field)}"`;
   return (
     `SELECT 1 FROM ${membershipTable(sys, plan)} WHERE ${q(plan.userField)} = {user} AND ${q(plan.tenantField)} = {org} ` +
     `AND ${q(plan.statusField)} = '${plan.activeValue}' LIMIT 1`

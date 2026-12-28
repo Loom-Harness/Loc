@@ -121,6 +121,7 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
+import { columnOf } from "../../../ir/util/column-name.js";
 import { projectionSourceTable } from "../../../ir/util/inheritance.js";
 import { chainedJoinAlias, nullableSelectFields } from "../../../ir/util/join-read.js";
 import { declarerIn, mergedFrom } from "../../../ir/util/merge-contexts.js";
@@ -1725,7 +1726,7 @@ function mikroAggregateColumn(arg: ExprIR, alias: string, col: ColumnOf): string
  *  makes Postgres accept the grouped select. */
 function mikroGroupKeySql(e: ExprIR, alias: string): string {
   const key = groupKeyOrThrow(e);
-  const col = `${alias}."${snake(key.column)}"`;
+  const col = `${alias}."${columnOf({ name: key.column, type: key.type })}"`;
   if (!key.transform) return col;
   const fn = MIKRO_GROUP_KEY_TRANSFORM_SQL[key.transform];
   if (!fn) {
