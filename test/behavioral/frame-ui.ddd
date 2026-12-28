@@ -68,7 +68,13 @@ system FrameUi {
       }
     }
     area Reports {
-      page Revenue { route: "/reports/revenue" title: "Revenue" body: Text { "revenue-body" } }
+      // A body that is a value, with no layout around it, is a page like any other.
+      page Revenue {
+        route: "/reports/revenue"
+        title: "Revenue"
+        state { shown: string = "revenue" }
+        body: `{shown}-body`
+      }
     }
     area Settings {
       subframe: Subframe {

@@ -22,7 +22,7 @@ system FoldConcurrency {
       event Sent { order: Order id }
       channel Durable { carries: Kept  delivery: queue  retention: work }
       channel Live { carries: [Packed, Paid, Sent]  delivery: broadcast  retention: ephemeral }
-      projection Overview keyed by order {
+      projection Overview key: order {
         order: Order id
         kept: int
         packed: money

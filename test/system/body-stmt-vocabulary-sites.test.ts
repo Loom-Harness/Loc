@@ -89,9 +89,9 @@ describe("event-sourced / workflow body vocabulary — the seven census sites", 
       "owner := e.owner\n return owner",
     );
     expect(await errorCodes(src)).toEqual(["loom.applier-stmt-invalid"]);
-    expect(await errorCodes(src.replace("platform: elixir", "platform: node"))).toEqual([
-      "loom.applier-stmt-invalid",
-    ]);
+    expect(
+      await errorCodes(src.replace("platform: elixir design: coreComponents", "platform: node")),
+    ).toEqual(["loom.applier-stmt-invalid"]);
   });
 
   it("fold-stmt-emit#renderFoldNewMap: a workflow fold constructing an entity part is refused", async () => {

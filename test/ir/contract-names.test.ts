@@ -20,7 +20,7 @@ system S {
         operation close(why: string): H or Closed { fail Closed { why: why } }
       }
       workflow W { h: H id  create(e: Gone) by e.h { h := e.h } }
-      projection Seen keyed by h { h: H id  n: int  on(e: Gone) { n += 1 } }
+      projection Seen key: h { h: H id  n: int  on(e: Gone) { n += 1 } }
     }
   }
   api A has routes(of: D) { httpStatus Closed -> 409 }

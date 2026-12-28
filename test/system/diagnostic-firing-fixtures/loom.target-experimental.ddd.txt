@@ -1,0 +1,10 @@
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
+  } }
+  api SubApi has routes(of: Sub)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: python  contexts: [C]  dataSources: [st]  port: 3000  serves: SubApi }
+}
+language Domain { term Thing { plural: Things } }

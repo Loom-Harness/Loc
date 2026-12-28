@@ -58,13 +58,13 @@ const RESOLVED = UNRESOLVED.replace(/ {4}page Sync[\s\S]*?\n {2}\}\n/, "  }\n")
   .replace("ui: Web,", "ui: Web { AApi: api },");
 
 /** A ui whose page `M` has `body`, over a list the page declares. */
-const page = (body: string, design = "shadcn", extra = "") => `system S {
+const page = (body: string, design = "shadcn") => `system S {
   subdomain D { context C has handlers {
     aggregate Customer has crud { name: string  operation activate() { name := "on" } }
   } }
   api A has routes(of: D)
   ui W {
-    page M { route: "/" state { rows: Customer[] = [] } body: ${body} }${extra}
+    page M { route: "/" state { rows: Customer[] = [] } body: ${body} }
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -92,23 +92,13 @@ describe("a page of a live ui that is not complete", () => {
     await expect(generateSystemFiles(HOLE)).rejects.toThrow("page error(s)");
   });
 
-  it("is reported when its body is no page element and it gets no file", async () => {
-    const { errors } = await pageReports(page(`"hi"`));
-    expect(errors).toEqual([
-      {
-        code: "loom.unknown-page-element",
-        path: "w/src/pages/m.tsx",
-        line: 1,
-        text: expect.stringContaining("the body of page `M`"),
-        live: true,
-      },
-    ]);
+  it("is complete with a bare value for its body", async () => {
+    const files = await generateSystemFiles(page(`"hi"`));
+    expect(files.get("w/src/pages/m.tsx")).toContain("hi");
   });
 
-  it("reports nothing for a page without a body, and none for a complete one", async () => {
-    const { errors, warnings } = await pageReports(
-      page(`Text { "x" }`, "shadcn", ` page Bare { route: "/bare" }`),
-    );
+  it("reports nothing for a complete page", async () => {
+    const { errors, warnings } = await pageReports(page(`Text { "x" }`));
     expect([...errors, ...warnings]).toEqual([]);
   });
 });

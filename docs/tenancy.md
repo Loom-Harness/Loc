@@ -640,6 +640,28 @@ target is reported as a warning.  The reference backend renders the foreign
 check; a frozen backend keeps the context-local reach above.
 <!-- gate: `test/fixtures/corpus/foreign-id-check.ddd` -->
 
+A **workflow's state** and a **folded projection's row** hold references too, and
+their save checks them the same way (`stateReferences`): a state row's fields, the
+key and the events of an `eventLog` workflow, a fold's row in a tenant.  A start a
+request makes is refused as an aggregate's save is, with the 422.  A save for an
+event refuses a row of another tenant, so the delivery fails, and admits a row that
+no longer exists: an event may be about one that was just deleted.  A reference to
+shared data is stored as given, and `unchecked` opts a field out.  The reference
+backend renders this check.
+
+```ddd
+workflow Review {
+  note: Note id                                   // tenantOwned: checked on save
+  create(note: Note id) { }
+}
+```
+
+```ts
+// node: host/workflows.store.ts, inside save()
+await admitsNote(work, added([state.note], [held?.note]));
+```
+<!-- gate: `test/fixtures/corpus/workflow-state-references.ddd` -->
+
 The probe is decided once in `src/ir/plan/ref-scope.ts` (`admittedReferences`)
 and rendered in each backend's repository **save**, before the row is written
 (`test/system/ref-admission-census.test.ts` pins it per backend and adapter), so it
@@ -788,7 +810,7 @@ that a frozen backend and `node` both host is refused
 
 ## Folded projections — rows carry the event's tenant
 
-A folded projection (`projection P keyed by k { on(e: Ev) { … } }`) writes
+A folded projection (`projection P key: k { on(e: Ev) { … } }`) writes
 rows no tenant command owns. In a tenant system, a fold over tenant events
 (see [An event's tenant and shared data](#an-events-tenant-and-shared-data)) is
 **tenant-scoped**:
@@ -814,7 +836,7 @@ aggregate Acct is tenantOwned, optimisticallyConcurrent has crud {
   owner: string
   operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
 }
-projection Totals keyed by acct {
+projection Totals key: acct {
   acct: Acct id
   paid: int
   on(e: Paid) { paid := e.amount }
@@ -848,7 +870,7 @@ every tenant, in a table of its own, and each read lays it beside the tenant's r
 by key:
 
 ```ddd
-projection StockBoard keyed by product {
+projection StockBoard key: product {
   product: Catalogue.Product id
   units: int
   price: money

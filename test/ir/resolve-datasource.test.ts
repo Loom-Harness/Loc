@@ -168,7 +168,7 @@ system Sys {
 });
 
 // ---------------------------------------------------------------------------
-// resolveWorkflowIsolation — workflow.transactional(<level>) overrides the
+// resolveWorkflowIsolation — workflow.transactional: <level> overrides the
 // state-kind dataSource's `isolationLevel:` default; otherwise the dataSource
 // value flows through; otherwise undefined.
 // ---------------------------------------------------------------------------
@@ -186,7 +186,7 @@ describe("resolveWorkflowIsolation", () => {
 system Sys {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent { x: int }
-    workflow doIt transactional(serializable) {
+    workflow doIt transactional: serializable {
       create() { }
     }
   } }
@@ -207,7 +207,7 @@ system Sys {
 system Sys {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent { x: int }
-    workflow doIt transactional {
+    workflow doIt transactional: default {
       create() { }
     }
   } }
@@ -228,7 +228,7 @@ system Sys {
 system Sys {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent { x: int }
-    workflow doIt transactional {
+    workflow doIt transactional: default {
       create() { }
     }
   } }
@@ -243,29 +243,31 @@ system Sys {
   });
 
   it("only consults the state-kind dataSource, not eventLog/cache/etc.", async () => {
-    // The state-kind resource has no isolationLevel; an eventLog
-    // resource for the same context does — and is correctly ignored.
+    // A source cannot say this: `isolationLevel:` on an event log is refused.
     const { sys, ctx } = await build(`
 system Sys {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent { x: int }
     aggregate B persistedAs: eventLog { y: int }
-    workflow doIt transactional {
+    workflow doIt transactional: default {
       create() { }
     }
   } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   resource cLog {
-    for: C, kind: eventLog, use: pg, isolationLevel: serializable
+    for: C, kind: eventLog, use: pg
   }
   deployable api {
     platform: dotnet, contexts: [C], dataSources: [cState, cLog], port: 5000, serves: none
 }
 }`);
     const wf = ctx.workflows[0]!;
-    // The state binding has no level; eventLog binding is ignored.
-    expect(resolveWorkflowIsolation(wf, ctx, sys)).toBeUndefined();
+    const dataSources = sys.dataSources.map((d) =>
+      d.kind === "eventLog" ? { ...d, isolationLevel: "serializable" as const } : d,
+    );
+    expect(dataSources.some((d) => d.isolationLevel)).toBe(true);
+    expect(resolveWorkflowIsolation(wf, ctx, { dataSources })).toBeUndefined();
   });
 });
 

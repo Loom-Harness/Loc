@@ -1664,12 +1664,15 @@ counted, and no more than the limit is kept.
 | Variable | Default | Applies to |
 | -------- | ------- | ---------- |
 | `MAX_BODY_BYTES` | `1048576` (1 MB) | every request body except an upload |
-| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | `POST /files` |
+| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | `POST /files`; the app does not start with a value over `2147483647` |
 
 Declared [`bytes(max: N)`](language-reference/04-type-system.md#byte-strings--bytesmax-n)
 fields come on top of `MAX_BODY_BYTES`, at their base64 size, so a model that
 allows a 5 MB attachment needs no setting. A proxy in front with a smaller limit
 still refuses first.
+
+`OUTSIDE_FETCH_ALLOW` names the internal hosts an adapter may call for a user
+([Calling an address a user typed in](extern.md#calling-an-address-a-user-typed-in-node)).
 
 ### Proxy CAs (sandboxed builds)
 

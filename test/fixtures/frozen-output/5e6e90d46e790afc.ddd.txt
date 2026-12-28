@@ -39,7 +39,7 @@ system FulfillmentSys {
       // event to BOTH the saga handler and this pure fold.  Exercises the
       // vanilla read-model row schema (Ecto.Enum + datetime + id PK), the pure
       // fold handler, and the projections read controller under mix compile.
-      projection OrderBoard keyed by order {
+      projection OrderBoard key: order {
         order: Order id
         status: BoardStatus?
         at: datetime?

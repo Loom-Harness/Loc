@@ -546,6 +546,8 @@ function numericLiteral(e: ExprIR): number | null {
   // skip via the `Number.isFinite` gate below.
   if (e.lit !== "int" && e.lit !== "long" && e.lit !== "decimal" && e.lit !== "money") return null;
   const n = Number(e.value);
+  // An integer past 2^53 rounds to another bound: the rule keeps its literal.
+  if ((e.lit === "int" || e.lit === "long") && !Number.isSafeInteger(n)) return null;
   return Number.isFinite(n) ? n : null;
 }
 

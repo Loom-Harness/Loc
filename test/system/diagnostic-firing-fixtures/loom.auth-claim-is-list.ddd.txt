@@ -1,0 +1,4 @@
+system S {
+  user { id: string  role: string }
+  auth { provider: keycloak  claims: { role: "realm_access.roles" } }
+}

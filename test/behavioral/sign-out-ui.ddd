@@ -7,12 +7,11 @@
 // `/auth/me` answers 401 and the app shows its Sign in screen.  React with the
 // `shadcn` pack only: every frozen target refuses `signOut()`.
 system SignOutUi {
-  user { id: string  role: string }
+  user { id: string  roles: string[] }
   auth {
     enforcement: opt
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
-    sessions: cookie
-    claims: { role: "realm_access.roles" }
+    claims: { roles: "realm_access.roles" }
   }
   subdomain Sales {
     context Customers has handlers {

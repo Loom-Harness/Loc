@@ -19,7 +19,7 @@ system S {
         create(p: Paid) by p.order { parcels := 1 }
       }
       projection Cheap { from Order as o where o.total < 100 }
-      projection Book keyed by order { order: Order id  hits: int = 0  on(p: Paid) { hits := hits + 1 } }
+      projection Book key: order { order: Order id  hits: int = 0  on(p: Paid) { hits := hits + 1 } }
       ${handlers}
     }
   }
@@ -73,11 +73,11 @@ describe("a list read returned by a handler", () => {
     expect(await errors(src.replace("platform: node", "platform: python"))).not.toContain(code);
   });
 
-  // A `keyed by` query-time projection is rows read with `all()`: the scaffold
+  // A `key:` query-time projection is rows read with `all()`: the scaffold
   // writes its handler and route, and it has no read by key.
   it("reads a keyed query-time projection by `all()` and not by key", async () => {
     const open =
-      "projection Open keyed by order { order: Order id  from Order as o  select order = o.id }";
+      "projection Open key: order { order: Order id  from Order as o  select order = o.id }";
     expect(
       await errors(
         SRC(`${open}

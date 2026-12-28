@@ -63,7 +63,7 @@ async function leaks(context: string, members?: string): Promise<string[]> {
 }
 
 const flow = (body: string, trigger = "emp: Emp id, note: Note id") =>
-  `workflow W transactional { create(${trigger}) { ${body} } }`;
+  `workflow W transactional: default { create(${trigger}) { ${body} } }`;
 const LOAD = "let e = Emp.get(emp)  let n = Note.get(note)";
 
 describe("the audit trail", () => {
@@ -166,7 +166,7 @@ describe("a masked value left where its mask does not follow is refused", () => 
     const event = `event Paid { emp: Emp id  v: int ${MASK} }`;
     const emit = "operation go() { emit Paid { emp: id, v: pay } }";
     const fold = (mask: string) =>
-      `${event} projection P keyed by emp { emp: Emp id  last: int ${mask}  on(p: Paid) { last := p.v } }`;
+      `${event} projection P key: emp { emp: Emp id  last: int ${mask}  on(p: Paid) { last := p.v } }`;
     expect(await leaks(event, emit)).toEqual([]);
     expect(
       await leaks(
@@ -298,7 +298,7 @@ describe("an exit in another deployable, or on a broker", () => {
 
 describe("a migration that copies a masked value", () => {
   const BOARD = `event Paid { emp: Emp id  amount: int ${MASK} }
-    projection Overview keyed by emp { emp: Emp id  total: int  held: int ${MASK}
+    projection Overview key: emp { emp: Emp id  total: int  held: int ${MASK}
       on(p: Paid) { held := p.amount } }`;
   const run = async (step: string) => {
     const { model: ast, errors } = await parseString(
@@ -454,7 +454,7 @@ describe("masked state from event fields", () => {
 describe("masked projection columns from event fields", () => {
   const view = (source: string, body: string) => `event Moved { who: Acct id, pay: int }
     ${source}
-    projection View keyed by who {
+    projection View key: who {
       who: Acct id
       pay: int ${MASK}
       code: int secret
@@ -536,7 +536,7 @@ describe("masked projection columns from event fields", () => {
         ${aggregate}
         ${channel}
       } context Views has handlers {
-        projection View keyed by who {
+        projection View key: who {
           who: Src.Acct id
           pay: int mask unless currentUser.role == hr
           on(e: Src.Moved) by e.who { pay := e.pay }
@@ -594,7 +594,7 @@ describe("a masked event field of another context", () => {
   it.each([
     [
       "a projection column",
-      `projection View keyed by who { who: Src.Acct id  pay: int  on(e: Src.Moved) by e.who { pay := e.pay } }`,
+      `projection View key: who { who: Src.Acct id  pay: int  on(e: Src.Moved) by e.who { pay := e.pay } }`,
     ],
     [
       "workflow state",
@@ -632,7 +632,7 @@ describe("two contexts declaring one event name", () => {
           channel Others { carries: Moved  delivery: broadcast  retention: ephemeral }
         }
         context Views has handlers {
-          projection View keyed by who {
+          projection View key: who {
             who: Src.Acct id
             pay: int ${MASK}
             on(e: Src.Moved) by e.who { pay := e.pay }
@@ -670,7 +670,7 @@ describe("one event name declared twice with different masks", () => {
       subdomain Core {
         ${otherFirst ? `${other}\n${src}` : `${src}\n${other}`}
         context Views has handlers {
-          projection View keyed by who {
+          projection View key: who {
             who: Src.Acct id
             pay: int ${STAFF}
             on(e: Src.Moved) by e.who { pay := e.pay }

@@ -70,7 +70,7 @@ system ReadAuditSys {
         }
       }
 
-      projection Admissions keyed by visit {
+      projection Admissions key: visit {
         visit: Visit id
         patient: Patient id?
         reason: string sensitive(phi) of patient mask unless currentUser.role == medic

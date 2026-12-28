@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { cliInvocation, renderStarter } from "../../src/cli/new-templates.js";
+import { factsFor } from "../../src/platform/metadata.js";
 import { frameworkFacts } from "../../src/platform/target-facts.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -76,11 +77,12 @@ describe("ddd new — scaffold matrix", () => {
         // ...and CLEANLY.  `ok` is true with warnings, so this is the
         // assertion that keeps a fresh `ddd new` from scolding the user on
         // their first `ddd parse`.  A starter is the one model in
-        // the repo that must be exemplary.
+        // the repo that must be exemplary.  A frozen backend adds the one warning
+        // that says it is experimental.
         expect(
-          report.diagnostics ?? [],
-          `${platform}/${template} scaffolds without diagnostics`,
-        ).toEqual([]);
+          (report.diagnostics ?? []).map((d) => d.code),
+          `${platform}/${template} scaffolds without other diagnostics`,
+        ).toEqual(factsFor(platform)?.frozen ? ["loom.target-experimental"] : []);
         expect(report.deployables.some((d) => d.platform === platform)).toBe(true);
 
         fs.rmSync(tmp, { recursive: true });

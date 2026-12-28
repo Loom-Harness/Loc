@@ -1,4 +1,5 @@
-import { AstUtils, GrammarUtils } from "langium";
+import { AstUtils } from "langium";
+import { matchStmtHasElse } from "../../language/enum-match.js";
 import {
   type FactoryCall,
   factoryRecordFields,
@@ -11,7 +12,6 @@ import type {
   Expression,
   LValue,
   MatchExpr as MatchExprAst,
-  MatchStmt,
   Statement,
 } from "../../language/generated/ast.js";
 import {
@@ -41,6 +41,7 @@ import { findVerb } from "../resource-verbs.js";
 import { typeKey, variantTag as unionVariantTag } from "../stdlib/unions.js";
 import type { ExprIR, PathIR, ReturnVariantIR, StmtIR, TypeIR } from "../types/loom-ir.js";
 import { isPartGet } from "../util/collection-op-site.js";
+import { enumArms } from "./lower-enum-match.js";
 import {
   ambientResourceKind,
   bindLocalCallArgs,
@@ -66,7 +67,7 @@ import {
   findFunctionInEnv,
   findOperationInEnv,
   isOkArm,
-  lowerAtom,
+  lowerArmType,
   lowerType,
   matchedType,
   withLocal,
@@ -137,15 +138,6 @@ function lowerPatch(stmt: AssignOrCallStmt, env: Env): StmtIR[] {
  *  match-arm bodies (they recurse back through `lowerStatement`, not
  *  `lowerStatementInner`, so they get stamped too).  An already-set
  *  `origin` (none today, but future-proofed) wins over the derived one. */
-/** Whether a statement `match` wrote an `else` arm — read off the concrete
- *  syntax, because an empty `else => { }` leaves `elseBody` as empty as no
- *  `else` at all, and only the first is exhaustive. */
-export function matchStmtHasElse(stmt: MatchStmt): boolean {
-  return (
-    stmt.elseBody.length > 0 || GrammarUtils.findNodeForKeyword(stmt.$cstNode, "else") !== undefined
-  );
-}
-
 /** The subject of an absence `match` read at the arm's variant: a ref or a
  *  member read retyped to `varType`, so reads through the binding see the
  *  narrowed (present) type. */
@@ -234,13 +226,51 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       subject.kind === "ref" ? subject.type : passType(stmt.subject, env),
       env,
     );
+    const overEnum = enumArms(
+      () => lowerExpr(stmt.subject, env),
+      subjectType,
+      cstText(stmt.subject),
+      stmt.varArms,
+      matchStmtHasElse(stmt),
+    );
+    if (overEnum) {
+      const chain = overEnum.reduceRight<StmtIR[]>(
+        (rest, { arm, cond }) => {
+          const body = lowerStatements(arm.body, env);
+          if (!cond) return body;
+          return [
+            {
+              kind: "if",
+              overEnum: true,
+              cond,
+              thenBody: body,
+              ...(rest.length > 0 ? { elseBody: rest } : {}),
+              origin: originFor(arm),
+            },
+          ];
+        },
+        lowerStatements(stmt.elseBody, env),
+      );
+      const only = chain.length === 1 ? chain[0] : undefined;
+      if (only?.kind === "if" && only.overEnum) return { stmt: only, envAfter: env };
+      // One arm that covers the enum: its statements, always.
+      return {
+        stmt: {
+          kind: "if",
+          overEnum: true,
+          cond: { kind: "literal", lit: "bool", value: "true" },
+          thenBody: chain,
+        },
+        envAfter: env,
+      };
+    }
     const absenceSubject =
       // A page's subject is an awaited call: its arm binds what came back.
       (!env.ui && subjectType?.kind === "optional") ||
       (subject.kind === "ref" && env.locals.get(subject.name)?.absenceUnion === true);
     const arms = stmt.varArms.map((arm) => {
       const ok = isOkArm(arm.varType);
-      const varType: TypeIR = ok ? { kind: "none" } : lowerAtom(arm.varType, env);
+      const varType: TypeIR = ok ? { kind: "none" } : lowerArmType(arm.varType, env);
       const armEnv = !arm.binding
         ? env
         : absenceSubject
@@ -789,6 +819,7 @@ function tagMatch<L>(
   };
   let arms = value.arms;
   let variantArms = value.variantArms;
+  let fallthrough: Expression | undefined = ast.elseExpr;
   if (subject) {
     const subjectVariants = value.subjectType?.kind === "union" ? value.subjectType.variants : [];
     const named = new Set(value.variantArms.map((a) => typeKey(a.varType)));
@@ -819,19 +850,23 @@ function tagMatch<L>(
     }
     variantArms = out;
   } else {
-    if (!ast.elseExpr) return undefined;
+    // Over an enum value the arms are its `varArms`, and the last of them is the
+    // fallthrough where no `else` is written.
+    const written: readonly { value: Expression }[] = ast.subject ? ast.varArms : ast.arms;
+    fallthrough ??= written[value.arms.length]?.value;
+    if (!fallthrough) return undefined;
     const out: MatchExpr["arms"] = [];
-    for (const [i, arm] of ast.arms.entries()) {
-      const low = value.arms[i];
-      const v = low && one(arm.value, low.value, env);
-      if (!low || !v) return undefined;
+    for (const [i, low] of value.arms.entries()) {
+      const arm = written[i];
+      const v = arm && one(arm.value, low.value, env);
+      if (!v) return undefined;
       out.push({ ...low, value: v });
     }
     arms = out;
   }
   let otherwise = value.otherwise;
-  if (ast.elseExpr) {
-    otherwise = otherwise && one(ast.elseExpr, otherwise, env);
+  if (fallthrough) {
+    otherwise = otherwise && one(fallthrough, otherwise, env);
     if (!otherwise) return undefined;
   }
   return { value: { ...value, arms, variantArms, ...(otherwise ? { otherwise } : {}) }, tags };

@@ -12,12 +12,12 @@ system Ledger {
       rank: int
     }
     event Ranked { order: Order id, rank: int }
-    projection RankBoard keyed by order {
+    projection RankBoard key: order {
       order: Order id
       rank: int = 0
       on(e: Ranked) { rank := e.rank }
     }
-    projection RankLog keyed by order {
+    projection RankLog key: order {
       order: Order id
       rank: int = 0
       on(e: Ranked) { rank := e.rank }

@@ -214,6 +214,9 @@ export const messages = {
   // Placement rulings D-FOR-IN-DOMAIN (amended by D-FAILURE-MODEL).  The
   // design-rule messages state where the construct lives rather than advising
   // a construct that may later move.
+  "loom.variant-match-placement#enum-action": (p: { subject: unknown }) =>
+    "A page action has no statement that branches on a value. Assign the value form, " +
+    `\`match ${p.subject} { … }\`, to a state field, or branch in the page's body.`,
   "loom.variant-match-placement": (p: { owner: unknown }) =>
     `A 'match' used for its EFFECTS (arms that run statements) is not available in ${p.owner}: a fold ('apply', a projection 'on') is a straight-line state transition and a 'function' computes a value, so neither has a statement form of it. Use the value form instead — 'let x = match r { A a => …, else => … }' — or move the effect into the operation, workflow or handler that calls it, where a statement 'match' is legal.`,
 
@@ -465,13 +468,10 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/projection-checks.ts
   // ----------------------------------------------------------------------
-  "loom.integer-literal-imprecise": (p: { written: unknown; held: unknown; ceiling: unknown }) =>
-    `integer literal ${p.written} is outside the range Loom carries exactly ` +
-    `(±${p.ceiling}, 2^53−1) — the toolchain reads it as ${p.held}, and every ` +
-    `backend would emit THAT value. That ceiling is 'long''s declared contract ` +
-    `(it persists as a bigint but is carried as a JS number on the node backend), ` +
-    `and the same bound is enforced at the wire boundary. Use a 'string' field if ` +
-    `the digits must survive verbatim.`,
+  "loom.integer-literal-imprecise": (p: { written: unknown }) =>
+    `integer literal ${p.written} is outside int64, the range of 'long' ` +
+    `(-9223372036854775808 to 9223372036854775807). Use a 'string' field if the ` +
+    `digits must survive as written.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-body-vocabulary-checks.ts — the frontend body

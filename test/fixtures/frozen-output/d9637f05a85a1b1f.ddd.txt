@@ -58,7 +58,7 @@ system ProjectionVoRow {
         retention: ephemeral
       }
 
-      projection OrderBoard keyed by orderRef {
+      projection OrderBoard key: orderRef {
         orderRef: Order id
         // A required value-object column starts from its declared default: the
         // seed flattens it onto the leaf columns exactly as a fold write does.

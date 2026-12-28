@@ -77,6 +77,7 @@ The model's unit `test` blocks do not ship in form C: they call domain classes t
 | `src/auth.ts` | `verifyToken` and the `CurrentUser` type, one field per `user { … }` claim. | Loom |
 | `src/db.ts` | The pool, and `applySchema`, which records each applied file in `skeleton_schema_history` in its chain's schema. | Loom |
 | `src/contract.ts` | The contract's types and `operations`: each operation's method, path, path and query parameters, headers, body and success answers. | Loom |
+| `src/known-input.ts` | The keys of a request the contract does not declare; `mount` answers them with a 422. | Loom |
 | `src/http.ts` | `mount`, `reply`, `problem`, `declaredError` and `REFUSALS` (the contract's status, `code` and `title` of each refusal). | Loom |
 | `src/routes.ts` | One `mount(app, operations.<id>, …)` per operation, its brief's outline above it. | the agent |
 

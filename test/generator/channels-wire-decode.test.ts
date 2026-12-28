@@ -127,21 +127,29 @@ type DecodeFn = (
  * regex), and what is left is the emitter's own output, running.
  */
 function loadDecoder(moduleSource: string): DecodeFn {
+  const decode = loadModule(moduleSource).decodeChannelEvent;
+  if (typeof decode !== "function") {
+    throw new Error("emitted channels.ts exports no decodeChannelEvent");
+  }
+  return decode as DecodeFn;
+}
+
+/** The exports of one emitted module, run without its imports. */
+function loadModule(moduleSource: string): Record<string, unknown> {
   const withoutImports = moduleSource.replace(/^import\s[^;]*;$/gm, "");
   const js = ts.transpileModule(withoutImports, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const exports: Record<string, unknown> = {};
-  new Function("exports", "Decimal", "baseLogger", js)(exports, FakeDecimal, {
-    info: () => {},
-    warn: () => {},
-    error: () => {},
-  });
-  const decode = exports.decodeChannelEvent;
-  if (typeof decode !== "function") {
-    throw new Error("emitted channels.ts exports no decodeChannelEvent");
-  }
-  return decode as DecodeFn;
+  const log = { info: () => {}, warn: () => {}, error: () => {} };
+  // `wire` only marks a value as encoded.
+  new Function("exports", "Decimal", "baseLogger", "wire", js)(
+    exports,
+    FakeDecimal,
+    log,
+    (v: unknown) => v,
+  );
+  return exports;
 }
 
 /** Exactly the shape the producer publishes — every value in its JSON form. */
@@ -280,6 +288,57 @@ describe("F-019 — broker consumer wire decode (node)", () => {
     // generated project rather than a runtime drop at warn level.
     expect(mod).not.toContain("as unknown as DomainEvent");
     expect(mod).toContain("const event = decodeChannelEvent(bare, envelope.data, envelope.id);");
+  });
+});
+
+describe("a `long` past 2^53 in a carried event (node)", () => {
+  const model = FIXTURE.replace(
+    "attempts: int",
+    "attempts: int  seen: long  seens: long[]  last: long?",
+  ).replace(
+    "attempts: 3,",
+    "attempts: 3, seen: 9007199254740993, seens: [9007199254740993], last: 9007199254740995,",
+  );
+  const longs = { seen: 9007199254740993n, seens: [9007199254740993n], last: 9007199254740995n };
+  const digits = {
+    seen: "9007199254740993",
+    seens: ["9007199254740993"],
+    last: "9007199254740995",
+  };
+
+  it("keeps its digits through the broker, from the publisher to the consumer", async () => {
+    const files = await generateSystemFiles(model);
+    const channels = loadModule(files.get("api/host/channels.ts") ?? "");
+    const sent: { data: Record<string, unknown> }[] = [];
+    const transport = {
+      publish: async (_address: string, envelope: { data: Record<string, unknown> }) => {
+        sent.push(JSON.parse(JSON.stringify(envelope)));
+      },
+    };
+    const tee = channels.channelPublishTee as (
+      transports: Map<string, unknown>,
+      inner: object,
+    ) => { dispatch(event: object): Promise<void> };
+    await tee(new Map([["lifecycleBus", transport]]), {}).dispatch({
+      type: "WorkOrderCompleted",
+      ...longs,
+    });
+
+    expect(sent[0]?.data).toEqual(digits);
+    const decode = loadDecoder(files.get("notifier/host/channels.ts") ?? "");
+    expect(decode("WorkOrderCompleted", { ...WIRE_DATA, ...sent[0]!.data }, "evt-1")).toMatchObject(
+      longs,
+    );
+  });
+
+  it("reaches the browser's live stream as its digits", async () => {
+    const files = await generateSystemFiles(model);
+    const { frameWire } = loadModule(files.get("api/host/realtime.wire.ts") ?? "");
+    const frame = (frameWire as (event: object) => object)({
+      type: "WorkOrderCompleted",
+      ...longs,
+    });
+    expect(JSON.parse(JSON.stringify(frame))).toMatchObject(digits);
   });
 });
 

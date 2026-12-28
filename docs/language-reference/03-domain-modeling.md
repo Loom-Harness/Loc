@@ -17,7 +17,7 @@ An `aggregate` is a consistency root. It owns a table, gets a synthetic `Name id
 ```
 
 - **prefix** — `abstract` (what the declaration *is*; see [Inheritance](08-inheritance-and-polymorphism.md), together with `extends` and the binding's `inheritanceUsing:` map).
-- **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`).
+- **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`). A setting in any declaration's header is written `key: value`: `persistedAs: eventLog` on an aggregate or a workflow, `transactional: serializable` on a workflow, `isolationLevel: serializable` on a command handler, `key: order` on a projection, `persist: local` on a store. Conditions (`requires`, `when`, `rateLimited(…)`) and flags (`abstract`, `extern`) are not settings.
 - **physical layout** is not on the header: `shape: { Cart: document }` (default `relational`; `embedded` folds contained parts into JSONB columns, `document` stores the whole aggregate as one `(id, data, version)` JSONB row) and `inheritanceUsing:` are per-aggregate maps on the context's `resource` binding ([Per-aggregate layout](14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing)). An entry naming a `persistedAs: eventLog` aggregate is rejected, `loom.resource-layout-on-event-sourced`.
 - **`is` / `has`** — capabilities after `is` ([Capabilities](11-capabilities-filters-stamps.md)), macros after `has` ([Macros](22-macros.md)). Either word may repeat, in any order, and a bare name after a comma continues the word before it (`aggregate Note is tenantOwned, timestamped has crud`). There is no `with`.
 

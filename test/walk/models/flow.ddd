@@ -26,7 +26,7 @@ system Flow {
       }
       on(e: OrderApproved) by e.order { stage := Approved }
     }
-    workflow Restock transactional {
+    workflow Restock transactional: default {
       create(code: string, copies: int, scan: File?) {
         precondition copiesMustBeBetweenOneAndFive: copies >= 1 && copies <= 5
         send CreateOrder { code: code, total: 0 }

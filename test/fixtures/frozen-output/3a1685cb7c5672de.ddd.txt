@@ -8,7 +8,7 @@ system Shop {
         total: decimal
         rush: bool
       }
-      workflow PlaceOrder transactional {
+      workflow PlaceOrder transactional: default {
         create(ref: string, qty: int, unitTotal: decimal, rush: bool) {
           send CreateOrder { ref: ref, qty: qty, total: unitTotal, rush: rush }
         }

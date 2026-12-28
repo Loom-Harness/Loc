@@ -798,6 +798,10 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "follows only the positions a list value comes from (branches, `??`, a `let`); every other kind makes a new list, which no write to the aggregate's own reaches",
   },
+  "src/ir/plan/long-widening.ts#toSlot": {
+    standing:
+      "places one conversion: the kinds listed pass their slot on to their branches, and any other kind is converted whole, which is right for a new one too",
+  },
   "src/ir/plan/structural-crossings.ts#answers": {
     standing:
       "follows only the value positions of an answer (`paren`, the ternary branches, the value `match` arms); every other kind IS the answer, so nothing is traversed",
