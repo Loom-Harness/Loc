@@ -37,7 +37,7 @@ import { T } from "./ts-symbols.js";
  *  2^53−1); a `date` in `string` mode, so the column's `YYYY-MM-DD` never
  *  becomes a JS `Date` at the host's local midnight (a server west of UTC would
  *  read the previous day back). */
-function drizzleColumn(c: ColumnType, colName: string): string {
+export function drizzleColumn(c: ColumnType, colName: string): string {
   const name = JSON.stringify(colName);
   switch (c.kind) {
     case "int":

@@ -2,7 +2,7 @@ import { diagMessage } from "../diagnostics/messages.js";
 import { qIdent, renderDropForeignKey, renderPgType } from "../generator/sql-pg.js";
 import { renderSqlScalarExpr } from "../generator/sql-pg-expr.js";
 import { onlyFrozenHosted } from "../ir/enrich/builtin-hosting.js";
-import { idColumn, scalarCodec } from "../ir/enrich/codec.js";
+import { idColumn } from "../ir/enrich/codec.js";
 import { foldTenancyFor } from "../ir/enrich/fold-tenancy.js";
 import { timerOwner } from "../ir/enrich/hosting-facts.js";
 import {
@@ -48,6 +48,13 @@ import {
 } from "../ir/plan/rate-limit.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
+  elementColumns,
+  type ListPlace,
+  lineageColumn,
+  type StoredColumn,
+  storedColumns,
+} from "../ir/plan/stored-columns.js";
+import {
   eventCompatibility,
   eventStreams,
   movedStoredEvents,
@@ -78,7 +85,6 @@ import type {
   ExprIR,
   FieldIR,
   ManualIndexIR,
-  PrimitiveName,
   ProjectionFillIntentIR,
   ProjectionIR,
   RenameIntentIR,
@@ -136,7 +142,7 @@ import {
   MEMBERSHIP_REVOKED_COLUMN,
   MEMBERSHIP_REVOKING_STATUSES,
 } from "../ir/util/membership-aggregate.js";
-import { enumPool, valueObjectPool } from "../ir/util/reachable-types.js";
+import { enumPool, findValueObjectInScope, type TypeScope } from "../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
   resolveContextSchema,
@@ -303,23 +309,11 @@ export function schemaFromModule(
   const ctxByAgg = new Map<EnrichedAggregateIR, EnrichedBoundedContextIR>();
   for (const { agg, ctx } of aggPairs) ctxByAgg.set(agg, ctx);
   const ctxFor = (agg: EnrichedAggregateIR): EnrichedBoundedContextIR => ctxByAgg.get(agg)!;
-  // Value-object field list lookup (by VO name), so a value-object field
-  // can be flattened into the parent table's columns — the standard DDD
-  // destructure, matching the Drizzle / EF ORMs.  The migration builder
-  // otherwise only sees a `TypeIR`, and collapsing a VO to one `json` column
-  // mismatches the relational ORMs, which flatten it.
-  const voLookup: VoLookup = new Map(
-    module.contexts.flatMap((c) => valueObjectPool(c).map((v) => [v.name, v.fields] as const)),
-  );
   // Enum member lists, for the `enumValues` CHECKs (see `enumChecksForFields`).
-  // Keyed by name, resolved through `enumPool` for the same reason `voLookup`
-  // uses `valueObjectPool`: migrations are derived per MODULE, but a type
-  // declared in one context is legal to reference from another — and when that
-  // other context lives in a different SUBDOMAIN the declaration was not in
-  // `module.contexts` at all.  A missed VO fell through to one `json` column
-  // while every relational ORM flattened it (the migration created
-  // `"spot" JSONB`, the ORM then queried `spot_value`); a missed enum lost its
-  // CHECK constraint silently.
+  // Keyed by name, resolved through `enumPool`: migrations are derived per
+  // MODULE, but a type declared in one context is legal to reference from
+  // another, also from one in a different SUBDOMAIN, which `module.contexts`
+  // does not hold.  A missed enum loses its CHECK constraint silently.
   const enumLookup: EnumLookup = new Map(
     module.contexts.flatMap((c) => enumPool(c).map((e) => [e.name, e.values] as const)),
   );
@@ -332,6 +326,7 @@ export function schemaFromModule(
     // mirrors the schema emitter (emit/schema.ts).  The TPH base falls through
     // to `tphTableForAggregate` below.
     if (agg.isAbstract && !isTphBase(agg, pool)) return [];
+    const types = ctxFor(agg);
     // TPH (aggregate-inheritance.md, sharedTable): the hierarchy is one
     // shared table named for the abstract base.  A TPH concrete shares it
     // (emits no table); the base emits the shared table (base columns + every
@@ -349,22 +344,20 @@ export function schemaFromModule(
       // Its value-object array fields (`lines: Line[]`) keep their id-less
       // child tables, FK'd to the shared base table for the same reason.
       return [
-        ...agg.parts.map((part) =>
-          tableForPart(part, agg, module.name, voLookup, enumLookup, owner),
-        ),
+        ...agg.parts.map((part) => tableForPart(part, agg, module.name, types, enumLookup, owner)),
         ...agg.associations.map((assoc) => tableForAssociation(assoc, module.name, pool)),
         ...valueCollectionsFor(agg).map((vc) =>
-          valueCollectionTableShape(vc, agg, module.name, voLookup, enumLookup, undefined, owner),
+          valueCollectionTableShape(vc, agg, module.name, types, enumLookup, undefined, owner),
         ),
         ...agg.parts.flatMap((part) =>
           valueCollectionsFor(part).map((vc) =>
-            valueCollectionTableShape(vc, agg, module.name, voLookup, enumLookup, part.name),
+            valueCollectionTableShape(vc, agg, module.name, types, enumLookup, part.name),
           ),
         ),
       ];
     }
     if (isTphBase(agg, pool)) {
-      return [tphTableForAggregate(agg, pool, module.name, voLookup, enumLookup)];
+      return [tphTableForAggregate(agg, pool, module.name, types, enumLookup)];
     }
     // Event-sourced (`persistedAs: eventLog`): no per-aggregate table — its
     // stream lives in the single per-context `<ctx>_events` log, emitted once in
@@ -390,23 +383,23 @@ export function schemaFromModule(
             agg,
             aggregateTableName(agg, pool),
             module.name,
-            voLookup,
+            types,
             enumLookup,
           ),
         ),
       ];
     }
     const out: TableShape[] = [
-      withLineageColumns(agg, tableForAggregate(agg, module.name, voLookup, enumLookup)),
+      withLineageColumns(agg, tableForAggregate(agg, module.name, types, enumLookup)),
     ];
     for (const part of agg.parts) {
-      out.push(tableForPart(part, agg, module.name, voLookup, enumLookup));
+      out.push(tableForPart(part, agg, module.name, types, enumLookup));
     }
     // Reference-collection fields (`Target id[]`) persist via a join
     // table rather than a column on the owner row — enrichment derives
     // one `AssociationIR` per such field, and the schema picks them up
     // here.  `tableForAggregate` / `tableForPart` skip the column at
-    // emission time (see `mapField`).
+    // emission time (see `storedColumns`).
     for (const assoc of agg.associations) {
       out.push(tableForAssociation(assoc, module.name, pool));
     }
@@ -415,11 +408,11 @@ export function schemaFromModule(
     // backends create it; Phoenix skips it (it stores the array inline as a
     // `{:array, :map}` column on the parent).
     for (const vc of valueCollectionsFor(agg)) {
-      out.push(valueCollectionTableShape(vc, agg, module.name, voLookup, enumLookup));
+      out.push(valueCollectionTableShape(vc, agg, module.name, types, enumLookup));
     }
     for (const part of agg.parts) {
       for (const vc of valueCollectionsFor(part)) {
-        out.push(valueCollectionTableShape(vc, agg, module.name, voLookup, enumLookup, part.name));
+        out.push(valueCollectionTableShape(vc, agg, module.name, types, enumLookup, part.name));
       }
     }
     return out;
@@ -438,7 +431,7 @@ export function schemaFromModule(
     // churn.  Stamped on the root only; parts / joins / saga / event-log carry
     // no stamp.
     const savingShape = shapeOf(agg, ctxFor(agg));
-    stampReshapeMetadata(agg, produced, pool, savingShape, voLookup);
+    stampReshapeMetadata(agg, produced, pool, savingShape, ctxFor(agg));
     const root = produced.find((t) => t.name === aggregateTableName(agg, pool));
     if (root && agg.persistedAs !== "eventLog" && savingShape !== "relational") {
       storedJson.push(...storedJsonOf(agg, ctxFor(agg), root, savingShape));
@@ -491,7 +484,7 @@ export function schemaFromModule(
       // per-workflow table.  A plain correlation-bearing workflow keeps its
       // mutable state table.
       if (hasStateRow(wf)) {
-        const t = workflowStateTableShape(wf, module.name, voLookup);
+        const t = workflowStateTableShape(wf, module.name, ctx);
         if (ctxSchema !== undefined) t.schema = ctxSchema;
         tables.push(t);
       }
@@ -503,7 +496,7 @@ export function schemaFromModule(
     // find + join bulk-loads) with no folded read-model table, so they own no
     // physical table on any backend.
     for (const proj of foldTables(ctx.projections)) {
-      const t = projectionTableShape(proj, module.name, voLookup);
+      const t = projectionTableShape(proj, module.name, ctx);
       if (ctxSchema !== undefined) t.schema = ctxSchema;
       tables.push(t);
     }
@@ -725,11 +718,12 @@ function respelledTableRenames(
  *  generation that first records them in the chain must apply there too. */
 function withLineageColumns(agg: AggregateIR, table: TableShape): TableShape {
   for (const f of agg.fields) {
-    if (!f.provenanced) continue;
+    const lineage = lineageColumn(f);
+    if (!lineage) continue;
     table.columns.push({
-      name: `${valueColumn(f.name)}_provenance`,
-      type: { kind: "json" },
-      nullable: true,
+      name: lineage.column,
+      type: lineage.columnType,
+      nullable: lineage.nullable,
       lineageOf: f.name,
     });
   }
@@ -1032,7 +1026,7 @@ function provenanceTableShape(ownerModule: string): TableShape {
 function workflowStateTableShape(
   wf: WorkflowIR,
   ownerModule: string,
-  voLookup: VoLookup,
+  types: TypeScope,
 ): TableShape {
   const tableName = workflowStateTableName(wf.name);
   const corr = wf.correlationField as string;
@@ -1042,13 +1036,7 @@ function workflowStateTableShape(
       columns.push({ name: columnOf(f), type: idColumnType(), nullable: false });
       continue;
     }
-    if (isReferenceCollection(f.type)) {
-      columns.push({ name: columnOf(f), type: { kind: "json" }, nullable: !!f.optional });
-      continue;
-    }
-    for (const mapped of columnsForField(f, voLookup, wf.name)) {
-      columns.push(mapped.column);
-    }
+    for (const mapped of columnsForField(f, types, "state", wf.name)) columns.push(mapped.column);
   }
   // The instance's tenant leads its key.  A row the column is added under takes
   // the unknown-tenant marker, which no read admits.
@@ -1081,7 +1069,7 @@ function workflowStateTableShape(
 function projectionTableShape(
   proj: ProjectionIR,
   ownerModule: string,
-  voLookup: VoLookup,
+  types: TypeScope,
 ): TableShape {
   const tableName = projectionTableName(proj);
   const corr = proj.correlationField as string;
@@ -1095,11 +1083,7 @@ function projectionTableShape(
     // carries, so a row is partial until every contributing event arrives
     // (a projection is derived + eventually consistent — the fold must not
     // require all columns on the first event for a key).
-    if (isReferenceCollection(f.type)) {
-      columns.push({ name: columnOf(f), type: { kind: "json" }, nullable: true });
-      continue;
-    }
-    for (const mapped of columnsForField({ ...f, optional: true }, voLookup, proj.name)) {
+    for (const mapped of columnsForField({ ...f, optional: true }, types, "state", proj.name)) {
       columns.push(mapped.column);
     }
   }
@@ -1228,22 +1212,15 @@ function embeddedTableForAggregate(
   agg: AggregateIR,
   tableName: string,
   ownerModule: string,
-  voLookup: VoLookup,
+  types: TypeScope,
   enumLookup: EnumLookup,
 ): TableShape {
   const columns: ColumnShape[] = [{ name: "id", type: idColumnType(), nullable: false }];
   const foreignKeys: FKShape[] = [];
   const indexes: IndexShape[] = [];
   for (const f of agg.fields) {
-    if (isReferenceCollection(f.type)) {
-      columns.push({ name: columnOf(f), type: { kind: "json" }, nullable: !!f.optional });
-      continue;
-    }
-    // The shape has no child tables, so a value-object list stays on the row.
-    const mappedColumns = isValueCollectionType(f.type)
-      ? [mapField(f)]
-      : columnsForField(f, voLookup, agg.name);
-    for (const mapped of mappedColumns) {
+    // The shape has no child tables, so a list stays on the row.
+    for (const mapped of columnsForField(f, types, "row", agg.name)) {
       columns.push(mapped.column);
       if (!mapped.fkRefTable) continue;
       foreignKeys.push({
@@ -1277,8 +1254,8 @@ function embeddedTableForAggregate(
     indexes,
     checks: finalizeChecks(
       [
-        ...checksForFields(tableName, agg.fields, voLookup),
-        ...enumChecksForFields(tableName, agg.fields, voLookup, enumLookup),
+        ...checksForFields(tableName, agg.fields, types),
+        ...enumChecksForFields(tableName, agg.fields, types, enumLookup),
       ],
       columns,
     ),
@@ -2349,9 +2326,6 @@ function projectionColumnSteps(
 ): MigrationStep[] {
   const table = (schema: string | undefined, name: string) =>
     schema ? `${qIdent(schema)}.${qIdent(name)}` : qIdent(name);
-  const voLookup: VoLookup = new Map(
-    module.contexts.flatMap((c) => valueObjectPool(c).map((v) => [v.name, v.fields] as const)),
-  );
   const out: MigrationStep[] = [];
   for (const ctx of module.contexts) {
     const parts = ctx.projections.flatMap((p) => foldTables([p]).map((part) => [p, part] as const));
@@ -2374,11 +2348,7 @@ function projectionColumnSteps(
       const fromStart: string[] = [];
       for (const field of proj.stateFields) {
         if (field.name === proj.correlationField) continue;
-        const columns = isReferenceCollection(field.type)
-          ? [columnOf(field)]
-          : columnsForField({ ...field, optional: true }, voLookup, proj.name).map(
-              (m) => m.column.name,
-            );
+        const columns = storedColumns(field, ctx, "state").map((c) => c.column);
         const news = columns.filter((c) => added.has(c));
         if (news.length === 0) continue;
         const computed = key && fill?.columns.find((c) => c.field === field.name);
@@ -3058,7 +3028,7 @@ export function applyDestructivePolicy(
         ];
       }
       // No declared backfill.  A field's `.ddd` default is already the
-      // column's `default` (`mapField`), so the add above carries it and
+      // column's `default` (`columnsForField`), so the add above carries it and
       // Postgres fills every existing row in the one statement; the default
       // stays, so a writer outside Loom that omits the column takes the model's
       // value.  A declared backfill wins for the existing rows (the branch
@@ -5876,7 +5846,7 @@ function stampReshapeMetadata(
   produced: readonly TableShape[],
   pool: readonly AggregateIR[],
   shape: SavingShape,
-  voLookup: VoLookup,
+  types: TypeScope,
 ): void {
   if (agg.persistedAs === "eventLog") return; // stream lives in <ctx>_events
   if (isTphConcrete(agg, pool)) return; // shares the base's table (stamped there)
@@ -5889,8 +5859,7 @@ function stampReshapeMetadata(
       concretes: tphConcretesOf(agg, pool).map((c) => ({
         name: c.name,
         required: ownFieldsOf(c, agg)
-          .filter((f) => !isReferenceCollection(f.type))
-          .flatMap((f) => columnsForField(f, voLookup, agg.name))
+          .flatMap((f) => columnsForField(f, types, "tables", agg.name))
           .filter((m) => !m.column.nullable && m.column.default === undefined)
           .map((m) => m.column.name),
       })),
@@ -5907,15 +5876,8 @@ function stampReshapeMetadata(
 function tableForAggregate(
   agg: AggregateIR,
   ownerModule: string,
-  // REQUIRED — not `= new Map()`.  A `voLookup` that silently defaults to empty
-  // collapses every value-object field to a single `json` column instead of
-  // flattening it, which the relational ORMs (EF/Drizzle/Ecto, all flattened)
-  // then mismatch — a plausible-but-wrong schema with no type error.  Every
-  // caller (`schemaFromModule`) already threads the real lookup, so making it
-  // required removes the silent-degradation path at zero output cost.  Part of
-  // the optional-context-parameter sweep; pinned by
-  // `optional-context-param-sweep.test.ts`.
-  voLookup: VoLookup,
+  /** The owning context, where a value object's leaves are looked up. */
+  types: TypeScope,
   // REQUIRED, same reason: a defaulted-empty enum lookup would silently emit
   // NO `enumValues` CHECK, which is exactly the silent gap this closes.
   enumLookup: EnumLookup,
@@ -5928,8 +5890,7 @@ function tableForAggregate(
   for (const f of agg.fields) {
     // Reference collections (`Target id[]`) lower to a separate join
     // table (see `tableForAssociation`); no column on the owner row.
-    if (isReferenceCollection(f.type)) continue;
-    for (const mapped of columnsForField(f, voLookup, agg.name)) {
+    for (const mapped of columnsForField(f, types, "tables", agg.name)) {
       columns.push(mapped.column);
       if (!mapped.fkRefTable) continue;
       foreignKeys.push({
@@ -5960,8 +5921,8 @@ function tableForAggregate(
     indexes,
     checks: finalizeChecks(
       [
-        ...checksForFields(tableName, agg.fields, voLookup),
-        ...enumChecksForFields(tableName, agg.fields, voLookup, enumLookup),
+        ...checksForFields(tableName, agg.fields, types),
+        ...enumChecksForFields(tableName, agg.fields, types, enumLookup),
       ],
       columns,
     ),
@@ -5978,31 +5939,25 @@ function tphTableForAggregate(
   base: AggregateIR,
   pool: readonly AggregateIR[],
   ownerModule: string,
-  // REQUIRED — see `tableForAggregate` for why a defaulted-empty `voLookup`
-  // silently misshapes value-object columns.
-  voLookup: VoLookup,
+  types: TypeScope,
   // REQUIRED, same reason: a defaulted-empty enum lookup would silently emit
   // NO `enumValues` CHECK, which is exactly the silent gap this closes.
   enumLookup: EnumLookup,
 ): TableShape {
   const tableName = tableNameFor(base.name);
-  const kindField: FieldIR = {
-    name: "kind",
-    type: { kind: "primitive", name: "string" },
-    optional: false,
-  } as FieldIR;
   // A childless base's table carries no `kind` column — see `isDiscriminatedTphBase`.
   const columns: ColumnShape[] = [
     { name: "id", type: idColumnType(), nullable: false },
-    ...(isDiscriminatedTphBase(base, pool) ? [mapField(kindField).column] : []),
+    ...(isDiscriminatedTphBase(base, pool)
+      ? [{ name: "kind", type: { kind: "text" as const }, nullable: false }]
+      : []),
   ];
   const foreignKeys: FKShape[] = [];
   const indexes: IndexShape[] = uniqueIndexesFor(base, tableName);
   const seen = new Set(columns.map((c) => c.name));
 
   const pushField = (f: FieldIR, forceNullable: boolean): void => {
-    if (isReferenceCollection(f.type)) return;
-    for (const mapped of columnsForField(f, voLookup, base.name)) {
+    for (const mapped of columnsForField(f, types, "tables", base.name)) {
       if (seen.has(mapped.column.name)) continue;
       seen.add(mapped.column.name);
       const column = forceNullable ? { ...mapped.column, nullable: true } : mapped.column;
@@ -6021,8 +5976,8 @@ function tphTableForAggregate(
   const derivedChecks: DerivedCheck[] = [];
   for (const f of base.fields) pushField(f, false);
   stampCapabilityColumns(base, columns);
-  derivedChecks.push(...checksForFields(tableName, base.fields, voLookup));
-  derivedChecks.push(...enumChecksForFields(tableName, base.fields, voLookup, enumLookup));
+  derivedChecks.push(...checksForFields(tableName, base.fields, types));
+  derivedChecks.push(...enumChecksForFields(tableName, base.fields, types, enumLookup));
   for (const concrete of tphConcretesOf(base, pool)) {
     const own = ownFieldsOf(concrete, base);
     for (const f of own) pushField(f, true);
@@ -6034,11 +5989,11 @@ function tphTableForAggregate(
     // (only rows of this `kind` must carry it, and the check has no discriminator
     // to condition on).  `finalizeChecks` drops any check whose columns lost the
     // by-name de-duplication above.
-    derivedChecks.push(...checksForFields(tableName, own, voLookup));
+    derivedChecks.push(...checksForFields(tableName, own, types));
     // A TPH concrete's enum column is forced nullable for the shared table's
     // sake, so the check gains its `IS NULL OR …` arm in `finalizeChecks` —
     // which is right: a row of another `kind` leaves the column null.
-    derivedChecks.push(...enumChecksForFields(tableName, own, voLookup, enumLookup));
+    derivedChecks.push(...enumChecksForFields(tableName, own, types, enumLookup));
     // A `unique (…)` the CONCRETE declares itself (not one inherited from the
     // base, which `uniqueIndexesFor(base, …)` above already emitted as one
     // hierarchy-wide index) lands on the shared table too — partial on the
@@ -6076,9 +6031,7 @@ function tableForPart(
   part: EntityPartIR,
   parent: AggregateIR,
   ownerModule: string,
-  // REQUIRED — see `tableForAggregate` for why a defaulted-empty `voLookup`
-  // silently misshapes value-object columns.
-  voLookup: VoLookup,
+  types: TypeScope,
   // REQUIRED, same reason: a defaulted-empty enum lookup would silently emit
   // NO `enumValues` CHECK, which is exactly the silent gap this closes.
   enumLookup: EnumLookup,
@@ -6118,8 +6071,7 @@ function tableForPart(
   ];
 
   for (const f of part.fields) {
-    if (isReferenceCollection(f.type)) continue;
-    for (const mapped of columnsForField(f, voLookup, part.name)) {
+    for (const mapped of columnsForField(f, types, "tables", part.name)) {
       columns.push(mapped.column);
       if (!mapped.fkRefTable) continue;
       foreignKeys.push({
@@ -6145,8 +6097,8 @@ function tableForPart(
     indexes,
     checks: finalizeChecks(
       [
-        ...checksForFields(tableName, part.fields, voLookup),
-        ...enumChecksForFields(tableName, part.fields, voLookup, enumLookup),
+        ...checksForFields(tableName, part.fields, types),
+        ...enumChecksForFields(tableName, part.fields, types, enumLookup),
       ],
       columns,
     ),
@@ -6194,25 +6146,6 @@ function tableForAssociation(
   };
 }
 
-/** Flatten a value object's fields into bare child-table columns (no field
- *  prefix at the top level, `<vf>_<sub>` for a nested VO), matching the
- *  Drizzle value-collection child table the schema emitter lays down. */
-function valueObjectChildColumns(
-  prefix: string,
-  voFields: readonly FieldIR[],
-  voLookup: VoLookup,
-): ColumnShape[] {
-  return voFields.flatMap((vf): ColumnShape[] => {
-    const name = leafColumn(prefix, vf);
-    const base = vf.type.kind === "optional" ? vf.type.inner : vf.type;
-    const optional = vf.optional || vf.type.kind === "optional";
-    if (base.kind === "valueobject") {
-      return valueObjectChildColumns(name, voLookup.get(base.name) ?? [], voLookup);
-    }
-    return [{ name, type: mapTypeToColumn(base).type, nullable: optional }];
-  });
-}
-
 /** The id-less child table for a value-object array field: owner FK +
  *  `ordinal` + the value object's flattened columns, keyed by
  *  `(parentFk, ordinal)`.  Tagged `valueCollection` so Phoenix skips it
@@ -6221,7 +6154,7 @@ function valueCollectionTableShape(
   vc: ValueCollectionIR,
   parentAgg: AggregateIR,
   ownerModule: string,
-  voLookup: VoLookup,
+  types: TypeScope,
   // REQUIRED, same reason: a defaulted-empty enum lookup would silently emit
   // NO `enumValues` CHECK, which is exactly the silent gap this closes.
   enumLookup: EnumLookup,
@@ -6234,19 +6167,19 @@ function valueCollectionTableShape(
     ? tableNameFor(partName)
     : tableNameFor(ownerAggName ?? parentAgg.name);
   const idType = idColumnType();
-  const elementFields = voLookup.get(vc.voName) ?? [];
+  const elementFields = findValueObjectInScope(types, vc.voName)?.fields ?? [];
   const columns: ColumnShape[] = [
     { name: vc.parentFk, type: idType, nullable: false },
     { name: "ordinal", type: { kind: "int" }, nullable: false },
-    ...valueObjectChildColumns("", elementFields, voLookup),
+    ...elementColumns(vc.voName, types).map(columnShape),
   ];
   // The ELEMENT value object is never absent — a row IS an element — so the
   // root node gets no check (`nodeOptional: false`); an OPTIONAL value object
   // nested inside it flattens into the same nullable-columns shape as anywhere
   // else and does.
   const derivedChecks: DerivedCheck[] = [];
-  valueObjectChecks(vc.childTable, "", elementFields, voLookup, false, derivedChecks);
-  derivedChecks.push(...enumChecksForFields(vc.childTable, elementFields, voLookup, enumLookup));
+  valueObjectChecks(vc.childTable, "", elementFields, types, false, derivedChecks);
+  derivedChecks.push(...enumChecksForFields(vc.childTable, elementFields, types, enumLookup));
   return {
     name: vc.childTable,
     ownerModule,
@@ -6276,80 +6209,52 @@ interface MappedColumn {
   fkRefTable?: string;
 }
 
-/** VO name → its field list, so a value-object field can be flattened into
- *  the parent table's columns rather than collapsed to one `json` column. */
-type VoLookup = ReadonlyMap<string, readonly FieldIR[]>;
-
 /** Enum name → its declared member list.  An enum persists as `TEXT`, so
- *  `mapTypeToColumn` erases which enum a column came from and the value set
+ *  `storedColumns` erases which enum a column came from and the value set
  *  never reached the schema — which is why narrowing one produced no migration
  *  (see {@link CheckKind} `enumValues`).  This lookup is what lets the table
  *  builders turn the set back into a `CHECK`. */
 type EnumLookup = ReadonlyMap<string, readonly string[]>;
 
-/** The migration column(s) a field contributes.  A value-object field
- *  destructures into one column per (recursively-flattened) VO field — the
- *  standard DDD shape the Drizzle / EF ORMs already query — each tagged with
- *  the originating field's `voGroup` so Phoenix can regroup them into a
- *  single `:map`.  Every other field is one column (`mapField`). */
-function columnsForField(f: FieldIR, voLookup: VoLookup, ownerName: string): MappedColumn[] {
-  const optional = f.optional || f.type.kind === "optional";
-  const base = f.type.kind === "optional" ? f.type.inner : f.type;
-  if (base.kind === "valueobject") {
-    const voFields = voLookup.get(base.name);
-    if (voFields) {
-      return flattenValueObject(columnOf(f), voFields, optional, columnOf(f), voLookup);
-    }
+/** The migration columns of a field: its stored columns (`storedColumns`), each
+ *  leaf of a value object tagged with the field's column (`voGroup`), and each
+ *  reference with the table it points at. */
+function columnsForField(
+  f: FieldIR,
+  types: TypeScope,
+  lists: ListPlace,
+  ownerName: string,
+): MappedColumn[] {
+  // A list of value objects lives in its own child table: the row holds a
+  // stand-in that names it, which no backend creates (`valueArrayChildTable`).
+  if (lists !== "row" && isValueCollectionType(f.type)) {
+    const [stored] = storedColumns(f, types, "row");
+    const column = columnShape(stored!);
+    return [{ column: { ...column, valueArrayChildTable: fieldTableName(ownerName, f.name) } }];
   }
-  // Value-object *array* (`charges: Money[]`): a parent stand-in column
-  // tagged with the id-less child table the elements live in.  Relational
-  // backends skip the column (the child table holds the rows); Phoenix
-  // renders the `array(json)` column as `{:array, :map}`.
-  if (isValueCollectionType(f.type)) {
-    return [
-      {
-        column: {
-          name: columnOf(f),
-          type: { kind: "array", inner: { kind: "json" } },
-          nullable: optional,
-          valueArrayChildTable: fieldTableName(ownerName, f.name),
-        },
+  return storedColumns(f, types, lists).map((c): MappedColumn => {
+    const enumOf = enumStoredBy(c.type);
+    const addColumnDefault = c.path.length === 0 ? addColumnDefaultFor(f) : undefined;
+    return {
+      column: {
+        ...columnShape(c),
+        ...(c.path.length > 0 ? { voGroup: columnOf(f) } : {}),
+        ...(addColumnDefault !== undefined ? { addColumnDefault, default: addColumnDefault } : {}),
+        ...(enumOf !== undefined ? { enumOf } : {}),
       },
-    ];
-  }
-  return [mapField(f)];
+      fkRefTable: referencedTable(c.type),
+    };
+  });
 }
 
-function flattenValueObject(
-  prefix: string,
-  voFields: readonly FieldIR[],
-  optional: boolean,
-  group: string,
-  voLookup: VoLookup,
-): MappedColumn[] {
-  return voFields.flatMap((vf): MappedColumn[] => {
-    const name = leafColumn(prefix, vf);
-    const vfOptional = optional || vf.optional || vf.type.kind === "optional";
-    const vfBase = vf.type.kind === "optional" ? vf.type.inner : vf.type;
-    if (vfBase.kind === "valueobject") {
-      const inner = voLookup.get(vfBase.name);
-      if (inner) return flattenValueObject(name, inner, vfOptional, group, voLookup);
-    }
-    const { type, fkRefTable } = mapTypeToColumn(vfBase);
-    const enumOf = enumStoredBy(vfBase);
-    return [
-      {
-        column: {
-          name,
-          type,
-          nullable: vfOptional,
-          voGroup: group,
-          ...(enumOf !== undefined ? { enumOf } : {}),
-        },
-        fkRefTable,
-      },
-    ];
-  });
+function columnShape(c: StoredColumn): ColumnShape {
+  return { name: c.column, type: c.columnType, nullable: c.nullable };
+}
+
+/** The table a stored value of type `t` refers to.  An `unchecked` reference is
+ *  a plain column: no foreign key. */
+function referencedTable(t: TypeIR): string | undefined {
+  return t.kind === "id" && !t.unchecked ? tableNameFor(t.targetName) : undefined;
 }
 
 /** `(a IS NULL AND b IS NULL AND o IS NULL) OR (a IS NOT NULL AND b IS NOT
@@ -6368,7 +6273,7 @@ function nullConsistentSql(columns: readonly string[], optional: readonly string
  *  value-object field, and return that node's REQUIRED leaf columns (the ones
  *  that must be present whenever the node is).
  *
- *  The flatten in {@link flattenValueObject} makes a VO's leaves N independent
+ *  The flatten in `storedColumns` makes a VO's leaves N independent
  *  nullable columns; the backends then read the group atomically, so a
  *  partially-null row crashes java's compact constructor and silently
  *  malforms node's / python's VO (audit P9, measured on a Hibernate 7 + H2
@@ -6402,7 +6307,7 @@ function valueObjectChecks(
   table: string,
   prefix: string,
   voFields: readonly FieldIR[],
-  voLookup: VoLookup,
+  types: TypeScope,
   nodeOptional: boolean,
   out: DerivedCheck[],
 ): { required: string[]; all: string[] } {
@@ -6412,11 +6317,12 @@ function valueObjectChecks(
     const name = leafColumn(prefix, vf);
     const vfOptional = vf.optional || vf.type.kind === "optional";
     const base = vf.type.kind === "optional" ? vf.type.inner : vf.type;
-    const inner = base.kind === "valueobject" ? voLookup.get(base.name) : undefined;
+    const inner =
+      base.kind === "valueobject" ? findValueObjectInScope(types, base.name)?.fields : undefined;
     if (inner) {
       // An optional nested VO owns its own group (it may be absent while the
       // parent is present); a required one folds into the parent's.
-      const nested = valueObjectChecks(table, name, inner, voLookup, vfOptional, out);
+      const nested = valueObjectChecks(table, name, inner, types, vfOptional, out);
       if (!vfOptional) required.push(...nested.required);
       all.push(...nested.all);
       continue;
@@ -6481,7 +6387,7 @@ interface DerivedCheck {
 function checksForFields(
   table: string,
   fields: readonly FieldIR[],
-  voLookup: VoLookup,
+  types: TypeScope,
 ): DerivedCheck[] {
   const out: DerivedCheck[] = [];
   for (const f of fields) {
@@ -6489,9 +6395,9 @@ function checksForFields(
     const optional = f.optional || f.type.kind === "optional";
     const base = f.type.kind === "optional" ? f.type.inner : f.type;
     if (base.kind !== "valueobject") continue;
-    const voFields = voLookup.get(base.name);
+    const voFields = findValueObjectInScope(types, base.name)?.fields;
     if (!voFields) continue;
-    valueObjectChecks(table, columnOf(f), voFields, voLookup, optional, out);
+    valueObjectChecks(table, columnOf(f), voFields, types, optional, out);
   }
   return out;
 }
@@ -6509,7 +6415,7 @@ function sqlStringLiteral(v: string): string {
  *  with `"skill" IS NULL OR …` when the column is nullable (SQL `IN` against
  *  NULL is UNKNOWN, which a CHECK treats as satisfied — but spelling the null
  *  arm keeps the constraint readable and its intent explicit).  Recurses into
- *  FLATTENED value objects through `voLookup`, so an enum inside an embedded
+ *  FLATTENED value objects through the type scope, so an enum inside an embedded
  *  VO (`shipTo: Address?` with `Address { country: Country }` →
  *  `ship_to_country`) is covered on the same terms as a top-level one.
  *
@@ -6530,7 +6436,7 @@ function sqlStringLiteral(v: string): string {
 function enumChecksForFields(
   table: string,
   fields: readonly FieldIR[],
-  voLookup: VoLookup,
+  types: TypeScope,
   enumLookup: EnumLookup,
   prefix = "",
 ): DerivedCheck[] {
@@ -6540,8 +6446,8 @@ function enumChecksForFields(
     const base = f.type.kind === "optional" ? f.type.inner : f.type;
     const column = leafColumn(prefix, f);
     if (base.kind === "valueobject") {
-      const voFields = voLookup.get(base.name);
-      if (voFields) out.push(...enumChecksForFields(table, voFields, voLookup, enumLookup, column));
+      const voFields = findValueObjectInScope(types, base.name)?.fields;
+      if (voFields) out.push(...enumChecksForFields(table, voFields, types, enumLookup, column));
       continue;
     }
     if (base.kind !== "enum") continue;
@@ -6574,9 +6480,7 @@ function finalizeChecks(
 ): CheckShape[] | undefined {
   // NULLABLE columns only.  A check over columns the table already declares
   // `NOT NULL` is the tautology `NOT NULL AND NOT NULL`, so it would be pure
-  // DDL noise — this is the safety net under "optional VO nodes only", and it
-  // also catches the shapes where a builder derives nullability differently
-  // from `flattenValueObject` (the value-collection child table does).
+  // DDL noise — this is the safety net under "optional VO nodes only".
   const present = new Map(columns.filter(isDiffableColumn).map((c) => [c.name, c] as const));
   const seen = new Set<string>();
   const checks: CheckShape[] = [];
@@ -6617,22 +6521,6 @@ function finalizeChecks(
   return checks.length > 0 ? checks : undefined;
 }
 
-function mapField(f: FieldIR): MappedColumn {
-  const { type, fkRefTable } = mapTypeToColumn(f.type);
-  const addColumnDefault = addColumnDefaultFor(f);
-  const enumOf = enumStoredBy(f.type);
-  return {
-    column: {
-      name: columnOf(f),
-      type,
-      nullable: f.optional,
-      ...(addColumnDefault !== undefined ? { addColumnDefault, default: addColumnDefault } : {}),
-      ...(enumOf !== undefined ? { enumOf } : {}),
-    },
-    fkRefTable,
-  };
-}
-
 /** Render a field's declared default (`status: string = "pending"`) as a
  *  Postgres scalar literal for the **add-column diff**, or undefined when the
  *  field has no default or the default is outside the literal subset a column
@@ -6654,57 +6542,6 @@ function addColumnDefaultFor(f: FieldIR): string | undefined {
   return renderSqlScalarExpr(f.default, {
     columnFor: () => undefined, // unreachable: the predicate admits no column ref
   });
-}
-
-function mapTypeToColumn(t: TypeIR): {
-  type: ColumnType;
-  fkRefTable?: string;
-} {
-  switch (t.kind) {
-    case "primitive":
-      return { type: primitiveColumnType(t.name) };
-    case "id":
-      return {
-        type: idColumnType(),
-        // An `unchecked` reference is a plain column: no foreign key.
-        ...(t.unchecked ? {} : { fkRefTable: tableNameFor(t.targetName) }),
-      };
-    case "enum":
-      return { type: { kind: "text" } };
-    case "valueobject":
-    case "entity":
-      return { type: { kind: "json" } };
-    case "array": {
-      const inner = mapTypeToColumn(t.element);
-      return { type: { kind: "array", inner: inner.type } };
-    }
-    case "optional":
-      return mapTypeToColumn(t.inner);
-    case "action":
-    case "slot":
-      throw new Error(
-        "mapTypeToColumn: 'slot' type is UI-only and should not reach the migrations builder.",
-      );
-    case "genericInstance":
-      throw new Error(
-        `mapTypeToColumn: generic carrier '${t.ctor}' is not emittable yet (P3b); IR-validate should have rejected it.`,
-      );
-    case "union":
-    case "none":
-      throw new Error(
-        `mapTypeToColumn: discriminated unions are not emittable yet (P4); IR-validate should have rejected '${t.kind}'.`,
-      );
-  }
-}
-
-/** A primitive's column, read off the `Codec` fact (`src/ir/enrich/codec.ts`):
- *  `money` is the bounded `NUMERIC(19,4)`, a plain `decimal` unbounded, `date`
- *  a calendar `date`, `File` the JSONB reference.  A copy of the column on the
- *  generated ORM model must agree with it. */
-function primitiveColumnType(name: PrimitiveName): ColumnType {
-  if (name === "duration")
-    throw new Error("migrations-builder: 'duration' is expression-only and has no column");
-  return scalarCodec(name).column;
 }
 
 function idColumnType(): ColumnType {

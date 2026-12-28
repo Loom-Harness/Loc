@@ -6,8 +6,9 @@
 // persistence mapping that reads or writes such a field — an aggregate row, a
 // contained part, a folded projection row, a workflow's state row — derives the
 // same leaves here, so a mapping cannot drift away from the columns the
-// migrations create.  `test/system/value-object-columns-census.test.ts` checks
-// every leaf this returns against the `voGroup` columns of the shared schema.
+// migrations create.  A whole field's columns are `storedColumns`
+// (`stored-columns.ts`), and `test/system/stored-columns-census.test.ts` compares
+// what the node mappings declare with the shared schema.
 //
 // A value-object COLLECTION is not flattened here: it is a child table keyed by
 // `(parent_fk, ordinal)` (`valueCollectionsFor`, `ir/util/value-collections.ts`).

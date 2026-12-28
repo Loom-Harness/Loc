@@ -17,6 +17,12 @@ import {
 import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, hasStateRow } from "../../../ir/plan/index.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
+import {
+  elementColumns,
+  lineageColumn,
+  type StoredColumn,
+  storedColumns,
+} from "../../../ir/plan/stored-columns.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { tableTenantReadField } from "../../../ir/plan/tenant-index.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
@@ -57,11 +63,7 @@ import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ResolvedDataSource } from "../../../ir/util/resolve-datasource.js";
 import { effectiveSavingShape } from "../../../ir/util/resolve-datasource.js";
 import { tenantField } from "../../../ir/util/tenant-field.js";
-import {
-  isValueCollectionType,
-  type ValueCollectionIR,
-  valueCollectionsFor,
-} from "../../../ir/util/value-collections.js";
+import { type ValueCollectionIR, valueCollectionsFor } from "../../../ir/util/value-collections.js";
 import {
   type BuiltinField,
   type BuiltinStore,
@@ -82,7 +84,7 @@ import {
   tsPgSchemaConst,
   tsTableConst,
 } from "../../_symbols/plan.js";
-import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
+import { drizzleColumn, drizzleIdColumn, drizzleRuntimeColumn } from "../codec-spelling.js";
 import { authModule, NODE_MODULES } from "../layout.js";
 import { tsProvSibling } from "../prov-names.js";
 import { T } from "../ts-symbols.js";
@@ -479,14 +481,10 @@ function emitProjectionTable(
     if (f.name === proj.correlationField) {
       const pk = tenancy ? ".notNull()" : ".primaryKey()";
       lines.push(`  ${f.name}: ${drizzleIdColumn(columnOf(f))}${pk},`);
-    } else if (isRefCollectionType(f.type)) {
-      // A reference collection on a state row is one jsonb id-array column
-      // (the shared migration's `JSONB NULL`) — there is no join table.
-      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}").$type<string[]>(),`);
     } else {
       // Non-key columns NULLABLE — a fold upserts only the fields its event
       // carries, so a row is partial until every contributing event arrives.
-      lines.push(...drizzleColumnLines({ ...f, optional: true }, ctx, enums).map((s) => `  ${s}`));
+      lines.push(...columnLines(storedColumns({ ...f, optional: true }, ctx, "state"), enums));
     }
   }
   if (!tenancy) {
@@ -780,17 +778,8 @@ function emitEmbeddedTable(
   lines.push(`export const ${tsTableConst(agg.name)} = ${tableFactory}("${tableName}", {`);
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
   for (const f of agg.fields) {
-    if (isValueCollectionType(f.type)) {
-      const not = f.optional ? "" : ".notNull()";
-      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}").array()${not},`);
-      continue;
-    }
-    if (isRefCollectionType(f.type)) {
-      const not = f.optional ? "" : ".notNull()";
-      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}")${not},`);
-      continue;
-    }
-    lines.push(...drizzleColumnLines(f, ctx, enums).map((s) => `  ${s}`));
+    // The repository casts the row's lists, so their columns carry no `$type`.
+    lines.push(...columnLines(storedColumns(f, ctx, "row"), enums, { typedIds: false }));
   }
   for (const c of agg.contains) {
     // A collection containment defaults to `[]` (never null), so it stays
@@ -845,13 +834,8 @@ function emitWorkflowStateTable(
     if (f.name === wf.correlationField) {
       const key = scope ? ".notNull()" : ".primaryKey()";
       lines.push(`  ${f.name}: ${drizzleIdColumn(columnOf(f))}${key},`);
-    } else if (isRefCollectionType(f.type)) {
-      // A reference collection on a saga row is one jsonb id-array column
-      // (the shared migration's `JSONB`) — there is no join table.
-      const not = f.optional ? "" : ".notNull()";
-      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}").$type<string[]>()${not},`);
     } else {
-      lines.push(...drizzleColumnLines(f, ctx, enums).map((s) => `  ${s}`));
+      lines.push(...columnLines(storedColumns(f, ctx, "state"), enums));
     }
   }
   // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
@@ -951,7 +935,7 @@ function emitTphTable(
   if (isDiscriminatedTphBase(base, ctx.aggregates))
     lines.push(`  kind: ${T.text}("kind").notNull(),`);
   for (const f of base.fields) {
-    lines.push(...drizzleColumnLines(f, ctx, enums).map((s) => `  ${s}`));
+    lines.push(...columnLines(storedColumns(f, ctx, "tables"), enums));
   }
   const seen = new Set(base.fields.map((f) => f.name));
   for (const concrete of tphConcretesOf(base, ctx.aggregates)) {
@@ -959,7 +943,7 @@ function emitTphTable(
       if (seen.has(f.name)) continue;
       seen.add(f.name);
       // Force nullable: only rows of this concrete's `kind` populate it.
-      lines.push(...drizzleColumnLines({ ...f, optional: true }, ctx, enums).map((s) => `  ${s}`));
+      lines.push(...columnLines(storedColumns({ ...f, optional: true }, ctx, "tables"), enums));
     }
   }
   // The indexes the migration puts on the shared table: its `X id` columns,
@@ -1011,7 +995,6 @@ function emitValueCollectionTable(
   enums: EnumValues,
   options: { schema?: string } = {},
 ): string {
-  const vo = findValueObjectInScope(ctx, vc.voName);
   const tableName = vc.childTable;
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   const ownerTableConst = tsTableConst(ownerName);
@@ -1023,9 +1006,7 @@ function emitValueCollectionTable(
     `  parentId: ${drizzleIdColumn(vc.parentFk)}.notNull().references(() => ${ownerTableConst}.id, { onDelete: "cascade" }),`,
   );
   lines.push(`  ordinal: ${T.integer}("ordinal").notNull(),`);
-  for (const f of vo?.fields ?? []) {
-    lines.push(...drizzleColumnLines(f, ctx, enums).map((s) => `  ${s}`));
-  }
+  lines.push(...columnLines(elementColumns(vc.voName, ctx), enums));
   lines.push(`}, (table) => ({`);
   lines.push(
     `  ${vc.tableConst}Pk: ${T.primaryKey}({ columns: [table.parentId, table.ordinal] }),`,
@@ -1081,15 +1062,16 @@ function emitTable(
     );
   }
   for (const f of fields) {
-    lines.push(...drizzleColumnLines(f, ctx, enums).map((s) => `  ${s}`));
+    lines.push(...columnLines(storedColumns(f, ctx, "tables"), enums));
   }
   // Co-located provenance: a `<field>_provenance` jsonb column holding the
   // current lineage for each provenanced field.  Typed (via `$type`) as
   // the ProvLineage shape so save/hydrate/toWire round-trip without casts.
   for (const f of fields) {
-    if (!f.provenanced) continue;
+    const lineage = lineageColumn(f);
+    if (!lineage) continue;
     lines.push(
-      `  ${tsProvSibling(f.name)}: ${T.jsonb}("${valueColumn(f.name)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
+      `  ${tsProvSibling(f.name)}: ${T.jsonb}("${lineage.column}").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
     );
   }
   // Index callback — Drizzle's pgTable accepts a second arg
@@ -1165,123 +1147,29 @@ function uniqueIndexEntries(agg: AggregateIR, tableName: string): string[] {
   ];
 }
 
-function drizzleColumnLines(f: FieldIR, ctx: BoundedContextIR, enums: EnumValues): string[] {
-  const t = f.type;
-  const optional = f.optional || t.kind === "optional";
-  const innerType = t.kind === "optional" ? t.inner : t;
-  // Value-object fields inline as multiple columns named
-  // `<prefix>_<vo_field>`, keyed `<prefix><VoField>`; this keeps queries on single columns and avoids
-  // an additional join for simple flattenable VOs.
-  if (innerType.kind === "valueobject") {
-    const vo = findValueObjectInScope(ctx, innerType.name);
-    if (vo) {
-      const out: string[] = [];
-      for (const voField of vo.fields) {
-        out.push(
-          ...drizzleColumnLinesForName(
-            nestedKey(f.name, voField.name),
-            voField.type,
-            optional,
-            ctx,
-            enums,
-          ),
-        );
-      }
-      return out;
-    }
-  }
-  return drizzleColumnLinesForName(f.name, innerType, optional, ctx, enums);
+/** The table-object lines of a field's columns.  An id list kept on the row is
+ *  typed `string[]`, unless `typedIds` is off. */
+function columnLines(
+  columns: readonly StoredColumn[],
+  enums: EnumValues,
+  { typedIds = true }: { typedIds?: boolean } = {},
+): string[] {
+  return columns.map((c) => {
+    const ids = typedIds && isRefCollectionType(c.type) ? ".$type<string[]>()" : "";
+    const not = c.nullable ? "" : ".notNull()";
+    return `  ${c.prop}: ${columnBuilder(c.type, c.columnType, c.column, enums)}${ids}${not},`;
+  });
 }
 
-function drizzleColumnLinesForName(
-  fieldName: string,
-  t: TypeIR,
-  optional: boolean,
-  ctx: BoundedContextIR,
-  enums: EnumValues,
-): string[] {
-  const colName = columnOf({ name: fieldName, type: t });
-  const inner = t.kind === "optional" ? t.inner : t;
-  const opt = optional || t.kind === "optional";
-  const not = opt ? "" : ".notNull()";
-  switch (inner.kind) {
-    case "primitive":
-      if (inner.name === "duration")
-        // Expression-only: never a stored column.
-        throw new Error("internal: 'duration' is expression-only and never reaches a column");
-      if (inner.name === "AuditEntry")
-        // A record that stands only as a queryHandler return, never a field.
-        throw new Error("internal: 'AuditEntry' is never a stored column");
-      if (inner.name === "bytes")
-        // A request-record field only (`loom.bytes-position`).
-        throw new Error("internal: 'bytes' is never a stored column");
-      return [`${fieldName}: ${drizzleScalarColumn(inner.name, colName)}${not},`];
-    case "id":
-      return [`${fieldName}: ${drizzleIdColumn(colName)}${not},`];
-    case "enum":
-      return [`${fieldName}: ${T.text}("${colName}", { enum: ${enums(inner.name)} })${not},`];
-    case "valueobject": {
-      const vo = findValueObjectInScope(ctx, inner.name);
-      if (!vo) return [`${fieldName}: ${T.text}("${colName}")${not},`];
-      const out: string[] = [];
-      for (const voField of vo.fields) {
-        out.push(
-          ...drizzleColumnLinesForName(
-            nestedKey(fieldName, voField.name),
-            voField.type,
-            opt,
-            ctx,
-            enums,
-          ),
-        );
-      }
-      return out;
-    }
-    case "entity":
-      return [`${fieldName}: ${T.text}("${colName}")${not},`];
-    case "array":
-      // Collections of references (`T id[]`) are persisted as a
-      // many-to-many join table (emitted separately in renderSchema),
-      // so they contribute no column on the owning table.
-      if (inner.element.kind === "id") return [];
-      // Scalar collections (`string[]`, `int[]`, enum[]) map to a native
-      // Postgres array column: the element's own column builder with
-      // `.array()` appended, which drizzle types as `Element[]`.
-      if (inner.element.kind === "primitive" || inner.element.kind === "enum") {
-        // Render the element's bare column builder (opt = true suppresses its
-        // own `.notNull()`); the array field's own nullability is applied via
-        // `not` after `.array()`, so an optional `T[]?` stays nullable and a
-        // required `T[]` becomes `.array().notNull()`.
-        const elemLines = drizzleColumnLinesForName(fieldName, inner.element, true, ctx, enums);
-        if (elemLines.length === 1) {
-          const elemLine = elemLines[0]!;
-          // `field: <builder>,` → `field: <builder>.array()<not>,`
-          const builder = elemLine.slice(elemLine.indexOf(": ") + 2, elemLine.lastIndexOf(","));
-          return [`${fieldName}: ${builder}.array()${not},`];
-        }
-      }
-      // Collections of value objects (`<VO>[]`) are persisted as an id-less
-      // child table (emitted separately in renderSchema via
-      // `emitValueCollectionTable`), so they contribute no column here.
-      if (inner.element.kind === "valueobject") return [];
-      return [`${fieldName}: ${T.text}("${colName}")${not}, // non-scalar arrays stored as text`];
-    case "optional":
-      return drizzleColumnLinesForName(fieldName, inner.inner, true, ctx, enums);
-    case "action":
-    case "slot":
-      throw new Error(
-        "drizzleColumnLinesForName: 'slot' type is UI-only and should not reach the schema emitter.",
-      );
-    case "genericInstance":
-      throw new Error(
-        `drizzleColumnLinesForName: generic carrier '${inner.ctor}' is not emittable yet (P3b); IR-validate should have rejected it.`,
-      );
-    case "union":
-    case "none":
-      throw new Error(
-        `drizzleColumnLinesForName: discriminated unions are not emittable yet (P4); IR-validate should have rejected '${inner.kind}'.`,
-      );
+/** The drizzle builder of a column.  An enum's text column also lists its
+ *  values, which only the model type knows. */
+function columnBuilder(t: TypeIR, c: ColumnType, column: string, enums: EnumValues): string {
+  if (c.kind === "array") {
+    const element = t.kind === "array" ? t.element : t;
+    return `${columnBuilder(element, c.inner, column, enums)}.array()`;
   }
+  if (t.kind === "enum") return `${T.text}("${column}", { enum: ${enums(t.name)} })`;
+  return drizzleColumn(c, column);
 }
 
 // Used by the repository builder to learn which columns a value-object

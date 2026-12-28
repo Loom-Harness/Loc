@@ -22,7 +22,12 @@ import { foldTenancyFor } from "../../enrich/fold-tenancy.js";
 import { foldTables } from "../../plan/fold-parts.js";
 import { contextHosts } from "../../plan/migration-chains.js";
 import { workflowInstanceRowScope } from "../../plan/route-scope.js";
-import { voLeaves } from "../../plan/value-object-columns.js";
+import {
+  elementColumns,
+  type ListPlace,
+  lineageColumn,
+  storedColumns,
+} from "../../plan/stored-columns.js";
 import { hasStateRow } from "../../plan/workflow-sets.js";
 import type {
   EnrichedAggregateIR,
@@ -33,15 +38,13 @@ import type {
 import type { OriginRef } from "../../types/origin.js";
 import {
   columnNamingOf,
-  columnOf,
   ownerKeyColumn,
   valueColumn,
   withColumnNaming,
 } from "../../util/column-name.js";
 import { directParentName } from "../../util/containment-parent.js";
 import { isTphBase, isTphConcrete, tphConcretesOf } from "../../util/inheritance.js";
-import { isRefCollectionType } from "../../util/ref-collection.js";
-import { isValueCollectionType, valueCollectionsFor } from "../../util/value-collections.js";
+import { valueCollectionsFor } from "../../util/value-collections.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** A column of a table and what puts it there (`'customer'`, `the row's id`). */
@@ -68,19 +71,16 @@ const ROW_ID: Column = { column: "id", member: "the row's own id" };
 export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
   const pool = ctx.aggregates;
   const out: TableColumns[] = [];
-  /** The columns of `fields`; `lists` are stored on the row in the embedded shape. */
-  const fieldColumns = (fields: readonly FieldIR[], lists: boolean): Column[] =>
+  const fieldColumns = (fields: readonly FieldIR[], place: ListPlace): Column[] =>
     fields.flatMap((f): Column[] => {
-      if (!lists && (isRefCollectionType(f.type) || isValueCollectionType(f.type))) return [];
-      const lineage = f.provenanced
-        ? [{ column: `${valueColumn(f.name)}_provenance`, member: `the lineage of '${f.name}'` }]
-        : [];
-      const leaves = voLeaves(f.name, f.type, ctx);
-      const own =
-        leaves.length > 0
-          ? leaves.map((l) => ({ column: l.column, member: `'${[f.name, ...l.path].join(".")}'` }))
-          : [{ column: columnOf(f), member: `'${f.name}'` }];
-      return [...own, ...lineage];
+      const lineage = lineageColumn(f);
+      return [
+        ...storedColumns(f, ctx, place).map((c) => ({
+          column: c.column,
+          member: `'${[f.name, ...c.path].join(".")}'`,
+        })),
+        ...(lineage ? [{ column: lineage.column, member: `the lineage of '${f.name}'` }] : []),
+      ];
     });
   const lists = (agg: EnrichedAggregateIR, owner: { name: string; fields: readonly FieldIR[] }) => {
     for (const vc of valueCollectionsFor(owner)) {
@@ -91,9 +91,9 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
         columns: [
           { column: vc.parentFk, member: `the key of its '${owner.name}'` },
           { column: "ordinal", member: "its place in the list" },
-          ...voLeaves("", { kind: "valueobject", name: vc.voName }, ctx).map((l) => ({
-            column: l.column,
-            member: `'${l.path.join(".")}'`,
+          ...elementColumns(vc.voName, ctx).map((c) => ({
+            column: c.column,
+            member: `'${c.path.join(".")}'`,
           })),
         ],
         origin: agg.origin,
@@ -117,7 +117,7 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
         columns: [
           ROW_ID,
           ...(shared ? [{ column: "kind", member: "the row's subtype" }] : []),
-          ...fieldColumns(own, shape === "embedded"),
+          ...fieldColumns(own, shape === "embedded" ? "row" : "tables"),
           ...(shape === "embedded"
             ? agg.contains.map((c) => ({ column: valueColumn(c.name), member: `'${c.name}'` }))
             : []),
@@ -139,7 +139,7 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
         columns: [
           ROW_ID,
           { column: ownerKeyColumn(parent), member: `the key of its '${parent}'` },
-          ...fieldColumns(part.fields, false),
+          ...fieldColumns(part.fields, "tables"),
         ],
         origin: agg.origin,
       });
@@ -155,7 +155,7 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
       declaredName: wf.name,
       columns: [
         ...(scope ? [{ column: scope.column, member: "the tenant the run belongs to" }] : []),
-        ...fieldColumns(wf.stateFields ?? [], true),
+        ...fieldColumns(wf.stateFields ?? [], "state"),
       ],
       origin: wf.origin,
     });
@@ -170,7 +170,7 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
           column: m.column,
           member: "the tenant the row belongs to",
         })),
-        ...fieldColumns(proj.stateFields, true),
+        ...fieldColumns(proj.stateFields, "state"),
       ],
       origin: proj.origin,
     });
