@@ -60,7 +60,7 @@ describe("typescript generator — Phase B top-level function", () => {
     // (`int / int` widens to `decimal`, and decimal arithmetic is exact —
     // RS-37 — so the chain from the division up rides decimal.js.)
     expect(uncheckedInt(domain)).toContain(
-      "get gross(): number { return (new Decimal(this._net).plus(new Decimal(this._net * 20).div(100)).toNumber()); }",
+      "get gross(): number { return new Decimal(this._net).plus(new Decimal(this._net * 20).div(100)).toNumber(); }",
     );
     // `!isBlank(customerName)` inlined into the invariant guard.
     // `.length` on a string is a CODE-POINT count (RS-31).
