@@ -34,7 +34,7 @@ export type Handler = CommandHandlerIR | QueryHandlerIR;
  *  reads as null: `undefined` would pass the test `currentUser != null`.  A body
  *  that hands it on as the writer of a row, or has no test, keeps the caller's
  *  type. */
-export function boundUser(h: Handler, passesOn: boolean): { type: string; orNull: string } {
+function boundUser(h: Handler, passesOn: boolean): { type: string; orNull: string } {
   const user = `import("${authModule("user-types")}").User`;
   const tests = handlesVisitors(h);
   const open = h.statements.some((s) => s.kind === "requires" && admitsAnonymous([s.expr]));

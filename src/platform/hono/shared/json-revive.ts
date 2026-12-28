@@ -13,7 +13,7 @@ import type { BoundedContextIR, TypeIR, ValueObjectIR } from "../../../ir/types/
 
 /** True when a value of type `t` is not its own JSON: it holds an instant, a
  *  money amount, a `long` or a value object. */
-export function needsRevival(t: TypeIR, contexts: readonly BoundedContextIR[]): boolean {
+function needsRevival(t: TypeIR, contexts: readonly BoundedContextIR[]): boolean {
   switch (t.kind) {
     case "primitive":
       return t.name === "datetime" || t.name === "money" || t.name === "long";

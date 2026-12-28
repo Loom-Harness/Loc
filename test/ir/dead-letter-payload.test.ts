@@ -70,10 +70,12 @@ describe("a dead letter's payload handed on", () => {
     `error Bad { p: json }  command Take { id: DeadLetter id }
      commandHandler Take(c: Take)${answers} { ${body} }`;
   const store = `aggregate Copy has crud { c: json }  ${command(`${letter}  let x = Copy.create(c: l.payload)`)}`;
-  const other = command(
-    `with currentUser = Bot { ${letter}  fail Bad { p: l.payload } }  return 1`,
-    ": int or Bad",
-  );
+  // Bot may read dead letters, so the mask is the one refusal.
+  const other = `policy { read DeadLetter requires currentUser.role == operator }
+     ${command(
+       `with currentUser = Bot { ${letter}  fail Bad { p: l.payload } }  return 1`,
+       ": int or Bad",
+     )}`;
 
   it.each([
     ["stored", store],
