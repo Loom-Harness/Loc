@@ -84,6 +84,119 @@ describe("cache plan", () => {
     ]);
   });
 
+  it("does not cache a read whose scope, mask or derived field reads the clock", async () => {
+    const reasonFor = async (src: string) => {
+      const { uncached } = await plan(src);
+      return uncached.find((u) => u.aggregate === "Plan")?.reason;
+    };
+    const withPlan = (members: string, more = "") =>
+      SRC.replace("{ code: string }", `{ code: string  ends: datetime  ${members} }  ${more}`);
+    expect(await reasonFor(withPlan(""))).toBeUndefined();
+    const clocked = [
+      withPlan("derived over: bool = this.ends < now()"),
+      withPlan("filter this.ends > now()"),
+      withPlan("draft: string mask unless this.ends < now()"),
+      // Reached through a function, a value object and a part.
+      withPlan("function past(): bool = this.ends < now()  derived over: bool = past()"),
+      withPlan("span: Span?", "valueObject Span { to: datetime  derived over: bool = to < now() }"),
+      withPlan(
+        "contains legs: Leg[]  entity Leg { to: datetime  derived over: bool = to < now() }",
+      ),
+    ];
+    for (const src of clocked) expect(await reasonFor(src), src).toBe("reads-the-clock");
+  });
+
+  it("does not cache a read that holds another context's value object with a clock", async () => {
+    const src = SRC.replace("{ code: string }", "{ code: string  term: Terms.Term }").replace(
+      "context Main",
+      "context Terms { published valueObject Term { ends: datetime  derived live: bool = ends > now() } }\n    context Main",
+    );
+    const sys = theSystem(await buildLoomModel(src));
+    const main = sys.subdomains[0]!.contexts.find((c) => c.name === "Main")!;
+    expect(cachePlanFor(sys, main, sys.deployables[0]).uncached).toContainEqual(
+      expect.objectContaining({ aggregate: "Plan", reason: "reads-the-clock" }),
+    );
+  });
+
+  it("answers one prefix however the backend renders the row scope", async () => {
+    const sys = theSystem(await buildLoomModel(SRC));
+    const ctx = sys.subdomains[0]!.contexts[0]!;
+    const prefixes = (opts: { split?: boolean }) =>
+      cachePlanFor(sys, ctx, sys.deployables[0], opts).cached.map((c) => c.entryPrefix);
+    expect(prefixes({ split: true })).toEqual(prefixes({}));
+  });
+
+  it("shares no entry with a build whose rule, mask or derived field differs", async () => {
+    const prefixOf = async (src: string) =>
+      (await plan(src)).cached.find((c) => c.aggregate === "Plan")!.entryPrefix;
+    const withPlan = (members: string, more = "") =>
+      SRC.replace("role: string }", "role: string  level: int }").replace(
+        "{ code: string }",
+        `{ code: string  cost: int  ${members} }  ${more}`,
+      );
+    const pairs: [string, string][] = [
+      [
+        withPlan(
+          "d: int mask unless Sees(3)",
+          "policy Sees(n: int): bool = currentUser.level >= n",
+        ),
+        withPlan(
+          "d: int mask unless Sees(5)",
+          "policy Sees(n: int): bool = currentUser.level >= n",
+        ),
+      ],
+      [
+        withPlan(
+          "d: int mask unless Sees(3)",
+          "policy Sees(n: int): bool = currentUser.level >= n",
+        ),
+        withPlan("d: int mask unless Sees(3)", "policy Sees(n: int): bool = currentUser.level > n"),
+      ],
+      [withPlan("filter this.cost > 3"), withPlan("filter this.cost > 5")],
+      [
+        withPlan("derived dear: bool = this.cost > 3"),
+        withPlan("derived dear: bool = this.cost > 5"),
+      ],
+      [
+        withPlan("function big(): bool = this.cost > 3  derived dear: bool = big()"),
+        withPlan("function big(): bool = this.cost > 5  derived dear: bool = big()"),
+      ],
+      // A value object the answer holds loses a field.
+      [
+        withPlan("size: Size", "valueObject Size { w: int  h: int }"),
+        withPlan("size: Size", "valueObject Size { w: int }"),
+      ],
+    ];
+    for (const [before, after] of pairs)
+      expect(await prefixOf(before), after).not.toBe(await prefixOf(after));
+    // Where the model says it changes nothing.
+    const [same] = pairs[0]!;
+    expect(await prefixOf(same)).toBe(await prefixOf(`\n\n${same}`));
+  });
+
+  it("does not cache a read that holds a list of ids, whose targets can go", async () => {
+    const reasonFor = async (field: string) =>
+      (
+        await plan(SRC.replace("{ code: string }", `{ code: string  docs: ${field} }`))
+      ).uncached.find((u) => u.aggregate === "Plan")?.reason;
+    expect(await reasonFor("Org id[]")).toBe("holds-a-list-of-ids");
+    // A target that is referenced cannot go, and an unchecked list keeps its ids.
+    expect(await reasonFor("Org id")).toBeUndefined();
+    expect(await reasonFor("Org id[] unchecked")).toBeUndefined();
+  });
+
+  it("does not cache a read that reaches other rows through a function", async () => {
+    const { uncached } = await plan(
+      SRC.replace(
+        "{ title: string }\n      aggregate Share",
+        "{ title: string  plan: Plan id  function planCode(): string = plan.code  derived label: string = planCode() }\n      aggregate Share",
+      ),
+    );
+    expect(uncached).toContainEqual(
+      expect.objectContaining({ aggregate: "Doc", reason: "scope-reads-other-rows" }),
+    );
+  });
+
   it("does not cache a read an observer records, and still caches its neighbours", async () => {
     const recorded = async (src: string) => {
       const { cached, uncached } = await plan(src);

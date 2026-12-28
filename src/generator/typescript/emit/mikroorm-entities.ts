@@ -32,6 +32,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
+import { columnNamed, columnOf, ownerKeyColumn } from "../../../ir/util/column-name.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import {
@@ -53,7 +54,7 @@ import {
   servedPerContext,
 } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
-import { nestedKey, snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
+import { nestedKey, upperFirst, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
@@ -347,7 +348,7 @@ function elementJsonSql(t: TypeIR, prefix: string, ctx: EnrichedBoundedContextIR
         .join(" AND ");
       return `'${vf.name}', CASE WHEN ${absent} THEN NULL ELSE ${nested} END`;
     }
-    const col = `__c."${snake(name)}"`;
+    const col = `__c."${columnOf({ name, type: vf.type })}"`;
     const money = inner.kind === "primitive" && inner.name === "money";
     return `'${vf.name}', ${money ? `${col}::text` : col}`;
   });
@@ -640,7 +641,7 @@ function renderPartRowEntity(
       tsType: "string",
       nullable: false,
       primary: false,
-      fieldName: `${snake(parentName)}_id`,
+      fieldName: ownerKeyColumn(parentName),
     },
     ...part.fields.flatMap((f) =>
       isValueCollectionType(f.type)
@@ -1091,7 +1092,7 @@ function mikroUniquesLines(agg: EnrichedAggregateIR, pool: AggPool): string[] {
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
   const entries = keys.map((uk) => {
     const fields = uniqueKeyFields(agg, uk);
-    const cols = fields.map((c) => snake(c));
+    const cols = fields.map((c) => columnNamed(agg.fields, c));
     const name = `${table}_${cols.join("_")}_uq`;
     if (softDeletable) {
       const ddl = `create unique index "${name}" on "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) where is_deleted = false`;
@@ -1101,7 +1102,7 @@ function mikroUniquesLines(agg: EnrichedAggregateIR, pool: AggPool): string[] {
     return `    { name: "${name}", properties: [${props}] },`;
   });
   if (member) {
-    const cols = member.fields.map((c) => snake(c));
+    const cols = member.fields.map((c) => columnNamed(agg.fields, c));
     const name = `${table}_${cols.join("_")}_uq`;
     const where = softDeletable ? `is_deleted = false and ${member.where}` : member.where;
     const ddl = `create unique index "${name}" on "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) where ${where}`;

@@ -13,8 +13,10 @@ the read scopes (tenancy, policy, masks, soft delete) a database read applies?
 - **The cached value is the read's wire answer, and the scope goes in the
   key.** The entry holds one answer per scope fingerprint — every principal
   member the read scope, the policy rungs and the masks read, the operating
-  tenant among them — and the read stance (which restrictions apply, which
-  fields are masked) is hashed into the prefix. Restricting the cache to
+  tenant among them — and the read stance (the predicates of the restrictions and
+  masks, the derived expressions, the functions they call) is hashed into the
+  prefix, so a release that tightens a rule reads no answer an earlier one
+  stored. Restricting the cache to
   unscoped aggregates and re-checking scope after a hit were both rejected.
 - **Every repository `save` / `delete` evicts the id's whole entry**, in every
   process that writes the context: a deployable that hosts a cached context on
@@ -44,7 +46,9 @@ the read scopes (tenancy, policy, masks, soft delete) a database read applies?
 
 **Consequence.** An aggregate whose answer depends on other rows (an `exists`
 row rule, a referenced row) cannot be keyed by principal inputs alone, so it is
-read from the database and `loom.cache-read-uncached` says so; event-sourced
+read from the database and `loom.cache-read-uncached` says so; one that holds an
+`X id[]` list, which the deletion of an `X` shortens without a write; one that reads the
+clock (`now()`), whose answer changes with no write, event-sourced
 aggregates and inheritance hierarchies are read from the database the same way.
 
 **Proof.** `test/fixtures/corpus/cache-by-id.ddd` (`inMemory`) and its redis

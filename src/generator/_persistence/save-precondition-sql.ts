@@ -33,9 +33,9 @@ import type {
   FieldIR,
   SavePreconditionIR,
 } from "../../ir/types/loom-ir.js";
+import { columnNamed, columnOf } from "../../ir/util/column-name.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
 import { errorVariantCode, errorVariantResponse } from "../../ir/util/wire-policy.js";
-import { snake } from "../../util/naming.js";
 import { SAVE_PRECONDITION_DEFAULT_ERROR } from "../../util/save-precondition.js";
 import { renderSqlScalarExpr } from "../sql-pg-expr.js";
 
@@ -71,7 +71,7 @@ export interface SavePreconditionLeaves {
 
 /** The `snake_case` column name of a root scalar field. */
 export function storedColumnName(field: FieldIR): string {
-  return snake(field.name);
+  return columnOf(field);
 }
 
 function refusal(name: string): never {
@@ -102,7 +102,7 @@ function renderPredicate(
     return field ? host.stored(field) : refusal(name);
   };
   return renderSqlScalarExpr(predicate, {
-    columnFor: (name) => snake(name),
+    columnFor: (name) => columnNamed(agg.fields, name),
     read(e) {
       if (e.kind === "literal" && e.lit === "string") return bind(leaves.stringBind(e.value));
       if (e.kind === "member" && e.receiver.kind === "ref" && e.receiver.refKind === "persisted") {

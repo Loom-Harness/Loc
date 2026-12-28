@@ -103,6 +103,28 @@ describe("mask write gate", () => {
     expect(await writeGates("set", { agg })).toEqual([]);
   });
 
+  // A new row has no stored value the caller may not see, so what they send for
+  // a masked field of it changes nothing they may not read.
+  it.each([
+    ["a parameter", 'create(x: int) { name := "n"  pay := x }'],
+    ["a local", 'create(x: int) { name := "n"  let v = x + 1  pay := v }'],
+    [
+      "a private operation",
+      'private operation inner(x: int) { pay := x }  create(x: int) { name := "n"  pay := 0  inner(x) }',
+    ],
+    ["a part", 'create(x: int) { name := "n"  pay := 0  lines += Line { label: "a", cost: x } }'],
+  ])("a create stores what the caller sent through %s without a gate", async (_, create) => {
+    const ctx = `aggregate Q {
+      name: string
+      pay: int mask unless currentUser.role == hr
+      contains lines: Line[]
+      entity Line { label: string  cost: int mask unless currentUser.role == hr }
+      ${create}
+    }`;
+    const q = (await contextOf({ ctx })).aggregates.find((a) => a.name === "Q")!;
+    expect(q.creates.flatMap((c) => c.statements).map((s) => s.kind)).not.toContain("requires");
+  });
+
   it("the caller carries the gate, not the private operation it calls", async () => {
     const agg = "private operation inner(x: int) { pay := x }  operation set(x: int) { inner(x) }";
     expect(await writeGates("inner", { agg })).toEqual([]);

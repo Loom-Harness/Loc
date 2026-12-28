@@ -19,20 +19,14 @@ export const messages = {
   // is a different fact in each case, and an author hitting one should not have
   // to read past the other.
   "loom.lifecycle-guard-unreadable#create": (p: { agg: unknown; refs: unknown }) =>
-    `aggregate '${p.agg}': the \`create\` guard reads ${p.refs}, which the gate cannot see. A \`create\` guard may read \`currentUser\` and the parameters that name a create-input field — there is no instance until the factory runs, and the emitted POST takes the field-derived create input, not the declared parameter list, so any other parameter has no wire slot. \`requires\` answers "may this caller"; a value check belongs in a \`precondition\` on a named \`operation\`.`,
+    `aggregate '${p.agg}': the \`create\` guard reads ${p.refs}, which the gate cannot see. A \`create\` guard may read \`currentUser\` and the create's own parameters — there is no row until the factory runs. \`requires\` answers "may this caller"; a value check belongs in a \`precondition\` in the body.`,
   "loom.lifecycle-guard-unreadable#destroy": (p: { agg: unknown; refs: unknown }) =>
     `aggregate '${p.agg}': the \`destroy\` guard reads ${p.refs}, which the gate cannot see. A \`destroy\` guard may read \`currentUser\` and \`this\` (the route already loads the row), but not a parameter — a DELETE carries no body. \`requires\` answers "may this caller"; a value check belongs in a \`precondition\` on a named \`operation\`.`,
-  // The canonical `create` / `destroy` body no backend renders.  `reason` is
-  // computed at the call site (it varies by statement kind AND by action), so
-  // the catalog owns the frame and the site owns the clause.
-  "loom.lifecycle-body-dropped": (p: {
-    agg: unknown;
-    label: unknown;
-    kind: unknown;
-    reason: unknown;
-    plural: unknown;
-  }) =>
-    `aggregate '${p.agg}': the \`${p.label}\` body's \`${p.kind}\` is not emitted on a state-based aggregate, so ${p.reason}. A \`create\` body renders only its \`requires\`, \`precondition\`, \`emit\` and \`let\` statements, a \`destroy\` body only its \`requires\` (an event-sourced \`create\` runs its whole body). Move the logic to a named \`operation\`, which emits its guards and statements on every backend, or drop the clause.`,
+  // A canonical `destroy` body no backend renders.  `reason` is computed at the
+  // call site (it varies by statement kind), so the catalog owns the frame and
+  // the site owns the clause.
+  "loom.lifecycle-body-dropped": (p: { agg: unknown; kind: unknown; reason: unknown }) =>
+    `aggregate '${p.agg}': the \`destroy\` body's \`${p.kind}\` is not emitted, so ${p.reason}. A \`destroy\` body renders only its \`requires\`. Move the logic to a named \`operation\`, or drop the clause.`,
   // The sibling of the above, one level up: the whole ACTION is dropped, not
   // just its body.  Kept separate because the remedy differs — the canonical
   // case keeps its route and loses the braces, this one has no route to keep.

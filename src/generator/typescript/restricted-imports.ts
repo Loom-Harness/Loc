@@ -66,6 +66,10 @@ const KINDS = {
   serializer: isSerializerFile,
   /** `*.gates.ts`: acts on an aggregate's row. */
   gates: isGatesFile,
+  /** `platform/gate.ts`: what each row has passed. */
+  gateRecords: (path) => path === NODE_FILES.gate,
+  /** `platform/cache/by-id-cache.ts`: a copy of the rows, kept elsewhere. */
+  byIdCache: (path) => path === NODE_FILES.byIdCache,
   /** The tables, their barrels, and the row scopes stores filter by. */
   tables: (path) => ["read-scopes.ts", "schema.ts", "entities.ts"].includes(base(path)),
   /** Opens the connection, or writes before anyone can call. */
@@ -194,9 +198,9 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // An act takes a row its own request loaded.
     from: kit("gate"),
-    names: ["asLoaded", "admitted"],
+    names: ["asLoaded", "admitted", "readingAside", "saved"],
     only: ["store"],
-    why: "only a store module (`*.store.ts`, `*.repository.ts`) loads a row",
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) loads or stores a row",
   },
   {
     // A body that made its own caller could pass for a reaction, whose creates run no
@@ -271,6 +275,20 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["own"],
     only: ["store", "gates"],
     why: "only a store or a gates module takes the whole `work` back",
+  },
+  {
+    // A step after the commit that nothing repeats when it fails: right for a copy that
+    // may be forgotten, wrong for anything a body means to happen.
+    from: kit("work"),
+    names: ["afterwards"],
+    only: ["gateRecords"],
+    why: "only `platform/gate.ts` runs a step once a transaction has settled",
+  },
+  {
+    from: kit("gate"),
+    names: ["onceSettled"],
+    only: ["byIdCache"],
+    why: "only the by-id cache (`platform/cache/by-id-cache.ts`) waits for a row's write to settle",
   },
   {
     // Its write survives a rollback, the one way around all-or-nothing.

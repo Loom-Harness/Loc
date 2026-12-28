@@ -1,0 +1,54 @@
+{
+  "title": "a provenanced write whose rule calls a `function`: the lineage lists the fields the function reads, through a second function too",
+  "doc": "provenance",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends record the names the assigned expression writes and do not follow a called function (#8991).",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8991",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "frozen backend: a lineage input behind a null guard is read without the guard, so the project does not compile"
+      },
+      "dapper": {
+        "issue": "#8991",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "frozen backend: a lineage input behind a null guard is read without the guard, so the project does not compile"
+      },
+      "java": {
+        "issue": "#8991",
+        "expect": "fail",
+        "tests": {
+          "a lineage lists what the called functions read": "expected 1 to be 3"
+        },
+        "reason": "frozen backend: the lineage lists the names the assigned expression writes and does not follow a called function"
+      },
+      "python": {
+        "issue": "#8991",
+        "expect": "fail",
+        "tests": {
+          "a lineage lists what the called functions read": "expected 1 to be 3"
+        },
+        "reason": "frozen backend: the lineage lists the names the assigned expression writes and does not follow a called function"
+      },
+      "elixir": {
+        "issue": "#8991",
+        "expect": "fail",
+        "tests": {
+          "a lineage lists what the called functions read": "expected 1 to be 3"
+        },
+        "reason": "frozen backend: the lineage lists the names the assigned expression writes and does not follow a called function"
+      }
+    }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 4,
+      "why": "bare `null` literals in the `!= null` presence gates: the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
+}

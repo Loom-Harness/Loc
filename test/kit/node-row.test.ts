@@ -3,7 +3,17 @@
 // stated with `@ts-expect-error`: `npm run test:typecheck` fails when one of
 // those lines starts to compile.
 import { describe, expect, it } from "vitest";
-import { asLoaded, assertPassed, change, gatedAsync, pass, stored } from "~/platform/gate";
+import {
+  asLoaded,
+  assertPassed,
+  change,
+  gatedAsync,
+  pass,
+  readingAside,
+  saved,
+  stored,
+  widenedFirst,
+} from "~/platform/gate";
 import type { Acted, Actor, Changed, Loaded, New, ReadOnlyRow, Removed } from "~/platform/row";
 import { anonymousScope, type Db, principalScope, reactionScope } from "~/platform/store";
 import {
@@ -355,5 +365,246 @@ describe("an act whose gate queries", () => {
     finish();
     await slow;
     expect(() => assertPassed(work, row, "changed", "Order")).not.toThrow();
+  });
+});
+
+describe("a find across tenants in a hand-written body", () => {
+  // A connection whose `transaction` hands on another one: enough for the order of calls.
+  const db = (): Db =>
+    ({ transaction: (body: (tx: Db) => Promise<unknown>) => body(db()) }) as unknown as Db;
+  const quiet: Delivery = {
+    record: async (raised) => raised,
+    deliver: async () => {},
+    failed: () => {},
+    unwritten: () => {},
+  };
+  const ann = principalScope({ id: "ann" }, "acme");
+  /** A repository as generated: private state, and a store method that takes a marked row. */
+  class Orders {
+    readonly #work: Work<unknown>;
+    constructor(work: Work<unknown>) {
+      this.#work = work;
+    }
+    async findAnywhere(): Promise<string> {
+      return `for ${(this.#work.caller as { tenant: string }).tenant}`;
+    }
+    async all(): Promise<string> {
+      return this.findAnywhere();
+    }
+    async insert(): Promise<void> {
+      assertPassed(this.#work, pass(this.#work, new Order(), "new"), "new", "Order");
+    }
+  }
+  const handed = (work: Work<unknown>) => widenedFirst(work, new Orders(work), ["findAnywhere"]);
+  const late = /reads every tenant's committed rows, and this transaction has already stored/;
+
+  it("answers before the first write and refuses after it", async () => {
+    await withWork(db(), ann, quiet, (work) =>
+      work.transaction(async (work) => {
+        const orders = handed(work);
+        expect(await orders.findAnywhere()).toBe("for acme");
+        await orders.insert();
+        await expect(orders.findAnywhere()).rejects.toThrow(late);
+        // The scoped finds go on: they answer the body's own rows on purpose.
+        expect(await orders.all()).toBe("for acme");
+      }),
+    );
+  });
+
+  it("counts what the caller's transaction stored, and what a savepoint in it did", async () => {
+    await withWork(db(), ann, quiet, (work) =>
+      work.transaction(async (work) => {
+        await work.transaction((inner) => new Orders(inner).insert());
+        await expect(handed(work).findAnywhere()).rejects.toThrow(late);
+        await work.transaction(async (inner) => {
+          await expect(handed(inner).findAnywhere()).rejects.toThrow(late);
+        });
+      }),
+    );
+  });
+
+  it("counts nothing another transaction has committed", async () => {
+    await withWork(db(), ann, quiet, async (work) => {
+      await work.transaction((work) => handed(work).insert());
+      // Outside a transaction each write commits by itself.
+      await new Orders(work).insert();
+      expect(await handed(work).findAnywhere()).toBe("for acme");
+      await work.transaction(async (work) => {
+        expect(await handed(work).findAnywhere()).toBe("for acme");
+      });
+    });
+  });
+
+  it("counts nothing stored in another database", async () => {
+    const connections = { one: db(), two: db() };
+    await withWork(
+      (name) => connections[name as "one" | "two"],
+      ann,
+      quiet,
+      (work) =>
+        work.on("one").transaction(async (one) => {
+          await new Orders(one).insert();
+          await one.on("two").transaction(async (two) => {
+            expect(await handed(two).findAnywhere()).toBe("for acme");
+            // Back in the first one, whose transaction is still open.
+            await expect(handed(two.on("one")).findAnywhere()).rejects.toThrow(late);
+          });
+        }),
+    );
+  });
+});
+
+describe("a row read twice in one entry", () => {
+  class Tally {
+    tags = ["x"];
+    at = new Date(0);
+    readonly id: string;
+    n: number;
+    version: number;
+    constructor(id: string, n = 0, version = 1) {
+      this.id = id;
+      this.n = n;
+      this.version = version;
+    }
+  }
+  const start = () => open(principalScope({ id: "ana" }, "acme"));
+  const bump = (on: Work<unknown>, row: Tally) =>
+    gatedAsync(on, row, "bumpTally", async () => change(row, "bumpTally", () => void row.n++));
+  const save = (on: Work<unknown>, row: Tally): boolean => {
+    if (!assertPassed(on, row, "changed", "Tally")) return false;
+    row.version++;
+    saved(row);
+    return true;
+  };
+
+  it("is one copy, which keeps what was changed on it", async () => {
+    const on = start();
+    const first = asLoaded(on, new Tally("t"));
+    await bump(on, first);
+    const second = asLoaded(on, new Tally("t"));
+    expect(second).toBe(first);
+    // For another caller of the entry as well.
+    expect(asLoaded(on.as(anonymousScope()), new Tally("t"))).toBe(first);
+    await bump(on, second);
+    expect([first.n, save(on, first), save(on, second)]).toEqual([2, true, false]);
+  });
+
+  it("is another copy for another id, class or entry", () => {
+    class Other extends Tally {}
+    const on = start();
+    const row = asLoaded(on, new Tally("t"));
+    for (const [where, other] of [
+      [on, new Tally("u")],
+      [on, new Other("t")],
+      [start(), new Tally("t")],
+    ] as const)
+      expect(asLoaded(where, other)).not.toBe(row);
+  });
+
+  it("is what the database has once the entry has stored it", async () => {
+    const on = start();
+    const row = asLoaded(on, new Tally("t"));
+    await bump(on, row);
+    save(on, row);
+    expect(asLoaded(on, new Tally("t", 7, 2))).toBe(row);
+    expect([row.n, row.version]).toEqual([7, 2]);
+    const made = pass(on, new Tally("new"), "new");
+    stored(made);
+    expect(asLoaded(on, new Tally("new", 3))).toBe(made);
+    expect(made.n).toBe(3);
+  });
+
+  it("is a new copy where somebody else changed it, and the first one stays as it was", () => {
+    const on = start();
+    const row = asLoaded(on, new Tally("t"));
+    const now = asLoaded(on, new Tally("t", 5, 2));
+    expect([row.n, row.version, now.n, now.version]).toEqual([0, 1, 5, 2]);
+    expect(asLoaded(on, new Tally("t", 5, 2))).toBe(now);
+  });
+
+  it("is a new copy where an operation failed partway", async () => {
+    const on = start();
+    const row = asLoaded(on, new Tally("t"));
+    const half = gatedAsync(on, row, "bumpTally", async () =>
+      change(row, "bumpTally", () => {
+        row.n = 9;
+        throw new Error("Precondition failed");
+      }),
+    );
+    await expect(half).rejects.toThrow("Precondition failed");
+    const again = asLoaded(on, new Tally("t"));
+    await bump(on, again);
+    expect([again.n, save(on, again)]).toEqual([1, true]);
+  });
+
+  it("is another copy in a handler the body sends to, and is read again as it was stored", async () => {
+    await withWork(
+      { transaction: async (run: (tx: object) => Promise<unknown>) => run({}) } as never,
+      principalScope({ id: "ana" }, "acme"),
+      {} as Delivery,
+      async (on) => {
+        const before = asLoaded(on, new Tally("t"));
+        await on.transaction(async (inner) => {
+          const row = asLoaded(inner, new Tally("t"));
+          expect(row).not.toBe(before);
+          await bump(inner, row);
+          expect(save(inner, row)).toBe(true);
+        });
+        const after = asLoaded(on, new Tally("t", 1, 2));
+        expect([before.n, after.n]).toEqual([0, 1]);
+      },
+    );
+  });
+
+  it("is as it was after an operation that answered an error", async () => {
+    const on = start();
+    const row = asLoaded(on, Object.assign(new Tally("t"), { part: { w: 1 } }));
+    const { part, tags } = row;
+    const refused = () =>
+      gatedAsync(on, row, "tryTally", async () =>
+        change(
+          row,
+          "tryTally",
+          () => {
+            row.n = 9;
+            row.tags.push("y");
+            part.w = 2;
+            Object.assign(row, { extra: 1 });
+            return { type: "Bad" };
+          },
+          ["Bad"],
+        ),
+      );
+    await refused();
+    const was = { id: "t", n: 0, version: 1, tags: ["x"], at: new Date(0), part: { w: 1 } };
+    expect({ ...row }).toEqual(was);
+    expect([row.part, row.tags]).toEqual([part, tags]);
+    expect(row.part).toBe(part);
+    // Nothing changed it, so there is nothing to save.
+    expect(() => save(on, row)).toThrow("as it was loaded");
+    // An earlier change stays, and is still to be saved.
+    await bump(on, row);
+    await refused();
+    expect([row.n, asLoaded(on, row), save(on, row)]).toEqual([1, row, true]);
+  });
+
+  it("is a copy apart for an observer", async () => {
+    const on = start();
+    const row = asLoaded(on, new Tally("t"));
+    await bump(on, row);
+    const before = asLoaded(readingAside(on), new Tally("t"));
+    expect([before.n, row.n]).toEqual([0, 1]);
+    expect(asLoaded(on, new Tally("t"))).toBe(row);
+  });
+
+  it("is stored for each tenant that read it, where a rule admits another tenant's rows", async () => {
+    const on = start();
+    const there = on.as(principalScope({ id: "ana" }, "globex"));
+    const shared = () => Object.assign(new Tally("t"), { tenantId: "initech" });
+    const row = asLoaded(on, shared(), "tenantId", true);
+    await bump(on, row);
+    expect(() => assertPassed(there, row, "changed", "Tally")).toThrow("another tenant");
+    expect(asLoaded(there, shared(), "tenantId", true)).toBe(row);
+    expect(() => assertPassed(there, row, "changed", "Tally")).not.toThrow();
   });
 });

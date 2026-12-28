@@ -47,3 +47,9 @@ export function tableNameFor(name: string): string {
 export function routeSegmentFor(name: string): string {
   return snakePlural(name);
 }
+
+/** The SQL table a list field of `owner` is stored in, when it has one of its
+ *  own: a value-object list's child table, an `X id[]` join table. */
+export function fieldTableName(owner: string, field: string): string {
+  return `${snake(owner)}_${snake(field)}`;
+}

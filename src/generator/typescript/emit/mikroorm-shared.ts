@@ -9,7 +9,7 @@
 import type { ReadOrderTerm } from "../../../ir/enrich/read-scope.js";
 import { clientSortTieBreak, singleReadOrder } from "../../../ir/plan/index.js";
 import type { FindIR } from "../../../ir/types/loom-ir.js";
-import { snake } from "../../../util/naming.js";
+import { valueColumn } from "../../../ir/util/column-name.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { barrel } from "../layout.js";
@@ -55,7 +55,7 @@ export function mikroOrderTerms(
   return terms
     .map((t) =>
       codePoint.has(t.field)
-        ? `{ [${T.raw}(${JSON.stringify(`${snake(t.field)} collate "C"`)})]: "${t.direction}" }`
+        ? `{ [${T.raw}(${JSON.stringify(`${valueColumn(t.field)} collate "C"`)})]: "${t.direction}" }`
         : `{ ${t.field}: "${t.direction}" }`,
     )
     .join(", ");
@@ -75,7 +75,7 @@ export function mikroClientSortEntry(
   const collated = fields.filter((f) => codePoint.has(f));
   if (collated.length === 0) return `{ [${sortField}]: ${dir} }`;
   const columns = collated
-    .map((f) => `${JSON.stringify(f)}: ${JSON.stringify(snake(f))}`)
+    .map((f) => `${JSON.stringify(f)}: ${JSON.stringify(valueColumn(f))}`)
     .join(", ");
   return `(((c: Record<string, string>) => Object.hasOwn(c, ${sortField}) ? { [${T.raw}(\`\${c[${sortField}]} collate "C"\`)]: ${dir} } : { [${sortField}]: ${dir} })({ ${columns} }))`;
 }

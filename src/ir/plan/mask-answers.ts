@@ -135,8 +135,11 @@ function answerOf(b: Body, scope: BodyScope): { unit: string; flow: AnswerFlow }
 
 /** Every masked value a routed body of `ctx` answers in clear, once per body,
  *  exit and field. */
-export function maskedAnswers(ctx: BoundedContextIR): MaskedAnswer[] {
-  return labelledAnswers(ctx, maskScope(ctx));
+export function maskedAnswers(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): MaskedAnswer[] {
+  return labelledAnswers(ctx, maskScope(ctx, contexts));
 }
 
 /** Every value `scope` labels that a routed body of `ctx` answers as a value of
@@ -168,8 +171,11 @@ export interface SecretDerived {
  *  A masked one is redacted with its mask; nobody would ever see this one, so
  *  it is a mistake or a leak.  An aggregate and a part serve what their
  *  response record names, a value object every one it declares. */
-export function servedSecretDerived(ctx: BoundedContextIR): SecretDerived[] {
-  const scope = maskScope(ctx);
+export function servedSecretDerived(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): SecretDerived[] {
+  const scope = maskScope(ctx, contexts);
   const entities = ctx.aggregates.flatMap((a) => [a, ...a.parts]);
   const served = [
     ...entities.map((e) => ({

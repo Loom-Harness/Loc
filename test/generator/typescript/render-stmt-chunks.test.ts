@@ -68,8 +68,8 @@ describe("renderTsStatementChunks — join-equivalence with renderTsStatements",
 
   it("holds with provenance + trace context threaded through too", () => {
     const traceCtx = { emitTrace: true, aggregate: "Widget", op: "touch" };
-    const chunks = renderTsStatementChunks(ALL_KIND_STMTS, true, traceCtx);
-    expect(chunks.join("\n")).toBe(renderTsStatements(ALL_KIND_STMTS, true, traceCtx));
+    const chunks = renderTsStatementChunks(ALL_KIND_STMTS, [], traceCtx);
+    expect(chunks.join("\n")).toBe(renderTsStatements(ALL_KIND_STMTS, [], traceCtx));
   });
 });
 

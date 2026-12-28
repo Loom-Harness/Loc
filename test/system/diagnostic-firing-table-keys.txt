@@ -77,6 +77,7 @@ loom.create-call-missing-field
 loom.create-call-not-constructible
 loom.create-form-no-create
 loom.create-param-not-a-field
+loom.create-param-overwritten
 loom.create-param-required-omitted
 loom.create-record-form
 loom.criterion-retrieval-name-clash

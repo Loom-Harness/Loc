@@ -1,5 +1,6 @@
-import { snake } from "../../util/naming.js";
+import { fieldTableName } from "../../util/storage-names.js";
 import type { FieldIR, TypeIR } from "../types/loom-ir.js";
+import { ownerKeyColumn } from "./column-name.js";
 
 // ---------------------------------------------------------------------------
 // Value-object collections — `field: <VO>[]` on an aggregate / entity part.
@@ -58,13 +59,13 @@ export function valueCollectionsFor(owner: {
   for (const f of owner.fields) {
     const el = valueArrayElement(f.type);
     if (!el) continue;
-    const childTable = `${snake(owner.name)}_${snake(f.name)}`;
+    const childTable = fieldTableName(owner.name, f.name);
     out.push({
       fieldName: f.name,
       voName: el.voName,
       childTable,
       tableConst: childTable.replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase()),
-      parentFk: `${snake(owner.name)}_id`,
+      parentFk: ownerKeyColumn(owner.name),
       optional: el.optional || f.optional,
     });
   }

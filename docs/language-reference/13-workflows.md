@@ -705,7 +705,7 @@ The corpus case `workflow-if` drives `else if`, an `if` in a `for`, a `commandHa
 
 **A workflow body changes no aggregate itself.** `Agg.create(…)`, `Agg.remove(x)` and an operation call on a loaded row are `loom.workflow-changes-aggregate` in a `create` / `on` body; they belong in a `commandHandler`, and the workflow [sends](#send) its command. The rules on saving below are about handler bodies.
 
-A loaded aggregate is saved **only if** an operation was invoked on it inside the body; fresh `Agg.create` results always save. See [`../workflow.md`](../workflow.md) §"Save + event drain semantics".
+A loaded aggregate is saved **only if** an operation was invoked on it inside the body; fresh `Agg.create` results always save. On node a row the body reads twice is one copy, so the changes of both variables are kept. See [`../workflow.md`](../workflow.md) §"Save + event drain semantics".
 
 There is no save statement: `Agg.save(x)` (or `insert` / `update` / `add` / `commit`) in a workflow or handler body is `loom.workflow-explicit-save`. `Agg.remove(x)` is the one write a body states; it is the aggregate's `destroy`, so it needs one (`loom.workflow-remove-without-destroy`) and, on node, runs its `requires` gates first.
 
