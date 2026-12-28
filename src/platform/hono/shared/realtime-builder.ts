@@ -52,9 +52,9 @@ export function buildRealtimeFile(
   sys: Pick<SystemIR, "tenancy" | "uis"> | undefined,
   /** The deployable's replicas pass notices over a broker (`noticeBackplane`). */
   backplane = false,
-  /** Some events also reach each replica through a consumer of its own
-   *  (`fansOutToReplicas`): the listeners' copy of one is not streamed. */
-  fanOut = false,
+  /** Some streamed events come off a broker: a copy of one whose frame has gone out
+   *  (or goes out through a consumer of its own, `fansOutToReplicas`) is not streamed. */
+  offBroker = false,
   /** What a visitor receives (`visitorStreamTypes`); empty where the stream
    *  is the signed-in caller's alone, or nobody signs in. */
   visitor: ReadonlyMap<string, readonly string[]> = new Map(),
@@ -94,8 +94,8 @@ export function buildRealtimeFile(
   // Ahead of the gates: a visitor has no principal for one to read.
   const gated =
     visitor.size === 0 ? admitting : withVisitors(admitting, visitor, plan.tenantScoped);
-  // The listeners' copy of a fanned-out event carries `__streamed`.
-  const admitted = fanOut
+  // Such a copy carries `__streamed`.
+  const admitted = offBroker
     ? gated.replace(
         "publishRealtime(event);\n        await inner.dispatch(event);",
         "if ((event as { __streamed?: boolean }).__streamed !== true) publishRealtime(event);\n        await inner.dispatch(event);",

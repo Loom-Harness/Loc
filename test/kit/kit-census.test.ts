@@ -63,6 +63,9 @@ describe("runtime kit census", () => {
       if (f === "platform/refused-commit.ts") continue;
       // The reader of a database error's SQLSTATE ships with it.
       if (f === "platform/sqlstate.ts") continue;
+      // The wait for a database ships with a project that has a broker; its
+      // verbatim-copy check is in test/generator/channels-database-away.test.ts.
+      if (f === "platform/await-database.ts") continue;
       // The recorded reads ship with a model that observes a read; its
       // verbatim-copy check is in test/generator/typescript/read-record.test.ts.
       if (f === "platform/recording-reads.ts") continue;

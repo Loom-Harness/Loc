@@ -175,7 +175,9 @@ describe("kafka log transport (M-T4.4 slice 4)", () => {
     expect(mod).not.toContain("kafka");
     expect(mod).not.toContain("partitionkey");
     // The pre-kafka group-selection + binding-row shapes are unchanged.
-    expect(mod).toContain("t.subscribe(b.address, b.queue ? b.group : null, async (envelope) => {");
+    expect(mod).toContain(
+      "t.subscribe(b.address, b.queue ? b.group : null, async (envelope, again) => {",
+    );
     expect(mod).toContain('group: "acme.Orders.Lifecycle.salesApi", queue: false },');
     expect(files.get("sales_api/package.json")).not.toContain('"kafkajs"');
   });

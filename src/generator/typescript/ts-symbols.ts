@@ -26,6 +26,7 @@ import {
 
 const TS_SYM = {
   startRelayLoop: tsNamed(outboxModule("relay-loop"), "startRelayLoop"),
+  awaitDatabase: tsNamed(NODE_MODULES.awaitDatabase, "awaitDatabase"),
   backoffMs: tsNamed(outboxModule("relay-loop"), "backoffMs"),
   createCronTick: tsNamed(schedulerModule("cron-tick"), "createCronTick"),
   scheduledAtOrBefore: tsNamed(schedulerModule("cron-tick"), "scheduledAtOrBefore"),
