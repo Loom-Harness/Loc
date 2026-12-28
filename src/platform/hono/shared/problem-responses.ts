@@ -2,14 +2,14 @@
 // `platform/problem-details.ts`.
 
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import { problemTitle } from "../../../ir/util/openapi-errors.js";
+import { reasonPhrase } from "../../../ir/util/wire-policy.js";
 
-const UNNAMED = problemTitle(0);
+const UNNAMED = reasonPhrase(0);
 
 /** Every status a route may refuse with, and its reason phrase. */
 export const REFUSAL_TITLES: readonly (readonly [number, string])[] = Array.from(
   { length: 200 },
-  (_, i) => [400 + i, problemTitle(400 + i)] as const,
+  (_, i) => [400 + i, reasonPhrase(400 + i)] as const,
 ).filter(([, title]) => title !== UNNAMED);
 
 const NAMED: ReadonlySet<number> = new Set(REFUSAL_TITLES.map(([status]) => status));
@@ -30,6 +30,6 @@ export function problemResponseLines(pad: string, statuses: readonly number[]): 
   const unnamed = statuses.filter((s) => !NAMED.has(s));
   return [
     ...(named.length > 0 ? [`${pad}...${T.problems}(${named.join(", ")}),`] : []),
-    ...unnamed.map((s) => refusalLine(pad, s, problemTitle(s))),
+    ...unnamed.map((s) => refusalLine(pad, s, reasonPhrase(s))),
   ];
 }
