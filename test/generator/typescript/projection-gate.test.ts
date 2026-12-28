@@ -38,36 +38,34 @@ async function file(path: string): Promise<string> {
   expect(k, `${path} not emitted`).toBeDefined();
   return cache.get(k!)!;
 }
-const routes = (): Promise<string> => file("api/api/routes.ts");
+const dispatch = (): Promise<string> => file("api/c/dispatch.ts");
 const errorAnswers = (): Promise<string> => file("platform/error-answers.ts");
 
 function handlerBody(src: string, projName: string): string {
-  // Each route is `serve(app, createRoute({ … operationId: "list<Name>" …`.
-  const marker = `operationId: "list${projName}"`;
+  const marker = `export async function pageList${projName}(`;
   const start = src.indexOf(marker);
-  expect(start, `route ${projName} not found`).toBeGreaterThanOrEqual(0);
-  const next = src.indexOf("serve(app,", start + 1);
+  expect(start, `entry of ${projName} not found`).toBeGreaterThanOrEqual(0);
+  const next = src.indexOf("export async function", start + 1);
   return src.slice(start, next === -1 ? undefined : next);
 }
 
 describe("node/Hono projection `requires` gate emission", () => {
   it("a gated projection reads currentUser and throws 403 before the query", async () => {
-    const r = await routes();
+    const r = await dispatch();
     const body = handlerBody(r, "AdminOrders");
-    expect(body).toContain('.get("currentUser")');
+    expect(body).toContain("const currentUser = work.caller.user;");
     expect(body).toMatch(
       /if \(!\(.*currentUser\.role === "admin"\)\)+ throw new ForbiddenError\("Forbidden: projection AdminOrders"\);/,
     );
-    // The gate precedes the read the route hands to the projection's reader.
+    // The gate precedes the read the entry hands to the projection's reader.
     expect(body.indexOf("ForbiddenError")).toBeLessThan(
       body.indexOf("await readQueryAdminOrdersPage("),
     );
   });
 
   it("only the gated projection emits a `throw new ForbiddenError` (LiveOrders is ungated)", async () => {
-    const r = await routes();
-    // The shared onError block references `err instanceof ForbiddenError`; the
-    // GATE is the only `throw new ForbiddenError`, and there is exactly one.
+    const r = await dispatch();
+    // The GATE is the only `throw new ForbiddenError`, and there is exactly one.
     const throws =
       r.match(/throw new ForbiddenError\("Forbidden: projection AdminOrders"\)/g) ?? [];
     expect(throws.length).toBe(1);

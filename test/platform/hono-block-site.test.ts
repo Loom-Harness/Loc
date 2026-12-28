@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { workflowText } from "../_helpers/node-layout.js";
 
 it("a tenant block of a workflow names the context that declares the workflow", async () => {
   const source = readFileSync(
@@ -13,6 +14,6 @@ it("a tenant block of a workflow names the context that declares the workflow", 
     "utf8",
   ).replace("__PLATFORM__", "node");
   const files = await generateSystemFiles(source);
-  const sites = [...files.get("d/host/workflows.ts")!.matchAll(/\{ site: "(\w+):\d+" \}/g)];
+  const sites = [...workflowText(files).matchAll(/\{ site: "(\w+):\d+" \}/g)];
   expect(sites.map((m) => m[1])).toEqual(["Night"]);
 });

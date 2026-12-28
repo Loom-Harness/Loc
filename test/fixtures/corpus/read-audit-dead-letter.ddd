@@ -1,0 +1,116 @@
+// A dead letter shows the event it holds, so a read of one leaves a `disclosure`
+// entry for each tagged field the caller's mask let through, and names whose it is.
+//
+//   - a read whose masks hide them discloses nothing;
+//   - a tag inside a value object the event holds counts like one of its own;
+//   - an empty value the caller may see counts, as on any other row;
+//   - the letter is the runtime's own row, so `is readAudited` leaves no `read` entry.
+system ReadAuditDeadLetter {
+  roles { medic  clerk  auditor }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Care {
+    sensitivity { pii, phi }
+    context Wards is readAudited, disclosureAudited has handlers {
+      valueObject Address { street: string sensitive(pii) of this  city: string }
+      event Rung {
+        patient: Patient id
+        text: string sensitive(phi) of patient mask unless currentUser.role == medic
+        relative: string? sensitive(pii) of patient mask unless currentUser.role == medic
+        home: Address mask unless currentUser.role == medic
+        volume: int
+      }
+      channel Bells { carries: Rung  delivery: queue  retention: work }
+      aggregate Patient has crud {
+        ward: string
+        heard: int = 0
+        operation hear(volume: int) { heard := heard + volume }
+        operation ring(text: string, home: Address) {
+          emit Rung { patient: id, text: text, home: home, volume: 1 }
+        }
+      }
+      command Answer { patient: Patient id  volume: int }
+      commandHandler AnswerHandler(cmd: Answer) { let p = Patient.get(cmd.patient)  p.hear(cmd.volume) }
+      workflow Bell {
+        patientId: Patient id
+        create(e: Rung) by e.patient { send Answer { patient: e.patient, volume: e.volume } }
+      }
+      policy {
+        read DeadLetter requires currentUser.role == medic || currentUser.role == clerk
+        read AuditEntry requires currentUser.role == auditor
+      }
+      query Stuck { }
+      queryHandler Stuck(q: Stuck): DeadLetter paged { let r = DeadLetter.all()  return r }
+      criterion Disclosed of AuditEntry = kind == disclosure
+      query Trail { }
+      queryHandler Trail(q: Trail): AuditEntryResponse[] {
+        let r = AuditEntry.all(Disclosed(), page: { limit: 50 })
+        return r
+      }
+    }
+  }
+  api CareApi has routes(of: Care) {
+    route GET "/stuck" send Wards.Stuck
+    route GET "/trail" send Wards.Trail
+  }
+  storage pg { type: postgres }
+  resource wardsState { for: Wards, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Wards]
+    dataSources: [wardsState]
+    serves: CareApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a dead letter discloses what its event shows the caller" against d {
+    as { id: "mia", role: "medic" }
+    let ada = CareApi.createPatient(ward: "west")
+    fail send Answer
+    CareApi.ringPatient(id: ada.id, text: "fever", home: { street: "Elm 1", city: "Bern" })
+    expect(settle).toPark()
+
+    // The patient's own reads and writes are untouched by the parked reaction.
+    CareApi.updatePatient(id: ada.id, ward: "east")
+    expect(CareApi.getPatientById(id: ada.id).ward).toBe("east")
+    expect(CareApi.listPatients().total).toBeGreaterThanOrEqual(1)
+    CareApi.hearPatient(id: ada.id, volume: 2)
+    expect(CareApi.getBellInstance(id: ada.id)).toThrow(404)
+    expect(CareApi.listBellInstances().total).toBe(0)
+
+    // The masks hide the tagged fields from a clerk: nothing is disclosed.
+    as { id: "cleo", role: "clerk" }
+    let hidden = CareApi.stuck().items.first()
+    expect(hidden.type).toBe("Rung")
+    as { id: "ann", role: "auditor" }
+    expect(CareApi.trail().count).toBe(0)
+
+    as { id: "mia", role: "medic" }
+    let letter = CareApi.stuck().items.first()
+    as { id: "ann", role: "auditor" }
+    let shown = CareApi.trail()
+    // The patient's fields, and the street, which is about nobody else.
+    expect(shown.count).toBe(2)
+    expect(shown.where(e => e.targetId == letter.id).count).toBe(2)
+    expect(shown.where(e => e.targetType == "DeadLetter").count).toBe(2)
+    let ofPatient = shown.where(e => e.subjectType == "Patient")
+    expect(ofPatient.count).toBe(1)
+    expect(ofPatient.first().subjectId).toBe(ada.id)
+    expect(ofPatient.first().action).toBe("Stuck")
+
+    // The by-id read records the same.
+    as { id: "mia", role: "medic" }
+    expect(CareApi.getWardsDeadLetterById(id: letter.id).type).toBe("Rung")
+    as { id: "ann", role: "auditor" }
+    expect(CareApi.trail().count).toBe(4)
+    expect(CareApi.listWardsAuditEntries().items.where(e => e.kind == read && e.targetType == "DeadLetter").count).toBe(0)
+    as { id: "mia", role: "medic" }
+    CareApi.destroyPatient(id: ada.id)
+  }
+}
+
+language Domain {
+  term Patient { plural: Patients }
+  term Bell { plural: Bells }
+}

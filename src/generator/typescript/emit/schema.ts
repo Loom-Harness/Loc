@@ -1104,7 +1104,7 @@ function emitTable(
   }
   // Co-located provenance: a `<field>_provenance` jsonb column holding the
   // current lineage for each provenanced field.  Typed (via `$type`) as
-  // the ProvLineage shape so save/hydrate/toWire round-trip without casts.
+  // the ProvLineage shape so save, hydrate and the serializer round-trip without casts.
   for (const f of fields) {
     if (!f.provenanced) continue;
     lines.push(

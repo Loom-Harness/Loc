@@ -1,4 +1,0 @@
-audit-history-guarded.ddd d/ops-api/routes.ts repository staff/auditEntry.repository
-audit-history-guarded.ddd d/ops-api/routes.ts repository staff/desk.repository
-audit-history-guarded.ddd d/ops-api/routes.ts repository staff/employee.repository
-audit-history-guarded.ddd d/ops-api/routes.ts repository staff/payslip.repository

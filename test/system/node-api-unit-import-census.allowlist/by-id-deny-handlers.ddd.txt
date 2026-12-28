@@ -1,2 +1,0 @@
-by-id-deny-handlers.ddd d/store-api/routes.ts repository store/note.repository
-by-id-deny-handlers.ddd d/store-api/routes.ts repository store/secret.repository

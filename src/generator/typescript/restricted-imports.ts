@@ -56,6 +56,35 @@ const ENTRIES: ReadonlySet<string> = new Set([
 
 const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
+const SHARED_UNITS: ReadonlySet<string> = new Set(["host", "platform", "kernel", "migrations"]);
+
+/** An api unit's modules: they hold HTTP code, and no context folder has one. */
+const isRoutesFile = (path: string): boolean => /(^|\/)(?:[^/]+\.)?routes(?:\.ts)?$/.test(path);
+
+/** What a context lets an api unit read: its entries, its records, its published names,
+ *  and its serializers, the form in which it lets a value out. */
+const ENTRY_POINT =
+  /^(?:public|ids|events|dispatch|bus|value-objects|record-wires)$|\.(?:query|wire|workflow)$/;
+
+/** Whether `module` is inside a context, and no entry to it. */
+function insideContext(module: string): boolean {
+  const [unit, ...rest] = module.split("/");
+  const file = rest.join("/");
+  if (file === "") return false;
+  if (SHARED_UNITS.has(unit!))
+    return unit === "host" && /^(?:schema|entities|repository-ports|read-scopes)$/.test(file);
+  return !ENTRY_POINT.test(file) && !isRoutesFile(module);
+}
+
+/** What only a workflow's body reaches: the repositories, commands and services of a
+ *  context.  The tables have a rule of their own. */
+function inAWorkflowBody(module: string): boolean {
+  const [unit, ...rest] = module.split("/");
+  const file = rest.join("/");
+  if (file === "" || SHARED_UNITS.has(unit!)) return false;
+  return !/^(?:public|ids|events|value-objects|schema|entities)$|\.workflow$/.test(file);
+}
+
 /** The kinds of module a rule can admit.  A module may be of several. */
 const KINDS = {
   /** `*.store.ts`, `*.repository.ts`: reads and writes its rows. */
@@ -316,6 +345,39 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
 ];
 
+/** A module of one kind, and what it may not import. */
+export interface ModuleBound {
+  readonly binds: (path: string) => boolean;
+  /** Whether a project path (no extension) is out of its reach. */
+  readonly from: (module: string) => boolean;
+  readonly why: string;
+}
+
+/** What one kind of module leaves to others.  Any other module may import it, a
+ *  hand-written one included. */
+export const MODULE_BOUNDS: readonly ModuleBound[] = [
+  {
+    // Whoever answers a row serializes it, and so has to name the caller its mask asks
+    // for.  A repository method that did it could hand out the row unmasked.
+    binds: (path) => path.endsWith(".repository.ts"),
+    from: (module) => /(^|\/)[^/.]+\.wire$/.test(module),
+    why: "a repository answers rows; the module that shows one to a caller serializes it",
+  },
+  {
+    // A route that opened a repository would read past the gates and masks its context's
+    // entry applies.
+    binds: isRoutesFile,
+    from: insideContext,
+    why: "a route reaches a context through its entries (`dispatch.ts`, `*.query.ts`, `*.workflow.ts`), never its repositories or classes",
+  },
+  {
+    // A body written beside its route would need no name and no typed record.
+    binds: (path) => path === NODE_FILES.workflows,
+    from: inAWorkflowBody,
+    why: "a workflow's body lives in its context (`<workflow>.workflow.ts`); `host/workflows.ts` parses, calls and answers",
+  },
+];
+
 /** A module specifier in any quotes; a computed one cannot be read. */
 const SPECIFIER = `["'\`]([^"'\`]+)["'\`]`;
 
@@ -449,6 +511,8 @@ export function assertAllowedImports(path: string, source: string): void {
   let exported: Set<string> | undefined;
   for (const reach of reachesOf(path, text)) {
     const { verb, target } = reach;
+    const bound = MODULE_BOUNDS.find((b) => b.binds(path) && b.from(target));
+    if (bound) throw new Error(`internal: ${path} imports '${target}': ${bound.why}`);
     for (const rule of RESTRICTED_IMPORTS) {
       const taken = takenBy(rule, reach);
       if (taken.length === 0) continue;

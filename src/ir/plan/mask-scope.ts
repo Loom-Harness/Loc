@@ -1,6 +1,7 @@
 // What the names in a context's bodies resolve against, for the label flow
 // (`src/ir/enrich/mask-flow.ts`).
 
+import { storedEventField } from "../../util/builtin-aggregates.js";
 import {
   type BodyScope,
   entityNameOf,
@@ -22,6 +23,7 @@ import type { LoweredFieldIR } from "../types/lowered.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { eventNames, eventsNamed } from "../util/events-named.js";
 import { fieldMask } from "../util/mask-of.js";
+import { forApiRead } from "../util/wire-access.js";
 import { sentHandler } from "./route-handler.js";
 import { startHandler, workflowStartFor } from "./workflow-start.js";
 
@@ -38,6 +40,7 @@ interface Holder {
 const NONE: Label = new Map();
 
 export interface MaskScope extends BodyScope {
+  redactedLabel: (owner: string, member: string) => Label;
   /** The declared field `field` of the entity, event, projection or workflow
    *  `owner`. */
   fieldOf: (owner: string, field: string) => FieldIR | undefined;
@@ -172,15 +175,36 @@ export function maskScope(
       known.set(key, NONE);
       const field = holder.fields.find((f) => f.name === member);
       const hidden = field && hides(field);
-      const label = field
-        ? new Map(hidden ? [[key, hidden]] : [])
-        : labelOf(holder.derived?.find((d) => d.name === member)?.expr, {
-            memberLabel: (o, m) => scope.memberLabel(o ?? holder.name, m),
-            functionOf: (o, n) => scope.functionOf(o ?? holder.name, n),
-            ...unwaived,
-          });
+      const redacted = opts.forOthers ? scope.redactedLabel(holder.name, member) : NONE;
+      const label = redacted.size
+        ? redacted
+        : field
+          ? new Map(hidden ? [[key, hidden]] : [])
+          : labelOf(holder.derived?.find((d) => d.name === member)?.expr, {
+              memberLabel: (o, m) => scope.memberLabel(o ?? holder.name, m),
+              functionOf: (o, n) => scope.functionOf(o ?? holder.name, n),
+              ...unwaived,
+            });
       known.set(key, label);
       return label;
+    },
+    // The column holds an event of the context, and each read of it leaves out what no
+    // read discloses.
+    redactedLabel(owner, member) {
+      const agg = aggregates.get(owner);
+      if (!agg || storedEventField(agg) !== member) return NONE;
+      const shown = ctx.events.flatMap((e) =>
+        forApiRead(e.fields).flatMap((f) => {
+          const hidden = hides(f);
+          const held = f.type.kind === "optional" ? f.type.inner : f.type;
+          const row = held.kind === "array" ? held.element : held;
+          return [
+            ...(hidden ? [[`${e.name}.${f.name}`, hidden] as const] : []),
+            ...(row.kind === "valueobject" ? scope.contentOf(row.name) : []),
+          ];
+        }),
+      );
+      return new Map(shown);
     },
     functionOf: (owner, name) =>
       owner === undefined

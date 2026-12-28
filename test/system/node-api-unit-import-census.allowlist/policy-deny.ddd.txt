@@ -1,5 +1,0 @@
-policy-deny.ddd d/vault-api/routes.ts repository directory/org.repository
-policy-deny.ddd d/vault-api/routes.ts repository notes/note.repository
-policy-deny.ddd d/vault-api/routes.ts repository vault/account.repository
-policy-deny.ddd d/vault-api/routes.ts repository vault/ledger.repository
-policy-deny.ddd d/vault-api/routes.ts repository vault/secret.repository

@@ -1,2 +1,0 @@
-refusal-params-in-blocks.ddd d/shop-api/routes.ts repository directory/org.repository
-refusal-params-in-blocks.ddd d/shop-api/routes.ts repository shop/product.repository

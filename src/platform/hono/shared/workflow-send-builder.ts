@@ -17,10 +17,11 @@ import type {
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
 import { declaredResponseFor } from "../../../ir/util/declared-response.js";
+import { declaresMask, wireMaskable } from "../../../ir/util/mask-of.js";
 import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { WORK } from "./body-frame.js";
 import { sentLocal } from "./handler-reads.js";
-import { needsRevival, reviveTs } from "./json-revive.js";
+import { type AnsweredField, type AnswerShapes, answeredValue } from "./json-revive.js";
 
 // ---------------------------------------------------------------------------
 // Workflow `send` → Hono.
@@ -49,14 +50,11 @@ export interface SentRecord {
   /** \`<Context>.<Record>\`, when a test makes sends fail (\`fail send\`): the send
    *  asks the fault switch first. */
   readonly fault?: string;
-  /** The TypeScript type of the handler's declared result, with each payload
-   *  and error record spelled as its fields (node declares no type for them). */
-  readonly resultTs?: string;
-  /** The result in domain form, as a function of what the dispatch answers;
+  /** The result in domain form, from the local that holds what the dispatch answers;
    *  absent when the two are one value.  A dispatch answers the wire form, the
    *  one its route sends, and the body that bound it computes on domain values:
    *  a money amount is a `Decimal`, an instant a `Date`. */
-  readonly revive?: string;
+  readonly domain?: (at: string) => string;
   /** The start counts its requests (`rateLimited`): the route that starts it
    *  says it is the entry, a `send` does not. */
   readonly counted?: boolean;
@@ -65,35 +63,53 @@ export interface SentRecord {
   readonly keyed?: boolean;
 }
 
-/** The records `ctx`'s answers are spelled by: its declared ones, and one per
+/** What the answers of `contexts` are spelled by: their declared records, and one per
  *  aggregate and part, under its own name, of the rows its API read carries
- *  (`responseWireFor`).  A dispatch that answers an aggregate answers that
- *  read, so the body that binds it holds those fields and no domain object. */
-export function answerRecords(ctx: BoundedContextIR): PayloadIR[] {
-  const held = ctx.aggregates
-    .flatMap((a) => [a, ...a.parts])
-    .filter((e) => declaredResponseFor(ctx.payloads, e))
-    .map((e) => ({
-      name: e.name,
-      kind: "response" as const,
-      synthesized: true,
-      fields: responseWireFor(ctx.payloads, e).map((r) => ({
+ *  (`responseWireFor`).  A dispatch that answers an aggregate answers that read, so the
+ *  body that binds it holds those fields and no domain object. */
+export function answerShapes(contexts: readonly BoundedContextIR[]): AnswerShapes {
+  const records = new Map<string, AnsweredField[]>();
+  for (const ctx of contexts) {
+    for (const p of ctx.payloads)
+      if (!p.variants)
+        records.set(
+          p.name,
+          p.fields.map((f) => ({
+            name: f.name,
+            type: f.type,
+            optional: f.optional,
+            masked: declaresMask(f),
+          })),
+        );
+    for (const e of ctx.aggregates.flatMap((a) => [a, ...a.parts])) {
+      const declared = declaredResponseFor(ctx.payloads, e);
+      if (!declared) continue;
+      const rows = responseWireFor(ctx.payloads, e).map((r) => ({
         name: r.name,
         type: r.type,
         optional: r.optional,
-      })),
-    }));
-  return [...ctx.payloads, ...held];
+        masked: wireMaskable(r),
+      }));
+      records.set(e.name, rows);
+      // The record by its own name: a field of it is masked where the aggregate's is.
+      const own = new Set(declared.fields.map((f) => f.name));
+      records.set(
+        declared.name,
+        rows.filter((r) => own.has(r.name)),
+      );
+    }
+  }
+  return { records, valueObjects: contexts.flatMap((c) => c.valueObjects) };
 }
 
-/** The {@link SentRecord.revive} of a handler that answers `t`. */
-export function resultRevival(
+/** The {@link SentRecord.domain} of a handler that answers `t`. */
+export function resultInDomain(
   t: TypeIR | undefined,
-  contexts: readonly BoundedContextIR[],
-): { revive?: string } {
-  return t && needsRevival(t, contexts)
-    ? { revive: `(json: unknown) => (json == null ? json : ${reviveTs(t, "json", contexts)})` }
-    : {};
+  shapes: AnswerShapes,
+): Pick<SentRecord, "domain"> {
+  // An id, by itself, crosses as the id it is.
+  if (t === undefined || t.kind === "id" || answeredValue(t, "v", shapes) === "v") return {};
+  return { domain: (at) => answeredValue(t, at, shapes) };
 }
 
 /** `t` as a TypeScript type in which a `payload` / `error` record is its own
@@ -107,7 +123,9 @@ export function structuralResultTs(
 ): string {
   const own = (v: TypeIR): string | undefined => {
     if (v.kind !== "entity") return undefined;
-    const rec = records.find((r) => r.name === v.name && !r.variants);
+    const rec = records.find((r) => r.name === v.name);
+    if (rec?.variants)
+      return structuralResultTs({ kind: "union", variants: rec.variants }, ctx, records);
     return rec
       ? `{ ${rec.fields
           .map((f) => {
@@ -220,8 +238,6 @@ function sendOnDatabaseLines(): string[] {
 export function honoSendLeaf(
   cx: SendRendering,
   renderArg: (e: ExprIR) => string,
-  /** The type the body binds an answer by, where the record states none. */
-  typeOf: (t: TypeIR) => string,
 ): Required<Pick<WorkflowStmtTarget, "send">> {
   /** The record literal a send builds: its given fields, the declared
    *  default of an omitted one, `null` for an omitted optional one.  An
@@ -238,24 +254,17 @@ export function honoSendLeaf(
     return `{ ${parts.join(", ")} }`;
   };
 
-  /** What a `let r = send …` binds: the answer of `run` in domain form. */
-  const inDomain = (type: TypeIR, sent: SentRecord, run: string): string =>
-    `${sent.revive ? `(${sent.revive})` : ""}(${run}) as unknown as ${sent.resultTs ?? typeOf(type)}`;
-
-  const bound = (
-    result: { name: string; type: TypeIR },
-    sent: SentRecord,
-    run: string,
-    indent: string,
-  ): string[] => {
-    const name = DOMAIN_NAMES.ts.binding(result.name);
-    if (cx.answered?.name !== result.name)
-      return [`${indent}const ${name} = ${inDomain(result.type, sent, run)};`];
+  /** What a `let r = send …` binds: the answer of `run`, and its domain form where the
+   *  body reads it and it is another value. */
+  const bound = (result: string, sent: SentRecord, run: string, indent: string): string[] => {
+    const name = DOMAIN_NAMES.ts.binding(result);
+    const whole = cx.answered?.name === result;
+    if (!whole && !sent.domain) return [`${indent}const ${name} = ${run};`];
     const wire = sentLocal(name);
     return [
       `${indent}const ${wire} = ${run};`,
-      ...(cx.answered.read
-        ? [`${indent}const ${name} = ${inDomain(result.type, sent, wire)};`]
+      ...(!whole || cx.answered?.read
+        ? [`${indent}const ${name} = ${sent.domain?.(wire) ?? wire};`]
         : []),
     ];
   };
@@ -290,11 +299,11 @@ export function honoSendLeaf(
           : `await ${under}`;
         const keyLine = `${indent}const ${key} = __sendBase + ${sep} + __sendPosition++;`;
         if (!st.result) return [...gate, keyLine, `${indent}${run};`];
-        return [...gate, keyLine, ...bound(st.result, sent, run, indent)];
+        return [...gate, keyLine, ...bound(st.result.name, sent, run, indent)];
       }
       const call = `await ${dispatch}(${WORK}, ${recordLiteral(st, sent)})`;
       if (!st.result) return [...gate, `${indent}${call};`];
-      return [...gate, ...bound(st.result, sent, call, indent)];
+      return [...gate, ...bound(st.result.name, sent, call, indent)];
     },
   };
 }

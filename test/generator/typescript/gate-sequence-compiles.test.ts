@@ -32,7 +32,7 @@ async function gateRuns(src: string): Promise<string[][]> {
   const files = await generateSystemFiles(src);
   const runs: string[][] = [];
   for (const [path, text] of files) {
-    if (!/\.gates\.ts$|workflows\.ts$/.test(path)) continue;
+    if (!/\.(?:gates|workflow)\.ts$/.test(path)) continue;
     for (const body of text.split(
       /db\.transaction\(async|async \(httpCtx\)|export (?:async )?function/,
     )) {

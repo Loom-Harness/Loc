@@ -1,4 +1,0 @@
-audit-history.ddd d/ordering-api/routes.ts repository ordering/auditEntry.repository
-audit-history.ddd d/ordering-api/routes.ts repository ordering/invoice.repository
-audit-history.ddd d/ordering-api/routes.ts repository ordering/memo.repository
-audit-history.ddd d/ordering-api/routes.ts repository ordering/order.repository

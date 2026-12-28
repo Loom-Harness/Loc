@@ -1,3 +1,0 @@
-hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/quote-list-handler-impl
-hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/quote-page-handler-impl
-hatch-result-values.ddd d/money-api/routes.ts repository ledger/account.repository

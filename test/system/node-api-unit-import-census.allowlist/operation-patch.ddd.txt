@@ -1,2 +1,0 @@
-operation-patch.ddd d/tracking-api/routes.ts repository tracking/card.repository
-operation-patch.ddd d/tracking-api/routes.ts repository tracking/plain.repository

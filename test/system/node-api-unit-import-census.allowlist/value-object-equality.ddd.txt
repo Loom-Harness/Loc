@@ -1,1 +1,0 @@
-value-object-equality.ddd d/people-api/routes.ts repository people/person.repository

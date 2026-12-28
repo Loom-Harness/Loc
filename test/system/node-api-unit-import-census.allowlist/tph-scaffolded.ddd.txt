@@ -1,3 +1,0 @@
-tph-scaffolded.ddd d/a/routes.ts repository fleet/car.repository
-tph-scaffolded.ddd d/a/routes.ts repository fleet/truck.repository
-tph-scaffolded.ddd d/a/vehicle.routes.ts repository fleet/vehicle.repository

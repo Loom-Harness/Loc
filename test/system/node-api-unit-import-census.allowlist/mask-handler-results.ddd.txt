@@ -1,2 +1,0 @@
-mask-handler-results.ddd d/people-api/routes.ts handler-impl staff/x-paged-handler-impl
-mask-handler-results.ddd d/people-api/routes.ts repository staff/employee.repository

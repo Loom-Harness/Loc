@@ -1,1 +1,0 @@
-scaffold-handlers-or-e.ddd d/shop-api/routes.ts repository sales/order.repository

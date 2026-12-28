@@ -4,7 +4,9 @@ import { assertNoSlots, finalizeTsModule } from "../_imports/ts.js";
 import { respell, type Spelling } from "../_symbols/ts-locals.js";
 import { isModelModule } from "./layout.js";
 import { assertNoRawWriter } from "./raw-writers.js";
+import { assertCallerFromWork } from "./request-caller.js";
 import { assertAllowedImports } from "./restricted-imports.js";
+import { assertTypedBodies } from "./typed-bodies.js";
 
 type Resolve = (module: string, path: string | undefined) => string;
 
@@ -41,6 +43,8 @@ export class TsOutputMap extends EmissionSink {
       ...(this.resolve ? { resolve: this.resolve } : {}),
     });
     assertNoRawWriter(path, resolved);
+    assertCallerFromWork(path, resolved);
+    assertTypedBodies(path, resolved);
     const spelling = respell(resolved);
     this.spellings.set(path, spelling);
     const { text } = spelling;

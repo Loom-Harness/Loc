@@ -1,3 +1,0 @@
-exists-ref-membership.ddd d/blog-api/routes.ts repository blog/article.repository
-exists-ref-membership.ddd d/blog-api/routes.ts repository blog/profile.repository
-exists-ref-membership.ddd d/blog-api/routes.ts repository blog/rack.repository

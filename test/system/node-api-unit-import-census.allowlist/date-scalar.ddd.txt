@@ -1,1 +1,0 @@
-date-scalar.ddd d/clinic-api/routes.ts repository clinic/patient.repository

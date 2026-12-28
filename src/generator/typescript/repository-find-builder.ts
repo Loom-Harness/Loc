@@ -542,8 +542,8 @@ export function findQueryMethod(
   // `page` / `pageSize` controls, runs a count query + a `limit`/`offset`
   // page query, hydrates the page rows the same way the array branch does,
   // and returns the wrapped `{ items, page, pageSize, total, totalPages }`
-  // shape.  1-based page; `items` are domain instances (the route maps them
-  // through `toWire`).
+  // shape.  1-based page; `items` are domain instances, which the route
+  // serializes.
   if (pagedReturn(find.returnType)) {
     const eagerContains = eagerContainsOf(agg);
     const needsIdsLocal =

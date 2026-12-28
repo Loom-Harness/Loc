@@ -1,2 +1,0 @@
-paged-nonrelational.ddd d/ledger-api/routes.ts repository ledger/account.repository
-paged-nonrelational.ddd d/ledger-api/routes.ts repository ledger/invoice.repository

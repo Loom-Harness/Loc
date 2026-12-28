@@ -47,8 +47,8 @@
   },
   "typing": {
     "ir-differs": {
-      "n": 2,
-      "why": "a `null` compared against: lowering types the literal `string`, the pass `never?`"
+      "n": 3,
+      "why": "a `null` compared against or answered: lowering types the literal `string`, the pass `never?`"
     }
   }
 }

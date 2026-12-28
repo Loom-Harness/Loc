@@ -9,7 +9,7 @@ import {
   opWorkflowInstances,
   SCHEMA_NAMES,
 } from "../../../../generator/_symbols/plan.js";
-import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { PAGE_PARAMS, pageEnvelope } from "../../../../generator/typescript/list-page.js";
 import { STORE_WORK } from "../../../../generator/typescript/open-repository.js";
 import { recordedAnswer } from "../../../../generator/typescript/read-record.js";
@@ -116,9 +116,7 @@ export function emitInstanceRoutes(
     if (!gate) return [];
     const gl: string[] = [];
     if (exprUsesCurrentUser(gate)) {
-      gl.push(
-        `${pad}const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
-      );
+      gl.push(`${pad}const currentUser = ${TS.requestWork}(__c).caller.user;`);
     }
     gl.push(
       `${pad}if (!(${renderModuleExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(

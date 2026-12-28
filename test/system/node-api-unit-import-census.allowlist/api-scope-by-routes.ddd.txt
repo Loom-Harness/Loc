@@ -1,1 +1,0 @@
-api-scope-by-routes.ddd d/shop-api/routes.ts repository sales/item.repository

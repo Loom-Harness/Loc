@@ -1,2 +1,0 @@
-seed-cross-context-order.ddd d/core-api/routes.ts repository directory/org.repository
-seed-cross-context-order.ddd d/core-api/routes.ts repository links/partner.repository

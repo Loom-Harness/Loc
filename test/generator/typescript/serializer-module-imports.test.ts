@@ -34,6 +34,6 @@ describe("the kit's marks", () => {
     const line = 'import { answer, wireList, wirePage, type Wire } from "../platform/wire";\n';
     expect(write("staff-api/routes.ts", line)).not.toThrow();
     // Another module of the same name is not the kit's.
-    expect(write("staff-api/routes.ts", 'import { wire } from "./wire";\n')).not.toThrow();
+    expect(write("staff/bus.ts", 'import { wire } from "./wire";\n')).not.toThrow();
   });
 });

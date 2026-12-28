@@ -158,8 +158,8 @@ export function validateProvenancedStorage(
 //     no DTO projection emits the redaction.  A parsed-but-unredacted mask is a
 //     SECURITY footgun (the sensitive value ships in the clear), so it fails
 //     fast rather than silently no-op'ing.  Every backend emits the redaction:
-//     `node` emits response-boundary read redaction (`toWireMasked`) across its
-//     read routes + explicit handlers; `dotnet` redacts
+//     `node` redacts in the aggregate's serializer, which every answer goes
+//     through; `dotnet` redacts
 //     each masked field's DTO-projection arg via the ambient principal; `python`
 //     routes response boundaries through `to_wire_masked` (reads the ambient
 //     `current_user()` and redacts fail-closed); `java` adds a `<Agg>Response

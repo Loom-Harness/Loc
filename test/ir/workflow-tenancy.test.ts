@@ -147,9 +147,7 @@ describe("the instance table's key", () => {
     ["an event-sourced", "persistedAs: eventLog "],
   ])("logs an event that finds only a pre-migration instance of %s workflow", async (_n, es) => {
     const files = await generateSystemFiles(eventSourcedSource(es));
-    const emitted = [...files.values()].find((f) =>
-      f.includes("function createInProcessDispatcher"),
-    )!;
+    const emitted = [...files.values()].find((f) => f.includes("workflow_instance_unresumed"))!;
     expect(emitted).toContain('event: "workflow_instance_unresumed", workflow: "W"');
   });
 

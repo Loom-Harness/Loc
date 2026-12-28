@@ -32,7 +32,6 @@ const OWN_METHODS: readonly string[] = [
   "getById",
   "hydrate",
   "save",
-  "toWire",
   "readEventStream",
 ];
 

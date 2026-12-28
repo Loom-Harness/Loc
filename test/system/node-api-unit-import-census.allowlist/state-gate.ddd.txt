@@ -1,1 +1,0 @@
-state-gate.ddd d/a/routes.ts repository orders/order.repository

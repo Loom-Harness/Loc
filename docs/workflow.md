@@ -90,7 +90,7 @@ workflow Finish {
 ```
 
 ```ts
-// node — host/workflows.ts
+// node — <context>/<workflow>.workflow.ts
 await work.transaction(async (work) => {
   await dispatchCloseOrder(work, { id: id });
 });
@@ -423,11 +423,19 @@ POST /api/workflows/open_account  {"owner": "…", "number": "A-1"}   → 200 "0
 POST /api/workflows/transfer      {"fromAccount": "…", "toAccount": "…", "amount": 30} → 200 70
 ```
 
-Generated (node, `host/workflows.ts`):
+Generated (node):
 
 ```ts
+// host/workflows.ts — the route parses, calls and answers
 responses: { 200: { description: "OK", content: { "application/json": { schema: z.number().int().openapi({ format: "int32" }) } } }, … },
 async (c) => {
+  …
+  const result = await startTransfer(requestWork(c), { fromAccount: …, toAccount: …, amount: body.amount });
+  return answer(c, result, 200);
+}
+
+// <context>/transfer.workflow.ts — the body
+export async function startTransfer(work: Work<StoreCaller>, record: { … }) {
   …
   let workflowResult!: number;
   await work.transaction(async (work) => {
@@ -437,7 +445,7 @@ async (c) => {
     const source = await accounts.getById(fromAccount);
     workflowResult = source.balance;
   });
-  return c.json(workflowResult, 200);
+  return workflowResult;
 }
 ```
 
@@ -726,13 +734,13 @@ workflow Settle {
 ```
 
 ```ts
-// node — host/workflows.ts
+// node — <context>/<workflow>.workflow.ts
 if (n === 0) {
   workflowResult = { type: "Refused", ...(({ reason: "nothing to settle" }) as Record<string, unknown>) };
   throw rollback;
 }
 await work.transaction(async (work) => {
-  const after = (await dispatchCredit(work, { acct: target, n: n })) as unknown as number;
+  const after = await dispatchCredit(work, { acct: target, n: n });
   if (after > 100) {
     workflowResult = { type: "Refused", ...(({ reason: "over the limit" }) as Record<string, unknown>) };
     throw rollback;
@@ -834,7 +842,7 @@ workflow TouchThenCheck {
 ```
 
 ```ts
-// node — host/workflows.ts
+// node — <context>/<workflow>.workflow.ts
 await work.transaction(async (work) => {
   const orders = new OrderRepository(work);
   await dispatchTouchOrder(work, { id: o });
@@ -1045,11 +1053,12 @@ source generator.
 ### Hono (TypeScript + Drizzle)
 
 ```
-host/workflows.ts             — POST /workflows/<snake_workflow> per workflow
+<context>/<workflow>.workflow.ts — the workflow's bodies: its start, its reactors, its functions
+host/workflows.ts             — POST /workflows/<snake_workflow> per workflow, the event dispatcher
 host/app.ts                   — mounts the workflows router under /workflows
 ```
 
-A plain workflow's handler reads on the request's `work` and opens
+A plain workflow's start reads on the request's `work` and opens
 `work.transaction(async (work) => {...})` at the first command it sends; each send
 is a call of the target context's `dispatch<Record>(work, {...})`, and the state
 row and the durable outbox rows are written in the same transaction.  The other

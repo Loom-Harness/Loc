@@ -1,1 +1,0 @@
-extern.ddd d/sales-api/routes.ts repository sales/order.repository

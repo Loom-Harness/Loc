@@ -23,6 +23,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { parseHelper } from "../_helpers/versioned.js";
 
 async function emit(src: string): Promise<Map<string, string>> {
@@ -84,13 +85,13 @@ describe("MikroORM transactional outbox", () => {
     const entities = (await emit(sys("mikroorm"))).get("api/host/entities.ts")!;
     expect(entities).toContain("export class OrderFulfillmentRow {");
     expect(entities).not.toContain("lastEventId");
-    const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
+    const wf = workflowText(await emit(sys("mikroorm")));
     expect(wf).toContain("const state: OrderFulfillmentState = { orderId: key, attempts: 0 };");
     expect(wf).not.toContain("lastEventId");
   });
 
   it("captures durable events on the EntityManager, not drizzle", async () => {
-    const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
+    const wf = workflowText(await emit(sys("mikroorm")));
     expect(wf).toMatch(
       /import \{\s*type EntityManager,\s*LockMode,?\s*\} from "@mikro-orm\/postgresql";/,
     );
@@ -111,7 +112,7 @@ describe("MikroORM transactional outbox", () => {
   });
 
   it("drains undispatched rows oldest-first and threads the row id onto redelivery", async () => {
-    const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
+    const wf = workflowText(await emit(sys("mikroorm")));
     expect(wf).toContain("export function startOutboxRelay(\n  db: EntityManager,");
     // A FRESH fork per drain — the relay outlives every request.
     expect(wf).toContain("const em = db.fork();");
@@ -229,7 +230,7 @@ describe("MikroORM transactional outbox", () => {
 
   it("leaves the drizzle adapter's outbox byte-identical", async () => {
     const files = await emit(sys("drizzle"));
-    const wf = files.get("api/host/workflows.ts")!;
+    const wf = workflowText(files);
     expect(wf).toContain("db: NodePgDatabase<typeof schema>,");
     expect(wf).toContain("if (rows.length > 0) await db.insert(schema.outbox).values(rows);");
     expect(wf).not.toContain("EntityManager");

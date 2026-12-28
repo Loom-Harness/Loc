@@ -1,4 +1,0 @@
-tenant-links-sharing.ddd d/ops-api/routes.ts repository directory/doc.repository
-tenant-links-sharing.ddd d/ops-api/routes.ts repository directory/docShare.repository
-tenant-links-sharing.ddd d/ops-api/routes.ts repository directory/partner.repository
-tenant-links-sharing.ddd d/ops-api/routes.ts repository orgs/org.repository
