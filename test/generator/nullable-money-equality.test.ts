@@ -76,7 +76,7 @@ describe("node — a `money?` comparison is null-safe", () => {
   it("an ordering on a `money?` dispatches through the Decimal method, false when absent", async () => {
     const inv = await file("node", "/inv.ts");
     // An unguarded ordering against an absent side answers false (`?.` → `?? false`).
-    expect(inv).toContain('return ((this._fee)?.gt(new Decimal("0")) ?? false);');
+    expect(inv).toContain('return (this._fee)?.gt(new Decimal("0")) ?? false;');
     // Behind `fee == null ||` the operand is narrowed to `money`: a plain call.
     expect(inv).toContain('this._fee === null || this._fee.gt(new Decimal("0"))');
   });
