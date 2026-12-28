@@ -60,7 +60,6 @@ interface CasingWaiver {
  *  take names already rendered.  One that starts to read the plan leaves this
  *  list. */
 const SPELLS_NO_NAME: ReadonlySet<string> = new Set([
-  "src/platform/hono/shared/workflow-builder.ts",
   "src/platform/hono/shared/workflow/counted.ts",
   "src/platform/hono/shared/workflow/exits.ts",
   "src/platform/hono/shared/workflow/outbox.ts",

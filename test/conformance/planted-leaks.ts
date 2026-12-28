@@ -125,7 +125,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     sweep: "mask read Note.secret POST /api/workflows/note_title",
     edits: [
       {
-        file: "host/workflows.ts",
+        file: "billing/noteTitle.workflow.ts",
         find: "workflowResult = n.title;",
         replace: "workflowResult = n.secret;",
       },

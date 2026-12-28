@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { honoProjectDirs, unboundSymbols } from "../_helpers/emitted-binding.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, gate: string) => `
@@ -114,6 +115,6 @@ system S {
 
   it("a reactor that never reads the principal binds nothing", async () => {
     const files = await generateSystemFiles(system("node", 'this.code != ""'));
-    expect(files.get("api/host/workflows.ts") ?? "").not.toContain("systemPrincipal");
+    expect(workflowText(files)).not.toContain("systemPrincipal");
   });
 });

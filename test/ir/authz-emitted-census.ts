@@ -1959,9 +1959,9 @@ export function handlerGaps(files: ReadonlyMap<string, string>, model: LoomModel
       ];
       for (const r of routed) {
         const h = r.handler;
-        // The function dispatching its record, or the route it is bound to.
+        // The function answering its record (whole, or a page of it), or the route it is bound to.
         const record = h.params.map((p) => requestRecordFor(p.type, ctx)?.name).find((n) => n);
-        const names = [`dispatch${record}`, lowerFirst(h.name)];
+        const names = [`dispatch${record}`, `page${record}`, lowerFirst(h.name)];
         const emitted = apps.flatMap((app) =>
           [...app.runs]
             .filter(([b]) => names.includes(b.label))

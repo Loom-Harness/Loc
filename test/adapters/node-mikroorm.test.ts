@@ -15,6 +15,7 @@ import { mikroOrmPersistenceAdapter } from "../../src/platform/hono/shared/adapt
 import { adaptersFor } from "../../src/platform/resolve-adapters.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { parseHelper } from "../_helpers/versioned.js";
 
 /** Lower + enrich + run parse diagnostics AND the IR validator (where
@@ -1595,7 +1596,7 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
 
   it("workflows.ts uses the EntityManager, never drizzle-orm", async () => {
     const { files } = await emit(SAGA_SRC);
-    const wf = files.get("api/host/workflows.ts")!;
+    const wf = workflowText(files);
     // No drizzle imports/operators/schema handle leak (the boot-crash cause).
     expect(wf).not.toContain("drizzle-orm");
     expect(wf).not.toContain("NodePgDatabase");

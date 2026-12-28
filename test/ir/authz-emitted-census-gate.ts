@@ -1004,14 +1004,14 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
 const MASK_LEAK: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /staff-api\/routes\.ts$/,
+      file: /staff\/dispatch\.ts$/,
       from: "employeeWire(item, viewer)",
       to: "employeeSnapshot(item)",
     },
   ],
   mikroorm: [
     {
-      file: /staff-api\/routes\.ts$/,
+      file: /staff\/dispatch\.ts$/,
       from: "employeeWire(item, viewer)",
       to: "employeeSnapshot(item)",
     },
@@ -1211,15 +1211,10 @@ const PLANNED_REFUSALS: readonly (readonly [
   [
     "a concrete's gate on its base's list",
     "inheritance-read-gates",
-    /vehicle\.routes\.ts$/,
+    /vehicle\.query\.ts$/,
     /find all/,
   ],
-  [
-    "the `requires` of a start an event triggers",
-    "system-gate",
-    /host\/workflows\.ts$/,
-    /Forbidden: /,
-  ],
+  ["the `requires` of a start an event triggers", "system-gate", /\.workflow\.ts$/, /Forbidden: /],
   [
     "whose row a tenant block writes",
     "cross-tenant-write",
