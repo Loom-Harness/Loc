@@ -62,4 +62,20 @@ describe("field rules follow values through calls", () => {
       expect(await verdict(text, 9)).toEqual([]);
     });
   }
+
+  it("a handler that hands its command to `patch`: the gate of the field", async () => {
+    const at = "context C has handlers {";
+    const source = modelOf([]).replace(
+      at,
+      `${at} command Amend { emp: Emp id, pay: int }
+       commandHandler Amend(c: Amend) { let e = Emp.get(c.emp)  e.patch(c) }`,
+    );
+    const loaded = await loadMigratableSource(source);
+    if ("error" in loaded) throw new Error(JSON.stringify(loaded.error));
+    const { aggregates } = loaded.loom.systems[0]!.subdomains[0]!.contexts[0]!;
+    const patch = aggregates.flatMap((a) => a.operations).find((o) => o.name === "patchAmend")!;
+    expect(patch.statements.flatMap((s) => (s.kind === "requires" ? [s.maskWriteOf] : []))).toEqual(
+      ["pay"],
+    );
+  });
 });

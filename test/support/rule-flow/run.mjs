@@ -45,6 +45,8 @@ describe("RuleFlow e2e", () => { it("seed against d", async () => {
     return r.json;
   };
   type Row = { id: string; names: Map<string, string>; first: string; hidden: Record<string, number> };
+  // The lines of a row no body is called on: a reference may name one all the same.
+  let far: string[] = [];
   const make = async (v: Record<string, number>): Promise<Row> => {
     const { id } = await ok(req("hr", "POST", "", {
       name: "a", n: v.n, tot: v.tot, bn: v.bn, bs: v.bs, pay: v.pay, pay2: v.pay2, opt: v.opt, am: { a: 1, b: 2 },
@@ -53,9 +55,9 @@ describe("RuleFlow e2e", () => { it("seed against d", async () => {
     const { lines } = await ok(req("hr", "GET", "/" + id));
     const by = (v1: number) => lines[v1].id as string;
     const order = [0, 1, 2].map(by);
-    await ok(req("hr", "POST", "/" + id + "/point", { ln: order[v.pick! % 2] }));
+    await ok(req("hr", "POST", "/" + id + "/point", { ln: [order[0], order[1], ...far][v.pick!] ?? order[0] }));
     await ok(req("hr", "POST", "/" + id + "/cut", { ln: order[2] }));
-    const names = new Map([[id, "ROW"], ...order.map((l, k) => [l, "LINE" + k] as const)]);
+    const names = new Map([...far.map((l, k) => [l, "FAR" + k] as const), [id, "ROW"], ...order.map((l, k) => [l, "LINE" + k] as const)]);
     const { picks } = await ok(req("hr", "GET", "/" + id));
     names.set(picks[0].id, "PICK");
     return { id, names, first: order[v.at!]!, hidden: v };
@@ -78,18 +80,19 @@ describe("RuleFlow e2e", () => { it("seed against d", async () => {
     json.lines.filter((l: any) => row.names.has(l.id))
       .map((l: any) => [row.names.get(l.id), l.sal, l.subs.map((x: any) => x.sw)]).sort(),
   ]);
+  far = [...(await make({ n: 1, tot: 1, bn: 1, bs: 1, pay: 1, pay2: 1, opt: 1, v1: 1, s1: 1, v2: 1, s2: 1, pick: 0, at: 0 })).names.keys()].slice(1, 3);
   const found: unknown[] = [];
   const counts = { reads: 0, writes: 0, accepted: 0, forbidden: 0, refused: 0, failed: 0 };
   for (const g of GROUPS) {
     const next = rng(g.seed ^ ${seed >>> 0});
     const int = (n: number) => Math.floor(next() * n);
     for (let t = 0; t < ${trials}; t++) {
-      const v: Record<string, number> = { pick: int(2), at: int(2) };
+      const v: Record<string, number> = { pick: int(4), at: int(2) };
       for (const k of ["n", "tot", "bn", "bs", "pay", "pay2", "opt", "v1", "s1", "v2", "s2"]) v[k] = int(10);
       const args = { q: int(10), s: int(10), es: [int(10), int(10)].slice(0, int(3)) };
       // Every other trial turns one hidden field the body can reach, each in its turn.
       const f = g.turns[(t >> 1) % g.turns.length]!;
-      const w = { ...v, [f]: f === "pick" ? 1 - v.pick! : next() < 0.3 ? 9 : (v[f]! + 1 + int(9)) % 10 };
+      const w = { ...v, [f]: f === "pick" ? (v.pick! + 1 + int(3)) % 4 : next() < 0.3 ? 9 : (v[f]! + 1 + int(9)) % 10 };
       if (t % 2 === 0) {
         counts.reads++;
         const [a, b] = [await make(v), await make(w)];
