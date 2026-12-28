@@ -225,4 +225,44 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
       },
     ],
   },
+  {
+    name: "a row of no tenant shown to a caller of no tenant",
+    model: "tenant-compare",
+    app: "d",
+    finding: "tenancy read Deed GET /api/deeds",
+    edits: [
+      {
+        file: "office/deed.repository.ts",
+        find: "(currentUser.operatingTenant !== null) && ",
+        replace: "",
+        everywhere: true,
+      },
+    ],
+  },
+  {
+    name: "parked deliveries without their tenant filter",
+    model: "erase-closed-tenant",
+    app: "d",
+    finding: "tenancy read DeadLetter GET /api/dead_letters/people",
+    edits: [
+      {
+        file: "people/read-scopes.ts",
+        find: "eq(schema.deadLettersOfPeople.tenant, whose(use).operatingTenant)",
+        replace: "undefined",
+      },
+    ],
+  },
+  {
+    name: "a tenant named by a text that is no id",
+    model: "tenant-source",
+    app: "d",
+    finding: "tenancy read tenant GET /api/orgs/search",
+    edits: [
+      {
+        file: "platform/auth/middleware.ts",
+        find: "$/i.test(requested)) return null;",
+        replace: "$/i.test(requested)) void 0;",
+      },
+    ],
+  },
 ];

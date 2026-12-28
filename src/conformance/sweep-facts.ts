@@ -24,6 +24,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
+import { loweredAggregate } from "../ir/types/lowered.js";
 import {
   columnNamingOf,
   columnOf,
@@ -45,8 +46,10 @@ import { tenantField } from "../ir/util/tenant-field.js";
 import { classifyTenantStance, eventOrg } from "../ir/util/tenant-stance.js";
 import { walkExprChildren, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
 import { API_BASE_PATH } from "../util/api-base.js";
+import { runtimeTableStore } from "../util/builtin-aggregates.js";
 import { ACCESS_RECORD, AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
+import { PRINCIPAL_OPERATING_TENANT } from "../util/principal.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
 
 /** How a model-owned table's rows relate to the caller's tenant. */
@@ -150,6 +153,10 @@ export interface TableFacts {
    *  recorded: who reads the values the trail holds, as recorded
    *  (docs/audit.md).  Absent when the model opens no trail over the rows. */
   readonly trail?: readonly ExprIR[];
+  /** Set where the rows are shared and a filter of the aggregate is
+   *  `this.<field> == currentTenant`: the field.  A row that names no tenant is
+   *  nobody's, and a caller of no tenant has none. */
+  readonly tenantFilter?: string;
   /** Absent on a table whose writes are not judged by gate: an entity part's
    *  (its root's gates decide), a workflow's, and an aggregate an event-driven
    *  body also writes (the system principal passes no caller's gate). */
@@ -181,6 +188,12 @@ export interface AskedRow {
   readonly sent: readonly string[];
 }
 
+/** The parked deliveries of a context, which its `DeadLetter` reads. */
+export interface ParkedRows {
+  /** An event the context declares: another's rows are no dead letters of it. */
+  readonly event: string;
+}
+
 export interface UserField {
   readonly name: string;
   readonly kind: "string" | "guid" | "bool" | "number" | "list";
@@ -205,6 +218,8 @@ export interface SweepFacts {
   /** The table of the built-in `AccessRecord`: one row per entry into a tenant
    *  by a caller of another one, stored in the tenant he entered. */
   readonly accessRecords?: string;
+  /** Where the parked deliveries this deployable shows live. */
+  readonly parked?: readonly ParkedRows[];
   readonly tables: readonly TableFacts[];
   /** By field name, the table a reference whose name does not say it points at
    *  (`grantee: Org id`, or `partner: Org id` beside `aggregate Partner`). */
@@ -249,9 +264,16 @@ function factsOf(
   const pool = contexts.flatMap((c) => c.aggregates);
   const tables: TableFacts[] = [];
   const predicates: ExprIR[] = [];
+  const parked: ParkedRows[] = [];
   for (const ctx of contexts) {
     const system = writtenByEvents(ctx, contexts);
     for (const agg of ctx.aggregates) {
+      if (agg.builtin && runtimeTableStore(agg.name) && ctx.events[0]) {
+        parked.push({ event: ctx.events[0].name });
+        predicates.push(
+          ...ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate),
+        );
+      }
       if (agg.isAbstract || agg.builtin) continue;
       const ownership = ownershipOf(sys, agg);
       const shares = sharesOf(ctx, agg);
@@ -282,6 +304,7 @@ function factsOf(
         ...(crossTenant ? { crossTenant } : {}),
         ...(reach ? { reach } : {}),
         ...(shares ? { shares } : {}),
+        ...tenantFilterOf(sys, agg, ownership),
         read,
         hidden,
         columns: columnsOf(agg.fields),
@@ -348,6 +371,7 @@ function factsOf(
       : {}),
     ...(entries ? { accessRecords: tableOf(entries, pool) } : {}),
     tables,
+    parked,
     misleading: misleadingReferences(pool),
     entering: enteringRoutes(sys, contexts),
     asks: contexts.flatMap((c) => asksOf(c, contexts)),
@@ -495,6 +519,28 @@ function ownershipOf(sys: SystemIR, agg: AggregateIR): RowOwnership {
   if (stance === "registry") return "registry";
   if (stance !== "tenantOwned") return "shared";
   return "tenant";
+}
+
+/** The field a filter of a shared aggregate compares with the caller's tenant. */
+function tenantFilterOf(
+  sys: SystemIR,
+  agg: AggregateIR,
+  ownership: RowOwnership,
+): Pick<TableFacts, "tenantFilter"> {
+  if (ownership !== "shared" || !sys.tenancy) return {};
+  const claims = [PRINCIPAL_OPERATING_TENANT, sys.tenancy.claimField];
+  const mine = (e: ExprIR): boolean =>
+    e.kind === "member" &&
+    e.receiver.kind === "ref" &&
+    e.receiver.refKind === "current-user" &&
+    claims.includes(e.member);
+  for (const e of loweredAggregate(agg).contextFilters.flatMap(conjuncts)) {
+    if (e.kind !== "binary" || e.op !== "==") continue;
+    const own = [e.left, e.right].find((x) => !mine(x));
+    if (own?.kind !== "member" || own.receiver.kind !== "this") continue;
+    if (mine(e.left) || mine(e.right)) return { tenantFilter: own.member };
+  }
+  return {};
 }
 
 function sharesOf(ctx: BoundedContextIR, agg: AggregateIR): RowShares | undefined {

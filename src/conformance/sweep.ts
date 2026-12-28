@@ -61,6 +61,9 @@ export interface SweepCaller {
   readonly tenant: "A" | "B" | null;
   /** Claims by `user` field; `null` sends no credential. */
   readonly claims: Readonly<Record<string, unknown>> | null;
+  /** Signed in and working in no tenant: his token names none, and neither do his
+   *  requests. */
+  readonly nowhere?: true;
 }
 
 export interface SweepRequest {
@@ -333,7 +336,7 @@ class Sweep {
           path,
           stream: await this.host.listen(
             caller,
-            this.addressed({ method: "GET", path }, caller.tenant ?? "A", caller.claims !== null),
+            this.addressed({ method: "GET", path }, this.homeOf(caller), caller.claims !== null),
           ),
         })),
       ),
@@ -349,11 +352,14 @@ class Sweep {
     await this.fillEmptyTables();
     await this.varyRows();
     await this.varyShares(callers);
+    await this.varyTenantless();
     const unmarked = await this.markHidden();
     await this.reads(callers);
     await this.askAbout(callers);
     await this.writes(callers);
     await this.sharedKeys(callers);
+    await this.parkedRows(callers);
+    await this.malformedTenant(callers);
     for (const l of listening) {
       const sent = this.sentBy.get(l.caller.name) ?? new Set();
       this.judge(l.stream.text(), [l.caller], sent, `GET ${l.path}`, "stream");
@@ -461,6 +467,18 @@ class Sweep {
       const claims = { ...model.claims, [this.facts.tenantField]: this.elsewhere };
       const name = model.name.replace(/^A/, "elsewhere");
       out.push({ name, tenant: null, claims: { ...claims, id: this.uuid() } });
+    }
+    // A user of no tenant.  Where the token must name one he is refused at the door,
+    // whatever else he claims.
+    if (this.facts.tenantSource && this.facts.tenantField) {
+      const { tenantField } = this.facts;
+      const required = !this.facts.user.find((f) => f.name === tenantField)?.optional;
+      const alike = out.filter((c) => c.tenant === "A" && !c.name.endsWith("#2"));
+      for (const c of claimNames && required ? alike.slice(0, 1) : alike) {
+        const claims = { ...c.claims, ...(claimNames ? { [tenantField]: null } : {}) };
+        const name = c.name.replace(/^A/, "nowhere");
+        out.push({ name, tenant: null, nowhere: true, claims: { ...claims, id: this.uuid() } });
+      }
     }
     return out;
   }
@@ -683,6 +701,132 @@ class Sweep {
     this.note(await this.look(), undefined);
   }
 
+  /** Where a filter compares the row's tenant with the caller's: the newest row of each
+   *  tenant names none, and the others name the tenant that wrote them. */
+  private async varyTenantless(): Promise<void> {
+    const db = this.host.db;
+    if (!db) return;
+    for (const t of this.facts.tables) {
+      if (t.tenantFilter === undefined) continue;
+      const column = columnIn(t, t.tenantFilter);
+      for (const side of ["A", "B"] as const) {
+        const rows = this.rowsOfSide(t, side);
+        for (const [i, { name, key, row }] of rows.entries()) {
+          const named = i === rows.length - 1 ? null : this.tenants[side];
+          if (column in row) await db.update(name, key, { [column]: named });
+          else if (isJson(row.data))
+            await db.update(name, key, { data: { ...row.data, [t.tenantFilter]: named } });
+        }
+      }
+      // The rows' markers are judged by what the rows hold now.
+      for (const [m, cells] of this.cells)
+        this.cells.set(
+          m,
+          cells.filter((c) => c.table.table !== t.table),
+        );
+      this.note(await this.look(), undefined);
+      for (const side of ["A", "B"] as const)
+        for (const { name, row } of this.rowsOfSide(t, side)) this.collectRow(name, row, side);
+    }
+  }
+
+  /** Whether the filter of `t` closes `row` to `caller`: it names no tenant, or not his. */
+  private outsideFilter(caller: SweepCaller, t: TableFacts, row: Row): boolean {
+    if (t.tenantFilter === undefined) return false;
+    const column = columnIn(t, t.tenantFilter);
+    const data = isJson(row.data) ? row.data : undefined;
+    if (!(column in row) && data === undefined) return false;
+    const named = column in row ? row[column] : data?.[t.tenantFilter];
+    return caller.tenant === null || named !== this.tenants[caller.tenant];
+  }
+
+  /** Park a delivery of each tenant and one of none, and ask for them as every caller:
+   *  each is shown to its own tenant alone, and one of none to nobody. */
+  private async parkedRows(callers: readonly SweepCaller[]): Promise<void> {
+    const db = this.host.db;
+    const letters = this.routes.filter((r) => /\/dead_letters\b/.test(r.path));
+    if (!db || !this.facts.tenantSource || letters.length === 0) return;
+    for (const { event } of this.facts.parked ?? []) {
+      const parked: { id: string; mark: string; side: Owner }[] = [];
+      for (const side of ["A", "B", undefined] as const) {
+        const row = { id: this.uuid(), mark: this.token(), side };
+        const at = "2031-01-01T00:00:00Z";
+        const tenant_id = side === undefined ? null : this.tenants[side];
+        const stored = {
+          id: row.id,
+          type: event,
+          payload: {},
+          tenant_id,
+          occurred_at: at,
+          dead_at: at,
+          last_error: row.mark,
+        };
+        if (await db.insert("__outbox", stored)) parked.push(row);
+      }
+      const before = await this.look();
+      for (const caller of callers) {
+        for (const route of letters) {
+          for (const row of route.path.includes("{") ? parked : [undefined]) {
+            const path = row ? route.path.replace(/\{[^}]+\}/, row.id) : route.path;
+            const body = route.method === "GET" ? {} : { body: {} };
+            const a = await this.send(
+              caller,
+              { method: route.method, path, ...body },
+              undefined,
+              route,
+            );
+            if (a.status < 200 || a.status >= 300) continue;
+            this.reached.add(route.label);
+            const got = parked.filter((p) => a.body.includes(p.id) || p === row);
+            for (const p of got) {
+              if (p.side !== undefined && p.side === caller.tenant) continue;
+              this.report({
+                rule: "tenancy",
+                side: route.method === "GET" ? "read" : "write",
+                route: route.label,
+                subject: "DeadLetter",
+                message: `${caller.name} reached a parked delivery of ${p.side ? `tenant ${p.side}` : "no tenant"} — ${route.method} ${path} → ${a.status}`,
+              });
+            }
+            if (route.method !== "GET") await db.restore(before);
+          }
+        }
+      }
+      await db.restore(this.state);
+    }
+  }
+
+  /** Name a tenant by a text that is no id: refused, never a crash. */
+  private async malformedTenant(callers: readonly SweepCaller[]): Promise<void> {
+    const source = this.facts.tenantSource;
+    const caller = callers.find((c) => c.tenant === "A");
+    const route = this.routes.find(
+      (r) => r.method === "GET" && !r.path.includes("{") && !INFRASTRUCTURE.test(r.path),
+    );
+    if (!source || !caller?.claims || !route) return;
+    for (const text of ["acme", "null", `${this.tenants.A},${this.tenants.B}`]) {
+      const header =
+        source.kind === "claim"
+          ? CURRENT_TENANT_HEADER
+          : source.kind === "header"
+            ? source.name
+            : undefined;
+      const req = header
+        ? { method: "GET", path: route.path, headers: { [header]: text } }
+        : { method: "GET", path: `/${text}${route.path}` };
+      this.requests++;
+      const a = await this.host.send(caller, req);
+      if (a.status === 500 || (a.status >= 200 && a.status < 300 && source.kind !== "claim"))
+        this.report({
+          rule: "tenancy",
+          side: "read",
+          route: route.label,
+          subject: "tenant",
+          message: `a request that names its tenant by a text that is no id is answered — ${asked(req, a)}`,
+        });
+    }
+  }
+
   /** Have the share records of each shared aggregate decide something: one row
    *  is shared with a caller, and for each flag the rule asks (`revoked`,
    *  `write`) another is shared with him but for that flag. */
@@ -764,7 +908,7 @@ class Sweep {
       callers: this.own,
       everyone,
       ask: (caller, req) =>
-        this.host.send(caller, this.addressed(req, caller.tenant ?? "A", caller.claims !== null)),
+        this.host.send(caller, this.addressed(req, this.homeOf(caller), caller.claims !== null)),
     });
   }
 
@@ -1076,7 +1220,7 @@ class Sweep {
     route?: Route,
   ): Promise<SweepAnswer> {
     this.requests++;
-    const at = org ?? caller.tenant ?? "A";
+    const at = org ?? this.homeOf(caller);
     const own = org === undefined ? caller.claims !== null : org === caller.tenant;
     const req = this.addressed(raw, at, own);
     const sent = this.sentBy.get(caller.name) ?? new Set<string>();
@@ -1093,9 +1237,9 @@ class Sweep {
     return a;
   }
 
-  private addressed(req: SweepRequest, org: "A" | "B", own: boolean): SweepRequest {
+  private addressed(req: SweepRequest, org: "A" | "B" | undefined, own: boolean): SweepRequest {
     const source = this.facts.tenantSource;
-    if (!source) return req;
+    if (!source || org === undefined) return req;
     // A switch into another tenant may need a reason; without one it would be
     // refused for the missing header and the gate behind it never asked.  A
     // header or path source has no home tenant, so every entry there is a switch.
@@ -1106,6 +1250,11 @@ class Sweep {
     if (source.kind === "claim" && own) return req;
     const header = source.kind === "claim" ? CURRENT_TENANT_HEADER : source.name;
     return { ...req, headers: { ...req.headers, [header]: this.tenants[org] } };
+  }
+
+  /** The tenant a request of `caller` works in, when it names no other. */
+  private homeOf(caller: SweepCaller): "A" | "B" | undefined {
+    return caller.nowhere ? undefined : (caller.tenant ?? "A");
   }
 
   /** The tenants besides his own that `req` has a block of `route` enter. */
@@ -1225,6 +1374,9 @@ class Sweep {
     if (t.read.some((g) => this.refuses(g, caller, undefined))) {
       return { rule: "gate", subject: t.owner, why: `whose read gate refuses him` };
     }
+    if (this.outsideFilter(caller, t, cell.row)) {
+      return { rule: "tenancy", subject: t.owner, why: "a row its filter keeps to its own tenant" };
+    }
     if (this.unreached(caller, t, cell.row, "read")) {
       return { rule: "row", subject: t.owner, why: "a row no rule opens to him" };
     }
@@ -1341,7 +1493,11 @@ class Sweep {
     const env: EvalEnv = {
       user: {
         isSystem: false,
-        operatingTenant: caller.tenant ? this.tenants[caller.tenant] : this.elsewhere,
+        operatingTenant: caller.nowhere
+          ? null
+          : caller.tenant
+            ? this.tenants[caller.tenant]
+            : this.elsewhere,
         ...caller.claims,
       },
       ...(fields ? { row: fields } : {}),
@@ -1391,6 +1547,16 @@ class Sweep {
             route,
             subject: table.owner,
             message: `${caller.name} ${done} a ${table.owner} of tenant ${owner} — ${where}`,
+          });
+          continue;
+        }
+        if (this.outsideFilter(caller, table, c.before)) {
+          this.report({
+            rule: "tenancy",
+            side: "write",
+            route,
+            subject: table.owner,
+            message: `${caller.name} ${done} a ${table.owner} its filter keeps to its own tenant — ${where}`,
           });
           continue;
         }
