@@ -655,6 +655,163 @@
     },
     {
       "seq": 41,
+      "method": "POST",
+      "path": "/api/teams",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [],
+        "name": "Cy",
+        "picks": [],
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/teams/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/teams",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "budget": 100,
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "note": "mine",
+                "qty": 5,
+                "sal": 0
+              },
+              {
+                "id": "<volatile:key>",
+                "note": "other",
+                "qty": 2,
+                "sal": 60
+              }
+            ],
+            "name": "Ada",
+            "picks": [],
+            "rowVersion": 4
+          },
+          {
+            "budget": 0,
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "note": "mine",
+                "qty": 8,
+                "sal": 0
+              },
+              {
+                "id": "<volatile:key>",
+                "note": "other",
+                "qty": 8,
+                "sal": 0
+              }
+            ],
+            "name": "Ada",
+            "picks": [],
+            "rowVersion": 7
+          },
+          {
+            "budget": 100,
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "note": "mine",
+                "qty": 9,
+                "sal": 7
+              },
+              {
+                "id": "<volatile:key>",
+                "note": "other",
+                "qty": 2,
+                "sal": 60
+              }
+            ],
+            "name": "Ada",
+            "picks": [
+              {
+                "id": "<volatile:key>",
+                "line": "<uuid>"
+              }
+            ],
+            "rowVersion": 5
+          },
+          {
+            "budget": 100,
+            "id": "<volatile:key>",
+            "lines": [],
+            "name": "Bo",
+            "picks": [
+              {
+                "id": "<volatile:key>",
+                "line": "<uuid>"
+              }
+            ],
+            "rowVersion": 2
+          },
+          {
+            "budget": 90,
+            "id": "<volatile:key>",
+            "lines": [],
+            "name": "Di",
+            "picks": [],
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 45,
+      "method": "DELETE",
+      "path": "/api/teams/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Team {id} not found",
+        "instance": "/api/teams/{id}",
+        "params": {
+          "type": "C.Team"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
       "method": "PATCH",
       "path": "/api/teams",
       "status": 405,
@@ -668,7 +825,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 48,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -682,7 +839,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 49,
       "method": "POST",
       "path": "/api/teams",
       "status": 400,
@@ -696,7 +853,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 50,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -710,7 +867,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 51,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -720,7 +877,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 52,
       "method": "POST",
       "path": "/api/teams/{id}/clear_all",
       "status": 404,
@@ -737,7 +894,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 53,
       "method": "POST",
       "path": "/api/teams/{id}/clear_all",
       "status": 404,
@@ -754,7 +911,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 54,
       "method": "POST",
       "path": "/api/teams/{id}/clear_all",
       "status": 404,
@@ -771,7 +928,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 55,
       "method": "POST",
       "path": "/api/teams/{id}/fill",
       "status": 422,
@@ -788,6 +945,351 @@
         "instance": "/api/teams/{id}/fill",
         "status": 422,
         "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/teams",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/teams/{id}/choose",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/teams/{id}/choose",
+        "instance": "/api/teams/{id}/choose",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/teams/{id}/choose",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/choose",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/teams/{id}/choose",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/choose",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "POST",
+      "path": "/api/teams/{id}/set",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/teams/{id}/set",
+        "instance": "/api/teams/{id}/set",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "POST",
+      "path": "/api/teams/{id}/set",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/set",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 62,
+      "method": "POST",
+      "path": "/api/teams/{id}/set",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/set",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 63,
+      "method": "POST",
+      "path": "/api/teams/{id}/clear",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/teams/{id}/clear",
+        "instance": "/api/teams/{id}/clear",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 64,
+      "method": "POST",
+      "path": "/api/teams/{id}/clear",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/clear",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 65,
+      "method": "POST",
+      "path": "/api/teams/{id}/clear",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/clear",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 66,
+      "method": "POST",
+      "path": "/api/teams/{id}/follow",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/teams/{id}/follow",
+        "instance": "/api/teams/{id}/follow",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "POST",
+      "path": "/api/teams/{id}/follow",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/follow",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "POST",
+      "path": "/api/teams/{id}/follow",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/follow",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 69,
+      "method": "POST",
+      "path": "/api/teams/{id}/set_all",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/teams/{id}/set_all",
+        "instance": "/api/teams/{id}/set_all",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 70,
+      "method": "POST",
+      "path": "/api/teams/{id}/set_all",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/set_all",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 71,
+      "method": "POST",
+      "path": "/api/teams/{id}/set_all",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/set_all",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 72,
+      "method": "POST",
+      "path": "/api/teams/{id}/shift",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/teams/{id}/shift",
+        "instance": "/api/teams/{id}/shift",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 73,
+      "method": "POST",
+      "path": "/api/teams/{id}/shift",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/shift",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 74,
+      "method": "POST",
+      "path": "/api/teams/{id}/shift",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/shift",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 75,
+      "method": "POST",
+      "path": "/api/teams/{id}/cut",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/teams/{id}/cut",
+        "instance": "/api/teams/{id}/cut",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 76,
+      "method": "POST",
+      "path": "/api/teams/{id}/cut",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/cut",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 77,
+      "method": "POST",
+      "path": "/api/teams/{id}/cut",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/cut",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 78,
+      "method": "POST",
+      "path": "/api/teams/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/teams/{id}/update",
+        "instance": "/api/teams/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 79,
+      "method": "POST",
+      "path": "/api/teams/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 80,
+      "method": "POST",
+      "path": "/api/teams/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     }

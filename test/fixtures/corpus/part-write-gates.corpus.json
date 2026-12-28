@@ -9,5 +9,134 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "authzLadder": {
+    "//": [
+      "Neither harness principal is `hr`, so both arms are 403; the fixture's own `test e2e` drives the admitted side."
+    ],
+    "seed": [
+      {
+        "path": "/api/teams",
+        "body": {
+          "name": "ladder",
+          "budget": 1
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "naming a line in a pick is hr's",
+        "method": "POST",
+        "path": "/api/teams/{id}/choose",
+        "body": {
+          "line": "00000000-0000-4000-8000-000000000000"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "a value written into a masked field of a part the caller picked needs the mask",
+        "method": "POST",
+        "path": "/api/teams/{id}/set",
+        "body": {
+          "line": "00000000-0000-4000-8000-000000000000",
+          "sal": 1
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "so does a constant",
+        "method": "POST",
+        "path": "/api/teams/{id}/clear",
+        "body": {
+          "line": "00000000-0000-4000-8000-000000000000"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "following a masked id is hr's",
+        "method": "POST",
+        "path": "/api/teams/{id}/follow",
+        "body": {
+          "pick": "00000000-0000-4000-8000-000000000000"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "a loop over every part needs the mask of what it writes",
+        "method": "POST",
+        "path": "/api/teams/{id}/set_all",
+        "body": {
+          "sal": 1
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "so does a value that arrives in a later turn",
+        "method": "POST",
+        "path": "/api/teams/{id}/shift",
+        "body": {
+          "qty": 1
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "so does a write a `return` in a loop decides",
+        "method": "POST",
+        "path": "/api/teams/{id}/cut",
+        "body": {
+          "limits": [
+            1
+          ]
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "so does the update that writes the masked field",
+        "method": "POST",
+        "path": "/api/teams/{id}/update",
+        "body": {
+          "name": "ladder",
+          "budget": 2
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ]
+  },
+  "authzGate": {
+    "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads the row as both roles.",
+    "find GET /api/teams": "maskIsNotAStatus",
+    "getById GET /api/teams/{id}": "maskIsNotAStatus"
+  }
 }
