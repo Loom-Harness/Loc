@@ -1,4 +1,5 @@
 import { requiredAuth } from "../../../generator/_auth/required-auth.js";
+import { rabbitConsumerQueues } from "../../../generator/_channels/auth.js";
 import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
@@ -3030,6 +3031,7 @@ export function generateTypeScriptForContexts(
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
         merged,
+        rabbitConsumerQueues(system.sys),
       ),
     );
   }
@@ -4035,7 +4037,8 @@ ${
   hasChannelConsumers
     ? // Awaited before `bootApp` resolves, so before `serve()`: the port
       // opens — and /ready answers 200 — only once every binding is
-      // subscribed.  An envelope published into the gap is dropped by the
+      // subscribed, or its broker found to be away (it is then subscribed when
+      // the broker is back).  An envelope published into the gap is dropped by the
       // broker on an ephemeral channel and never redelivered.
       `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar});\n`
     : ""
