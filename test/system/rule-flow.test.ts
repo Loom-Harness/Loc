@@ -7,17 +7,21 @@ import { loadMigratableSource } from "../../src/api/evolve.js";
 import { createFastHost } from "../../src/cli/fast/host.js";
 import { generateSystemsFromLoom } from "../../src/system/index.js";
 import { bodyGroup, KINDS } from "../support/rule-flow/bodies.mjs";
-import { anyGroup, runBodies } from "../support/rule-flow/run.mjs";
+import { chainGroup } from "../support/rule-flow/chains.mjs";
+import { runBodies } from "../support/rule-flow/run.mjs";
 import { shapeGroups } from "../support/rule-flow/shapes.mjs";
 
 const kit = { loadMigratableSource, generateSystemsFromLoom, createFastHost };
 
 describe("field rules on a running app", () => {
   it("no body tells or changes a field its caller has no rule for", async () => {
-    const random = Array.from({ length: 40 }, (_, k) => anyGroup(100 + k, 5_000 + k));
+    // A chain is mostly refused or gated; a free body is mostly accepted.
+    const random = Array.from({ length: 80 }, (_, k) =>
+      (k % 2 === 0 ? bodyGroup : chainGroup)(100 + k, 5_000 + k),
+    );
     const ran = await runBodies(kit, {
       groups: [...shapeGroups(), ...random],
-      batch: 80,
+      batch: 120,
       rules: true,
       trials: 8,
     });
