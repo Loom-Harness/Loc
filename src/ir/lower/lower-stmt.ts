@@ -1,4 +1,5 @@
 import { AstUtils } from "langium";
+import { boundArgs } from "../../language/callee-params.js";
 import { matchStmtHasElse } from "../../language/enum-match.js";
 import {
   type FactoryCall,
@@ -42,7 +43,6 @@ import type { ExprIR, PathIR, ReturnVariantIR, StmtIR, TypeIR } from "../types/l
 import { enumArms } from "./lower-enum-match.js";
 import {
   ambientResourceKind,
-  bindLocalCallArgs,
   boundApiOf,
   isErrorVariantTag,
   lowerEmitFields,
@@ -351,7 +351,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       // `this.files.put(k, v)` fall through to the resource arm because some
       // `resource files` is in scope would lower a member call on the enclosing
       // aggregate into an infrastructure call, silently.
-      const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+      const args = boundArgs(lv).map((a) => lowerExpr(a.value, env));
       if (lv.call && lv.tail.length === 0) {
         // `this.recalc()` — a self-call on the enclosing aggregate.  Same IR as
         // the bare `recalc()` spelling, minus the free-name arms.
@@ -370,17 +370,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
             // parameter, exactly as in the expression-position call path
             // (F-022) — without this a call STATEMENT loses the contextual
             // type the same call inside an expression keeps.
-            args: retargetCallArgs(
-              lv.head,
-              bindLocalCallArgs(
-                lv.head,
-                args,
-                lv.args.map((a) => a.name || undefined),
-                env,
-              ).args,
-              undefined,
-              env,
-            ),
+            args: retargetCallArgs(lv.head, args, undefined, env),
             ...(targetPrivate ? { targetPrivate } : {}),
           },
           envAfter: env,
@@ -432,7 +422,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
     if (!stmt.op) {
       // `name(args)` — sibling action, local function, or private operation.
       if (lv.call && lv.tail.length === 0) {
-        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+        const args = boundArgs(lv).map((a) => lowerExpr(a.value, env));
         // A bare call inside a page/component action body that names a SIBLING
         // action on the same surface lowers to a `target: "action"` call so the
         // frontend walkers invoke the callee's handler (and mark it used) rather
@@ -461,17 +451,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
             // parameter, exactly as in the expression-position call path
             // (F-022) — without this a call STATEMENT loses the contextual
             // type the same call inside an expression keeps.
-            args: retargetCallArgs(
-              lv.head,
-              bindLocalCallArgs(
-                lv.head,
-                args,
-                lv.args.map((a) => a.name || undefined),
-                env,
-              ).args,
-              undefined,
-              env,
-            ),
+            args: retargetCallArgs(lv.head, args, undefined, env),
             ...(targetPrivate ? { targetPrivate } : {}),
           },
           envAfter: env,
@@ -483,7 +463,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       // action (and a store→store call stays acyclic, gated by the validator)
       // rather than treating the dotted form as an arbitrary host call.
       if (lv.call && lv.tail.length === 1 && env.stores?.has(lv.head)) {
-        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+        const args = boundArgs(lv).map((a) => lowerExpr(a.value, env));
         return {
           stmt: { kind: "call", target: "store-action", name: lv.tail[0]!, store: lv.head, args },
           envAfter: env,
@@ -501,7 +481,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       if (lv.call && lv.tail.length === 1 && !env.locals.has(lv.head)) {
         const svc = findDomainServiceByName(env, lv.head);
         if (svc) {
-          const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+          const args = boundArgs(lv).map((a) => lowerExpr(a.value, env));
           const expr: ExprIR = {
             kind: "call",
             callKind: "domain-service",
@@ -514,8 +494,8 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       }
       // `<Api>.<operationId>(args)` as a page or component STATEMENT.
       if (env.ui && lv.call && lv.tail.length === 1 && !env.locals.has(lv.head)) {
-        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
-        const argNames = (lv.args ?? []).map((a) => a.name || undefined);
+        const args = boundArgs(lv).map((a) => lowerExpr(a.value, env));
+        const argNames = boundArgs(lv).map((a) => a.name || undefined);
         const expr =
           pageApiOpCall(lv.head, lv.tail[0]!, args, argNames) ??
           pageRouteCall(lv.head, lv.tail[0]!, args, argNames);
@@ -540,7 +520,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       if (stmtResourceKind) {
         const resourceKind = stmtResourceKind;
         const verb = lv.tail[0]!;
-        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+        const args = boundArgs(lv).map((a) => lowerExpr(a.value, env));
         const verbDef = findVerb(resourceKind, verb);
         const expr: ExprIR = {
           kind: "call",
@@ -590,16 +570,16 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
           recvType = stringType;
         }
         const lastMember = lv.tail[lv.tail.length - 1]!;
-        const written = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+        const written = boundArgs(lv).map((a) => lowerExpr(a.value, env));
         const args =
-          patchCallArgs(lastMember, lv.args ?? [], written, recv, recvType, env)?.args ?? written;
+          patchCallArgs(lastMember, boundArgs(lv), written, recv, recvType, env)?.args ?? written;
         const expr: ExprIR = {
           kind: "method-call",
           receiver: recv,
           member: lastMember,
           args,
-          ...((lv.args ?? []).some((a) => a.name)
-            ? { argNames: (lv.args ?? []).map((a) => a.name || undefined) }
+          ...(boundArgs(lv).some((a) => a.name)
+            ? { argNames: boundArgs(lv).map((a) => a.name || undefined) }
             : {}),
           receiverType: recvType,
           isCollectionOp: false,

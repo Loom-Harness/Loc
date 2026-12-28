@@ -1,14 +1,14 @@
 import type { AstNode } from "langium";
 import { AstUtils } from "langium";
 import { builtinsUsedIn, contextMembers } from "../../language/builtin-libraries.js";
-import { bindCallArgs, callArgOrder } from "../../language/call-args.js";
+import { bindCallArgs } from "../../language/call-args.js";
+import { type BoundArg, boundArgs } from "../../language/callee-params.js";
 import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
 import type {
   Aggregate,
   AggregateMember,
   BinaryChain,
   BuilderCall,
-  CallArg,
   CanExpr,
   Criterion,
   EntityPart,
@@ -761,7 +761,7 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
   if (isNameRef(chain.head) && first && isCallSuffix(first)) {
     const pf = findPolicyFnInEnv(env, chain.head.name);
     if (pf) {
-      const args = first.args.map((a) => lowerExpr(a.value, env));
+      const args = boundArgs(first).map((a) => lowerExpr(a.value, env));
       let recv: ExprIR = inlinePolicyFn(pf, args, env);
       let recvType: TypeIR = { kind: "primitive", name: "bool" };
       for (let i = 1; i < chain.suffixes.length; i++) {
@@ -940,7 +940,7 @@ function applySuffixToRecv(
     // Hoist `style:` named arg the same way builder-call form does, so
     // both `Container { style: {...}, ... }` and `Container(style: {...}, ...)`
     // surface the same IR shape downstream.
-    const styleHoist = hoistStyleArg(suffix.args, env);
+    const styleHoist = hoistStyleArg(boundArgs(suffix), env);
     const callArgs = styleHoist.remainingEntries;
     const args = callArgs.map((a) => asHandlerRef(lowerExpr(a.value, env), env));
     const argNames = callArgs.map((a) => a.name || undefined);
@@ -1016,7 +1016,6 @@ function applySuffixToRecv(
           };
         }
       }
-      const bound = bindLocalCallArgs(recv.name, args, argNames, env);
       const callIR: ExprIR = {
         kind: "call",
         ...localCallTarget(callKind, recv.name, env),
@@ -1025,8 +1024,8 @@ function applySuffixToRecv(
         // passed to `setStatus(Draft)` is as contextually typed as a field
         // default — retarget it here or it reaches phase (7) looking
         // context-free (F-022).
-        args: retargetCallArgs(recv.name, bound.args, named ? bound.argNames : undefined, env),
-        ...(named ? { argNames: bound.argNames } : {}),
+        args: retargetCallArgs(recv.name, args, named ? argNames : undefined, env),
+        ...(named ? { argNames } : {}),
         ...(styleHoist.style ? { style: styleHoist.style } : {}),
       };
       // Result type best-effort — a function returns its declared type, an
@@ -1077,8 +1076,9 @@ function applySuffixToRecv(
     };
     const storeName = recv.name;
     if (ms.call) {
-      const args = ms.args.map((a) => lowerExpr(a.value, env));
-      const argNames = ms.args.map((a) => a.name || undefined);
+      const written = boundArgs(ms);
+      const args = written.map((a) => lowerExpr(a.value, env));
+      const argNames = written.map((a) => a.name || undefined);
       const callIR: ExprIR = {
         kind: "call",
         callKind: "store-action",
@@ -1168,10 +1168,11 @@ function applySuffixToRecv(
     // at the line element and its `.price` money member renders as Decimal
     // arithmetic, not a `String(...)` concat on the placeholder type.
     const collElem = isCollectionOp(ms.member) ? collectionElementType(recvType) : undefined;
-    const args = ms.args.map((a) =>
+    const written = boundArgs(ms);
+    const args = written.map((a) =>
       collElem && isLambda(a.value) ? lowerLambda(a.value, env, collElem) : lowerExpr(a.value, env),
     );
-    const argNames = ms.args.map((a) => a.name || undefined);
+    const argNames = written.map((a) => a.name || undefined);
     // `Pricing.quote(args)` — a member call whose receiver resolves to a
     // `domainService` declaration lowers to a Call with `callKind:
     // "domain-service"` and the structured `serviceRef`, so backends emit
@@ -1201,13 +1202,12 @@ function applySuffixToRecv(
       const svc = findDomainServiceByName(env, recv.name);
       if (svc) {
         const opDecl = svc.operations.find((o) => o.name === ms.member);
-        const bound = bindNamedArgs(opDecl?.params, args, argNames);
         const callIR: ExprIR = {
           kind: "call",
           callKind: "domain-service",
           name: ms.member,
-          args: bound.args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames: bound.argNames } : {}),
+          args,
+          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
           serviceRef: { service: svc.name, op: ms.member },
         };
         // Result type is the operation's declared return type (an `or`-union
@@ -1488,13 +1488,12 @@ function applySuffixToRecv(
     if (recv.kind === "this" && !collectionOp) {
       const selfKind = resolveCallKind(ms.member, env);
       if (selfKind === "function" || selfKind === "private-operation") {
-        const bound = bindLocalCallArgs(ms.member, args, argNames, env);
         const callIR: ExprIR = {
           kind: "call",
           ...localCallTarget(selfKind, ms.member, env),
           name: ms.member,
-          args: bound.args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames: bound.argNames } : {}),
+          args,
+          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
         };
         const fn = findFunctionInEnv(env, ms.member);
         const op = fn ? undefined : findOperationInEnv(env, ms.member);
@@ -1513,7 +1512,7 @@ function applySuffixToRecv(
     // positional and named spellings are one IR shape.
     // `Account.open(…)` — the event-sourced aggregate's named create — is the
     // same factory (the aggregate has one create), lowered as `create`.
-    const patched = patchCallArgs(ms.member, ms.args, args, recv, recvType, env);
+    const patched = patchCallArgs(ms.member, written, args, recv, recvType, env);
     const factory = recv.kind === "ref" && isFactoryCall(recv.name, ms.member, env);
     const factoryRecord = factory ? factoryInputRecord(recv.name, ms, args, env) : undefined;
     const callArgs = factoryRecord ? [factoryRecord] : (patched?.args ?? args);
@@ -2649,7 +2648,7 @@ export function criterionRefOf(
     }
     const first = where.suffixes[0];
     if (where.suffixes.length === 1 && first && isCallSuffix(first)) {
-      return { name: crit.name, args: first.args.map((a) => lowerExpr(a.value, env)) };
+      return { name: crit.name, args: boundArgs(first).map((a) => lowerExpr(a.value, env)) };
     }
   }
   return undefined;
@@ -3135,11 +3134,6 @@ function calleeParams(name: string, env: Env): { name: string; type: TypeIR }[] 
   return decl.params.map((p) => ({ name: p.name, type: lowerType(p.type, env) }));
 }
 
-/** A call written with named arguments, in the callee's parameter order.
- *  `g(b: 1, a: 2)` over `g(a, b)` becomes the arguments `[2, 1]` named
- *  `[a, b]`, so every backend renders the positional call it means.  A call
- *  the validator refuses (unknown or doubled name, wrong count) is left as
- *  written. */
 /** `PaymentGateway.charge(token: t)`: an operation on a port of the body's own
  *  context, the port as receiver (target-language.md §10), as a `port-op`
  *  call.  Undefined when `portName` names no port of the context or `opName`
@@ -3155,14 +3149,13 @@ export function lowerPortCall(
   const port = findPortByName(env, portName);
   const portOp = port?.operations.find((o) => o.name === opName);
   if (!port || !portOp || !env.ctx) return undefined;
-  const bound = bindNamedArgs(portOp.params, args, argNames);
   const declared = portOp.returnType ? lowerType(portOp.returnType, env) : undefined;
   return {
     kind: "call",
     callKind: "port-op",
     name: opName,
-    args: bound.args,
-    ...(argNames.some((n) => n !== undefined) ? { argNames: bound.argNames } : {}),
+    args,
+    ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     portRef: {
       context: env.ctx.name,
       port: port.name,
@@ -3173,28 +3166,12 @@ export function lowerPortCall(
   };
 }
 
-function bindNamedArgs<T>(
-  params: ReadonlyArray<{ name: string }> | undefined,
-  args: T[],
-  argNames: ReadonlyArray<string | undefined> | undefined,
-): { args: T[]; argNames: (string | undefined)[] | undefined } {
-  const order =
-    params && argNames
-      ? callArgOrder(
-          params.map((p) => p.name),
-          argNames.map((name) => ({ name })),
-        )
-      : undefined;
-  if (!order || !params) return { args, argNames: argNames ? [...argNames] : undefined };
-  return { args: order.map((i) => args[i]!), argNames: params.map((p) => p.name) };
-}
-
 /** The arguments `receiver.op(…)` passes to a `patch(…)` operation, one per
  *  parameter: the record's fields for `op(cmd)`, and the row's own value for
  *  a parameter the call leaves out.  `undefined` for every other call. */
 export function patchCallArgs(
   opName: string,
-  callArgs: readonly CallArg[],
+  callArgs: readonly BoundArg[],
   lowered: ExprIR[],
   receiver: ExprIR,
   receiverType: TypeIR,
@@ -3249,16 +3226,6 @@ export function patchCallArgs(
       return i >= 0 ? lowered[i]! : stored(p.name);
     }),
   };
-}
-
-/** `bindNamedArgs` for a call to the aggregate-local function / operation `name`. */
-export function bindLocalCallArgs<T>(
-  name: string,
-  args: T[],
-  argNames: ReadonlyArray<string | undefined> | undefined,
-  env: Env,
-): { args: T[]; argNames: (string | undefined)[] | undefined } {
-  return bindNamedArgs(calleeParams(name, env), args, argNames);
 }
 
 /** Repoint each argument of a by-name call at the type its PARAMETER declares

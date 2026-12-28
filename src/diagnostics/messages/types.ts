@@ -198,6 +198,8 @@ export const messages = {
 
   "loom.call-arg-unknown": (p: { name: unknown; label: unknown; params: unknown }) =>
     `${p.label} has no parameter named '${p.name}'.  Its parameters are: ${p.params || "(none)"}.`,
+  "loom.call-arg-unknown#positional": (p: { name: unknown; label: unknown }) =>
+    `${p.label} takes its arguments by position, and '${p.name}' names none of them.  Write the value without '${p.name}:'.`,
   "loom.call-arg-duplicate": (p: { label: unknown; param: unknown }) =>
     `${p.label}: parameter '${p.param}' is given more than once — a named argument repeats a position or another name.`,
 
