@@ -37,6 +37,8 @@ export const OUTBOX_RELAY = {
   maxBackoffMs: 30_000,
   /** Failed passes past which the delay stops doubling. */
   maxBackoffDoublings: 6,
+  /** How long a row waits that its broker has no queue for (`platform: node`). */
+  unroutedRetryMs: 5_000,
   /** How a pass claims its batch: it takes the pending rows inside one
    *  transaction with this lock, skipping rows another relay holds, and marks
    *  them before it commits — so competing relays (replicas of one

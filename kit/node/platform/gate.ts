@@ -135,9 +135,15 @@ const idOf = (row: object): string => String((row as { id: unknown }).id);
 function keep({ body }: RowRecord, row: object): void {
   if (body === undefined || !("id" in row)) return;
   let classes = copies.get(body);
-  if (classes === undefined) copies.set(body, (classes = new Map()));
+  if (classes === undefined) {
+    classes = new Map();
+    copies.set(body, classes);
+  }
   let ids = classes.get(row.constructor);
-  if (ids === undefined) classes.set(row.constructor, (ids = new Map()));
+  if (ids === undefined) {
+    ids = new Map();
+    classes.set(row.constructor, ids);
+  }
   ids.set(idOf(row), new WeakRef(row));
 }
 
