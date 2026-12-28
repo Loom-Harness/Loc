@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { loweredFind } from "../../src/ir/types/lowered.js";
 import { type LoomDiagnostic, validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -72,7 +73,7 @@ describe("loom.default-deny-list-ungated — the ungated list read is an error",
     );
     const all = repo?.finds.find((f) => f.name === "all");
     expect(all?.defaultDenied).toBe(true);
-    expect(all?.requires).toEqual({ kind: "literal", lit: "bool", value: "false" });
+    expect(loweredFind(all)?.requires).toEqual({ kind: "literal", lit: "bool", value: "false" });
   });
 
   it("fires under the DEFAULT enforcement (an auth block with no `enforcement:`)", async () => {

@@ -8,13 +8,12 @@
 
 import type { ReadOrderTerm } from "../../../ir/enrich/read-scope.js";
 import { clientSortTieBreak, singleReadOrder } from "../../../ir/plan/index.js";
-import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
-import type { EnrichedAggregateIR, FindIR, RepositoryIR } from "../../../ir/types/loom-ir.js";
-import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
+import type { FindIR } from "../../../ir/types/loom-ir.js";
 import { snake } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
-import { authModule, barrel } from "../layout.js";
+import { tsNamed } from "../../_imports/ts.js";
+import { barrel } from "../layout.js";
+import { T } from "../ts-symbols.js";
 
 /** A Row entity class, as a reference: a repository that also names a model
  *  type of that name imports the entity under an alias. */
@@ -32,31 +31,6 @@ export const rowRef = (cls: string): string => ref(tsNamed(barrel("entities"), c
  * rule — `typescript/repository-builder.ts`).  One helper rather than four
  * inline conditions, so the next variant cannot forget it independently.
  */
-/**
- * Does an emitted repository body call MikroORM's `raw()` fragment helper?
- *
- * Body-scanned exactly like the `requireCurrentUser()` accessor, and for the
- * same reason: a repository that emits no raw fragment must keep a
- * byte-identical import list.  The raw fragments are FilterQuery *keys* built
- * from SQL the operator vocabulary cannot spell — intrinsics, temporal
- * comparisons, reference-collection membership and principal tests.
- *
- * The negative lookbehind excludes a METHOD named `raw` (`x.raw(...)`), which
- * is not the imported helper.  The scan runs over the string-blanked body, so
- * the word cannot come from a string literal.
- */
-
-export const usesRawFragment = (bodyScan: string): boolean => /(?<!\.)\braw\(/.test(bodyScan);
-
-export const maskUserImport = (agg: EnrichedAggregateIR, repo?: RepositoryIR): string | false =>
-  // …and the same rule now covers the SECOND way a repository names `User`: a
-  // find whose `where` reads `currentUser` declares a trailing
-  // `currentUser: User` parameter.  The event-sourced variant already spelled
-  // this out (`repoUsesUser`); folding it in here keeps the other three from
-  // rediscovering it one at a time.
-  (aggregateWireMasked(agg) || (repo?.finds ?? []).some(findUsesCurrentUser)) &&
-  tsImportSlot(authModule("user-types"));
-
 /** `orderBy: { col: "asc", … }` — an `em.find` option over the row's own
  *  columns. */
 export function mikroOrderBy(
@@ -81,7 +55,7 @@ export function mikroOrderTerms(
   return terms
     .map((t) =>
       codePoint.has(t.field)
-        ? `{ [raw(${JSON.stringify(`${snake(t.field)} collate "C"`)})]: "${t.direction}" }`
+        ? `{ [${T.raw}(${JSON.stringify(`${snake(t.field)} collate "C"`)})]: "${t.direction}" }`
         : `{ ${t.field}: "${t.direction}" }`,
     )
     .join(", ");
@@ -103,7 +77,7 @@ export function mikroClientSortEntry(
   const columns = collated
     .map((f) => `${JSON.stringify(f)}: ${JSON.stringify(snake(f))}`)
     .join(", ");
-  return `(((c: Record<string, string>) => Object.hasOwn(c, ${sortField}) ? { [raw(\`\${c[${sortField}]} collate "C"\`)]: ${dir} } : { [${sortField}]: ${dir} })({ ${columns} }))`;
+  return `(((c: Record<string, string>) => Object.hasOwn(c, ${sortField}) ? { [${T.raw}(\`\${c[${sortField}]} collate "C"\`)]: ${dir} } : { [${sortField}]: ${dir} })({ ${columns} }))`;
 }
 
 /** The `em.findOne` options of a single-row find: the first-match order, then

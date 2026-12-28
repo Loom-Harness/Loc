@@ -30,7 +30,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import { FILE_KEY_DIGEST_TS, memberNames } from "../../../generator/typescript/file-keys.js";
+import { fileKeyDigest, memberNames } from "../../../generator/typescript/file-keys.js";
 import {
   barrel,
   NODE_MODULES,
@@ -51,6 +51,7 @@ import {
   partParentKey,
   type StoredFile,
 } from "../../../ir/plan/file-columns.js";
+import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { UPLOAD_ATTACH_HOURS } from "../../../ir/plan/upload-records.js";
@@ -289,9 +290,9 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     const repo = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
     // The gate of the aggregate's own by-id read, default-deny included, so a
     // file is never read where the row is refused.
-    const gate = byIdRouteFind(
-      ctx.repositories.find((r) => r.aggregateName === agg.name),
-    )?.requires;
+    const [gate] = ladderPredicates(
+      findLadder(byIdRouteFind(ctx.repositories.find((r) => r.aggregateName === agg.name))),
+    );
     // With several databases, a holder is read on its own.
     const database = o.databaseOf(ctx.name);
     const there = workOn(database);
@@ -344,7 +345,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       tsImportSlot(NODE_MODULES.errors),
       tsImportSlot(NODE_MODULES.wire),
       "",
-      ...FILE_KEY_DIGEST_TS,
+      ...fileKeyDigest("createHash"),
       "",
       "/** The two shapes a stored key has: minted here, or a bare uuid. */",
       "const KEY_SHAPE =",

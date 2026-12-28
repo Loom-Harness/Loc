@@ -1,6 +1,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { backendPlatformNames, descriptorFor, factsFor } from "../../../platform/metadata.js";
+import { DEFAULT_TENANT_CLAIM } from "../../../util/tenant-names.js";
 import { foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
 import { entersUnseenTenant, servesUnseenClosing } from "../../plan/closed-org.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
@@ -586,7 +587,7 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
           code: "loom.tenancy-tenant-missing",
           message: diagMessage("loom.tenancy-tenant-missing", {
             deployable: d.name,
-            claim: sys.tenancy.claimField || "tenantId",
+            claim: sys.tenancy.claimField || DEFAULT_TENANT_CLAIM,
           }),
           source,
         });

@@ -107,13 +107,10 @@ export type Bypassing = {
   bypassCaps?: string[];
 };
 
-export interface FindIR extends Bypassing, ReadGated, Filtered, CriterionReified {
+export interface FindIR extends Bypassing, Filtered, CriterionReified {
   name: string;
   params: ParamIR[];
   returnType: TypeIR;
-  // `requires` is the aggregate's `policy { read X requires <expr> }` gate,
-  // put on the find by enrichment (`applyPolicyReadGates`); a find declares
-  // no gate of its own.
   /** A single-row find that answers the FIRST row its filter matches, in id
    *  order, where more than one row may match — the widened
    *  `Repo.find(<Criterion>) ignoring …` read (`synthesizeBypassReadFinds`),
@@ -139,14 +136,13 @@ export interface FindIR extends Bypassing, ReadGated, Filtered, CriterionReified
    *  every audited aggregate, the auto-`findAll` analog.
    *
    *  It rides `FindIR` (rather than a field of its own on `AggregateIR`) so it
-   *  inherits the read pipeline wholesale: `requires` carries the aggregate's
-   *  read gate, and `bypassAll` / `bypassCaps` carry its `ignoring` stance, so
+   *  inherits the read pipeline wholesale: its read gate is the aggregate's, and `bypassAll` / `bypassCaps` carry its `ignoring` stance, so
    *  every capability query-filter scopes history exactly as it scopes the
    *  entity read.  The flag exists because the SOURCE diverges: the generic
    *  find-route + repository builders skip it and each backend's audit emitter
    *  serves it instead. */
   auditHistory: boolean;
-  /** `requires` is the DENY gate enrichment synthesised (a `false` literal),
+  /** The read gate is the DENY gate enrichment synthesised (a `false` literal),
    *  not one the author wrote (M-T3.19).  Set on the list read (`all`) — and
    *  on the by-id read `byIdRouteFind` synthesises — of a repository marked
    *  `readsDefaultDenied`, when the author declared no gate for it: that read

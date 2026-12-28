@@ -18,10 +18,14 @@ import {
   ownValue,
   ownValueOf,
   readOnlyListType,
-  renderTsExpr,
   type TsRenderContext,
 } from "../render-expr.js";
-import { type DomainTypeHome, domainTypesFrom, renderModuleType } from "../render-module-expr.js";
+import {
+  type DomainTypeHome,
+  domainTypesFrom,
+  renderModuleExpr,
+  renderModuleType,
+} from "../render-module-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { T } from "../ts-symbols.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
@@ -73,7 +77,7 @@ function renderValueObject(
   home: DomainTypeHome,
 ): string[] {
   const exprCtx: TsRenderContext = { thisName: "this", ...domainTypesFrom(home) };
-  const expr = (e: ExprIR): string => renderTsExpr(e, exprCtx);
+  const expr = (e: ExprIR): string => renderModuleExpr(e, exprCtx);
   const type = (t: TypeIR): string => renderModuleType(t, home);
   const fieldType = (t: TypeIR): string => readOnlyListType(type(t), t);
   // Explicit field declarations + constructor assignments, not TypeScript

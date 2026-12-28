@@ -3,7 +3,8 @@
 //
 //   - `Account` is audited, tenant-owned, holds a `sensitive(…)` value and a
 //     provenanced one;
-//   - `Tariff` is audited and shared by every tenant.
+//   - `Tariff` is audited and shared by every tenant;
+//   - `Rating` writes its provenanced value inside `if` branches only.
 system HistoryStore {
   roles { admin }
   user { id: string  tenantId: string  role: string  email: string? }
@@ -30,6 +31,18 @@ system HistoryStore {
         code: string
         create(code: string) { code := code }
       }
+      aggregate Rating is optimisticallyConcurrent {
+        title: string
+        score: int provenanced = 0
+        create(title: string) { title := title }
+        operation assess(high: int, low: int) {
+          if high > 10 {
+            if low > 10 { score := high * low }
+          } else {
+            score := high + 1
+          }
+        }
+      }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
@@ -51,4 +64,5 @@ language Domain {
   term Org { plural: Orgs }
   term Account { plural: Accounts }
   term Tariff { plural: Tariffs }
+  term Rating { plural: Ratings }
 }

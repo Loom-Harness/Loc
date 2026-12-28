@@ -5,7 +5,7 @@
 // failure modes both come from annotating a builder with the union itself:
 //
 //   const thisProp = (n: string): ExprIR => ({ kind: "ref", name: n, refKind: "this-prop" });
-//   renderTsExpr({ kind: "unary", op: "-", operand: { ...thisProp("total"), type: MONEY } });
+//   renderModuleExpr({ kind: "unary", op: "-", operand: { ...thisProp("total"), type: MONEY } });
 //
 //   - spreading a union-typed value and adding a field produces a union of
 //     every variant + that field, and excess-property checking rejects it for

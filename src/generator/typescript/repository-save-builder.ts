@@ -41,6 +41,7 @@ import { inWork, raiseLine } from "./open-repository.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { ownValue } from "./render-expr.js";
+import { domainClassType } from "./render-module-expr.js";
 import { storedRowRead } from "./repository-find-builder.js";
 import {
   drizzleKindPredicate,
@@ -67,7 +68,7 @@ export const STAMP = `${T.stampedBy}(this.#work.caller)`;
 /** The statements of the tables below the root on Drizzle (`child-rows.ts`). */
 function drizzleChildWrites(ctx: BoundedContextIR): ChildTableWrites {
   const tableOf = (table: ChildTable): string =>
-    `schema.${
+    `${T.schema}.${
       table.kind === "part"
         ? tsTableConst(table.part.name)
         : table.kind === "values"
@@ -80,16 +81,16 @@ function drizzleChildWrites(ctx: BoundedContextIR): ChildTableWrites {
     partRow: (part, varExpr, parentId) => entityProjection(part, varExpr, ctx, parentId),
     stored: (table, owners) => {
       const where = owners
-        ? `inArray(${ownerColumn(table)}, ${owners})`
-        : `eq(${ownerColumn(table)}, aggregate.id)`;
+        ? `${T.inArray}(${ownerColumn(table)}, ${owners})`
+        : `${T.eq}(${ownerColumn(table)}, aggregate.id)`;
       const order = table.kind === "values" ? `.orderBy(${tableOf(table)}.ordinal)` : "";
       return `await tx.select().from(${tableOf(table)}).where(${where})${order}`;
     },
     remove: (table, ids) => {
       const where =
         table.kind === "refs"
-          ? `and(eq(${ownerColumn(table)}, aggregate.id), inArray(${tableOf(table)}.${table.by}, ${ids}))`
-          : `inArray(${tableOf(table)}.${table.kind === "part" ? "id" : "parentId"}, ${ids})`;
+          ? `${T.and}(${T.eq}(${ownerColumn(table)}, aggregate.id), ${T.inArray}(${tableOf(table)}.${table.by}, ${ids}))`
+          : `${T.inArray}(${tableOf(table)}.${table.kind === "part" ? "id" : "parentId"}, ${ids})`;
       return `await tx.delete(${tableOf(table)}).where(${where});`;
     },
     write: (table, rows) => {
@@ -190,10 +191,10 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     return [
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
       `      if (isNew) {`,
-      `        await tx.insert(schema.${tableName}).values(${insertValues});`,
+      `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
       savedVersionOnInsert("        "),
       `      } else {`,
-      `        const updated = await tx.update(schema.${tableName}).set(${updateSet}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected)${kindPred ? `, ${kindPred}` : ""})).returning({ id: schema.${tableName}.id });`,
+      `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id), ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected)${kindPred ? `, ${kindPred}` : ""})).returning({ id: ${T.schema}.${tableName}.id });`,
       `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
       savedVersionOnUpdate("        "),
       `      }`,
@@ -203,14 +204,14 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
 
   const insertValues = audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow";
   const updateSet = audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow";
-  const byId = `eq(schema.${tableName}.id, aggregate.id)`;
-  const updatedRow = kindPred ? `and(${byId}, ${kindPred})` : byId;
+  const byId = `${T.eq}(${T.schema}.${tableName}.id, aggregate.id)`;
+  const updatedRow = kindPred ? `${T.and}(${byId}, ${kindPred})` : byId;
   return [
     `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
     `      if (isNew) {`,
-    `        await tx.insert(schema.${tableName}).values(${insertValues});`,
+    `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
     `      } else {`,
-    `        const updated = await tx.update(schema.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: schema.${tableName}.id });`,
+    `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: ${T.schema}.${tableName}.id });`,
     rowGone("        ", "updated.length === 0", agg.name),
     `      }`,
     ...childWrites,
@@ -339,7 +340,7 @@ function saveObserveLines(
   return {
     before: onUpdate
       ? [
-          `    const persisted = isNew ? null : ((await this.${storedRowRead(agg, ctx)}(aggregate.id)) as unknown as ${agg.name} | null);`,
+          `    const persisted = isNew ? null : ((await this.${storedRowRead(agg, ctx)}(aggregate.id)) as unknown as ${domainClassType(agg)} | null);`,
         ]
       : [],
     inTx: [
@@ -553,10 +554,10 @@ export function projectionObject(
  *  aggregate's (a dead letter another caller already retried) is left alone. */
 function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const b = builtinDescriptor(agg.name);
-  const own = `schema.${repoTableName(agg, ctx)}`;
-  const runtime = `schema.${TS_RUNTIME.outboxTable}`;
+  const own = `${T.schema}.${repoTableName(agg, ctx)}`;
+  const runtime = `${T.schema}.${TS_RUNTIME.outboxTable}`;
   const scope = drizzleScopeCall(agg, ctx, { write: true });
-  const where = `and(eq(${own}.id, aggregate.id as string)${scope ? `, ${scope}` : ""})`;
+  const where = `${T.and}(${T.eq}(${own}.id, aggregate.id as string)${scope ? `, ${scope}` : ""})`;
   const arms = b.operations.map((op, i) => {
     const head = `${i === 0 ? "    if" : " else if"} (effect === ${JSON.stringify(op.name)}) {`;
     const stmt =

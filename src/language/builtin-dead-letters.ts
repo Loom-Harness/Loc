@@ -40,6 +40,7 @@ import { appendOnlyMembers } from "../macros/prelude.js";
 import type { BuiltinAggregate, BuiltinField } from "../util/builtin-aggregates.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { CURRENT_TENANT_ACCESSOR } from "../util/principal.js";
+import { TENANT_FIELD } from "../util/tenant-names.js";
 import { wire } from "./builtin-parse.js";
 import { projectSystemMembers } from "./composed-roots.js";
 import {
@@ -55,8 +56,6 @@ import { tenancyDecls, tenancyOf } from "./tenancy-scope.js";
 const TENANT_OWNED = "tenantOwned";
 /** The capability that makes a built-in's rows write-once. */
 const APPEND_ONLY = "appendOnly";
-/** The field that capability contributes. */
-const TENANT_ID = "tenantId";
 
 /** Does `ctx` declare a durable channel, and so own an outbox? */
 export function declaresDurableChannel(ctx: BoundedContext): boolean {
@@ -79,9 +78,9 @@ export function builtinAggregateMembers(b: BuiltinAggregate, tenant: boolean): A
   const members: AstNode[] = [...fields, ...b.operations.map((o) => operation(o.name, [], []))];
   if (b.capabilities.includes(APPEND_ONLY)) members.push(...appendOnlyMembers());
   if (tenant) {
-    members.unshift(field(TENANT_ID, primType("string"), { access: "internal" }));
+    members.unshift(field(TENANT_FIELD, primType("string"), { access: "internal" }));
     const filter = contextFilter(
-      binaryExpr(memberAccess(thisRef(), TENANT_ID), "==", nameRef(CURRENT_TENANT_ACCESSOR)),
+      binaryExpr(memberAccess(thisRef(), TENANT_FIELD), "==", nameRef(CURRENT_TENANT_ACCESSOR)),
     );
     (filter as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG] = TENANT_OWNED;
     members.push(filter);

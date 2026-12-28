@@ -1,3 +1,4 @@
+import { ladderPredicates, projectionLadder } from "../../../ir/plan/gate-ladder.js";
 import { type ProjectionQueryParam, projectionQueryParams } from "../../../ir/plan/index.js";
 import { queryProjectionsSourcedFrom } from "../../../ir/plan/route-scope.js";
 import {
@@ -449,7 +450,7 @@ export function renderJavaQueryProjections(
       params.map((p) => p.name),
       queryProjectionReadNames(proj, home),
     );
-    const gateUsesUser = !!proj.query!.requires && exprUsesCurrentUser(proj.query!.requires);
+    const gateUsesUser = ladderPredicates(projectionLadder(proj)).some(exprUsesCurrentUser);
     const routeLocals = javaLocals(
       params.map((p) => p.name),
       new Set([
@@ -795,7 +796,7 @@ export function renderJavaQueryProjections(
     }
     // The `requires` gate: bind the principal (when the predicate reads it) then
     // a 403 on failure, BEFORE the read — mirroring the find gate in api.ts.
-    const gate = proj.query!.requires;
+    const [gate] = ladderPredicates(projectionLadder(proj));
     const gateLines: string[] = [];
     if (gate) {
       anyGate = true;

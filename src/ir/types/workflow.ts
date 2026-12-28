@@ -108,18 +108,6 @@ export interface WorkflowIR extends Sourced, Correlating {
   /** Set by enrichment under a system tenancy: the instance rows carry the
    *  starting tenant (`workflowInstanceRowScope`, `src/ir/plan/route-scope.ts`). */
   instanceTenancy?: { readonly tenantlessReadable: boolean };
-  /** The instance-READ authorization gate — the header `workflow X requires
-   *  <expr> { … }` clause.  Evaluated before `GET /workflows/<wf>/instances`
-   *  and `.../instances/{id}` run; failure → 403.
-   *
-   *  Distinct from the command entries' own `requires`, which gate the POSTs:
-   *  "who may start this workflow" and "who may read its state" are separate
-   *  questions, and conflating them is why the reads had no gate at all.
-   *
-   *  `currentUser`-only, like the projection and find read gates — the gate
-   *  runs before the query, so no instance row is bound yet
-   *  (`loom.workflow-gate-not-current-user`). */
-  instanceReadGate?: ExprIR;
 }
 
 /** A top-level `commandHandler name(params): T { … }` application-layer member
