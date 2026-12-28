@@ -161,7 +161,7 @@ async function compiled(kit, groups, rules, result) {
   for (;;) {
     const source = modelOf(left, rules);
     const loaded = await kit.loadMigratableSource(source);
-    if (!loaded.error) return { left, loaded };
+    if (!loaded.error) return { left, loaded, source };
     const starts = source.split("\n").flatMap((l, line) => {
       const m = /^\/\/#(\d+|end|groups)$/.exec(l);
       return m ? [{ line, ...(/\d/.test(m[1]) ? { i: Number(m[1]) } : {}) }] : [];
@@ -197,9 +197,9 @@ export async function runBodies(kit, options) {
   try {
     for (let b = 0; b < groups.length; b += batch) {
       const rules = options.rules ?? (b / batch) % 2 === 1;
-      const { left, loaded } = await compiled(kit, groups.slice(b, b + batch), rules, result);
+      const { left, loaded, source } = await compiled(kit, groups.slice(b, b + batch), rules, result);
       if (left.length === 0) continue;
-      const emission = kit.generateSystemsFromLoom(loaded.loom, { unrecordedChanges: "render-chain" });
+      const emission = await kit.emit(source, loaded.loom);
       const files = new Map(emission.files);
       const path = [...files.keys()].find((f) => f.endsWith(".e2e.test.ts"));
       const out = join(tmpdir(), `rule-flow-${process.pid}-${b}.json`);

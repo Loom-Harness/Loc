@@ -29,7 +29,8 @@ async function one() {
   const { loadMigratableSource } = await import(`${out}api/evolve.js`);
   const { generateSystemsFromLoom } = await import(`${out}system/index.js`);
   const { createFastHost } = await import(`${out}cli/fast/host.js`);
-  const kit = { loadMigratableSource, generateSystemsFromLoom, createFastHost };
+  const emit = (_, loom) => generateSystemsFromLoom(loom, { unrecordedChanges: "render-chain" });
+  const kit = { loadMigratableSource, emit, createFastHost };
   return runBodies(kit, { seed, count, from });
 }
 

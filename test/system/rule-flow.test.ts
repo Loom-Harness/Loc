@@ -1,17 +1,21 @@
-// The rules on fields, held on a running app without reading the compiler's own analysis:
+// Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md): the rules on fields, held on a running app without reading the compiler's own analysis:
 // `test/support/rule-flow/run.mjs` says what is compared.  This is the fixed small run; the
 // long one is `npm run test:rule-flow`.
 
 import { describe, expect, it } from "vitest";
 import { loadMigratableSource } from "../../src/api/evolve.js";
 import { createFastHost } from "../../src/cli/fast/host.js";
-import { generateSystemsFromLoom } from "../../src/system/index.js";
+import { generateSystemResult } from "../_helpers/generate.js";
 import { bodyGroup, KINDS } from "../support/rule-flow/bodies.mjs";
 import { chainGroup } from "../support/rule-flow/chains.mjs";
 import { runBodies } from "../support/rule-flow/run.mjs";
 import { shapeGroups } from "../support/rule-flow/shapes.mjs";
 
-const kit = { loadMigratableSource, generateSystemsFromLoom, createFastHost };
+const kit = {
+  loadMigratableSource,
+  emit: (source: string) => generateSystemResult(source),
+  createFastHost,
+};
 
 describe("field rules on a running app", () => {
   it("no body tells or changes a field its caller has no rule for", async () => {
