@@ -44,5 +44,11 @@
         "reason": "frozen backend: the lineage lists the names the assigned expression writes and does not follow a called function"
       }
     }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 4,
+      "why": "bare `null` literals in the `!= null` presence gates: the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    }
   }
 }
