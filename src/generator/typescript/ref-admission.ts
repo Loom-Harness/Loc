@@ -71,7 +71,7 @@ export interface ForeignProbe {
 
 /** The name of the module-level helper a repository with admitted references
  *  declares. */
-const REFUSE = "danglingReferenceError";
+export const REFUSE = "danglingReferenceError";
 
 /** A same-context reference the save probes.  `kindOnly`: the target is global,
  *  so only its subtype is asked, not the scope its reads carry. */
@@ -101,7 +101,11 @@ export function refAdmissionHelper(
   ctx: BoundedContextIR,
   foreign: readonly ForeignProbe[] = [],
 ): string[] {
-  if (!hasAdmittedReferences(agg, ctx, foreign)) return [];
+  return hasAdmittedReferences(agg, ctx, foreign) ? danglingReferenceErrorLines() : [];
+}
+
+/** The refusal itself, as a module-level function. */
+export function danglingReferenceErrorLines(): string[] {
   return [
     "/** A reference to a row the write may not name: outside the row's tenant,",
     " *  or one the caller could not read.  It carries the foreign-key violation",

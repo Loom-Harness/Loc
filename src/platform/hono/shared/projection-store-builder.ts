@@ -11,12 +11,17 @@
 // runs as a reaction, writes the row of the tenant its event was raised in.
 
 import { ref } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js";
 import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { storePageLines } from "../../../generator/typescript/list-page.js";
 import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
+import {
+  admitStateLines,
+  type StateProbe,
+  stateRefHelpers,
+} from "../../../generator/typescript/state-ref-admission.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   type FoldTenancy,
@@ -64,6 +69,8 @@ export interface ProjectionStoreArgs {
   /** Projections whose completion notice a ui listens to: their fold answers
    *  whether it saved a row, which is when the notice goes out. */
   readonly noticed?: ReadonlySet<string>;
+  /** The references a fold into the tenant's rows of `p` checks. */
+  readonly refsOf: (p: ProjectionIR) => readonly StateProbe[];
 }
 
 /** `host/projections.store.ts`: one store per folded projection. */
@@ -74,7 +81,13 @@ export function buildProjectionStoreFile(
   const folded = ctx.projections.filter(isMaterializedProjection);
   return lines(
     "// Auto-generated.  Do not edit by hand.",
+    tsImportSlot("drizzle-orm"),
+    tsImportSlot(barrel("read-scopes")),
     "",
+    ...stateRefHelpers(
+      folded.flatMap((p) => args.refsOf(p)),
+      args.usingMikro,
+    ),
     ...folded.flatMap((p) => renderStore(p, ctx, args)),
   );
 }
@@ -160,7 +173,7 @@ function renderSharedRead(
 function renderStore(
   p: ProjectionIR,
   ctx: EnrichedBoundedContextIR,
-  { usingMikro, tables, dedupe, databaseOf, noticed }: ProjectionStoreArgs,
+  { usingMikro, tables, dedupe, databaseOf, noticed, refsOf }: ProjectionStoreArgs,
 ): string[] {
   const { own, shared } = foldParts(p);
   const { type, table, rowClass, row, state } = storedPart(own, ctx, usingMikro);
@@ -264,6 +277,9 @@ function renderStore(
           tables,
           dedupe,
           answers: noticed?.has(p.name) ?? false,
+          probes: partTenancy
+            ? refsOf(p).filter((r) => part.stateFields.some((f) => f.name === r.ref.field))
+            : [],
         });
       }),
   ];
@@ -291,21 +307,41 @@ function renderFold(a: {
   dedupe: boolean;
   /** Answer whether a row was saved. */
   answers: boolean;
+  /** The references the fold checks before it saves the row. */
+  probes: readonly StateProbe[];
 }): string[] {
   const { type, table, rowClass, corr, tenantCol, usingMikro } = a;
   const omitted = [corr, ...(tenantCol ? [tenantCol] : [])].map((c) => JSON.stringify(c));
   const state = tenantCol ? `Omit<${type}State, ${JSON.stringify(tenantCol)}>` : `${type}State`;
   const keyed = `${corr}: key${tenantCol ? `, ${tenantCol}: tenant` : ""}`;
+  // The references the row held before this event, which are not asked again: none
+  // for a row this fold starts.
+  const checks = a.probes.length > 0;
+  const fields = [...new Set(a.probes.map((p) => p.ref.field))];
+  const heldLine = checks
+    ? [
+        `const held = started ? undefined : { ${fields.map((f) => `${f}: state.${f}`).join(", ")} };`,
+      ]
+    : [];
+  const admitted = admitStateLines(a.probes, {
+    work: "work",
+    state: "state",
+    held: "held",
+    pad: "",
+  });
   const body = usingMikro
     ? [
         `const locked = () => tx.findOne(${rowClass}, { ${keyed} }, { lockMode: ${TS.LockMode}.PESSIMISTIC_WRITE });`,
         "let row = await locked();",
+        ...(checks ? ["const started = !row;"] : []),
         "if (!row) {",
         `  await tx.upsert(${rowClass}, { ...seed, ${keyed} }, { onConflictAction: "ignore" });`,
         "  row = await locked();",
         "}",
         `const state = row as ${type}State;`,
+        ...heldLine,
         "apply(state);",
+        ...admitted,
         `await tx.upsert(${rowClass}, state);`,
       ]
     : [
@@ -316,12 +352,15 @@ function renderFold(a: {
         };`,
         `const locked = () => tx.select().from(${table}).where(own).for("update");`,
         "let [row] = await locked();",
+        ...(checks ? ["const started = !row;"] : []),
         "if (!row) {",
         `  await tx.insert(${table}).values({ ...seed, ${keyed} } as ${type}State).onConflictDoNothing();`,
         "  [row] = await locked();",
         "}",
         `const state = row as ${type}State;`,
+        ...heldLine,
         "apply(state);",
+        ...admitted,
         `await tx.update(${table}).set(state).where(own);`,
       ];
   const skipped = a.answers ? " false" : "";

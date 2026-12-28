@@ -12,7 +12,8 @@
 // `readPorts` lists, per producer, exactly the reads some hosted context makes:
 //
 //   - `admits`: a save of a persisted `X id` asks whether every id names a row
-//     the caller may read (`foreignReferences` → `reach: "port"`);
+//     the caller may read (`foreignReferences` → `reach: "port"`), and the save of a
+//     workflow's state or a fold's row asks the same (`stateReferences`);
 //   - `rows`: a projection's `join` reads rows by id.  Each row carries only the
 //     members some join reads, with every masked one withheld from a caller its
 //     mask refuses;
@@ -42,7 +43,7 @@ import {
   producerReadContract,
 } from "./gathered-read.js";
 import type { ReadMask } from "./mask-points.js";
-import { foreignReferences } from "./ref-scope.js";
+import { contextStateReferences, foreignReferences } from "./ref-scope.js";
 
 /** One aggregate whose ids a save in another database checks. */
 export interface ReadPortAggregate<A extends AggregateIR = AggregateIR> {
@@ -53,6 +54,9 @@ export interface ReadPortAggregate<A extends AggregateIR = AggregateIR> {
   /** The tenancy registry: global from any context, so a reference to it asks
    *  only whether the tenant exists, under no gate and no read scope. */
   existsOnly?: true;
+  /** A workflow's or a fold's save in another database asks it too: for a reaction,
+   *  whether another tenant owns one of the rows. */
+  rivals?: true;
 }
 
 /** One aggregate whose rows a join in another database reads by id. */
@@ -91,6 +95,7 @@ export function readPorts<C extends BoundedContextIR>(
   },
 ): ReadPort<C>[] {
   const admitted = new Set<string>();
+  const rivals = new Set<string>();
   const joined = new Map<string, { source: GatheredSource; members: JoinedMember[] }[]>();
   const recorded = new Set<string>();
   const sources = new Map<string, ProjectionIR[]>();
@@ -100,6 +105,11 @@ export function readPorts<C extends BoundedContextIR>(
       for (const ref of foreignReferences(agg, ctx, contexts, deployment)) {
         if (ref.reach === "port") admitted.add(`${ref.context}.${ref.target}`);
       }
+    }
+    for (const ref of contextStateReferences(ctx, contexts, deployment)) {
+      if (ref.reach !== "port") continue;
+      admitted.add(`${ref.context}.${ref.target}`);
+      if (ref.owned) rivals.add(`${ref.context}.${ref.target}`);
     }
     for (const p of ctx.projections ?? []) {
       for (const source of gatheredRead<BoundedContextIR>(p, ctx, { contexts, deployment })) {
@@ -126,7 +136,12 @@ export function readPorts<C extends BoundedContextIR>(
         if (admitsByExistence(aggregate)) return { aggregate, existsOnly: true as const };
         const repo = context.repositories.find((r) => r.aggregateName === aggregate.name);
         const [gate] = ladderPredicates(findLadder(byIdRouteFind(repo)));
-        return { aggregate, ...(gate ? { gate } : {}) };
+        const asked = rivals.has(`${context.name}.${aggregate.name}`);
+        return {
+          aggregate,
+          ...(gate ? { gate } : {}),
+          ...(asked ? { rivals: true as const } : {}),
+        };
       });
     const rows = context.aggregates.flatMap((aggregate) => {
       const reads = joined.get(`${context.name}.${aggregate.name}`);
