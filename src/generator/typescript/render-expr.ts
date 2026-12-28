@@ -50,6 +50,7 @@ import {
 import { openOnWork, openRepository } from "./open-repository.js";
 import { domainTypeRef, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
+import { tsEntry, tsTemplate } from "./ts-syntax.js";
 
 // ---------------------------------------------------------------------------
 // Expression renderer for the TypeScript backend.
@@ -870,7 +871,7 @@ function renderNew(
       ? `id: ${T.Ids}.${e.partName}Id(this._foldPartId() ?? ${T.Ids}.new${e.partName}Id())`
       : `id: ${T.Ids}.new${e.partName}Id()`,
     ...(e.nested ? [] : [`parentId: ${parentRef}`]),
-    ...fields.map((f) => `${f.name}: ${f.value}`),
+    ...fields.map((f) => tsEntry(f.name, f.value)),
   ];
   return `${ctx.className?.(e.partName) ?? e.partName}._create({ ${inits.join(", ")} })`;
 }
@@ -984,7 +985,9 @@ function renderBinary(
   }
   // Equality comparisons in TS: prefer === / !==
   const opPrint = e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op;
-  return tsCheckedInt(`${left} ${opPrint} ${right}`, checkedBinaryKind(e));
+  return (
+    tsTemplate(left, right, e) ?? tsCheckedInt(`${left} ${opPrint} ${right}`, checkedBinaryKind(e))
+  );
 }
 
 const MONEY_ORDERING: Readonly<Record<string, string>> = {

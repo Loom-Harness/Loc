@@ -57,7 +57,7 @@ import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
 import { domainFloorCode, nodeRulePointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
 import { spellMarkers } from "../../_imports/symbol.js";
-import { tsImportSlot } from "../../_imports/ts.js";
+import { tsImportSlot, tsPrivate } from "../../_imports/ts.js";
 import { numericEncode } from "../../_numeric/target.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES, tsBackingSlot } from "../../_symbols/plan.js";
@@ -82,6 +82,7 @@ import {
   type TraceCtx,
 } from "../render-stmt.js";
 import { T, TT } from "../ts-symbols.js";
+import { tsAndOperand, tsBare, tsNot } from "../ts-syntax.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
 import {
   isBareCurrentUserRef,
@@ -222,7 +223,7 @@ export function renderAggregate(
       tsImportSlot(obsModule("als")),
       tsImportSlot(authModule("user-types")),
       "",
-      partsRendered.map((p) => `${p}\n`).join("\n") + rootRendered,
+      partsRendered.map((p) => `${p}\n\n`).join("") + rootRendered,
     ) + "\n\n"
   );
 }
@@ -403,12 +404,16 @@ function renderEntity(
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
   const assertName = invariantHelperName(e);
+  // An entity without rules has nothing to check: no helper, and no constructor
+  // argument that skips it.
+  const checked = e.invariants.length > 0;
+  const trusted = checked ? ", true" : "";
   // The check after `op`'s body.  A break there is the model's bug, except
   // after an update that only stores what the request carried
   // (`invariantBreakIsDefect`).
   const assertAfter = (op: OperationIR): string => {
     const check = `this.${assertName}(${emitTrace ? JSON.stringify(op.name) : ""})`;
-    return e.invariants.length > 0 && invariantBreakIsDefect(op)
+    return invariantBreakIsDefect(op)
       ? `${T.assertKept}(${JSON.stringify(`${e.name}.${op.name}`)}, () => ${check})`
       : check;
   };
@@ -473,7 +478,9 @@ function renderEntity(
     ...provFields.map((f) => `${tsProvSibling(f.name)}: ${TT.ProvLineage} | null`),
     ...e.contains.map((c) => `${c.name}: ${containsType(c)}`),
   ].filter((s): s is string => s != null);
-  const stateLiteral = `{ ${stateFields.join("; ")} }`;
+  const state = tsPrivate(`${e.name}State`);
+  const ctorParams = (skip: string): string =>
+    `state: ${state}${checked ? `, skipInvariants${skip}` : ""}`;
 
   // The op-body `new <Part>` factory (`_create`) defaults a part's OWN nested
   // containments — a freshly-constructed part starts with none, and callers
@@ -492,22 +499,10 @@ function renderEntity(
   // stays required here (its default is applied on the create-input path, not
   // by this factory), and `_rehydrate` keeps the full contract — the store
   // always has a value for every column.
-  const hasContains = e.contains.length > 0;
   const optionalFields = e.fields.filter((f) => f.type.kind === "optional");
-  const createStateLiteral =
-    hasContains || isNested || optionalFields.length > 0
-      ? `{ ${[
-          `id: ${TT.Ids}.${e.name}Id`,
-          parentIdField(isNested),
-          ...e.fields.map(
-            (f) => `${f.name}${f.type.kind === "optional" ? "?" : ""}: ${renderModuleType(f.type)}`,
-          ),
-          ...provFields.map((f) => `${tsProvSibling(f.name)}: ${TT.ProvLineage} | null`),
-          ...e.contains.map((c) => `${c.name}?: ${containsType(c)}`),
-        ]
-          .filter((s): s is string => s != null)
-          .join("; ")} }`
-      : stateLiteral;
+  const mayOmit = [...optionalFields, ...e.contains].map((m) => JSON.stringify(m.name)).join(" | ");
+  const createState =
+    mayOmit === "" ? state : `Omit<${state}, ${mayOmit}> & Partial<Pick<${state}, ${mayOmit}>>`;
   // Callee is `new this` for an extern-root base class (the static factory is
   // polymorphic so `<Agg>Base._create` constructs the concrete subclass and
   // never forward-references it), else the plain `new <Agg>` form.
@@ -558,7 +553,7 @@ function renderEntity(
   }
   for (const f of e.fields) {
     ctorAssignments.push(
-      `    this.${tsBackingSlot(f.name)} = ${ownValue(`state.${f.name}`, f.type)};`,
+      `    this.${tsBackingSlot(f.name)} = ${tsBare(ownValue(`state.${f.name}`, f.type))};`,
     );
   }
   for (const f of provFields) {
@@ -581,13 +576,15 @@ function renderEntity(
   // A root is constructed from a create's input, which the rules refuse; a part
   // is only ever built by a body, whose break is a bug.
   const initCheck = `this.${assertName}(${emitTrace ? '"<init>"' : ""})`;
-  ctorAssignments.push(
-    "    if (!skipInvariants) {",
-    e.isRoot || e.invariants.length === 0
-      ? `      ${initCheck};`
-      : `      ${T.assertKept}(${JSON.stringify(e.name)}, () => ${initCheck});`,
-    "    }",
-  );
+  if (checked) {
+    ctorAssignments.push(
+      "    if (!skipInvariants) {",
+      e.isRoot
+        ? `      ${initCheck};`
+        : `      ${T.assertKept}(${JSON.stringify(e.name)}, () => ${initCheck});`,
+      "    }",
+    );
+  }
 
   const getters: string[] = [];
   getters.push(`  get id(): ${TT.Ids}.${e.name}Id { return this._id; }`);
@@ -600,7 +597,7 @@ function renderEntity(
     const type = renderModuleType(f.type);
     const slot = `this.${tsBackingSlot(f.name)}`;
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${e.isRoot ? type : readOnlyListType(type, f.type)} { return ${holdsDates(f.type) ? ownValue(slot, f.type) : slot}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${e.isRoot ? type : readOnlyListType(type, f.type)} { return ${holdsDates(f.type) ? tsBare(ownValue(slot, f.type)) : slot}; }`,
     );
   }
   for (const f of provFields) {
@@ -615,7 +612,7 @@ function renderEntity(
   }
   for (const d of e.derived) {
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderModuleType(d.type)} { return ${ownValueOf(renderModuleExpr(d.expr), d.expr, d.type)}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderModuleType(d.type)} { return ${tsBare(ownValueOf(renderModuleExpr(d.expr), d.expr, d.type))}; }`,
     );
   }
   // `JSON.stringify` would send every stored field, masked and `secret` ones
@@ -658,10 +655,11 @@ function renderEntity(
     // block form (domain-services.md rev. 4) emits its lowered statements.
     if ("expr" in fn.body) {
       return [
-        `${head} { return ${ownValueOf(renderModuleExpr(fn.body.expr, foldCtx), fn.body.expr, fn.returnType)}; }`,
+        `${head} { return ${tsBare(ownValueOf(renderModuleExpr(fn.body.expr, foldCtx), fn.body.expr, fn.returnType))}; }`,
+        "",
       ];
     }
-    return [`${head} {`, renderTsStatements(fn.body.stmts, false, undefined, foldCtx), `  }`];
+    return [`${head} {`, renderTsStatements(fn.body.stmts, false, undefined, foldCtx), `  }`, ""];
   });
 
   // Extern extension points (extern-domain-extension-point.md §3a,
@@ -701,7 +699,7 @@ function renderEntity(
   // to such an operation (`loom.exists-outside-query#guarded-call`).
   const whenGate = (op: (typeof e.operations)[number]): string | null =>
     op.when && !readsRepository(op.when)
-      ? `    if (!(${renderModuleExpr(op.when)})) throw new ${T.DisallowedError}(${JSON.stringify(
+      ? `    if (${tsNot(renderModuleExpr(op.when))}) throw new ${T.DisallowedError}(${JSON.stringify(
           disallowedDetail(op.name, e.name),
         )});`
       : null;
@@ -769,7 +767,7 @@ function renderEntity(
         ops.push(`    return this.${hookName}(${callArgs});`);
       } else {
         ops.push(`    this.${hookName}(${callArgs});`);
-        ops.push(`    ${assertAfter(op)};`);
+        if (checked) ops.push(`    ${assertAfter(op)};`);
       }
       ops.push("  }");
       ops.push("");
@@ -823,7 +821,7 @@ function renderEntity(
       domainFloorCodes: ctx,
       owner: e,
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
-      ...(op.returnType && e.invariants.length > 0
+      ...(op.returnType && checked
         ? {
             assertBeforeReturn: assertAfter(op),
             assertReturnType: retType,
@@ -876,7 +874,7 @@ function renderEntity(
     }
     if (body.length > 0) ops.push(body);
     if (e.builtin) ops.push(`    this._runtimeEffect = ${JSON.stringify(op.name)};`);
-    if (!op.returnType) {
+    if (!op.returnType && checked) {
       ops.push(`    ${assertAfter(op)};`);
     }
     ops.push("  }");
@@ -903,8 +901,8 @@ function renderEntity(
       : `${text}, "invariant"`;
     if (!emitTrace) {
       const check = inv.guard
-        ? `if ((${renderModuleExpr(inv.guard)}) && !(${renderModuleExpr(inv.expr)}))`
-        : `if (!(${renderModuleExpr(inv.expr)}))`;
+        ? `if (${tsAndOperand(renderModuleExpr(inv.guard), inv.guard)} && ${tsNot(renderModuleExpr(inv.expr))})`
+        : `if (${tsNot(renderModuleExpr(inv.expr))})`;
       return `    ${check} throw new ${T.DomainError}(${exprSrc});`;
     }
     const ok = `__holds_${i}`;
@@ -1061,7 +1059,7 @@ function renderEntity(
   const newSelfCallee = isExternRoot ? "new this" : `new ${e.name}`;
   const factoryHead = (name: string, param: string, ret: string): string =>
     isExternRoot
-      ? `  static ${name}<T extends ${className}>(this: new (state: ${stateLiteral}, skipInvariants?: boolean) => T, ${param}): T {`
+      ? `  static ${name}<T extends ${className}>(this: new (${ctorParams("?: boolean")}) => T, ${param}): T {`
       : `  static ${name}(${param}): ${ret} {`;
   // Event-sourced create factory (appliers A2.2): an event-sourced
   // aggregate is constructed from its creation event, not by writing state.
@@ -1091,7 +1089,7 @@ function renderEntity(
       }),
       ...provFields.map((f) => `${f.name}_provenance: null`),
       ...e.contains.map((c) => `${c.name}: ${c.collection ? "[]" : "null"}`),
-    ].join(", ")} } as unknown as ${stateLiteral}`;
+    ].join(", ")} } as unknown as ${state}`;
   const esCreate = e.creates?.[0];
   const esCreateFactory =
     e.isRoot && e.eventSourced && esCreate
@@ -1103,11 +1101,11 @@ function renderEntity(
               .join("; ")} }`,
             e.name,
           ),
-          `    const inst = ${newSelf(`${emptyShell(`id: ${T.Ids}.new${e.name}Id()`)}, true`)};`,
+          `    const inst = ${newSelf(`${emptyShell(`id: ${T.Ids}.new${e.name}Id()`)}${trusted}`)};`,
           `    inst._init(${esCreate.params.map((p) => `input.${p.name}`).join(", ")});`,
-          emitTrace
-            ? `    inst.${assertName}(${JSON.stringify(esCreate.name)});`
-            : `    inst.${assertName}();`,
+          ...(checked
+            ? [`    inst.${assertName}(${emitTrace ? JSON.stringify(esCreate.name) : ""});`]
+            : []),
           `    return inst;`,
           `  }`,
           "",
@@ -1402,10 +1400,10 @@ function renderEntity(
           "  }",
           "",
           isExternRoot
-            ? `  static _fromEvents<T extends ${className}>(this: new (state: ${stateLiteral}, skipInvariants?: boolean) => T, id: ${TT.Ids}.${e.name}Id, events: ${TT.Events}.DomainEvent[]): T {`
+            ? `  static _fromEvents<T extends ${className}>(this: new (${ctorParams("?: boolean")}) => T, id: ${TT.Ids}.${e.name}Id, events: ${TT.Events}.DomainEvent[]): T {`
             : `  static _fromEvents(id: ${TT.Ids}.${e.name}Id, events: ${TT.Events}.DomainEvent[]): ${e.name} {`,
           isExternRoot
-            ? `    const inst = new this(${emptyShell("id")}, true);`
+            ? `    const inst = new this(${emptyShell("id")}${trusted});`
             : `    const inst = ${e.name}._rehydrate(${emptyShell("id")});`,
           ...(foldsParts
             ? [
@@ -1423,14 +1421,21 @@ function renderEntity(
       : [];
 
   return lines(
+    `interface ${state} {`,
+    ...stateFields.map((s) => `  ${s};`),
+    "}",
+    "",
     `export ${isExternRoot ? "abstract " : ""}class ${className} {`,
     ...fieldDecls,
-    `  ${ctorVis} constructor(state: ${stateLiteral}, skipInvariants = false) {`,
+    "",
+    `  ${ctorVis} constructor(${ctorParams(" = false")}) {`,
     ...ctorAssignments,
     "  }",
     "",
     ...getters,
+    "",
     ...externHookLines,
+    ...(externHookLines.length > 0 ? [""] : []),
     ...fns,
     ...ops,
     ...provDrain,
@@ -1445,23 +1450,29 @@ function renderEntity(
     // each call site (ctor → "<init>", per-op → op name, extern public
     // wrapper → "extern") so the invariant_evaluated trace line carries
     // op context.  Trace off: byte-identical no-arg signature.
-    emitTrace
-      ? `  private ${assertName}(__op: string): void {`
-      : `  private ${assertName}(): void {`,
-    ...invariants,
+    ...(checked
+      ? [
+          `  private ${assertName}(${emitTrace ? "__op: string" : ""}): void {`,
+          ...invariants,
+          "  }",
+          "",
+        ]
+      : []),
+    ...(e.isRoot
+      ? []
+      : [
+          factoryHead("_create", `state: ${createState}`, e.name),
+          `    return ${createBody};`,
+          "  }",
+          "",
+        ]),
+    checked
+      ? "  /** @internal Repository only: a stored row is trusted, so no rule is checked. */"
+      : "  /** @internal Repository only: a stored row is trusted. */",
+    factoryHead("_rehydrate", `state: ${state}`, e.name),
+    `    return ${newSelf(`state${trusted}`)};`,
     "  }",
-    "",
-    factoryHead("_create", `state: ${createStateLiteral}`, e.name),
-    `    return ${createBody};`,
-    "  }",
-    "",
-    "  /** Reconstitution from the store — trusts persisted state, so no",
-    "   *  invariant run: invariants guard transitions (create + operations),",
-    "   *  not loads.  Repository hydration only; domain code constructs via",
-    "   *  `create`/`_create`, which assert. */",
-    factoryHead("_rehydrate", `state: ${stateLiteral}`, e.name),
-    `    return ${newSelf("state, true")};`,
-    "  }",
+    ...(createFactory.length + esCreateFactory.length > 0 ? [""] : []),
     ...createFactory,
     ...esCreateFactory,
     "}",

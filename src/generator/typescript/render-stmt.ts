@@ -29,6 +29,7 @@ import {
 } from "./render-expr.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
+import { tsBare, tsEntry, tsNot } from "./ts-syntax.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 
 // ---------------------------------------------------------------------------
@@ -252,7 +253,7 @@ function tsStmtTarget(
     requires: (s) =>
       // Authorization gate — surfaces as 403 via the route-level
       // ForbiddenError catch in the per-aggregate routes file.
-      `${INDENT}if (!(${rx(s.expr)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${s.source}`)});`,
+      `${INDENT}if (${tsNot(rx(s.expr))}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${s.source}`)});`,
 
     let: (s) =>
       // `let`-names may collide with a JS reserved word; escape consistently
@@ -260,7 +261,7 @@ function tsStmtTarget(
       `${INDENT}const ${escapeTsIdent(s.name)} = ${rx(s.expr)};`,
 
     assign: (s, ix) => {
-      const base = `${INDENT}${renderPath(s.target)} = ${ownValueOf(rx(s.value), s.value, s.targetType)};`;
+      const base = `${INDENT}${renderPath(s.target)} = ${tsBare(ownValueOf(rx(s.value), s.value, s.targetType))};`;
       // NOTE the wrap ORDER: node puts `value_computed` OUTSIDE the provenance
       // capture; .NET / java / python put it inside.  Preserved verbatim — see
       // `withValueComputed`.
@@ -302,7 +303,7 @@ function tsStmtTarget(
         const dates = datesOf(value);
         return dates ? ownValueOf(rx(value), value, dates) : rx(value);
       };
-      const fields = s.fields.map((f) => `${f.name}: ${field(f.value)}`).join(", ");
+      const fields = s.fields.map((f) => tsEntry(f.name, field(f.value))).join(", ");
       const ev = `{ type: ${JSON.stringify(s.eventName)}, ${fields} }`;
       // Event-sourced: record the event and fold it immediately, so the
       // aggregate's in-memory state reflects the transition before the
@@ -481,7 +482,7 @@ function precondition(
     ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer({ expr }))}${params ? `, ${params}` : ""})`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;
   if (!traceCtx.emitTrace) {
-    return `${INDENT}if (!(${rx(expr)})) ${thrown};`;
+    return `${INDENT}if (${tsNot(rx(expr))}) ${thrown};`;
   }
   const ok = `__holds_${index}`;
   return [
