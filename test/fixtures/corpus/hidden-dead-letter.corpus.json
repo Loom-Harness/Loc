@@ -17,6 +17,13 @@
       "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"
     }
   },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal in `this.error != null`: the pass types it never?, the IR's untyped null literal carries the string placeholder",
+      "issue": "#8478"
+    }
+  },
   "authzLadder": {
     "//": "The dead-letter gates admit only an `operator`; neither harness principal is one, so both arms are refused.  No gate reads a row, so the seeded note's id addresses the by-id routes.",
     "seed": {
