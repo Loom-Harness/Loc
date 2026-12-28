@@ -14,7 +14,8 @@
 //   plain       no event is durable, so nothing claims
 //
 // A workflow's request starts are called over HTTP, two at once beside a reaction
-// of the same instance.
+// of the same instance: one start per instance is answered, the others get 409 and
+// change nothing.
 //
 //   node fold-concurrency.mjs              drizzle, on PGlite: one session, so it
 //                                          shows only that each is one transaction
@@ -127,7 +128,7 @@ export async function run() {
       await together(order, [...starts, W.tallyOnPaid, W.tallyOnSent, W.ledgerOnPaid]);
     }
     const [tallies] = await q("select sum(kept)::int as kept, sum(packed)::int as packed, sum(paid)::int as paid, sum(sent)::int as sent from shop.tallies");
-    // Two requests and a reaction of one instance at once, after a first request.
+    // Two more starts and a reaction of one instance at once, after its start.
     const apps = replicas.map((db) => createApp(db));
     const codes = {};
     const logged = {};
@@ -140,7 +141,7 @@ export async function run() {
       await visit(0, order);
       await Promise.all([visit(0, order), visit(1, order), together(order, [W.visitOnPaid])]);
     }
-    // Two requests that start one stream at once, then two that continue it.
+    // Two requests that start one stream at once, then two more.
     for (const orderId of orders)
       for (let round = 0; round < 2; round++) await Promise.all([0, 1].map((i) => start(i, "log", { orderId }, logged)));
     const [calls] = await q("select count(*)::int as calls from shop.shop_events where stream_type = 'Log'");
@@ -163,16 +164,16 @@ async function check(database) {
   const want = {
     folds: { rows: ORDERS, kept: 2 * ORDERS, packed: 2.5 * ORDERS, paid: 2 * ORDERS, sent: 2 * ORDERS },
     state: { kept: 2 * ORDERS, packed: 2 * ORDERS, paid: ORDERS, sent: ORDERS },
-    requests: { visits: 3 * ORDERS, paid: ORDERS, codes: { 204: 3 * ORDERS } },
-    streamRequests: { calls: 4 * ORDERS, codes: { 204: 4 * ORDERS } },
+    requests: { visits: ORDERS, paid: ORDERS, codes: { 204: ORDERS, 409: 2 * ORDERS } },
+    streamRequests: { calls: ORDERS, codes: { 204: ORDERS, 409: 3 * ORDERS } },
     stream: { counted: 5 * ORDERS, failed: 0 },
   };
   const said = {
-    folds: "folds of one projection row",
-    state: "reactions of one workflow instance",
-    requests: "requests and a reaction of one workflow instance",
-    streamRequests: "requests of one event-sourced instance",
-    stream: "reactions of one event-sourced instance",
+    folds: "folds of one projection row at once are each kept",
+    state: "reactions of one workflow instance at once are each kept",
+    requests: "of the starts of one workflow instance one is answered, and a reaction beside them is kept",
+    streamRequests: "of the starts of one event-sourced instance at once one is answered",
+    stream: "reactions of one event-sourced instance at once are each kept",
   };
   for (const claiming of [true, false]) {
     const genDir = mkdtempSync(join(tmpdir(), "loom-fold-concurrency-"));
@@ -203,7 +204,7 @@ async function check(database) {
       try {
         const got = await run();
         for (const [part, name] of Object.entries(said))
-          checks.push({ name: `${mode}: ${name} at once are each kept`, ok: J(got[part]) === J(want[part]), detail: { got: got[part], want: want[part] } });
+          checks.push({ name: `${mode}: ${name}`, ok: J(got[part]) === J(want[part]), detail: { got: got[part], want: want[part] } });
       } finally {
         process.chdir(cwd);
       }
