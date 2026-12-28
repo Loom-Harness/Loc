@@ -1,2 +1,3 @@
 `ProjectionQueryIR.rowMasks` and `joinMasks` are absent on every projection
 no mask nulls in part; the frozen refusal reads the first.
+Kept: a join's `context` and a fold's `eventContext`, absent for the projection's own context.
