@@ -10,6 +10,7 @@ import type {
 import type { TenantContextPlan } from "../../ir/util/current-tenant.js";
 import { AUTH_BASE_PATH } from "../../util/api-base.js";
 import { plural, upperFirst } from "../../util/naming.js";
+import { HANDSHAKE_PATHS, SIGN_IN_FREE_PATHS } from "../../util/platform-paths.js";
 import { CURRENT_TENANT_HEADER } from "../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
@@ -1154,10 +1155,9 @@ function renderMiddleware(
   // redirect handshake (/auth/login|callback|logout) joins it: those must be
   // reachable without a verified principal; /auth/me stays protected.
   const handshakeBypass = `
-        "${AUTH_BASE_PATH}/login",
-        "${AUTH_BASE_PATH}/callback",
-        "${AUTH_BASE_PATH}/logout",
-        "${AUTH_BASE_PATH}/refresh",`;
+${Object.values(HANDSHAKE_PATHS)
+  .map((p) => `        "${p}",`)
+  .join("\n")}`;
   // The operating-scope switch gate (`currentTenant`), once the
   // principal is attached and BEFORE `_next`: the home tenant is the tenancy
   // claim ("" when absent).  An absent / empty `x-tenant-context` operates in the
@@ -1254,11 +1254,9 @@ public sealed class UserMiddleware
 {
     private static readonly string[] BypassPrefixes = new[]
     {
-        "/health",
-        "/ready",
-        "/metrics",
-        "/openapi.json",
-        "/swagger",
+${SIGN_IN_FREE_PATHS.filter((p) => p !== TEST_RESET_PATH)
+  .map((p) => `        "${p}",`)
+  .join("\n")}
         // The dev-only state reset (src/util/test-reset.ts) — infra, not
         // domain surface, so an auth-bearing system's e2e suite need not mint
         // a principal just to empty a table.  Not an auth bypass: the route

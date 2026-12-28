@@ -1,0 +1,665 @@
+{
+  "case": "service-principal-gates",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/book",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/book",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/bookings",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/bookings",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/book",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/book",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/bookings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "amount": 2,
+            "cancelled": false,
+            "guest": "gus",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "trial": true
+          },
+          {
+            "amount": 3,
+            "cancelled": false,
+            "guest": "gus",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "trial": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/bookings/{id}/confirm",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings/{id}/confirm",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/book/{id}/loaded",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/book/{id}/loaded",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/bookings/{id}/cancel",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings/{id}/cancel",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "DELETE",
+      "path": "/api/bookings/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/book/confirm",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/book/spend",
+      "status": 422,
+      "body": {
+        "code": "Desk.Booking.spend.rule.cheap",
+        "detail": "Cheap",
+        "errors": [
+          {
+            "code": "Desk.Booking.spend.rule.cheap",
+            "message": "Cheap",
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/book/spend",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/bookings/{id}/spend",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings/{id}/spend",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/book/cancel",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/book/cancel",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/book/cancel",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/bookings/{id}",
+      "status": 200,
+      "body": {
+        "amount": 5,
+        "cancelled": false,
+        "guest": "gus",
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "trial": false
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/bookings/{id}",
+      "status": 200,
+      "body": {
+        "amount": 5,
+        "cancelled": false,
+        "guest": "gus",
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "trial": false
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/bookings/{id}",
+      "status": 200,
+      "body": {
+        "amount": 2,
+        "cancelled": true,
+        "guest": "gus",
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "trial": true
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/book/{id}/loaded",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/bookings/{id}",
+      "status": 200,
+      "body": {
+        "amount": 9,
+        "cancelled": false,
+        "guest": "gus",
+        "id": "<volatile:key>",
+        "rowVersion": 3,
+        "trial": false
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/bookings/{id}/spend",
+      "status": 422,
+      "body": {
+        "code": "Desk.Booking.spend.rule.cheap",
+        "detail": "Cheap",
+        "errors": [
+          {
+            "code": "Desk.Booking.spend.rule.cheap",
+            "message": "Cheap",
+            "params": {
+              "amount": 9,
+              "limit": 1
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/bookings/{id}/spend",
+        "params": {
+          "amount": 9,
+          "limit": 1
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/book/void",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/bookings/{id}",
+      "status": 200,
+      "body": {
+        "amount": 9,
+        "cancelled": true,
+        "guest": "gus",
+        "id": "<volatile:key>",
+        "rowVersion": 4,
+        "trial": false
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/book/drop",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/bookings",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 25,
+      "method": "PATCH",
+      "path": "/api/book",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/book",
+        "instance": "/api/book",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/book",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/book",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage",
+          "desk.bookingsConfirm"
+        ],
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/book/{id}/loaded",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Booking {id} not found",
+        "instance": "/api/book/{id}/loaded",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/book/{id}/loaded",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Booking {id} not found",
+        "instance": "/api/book/{id}/loaded",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/book/{id}/loaded",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Booking {id} not found",
+        "instance": "/api/book/{id}/loaded",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/bookings",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/bookings",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/bookings",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/bookings/{id}/confirm",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings/{id}/confirm",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/bookings/{id}/confirm",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/bookings/{id}/spend",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings/{id}/spend",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/bookings/{id}/spend",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/bookings/{id}/cancel",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings/{id}/cancel",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/bookings/{id}/cancel",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/book/{id}/loaded",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/book/{id}/loaded",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/book/{id}/loaded",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/bookings/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/bookings/{id}",
+      "status": 200,
+      "body": {
+        "amount": 9,
+        "cancelled": true,
+        "guest": "ladder",
+        "id": "<volatile:key>",
+        "rowVersion": 5,
+        "trial": true
+      }
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/bookings",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/bookings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "amount": 9,
+            "cancelled": true,
+            "guest": "ladder",
+            "id": "<volatile:key>",
+            "rowVersion": 5,
+            "trial": true
+          },
+          {
+            "amount": 0,
+            "cancelled": false,
+            "guest": "gus",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "trial": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 48,
+      "method": "DELETE",
+      "path": "/api/bookings/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "DELETE",
+      "path": "/api/bookings/{id}",
+      "status": 204,
+      "body": ""
+    }
+  ]
+}

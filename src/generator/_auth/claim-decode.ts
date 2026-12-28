@@ -13,6 +13,10 @@
 //   - required claim, absent or malformed  → the token is rejected (401)
 //   - list claim → malformed elements are dropped; absent → the empty list
 //
+// Node differs in one thing: it refuses the token (401) for a malformed claim
+// that is optional or an element of a list too, because read as absent it would
+// pass a gate that asks for `null` (`describesPrincipal` in the emitted verifier).
+//
 // Only identifier-shaped claims are checked: a `guid`, or an `X id` whose id
 // value type is `guid` — every aggregate id lowers to one — must be a UUID.
 // Any other id value type has no format checked here.

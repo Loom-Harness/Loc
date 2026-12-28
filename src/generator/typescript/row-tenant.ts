@@ -3,6 +3,7 @@
 // tenant than the caller's they leave the user behind.
 
 import type { AggregateIR } from "../../ir/types/loom-ir.js";
+import { tenantFieldName } from "../../ir/util/tenant-field.js";
 import { eventsCarryRowTenant } from "../../ir/util/tenant-stance.js";
 import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
@@ -21,8 +22,8 @@ export function crossOrgSaveCheck(indent: string): string {
 /** The tenant of `row` its events are raised in, as an expression, or undefined when
  *  they carry the caller's. */
 export function rowTenantOf(
-  agg: Pick<AggregateIR, "capabilities" | "persistedAs">,
+  agg: Pick<AggregateIR, "name" | "fields" | "capabilities" | "persistedAs">,
   row = "aggregate",
 ): string | undefined {
-  return eventsCarryRowTenant(agg) ? `${row}.tenantId` : undefined;
+  return eventsCarryRowTenant(agg) ? `${row}.${tenantFieldName(agg)}` : undefined;
 }

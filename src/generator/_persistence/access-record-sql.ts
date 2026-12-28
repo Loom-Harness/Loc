@@ -21,7 +21,6 @@ import { aggregateTableName } from "../../ir/enrich/storage-names.js";
 import { accessRecord } from "../../ir/plan/access-record.js";
 import type { SystemIR } from "../../ir/types/loom-ir.js";
 import { resolveContextSchema } from "../../ir/util/resolve-datasource.js";
-import { TENANT_OWNED_TENANT_ID_FIELD } from "../../ir/util/tenant-stance.js";
 import { snake } from "../../util/naming.js";
 import { ACCESS_RECORD_FIELDS as F } from "../../util/principal.js";
 
@@ -47,9 +46,10 @@ const q = (field: string): string => `"${snake(field)}"`;
 
 const UTC_TODAY = `(clock_timestamp() AT TIME ZONE 'UTC')::date`;
 
-/** The three statements over `table` (an {@link accessRecordTableSql} result). */
-export function accessRecordStatements(table: string): AccessRecordStatements {
-  const tenant = q(TENANT_OWNED_TENANT_ID_FIELD);
+/** The three statements over `table` (an {@link accessRecordTableSql} result),
+ *  whose rows name their tenant in `tenantField`. */
+export function accessRecordStatements(table: string, tenantField: string): AccessRecordStatements {
+  const tenant = q(tenantField);
   const [actor, reason, firstSeen, lastSeen, count] = [
     q(F.actor),
     q(F.reason),

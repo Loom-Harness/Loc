@@ -33,6 +33,7 @@ import {
   untestedPrincipalReads,
   untestedPrincipalReadsInWorkflowStmt,
 } from "../util/principal-presence.js";
+import { callerStatements } from "../util/run-as.js";
 import { classifyTenantStance } from "../util/tenant-stance.js";
 import { walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
 import { handlerFor } from "./command-bus.js";
@@ -183,7 +184,7 @@ class RouteReads {
     if (tests ? untestedPrincipalReads(countedBy).length > 0 : readsUser(countedBy)) {
       this.note(site);
     }
-    for (const read of workflowBodyReads(statements, this.ctx, [returnValue])) {
+    for (const read of workflowBodyReads(callerStatements(statements), this.ctx, [returnValue])) {
       this.rowFilters(read.aggName, read.ignoring);
     }
     let present = false;

@@ -1,5 +1,6 @@
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { isRequiredCreateInput, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
+import { workflowStartOperation } from "../../../ir/plan/command-bus.js";
 import { createRequestFields } from "../../../ir/plan/create-request.js";
 import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import {
@@ -80,7 +81,6 @@ import {
   opGetById,
   opHandler,
   opList,
-  opWorkflow,
   opWorkflowInstanceById,
   opWorkflowInstances,
   SCHEMA_NAMES,
@@ -728,7 +728,7 @@ function apiOperations(
       method: "post",
       path: `/workflows/${snake(wf.name)}`,
       summary: `Run ${wf.name} workflow`,
-      operationId: camelId(opWorkflow(wf.name)),
+      operationId: camelId(workflowStartOperation(wf)),
       tags: ["workflows"],
       parameters: [],
       requestBody: jsonRequestBody(
