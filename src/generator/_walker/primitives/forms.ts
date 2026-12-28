@@ -758,7 +758,7 @@ function prepareFormFields(
     fieldTokens: (vm: FormFieldVM) => formFieldModelTextTokens(ctx, vm),
     partName: (part: string) =>
       part === "Controller"
-        ? (ctx.pack.references && ctx.target.reference?.("react-hook-form", part)) || part
+        ? (ctx.pack.references && ctx.target.reference?.(FORM_RUNTIME, part)) || part
         : packName(ctx, "field-input-string", part),
     optionalGroup: optionalGroupRendererFor(ctx.target.framework),
     arrayInput: arrayInputRendererFor(ctx.target.framework, isReferencePair(ctx)),
