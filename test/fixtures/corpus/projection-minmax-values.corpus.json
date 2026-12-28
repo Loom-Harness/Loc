@@ -1,0 +1,8 @@
+{
+  "title": "`min()` / `max()` in a query-time projection over an instant, a text and an enum — whole-table and grouped, over a required and an optional column, over no rows, and read in a handler",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the frozen backends coerce every such answer as a number."
+}
