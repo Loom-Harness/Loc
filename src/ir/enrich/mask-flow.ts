@@ -616,7 +616,7 @@ function enter(
 /** Read what a loop or a lambda runs once per row.  A turn reads what the ones before
  *  it wrote, so it is read until a turn adds nothing; `ended` counts what else a turn
  *  brings the next. */
-function turns<T>(f: Frame, run: () => T, ended: () => number = () => 0): T {
+function turns<T>(f: Frame, ended: () => number, run: () => T): T {
   const known = (): number => ended() + (f.written?.count() ?? 0);
   for (;;) {
     const before = known();
@@ -1015,7 +1015,9 @@ function flowOf(e: ExprIR, f: Frame): Flow {
  *  shows how many rows there are, and `any` and `all` stop at the first that decides. */
 function perRow(e: Extract<ExprIR, { kind: "lambda" }>, rows: Flow, op: string, f: Frame): Flow {
   const each = inBranch(withLocal(f, e.param, rows), rows.own);
-  return turns(f, () => {
+  // A lambda ends nothing but itself.
+  const ended = (): number => 0;
+  return turns(f, ended, () => {
     const answer = flowOf(e, each);
     const stops = op === "any" || op === "all" ? whole(answer) : NONE;
     return stops.size > 0 ? flowOf(e, inBranch(each, stops)) : answer;
@@ -1186,8 +1188,8 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
         // A turn runs only where none before it ended the body.
         const turn = turns(
           f,
-          () => branchFlow(s.body, inBranch(row, union(whole(rows), ends.ended()))),
           () => ends.ended().size,
+          () => branchFlow(s.body, inBranch(row, union(whole(rows), ends.ended()))),
         );
         add(turn);
         f = inBranch(f, ends.ended());
