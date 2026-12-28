@@ -9,7 +9,7 @@
 //   - `Cleanup`: an event about a row that is gone starts it all the same.
 system WorkflowStateReferences {
   roles { clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Desk {
@@ -97,11 +97,11 @@ system WorkflowStateReferences {
   }
 
   test e2e "a workflow's state and a folded row hold references their save admits" against d {
-    as { id: "gina", tenantId: "globex", role: "clerk" }
+    as { id: "gina", tenantId: "00000000-0000-4000-8000-0000000000b1", role: "clerk" }
     let far = DeskApi.createNote(text: "far")
     let gamma = DeskApi.createClient(name: "Gamma")
 
-    as { id: "ada", tenantId: "acme", role: "clerk" }
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let a = DeskApi.createNote(text: "a")
     let b = DeskApi.createNote(text: "b")
     let ann = DeskApi.createClient(name: "Ann")
