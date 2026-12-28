@@ -352,7 +352,9 @@ describe("the attack sweep", () => {
     expect(r.notReached).toEqual([]);
     expect(r.unmarked).toEqual([]);
     expect(r.unlisted).toEqual(["GET /events"]);
-    expect(r.callers).toHaveLength(6);
+    expect(r.callers).toHaveLength(7);
+    // A signed-in user of no tenant asks too.
+    expect(r.callers.at(-1)).toMatch(/^nowhere/);
   });
 
   const PLANTS: readonly [Leak, string][] = [

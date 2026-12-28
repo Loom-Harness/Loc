@@ -24,7 +24,6 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
-import { loweredAggregate } from "../ir/types/lowered.js";
 import {
   columnNamingOf,
   columnOf,
@@ -43,13 +42,13 @@ import { fieldMask } from "../ir/util/mask-of.js";
 import { declaredRoleGrants } from "../ir/util/role-names.js";
 import { aggregatesAskedByScopes } from "../ir/util/scope-asks.js";
 import { tenantField } from "../ir/util/tenant-field.js";
+import { sharedTenantFilter } from "../ir/util/tenant-filter.js";
 import { classifyTenantStance, eventOrg } from "../ir/util/tenant-stance.js";
 import { walkExprChildren, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { runtimeTableStore } from "../util/builtin-aggregates.js";
 import { ACCESS_RECORD, AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
-import { PRINCIPAL_OPERATING_TENANT } from "../util/principal.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
 
 /** How a model-owned table's rows relate to the caller's tenant. */
@@ -190,6 +189,8 @@ export interface AskedRow {
 
 /** The parked deliveries of a context, which its `DeadLetter` reads. */
 export interface ParkedRows {
+  /** The runtime table that holds them, by role. */
+  readonly table: string;
   /** An event the context declares: another's rows are no dead letters of it. */
   readonly event: string;
 }
@@ -268,8 +269,9 @@ function factsOf(
   for (const ctx of contexts) {
     const system = writtenByEvents(ctx, contexts);
     for (const agg of ctx.aggregates) {
-      if (agg.builtin && runtimeTableStore(agg.name) && ctx.events[0]) {
-        parked.push({ event: ctx.events[0].name });
+      const store = agg.builtin ? runtimeTableStore(agg.name) : undefined;
+      if (store && ctx.events[0]) {
+        parked.push({ table: store.table, event: ctx.events[0].name });
         predicates.push(
           ...ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate),
         );
@@ -304,7 +306,7 @@ function factsOf(
         ...(crossTenant ? { crossTenant } : {}),
         ...(reach ? { reach } : {}),
         ...(shares ? { shares } : {}),
-        ...tenantFilterOf(sys, agg, ownership),
+        ...(ownership === "shared" ? sharedTenantFilter(sys, agg) : {}),
         read,
         hidden,
         columns: columnsOf(agg.fields),
@@ -519,28 +521,6 @@ function ownershipOf(sys: SystemIR, agg: AggregateIR): RowOwnership {
   if (stance === "registry") return "registry";
   if (stance !== "tenantOwned") return "shared";
   return "tenant";
-}
-
-/** The field a filter of a shared aggregate compares with the caller's tenant. */
-function tenantFilterOf(
-  sys: SystemIR,
-  agg: AggregateIR,
-  ownership: RowOwnership,
-): Pick<TableFacts, "tenantFilter"> {
-  if (ownership !== "shared" || !sys.tenancy) return {};
-  const claims = [PRINCIPAL_OPERATING_TENANT, sys.tenancy.claimField];
-  const mine = (e: ExprIR): boolean =>
-    e.kind === "member" &&
-    e.receiver.kind === "ref" &&
-    e.receiver.refKind === "current-user" &&
-    claims.includes(e.member);
-  for (const e of loweredAggregate(agg).contextFilters.flatMap(conjuncts)) {
-    if (e.kind !== "binary" || e.op !== "==") continue;
-    const own = [e.left, e.right].find((x) => !mine(x));
-    if (own?.kind !== "member" || own.receiver.kind !== "this") continue;
-    if (mine(e.left) || mine(e.right)) return { tenantFilter: own.member };
-  }
-  return {};
 }
 
 function sharesOf(ctx: BoundedContextIR, agg: AggregateIR): RowShares | undefined {

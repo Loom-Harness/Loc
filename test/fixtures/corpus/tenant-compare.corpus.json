@@ -79,5 +79,12 @@
       "unauthorized": 403,
       "authorized": 403
     }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 1,
+      "why": "the seed row (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }

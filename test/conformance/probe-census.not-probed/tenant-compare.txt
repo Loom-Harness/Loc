@@ -1,0 +1,13 @@
+d: concurrency on GET /api/dead_letters/office/{id} :: no create operation for DeadLetter, so the gate cannot seed one
+d: concurrency on GET /api/orgs/{id} :: no create operation for Org, so the gate cannot seed one
+d: concurrency on POST /api/dead_letters/office/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
+d: concurrency on POST /api/dead_letters/office/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on GET /api/dead_letters/office/{id} :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/office/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/office/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one
+d: tenancy-floor on GET /api/dead_letters/office :: no create operation for DeadLetter, so the gate cannot seed one
+d: tenancy-floor on GET /api/dead_letters/office/{id} :: no create operation for DeadLetter, so the gate cannot seed one
+d: tenancy-floor on GET /api/orgs :: no create operation for Org, so the gate cannot seed one
+d: tenancy-floor on GET /api/orgs/{id} :: no create operation for Org, so the gate cannot seed one
+d: tenancy-floor on POST /api/dead_letters/office/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
+d: tenancy-floor on POST /api/dead_letters/office/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one

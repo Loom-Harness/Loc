@@ -41,7 +41,9 @@ describe("tenancy claim name — emitted principal reads follow the declaration"
     const stamp = await emitted("node", /audit-stamp\.ts$/);
     expect(stamp).toContain("tenant: currentUser.operatingTenant");
     const gate = await emitted("node", /auth\/middleware\.ts$/);
-    expect(gate).toContain('const homeTenant = String(claims.orgId ?? "");');
+    expect(gate).toContain(
+      "const homeTenant: string | null = claims.orgId ? String(claims.orgId) : null;",
+    );
   });
 
   it("every backend keeps the ROW column named `tenant_id` (the capability owns it)", async () => {

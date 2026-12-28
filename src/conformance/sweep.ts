@@ -746,7 +746,12 @@ class Sweep {
     const db = this.host.db;
     const letters = this.routes.filter((r) => /\/dead_letters\b/.test(r.path));
     if (!db || !this.facts.tenantSource || letters.length === 0) return;
-    for (const { event } of this.facts.parked ?? []) {
+    const outboxOf = (table: string) =>
+      // A deployable's own runtime tables carry a prefix of their own.
+      [...this.state.keys()].map(bareTable).find((t) => t.endsWith(table));
+    for (const { event, table } of this.facts.parked ?? []) {
+      const outbox = outboxOf(table);
+      if (outbox === undefined) continue;
       const parked: { id: string; mark: string; side: Owner }[] = [];
       for (const side of ["A", "B", undefined] as const) {
         const row = { id: this.uuid(), mark: this.token(), side };
@@ -761,7 +766,7 @@ class Sweep {
           dead_at: at,
           last_error: row.mark,
         };
-        if (await db.insert("__outbox", stored)) parked.push(row);
+        if (await db.insert(outbox, stored)) parked.push(row);
       }
       const before = await this.look();
       for (const caller of callers) {

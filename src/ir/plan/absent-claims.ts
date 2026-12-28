@@ -150,7 +150,7 @@ class Rewrite {
     const out = Array.isArray(node)
       ? this.items(node, scope)
       : Object.getPrototypeOf(node) === Object.prototype
-        ? this.compare(this.fields(node, scope), scope)
+        ? this.compared(this.fields(node, scope), scope)
         : node;
     if (shared) this.done.set(node, out);
     return out as T;
@@ -221,24 +221,32 @@ class Rewrite {
   /** The scope of `node[key]`: the right side of `&&` and `||` runs only where the
    *  left side is true, or false. */
   private beside(node: Fields, key: string, scope: Scope): Scope {
-    if (!this.compares || node.kind !== "binary" || key !== "right") return scope;
-    if (node.op !== "&&" && node.op !== "||") return scope;
-    const shown = heldWhere(node.left as ExprIR, node.op === "&&");
+    return key === "right" && isExpr(node) && node.kind === "binary"
+      ? this.after(node, scope)
+      : scope;
+  }
+
+  private after({ op, left }: Extract<ExprIR, { kind: "binary" }>, scope: Scope): Scope {
+    if (!this.compares || (op !== "&&" && op !== "||")) return scope;
+    const shown = heldWhere(left, op === "&&");
     return shown.length === 0 ? scope : { ...scope, held: new Set([...scope.held, ...shown]) };
+  }
+
+  private compared(node: Fields, scope: Scope): Fields | ExprIR {
+    return isExpr(node) ? this.compare(node, scope) : node;
   }
 
   /** `node`, or the tenant compare it is with the question whether there is a tenant:
    *  `==` is false without one and `!=` is its opposite. */
-  private compare(node: Fields, scope: Scope): Fields {
-    if (!this.compares || (node.kind !== "binary" && node.kind !== "method-call")) return node;
-    const e = node as unknown as ExprIR;
+  private compare(e: ExprIR, scope: Scope): ExprIR {
+    if (!this.compares || (e.kind !== "binary" && e.kind !== "method-call")) return e;
     const asked = tenantToAskFor(e, this.compares, scope.tenants, scope.held);
-    if (asked === undefined) return node;
+    if (asked === undefined) return e;
     const differs = e.kind === "binary" && e.op === "!=";
-    const guarded = differs
+    const inner = differs
       ? anyOf([{ ...present(asked), op: "==" } as ExprIR, e])
       : allOf([present(asked), e]);
-    return { kind: "paren", inner: guarded } as unknown as Fields;
+    return { kind: "paren", inner };
   }
 
   private split(split: Fields, scope: Scope): Fields {
@@ -273,10 +281,10 @@ class Rewrite {
       return where === e.where ? e : { ...e, where };
     }
     if (e.kind !== "binary") return e;
-    if (e.op === "==") return this.compare(e as unknown as Fields, scope) as unknown as ExprIR;
+    if (e.op === "==") return this.compare(e, scope);
     if (e.op !== "&&" && e.op !== "||") return e;
     const left = this.references(e.left, scope);
-    const right = this.references(e.right, this.beside(e as unknown as Fields, "right", scope));
+    const right = this.references(e.right, this.after(e, scope));
     return left === e.left && right === e.right ? e : { ...e, left, right };
   }
 }

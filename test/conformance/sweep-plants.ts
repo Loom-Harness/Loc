@@ -260,7 +260,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     edits: [
       {
         file: "platform/auth/middleware.ts",
-        find: "$/i.test(requested)) return null;",
+        find: "$/i.test(requested)) return undefined;",
         replace: "$/i.test(requested)) void 0;",
       },
     ],
