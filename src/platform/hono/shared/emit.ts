@@ -240,7 +240,7 @@ import {
 } from "../../../ir/plan/read-model-notices.js";
 import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
-import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { reachedWorkflowStarts, sentHandler } from "../../../ir/plan/route-handler.js";
 import { mountRounds } from "../../../ir/plan/route-order.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { servicePrincipals, usesWithUser } from "../../../ir/plan/service-principals.js";
@@ -1056,7 +1056,7 @@ ${limits ? LIMIT_BODY_TS : ""}${rawBody ? RAW_BODY_TS : ""}`;
 const LIMIT_BODY_TS = `
 /** A size as a person reads it: whole or tenths of a megabyte, else bytes. */
 const sizeOf = (bytes: number): string =>
-  bytes < 104858 ? \`\${bytes} bytes\` : \`\${Number((bytes / 1048576).toFixed(1))} MB\`;
+  bytes < 104858 ? \`\${bytes} bytes\` : \`\${Math.round(bytes / 104857.6) / 10} MB\`;
 
 /** Refuses a body over \`maxFor(path)\` bytes with ${RAW_BODY_TOO_LARGE}: by its Content-Length, or by
  *  counting where it has none, and then no more than the maximum is held.
@@ -1671,12 +1671,9 @@ export function generateTypeScriptForContexts(
   const answerContexts = contexts.map((c) => ({ ...c, payloads: answerRecords(c) }));
   const recordEntry = (ctx: EnrichedBoundedContextIR, record: string, fn: string): void => {
     const payload = ctx.payloads.find((p) => p.name === record);
-    const binding = handlerFor(ctx, record);
-    const returnType = binding?.returnType;
-    const handler = ctx.commandHandlers.find(
-      (h) => binding?.handler.form === "commandHandler" && h.name === binding.handler.name,
-    );
-    const patched = handler ? handlerPatchedFields(ctx, handler) : undefined;
+    const returnType = handlerFor(ctx, record)?.returnType;
+    const sent = sentHandler(ctx, record);
+    const patched = sent?.kind === "command" ? handlerPatchedFields(ctx, sent.handler) : undefined;
     sentRecords.set(`${ctx.name}.${record}`, {
       module: dispatchModule(ctx.name),
       fn,
