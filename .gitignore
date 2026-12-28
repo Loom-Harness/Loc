@@ -16,6 +16,7 @@ syntaxes/
 test-output/
 test-results/
 coverage/
+.vitest-reports/
 vscode/node_modules/
 vscode/out/
 vscode/server/

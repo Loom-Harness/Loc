@@ -70,6 +70,10 @@ function generate(name: string, source: string): { status: number; out: string; 
 const routes = (dir: string): string =>
   fs.readFileSync(path.join(dir, "api", "support-api", "routes.ts"), "utf8");
 
+/** What the routers answer an error with. */
+const errorAnswers = (dir: string): string =>
+  fs.readFileSync(path.join(dir, "api", "platform", "error-answers.ts"), "utf8");
+
 /** The gated functions the scaffolded command handlers act through. */
 const gates = (dir: string): string =>
   fs.readFileSync(path.join(dir, "api", "tickets", "ticket.gates.ts"), "utf8");
@@ -99,7 +103,7 @@ describe("the enforcement default on the node leg (`ddd generate system`)", () =
       'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "agent")) as boolean)) throw new ForbiddenError(',
     );
     // …and the generated handler maps that error to a 403 problem response.
-    expect(routes(r.dir)).toContain(
+    expect(errorAnswers(r.dir)).toContain(
       'return problem(403, "Forbidden", err.detail, "problem.forbidden");',
     );
   });

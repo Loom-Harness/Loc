@@ -152,7 +152,7 @@
         "errors": [
           {
             "code": "Billing.Invoice.rule.amountNotNegative",
-            "message": "Amount not negative",
+            "message": "Not met: amount not negative",
             "params": {
               "amountDue": -1
             },
@@ -176,7 +176,7 @@
         "errors": [
           {
             "code": "Billing.Invoice.rule.amountNotNegative",
-            "message": "Amount not negative",
+            "message": "Not met: amount not negative",
             "params": {
               "amountDue": -5
             },

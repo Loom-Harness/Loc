@@ -1,8 +1,12 @@
 // Whom an API suite's requests are signed in as, and the environment that tells
 // the suite: read by every host that runs one with tokens it mints itself.
 
+import type { AccessTokenShape } from "./auth-providers.js";
+
 /** The callers of a run, each as the payload of the token it is signed in with. */
 export interface SignInPlan {
+  /** What the server expects of an access token beside its claims. */
+  token: AccessTokenShape;
   /** The caller of a test that names none. */
   runner: Record<string, unknown>;
   /** One per `as { … }` principal, by its key in the suite. */

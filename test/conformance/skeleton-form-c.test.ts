@@ -65,7 +65,7 @@ describe.skipIf(!ENABLED)("skeleton form C under ddd conform --suite", () => {
     conform(loom, {
       suite: join(bundle, "tests/e2e"),
       config: {
-        harnessContract: 5,
+        harnessContract: 6,
         baseUrl: `http://127.0.0.1:${PORT}`,
         server: {
           command: "npm start",

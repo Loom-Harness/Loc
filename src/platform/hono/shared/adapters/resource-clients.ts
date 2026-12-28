@@ -11,6 +11,7 @@
 // see `generator/_adapters/persistence-surface.ts` for why.
 
 import type { Lines, ResourceAdapter } from "../../../../generator/_adapters/index.js";
+import { RABBIT_CONFIRM_TIMEOUT_MS } from "../../../../generator/_channels/delivery-policy.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import type { DataSourceIR, StorageIR } from "../../../../ir/types/loom-ir.js";
 import {
@@ -278,19 +279,57 @@ export const rabbitmqResourceAdapter: ResourceAdapter = {
   // `@types/amqplib` or the generated project fails strict tsc (TS7016).
   emitProjectDeps: () => ({ amqplib: "0.10.9", "@types/amqplib": "0.10.8" }),
   emitClientModule(resources): Lines {
-    const out: string[] = [`import * as amqp from "amqplib";`, ``];
+    const out: string[] = [
+      `import * as amqp from "amqplib";`,
+      ``,
+      `/** \`work\`, given up when the broker does not answer in time. */`,
+      `async function inTime<R>(work: Promise<R>): Promise<R> {`,
+      `  let late: ReturnType<typeof setTimeout> | undefined;`,
+      `  const refusal = new Promise<never>((_, reject) => {`,
+      `    late = setTimeout(() => reject(new Error("the broker did not confirm the message")), ${RABBIT_CONFIRM_TIMEOUT_MS});`,
+      `  });`,
+      `  return Promise.race([work, refusal]).finally(() => clearTimeout(late));`,
+      `}`,
+      ``,
+      `/** Resolves once the broker has confirmed the message \`send\` hands over.  A socket`,
+      ` *  write is no proof: a broker that dies then loses the message without a word. */`,
+      `function confirmed(send: (done: (err: unknown) => void) => unknown): Promise<void> {`,
+      `  return new Promise((resolve, reject) => {`,
+      `    send((err) => {`,
+      `      if (err) reject(err instanceof Error ? err : new Error(String(err)));`,
+      `      else resolve();`,
+      `    });`,
+      `  });`,
+      `}`,
+      ``,
+    ];
     for (const r of resources) {
-      out.push(`// queue '${r.name}' — channel opened lazily and cached.`);
+      out.push(`// queue '${r.name}' — channel opened by the first call and kept until it closes.`);
       out.push(
         `export const ${r.name}Url = process.env.${envVar(r.name)} || ${JSON.stringify(sidecarUrl(r, "rabbitmq"))};`,
       );
-      out.push(`let ${r.name}Channel: amqp.Channel | undefined;`);
-      out.push(`async function ${r.name}$channel(): Promise<amqp.Channel> {`);
-      out.push(`  if (!${r.name}Channel) {`);
-      out.push(`    const conn = await amqp.connect(${r.name}Url);`);
-      out.push(`    ${r.name}Channel = await conn.createChannel();`);
-      out.push(`  }`);
-      out.push(`  return ${r.name}Channel;`);
+      out.push(`let ${r.name}Channel: Promise<amqp.ConfirmChannel> | undefined;`);
+      out.push(`function ${r.name}$channel(): Promise<amqp.ConfirmChannel> {`);
+      out.push(`  if (${r.name}Channel) return ${r.name}Channel;`);
+      out.push(`  // The next call dials again.`);
+      out.push(`  const forget = (): void => {`);
+      out.push(`    if (${r.name}Channel === dialled) ${r.name}Channel = undefined;`);
+      out.push(`  };`);
+      out.push(`  const dialled = amqp.connect(${r.name}Url).then(async (conn) => {`);
+      out.push(`    // An error nobody listens for would end the process.`);
+      out.push(`    conn.on("error", () => undefined);`);
+      out.push(`    conn.on("close", forget);`);
+      out.push(`    const ch = await conn.createConfirmChannel();`);
+      out.push(`    ch.on("error", () => undefined);`);
+      out.push(`    ch.on("close", () => {`);
+      out.push(`      forget();`);
+      out.push(`      conn.close().catch(() => undefined);`);
+      out.push(`    });`);
+      out.push(`    return ch;`);
+      out.push(`  });`);
+      out.push(`  dialled.catch(forget);`);
+      out.push(`  ${r.name}Channel = dialled;`);
+      out.push(`  return dialled;`);
       out.push(`}`);
       out.push(``);
       // enqueue → default exchange, routing key = queue name (asserted).
@@ -298,9 +337,11 @@ export const rabbitmqResourceAdapter: ResourceAdapter = {
       // answers them and touches no message.  publish → named topic exchange.
       out.push(
         ...verb(r.name, "enqueue", "(message: unknown): Promise<void>", [
-          `const ch = await ${r.name}$channel();`,
-          `await ch.assertQueue("${r.name}", { durable: true });`,
-          `ch.sendToQueue("${r.name}", Buffer.from(JSON.stringify(message)), { persistent: true });`,
+          `await inTime((async () => {`,
+          `  const ch = await ${r.name}$channel();`,
+          `  await ch.assertQueue("${r.name}", { durable: true });`,
+          `  await confirmed((done) => ch.sendToQueue("${r.name}", Buffer.from(JSON.stringify(message)), { persistent: true }, done));`,
+          `})());`,
         ]),
         ...verb(r.name, "stats", "(): Promise<{ depth: number; consumers: number }>", [
           `const ch = await ${r.name}$channel();`,
@@ -308,9 +349,11 @@ export const rabbitmqResourceAdapter: ResourceAdapter = {
           `return { depth: q.messageCount, consumers: q.consumerCount };`,
         ]),
         ...verb(r.name, "publish", "(topic: string, message: unknown): Promise<void>", [
-          `const ch = await ${r.name}$channel();`,
-          `await ch.assertExchange("${r.name}", "topic", { durable: true });`,
-          `ch.publish("${r.name}", topic, Buffer.from(JSON.stringify(message)), { persistent: true });`,
+          `await inTime((async () => {`,
+          `  const ch = await ${r.name}$channel();`,
+          `  await ch.assertExchange("${r.name}", "topic", { durable: true });`,
+          `  await confirmed((done) => ch.publish("${r.name}", topic, Buffer.from(JSON.stringify(message)), { persistent: true }, done));`,
+          `})());`,
         ]),
       );
     }

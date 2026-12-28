@@ -259,6 +259,10 @@ client, so `orders.get("/orders")` on one is `loom.resource-verb-invalid`. (A
 typed surface over an *external* OpenAPI spec is still only proposed —
 [`proposals/contract-typed-resources.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/contract-typed-resources.md).)
 
+On `platform: node` a call that puts a message on a `rabbitmq` queue returns
+once the broker has confirmed that it holds the message, and fails while the
+broker is away. The next call after that connects again.
+
 ### Reading a queue's counters and a store's keys
 
 `jobs.stats()` reads a queue's counters and touches no message. It answers the

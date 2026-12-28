@@ -549,3 +549,43 @@ describe("a type the module declares for itself", () => {
     );
   });
 });
+
+describe("plain names of a slot", () => {
+  const react = (plain: string[]) =>
+    tsImportSlot("react", { order: ["Fragment", "useState"], plain });
+  const page = (lines: string[]) =>
+    finalizeTsModule(lines.join("\n"), { path: "src/pages/x.tsx", oneLineImports: true });
+
+  it("share the module's line with the referenced ones, in the slot's order", () => {
+    const out = page([
+      react(["Fragment"]),
+      tsImportSlot("router", { plain: ["Link as RouterLink", "type To"], inlineType: true }),
+      `const [a] = ${ref(tsNamed("react", "useState"))}(<Fragment />);`,
+    ]);
+    expect(out).toBe(
+      [
+        'import { Fragment, useState } from "react";',
+        'import { Link as RouterLink, type To } from "router";',
+        "const [a] = useState(<Fragment />);",
+      ].join("\n"),
+    );
+  });
+
+  it("are written beside an import of the same name from another module", () => {
+    const own = 'import Fragment from "../components/Fragment";';
+    expect(page([react(["Fragment"]), own, "<Fragment />;"])).toBe(
+      ['import { Fragment } from "react";', own, "<Fragment />;"].join("\n"),
+    );
+  });
+
+  it("are not written twice where a hand-written import already brings them", () => {
+    const own = 'import { Fragment } from "react";';
+    expect(page([react(["Fragment"]), own, "<Fragment />;"])).toBe(
+      [own, "<Fragment />;"].join("\n"),
+    );
+  });
+
+  it("must be import clauses", () => {
+    expect(() => page([react(["* as React"]), "x;"])).toThrow(/no import clause/);
+  });
+});

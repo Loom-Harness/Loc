@@ -22,7 +22,7 @@
         "errors": [
           {
             "code": "Shelf.Box.rule.marksSum",
-            "message": "Marks sum",
+            "message": "Not met: marks sum",
             "pointer": "/marks"
           }
         ],
@@ -43,7 +43,7 @@
         "errors": [
           {
             "code": "Shelf.Box.rule.marksPositive",
-            "message": "Marks positive",
+            "message": "Not met: marks positive",
             "pointer": "/marks"
           }
         ],
@@ -64,7 +64,7 @@
         "errors": [
           {
             "code": "Shelf.Box.rule.marksBounded",
-            "message": "Marks bounded",
+            "message": "Not met: marks bounded",
             "pointer": "/marks"
           }
         ],

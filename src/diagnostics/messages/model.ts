@@ -163,7 +163,7 @@ export const messages = {
   // domains here (sub-task tree, bill of materials, threaded comment) are ones
   // an author will want to model some other way, not abandon.
   "loom.abstract-aggregate-contains": (p: { name: unknown; member: unknown }) =>
-    `Abstract aggregate '${p.name}' cannot declare 'contains ${p.member}' — an abstract ` +
+    `Abstract aggregate '${p.name}' cannot hold the part field '${p.member}' — an abstract ` +
     `base owns no repository and its concretes do not inherit its parts, so the part's ` +
     `table would have no reader and no writer. Declare the containment on each concrete ` +
     `subtype instead.`,
@@ -237,6 +237,26 @@ export const messages = {
     `'${p.member}' is not a member of '${p.shape}' (it has: ${p.known}). ` +
     `The type checker could not see the receiver's type here, so this was not caught earlier. ` +
     `Name a declared member, or bind the receiver with an explicit type.`,
+
+  // ----------------------------------------------------------------------
+  // src/ir/validate/checks/id-member-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.member-through-id": (p: {
+    kind: unknown;
+    name: unknown;
+    read: unknown;
+    target: unknown;
+    sees: "own row" | "repositories" | "event" | "query";
+  }) =>
+    `${p.kind} '${p.name}' reads \`${p.read}\`, but an id of \`${p.target}\` names the row and does not load it. ${
+      p.sees === "repositories"
+        ? `Load the row first: \`let row = ${p.target}.get(…)\`, then read it from \`row\`.`
+        : p.sees === "event"
+          ? "A fold reads its event only: give the event a field with the value."
+          : p.sees === "query"
+            ? `Join the row: \`join ${p.target} as row on …\`, then read it from \`row\`.`
+            : `This body sees its own row only: pass the value in as a parameter from the handler that loads the row (\`let row = ${p.target}.get(…)\`), or show it through a projection that joins \`${p.target}\`.`
+    }`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/structural-checks.ts

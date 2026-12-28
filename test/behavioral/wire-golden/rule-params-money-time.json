@@ -18,11 +18,11 @@
       "status": 422,
       "body": {
         "code": "Billing.Invoice.discount.rule.withinTotal",
-        "detail": "Within total",
+        "detail": "Not met: within total",
         "errors": [
           {
             "code": "Billing.Invoice.discount.rule.withinTotal",
-            "message": "Within total",
+            "message": "Not met: within total",
             "params": {
               "by": "12.0000",
               "total": "10.5000"
@@ -47,11 +47,11 @@
       "status": 422,
       "body": {
         "code": "Billing.Invoice.postpone.rule.later",
-        "detail": "Later",
+        "detail": "Not met: later",
         "errors": [
           {
             "code": "Billing.Invoice.postpone.rule.later",
-            "message": "Later",
+            "message": "Not met: later",
             "params": {
               "dueAt": "<timestamp>",
               "to": "<timestamp>"

@@ -9,8 +9,6 @@
 
 import type { BinOp, ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
-import type { IntegralKind } from "./checked-int.js";
-import { DECLARED_INT_RANGE } from "./checked-int.js";
 import type { JsCollectionRenderers } from "./js-collection-ops.js";
 import type { JsIntrinsicRenderers } from "./js-intrinsics.js";
 
@@ -59,14 +57,6 @@ export function jsLongOperands(
   if (l === "long" && r === "decimal") return [as("Number", left, e.leftType), right];
   if (l === "decimal" && r === "long") return [left, as("Number", right, rightType)];
   return [left, right];
-}
-
-/** `expr`, an integer `+ - *` result, refused by `overflow` outside its type's
- *  range (RS-48).  An inline arrow, so no module needs a helper import. */
-export function jsCheckedInt(expr: string, kind: IntegralKind, overflow: string): string {
-  const { min, max } = DECLARED_INT_RANGE[kind];
-  const [type, unit] = kind === "long" ? ["bigint", "n"] : ["number", ""];
-  return `((__v: ${type}): ${type} => { if (__v < ${min}${unit} || __v > ${max}${unit}) throw ${overflow}; return __v; })(${expr})`;
 }
 
 /** The intrinsics whose receiver or result is a `long`. */

@@ -34,6 +34,7 @@ const PINNED_DIGESTS: Record<number, string> = {
   3: "100a83b8",
   4: "c3a19af8",
   5: "4a85b31b",
+  6: "f303a9f6",
 };
 
 describe("harness contract", () => {
@@ -104,7 +105,9 @@ describe("checkHarnessConfig", () => {
   });
 
   it("refuses another contract version, a relative URL and unknown keys", () => {
-    for (const harnessContract of [HARNESS_CONTRACT_VERSION - 1, HARNESS_CONTRACT_VERSION + 1])
+    // 5 asks every server for what 6 does, bar a model that names the audience's claim.
+    expect(checkHarnessConfig({ ...ok, harnessContract: 5 })).toEqual([]);
+    for (const harnessContract of [4, HARNESS_CONTRACT_VERSION + 1])
       expect(checkHarnessConfig({ ...ok, harnessContract }).map((p) => p.key)).toEqual([
         "harnessContract",
       ]);

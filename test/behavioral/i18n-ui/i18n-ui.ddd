@@ -8,6 +8,9 @@
 //                  (`chrome.forbiddenTitle` / `chrome.forbiddenBody`);
 //   - the nav      a titled page (`title:`) and an untitled page (`name` key);
 //   - /invoices/:id  a `money` hole `{amount, number, ::currency/EUR}`, a `ProvenanceInfo` disclosure and an `Action { x.op }`;
+//   - /invoices/desk  the words a page does not write as text: the options of a
+//                  `SelectField`, the names in a `Chart`, a rule without a message,
+//                  an error with data and the notification area;
 //   - /invoices    a `Table { filter: … }` search box (placeholder + accessible
 //                  name: `chrome.tableFilterPlaceholder` / `chrome.tableFilterAria`).
 // The runner signs its callers in, so a token picks the
@@ -25,6 +28,21 @@ system Ledgerfront {
         total: int provenanced
         operation reprice() {
           total := 42
+        }
+      }
+      projection PerLabel {
+        label: string
+        count: int
+        from Invoice as i
+        group by i.label
+        select label = i.label, count = count()
+      }
+      error SoldOut { left: int }
+      workflow Reserve {
+        create(who: string, seats: int): string or SoldOut {
+          precondition whoGiven: who.contains("@")
+          if seats > 2 { fail SoldOut { left: 2 } }
+          return "ok"
         }
       }
     }
@@ -62,6 +80,17 @@ system Ledgerfront {
           ProvenanceInfo { of: i, field: "total" },
           Action { i.reprice }
         }
+      }
+    }
+    page InvoiceDesk {
+      route: "/invoices/desk"
+      state { size: string = "", kind: string = "" }
+      body: Stack {
+        SelectField { "Size", bind: size, options: ["Small", "Large"] },
+        Text { size, testid: "size-stored" },
+        Chart { kind: "bar", of: BillingApi.listPerLabel(), x: r => r.label, y: r => r.count, testid: "chart-named" },
+        Chart { kind: "line", of: BillingApi.listPerLabel(), x: r => r.label, y: r => r.count, label: "Invoices by label", testid: "chart-label" },
+        WorkflowForm { BillingApi.startReserve }
       }
     }
     page Invoices {

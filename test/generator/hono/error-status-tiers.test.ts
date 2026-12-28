@@ -66,8 +66,8 @@ describe("hono — two-tier error→status contract (validation-error-extension.
 
   it("tier 2: the domain floor maps each error class to its documented status", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const routes = [...files.entries()].find(([p]) => p.endsWith("order.routes.ts"))?.[1];
-    expect(routes, "order.routes.ts").toBeDefined();
+    const routes = [...files.entries()].find(([p]) => p.endsWith("platform/error-answers.ts"))?.[1];
+    expect(routes, "error-answers.ts").toBeDefined();
     expect(routes).toContain(`problem(403, "Forbidden"`);
     expect(routes).toContain(`problem(409, "Disallowed"`);
     expect(routes).toContain(`problem(422, "Unprocessable Entity"`);

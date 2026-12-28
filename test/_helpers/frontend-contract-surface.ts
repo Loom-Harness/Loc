@@ -81,6 +81,7 @@ const ENVELOPE_KEYS = [
   "finds",
   "responses",
   "records",
+  "errors",
   "events",
   "workflows",
   "projections",
@@ -370,6 +371,10 @@ export function surfaceViolations(
         if (!s.owners.get(`${kind}:${t.name}`)?.has(c))
           out.push(`wire.${where}.${t.name}: context '${c}' does not declare it`);
     }
+  }
+  for (const e of (wire.errors as Json[]) ?? []) {
+    if (!s.owners.get(`record:${e.name}`)?.has(e.context as string))
+      out.push(`wire.errors.${e.name}: context '${e.context}' does not declare it`);
   }
   against(wire.events, "events", s.events);
   against(wire.valueObjects, "valueObjects", s.valueObjects);

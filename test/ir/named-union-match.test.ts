@@ -23,15 +23,11 @@ system S {
   deployable api { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 3000 }
 }`;
 
-/** The distinct codes: a value in a workflow create is visited through the
- *  create and through the workflow, and reported from each. */
-const codes = async (src: string) => [
-  ...new Set(
-    validateLoomModel(await buildLoomModel(src))
-      .map((d) => d.code)
-      .filter((c) => c?.startsWith("loom.match-") || c === "loom.target-frozen-unsupported"),
-  ),
-];
+/** Every report, so one written twice shows. */
+const codes = async (src: string) =>
+  validateLoomModel(await buildLoomModel(src))
+    .map((d) => d.code)
+    .filter((c) => c?.startsWith("loom.match-") || c === "loom.target-frozen-unsupported");
 
 const VALUE = `workflow Size { create(item: Item id, c: Change) {
   send AddItem { id: item, n: match c { Add a => a.n, Drop d => d.m } }

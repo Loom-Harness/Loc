@@ -485,7 +485,7 @@ export const messages = {
   }) =>
     `${p.owner}: criterion '${p.critName}' takes ${p.length} argument(s), but the criterion query on '${p.repoName}' passed ${p.retrievalArgsLength}.`,
   "loom.findall-no-page": (p: { owner: unknown; critName: unknown; repoName: unknown }) =>
-    `${p.owner}: criterion query '${p.critName}' on '${p.repoName}' reads the full result set — an unbounded list read.  Supply 'page: { offset: 0, limit: N }' to bound it.`,
+    `${p.owner}: criterion query '${p.critName}' on '${p.repoName}' answers every matching row, however many there are.  Bound the answer with 'page: { offset: 0, limit: N }'.`,
   "loom.repo-all-arg#integration-test": (p: { receiver: unknown }) =>
     `'${p.receiver}.all(…)' in a context 'test' reads the whole collection through the ` +
     `generated repository, which takes no criterion, retrieval, 'sort:' or 'page:' there. ` +

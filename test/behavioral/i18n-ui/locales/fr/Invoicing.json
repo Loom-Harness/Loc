@@ -1,3 +1,6 @@
 {
-  "Invoice.op.reprice": "Recalculer"
+  "Invoice.op.reprice": "Recalculer",
+  "PerLabel.field.count": "Nombre",
+  "PerLabel.field.label": "Étiquette",
+  "SoldOut.message": "Il reste {left} places"
 }

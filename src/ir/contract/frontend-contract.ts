@@ -122,6 +122,9 @@ export interface FrontendContract {
     /** Declared `command` / `query` / `error` / `payload` records, plus any
      *  `response` record no aggregate claims, and the paged / union carriers. */
     records: ContractRecord[];
+    /** Every declared `error`, under each context that can answer it: a
+     *  root-level one is carried once in `records`, and answered by several. */
+    errors: { context: string; name: string }[];
     /** Every event an exposed context declares, and every event a UI
      *  notification subscribes to, each with the context that declares it. */
     events: ContractRecord[];
@@ -737,6 +740,12 @@ function buildFrontendContractIn(
     }
   }
 
+  const errors = contexts.flatMap((ctx) =>
+    ctx.payloads
+      .filter((p) => p.kind === "error" && !p.builtin && !p.synthesized)
+      .map((p) => ({ context: ctx.name, name: p.name })),
+  );
+
   const workflows: ContractWorkflow[] = [];
   const projections: ContractProjection[] = [];
   const foldedProjections: ContractProjection[] = [];
@@ -877,6 +886,7 @@ function buildFrontendContractIn(
       finds,
       responses,
       records,
+      errors,
       events,
       workflows,
       projections,
@@ -885,18 +895,24 @@ function buildFrontendContractIn(
       enums: [],
     },
   };
-  closeOverNamedTypes(model, sys, contract);
+  closeOverNamedTypes(model, sys, contract, reads);
   return contract;
 }
 
 /** Add the value objects and enums the contract names, to a fixpoint: a value
- *  object's own fields can name more. */
+ *  object's own fields can name more.  Of two contexts declaring one name, the
+ *  one the client `reads` gives it. */
 function closeOverNamedTypes(
   model: EnrichedLoomModel,
   sys: EnrichedSystemIR,
   contract: FrontendContract,
+  reads: ReadonlySet<string> | undefined,
 ): void {
   const allContexts = [...sys.subdomains.flatMap((sd) => sd.contexts), ...model.contexts];
+  const byPrecedence = [
+    ...allContexts.filter((c) => reads?.has(c.name)),
+    ...allContexts.filter((c) => !reads?.has(c.name)),
+  ];
   const vos = new Map<string, ValueObjectIR>();
   const enums = new Map<string, EnumIR>();
   // The context that declares each name: a system-level declaration is folded
@@ -919,13 +935,19 @@ function closeOverNamedTypes(
     for (const vo of ctx.valueObjects) {
       declared(`vo:${vo.name}`);
       if (!vo.systemLevel && isBuiltinShared(vo.name)) carry(`vo:${vo.name}`, ctx.name);
+    }
+    for (const en of ctx.enums) {
+      declared(`enum:${en.name}`);
+      if (!en.systemLevel && isBuiltinShared(en.name)) carry(`enum:${en.name}`, ctx.name);
+    }
+  }
+  for (const ctx of byPrecedence) {
+    for (const vo of ctx.valueObjects) {
       if (vos.has(vo.name)) continue;
       vos.set(vo.name, vo);
       if (!vo.systemLevel && !isBuiltinShared(vo.name)) owner.set(`vo:${vo.name}`, ctx.name);
     }
     for (const en of ctx.enums) {
-      declared(`enum:${en.name}`);
-      if (!en.systemLevel && isBuiltinShared(en.name)) carry(`enum:${en.name}`, ctx.name);
       if (enums.has(en.name)) continue;
       enums.set(en.name, en);
       if (!en.systemLevel && !isBuiltinShared(en.name)) owner.set(`enum:${en.name}`, ctx.name);

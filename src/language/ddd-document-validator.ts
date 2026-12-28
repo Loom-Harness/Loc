@@ -62,6 +62,7 @@ import {
   accessModifierAfterDefault,
   bareConditionForm,
   declaredFind,
+  projectionClauseOrder,
   refineParseErrorOffset,
   reservedDeclarationName,
   ruleParserOf,
@@ -197,6 +198,7 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
       accessModifierAfterDefault(first, text) ??
       bareConditionForm(first, text) ??
       declaredFind(first, text) ??
+      projectionClauseOrder(first, text) ??
       misplacedDeclaration(first, text);
     const refined = sortText(found?.offset ?? first.token.startOffset, text) ?? found;
     if (!refined) return;

@@ -7,6 +7,7 @@
 export const anchors: Readonly<Record<string, string>> = {
   "loom.ui-slot-type": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
   "loom.component-missing-arg": "15-ui-pages-structure.md#component--reusable-region-tree",
+  "loom.ui-type-not-served": "02-systems-and-topology.md#foreign-names",
   "loom.ui-target-unknown":
     "16-ui-walker-primitives.md#the-form-family--createform-operationform-workflowform-destroyform",
   "loom.ui-tenant-switch-source": "15-ui-pages-structure.md#the-tenant-switcher",

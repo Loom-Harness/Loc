@@ -191,7 +191,7 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "the AggregateNotFound arm of the aggregate router's onError",
-      file: "/a/routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof AggregateNotFoundError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
@@ -204,31 +204,31 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "Disallowed",
       what: "the `when` state-gate arm of the aggregate router's onError",
-      file: "/a/routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof DisallowedError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
       rung: "UniquenessConflict",
       what: "the 23505 arm of the aggregate router's onError",
-      file: "/a/routes.ts",
+      file: "platform/error-answers.ts",
       at: /=== "23505"\)[\s\S]{0,900}?return problem\((\d+),/,
     },
     {
       rung: "ConcurrencyConflict",
       what: "the optimistic-lock arm of the aggregate router's onError",
-      file: "/a/routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof ConcurrencyError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
       rung: "Referenced",
       what: "the ReferencedInUseError arm of the aggregate router's onError",
-      file: "/a/routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof ReferencedInUseError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
       rung: "Forbidden",
       what: "the `requires` arm of the aggregate router's onError",
-      file: "/a/routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof ForbiddenError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {

@@ -258,12 +258,14 @@ export function renderMain(
   basename?: string,
   authUi = false,
   routeReads = false,
+  i18nEnabled = false,
 ): string {
   return pack.render("main", {
     routerPackage: ROUTER_PACKAGE,
     basename,
     authUi,
     routeReads,
+    i18nEnabled,
   });
 }
 
