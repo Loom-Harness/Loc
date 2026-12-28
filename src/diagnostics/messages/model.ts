@@ -414,24 +414,20 @@ export const messages = {
     `Aggregate '${p.agg}': \`create\` parameter '${p.param}' does not have the type of the ` +
     `field '${p.param}' (including its \`?\`).  The parameter is that field's wire slot, so ` +
     `declare it with the field's exact type.`,
-  // A field a narrowed `create(…)` leaves out must be one the factory can
-  // initialise on its own.
   "loom.create-param-overwritten": (p: { agg: unknown; field: unknown }) =>
-    `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}' on every path and never ` +
-    `reads the parameter, so what the caller sends for it is lost.  Remove the parameter ` +
-    `'${p.field}', or use it in the body.`,
+    `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}' on every path without ` +
+    `reading the parameter, so what the caller sends is lost.  Remove the parameter, or use it.`,
   "loom.create-param-overwritten#unlisted": (p: { agg: unknown; field: unknown }) =>
-    `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}' on every path, but the ` +
-    `request carries it too: a \`create()\` with no parameters takes every field a client may ` +
-    `write, so what the caller sends for '${p.field}' is lost.  List the fields the caller ` +
-    `sends as parameters, without '${p.field}'.`,
+    `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}' on every path, but a ` +
+    `\`create()\` with no parameters takes every field a client may write, so what the caller ` +
+    `sends for it is lost.  List the fields the caller sends as parameters, without '${p.field}'.`,
   "loom.create-param-overwritten#stamped": (p: { agg: unknown; field: unknown }) =>
-    `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}', which a ` +
-    `\`stamp onCreate\` writes when the new row is saved, so the body's value is lost.  ` +
-    `Remove the assignment, or the stamp.`,
+    `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}', which a \`stamp onCreate\` ` +
+    `writes when the row is saved, so the body's value is lost.  Remove the assignment, or the stamp.`,
   "loom.create-param-overwritten#version": (p: { agg: unknown; field: unknown }) =>
     `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}', the row's version, which ` +
-    `the save sets on every new row, so the body's value is lost.  Remove the assignment.`,
+    `the save sets, so the body's value is lost.  Remove the assignment.`,
+  // A field a narrowed `create(…)` leaves out must get its value elsewhere.
   "loom.create-param-required-omitted": (p: { agg: unknown; field: unknown }) =>
     `Aggregate '${p.agg}': the declared \`create(…)\` leaves out '${p.field}', which is ` +
     `required (non-nullable, with no default), and its body does not assign it on every path.  ` +
@@ -439,8 +435,7 @@ export const messages = {
     `field an \`= <default>\`, or make it optional (\`${p.field}: T?\`).`,
   "loom.create-param-required-omitted#read-early": (p: { agg: unknown; field: unknown }) =>
     `Aggregate '${p.agg}': the \`create\` body reads '${p.field}' before it assigns it, itself or ` +
-    `through a derived value, a function or an operation it uses.  The caller does not send the ` +
-    `field, so it has no value until then.  Assign '${p.field}' first.`,
+    `through what it calls.  The caller does not send it, so it has no value yet.  Assign it first.`,
   "loom.create-param-required-omitted#default": (p: { agg: unknown; field: unknown }) =>
     `Aggregate '${p.agg}': the declared \`create(…)\` leaves out '${p.field}', whose default ` +
     `is not a compile-time constant (a literal or an enum member).  A field outside the ` +
