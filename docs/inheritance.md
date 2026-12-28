@@ -83,7 +83,7 @@ aggregate Driver extends Person is optimisticallyConcurrent, has crud { license:
 
 ```ts
 // node — driver.ts
-if (!([...this._name].length > 3)) throw new DomainError("Long enough", "invariant", "C.Person.rule.longEnough", "/name", { "name": this._name });
+if (!([...this._name].length > 3)) throw new DomainError("Long enough", "invariant", "C.Person.rule.longEnough", "/name", { name: this._name });
 ```
 
 ## Storage strategies
