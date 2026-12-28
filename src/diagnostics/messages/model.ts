@@ -163,7 +163,7 @@ export const messages = {
   // domains here (sub-task tree, bill of materials, threaded comment) are ones
   // an author will want to model some other way, not abandon.
   "loom.abstract-aggregate-contains": (p: { name: unknown; member: unknown }) =>
-    `Abstract aggregate '${p.name}' cannot declare 'contains ${p.member}' — an abstract ` +
+    `Abstract aggregate '${p.name}' cannot hold the part field '${p.member}' — an abstract ` +
     `base owns no repository and its concretes do not inherit its parts, so the part's ` +
     `table would have no reader and no writer. Declare the containment on each concrete ` +
     `subtype instead.`,
