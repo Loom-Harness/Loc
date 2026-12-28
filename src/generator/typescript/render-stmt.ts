@@ -29,6 +29,7 @@ import {
 } from "./render-expr.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
+import { tsBare, tsEntry, tsNot } from "./ts-syntax.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 
 // ---------------------------------------------------------------------------
@@ -59,7 +60,7 @@ export interface TraceCtx {
   unprinted?: ReadonlySet<string>;
   /** True when rendering a body on an event-sourced (`persistedAs: eventLog`)
    *  aggregate.  An `emit` then both records the event AND folds it into
-   *  state via `this._apply(ev)` so the in-memory aggregate stays consistent
+   *  state via `this._raise(ev)` so the in-memory aggregate stays consistent
    *  for the command's response — the state transition the appliers own.
    *  Off ⇒ `emit` is byte-identical to the legacy notification-event push. */
   eventSourced?: boolean;
@@ -243,12 +244,15 @@ function tsStmtTarget(
 ): LiveStmtTarget {
   const rx = (e: ExprIR): string => renderModuleExpr(e, exprCtx);
   // A write into a contained part: the part takes its new member whole.
-  const intoPart = (target: PathIR, value: (held: string) => string): string | undefined => {
-    const { into } = target;
-    if (!into) return undefined;
+  const partWrite = (
+    into: NonNullable<PathIR["into"]>,
+    value: (held: string) => string,
+  ): string => {
     const part = rx(into.ref);
-    return `${INDENT}${part}[assign$]({ ${into.member}: ${value(`${part}.${into.member}`)} });`;
+    return `${part}[assign$]({ ${into.member}: ${value(`${part}.${into.member}`)} });`;
   };
+  const intoPart = (target: PathIR, value: (held: string) => string): string | undefined =>
+    target.into && `${INDENT}${partWrite(target.into, value)}`;
   return {
     backendName: "TS",
     // PRESERVED INCONSISTENCY (audit C1): node numbers statement temps by
@@ -261,7 +265,7 @@ function tsStmtTarget(
     requires: (s) =>
       // Authorization gate — surfaces as 403 via the route-level
       // ForbiddenError catch in the per-aggregate routes file.
-      `${INDENT}if (!(${rx(s.expr)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${s.source}`)});`,
+      `${INDENT}if (${tsNot(rx(s.expr))}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${s.source}`)});`,
 
     let: (s) =>
       // `let`-names may collide with a JS reserved word; escape consistently
@@ -269,7 +273,7 @@ function tsStmtTarget(
       `${INDENT}const ${escapeTsIdent(s.name)} = ${rx(s.expr)};`,
 
     assign: (s, ix) => {
-      const value = ownValueOf(rx(s.value), s.value, s.targetType);
+      const value = tsBare(ownValueOf(rx(s.value), s.value, s.targetType));
       const base =
         intoPart(s.target, () => value) ?? `${INDENT}${renderPath(s.target)} = ${value};`;
       // NOTE the wrap ORDER: node puts `value_computed` OUTSIDE the provenance
@@ -299,22 +303,38 @@ function tsStmtTarget(
       // aggregate holds one (`loom.collection-field-unpersisted`).
       const base =
         s.collection && s.elementType.kind === "id"
-          ? `${INDENT}{ const __add = ${rx(s.value)}; if (!${path}.includes(__add)) ${path}.push(__add); }`
+          ? withValue(rx(s.value), "__add", (added) => [
+              `if (!${path}.includes(${added})) ${path}.push(${added});`,
+            ])
           : `${INDENT}${path}.push(${item});`;
       return withTrace(base, s.prov, s.target, s.value, emitProvenance, ix.prov);
     },
 
     remove: (s, ix) => {
       const value = rx(s.value);
-      const into = intoPart(
-        s.target,
-        (held) => `${held}.filter((e) => !(${removeElementEquals(s.elementType, "__rm")}))`,
-      );
-      if (into) return `${INDENT}{ const __rm = ${value}; ${into.trimStart()} }`;
+      const { into } = s.target;
+      if (into) {
+        return withValue(value, "__rm", (removed) => [
+          partWrite(
+            into,
+            (held) =>
+              `${held}.filter((e) => ${tsNot(removeElementEquals(s.elementType, removed))})`,
+          ),
+        ]);
+      }
       const path = renderPath(s.target);
       // `xs -= v` removes every element equal to `v`, in place.
-      const eq = s.collection ? removeElementEquals(s.elementType, "__rm") : "e === __rm";
-      const base = `${INDENT}{ const __rm = ${value}; const __kept = ${path}.filter((e) => !(${eq})); ${path}.splice(0, ${path}.length, ...__kept); }`;
+      const differs = (removed: string): string =>
+        tsNot(s.collection ? removeElementEquals(s.elementType, removed) : `e === ${removed}`);
+      const base = withValue(
+        value,
+        "__rm",
+        (removed) => [
+          `const __kept = ${path}.filter((e) => ${differs(removed)});`,
+          `${path}.splice(0, ${path}.length, ...__kept);`,
+        ],
+        true,
+      );
       return withTrace(base, s.prov, s.target, s.value, emitProvenance, ix.prov);
     },
 
@@ -324,16 +344,12 @@ function tsStmtTarget(
         const dates = datesOf(value);
         return dates ? ownValueOf(rx(value), value, dates) : rx(value);
       };
-      const fields = s.fields.map((f) => `${f.name}: ${field(f.value)}`).join(", ");
+      const fields = s.fields.map((f) => tsEntry(f.name, field(f.value))).join(", ");
       const ev = `{ type: ${JSON.stringify(s.eventName)}, ${fields} }`;
-      // Event-sourced: record the event and fold it immediately, so the
-      // aggregate's in-memory state reflects the transition before the
-      // command returns (the applier is the only place state changes).  The
-      // explicit `Events.DomainEvent` annotation keeps the `type` tag a
-      // string literal (a bare `const __ev = {…}` would widen it to `string`
-      // and fail the discriminated-union push/apply).
+      // Event-sourced: `_raise` records the event and folds it at once (the applier is
+      // the only place state changes).
       if (traceCtx.eventSourced) {
-        return `${INDENT}{ const __ev: ${TT.Events}.DomainEvent = ${ev}; this._events.push(__ev); this._apply(__ev); }`;
+        return `${INDENT}this._raise(${ev});`;
       }
       // Raised inside the operation's `with currentTenant = …`:
       // the event carries the tenant it is raised in and the tenant it is sent from.
@@ -434,7 +450,11 @@ function tsStmtTarget(
       const ret = (value: string): string =>
         traceCtx.assertBeforeReturn &&
         !(s.variantTag && traceCtx.discardingReturns?.has(s.variantTag))
-          ? `${INDENT}{ const __ret: ${traceCtx.assertReturnType ?? "unknown"} = ${value}; ${traceCtx.assertBeforeReturn}; return __ret; }`
+          ? block([
+              `const __ret: ${traceCtx.assertReturnType ?? "unknown"} = ${value};`,
+              `${traceCtx.assertBeforeReturn};`,
+              "return __ret;",
+            ])
           : `${INDENT}return ${value};`;
       if (!s.variantTag) return ret(v);
       const tag = JSON.stringify(s.variantTag);
@@ -478,11 +498,30 @@ function tsStmtTarget(
 function removeElementEquals(elementType: TypeIR, v: string): string {
   if (elementType.kind === "primitive") {
     if (elementType.name === "money") return `e.eq(${v})`;
-    if (elementType.name === "datetime") return `e.getTime() === (${v}).getTime()`;
+    if (elementType.name === "datetime") return `e.getTime() === ${v}.getTime()`;
     if (elementType.name === "json") return `JSON.stringify(e) === JSON.stringify(${v})`;
   }
   if (elementType.kind === "valueobject") return `e.equals(${v})`;
-  return `e === (${v})`;
+  return `e === ${v}`;
+}
+
+/** Statements in a scope of their own. */
+const block = (lines: readonly string[]): string =>
+  [`${INDENT}{`, ...lines.map((l) => `${INDENT}  ${l}`), `${INDENT}}`].join("\n");
+
+/** Statements that read `value` several times: by its name where it is one, else bound
+ *  first.  `scoped`: they declare a name themselves. */
+function withValue(
+  value: string,
+  binding: string,
+  statements: (value: string) => string[],
+  scoped = false,
+): string {
+  // `e` is the element of the filter around it.
+  const named = value !== "e" && /^[A-Za-z_$][\w$]*$/.test(value);
+  const lines = statements(named ? value : binding);
+  if (named && !scoped) return lines.map((l) => `${INDENT}${l}`).join("\n");
+  return block(named ? lines : [`const ${binding} = ${value};`, ...lines]);
 }
 
 /** Render a precondition — plain throw when trace is off; under
@@ -510,7 +549,7 @@ function precondition(
     ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer({ expr }))}${params ? `, ${params}` : ""})`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;
   if (!traceCtx.emitTrace) {
-    return `${INDENT}if (!(${rx(expr)})) ${thrown};`;
+    return `${INDENT}if (${tsNot(rx(expr))}) ${thrown};`;
   }
   const ok = `__holds_${index}`;
   return [

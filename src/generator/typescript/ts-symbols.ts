@@ -253,6 +253,7 @@ const TS_SYM = {
   upstreamCall: tsNamed(resourceModule("port-kit"), "upstreamCall"),
   PortCallsOf: tsNamed(resourceModule("port-kit"), "PortCallsOf"),
   ProblemDetails: tsNamed(NODE_MODULES.problemDetails, "ProblemDetails"),
+  problems: tsNamed(NODE_MODULES.problemDetails, "problems"),
   UuidString: tsNamed(NODE_MODULES.problemDetails, "UuidString"),
   frameworkProblemFields: tsNamed(NODE_MODULES.problemDetails, "frameworkProblemFields"),
   newApp: tsNamed(NODE_MODULES.problemDetails, "newApp"),

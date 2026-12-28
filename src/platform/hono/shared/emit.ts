@@ -70,6 +70,7 @@ import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import { projectPackageName } from "../../../util/system-namespace.js";
 import { nodeHasDomainFloorMessages } from "./domain-floor.js";
+import { REFUSAL_TITLES } from "./problem-responses.js";
 // This orchestrator (project assembly: which files, framework wiring,
 // package.json/Dockerfile) is backend-specific, so it lives with the
 // Hono platform surface and drives the shared neutral emitter library
@@ -833,6 +834,25 @@ export const ProblemDetails = z.object({
   params: z.record(z.string(), z.unknown()).nullish(),
   errors: z.array(z.object({ pointer: z.string(), message: z.string(), code: z.string().nullish(), params: z.record(z.string(), z.unknown()).nullish() })).nullish(),
 }).openapi("ProblemDetails");
+
+const REFUSALS = {
+${REFUSAL_TITLES.map(([status, title]) => `  ${status}: ${JSON.stringify(title)},`).join("\n")}
+} as const;
+
+interface ProblemResponse {
+  description: string;
+  content: { "application/problem+json": { schema: typeof ProblemDetails } };
+}
+
+/** The refusals a route declares beside its success, each with a problem body:
+ *  \`...problems(404, 422)\` in its \`responses\`. */
+export function problems<Status extends keyof typeof REFUSALS>(...statuses: Status[]): Record<Status, ProblemResponse> {
+  const content = { "application/problem+json": { schema: ProblemDetails } };
+  const responses = statuses.map(
+    (status): [Status, ProblemResponse] => [status, { description: REFUSALS[status], content }],
+  );
+  return Object.fromEntries(responses) as Record<Status, ProblemResponse>;
+}
 
 /** RFC 6901 JSON pointer from a Zod issue path.  Empty path → empty
  *  pointer (\`""\`, "the whole document").  Segments are slash-joined;

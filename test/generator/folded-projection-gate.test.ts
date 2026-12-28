@@ -22,6 +22,7 @@
 // unconditionally would satisfy every positive assertion.
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -54,7 +55,7 @@ async function fileEndingWith(platform: string, gate: string, suffix: string): P
   const files = await generateSystemFiles(withPlurals(system(platform, gate)));
   {
     const text = dotnetFile(files, suffix);
-    if (text !== undefined) return text;
+    if (text !== undefined) return writeOutRefusals(text);
   }
   throw new Error(`no generated file ending with ${suffix} (platform ${platform})`);
 }

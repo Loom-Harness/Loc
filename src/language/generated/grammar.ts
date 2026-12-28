@@ -1697,7 +1697,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "terminal": {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@307"
+                        "$ref": "#/rules@308"
                       },
                       "arguments": []
                     }

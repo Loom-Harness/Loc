@@ -77,7 +77,7 @@ describe("typescript generator — part-in-part containment", () => {
     const domain = nodeFile(files, "domain/order.ts")!;
     // The nested Label is constructed WITHOUT parentId (no shipment id yet); the
     // outer Shipment keeps the ambient (order) parent.
-    expect(domain).toContain("Label._create({ id: Ids.newLabelId(), zpl: zpl })");
+    expect(domain).toContain("Label._create({ id: Ids.newLabelId(), zpl })");
     expect(domain).toMatch(/Shipment\._create\(\{ id: Ids\.newShipmentId\(\), parentId: this\._id/);
     // A nested part defaults its parentId in the ctor (never observed pre-save).
     expect(domain).toContain("this._parentId = state.parentId ?? Ids.newShipmentId();");

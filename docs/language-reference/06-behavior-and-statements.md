@@ -64,8 +64,8 @@ private recompute(): void {
   this._assertInvariants();
 }
 public confirm(): void {
-  if (!(this._status === Status.Draft)) throw new DisallowedError("operation 'confirm' is not allowed in the current state of Order (when status == Status.Draft).");
-  if (!(this.isMutable())) throw new DomainError("Business rule violated");
+  if (this._status !== Status.Draft) throw new DisallowedError("operation 'confirm' is not allowed in the current state of Order (when status == Status.Draft).");
+  if (!this.isMutable()) throw new DomainError("Business rule violated");
   this.recompute();
   if (!(this._lines.length > 0)) throw new DomainError("Business rule violated");
   this._status = Status.Placed;
@@ -92,7 +92,7 @@ public void Confirm()
 // orders/domain/Order.java
 public void confirm() {
     if (!(this.status == Status.Draft)) throw new DisallowedException("operation 'confirm' is not allowed in the current state of Order (when status == Status.Draft).");
-    if (!(this.isMutable())) throw new DomainException("Business rule violated");
+    if (!this.isMutable()) throw new DomainException("Business rule violated");
     this.recompute();
     if (!(this.lines.size() > 0)) throw new DomainException("Business rule violated");
     this.status = Status.Placed;
@@ -375,7 +375,7 @@ serve(app,
     request: { params: z.object({ id: z.string().uuid() }) },
     responses: {
       200: { description: "OK", content: { "application/json": { schema: z.object({ allowed: z.boolean() }) } } },
-      404: { description: "Not Found", content: { "application/problem+json": { schema: ProblemDetails } } },
+      ...problems(404),
     },
   }),
   async (c) => {
@@ -618,7 +618,11 @@ aggregate Order is optimisticallyConcurrent {
 ```ts
 this._status = Status.Placed;
 this._notes.push("line");
-{ const removed = "draft"; const kept = this._notes.filter((e) => !(e === (removed))); this._notes.splice(0, this._notes.length, ...__kept); }
+{
+  const removed = "draft";
+  const kept = this._notes.filter((e) => e !== removed);
+  this._notes.splice(0, this._notes.length, ...kept);
+}
 ```
 == dotnet
 ```csharp
@@ -737,7 +741,7 @@ static create(input: { patient: string }): Appointment {
 
 private _createBody(patient: string): void {
   if (!([...patient].length >= 2)) throw new DomainError("Patient name length", "Scheduling.Appointment.create.rule.patientNameLength", "/patient");
-  this._events.push({ type: "AppointmentRequested", appointment: this._id, patient: patient });
+  this._events.push({ type: "AppointmentRequested", appointment: this._id, patient });
 }
 ```
 == elixir
@@ -1030,7 +1034,7 @@ context Orders has handlers {
 ```ts
 // <context>/order.ts — record variant flattens beside the `type` tag on the wire
 public place(): ({ type: "Order"; id: string; /* …the Order wire shape… */ } | { type: "NotAllowed"; reason: string }) {
-  if (!(this._status === Status.Draft)) throw new DomainError("Business rule violated");
+  if (this._status !== Status.Draft) throw new DomainError("Business rule violated");
   return { type: "NotAllowed", ...(({ reason: "already placed" })) };
 }
 ```

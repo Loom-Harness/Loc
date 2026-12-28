@@ -32,6 +32,7 @@ import { reasonPhrase, successPhrase } from "../../../../ir/util/wire-policy.js"
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { WORK } from "../body-frame.js";
 import { answerEmptyLine, answeredId, answerLines, answerSchema } from "../handler-answer.js";
+import { refusalLine } from "../problem-responses.js";
 import { answerZod } from "./answer-schema.js";
 import { type DispatchBlock, dispatchFunction, dispatchRef, entryArg } from "./dispatch.js";
 import type { Materialised } from "./request.js";
@@ -167,29 +168,16 @@ export function routeResponses(at: {
       `      ${success.status}: { description: "${success.status === 201 ? "Created" : "No content"}" },`,
     );
   }
-  for (const st of split?.errorStatuses ?? []) {
+  // Ascending by status, as every other route declares them.
+  const arms = [...(split?.errorStatuses ?? [])].sort((a, b) => a.status - b.status);
+  for (const st of arms) {
+    const bodies = [T.ProblemDetails, ...st.arms.map((a) => ref(tsLocal(a.problemName)))];
     out.push(
-      `      ${st.status}: { description: ${JSON.stringify(reasonPhrase(st.status))}, content: { "application/problem+json": { schema: z.union([${T.ProblemDetails}, ${st.arms.map((a) => ref(tsLocal(a.problemName))).join(", ")}]) } } },`,
+      refusalLine("      ", st.status, reasonPhrase(st.status), `z.union([${bodies.join(", ")}])`),
     );
   }
-  out.push(...routedProblemResponseLines(route, h, ctx));
+  out.push(...routedProblemResponseLines(route, h, ctx, new Set(arms.map((st) => st.status))));
   out.push(`    },`);
-  if (split) {
-    // A status an error arm answers is declared once, with the arm's problem body.
-    const armStatuses = new Set(split.errorStatuses.map((st) => `${st.status}:`));
-    const seen = new Set<string>();
-    const resp = out.splice(0);
-    const declared = resp.slice(1, -1).filter((l) => {
-      const key = l.trim().split(" ")[0]!;
-      if (!armStatuses.has(key)) return true;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-    // Ascending by status, as every other route declares them.
-    declared.sort((a, b) => Number(a.trim().split(":")[0]) - Number(b.trim().split(":")[0]));
-    out.push(resp[0]!, ...declared, resp[resp.length - 1]!);
-  }
   return out;
 }
 

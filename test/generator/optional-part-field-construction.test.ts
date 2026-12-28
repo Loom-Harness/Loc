@@ -67,25 +67,27 @@ describe("F-010 — an omitted optional field on a contained part", () => {
     // The construction site spells only `text` — that is the DSL's own reading
     // of an omitted optional, and it must stay that way.
     expect(domain).toContain(
-      "NoteLine._create({ id: Ids.newNoteLineId(), parentId: this._id, text: text })",
+      "NoteLine._create({ id: Ids.newNoteLineId(), parentId: this._id, text })",
     );
-    // …so the factory's state slot for `tag` must be OPTIONAL.  The required
-    // spelling (`tag: Ids.TagId | null` in the `_create` signature) is the
-    // TS2345.
-    expect(domain).toMatch(/static _create\(state: \{[^}]*\btag\?: Ids\.TagId \| null\b[^}]*\}\)/);
+    // …so the factory's state slot for `tag` must be OPTIONAL: requiring it is
+    // the TS2345.
+    expect(domain).toMatch(/interface NoteLineState \{[^}]*\btag: Ids\.TagId \| null;[^}]*\}/);
+    expect(domain).toContain(
+      'static _create(state: Omit<NoteLineState, "tag"> & Partial<Pick<NoteLineState, "tag">>)',
+    );
     // …and the omission is materialised as `null`, not left `undefined`.
     expect(domain).toContain("new NoteLine({ ...state, tag: state.tag ?? null })");
 
     // `_rehydrate` keeps the FULL contract — the store always has the column,
     // and relaxing it there would hide a hydration bug.
-    expect(domain).toMatch(/static _rehydrate\(state: \{[^}]*\btag: Ids\.TagId \| null\b[^}]*\}\)/);
+    expect(domain).toContain("static _rehydrate(state: NoteLineState)");
   });
 
   it("node: a REQUIRED field stays required in `_create`", async () => {
     const files = await generateSystemFiles(SOURCE("node"));
     const domain = nodeFile(files, "api/domain/note.ts")!;
     // The relaxation is `T?`-only: `text: string` must NOT pick up a `?`.
-    expect(domain).toMatch(/static _create\(state: \{[^}]*\btext: string\b[^}]*\}\)/);
-    expect(domain).not.toMatch(/static _create\(state: \{[^}]*\btext\?: string\b/);
+    expect(domain).toMatch(/interface NoteLineState \{[^}]*\btext: string;/);
+    expect(domain).not.toMatch(/static _create\([^)]*"text"/);
   });
 });

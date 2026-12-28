@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { errorStatuses } from "../../src/ir/util/openapi-errors.js";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
@@ -88,7 +89,7 @@ function pick(files: Map<string, string>, re: RegExp): string {
  *  every case, so a status declared on the list cannot be miscounted here. */
 const DECLARED: Record<Platform, (files: Map<string, string>) => number[]> = {
   node: (files) => {
-    const src = pick(files, /\/ops-api\/routes\.ts$/);
+    const src = writeOutRefusals(pick(files, /\/ops-api\/routes\.ts$/));
     const at = src.indexOf('path: "/workflows/tracker/instances/{id}"');
     expect(at, "hono instance-by-id route").toBeGreaterThan(-1);
     const block = src.slice(at, src.indexOf("serve(app,", at + 1));
