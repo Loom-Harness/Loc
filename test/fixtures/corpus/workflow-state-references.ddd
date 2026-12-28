@@ -1,0 +1,145 @@
+// The references a workflow's state and a folded row hold, checked where they are
+// saved as an aggregate's are (docs/tenancy.md -> "Reference admission").  `Notes`
+// keeps its state on `pg` and `Clients` on `crm`, so each record names a row beside
+// it and one in the deployable's other database:
+//
+//   - `Review`: a state row a request starts and an event continues;
+//   - `Trail`: the same as a stream of events;
+//   - `Links`: a folded projection's row;
+//   - `Cleanup`: an event about a row that is gone starts it all the same.
+system WorkflowStateReferences {
+  roles { clerk }
+  user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Desk {
+    tenancy using Org
+    context Accounts has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+    context Clients has handlers, multitenancy {
+      aggregate Client is optimisticallyConcurrent {
+        name: string
+        create(name: string) { name := name }
+      }
+    }
+    context Notes has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent {
+        text: string
+        create(text: string) { text := text }
+        operation link(other: Note id, client: Clients.Client id) {
+          emit Linked { note: this.id, other: other, client: client }
+        }
+        operation pin(other: Note id) { emit Pinned { note: this.id, other: other } }
+        destroy { }
+      }
+      event Linked { note: Note id  other: Note id  client: Clients.Client id }
+      event Pinned { note: Note id  other: Note id }
+      event Dropped { note: Note id }
+      event Traced { note: Note id  other: Note id }
+      channel Live { carries: [Linked, Pinned, Dropped]  delivery: broadcast  retention: ephemeral }
+
+      workflow Review {
+        note: Note id
+        other: Note id?
+        client: Clients.Client id?
+        create(note: Note id, client: Clients.Client id?) { client := client }
+        on(e: Linked) by e.note {
+          other := e.other
+          client := e.client
+        }
+      }
+      workflow Trail persistedAs: eventLog {
+        note: Note id
+        other: Note id?
+        create(e: Pinned) by e.note { emit Traced { note: e.note, other: e.other } }
+        apply(t: Traced) { other := t.other }
+      }
+      workflow Drop {
+        create(gone: Note id) {
+          send DestroyNote { id: gone }
+          emit Dropped { note: gone }
+        }
+      }
+      workflow Cleanup {
+        note: Note id
+        create(e: Dropped) by e.note { }
+      }
+      projection Links keyed by note {
+        note: Note id
+        other: Note id?
+        client: Clients.Client id?
+        times: int
+        on(e: Linked) {
+          other := e.other
+          client := e.client
+          times := times + 1
+        }
+      }
+    }
+  }
+
+  api DeskApi has routes(of: Desk)
+  storage pg { type: postgres }
+  storage crm { type: postgres }
+  resource accountsState { for: Accounts, kind: state, use: crm }
+  resource clientsState { for: Clients, kind: state, use: crm }
+  resource notesState { for: Notes, kind: state, use: pg }
+  resource notesLog { for: Notes, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Notes, Accounts, Clients]
+    dataSources: [notesState, notesLog, accountsState, clientsState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a workflow's state and a folded row hold references their save admits" against d {
+    as { id: "gina", tenantId: "globex", role: "clerk" }
+    let far = DeskApi.createNote(text: "far")
+    let gamma = DeskApi.createClient(name: "Gamma")
+
+    as { id: "ada", tenantId: "acme", role: "clerk" }
+    let a = DeskApi.createNote(text: "a")
+    let b = DeskApi.createNote(text: "b")
+    let ann = DeskApi.createClient(name: "Ann")
+
+    DeskApi.startReview(note: a.id, client: ann.id)
+    expect(DeskApi.getReviewInstance(id: a.id).client).toBe(ann.id)
+    expect(DeskApi.startReview(note: far.id)).toThrow(422)
+    expect(DeskApi.startReview(note: "00000000-0000-4000-8000-000000000001")).toThrow(422)
+    expect(DeskApi.startReview(note: b.id, client: gamma.id)).toThrow(422)
+    expect(DeskApi.listReviewInstances().total).toBe(1)
+
+    DeskApi.linkNote(id: a.id, other: b.id, client: ann.id)
+    expect(DeskApi.getReviewInstance(id: a.id).other).toBe(b.id)
+    expect(DeskApi.getLinks(key: a.id).times).toBe(1)
+    // Each of the three records leaves out a delivery it does not admit.
+    DeskApi.linkNote(id: a.id, other: far.id, client: ann.id)
+    DeskApi.linkNote(id: a.id, other: b.id, client: gamma.id)
+    expect(DeskApi.getReviewInstance(id: a.id).other).toBe(b.id)
+    expect(DeskApi.getReviewInstance(id: a.id).client).toBe(ann.id)
+    expect(DeskApi.getLinks(key: a.id).times).toBe(1)
+    DeskApi.pinNote(id: a.id, other: far.id)
+    expect(DeskApi.listTrailInstances().total).toBe(0)
+    DeskApi.pinNote(id: a.id, other: b.id)
+    expect(DeskApi.getTrailInstance(id: a.id).other).toBe(b.id)
+
+    // The row is gone when its event arrives.
+    let c = DeskApi.createNote(text: "c")
+    DeskApi.startDrop(gone: c.id)
+    expect(DeskApi.getNoteById(id: c.id)).toThrow(404)
+    expect(DeskApi.getCleanupInstance(id: c.id).note).toBe(c.id)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Client { plural: Clients }
+  term Note { plural: Notes }
+  term Review { plural: Reviews }
+  term Trail { plural: Trails }
+  term Cleanup { plural: Cleanups }
+}

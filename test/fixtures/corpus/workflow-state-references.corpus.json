@@ -1,0 +1,6 @@
+{
+  "title": "a workflow's state row, its event stream and a folded projection's row are saved with the references their save admits, to a row beside them and to one in the deployable's other database",
+  "doc": "tenancy",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"]
+}
