@@ -89,9 +89,7 @@ export interface ExplicitRouterMount {
 /** The token check every test hook opens with. */
 function testHookGuard(): string[] {
   return [
-    `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
-    "      const expected = Buffer.from(testResetToken);",
-    "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
+    `      if (!isSecret(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}), testResetToken)) {`,
     `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
   ];
@@ -211,11 +209,7 @@ function renderTestClockRoute(
   return [
     `    ${T.installTestClock}();`,
     `    app.post(${JSON.stringify(TEST_CLOCK_PATH)}, async (c) => {`,
-    `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
-    "      const expected = Buffer.from(testResetToken);",
-    "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
-    "      }",
+    ...testHookGuard(),
     "      const body = (await c.req.json()) as { ms?: unknown; reset?: unknown };",
     "      if (body.reset === true) {",
     ...(clear.length > 0
@@ -301,18 +295,68 @@ function renderTestResetRoute(
   const discoverySql = JSON.stringify(resetTableDiscoverySql(tables));
   const discover = usingMikro
     ? [
-        `      const found = (await db.getConnection().execute(`,
-        `        ${discoverySql},`,
-        `      )) as Array<{ schemaname: string; tablename: string }>;`,
+        "const found = (await db.getConnection().execute(",
+        `  ${discoverySql},`,
+        ")) as Array<{ schemaname: string; tablename: string }>;",
       ]
     : [
-        `      const found = (`,
-        `        await db.execute(${T.sql}.raw(${discoverySql}))`,
-        `      ).rows as Array<{ schemaname: string; tablename: string }>;`,
+        "const found = (",
+        `  await db.execute(${T.sql}.raw(${discoverySql}))`,
+        ").rows as Array<{ schemaname: string; tablename: string }>;",
       ];
-  const truncate = usingMikro
-    ? "        await db.getConnection().execute(statement);"
-    : `        await db.execute(${T.sql}.raw(statement));`;
+  const statement = '`truncate table ${targets.join(", ")} restart identity cascade`';
+  const clear = [
+    ...discover,
+    'const targets = found.map((t) => `"${t.schemaname}"."${t.tablename}"`);',
+    "if (targets.length > 0) {",
+    // One statement for the whole set: `CASCADE` must see every table at
+    // once or a foreign key makes the order significant, and `RESTART
+    // IDENTITY` puts sequences back so a generated id is stable across runs.
+    usingMikro
+      ? `  await db.getConnection().execute(${statement});`
+      : `  await db.execute(${T.sql}.raw(${statement}));`,
+    "}",
+    ...(hasSeeds
+      ? [
+          `// The truncate took \`${tables.name.seed}\` with it, so this re-applies the`,
+          "// declared seed data: a reset restores the just-migrated-AND-seeded",
+          "// state, not an empty database.",
+          `await ${T.runSeeds}(db${severalDatabases ? ", name" : ""});`,
+        ]
+      : []),
+  ];
+  const at = (pad: number, ls: readonly string[]): string[] => ls.map((l) => " ".repeat(pad) + l);
+  // The truncate and the re-seed are DDL-adjacent work the runtime role does
+  // not hold privileges for; under drizzle they run as the migrator.
+  const cleared = severalDatabases
+    ? usingMikro
+      ? [
+          "      const resetTables: string[] = [];",
+          `      for (const { name } of ${T.DATABASES}) {`,
+          `        const db = ${T.databaseHandle}(name);`,
+          ...at(8, clear),
+          "        resetTables.push(...targets);",
+          "      }",
+          "      const targets = resetTables;",
+        ]
+      : [
+          "      const targets: string[] = [];",
+          `      for (const { name${noMigrator ? "" : ", migratorUrl"} } of ${T.DATABASES}) {`,
+          ...(noMigrator ? [`        const db = ${T.databaseHandle}(name);`] : []),
+          `        targets.push(...(${asOwner(`${T.databaseHandle}(name)`)}`,
+          ...at(10, clear),
+          "          return targets;",
+          noMigrator ? "        })()));" : "        }, migratorUrl)));",
+          "      }",
+        ]
+    : usingMikro
+      ? at(6, clear)
+      : [
+          `      const targets = ${asOwner("db")}`,
+          ...at(8, clear),
+          "        return targets;",
+          noMigrator ? "      })();" : "      });",
+        ];
   return [
     "  // Dev-only state reset for the e2e suite.  Registered only when an operator",
     "  // opts in by name AND supplies a shared secret.",
@@ -324,62 +368,8 @@ function renderTestResetRoute(
     "  }",
     `  if (process.env.${TEST_RESET_ENV} === "1" && testResetToken !== "") {`,
     `    app.post(${JSON.stringify(TEST_RESET_PATH)}, async (c) => {`,
-    `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
-    "      const expected = Buffer.from(testResetToken);",
-    "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
-    "      }",
-    // The truncate and the re-seed are DDL-adjacent work the runtime role does
-    // not hold privileges for; under drizzle they run as the migrator.
-    ...(usingMikro
-      ? severalDatabases
-        ? [
-            "      const resetTables: string[] = [];",
-            `      for (const { name } of ${T.DATABASES}) {`,
-            `      const db = ${T.databaseHandle}(name);`,
-          ]
-        : []
-      : severalDatabases
-        ? [
-            "      const targets: string[] = [];",
-            `      for (const { name${noMigrator ? "" : ", migratorUrl"} } of ${T.DATABASES}) {`,
-            ...(noMigrator ? [`      const db = ${T.databaseHandle}(name);`] : []),
-            `      targets.push(...(${asOwner(`${T.databaseHandle}(name)`)}`,
-          ]
-        : [`      const targets = ${asOwner("db")}`]),
-    ...discover,
-    "      const targets = found.map(",
-    '        (t) => `"${t.schemaname}"."${t.tablename}"`,',
-    "      );",
-    "      if (targets.length > 0) {",
-    // One statement for the whole set: `CASCADE` must see every table at
-    // once or a foreign key makes the order significant, and `RESTART
-    // IDENTITY` puts sequences back so a generated id is stable across runs.
-    "        const statement =",
-    '          `truncate table ${targets.join(", ")} restart identity cascade`;',
-    truncate,
-    "      }",
-    ...(hasSeeds
-      ? [
-          `      // The truncate took \`${tables.name.seed}\` with it, so this re-applies the`,
-          "      // declared seed data: a reset restores the just-migrated-AND-seeded",
-          "      // state, not an empty database.",
-          severalDatabases
-            ? `      await ${T.runSeeds}(db, name);`
-            : `      await ${T.runSeeds}(db);`,
-        ]
-      : []),
-    ...(usingMikro
-      ? severalDatabases
-        ? ["      resetTables.push(...targets);", "      }", "      const targets = resetTables;"]
-        : []
-      : severalDatabases
-        ? [
-            "      return targets;",
-            noMigrator ? "      })()));" : "      }, migratorUrl)));",
-            "      }",
-          ]
-        : ["      return targets;", noMigrator ? "      })();" : "      });"]),
+    ...testHookGuard(),
+    ...cleared,
     `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "resetWire"))}(targets.length), 200);`,
     "    });",
     ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables, noMigrator) : []),
@@ -857,8 +847,16 @@ export function renderHttpIndex(
       "// report an `Allow` on routes that serve nothing.",
       'const PROBE_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;',
       "",
+      ...schemaVersionLines(usingMikro, options.systemTables),
+      "",
+      "/** Whether `given` is `secret`, taking as long wherever the two differ. */",
+      "function isSecret(given: string | undefined, secret: string): boolean {",
+      '  const [sent, expected] = [Buffer.from(given ?? ""), Buffer.from(secret)];',
+      "  return sent.length === expected.length && timingSafeEqual(sent, expected);",
+      "}",
+      "",
       "export function createApp(",
-      usingMikro ? `  db: ${T.EntityManager},` : `  db: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`,
+      "  db: Database,",
       // When dispatch is wired, the default builds the in-process dispatcher
       // from `db` (a later default param may reference an earlier one); a caller
       // can still pass an explicit dispatcher (e.g. a broker publisher).
@@ -882,29 +880,27 @@ export function renderHttpIndex(
           ]
         : []),
       ...renderHonoSecureHeaders(),
-      "  // CORS: the compose stack sets CORS_ORIGIN to the frontend origin(s) —",
-      "  // a comma-separated allowlist.  When set, only those origins are",
-      "  // allowed (with credentials, so the session cookie flows cross-origin).",
-      "  // When unset, the fallback is permissive '*' ONLY for an auth-less",
-      "  // system; an auth-bearing system denies cross-origin by default (a",
-      "  // session cookie reflected against '*' is unsafe).  Pin host/app.ts",
-      "  // in .loomignore to override.",
-      '  const corsAllowlist = (process.env.CORS_ORIGIN ?? "")',
+      "  // CORS: CORS_ORIGIN lists the allowed origins, separated by commas (the",
+      "  // compose stack sets the frontend's).  Credentials are allowed, so the",
+      "  // session cookie flows across them.",
+      ...(authRequired
+        ? ["  // Without the list no other origin is allowed: this app has a session to protect."]
+        : ["  // Without the list every origin is allowed: this app has no sign-in."]),
+      '  const allowedOrigins = (process.env.CORS_ORIGIN ?? "")',
       '    .split(",")',
       "    .map((s) => s.trim())",
       "    .filter(Boolean);",
-      `  const corsAllowAnyFallback = ${!authRequired};`,
       "  app.use(",
       '    "*",',
       "    cors({",
-      "      origin: (origin) =>",
-      "        corsAllowlist.length > 0",
-      "          ? corsAllowlist.includes(origin)",
-      "            ? origin",
-      "            : null",
-      "          : corsAllowAnyFallback",
-      '            ? origin || "*"',
-      "            : null,",
+      ...(authRequired
+        ? ["      origin: (origin) => (allowedOrigins.includes(origin) ? origin : null),"]
+        : [
+            "      origin: (origin) => {",
+            '        if (allowedOrigins.length === 0) return origin || "*";',
+            "        return allowedOrigins.includes(origin) ? origin : null;",
+            "      },",
+          ]),
       "      credentials: true,",
       "    }),",
       "  );",
@@ -976,10 +972,7 @@ export function renderHttpIndex(
       ...(checkSchema
         ? [
             "      if (!schemaMatches) {",
-            options.severalDatabases
-              ? `        const dbs = ${T.DATABASES}.map(({ name }) => ${T.databaseHandle}(name));`
-              : "        const dbs = [db];",
-            `        const gaps = await ${T.schemaGaps}(dbs);`,
+            `        const gaps = await ${T.schemaGaps}(${options.severalDatabases ? `${T.DATABASES}.map(({ name }) => ${T.databaseHandle}(name))` : "[db]"});`,
             "        if (gaps.length > 0) {",
             `          ${renderHonoLogCall("dbError", 'error: `database does not match the model: ${gaps.join("; ")}. Record the change with \\`ddd migrate add\\` and redeploy.`')}`,
             `          return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: "database does not match the model; see the server log" }, 503);`,
@@ -1003,9 +996,7 @@ export function renderHttpIndex(
       // it too.  Matched exactly; an unset token refuses every request.
       `  const scrapeToken = process.env.${RUNTIME_ENV.scrapeToken} ?? "";`,
       "  const scrapeGate = async (c: Context, next: () => Promise<void>) => {",
-      '    const given = Buffer.from(c.req.header("authorization") ?? "");',
-      "    const expected = Buffer.from(`Bearer ${scrapeToken}`);",
-      '    if (scrapeToken === "" || given.length !== expected.length || !timingSafeEqual(given, expected)) {',
+      '    if (scrapeToken === "" || !isSecret(c.req.header("authorization"), `Bearer ${scrapeToken}`)) {',
       `      return frameworkProblem(c, ${wireStatus("unauthenticated")}, ${tsSentence("unauthenticated", "${c.req.method} ${c.req.path}")}, {`,
       '        "www-authenticate": \'Bearer realm="scrape"\',',
       "      });",
@@ -1032,51 +1023,7 @@ export function renderHttpIndex(
       "      (text) => text.trim() || null,",
       "      () => null,",
       "    );",
-      // `schema` is the last migration each chain applied, by kind: the
-      // deployable's own chain and each context's, as the chain manifest lists
-      // them (`chainFolder`); each chain's ledger sits in its history schema.
-      // `null` for a chain that applied none, or when there is no database.
-      "    const lastApplied = async (historySchema: string, folder: string): Promise<string | null> => {",
-      "      try {",
-      `        const ledger = '"' + historySchema.replace(/"/g, '""') + '".${options.systemTables.name.migrations}';`,
-      '        const chainKey = "\'" + folder.replace(/\'/g, "\'\'") + "\'";',
-      ...(usingMikro
-        ? [
-            "        const found = (await db.getConnection().execute(",
-            "          'select created_at::text as at from ' + ledger + ' where chain = ' + chainKey + ' order by created_at desc limit 1',",
-            "        )) as Array<{ at?: string }>;",
-            "        const at = found[0]?.at;",
-          ]
-        : [
-            "        const found = await db.execute(",
-            `          ${T.sql}.raw('select created_at::text as at from ' + ledger + ' where chain = ' + chainKey + ' order by created_at desc limit 1'),`,
-            "        );",
-            "        const at = (found.rows[0] as { at?: string } | undefined)?.at;",
-          ]),
-      "        if (at === undefined) return null;",
-      "        const journal = JSON.parse(",
-      `          await fs.readFile(${JSON.stringify(MIGRATIONS_DIR + "/")} + folder + "/meta/_journal.json", "utf8"),`,
-      "        ) as { entries: Array<{ when: number; tag: string }> };",
-      "        return journal.entries.find((e) => String(e.when) === at)?.tag ?? null;",
-      "      } catch {",
-      "        return null;",
-      "      }",
-      "    };",
-      "    const schema: { deployable: string | null; contexts: Record<string, string | null> } = {",
-      "      deployable: null,",
-      "      contexts: {},",
-      "    };",
-      `    const manifest = await fs.readFile(${JSON.stringify(`${MIGRATIONS_DIR}/${CHAIN_MANIFEST}`)}, "utf8").then(`,
-      "      (text) => JSON.parse(text) as { chains: Array<{ folder: string; schema: string }> },",
-      "      () => ({ chains: [] }),",
-      "    );",
-      "    for (const chain of manifest.chains) {",
-      "      const tag = await lastApplied(chain.schema, chain.folder);",
-      '      const [kind, name] = chain.folder.split("/");',
-      '      if (kind === "contexts" && name) schema.contexts[name] = tag;',
-      "      else schema.deployable = tag;",
-      "    }",
-      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "versionWire"))}(build, schema, ${JSON.stringify(TOOLCHAIN_VERSION)}), 200);`,
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "versionWire"))}(build, await schemaVersion(db), ${JSON.stringify(TOOLCHAIN_VERSION)}), 200);`,
       "  });",
       ...testResetRoute,
       ...staticSubpathGuard(contextStaticSubpathRoutes([ctx])),
@@ -1268,6 +1215,60 @@ function renderHonoSecureHeaders(): string[] {
     "      xXssProtection: false,",
     "    }),",
     "  );",
+  ];
+}
+
+/** `schemaVersion`: the last migration each chain applied, by kind — the deployable's
+ *  own chain and each context's, as the chain manifest lists them (`chainFolder`).  A
+ *  chain's ledger sits in its history schema. */
+function schemaVersionLines(usingMikro: boolean, tables: SystemTables): string[] {
+  const ledger = tables.name.migrations;
+  const columns = "select created_at::text as at from";
+  const newest = "order by created_at desc limit 1";
+  return [
+    `type Database = ${usingMikro ? T.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`};`,
+    "",
+    "/** The last migration each chain applied.  `null` for a chain that applied none, or",
+    " *  whose database does not answer. */",
+    "async function schemaVersion(db: Database) {",
+    "  const version: { deployable: string | null; contexts: Record<string, string | null> } = {",
+    "    deployable: null,",
+    "    contexts: {},",
+    "  };",
+    `  const { chains } = await fs.readFile(${JSON.stringify(`${MIGRATIONS_DIR}/${CHAIN_MANIFEST}`)}, "utf8").then(`,
+    "    (text) => JSON.parse(text) as { chains: Array<{ folder: string; schema: string }> },",
+    "    () => ({ chains: [] }),",
+    "  );",
+    "  for (const { folder, schema } of chains) {",
+    "    const tag = await lastApplied(db, schema, folder).catch(() => null);",
+    '    const [kind, name] = folder.split("/");',
+    '    if (kind === "contexts" && name) version.contexts[name] = tag;',
+    "    else version.deployable = tag;",
+    "  }",
+    "  return version;",
+    "}",
+    "",
+    "async function lastApplied(db: Database, schema: string, folder: string): Promise<string | null> {",
+    ...(usingMikro
+      ? [
+          `  const ledger = \`"\${schema.replaceAll('"', '""')}".${ledger}\`;`,
+          "  const rows: Array<{ at: string }> = await db.getConnection().execute(",
+          `    \`${columns} \${ledger} where chain = ? ${newest}\`,`,
+          "    [folder],",
+          "  );",
+        ]
+      : [
+          `  const { rows } = await db.execute<{ at: string }>(`,
+          `    ${T.sql}\`${columns} \${${T.sql}.identifier(schema)}.${ledger} where chain = \${folder} ${newest}\`,`,
+          "  );",
+        ]),
+    "  const [newest] = rows;",
+    "  if (!newest) return null;",
+    "  // The journal names what the ledger only dates.",
+    `  const journal = await fs.readFile(\`${MIGRATIONS_DIR}/\${folder}/meta/_journal.json\`, "utf8");`,
+    "  const { entries } = JSON.parse(journal) as { entries: Array<{ when: number; tag: string }> };",
+    "  return entries.find((entry) => String(entry.when) === newest.at)?.tag ?? null;",
+    "}",
   ];
 }
 
