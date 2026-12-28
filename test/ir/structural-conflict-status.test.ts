@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -72,7 +73,8 @@ describe("structural-conflict status — Hono route translation", () => {
 
   const apiRoutes = async (apiBody: string) => {
     const files = await generateSystemFiles(SYS(apiBody));
-    return [...files.entries()].find(([p]) => p.endsWith("sales-api/routes.ts"))?.[1] ?? "";
+    const routes = [...files.entries()].find(([p]) => p.endsWith("sales-api/routes.ts"))?.[1];
+    return writeOutRefusals(routes ?? "");
   };
 
   it("emits the hardcoded 409 for the unique + when arms with no override (byte-identical default)", async () => {

@@ -31,6 +31,8 @@ const STANDING: Record<string, string> = {
     "dispatches to the frontend leaf tables (js-expr-leaves, FS_LEAVES, DART_LEAVES), which parenthesise every operator node — pinned by test/generator/_expr/grouping.test.ts",
   "src/generator/typescript/render-expr.ts": "a shape probe; rendering rides renderExprWith",
   "src/generator/sql-pg-expr.ts": "parenthesises every binary it renders",
+  "src/generator/typescript/ts-syntax.ts":
+    "takes operands renderExprWith already grouped; a template literal's `${…}` delimits each",
   "src/generator/typescript/emit/mikroorm-filter.ts":
     "structured filter keys; its raw-SQL comparisons take only a column or a bind as operands",
   "src/generator/typescript/repository-find-predicate.ts":
