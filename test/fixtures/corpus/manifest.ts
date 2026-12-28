@@ -80,8 +80,9 @@ const IN_APP_DOCUMENT_FILTER: readonly Backend[] = ALL;
  *    runs on every backend. */
 const POST_COMMIT_WORKFLOW_DISPATCH: readonly Backend[] = ["node", "python", "dotnet", "vanilla", "java"];
 
-/** The backends where two `getById` loads of one row inside a workflow are two
- *  independent handles over a contained collection
+/** The backends that run two `getById` loads of one row inside a handler over a
+ *  contained collection.  Node answers one copy (RS-41); on the others the loads are
+ *  two independent handles, and changing both answers 409
  *  (`workflow-two-handles-containment`, M-T6.90).  Every leg was booted:
  *  - node, python, .NET Dapper: pass (the loads were always two objects).
  *  - .NET EF: passes with M-T6.90; pre-fix the identity map handed both loads
@@ -96,8 +97,10 @@ const POST_COMMIT_WORKFLOW_DISPATCH: readonly Backend[] = ["node", "python", "do
  *    answer M-T6.92's (now fixed) 409. */
 const INDEPENDENT_HANDLES: readonly Backend[] = ["node", "python", "dotnet", "java"];
 
-/** The backends whose in-workflow stale save of a `shape: document` row or a
- *  `persistedAs: eventLog` stream answers the RS-40 409
+/** The backends that check the save of a `shape: document` row or a
+ *  `persistedAs: eventLog` stream against the version it was loaded at.  Two loads
+ *  inside one handler are one copy on node, and a stale save (the RS-40 409) on the
+ *  others
  *  (`workflow-two-handles-document-eventlog`, M-T6.95 / M-T6.98).
  *
  *  ELIXIR is out.  Its store refuses the stale write (`{:error, :conflict}`)

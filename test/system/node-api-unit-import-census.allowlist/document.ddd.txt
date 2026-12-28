@@ -1,2 +1,0 @@
-document.ddd d/cms-api/routes.ts repository cms/article.repository
-document.ddd d/cms-api/routes.ts repository cms/draft.repository

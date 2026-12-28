@@ -1,45 +1,31 @@
-// The projection rows a handler body reads, which come from their table as they are
-// stored.
+// The projection rows a handler body reads.
 //
-// Such a row is not a domain value: its amounts are the numeric column's text,
-// its instants and value objects are not the classes the body computes on.  A
-// body that only answers the row hands it to the row's own serializer.  A body
-// that reads a field of it binds the row in domain form, read back from the
-// serialized row, so a field masked for the caller stays masked.
+// A read answers a row as it is stored (a folded projection) or as its route shows it
+// (a query-time one).  Neither is what a body computes on: an amount is text, an
+// instant or a value object not yet its class.  A body that only answers the row hands
+// it to the row's serializer; one that reads a field of it binds the row's values.
 //
-//   const __rRow = await readSalesRow(db, q.product);
-//   const r = { total: new Decimal(…), … };
+//   const __rRow = await readSalesRow(work, q.product);
+//   const r = salesValue(__rRow);
 
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
 import { answerHeld, recordsRow } from "../../../generator/typescript/read-record.js";
-import { recordMembers } from "../../../generator/typescript/record-wire.js";
 import {
   type CommandHandlerIR,
   type EnrichedBoundedContextIR,
   type ExprIR,
   isQueryTimeProjection,
+  type ProjectionIR,
   type QueryHandlerIR,
-  type WireField,
 } from "../../../ir/types/loom-ir.js";
 import { mergedFrom } from "../../../ir/util/merge-contexts.js";
-import { walkExprDeep, walkWorkflowStmtExprsDeep } from "../../../ir/util/walk.js";
-import { needsRevival, reviveRecordTs } from "./json-revive.js";
-import { projectionRowWire, recordsProjection } from "./projection-builder.js";
+import { type AnsweredField, type AnswerShapes, answeredRecord } from "./json-revive.js";
 import { holdsProjectionRows } from "./projection-query-routes-builder.js";
+import { projectionRowValue } from "./projection-store-builder.js";
+import { readsLocal } from "./read-locals.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
-
-/** Whether a body reads the local `name` for anything but answering it whole. */
-export function readsLocal(h: Handler, name: string): boolean {
-  let read = false;
-  const see = (e: { kind: string; name?: string }): void => {
-    if (e.kind === "ref" && e.name === name) read = true;
-  };
-  for (const st of h.statements) walkWorkflowStmtExprsDeep(st, (e) => walkExprDeep(e, see));
-  if (h.returnValue && h.returnValue.kind !== "ref") walkExprDeep(h.returnValue, see);
-  return read;
-}
 
 /** The top-level `let r = send …` whose result the body answers whole, as the
  *  dispatch serialized it, or undefined. */
@@ -73,6 +59,7 @@ export function rowReads<T extends WorkflowStmtTarget>(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
 ): { target: T; answered: (e: ExprIR, render: (e: ExprIR) => string) => string } {
+  const shapes: AnswerShapes = { records: new Map(), valueObjects: ctx.valueObjects };
   /** What a body that answers the read `name` whole hands out, where that is not
    *  the local `name`. */
   const wholes = new Map<string, string>();
@@ -82,32 +69,23 @@ export function rowReads<T extends WorkflowStmtTarget>(
     wholes.set(name, answerHeld(DOMAIN_NAMES.ts.binding(heldLocal(local))));
     return local === name && !readsLocal(h, name) ? lines.slice(0, -1) : lines;
   };
-  const inDomain = (
+  /** The read of `name` bound by `readAs`, and `name` itself as the values the body
+   *  computes on: each row through `value`. */
+  const computed = (
     name: string,
     many: boolean,
-    fields: readonly WireField[],
-    stored: boolean,
     held: boolean,
-    serialized: (row: string) => string,
+    value: (row: string) => string,
     readAs: (name: string) => string[],
     indent: string,
   ): string[] => {
-    const read = (local: string): string[] =>
-      held ? heldAs(name, local, readAs(local)) : readAs(local);
-    const differs = fields.some((f) => needsRevival(f.type, [ctx]) || (stored && holdsDecimal(f)));
-    if (!differs || !readsLocal(h, name)) return read(name);
-    // A masked field, and a column added since the row was stored, hold null.
-    const nullable = fields.map((f) => ({ ...f, optional: true }));
     const row = rowLocal(name);
-    if (!held) wholes.set(name, DOMAIN_NAMES.ts.binding(row));
-    const of = (v: string): string =>
-      `((json: unknown) => (${reviveRecordTs(nullable, "json", [ctx])}))(${serialized(v)})`;
-    const value = many
-      ? `${DOMAIN_NAMES.ts.binding(row)}.map((e) => ${of("e")})`
-      : of(DOMAIN_NAMES.ts.binding(row));
+    const bound = DOMAIN_NAMES.ts.binding(row);
+    if (!held) wholes.set(name, bound);
+    const values = many ? `${bound}.map((e) => (${value("e")}))` : value(bound);
     return [
-      ...read(row),
-      `${indent}const ${DOMAIN_NAMES.ts.binding(name)} = ${value} as unknown as { ${recordMembers(fields, ctx, true).join("; ")} }${many ? "[]" : ""};`,
+      ...(held ? heldAs(name, row, readAs(row)) : readAs(row)),
+      `${indent}const ${DOMAIN_NAMES.ts.binding(name)} = ${values};`,
     ];
   };
   return {
@@ -116,22 +94,27 @@ export function rowReads<T extends WorkflowStmtTarget>(
       ...target,
       projectionLet: (st, indent) => {
         const p = (ctx.projections ?? []).find((x) => x.name === st.projectionName);
-        const queryTime = !!p && isQueryTimeProjection(p);
-        // The body computes on the row, so nothing of it is recorded.
-        const as = recordsProjection({ name: st.projectionName }, ctx) ? "shown" : "answered";
-        return inDomain(
-          st.name,
-          st.read.op === "all" && !st.single,
-          p?.wireShape ?? [],
-          !queryTime,
-          queryTime && holdsProjectionRows(p, ctx),
-          (row) =>
-            queryTime
-              ? row
-              : projectionRowWire(p ?? { name: st.projectionName, stateFields: [] }, row, as),
-          (name) => target.projectionLet({ ...st, name }, indent),
-          indent,
-        );
+        const readAs = (name: string): string[] => target.projectionLet({ ...st, name }, indent);
+        const many = st.read.op === "all" && !st.single;
+        const reads = readsLocal(h, st.name);
+        if (!p || !isQueryTimeProjection(p))
+          return reads
+            ? computed(
+                st.name,
+                many,
+                false,
+                (row) => `${projectionRowValue({ name: st.projectionName })}(${row})`,
+                readAs,
+                indent,
+              )
+            : readAs(st.name);
+        const held = holdsProjectionRows(p, ctx);
+        const fields = answeredFields(p);
+        const value = (row: string) => answeredRecord(fields, row, shapes);
+        // The reader answers the row as its route does, which is the only form it has.
+        if (reads && value("e") !== "e")
+          return computed(st.name, many, held, value, readAs, indent);
+        return held ? heldAs(st.name, st.name, readAs(st.name)) : readAs(st.name);
       },
       historyLet: (st, indent) => {
         const lines = target.historyLet(st, indent);
@@ -141,8 +124,13 @@ export function rowReads<T extends WorkflowStmtTarget>(
   };
 }
 
-/** Whether a stored `f` is a numeric column's text where the wire is a number. */
-function holdsDecimal(f: WireField): boolean {
-  const t = f.type.kind === "optional" ? f.type.inner : f.type;
-  return t.kind === "primitive" && t.name === "decimal";
+/** The fields of a row the query-time projection `p` answers. */
+function answeredFields(p: ProjectionIR): AnsweredField[] {
+  const masked = new Set((p.query?.rowMasks ?? []).map((m) => m.field));
+  return (p.wireShape ?? []).map((f) => ({
+    name: f.name,
+    type: f.type,
+    optional: f.optional,
+    masked: masked.has(f.name),
+  }));
 }

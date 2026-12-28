@@ -1745,6 +1745,7 @@ function writableCreateFieldsOf(target: Aggregate, fields: readonly Property[]):
   // A field another macro added is bookkeeping; one spliced with the
   // aggregate itself (a macro-synthesized aggregate) is its own declaration.
   const own = (target as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP];
+  const parts = entityPartNames(target);
   // A macro that emits the host's `create` owns the fields it spliced beside
   // it: they are the create's own input, as the IR's create-input contract
   // counts them.
@@ -1757,6 +1758,9 @@ function writableCreateFieldsOf(target: Aggregate, fields: readonly Property[]):
     const origin = (f as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP];
     if (origin !== undefined && origin !== own && !createOrigins.has(origin)) return false;
     if (stamped.has(f.name)) return false;
+    // A field holding the aggregate's parts is a containment: no request
+    // carries one, whichever way it is spelled.
+    if (isInferredContainmentByName(f, parts)) return false;
     const access = (f as { access?: FieldAccess }).access;
     if (access === "managed" || access === "token" || access === "internal") {
       return false;

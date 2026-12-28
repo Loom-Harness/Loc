@@ -1,2 +1,0 @@
-handler-loop-boundary.ddd d/stock-api/routes.ts repository stock/bin.repository
-handler-loop-boundary.ddd d/stock-api/routes.ts repository stock/item.repository

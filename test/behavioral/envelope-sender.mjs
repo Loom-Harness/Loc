@@ -86,9 +86,13 @@ export async function run() {
     check("an unknown sender stays unknown one hop on", J(onward) === J(["${TENANT}", "${OTHER}", "none"].sort()), onward);
     await replay(3, { sentfrom: undefined });
     check("every reaction ran", (await notes()).length === 4, await notes());
-    const metrics = await (await booted.app.fetch(new Request("http://x/metrics", { headers: { authorization: "Bearer scrape" } }))).text();
+    const scrape = async () => await (await booted.app.fetch(new Request("http://x/metrics", { headers: { authorization: "Bearer scrape" } }))).text();
+    const counted = /domain_faults_total\\{kind="envelope_sender_unknown"\\} 4/;
+    // The last replay's reaction raises an event of its own, counted after the note is there.
+    let metrics = await scrape();
+    for (let i = 0; i < 100 && !counted.test(metrics); i++) { await sleep(20); metrics = await scrape(); }
     // Two replays, and what their reactions raised.
-    check("each envelope with no sender is counted", /domain_faults_total\\{kind="envelope_sender_unknown"\\} 4/.test(metrics), metrics.split("\\n").filter((l) => l.startsWith("domain_faults")));
+    check("each envelope with no sender is counted", counted.test(metrics), metrics.split("\\n").filter((l) => l.startsWith("domain_faults")));
   } finally {
     await stop();
     await pglite.close();

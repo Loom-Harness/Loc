@@ -22,12 +22,14 @@
 // `test/system/disclosure-census.test.ts` keeps every other module from
 // deriving any of this again.
 
+import { storedEventField } from "../../util/builtin-aggregates.js";
 import { DEAD_LETTER } from "../../util/builtin-type-names.js";
 import { type FlowScope, labelOf } from "../enrich/mask-flow.js";
 import type {
   AggregateIR,
   BoundedContextIR,
   EntityPartIR,
+  EventIR,
   ExprIR,
   FieldIR,
   ProjectionIR,
@@ -36,15 +38,17 @@ import type {
 import { aggregateArg, isQueryTimeProjection } from "../types/projection.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { projectionSourceContext } from "../util/projection-source.js";
+import { findValueObjectInScope } from "../util/reachable-types.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { walkExprChildren } from "../util/walk.js";
+import { forApiRead } from "../util/wire-access.js";
 import { auditRowTenant } from "./audit-snapshot.js";
 import { answersAcrossTenants } from "./cross-tenant-writes.js";
 import { ENTRY_KINDS, type Entry, entryCommand } from "./entry-surface.js";
 import { gatheredRead, type JoinedMember } from "./gathered-read.js";
 import { labelledAnswers } from "./mask-answers.js";
 import { type MaskPoint, readMasks } from "./mask-points.js";
-import { type MaskScope, maskScope } from "./mask-scope.js";
+import { homesOf, type MaskScope, maskScope } from "./mask-scope.js";
 import { readObserversAt, type ServedShape } from "./read-observers.js";
 import { sensitivePaths } from "./sensitive-paths.js";
 
@@ -71,6 +75,8 @@ export interface DisclosedField {
   /** Undefined when its clause names no reference
    *  (`loom.disclosure-subject-field`). */
   readonly subject: DataSubject | undefined;
+  /** The stored event that holds it. */
+  readonly event?: string;
   /** It stands in a row that sums up many (`group by`), so no row can be named
    *  for it (`loom.disclosure-unnamed`). */
   readonly manyRows?: true;
@@ -141,15 +147,19 @@ const isTagged = (f: FieldIR): boolean => (f.sensitivity?.length ?? 0) > 0;
 
 /** The label flow of `ctx`, following the tags instead of the masks, and through
  *  `exposed(…)`: a value a waiver lets out is disclosed all the same. */
+const followTags = (ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): MaskScope =>
+  maskScope(ctx, contexts, {
+    forOthers: true,
+    unwaived: true,
+    hides: (f) => (isTagged(f) ? TAGGED : undefined),
+  });
+
+/** The tags the rows of `ctx` carry themselves. */
 const tagScopes = new WeakMap<BoundedContextIR, MaskScope>();
 function tagScope(ctx: BoundedContextIR): MaskScope {
   let scope = tagScopes.get(ctx);
   if (!scope) {
-    scope = maskScope(ctx, {
-      forOthers: true,
-      unwaived: true,
-      hides: (f) => (isTagged(f) ? TAGGED : undefined),
-    });
+    scope = followTags(ctx, [ctx]);
     tagScopes.set(ctx, scope);
   }
   return scope;
@@ -607,6 +617,7 @@ function declared(
         return { field: inner, subject: dataSubject(inner, { fields: part.fields, root: agg }) };
     }
     for (const row of [
+      ...ctx.events,
       ...ctx.projections.map((p) => ({ name: p.name, fields: p.stateFields })),
       ...ctx.workflows.map((w) => ({ name: w.name, fields: w.stateFields ?? [] })),
     ]) {
@@ -620,6 +631,7 @@ function declared(
       const holder = [
         ...ctx.aggregates,
         ...ctx.aggregates.flatMap((a) => a.parts.map((x) => ({ fields: x.fields, root: a }))),
+        ...ctx.events,
         ...ctx.projections.map((p) => ({ fields: p.stateFields })),
         ...ctx.workflows.map((w) => ({ fields: w.stateFields ?? [] })),
       ].find((h) => h.fields.includes(via));
@@ -656,17 +668,34 @@ export function concretes(agg: AggregateIR, ctx: BoundedContextIR): AggregateIR[
     .flatMap((a) => concretes(a, ctx));
 }
 
+/** What a stored `event` can disclose where a read shows it: its tagged fields, and
+ *  those inside a value object it holds.  Each carries the event and the one member. */
+const eventDisclosures = (event: EventIR, ctx: BoundedContextIR): DisclosedField[] =>
+  forApiRead(event.fields).flatMap((f) => {
+    const item = (owner: string, field: FieldIR, subject: DataSubject | undefined) => ({
+      owner,
+      field: field.name,
+      tags: field.sensitivity ?? [],
+      members: [f.name],
+      subject,
+      event: event.name,
+    });
+    return [
+      ...(isTagged(f) ? [item(event.name, f, dataSubject(f, event))] : []),
+      ...insideValue(f, ctx).flatMap((key) => {
+        const [owner, name] = key.split(".") as [string, string];
+        const vo = findValueObjectInScope(ctx, owner);
+        const inner = vo?.fields.find((x) => x.name === name);
+        return vo && inner ? [item(owner, inner, subjectInValue(inner, vo, f, event))] : [];
+      }),
+    ];
+  });
+
 /** What the stored events of `agg`'s stream can disclose. */
 const streamDisclosures = (agg: AggregateIR, ctx: BoundedContextIR): DisclosedField[] =>
   (agg.appliers ?? []).flatMap((a) => {
     const event = ctx.events.find((e) => e.name === a.event);
-    return (event?.fields ?? []).filter(isTagged).map((f) => ({
-      owner: a.event,
-      field: f.name,
-      tags: f.sensitivity ?? [],
-      members: [f.name],
-      subject: dataSubject(f, { fields: event!.fields }),
-    }));
+    return event ? eventDisclosures(event, ctx) : [];
   });
 
 /** The shapes the rows at `point` are served as. */
@@ -703,7 +732,8 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
       return (agg ? concretes(agg, ctx) : []).map((a) => ({
         context: ctx.name,
         shape: { kind: "aggregate", name: a.name },
-        fields: disclosed(carriedByRow(a, ctx), contexts),
+        // What the event inside a row shows is its own point's (`deadLetter`).
+        fields: storedEventField(a) ? [] : disclosed(carriedByRow(a, ctx), contexts),
       }));
     }
     case "eventStream": {
@@ -726,9 +756,11 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
     // A push fires no read join point (`ENTRY_KINDS.realtimeEvents`).
     case "eventFrame":
       return [];
-    // The runtime's own rows run no read observer (`readObserversAt`).
-    case "deadLetter":
-      return [];
+    case "deadLetter": {
+      const event = ctx.events.find((e) => e.name === point.event);
+      const shape = { kind: "aggregate", name: DEAD_LETTER } as const;
+      return [{ context: ctx.name, shape, fields: event ? eventDisclosures(event, ctx) : [] }];
+    }
     // Reached only through a projection, answered above.
     case "projectionSource":
     case "projectionJoin":
@@ -748,7 +780,13 @@ export interface RecordedRow {
 /** What a row of `agg` can disclose wherever it is served, and to whom it
  *  matters: undefined when no observer of its context records it. */
 export const recordedRow = (agg: AggregateIR, ctx: BoundedContextIR): RecordedRow | undefined =>
-  recorded({ kind: "aggregate", name: agg.name }, carriedByRow(agg, ctx), ctx);
+  storedEventField(agg) === undefined
+    ? recorded({ kind: "aggregate", name: agg.name }, carriedByRow(agg, ctx), ctx)
+    : recordedFields(
+        { kind: "aggregate", name: agg.name },
+        ctx.events.flatMap((e) => eventDisclosures(e, ctx)),
+        ctx,
+      );
 
 /** What a contained part of `agg` can disclose when a body answers it by itself:
  *  `row`, recorded as the aggregate's row it belongs to.  Undefined when nobody
@@ -841,7 +879,7 @@ export function partAnswers(ctx: BoundedContextIR): {
 export const recordedState = (shape: StateShape, ctx: BoundedContextIR): RecordedRow | undefined =>
   recorded(shape, carriedByState(shape, ctx), ctx);
 
-/** The same of `agg`'s stored events, each `owner` an event: they are recorded
+/** The same of `agg`'s stored events, each field with its `event`: they are recorded
  *  as the row whose stream they are. */
 export const recordedStream = (agg: AggregateIR, ctx: BoundedContextIR): RecordedRow | undefined =>
   recordedFields({ kind: "aggregate", name: agg.name }, streamDisclosures(agg, ctx), ctx);
@@ -908,25 +946,6 @@ export function entryDisclosures(
   return [...out.values()];
 }
 
-/** The tagged fields of the stored events whose dead letters `entry` answers.
- *  Nobody reads one until a `read DeadLetter` line opens them.
- *  The runtime's own rows run no read observer (`readObserversAt`), so none of
- *  them is recorded (`loom.disclosure-dead-letter-unsupported`). */
-export function deadLetterDisclosures(
-  entry: Pick<Entry, "kind" | "principal" | "maskPoints">,
-  contexts: readonly BoundedContextIR[],
-): { readonly context: BoundedContextIR; readonly event: string; readonly field: FieldIR }[] {
-  if (!firesReads(entry)) return [];
-  return entry.maskPoints.flatMap((point) => {
-    if (point.kind !== "deadLetter") return [];
-    const context = contexts.find((c) => c.name === point.context);
-    const event = context?.events.find((e) => e.name === point.event);
-    const open = context?.policyReadGates.some((g) => g.aggregate === DEAD_LETTER);
-    if (!context || !event || !open) return [];
-    return event.fields.filter(isTagged).map((field) => ({ context, event: event.name, field }));
-  });
-}
-
 /** A tagged field a routed body answers as a value of its own, outside the row
  *  it belongs to: copied into a record, or computed from. */
 export interface CopiedDisclosure {
@@ -940,10 +959,13 @@ export interface CopiedDisclosure {
 /** Every such copy the bodies of `ctx` answer, whether `exposed(…)` accepts it
  *  or a gate admits only callers the mask admits: the value reaches a caller
  *  either way, and no row can be named for it. */
-export function copiedDisclosures(ctx: BoundedContextIR): CopiedDisclosure[] {
+export function copiedDisclosures(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): CopiedDisclosure[] {
   const out = new Map<string, CopiedDisclosure>();
-  for (const a of labelledAnswers(ctx, tagScope(ctx))) {
-    const found = declared(a.via, undefined, [ctx]);
+  for (const a of labelledAnswers(ctx, followTags(ctx, contexts))) {
+    const found = declared(a.via, undefined, homesOf(a.via.split(".")[0] ?? "", ctx, contexts));
     const [owner, field] = a.via.split(".") as [string, string];
     if (found)
       out.set(`${a.unit}<${a.via}`, {

@@ -1,6 +1,5 @@
 import { sizeOf } from "../../ir/enrich/codec.js";
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
-import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { type ReadRestriction, rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { tenantFilterOf } from "../../ir/plan/tenant-compare.js";
 import { rowTenantField } from "../../ir/plan/tenant-tables.js";
@@ -68,7 +67,6 @@ import { deletesByRowVersion, rowVersionDeleteMethod } from "./repository-guarde
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { STAMP, saveTransaction } from "./repository-save-builder.js";
-import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { deletedTenantParam, rootTenantIs } from "./row-tenant.js";
 import {
   applySavedVersion,
@@ -98,9 +96,9 @@ const N = DOMAIN_NAMES.ts;
 // (`<entity>FromDoc`).  Contained parts nest; references ride as id
 // strings; finds evaluate in-memory over the rehydrated documents.
 //
-// `toWire` is reused unchanged — it reads the domain instance's
-// getters, not the DB row, so the wire contract is identical to the
-// normalised path (and to .NET).
+// The aggregate's serializer (`aggregate-wire.ts`) reads the domain
+// instance's getters, not the DB row, so the wire contract is that of the
+// normalised path.
 // ---------------------------------------------------------------------------
 
 export function buildDocumentRepositoryFile(
@@ -288,15 +286,6 @@ export function buildDocumentRepositoryFile(
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
-    toWireMethod(agg, ctx),
-    "",
-    // `mask unless` response redaction.  The routes call
-    // `repo.toWireMasked(row, __maskUser)` for EVERY masked aggregate
-    // regardless of saving shape, so a document-shaped one must carry the
-    // method too (pairwise F2 — TS2339 without it).  It projects through
-    // `this.toWire(...)`, which the document repository already emits, so the
-    // shared builder needs nothing shape-specific.
-    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx), ""] : []),
     `}`,
     "",
     // Document (de)serialisers — module-level so they can recurse into

@@ -1,5 +1,0 @@
-support-permission.ddd d/shop-api/routes.ts repository directory/accessRecord.repository
-support-permission.ddd d/shop-api/routes.ts repository directory/org.repository
-support-permission.ddd d/shop-api/routes.ts repository sales/member.repository
-support-permission.ddd d/shop-api/routes.ts repository sales/memberErasure.repository
-support-permission.ddd d/shop-api/routes.ts repository sales/order.repository

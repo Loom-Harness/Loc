@@ -1,4 +1,0 @@
-shadowed-runtime-names.ddd d/names-api/routes.ts repository names/box.repository
-shadowed-runtime-names.ddd d/names-api/routes.ts repository names/notImplementedError.repository
-shadowed-runtime-names.ddd d/names-api/routes.ts repository names/savePreconditionError.repository
-shadowed-runtime-names.ddd d/names-api/routes.ts repository names/user.repository

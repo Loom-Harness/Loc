@@ -1,3 +1,0 @@
-optional-let.ddd d/a/routes.ts repository sales/customer.repository
-optional-let.ddd d/a/routes.ts repository sales/order.repository
-optional-let.ddd d/a/routes.ts repository sales/product.repository

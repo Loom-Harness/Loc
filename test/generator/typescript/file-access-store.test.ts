@@ -97,13 +97,10 @@ class DocRepository {
     rows.set(doc.id, doc);
     if (!readers.has(doc.id)) readers.set(doc.id, [current?.operatingTenant ?? ""]);
   }
-  toWire(doc: Doc): Doc {
-    return { ...doc };
-  }
-  toWireMasked(doc: Doc, user: User): Doc {
-    return user.role === "hr" ? { ...doc } : { ...doc, scan: null };
-  }
 }
+/** The aggregate's serializer: `scan` is masked for all but hr. */
+const docWire = (doc: Doc, user: User | null): Doc =>
+  user?.role === "hr" ? { ...doc } : { ...doc, scan: null };
 
 interface Store {
   uploadFile(work: unknown, bytes: Uint8Array, contentType: string): Promise<{ key: string }>;
@@ -136,10 +133,13 @@ async function load(): Promise<Store> {
     },
     "drizzle-orm": { sql: (_: unknown, ...values: unknown[]) => String(values[0]) },
     "../work/doc.repository": { DocRepository },
+    "../work/doc.wire": { docWire },
     "../platform/auth/callers": {
       stampedBy: () => ({ currentUser: current }),
       userOf: () => current,
     },
+    // The rows of this store are never held by a body, so every read is apart.
+    "../platform/gate": { readingAside: (on: unknown) => on },
     "../platform/store": { sqlOf: (handle: unknown) => handle },
     "../platform/wire": { release: (object: unknown) => object },
     // Every upload is young here; the time limits are `upload-cleanup.mjs`'s.

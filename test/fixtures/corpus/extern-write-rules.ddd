@@ -126,6 +126,16 @@ system ExternWriteRules {
     expect(PostApi.getCrateById(id: c.id).relabelled).toBe(0)
   }
 
+  // Every tenant's rows are read before the first write of a transaction; the model's
+  // own bodies are held to that by the compiler (`loom.ignoring-read-after-write`).
+  test e2e "a hand-written body reads across tenants before it writes, or not at all" against d {
+    as { id: "ann", tenantId: "acme", role: "clerk" }
+    let c = PostApi.createCrate(label: "late")
+    expect(PostApi.touchCrate(id: c.id, label: "late", how: "ignoring")).toBe(1)
+    expect(PostApi.touchCrate(id: c.id, label: "late", how: "late")).toThrow(500)
+    expect(PostApi.getCrateById(id: c.id).relabelled).toBe(1)
+  }
+
   test e2e "the rules hold for a letter, which is stored as a document" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let l = PostApi.createLetter(label: "hers")

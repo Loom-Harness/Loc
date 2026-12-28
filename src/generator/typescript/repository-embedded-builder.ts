@@ -1,6 +1,5 @@
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions } from "../../ir/plan/index.js";
-import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
@@ -63,7 +62,6 @@ import {
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { projectFieldEntries, STAMP, saveTransaction } from "./repository-save-builder.js";
-import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { deletedTenantParam, rootTenantIs } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
@@ -92,8 +90,6 @@ const N = DOMAIN_NAMES.ts;
 // into a single jsonb column — (de)serialised through the same
 // `<part>ToDoc` / `<part>FromDoc` helpers the document repository uses.
 // No part tables, no join tables.
-//
-// `toWire` is reused unchanged.
 // ---------------------------------------------------------------------------
 
 /** Per-containment local-const declarations that materialise the jsonb
@@ -370,12 +366,6 @@ export function buildEmbeddedRepositoryFile(
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
-    toWireMethod(agg, ctx),
-    "",
-    // `mask unless` response redaction — the routes call
-    // `repo.toWireMasked(row, __maskUser)` for every masked aggregate whatever
-    // its saving shape (pairwise F2).
-    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx), ""] : []),
     `}`,
     "",
     // Containment (de)serialisers — parts only; the root uses columns.

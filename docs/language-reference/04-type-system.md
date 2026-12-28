@@ -307,7 +307,7 @@ export const OrderResponse = z.object({
   total: z.string(),    // money   → string
   // …
 });
-// <context>/order.repository.ts — toWire(): rate: root.rate, total: root.total.toFixed(4, Decimal.ROUND_HALF_EVEN)
+// <context>/order.wire.ts — orderWire(): rate: order.rate, total: order.total.toFixed(4, Decimal.ROUND_HALF_EVEN)
 ```
 == dotnet
 ```csharp
@@ -1010,7 +1010,7 @@ A single-value read is spelled one of three ways, by what a miss means:
 ```ts
 // node — query One { id: Order id }  queryHandler One(q: One): Order
 const o = await orders.getById(q.id);     // absent → AggregateNotFoundError → 404
-return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
+return answer(c, orderWire(o), 200);
 ```
 
 ### `T?` as a query return
@@ -1037,7 +1037,7 @@ As a query return it answers the success body at `200` and a `404` ProblemDetail
 const readOrders = (await orders.findByRef(ref, { limit: 1 }))[0] ?? null;
 const found = readOrders;
 if (found == null) throw new AggregateNotFoundError("not_found");
-return c.json(orders.toWire(found) as z.infer<typeof OrderResponse>, 200);
+return answer(c, orderWire(found), 200);
 ```
 == python
 ```python

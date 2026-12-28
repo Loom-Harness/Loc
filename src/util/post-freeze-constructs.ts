@@ -350,6 +350,10 @@ const SORTED = [
    *  (`aggregateCrossOrgEmits`, `src/ir/plan/cross-tenant-emit.ts`). */
   "stmt:withTenant@operation",
   "stmt:withTenant@workflow",
+  /** A statement in a state-based `create` body that changes the new row (an
+   *  assignment, `+=`, a branch, a call): the body runs on the row before its
+   *  invariants are judged (`createBodyWrites`, `src/ir/util/op-gates.ts`). */
+  "stmt:write@createBody",
   /** A deployable that keeps state in more than one Postgres database
    *  (`databasesOf`, `src/ir/util/databases.ts`): one connection per
    *  database, each context's code on its own. */

@@ -112,13 +112,14 @@ async function expectPlainUnchanged(platform: string, suffix: string): Promise<v
 }
 
 describe("a routed handler that reads currentUser binds it", () => {
-  it("node: the route binds currentUser from the request context", async () => {
-    const bind = 'const currentUser = (c as unknown as { get(k: "currentUser")';
+  it("node: the body binds currentUser off its work, and the route that only sends does not", async () => {
+    const bind = "const currentUser = work.caller.user;";
     const files = await generateSystemFiles(withPlurals(handWritten("node")));
-    const routes = fileEndingWith(files, "api/routes.ts");
+    const dispatch = fileEndingWith(files, "tickets/dispatch.ts");
     // Gated handler + return-expression handler each bind it; the plain one does not.
-    expect(routes.split(bind).length - 1).toBe(2);
-    expect(fileEndingWith(files, "tickets/dispatch.ts")).toContain(
+    expect(dispatch.split(bind).length - 1).toBe(2);
+    expect(fileEndingWith(files, "api/routes.ts")).not.toContain("currentUser");
+    expect(dispatch).toContain(
       'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError(',
     );
     const plain = fileEndingWith(
@@ -128,7 +129,7 @@ describe("a routed handler that reads currentUser binds it", () => {
     expect(plain).not.toContain("currentUser");
     const scaff = fileEndingWith(
       await generateSystemFiles(withPlurals(scaffolded("node"))),
-      "api/routes.ts",
+      "tickets/dispatch.ts",
     );
     expect(scaff).toContain(bind);
   });

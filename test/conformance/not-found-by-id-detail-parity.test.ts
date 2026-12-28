@@ -86,11 +86,11 @@ const EXPECTED: Record<
       "if (!order) throw new AggregateNotFoundError(`Order ${query.id} not found`);",
     ],
   },
-  // The scaffolded history read answers a page, so its body is the route's.
+  // The scaffolded history read answers a page.
   nodeHistory: {
     platform: "node",
     port: 3009,
-    exts: ["/routes.ts"],
+    exts: ["/dispatch.ts"],
     needles: ["if (!result) throw new AggregateNotFoundError(`Order ${query.id} not found`);"],
   },
   // The shared producer the two node routes were bypassing — asserted on its

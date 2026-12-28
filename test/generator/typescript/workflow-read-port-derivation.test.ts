@@ -42,6 +42,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { workflowText } from "../../_helpers/node-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
 /**
@@ -150,28 +151,24 @@ const SRC = `
   }
 `;
 
-/** The emitted Hono workflow-routes module, reached through the SYSTEM
+/** The emitted workflow modules, reached through the SYSTEM
  *  orchestrator — the path `ddd generate system` runs, so phases ①/④ are
  *  asserted as well as ⑤/⑥/⑦. */
 async function workflowsModule(): Promise<string> {
-  const files = await generateSystemFiles(withPlurals(SRC));
-  const key = [...files.keys()].find((k) => k.endsWith("/host/workflows.ts"));
-  expect(key, "host/workflows.ts not emitted").toBeDefined();
-  return files.get(key as string) as string;
+  return workflowText(await generateSystemFiles(withPlurals(SRC)));
 }
 
 /** The body of one workflow's `__work.transaction(async (__work) => { … })` handler,
- *  sliced out of the emitted `host/workflows.ts` by the `workflow:` marker the
- *  obs log line carries.  Per-workflow so a handle bound in a DIFFERENT
+ *  sliced out of its `<workflow>.workflow.ts` by the start's name.  Per-workflow so a handle bound in a DIFFERENT
  *  workflow's handler can never satisfy an assertion here — which is the whole
  *  point: the bug was a MISSING binding, and file-wide `toContain` would be
  *  satisfied by a sibling handler that happens to bind the same name. */
 function handlerBody(wf: string, workflowName: string): string {
-  const start = wf.indexOf(`workflow: "${workflowName}"`);
+  const start = wf.indexOf(`export async function start${workflowName}(`);
   expect(start, `no emitted handler for workflow '${workflowName}'`).toBeGreaterThan(-1);
   const rest = wf.slice(start);
-  // Up to the next workflow's marker (or the end of the file for the last one).
-  const next = rest.indexOf("workflow_started", 1);
+  // Up to the next module (or the end of the text for the last one).
+  const next = rest.indexOf("// Auto-generated.", 1);
   return next === -1 ? rest : rest.slice(0, next);
 }
 

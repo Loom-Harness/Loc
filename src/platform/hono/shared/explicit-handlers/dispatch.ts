@@ -37,9 +37,7 @@ import { repositoryName } from "../../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { bodyActs } from "../body-acts.js";
 import {
-  currentUserLine,
   inTransaction,
-  names,
   onDatabaseLine,
   raiseCollected,
   sentHandlerLevel,
@@ -66,7 +64,7 @@ import {
 } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import { maskBind } from "./responses.js";
-import { boundUser, type Handler, handlerEntry } from "./shared.js";
+import { answersPage, callerLine, type Handler, handlerEntry } from "./shared.js";
 
 /** What a concurrency-aware route shares with its dispatch: the request's
  *  `If-Match` going in, the loaded row's version coming back for the `ETag`. */
@@ -139,6 +137,16 @@ const dispatchName = (record: string): string => `dispatch${record}`;
 export const dispatchRef = (context: string, record: string): string =>
   ref(tsNamed(dispatchModule(context), dispatchName(record)));
 
+const pageName = (record: string): string => `page${record}`;
+
+/** A reference to the entry of `h`: `page<Record>` for a paged query, else
+ *  `dispatch<Record>`. */
+export const entryRef = (context: string, h: Handler, record: string): string =>
+  ref(tsNamed(dispatchModule(context), answersPage(h) ? pageName(record) : dispatchName(record)));
+
+/** The parameter a `page<Record>` takes the wanted page in. */
+export const PAGE = "__page";
+
 export const NO_RECORDS: ReadonlyMap<string, SentRecord> = new Map();
 
 /** One `dispatch<Record>` entry: its function text and the named record type it
@@ -147,6 +155,8 @@ export interface DispatchBlock {
   context: string;
   record: string;
   fn: string;
+  /** It answers a page: a route alone calls it, so the bus has no entry for it. */
+  paged: boolean;
   /** `export type <Record> = { … };` */
   recordDecl: string;
   /** `export async function dispatch<Record>(…) { … }` */
@@ -180,8 +190,53 @@ export function dispatchFunction(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
   record: string,
-  param: { name: string; fields: { field: string; type: TypeIR; patched?: boolean }[] },
+  param: RecordParam,
   routeBody: readonly string[],
+): DispatchBlock {
+  const page = answersPage(h);
+  const name = page ? pageName(record) : dispatchName(record);
+  const passesOn = bodyCreatesNeedCurrentUser(h.statements, ctx);
+  return entryFunction(h, passesOn, ctx, record, name, param, routeBody, page, [
+    ...(isCounted(h, ctx) ? ["__entry = false"] : []),
+    ...(handlerConcurrency(ctx, h) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
+  ]);
+}
+
+/** `page<Record>` — the same for a paged query: its gates, the read of one page and the
+ *  rows' serializer.  The route binds the record and the page. */
+export function pageFunction(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  record: string,
+  param: RecordParam,
+  controls: readonly ("page" | "pageSize" | "sort" | "dir")[],
+  routeBody: readonly string[],
+): DispatchBlock {
+  const type = (c: string): string => (c === "page" || c === "pageSize" ? "number" : "string");
+  const page = `${PAGE}: { ${controls.map((c) => `${c}: ${type(c)}`).join("; ")} }`;
+  return entryFunction(h, true, ctx, record, pageName(record), param, routeBody, true, [page]);
+}
+
+interface RecordParam {
+  readonly name: string;
+  readonly fields: readonly {
+    readonly field: string;
+    readonly type: TypeIR;
+    readonly patched?: boolean;
+  }[];
+}
+
+function entryFunction(
+  h: Handler,
+  /** It hands its caller on as the writer or the reader of a row. */
+  passesOn: boolean,
+  ctx: EnrichedBoundedContextIR,
+  record: string,
+  fn: string,
+  param: RecordParam,
+  routeBody: readonly string[],
+  paged: boolean,
+  further: readonly string[],
 ): DispatchBlock {
   const dedented = routeBody.map((l) => (l.startsWith("  ") ? l.slice(2) : l));
   const body = rereadIsSystem(dedented);
@@ -192,22 +247,15 @@ export function dispatchFunction(
   const params = [
     `${works ? WORK : "_work"}: ${STORE_WORK}`,
     `${readsLocalName(text, recordName) ? recordName : `_${recordName}`}: ${record}`,
-    ...(isCounted(h, ctx) ? ["__entry = false"] : []),
-    ...(handlerConcurrency(ctx, h) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
+    ...further,
   ];
-  // A body that tests `currentUser` reads null for nobody (`boundUser`).
-  const user = boundUser(h, bodyCreatesNeedCurrentUser(h.statements, ctx));
-  const userLine =
-    user.orNull === "" || !names(body, "currentUser")
-      ? currentUserLine(body, "  ")
-      : [`  const currentUser = (${WORK}.caller.user${user.orNull}) as ${user.type};`];
   const lines = (database?: string): string[] => {
     const [work, ...rest] = params;
     const given = works && database !== undefined;
     return [
-      `export async function ${dispatchName(record)}(${[given ? work!.replace(WORK, "__given") : work, ...rest].join(", ")}) {`,
+      `export async function ${fn}(${[given ? work!.replace(WORK, "__given") : work, ...rest].join(", ")}) {`,
       ...(given ? onDatabaseLine("__given", database, "  ") : []),
-      ...userLine,
+      ...callerLine(h, passesOn, body, "  "),
       ...withoutUnread(body),
       `}`,
     ];
@@ -215,7 +263,8 @@ export function dispatchFunction(
   return {
     context: ctx.name,
     record,
-    fn: dispatchName(record),
+    fn,
+    paged,
     recordDecl,
     lines: lines(),
     onDatabase: lines,
@@ -261,7 +310,7 @@ export function entryHandlerBody(
   const hasEmit = workflowEmits(h.statements).length > 0;
   const counted = countedEntry(h, ctx, paramExprs, crossOrg, principal, mode === "dispatch");
   out.push(...counted.lines);
-  out.push(...maskBind(answersMasked(h.returnType, ctx), mode));
+  out.push(...maskBind(answersMasked(h.returnType, ctx)));
   out.push(`    const __rollback = new Error("expected failure");`);
   out.push(`    let ${REFUSED} = undefined as ${refusalType(er, ctx)} | undefined;`);
   const inTx: string[] = [];

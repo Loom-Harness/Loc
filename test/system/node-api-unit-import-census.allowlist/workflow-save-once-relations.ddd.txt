@@ -1,2 +1,0 @@
-workflow-save-once-relations.ddd d/blog-api/routes.ts repository blog/post.repository
-workflow-save-once-relations.ddd d/blog-api/routes.ts repository blog/tag.repository

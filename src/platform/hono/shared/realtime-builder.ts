@@ -32,7 +32,7 @@ import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { eventWireEncoders } from "../../../generator/typescript/event-wire.js";
 import { barrel, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
-import { TT } from "../../../generator/typescript/ts-symbols.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import { realtimeFrameOmittedFields } from "../../../ir/plan/mask-points.js";
 import {
@@ -216,16 +216,13 @@ function realtimeAdmits(type: string, user: ${TT.User} | undefined): boolean {
   // The room wire already reads the principal; the broadcast one reads it here.
   const principal = tenantScoped
     ? ""
-    : `      const principal = (c as unknown as { get(k: "currentUser"): ${TT.User} | undefined }).get(
-        "currentUser",
-      );\n`;
-  const user = tenantScoped ? `principal as ${TT.User} | undefined` : "principal";
+    : `      const principal = ${T.requestWork}(c).caller.user as ${TT.User} | undefined;\n`;
   return source
     .replace("type Subscriber =", () => `${helper}type Subscriber =`)
     .replace(
       `      const sub: Subscriber = ${write}`,
       () =>
-        `${principal}      const sub: Subscriber = ${write}        if (!realtimeAdmits(${frame}.type, ${user})) return;\n`,
+        `${principal}      const sub: Subscriber = ${write}        if (!realtimeAdmits(${frame}.type, principal)) return;\n`,
     );
 }
 
@@ -567,9 +564,7 @@ export function realtimeRoutes(): OpenAPIHono {
   const app = new OpenAPIHono();
   app.get("/events", (c) =>
     streamSSE(c, async (stream) => {
-      const principal = (
-        c as unknown as { get(k: "currentUser"): RoomPrincipal | undefined }
-      ).get("currentUser");
+      const principal = ${T.requestWork}(c).caller.user as ${TT.User} | undefined;
       const tenant = orgOf(principal);
       const sub: Subscriber = (frame) => {
         void sseEvent(stream, frame.type, frameWire(frame));

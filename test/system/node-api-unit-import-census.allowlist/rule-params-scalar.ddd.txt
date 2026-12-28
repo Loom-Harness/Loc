@@ -1,1 +1,0 @@
-rule-params-scalar.ddd d/desk-api/routes.ts repository reservations/booking.repository

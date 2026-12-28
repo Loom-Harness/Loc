@@ -229,7 +229,7 @@ export function maskedRefusals(
 ): MaskedRefusals {
   const scopes = new Map<BoundedContextIR, BodyScope>();
   const scopeOf = (c: BoundedContextIR): BodyScope => {
-    const known = scopes.get(c) ?? maskScope(c);
+    const known = scopes.get(c) ?? maskScope(c, contexts);
     scopes.set(c, known);
     return known;
   };

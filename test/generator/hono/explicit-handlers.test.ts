@@ -2,7 +2,7 @@
 // (`commandHandler` / `queryHandler` + `route <M> "<path>" -> <Ctx>.<Handler>`).
 //
 // The runtime claims — load → mutate → save → return, a scalar or aggregate
-// return projected through `toWire`, a value-object body param, a repository
+// return projected through its serializer, a value-object body param, a repository
 // delete, the RFC 7807 404, and the router mounted under `/api` — are driven
 // on every backend by the corpus fixtures `handler-aggregate-ops` (a live
 // row) and `handler-triad` (an empty table) against one wire golden each.

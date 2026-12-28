@@ -1424,6 +1424,16 @@ system P {
     }
   } }
 }`,
+  // The body replaces a listed parameter's value without reading it.
+  "loom.create-param-overwritten": `
+system P {
+  subdomain S { context C has handlers {
+    aggregate Thing {
+      name: string
+      create(name: string) { name := "x" }
+    }
+  } }
+}`,
   // A narrowed `create(…)` leaves out a required, undefaulted field — nothing
   // would give `secret` a value at creation.
   "loom.create-param-required-omitted": `

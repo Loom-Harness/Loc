@@ -1,2 +1,0 @@
-workflow-tx-continuation.ddd d/bank-api/routes.ts repository ledger/account.repository
-workflow-tx-continuation.ddd d/bank-api/routes.ts repository ledger/note.repository

@@ -1,2 +1,0 @@
-workflow-match-absence.ddd d/bank-api/routes.ts repository bank/acct.repository
-workflow-match-absence.ddd d/bank-api/routes.ts repository bank/bonus.repository

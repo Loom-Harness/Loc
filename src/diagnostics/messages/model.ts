@@ -395,10 +395,9 @@ export const messages = {
   // A declared `create(…)`'s parameter list is the create input, so each
   // param must BE a client-suppliable field.
   "loom.create-param-not-a-field": (p: { agg: unknown; param: unknown; fields: unknown }) =>
-    `Aggregate '${p.agg}': \`create\` parameter '${p.param}' names no field.  A declared ` +
-    `\`create(…)\`'s parameters ARE the \`POST /<plural>\` request contract — each one is ` +
-    `the wire slot of the same-named field, so a free-standing parameter has nowhere to ` +
-    `land.  Rename it to one of ${p.fields}, or declare the field.`,
+    `Aggregate '${p.agg}': \`create\` parameter '${p.param}' names no field, and neither the ` +
+    `body nor the \`requires\` uses it.  A parameter with a field's name sets that field; any ` +
+    `other is there to be read.  Use '${p.param}' in the body, rename it to one of ${p.fields}, or drop it.`,
   "loom.create-param-not-a-field#server-owned": (p: {
     agg: unknown;
     param: unknown;
@@ -408,26 +407,41 @@ export const messages = {
     `which the server owns — a client cannot supply it at creation.  Drop it from the ` +
     `parameter list (its declared default initialises it), or remove the \`${p.access}\` modifier.`,
   "loom.create-param-not-a-field#containment": (p: { agg: unknown; param: unknown }) =>
-    `Aggregate '${p.agg}': \`create\` parameter '${p.param}' names a containment, and a ` +
-    `\`create(…)\` takes value fields only: a client cannot supply part rows. Drop it from the ` +
-    `parameter list and add the parts through an operation that takes their values as parameters.`,
+    `Aggregate '${p.agg}': \`create\` parameter '${p.param}' names a containment, which a ` +
+    `parameter does not fill by itself.  Build the parts in the body from what the parameter ` +
+    `carries (\`${p.param} += …\`), or drop it.`,
   "loom.create-param-not-a-field#type": (p: { agg: unknown; param: unknown }) =>
     `Aggregate '${p.agg}': \`create\` parameter '${p.param}' does not have the type of the ` +
     `field '${p.param}' (including its \`?\`).  The parameter is that field's wire slot, so ` +
     `declare it with the field's exact type.`,
-  // A field a narrowed `create(…)` leaves out must be one the factory can
-  // initialise on its own.
+  "loom.create-param-overwritten": (p: { agg: unknown; field: unknown }) =>
+    `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}' on every path without ` +
+    `reading the parameter, so what the caller sends is lost.  Remove the parameter, or use it.`,
+  "loom.create-param-overwritten#unlisted": (p: { agg: unknown; field: unknown }) =>
+    `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}' on every path, but a ` +
+    `\`create()\` with no parameters takes every field a client may write, so what the caller ` +
+    `sends for it is lost.  List the fields the caller sends as parameters, without '${p.field}'.`,
+  "loom.create-param-overwritten#stamped": (p: { agg: unknown; field: unknown }) =>
+    `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}', which a \`stamp onCreate\` ` +
+    `writes when the row is saved, so the body's value is lost.  Remove the assignment, or the stamp.`,
+  "loom.create-param-overwritten#version": (p: { agg: unknown; field: unknown }) =>
+    `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}', the row's version, which ` +
+    `the save sets, so the body's value is lost.  Remove the assignment.`,
+  // A field a narrowed `create(…)` leaves out must get its value elsewhere.
   "loom.create-param-required-omitted": (p: { agg: unknown; field: unknown }) =>
     `Aggregate '${p.agg}': the declared \`create(…)\` leaves out '${p.field}', which is ` +
-    `required — non-nullable, with no default.  A declared parameter list IS the request ` +
-    `contract, so nothing would give '${p.field}' a value at creation.  Add it to the ` +
-    `parameters, give the field an \`= <default>\`, or make it optional (\`${p.field}: T?\`).`,
+    `required (non-nullable, with no default), and its body does not assign it on every path.  ` +
+    `Add '${p.field}' to the parameters, assign it in the body (\`${p.field} := …\`), give the ` +
+    `field an \`= <default>\`, or make it optional (\`${p.field}: T?\`).`,
+  "loom.create-param-required-omitted#read-early": (p: { agg: unknown; field: unknown }) =>
+    `Aggregate '${p.agg}': the \`create\` body reads '${p.field}' before it assigns it, itself or ` +
+    `through what it calls.  The caller does not send it, so it has no value yet.  Assign it first.`,
   "loom.create-param-required-omitted#default": (p: { agg: unknown; field: unknown }) =>
     `Aggregate '${p.agg}': the declared \`create(…)\` leaves out '${p.field}', whose default ` +
     `is not a compile-time constant (a literal or an enum member).  A field outside the ` +
     `parameter list is initialised by the domain factory, which has no clock, principal or ` +
     `constructor context to evaluate that default in.  Add '${p.field}' to the parameters, ` +
-    `or give it a constant default.`,
+    `assign it in the body (\`${p.field} := …\`), or give it a constant default.`,
   "loom.dunder-field-name": (p: {
     what: unknown;
     owner: unknown;

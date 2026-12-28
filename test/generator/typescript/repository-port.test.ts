@@ -2,8 +2,7 @@
 // layer must depend on a domain-owned repository PORT, not the concrete infra
 // repository.  These pins assert: the context's `repository-ports.ts` is
 // emitted, the concrete `<Agg>Repository` `implements` its port, the port is
-// ORM-neutral (no Drizzle vocabulary), it has the reads only, and presentation
-// (`toWire`) is excluded.
+// ORM-neutral (no Drizzle vocabulary), and it has the reads only.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
@@ -62,12 +61,11 @@ describe("repository ports (audit S7)", () => {
     );
   });
 
-  it("the port is ORM-neutral (no Drizzle vocabulary) and excludes presentation (toWire)", async () => {
+  it("the port is ORM-neutral (no Drizzle vocabulary)", async () => {
     const port = get(await files(), "c/repository-ports.ts");
     expect(port).not.toContain("drizzle");
     expect(port).not.toContain("NodePgDatabase");
     expect(port).not.toContain("schema");
-    expect(port).not.toContain("toWire");
   });
 
   it("the concrete repository implements its port (compile-proven adapter)", async () => {

@@ -94,8 +94,8 @@ describe("dashboard — projections inherit the aggregate's read gate", () => {
     expect(nodeDispatch).toContain(
       `if (!((!currentUser.isSystem) && (currentUser.role === "clerk"))) throw new ForbiddenError("Forbidden: projection OrderTotals`,
     );
-    // A paged read keeps its body in the route.
-    expect(node.get("d/sales-api/routes.ts")).toContain(`Forbidden: projection OrderPerDay`);
+    // So is a paged read, as the function its route calls.
+    expect(nodeDispatch).toContain(`Forbidden: projection OrderPerDay`);
 
     const py = await generateSystemFiles(SYSTEM({ platform: "python" }));
     const pyRoutes = pyFile(py, "d/app/http/query_projection_routes.py") ?? "";

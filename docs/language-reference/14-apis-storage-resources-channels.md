@@ -224,7 +224,7 @@ const cmd = { acct: Ids.AccountId(body.acct), n: body.n };
 const result = await dispatchOpenTab(work, cmd);
 return httpCtx.json(result as unknown, 200);
 
-// host/workflows.ts — the create's body, on the caller's `work`
+// <context>/<workflow>.workflow.ts — the create's body, on the caller's `work`
 export async function dispatchOpenTab(work: Work<StoreCaller>, record: { acct: Ids.AccountId; n: number }): Promise<unknown> {
   const cmd = record;
   …

@@ -1,4 +1,0 @@
-erase-closed-tenant.ddd d/core-api/routes.ts repository directory/org.repository
-erase-closed-tenant.ddd d/core-api/routes.ts repository people/deadLetter.repository
-erase-closed-tenant.ddd d/core-api/routes.ts repository people/member.repository
-erase-closed-tenant.ddd d/core-api/routes.ts repository people/memberErasure.repository

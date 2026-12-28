@@ -76,6 +76,9 @@ export interface StartDispatch {
    *  absent when its parameters are the record's fields. */
   readonly whole?: string;
   readonly answer: StartAnswer;
+  /** The start the workflow's own command route calls: the caller sent its key, so a
+   *  refusal may name it, and the route has logged the start and counts every call. */
+  readonly ownRoute?: boolean;
 }
 
 /** Whether the start's body keys an outside effect, itself or through a start

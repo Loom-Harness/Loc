@@ -153,6 +153,9 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
   "src/ir/validate/checks/system-compose-channel-checks.ts": {
     "d.name": "compose service",
   },
+  "src/ir/validate/checks/ui-unresolved-ref-checks.ts": {
+    "target.name": "page path",
+  },
   "src/platform/hono/shared/adapters/ports-runtime.ts": {
     adapter: "file name",
   },
@@ -198,7 +201,6 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
     "wf.name": "page-object method",
     "w.name": "page-object method",
   },
-  "src/ir/validate/checks/ui-unresolved-ref-checks.ts": { "target.name": "a page's path" },
 };
 
 /** Who says how a table's owner names its columns: each path on which a schema is

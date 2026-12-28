@@ -323,7 +323,8 @@ describe("projection comprehension — Hono emission", () => {
     // The route is the written one, over the projection's paged reader.
     const http = dotnetFile(files, "/a/routes.ts");
     expect(http).toContain(`path: "/projections/orders_view"`);
-    expect(http).toContain("await readQueryOrdersViewPage(");
+    expect(http).toMatch(/await page\w+\(work, /);
+    expect(dotnetFile(files, "/dispatch.ts")).toContain("await readQueryOrdersViewPage(");
     const answer = dotnetFile(files, "host/query-projections.ts");
     expect(answer).toContain(`const OrdersViewResponse = z.array(OrdersViewRow)`);
     // Sources rows via the synthesised repo find (repository-builder.ts).

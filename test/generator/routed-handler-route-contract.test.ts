@@ -1,7 +1,7 @@
 // The routed-handler route contract, uniform across the five backends: a routed
 // `queryHandler` (hand-written `route GET … send Ctx.Record`, or the
 // `getHandler` + `getRoute` pair) answers
-//   - a `T?` entity miss as the find-absence 404, never a `toWire(null)` crash
+//   - a `T?` entity miss as the find-absence 404, never a crash in the serializer
 //     or an empty-bodied 200;
 //   - a `money` query param through the RS-42 grammar guard on .NET;
 //   - a query param named like the action's own locals without redeclaring them.

@@ -89,6 +89,7 @@ import {
 } from "../../language/page-link.js";
 import { isPatchOperation } from "../../language/patch-stmt.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
+import { ruleClosure } from "../../language/rule-closure.js";
 import { tenantRegistryAt } from "../../language/tenant-type.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
@@ -4264,7 +4265,9 @@ export function provSiteFor(
   valueNode: Expression | undefined,
   stmt: AstNode,
   env: Env,
-  exprText = cstText(valueNode),
+  op: ProvSite["op"] = ":=",
+  /** The write is `n += v`, whose rule is the whole sum `n + v`: `text` spells it. */
+  sum?: { op: "+" | "-"; text: string },
 ): ProvSite | undefined {
   const hit = resolveProvenancedProperty(path, env);
   if (!hit) return undefined;
@@ -4272,10 +4275,15 @@ export function provSiteFor(
   const start = cst?.offset ?? 0;
   const span = { start, end: start + (cst?.length ?? 0) };
   const docPath = AstUtils.getDocument(stmt).uri.path;
+  const { uses, canonical } = valueNode
+    ? ruleClosure(valueNode, sum && { op: sum.op, field: hit.prop })
+    : { uses: [], canonical: "" };
   return {
-    snapshotId: snapshotIdFor({ type: hit.type, field: hit.prop.name, exprText }),
+    snapshotId: snapshotIdFor({ type: hit.type, field: hit.prop.name, op, canonical }),
     target: { type: hit.type, field: hit.prop.name },
-    exprText,
+    op,
+    exprText: sum?.text ?? cstText(valueNode),
+    uses,
     source: { path: docPath, span },
   };
 }

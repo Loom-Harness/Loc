@@ -151,7 +151,7 @@ describe("realtime rooms — Hono (tenant-scoped delivery)", () => {
     expect(rt).toContain("if (!TENANT_SCOPED_EVENT_TYPES.has(event.type)) {");
     expect(rt).toContain("const room = rooms.get(tenant);");
     // Connect derives the room from the verified principal (never client-supplied).
-    expect(rt).toContain('.get("currentUser");');
+    expect(rt).toMatch(/requestWork\(c\)\.caller/);
     expect(rt).toContain("const room = tenant !== undefined ? roomFor(tenant) : undefined;");
   });
 

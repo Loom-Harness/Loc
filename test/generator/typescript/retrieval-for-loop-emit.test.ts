@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
+import { workflowText } from "../../_helpers/node-layout.js";
 
 const SRC = `
   context Sales {
@@ -28,14 +29,14 @@ const SRC = `
 
 describe("typescript generator — workflow for-loop + Repo.run", () => {
   it("renders Repo.run as the run method call with a page argument", async () => {
-    const wf = (await generateBackendFiles(SRC, "node")).get("host/workflows.ts")!;
+    const wf = workflowText(await generateBackendFiles(SRC, "node"));
     expect(wf).toMatch(
       /const matched = await \w+\.findByRegion\(rgn, \{ offset: 0, limit: 100 \}\);/,
     );
   });
 
   it("renders the loop as for…of, sending once per row", async () => {
-    const wf = (await generateBackendFiles(SRC, "node")).get("host/workflows.ts")!;
+    const wf = workflowText(await generateBackendFiles(SRC, "node"));
     expect(wf).toMatch(
       /for \(const c of matched\) \{[^}]*dispatchDeactivateCustomer\(work, \{ id: c\.id/,
     );

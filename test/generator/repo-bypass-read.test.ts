@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { workflowText } from "../_helpers/node-layout.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(here, "..", "e2e", "fixtures", "elixir-vanilla-build", "key-lookup.ddd");
@@ -63,7 +64,7 @@ describe("node", () => {
     expect(byId).toContain("where(eq(schema.products.id, id))");
     expect(byId).not.toContain("productScope()");
     expect(block(repo, "async findInRegion(", "\n  }\n")).toContain("productScope()");
-    const wf = file("node_api/host/workflows.ts");
+    const wf = workflowText(files, "node_api");
     expect(wf).toContain("await products.findFirstProductsInRegionIgnoringSoftDeletable(region)");
     expect(wf).toContain("await products.findFirstProductsInRegionIgnoringAll(region)");
     expect(wf).toContain("await products.findFirstProductsInRegionIgnoringSoftDeletable(c.region)");

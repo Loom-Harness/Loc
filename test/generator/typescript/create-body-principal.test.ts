@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { workflowText } from "../../_helpers/node-layout.js";
 
 // A `create` body that reads `currentUser` outside a hoisted `requires` takes
 // the principal as a trailing factory argument, exactly as an operation method
@@ -81,7 +82,7 @@ describe("create body that reads currentUser (node)", () => {
 
   it("runs a workflow's send inside `with` as the block's principal", async () => {
     const files = await generateSystemFiles(SRC);
-    const wf = file(files, "host/workflows.ts");
+    const wf = workflowText(files);
     expect(wf).toMatch(/inTenant\(work, [^\n]*async \(work\) => \{\n\s+await dispatch\w+\(work, /);
     expect(file(files, "/stamp.gates.ts")).toContain("Stamp.create(input, work.caller.user)");
   });

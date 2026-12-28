@@ -1,10 +1,7 @@
 import { sizeOf } from "../../ir/enrich/codec.js";
-import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type {
   AggregateIR,
   BoundedContextIR,
-  EnrichedAggregateIR,
-  EnrichedBoundedContextIR,
   EntityPartIR,
   ExprIR,
   PayloadIR,
@@ -14,85 +11,16 @@ import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import type { WireMaskPlan } from "../../ir/util/response-wire.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
-import { lines } from "../../util/code-builder.js";
 import { numericEncode } from "../_numeric/target.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import {
-  aggregateShownRef,
-  aggregateSnapshotRef,
-  aggregateWireRef,
-} from "./aggregate-wire-names.js";
 import { tsInstantWire } from "./codec-spelling.js";
-import { readOnlyRow } from "./gates-builder.js";
 import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
-import { recordsRow } from "./read-record.js";
 import { renderModuleExpr } from "./render-module-expr.js";
-import { T, TT } from "./ts-symbols.js";
+import { T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
-
-/** The repository's serializer methods are one-line calls to the aggregate's
- *  serializer module (`aggregate-wire.ts`), kept for the exits that still go
- *  through a repository.  Both answer `unknown`, which the kit's `answer()`
- *  refuses, so an exit that goes through the door cannot be fed by them. */
-export function toWireMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
-  const project = aggregateWireMasked(agg) ? aggregateSnapshotRef(agg.name) : shownRef(agg, ctx);
-  return lines(
-    `  toWire(aggregate: ${readOnlyRow(agg, ctx)}): unknown {`,
-    `    return ${project}(aggregate);`,
-    `  }`,
-  );
-}
-
-/** The projection that records nothing: an observed aggregate's serializer needs
- *  the rows of an answer, and these methods answer none. */
-const shownRef = (agg: AggregateIR, ctx: BoundedContextIR): string =>
-  recordsRow(agg, ctx) ? aggregateShownRef(agg.name) : aggregateWireRef(agg.name);
-
-/** `toWireMasked(aggregate, currentUser)`: the response serializer of an aggregate
- *  with `mask unless` fields.  A null `currentUser` reads every mask as refused. */
-export function toWireMaskedMethod(agg: AggregateIR, ctx: BoundedContextIR): string {
-  return lines(
-    `  toWireMasked(aggregate: ${readOnlyRow(agg, ctx)}, currentUser: ${TT.User} | null): unknown {`,
-    `    return ${shownRef(agg, ctx)}(aggregate, currentUser);`,
-    `  }`,
-  );
-}
-
-/** The statements nulling every masked member `plan` names on the wire object
- *  `target`, descending into each contained part (an element of a collection,
- *  or a single containment when present).  `toWire` builds fresh objects, so
- *  the redaction mutates them in place. */
-export function redactWire(
-  plan: WireMaskPlan,
-  target: string,
-  indent: string,
-  counter: { n: number },
-): string[] {
-  const out: string[] = [];
-  for (const f of plan.fields) {
-    // `maskUnless` is a `currentUser`-only predicate; render it with the bare
-    // `currentUser` param in scope.  Guard the null caller before evaluating.
-    const pred = renderModuleExpr(f.pred, { thisName: "this", principalExpr: "currentUser" });
-    out.push(`${indent}if (!(currentUser !== null && (${pred}))) ${target}.${f.name} = null;`);
-  }
-  for (const c of plan.nested) {
-    const v = `__entry${counter.n++}`;
-    const value = `${target}[${JSON.stringify(c.name)}]`;
-    if (c.collection) {
-      out.push(`${indent}for (const ${v} of (${value} ?? []) as Record<string, unknown>[]) {`);
-    } else {
-      out.push(
-        `${indent}const ${v} = ${value} as Record<string, unknown> | null | undefined;`,
-        `${indent}if (${v}) {`,
-      );
-    }
-    out.push(...redactWire(c.plan, v, `${indent}  `, counter), `${indent}}`);
-  }
-  return out;
-}
 
 export interface ProjectionOptions {
   /** The masks to apply: a masked member reads `null` for a caller its predicate
@@ -197,7 +125,7 @@ export const fileUrlExpr = (expr: string): string => `${T.fileAddress}(${expr}.k
 
 /** Render one DOMAIN value to its wire form.  Exported because the query-time
  *  projection route emitter must serialise a `select`ed domain value EXACTLY as
- *  the aggregate's own `toWire` does — money's fixed RS-12 scale in particular
+ *  the aggregate's own serializer does — money's fixed RS-12 scale in particular
  *  (`.toFixed(4)`, not `String(...)`, which decimal.js renders as `"10"`), or a
  *  projection row and an aggregate read disagree on the same column's format. */
 export function wireProjectionValue(

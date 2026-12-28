@@ -3,7 +3,6 @@ import {
   streamTenancyFor,
 } from "../../ir/enrich/stream-tenancy.js";
 import { eventStreamReadAggregates } from "../../ir/plan/index.js";
-import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   EnrichedAggregateIR,
@@ -50,7 +49,6 @@ import {
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { STAMP } from "./repository-save-builder.js";
-import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { deletedTenantParam, rootTenantIs } from "./row-tenant.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "./stream-row-filter.js";
 import { DB, T, TT } from "./ts-symbols.js";
@@ -76,9 +74,9 @@ const N = DOMAIN_NAMES.ts;
 //     in-memory (MVP — no projection/read-model yet).
 //
 // Event payloads round-trip through the same field (de)serialisers the
-// document repository uses; `toWire` is reused unchanged (it reads the
+// document repository uses; the aggregate's serializer reads the
 // rehydrated domain instance's getters, so the wire contract matches the
-// state-based and document paths).
+// state-based and document paths.
 // ---------------------------------------------------------------------------
 
 export function buildEventSourcedRepositoryFile(
@@ -323,13 +321,6 @@ export function buildEventSourcedRepositoryFile(
     ...(readsStream
       ? [...drizzleEventStreamMethod(agg.name, table, streamMasked, recordsEvents(agg, ctx)), ""]
       : []),
-    toWireMethod(agg, ctx),
-    "",
-    // `mask unless` response redaction — the routes call
-    // `repo.toWireMasked(row, __maskUser)` for every masked aggregate,
-    // event-sourced ones included: the mask applies to the FOLDED state's wire
-    // projection, not to the stream (pairwise F2).
-    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx), ""] : []),
     `}`,
     "",
     // Stream (de)serialisers — module-level switch over the event types

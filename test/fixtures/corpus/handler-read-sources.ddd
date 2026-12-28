@@ -37,6 +37,12 @@ system HandlerReadSources {
           bonus := s.bonus  tip := null  mark := s.mark
         }
       }
+      // A query-time total: the only row it has is the one its route answers.
+      projection Overall {
+        total: money
+        from Takings as t
+        select total = sum(t.total)
+      }
       workflow Payout {
         product: Product id
         due: money
@@ -59,6 +65,11 @@ system HandlerReadSources {
       queryHandler TakingsOfHandler(q: TakingsOf): Sum {
         let r = Takings.get(q.product)
         return Sum { total: r.total, twice: r.total + r.total, rate: r.rate, at: r.at }
+      }
+      query OverallOf { }
+      queryHandler OverallOf(q: OverallOf): Sum {
+        let o = Overall.get()
+        return Sum { total: o.total, twice: o.total + o.total, rate: 1.0, at: null }
       }
       payload Parts { split: money[], shares: decimal[], history: money[], bonus: money?, marked: money }
       query PartsOf { product: Product id }
@@ -100,6 +111,7 @@ system HandlerReadSources {
     route GET "/catalog/tag/{product}" send Catalog.TagOf
     route GET "/catalog/takings/{product}" send Catalog.TakingsOf
     route GET "/catalog/parts/{product}" send Catalog.PartsOf
+    route GET "/catalog/overall" send Catalog.OverallOf
     route GET "/catalog/tags" send Catalog.Tags
     route GET "/catalog/amounts" send Catalog.AmountsHandler
     route GET "/catalog/total/{product}" send Catalog.TotalOf
@@ -149,6 +161,10 @@ system HandlerReadSources {
     expect(sum.rate).toBe(0.5)
     expect(sum.at).toBe("2026-01-02T03:04:05Z")
     expect(ShopApi.totalOfHandler(product: p.id)).toBe("9.0000")
+    let overall = ShopApi.overallOf()
+    expect(overall.total).toBe("9.0000")
+    expect(overall.twice).toBe("18.0000")
+    expect(ShopApi.getOverall().total).toBe("9.0000")
     expect(ShopApi.totalAgainHandler(product: p.id)).toBe("9.0000")
     expect(ShopApi.dueOfHandler(product: p.id)).toBe("9.0000")
     let parts = ShopApi.partsOfHandler(product: p.id)

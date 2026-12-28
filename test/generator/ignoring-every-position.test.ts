@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -85,6 +86,7 @@ function file(files: Map<string, string>, suffix: string): string {
     const py = pyFile(files, suffix);
     if (py !== undefined) return py;
   }
+  if (suffix.endsWith("host/workflows.ts")) return workflowText(files);
   const hit = [...files.keys()].find((k) => k.endsWith(suffix));
   expect(hit, `no generated file ends with ${suffix}`).toBeDefined();
   return files.get(hit!)!;

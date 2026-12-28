@@ -15,6 +15,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/index.js";
 
@@ -98,11 +99,19 @@ describe("loom.entity-part-param-unsupported", () => {
     expect(await codesFor(priv)).not.toContain(CODE);
   });
 
-  it("BOUNDARY: a declared `create`'s parameter list is not the request contract", async () => {
-    // The create input is derived from the aggregate's FIELDS, where a
-    // containment already emits `<Part>Response` correctly.  Gating the create
-    // position here would reject a model that generates fine (and it is #2861's
-    // finding, not this packet's).
+  it("catches a part only the create body reads", async () => {
+    const create = wrap(`
+    aggregate Order {
+      ref: string
+      contains lines: Line[]
+      entity Line { sku: string  qty: int }
+      create(ref: string, first: Line) { let l = first }
+    }`);
+    expect(await codesFor(create)).toContain(CODE);
+  });
+
+  it("BOUNDARY: a create parameter that sets a field follows the field", async () => {
+    // A field holding parts already emits `<Part>Response` on the create input.
     const create = wrap(`
     aggregate Order {
       ref: string
@@ -169,6 +178,12 @@ describe("loom.entity-part-param-unsupported on an action a macro writes", () =>
     const source = order(`operation update(ref: string) { this.ref := ref }
       operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }`);
     expect(await errorsFor(source)).toEqual([]);
+  });
+
+  it("leaves the parts out of the `create` the macro writes", async () => {
+    const { model } = await parseString(order("operation update() { }"));
+    const agg = allContexts(lowerModel(model)).flatMap((c) => c.aggregates)[0]!;
+    expect(agg.creates?.[0]?.params.map((p) => p.name)).toEqual(["ref"]);
   });
 
   it("advises an empty `update` when the parts are the only fields", async () => {

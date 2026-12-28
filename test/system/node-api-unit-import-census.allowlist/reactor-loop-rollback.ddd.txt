@@ -1,2 +1,0 @@
-reactor-loop-rollback.ddd d/stock-api/routes.ts repository stock/bin.repository
-reactor-loop-rollback.ddd d/stock-api/routes.ts repository stock/item.repository

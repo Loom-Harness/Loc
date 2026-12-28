@@ -1,2 +1,0 @@
-workflow-reaction-isolation.ddd d/stock-api/routes.ts repository stock/bin.repository
-workflow-reaction-isolation.ddd d/stock-api/routes.ts repository stock/item.repository

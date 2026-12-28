@@ -77,15 +77,8 @@
       "seq": 6,
       "method": "POST",
       "path": "/api/add-twice",
-      "status": 409,
-      "body": {
-        "code": "problem.version-conflict",
-        "detail": "Cart {id} was modified by another request",
-        "instance": "/api/add-twice",
-        "status": 409,
-        "title": "Conflict",
-        "type": "about:blank"
-      }
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 7,
@@ -99,10 +92,20 @@
             "id": "<volatile:key>",
             "qty": 1,
             "sku": "S2"
+          },
+          {
+            "id": "<volatile:key>",
+            "qty": 1,
+            "sku": "A"
+          },
+          {
+            "id": "<volatile:key>",
+            "qty": 1,
+            "sku": "B"
           }
         ],
         "name": "c",
-        "rowVersion": 4
+        "rowVersion": 5
       }
     },
     {
@@ -128,9 +131,20 @@
         "items": [
           {
             "id": "<volatile:key>",
-            "lines": [],
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "qty": 1,
+                "sku": "A"
+              },
+              {
+                "id": "<volatile:key>",
+                "qty": 1,
+                "sku": "B"
+              }
+            ],
             "name": "renamed",
-            "rowVersion": 6
+            "rowVersion": 7
           }
         ],
         "page": 1,

@@ -159,9 +159,9 @@ describe("mikroorm polymorphic base reader", () => {
 
   it("routes the base read (list, and by-id for TPH) on the mikroorm adapter", async () => {
     const f = await emitted("inheritance-base-reads");
-    const routes = file(f, "/equipment.routes.ts");
-    expect(routes).toContain("new EquipmentRepository(requestWork(c)).findPage(");
-    expect(routes).toContain("new EquipmentRepository(requestWork(c)).findById(");
+    const query = file(f, "/equipment.query.ts");
+    expect(query).toContain("new EquipmentRepository(work).findPage(");
+    expect(query).toContain("new EquipmentRepository(work).findById(");
     expect(file(f, "host/app.ts")).toContain("equipmentRoutes()");
   });
 });

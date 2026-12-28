@@ -88,7 +88,9 @@ ${imports}
 import Decimal from "decimal.js";
 import { randomUUID } from "node:crypto";
 import * as P from ${J(join(dir, "host/projections.ts"))};
-import * as W from ${J(join(dir, "host/workflows.ts"))};
+import { ledgerOnPaid, ledgerStartKept, ledgerStartPacked } from ${J(join(dir, "shop/ledger.workflow.ts"))};
+import { tallyOnPaid, tallyOnSent, tallyStartKept, tallyStartPacked } from ${J(join(dir, "shop/tally.workflow.ts"))};
+import { visitOnPaid } from ${J(join(dir, "shop/visit.workflow.ts"))};
 import { createApp } from ${J(join(dir, "host/app.ts"))};
 import { reacting } from ${J(join(dir, "host/reactions.ts"))};
 
@@ -123,9 +125,9 @@ export async function run() {
       for (const r of await Promise.allSettled(runs)) if (r.status === "rejected") failed.push(String(r.reason?.cause ?? r.reason).slice(0, 200));
     };
     for (const order of orders) {
-      const starts = [W.tallyStartKept, W.tallyStartPacked, W.ledgerStartKept, W.ledgerStartPacked];
+      const starts = [tallyStartKept, tallyStartPacked, ledgerStartKept, ledgerStartPacked];
       await together(order, starts);
-      await together(order, [...starts, W.tallyOnPaid, W.tallyOnSent, W.ledgerOnPaid]);
+      await together(order, [...starts, tallyOnPaid, tallyOnSent, ledgerOnPaid]);
     }
     const [tallies] = await q("select sum(kept)::int as kept, sum(packed)::int as packed, sum(paid)::int as paid, sum(sent)::int as sent from shop.tallies");
     // Two more starts and a reaction of one instance at once, after its start.
@@ -139,7 +141,7 @@ export async function run() {
     const visit = (i, orderId) => start(i, "visit", { orderId, n: 1 }, codes);
     for (const order of orders) {
       await visit(0, order);
-      await Promise.all([visit(0, order), visit(1, order), together(order, [W.visitOnPaid])]);
+      await Promise.all([visit(0, order), visit(1, order), together(order, [visitOnPaid])]);
     }
     // Two requests that start one stream at once, then two more.
     for (const orderId of orders)

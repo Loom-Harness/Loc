@@ -86,8 +86,11 @@ export function saveOpening(
     `  async save(row: ${rowType(agg, ctx, "changed")}${params}): Promise<void> {`,
     ...(refusesAlways(agg, "update")
       ? []
-      : [`    ${T.assertPassed}(this.#work, row, "changed", ${JSON.stringify(agg.name)});`]),
+      : [
+          `    if (!${T.assertPassed}(this.#work, row, "changed", ${JSON.stringify(agg.name)})) return;`,
+        ]),
     `    await this.#write(row as unknown as ${domainClassType(agg)}${asksNew ? ", false" : ""}${passed ? `, ${passed}` : ""});`,
+    ...(refusesAlways(agg, "update") ? [] : [`    ${T.saved}(row);`]),
     `  }`,
     "",
     `  async insert(row: ${rowType(agg, ctx, "fresh")}): Promise<${storedRowType(agg, ctx)}> {`,

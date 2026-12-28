@@ -534,6 +534,9 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  14 -> 15: `loom.disclosure-dead-letter-unsupported` joined.  A dead letter's
  *  `payload` shows a stored event, and its read is not recorded; where that
  *  would hide a disclosure the model is refused (#8376).
+ *
+ *  15 -> 14: `loom.disclosure-dead-letter-unsupported` left.  A read of a dead
+ *  letter is recorded (#8376).
  *  `loom.audit-store-persistence-unsupported`: Drizzle keeps two contexts' audit
  *  stores apart by schema, and MikroORM's entities name no schema (#4551).
  *

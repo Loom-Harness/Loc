@@ -1,9 +1,13 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { rowVersionGuarded } from "../../enrich/version-check.js";
 import {
+  createInputFields,
   declaredCreateParamNames,
   forCreateInput,
   isRequiredCreateInput,
 } from "../../enrich/wire-projection.js";
+import { createBodyEffect, overwrittenInputs } from "../../plan/create-body.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import type {
   BoundedContextIR,
@@ -46,7 +50,12 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //      one whose default is not a compile-time constant (`now()`,
 //      `currentUser.*`, a value-object constructor) — the factory has no
 //      clock, principal or wire-shape carrier to evaluate it with.  Filling
-//      either with the type's zero would be a fabricated value.
+//      either with the type's zero would be a fabricated value.  A body that
+//      assigns the field on every path gives it one (`createBodyEffect`).
+//
+// A third shape is a value the client sends and the body then replaces without
+// reading it (`overwrittenInputs`): it is refused rather than dropped without a
+// word, for a listed parameter and for a field an empty list lets in.
 //
 // `create()` (the empty list) keeps the full field-derived input, and an
 // event-sourced create's params are its command payload on a separate path —
@@ -79,8 +88,37 @@ export function validateDeclaredCreateParams(ctx: BoundedContextIR, diags: LoomD
   for (const agg of ctx.aggregates as EnrichedAggregateIR[]) {
     const declared = declaredCreateParamNames(agg);
     const create = canonicalCreate(agg);
-    if (!declared || !create) continue;
+    if (!create) continue;
     const source = `${ctx.name}/aggregate ${agg.name}.create`;
+    const inputs = createInputFields(agg).map((f) => f.name);
+    for (const field of overwrittenInputs(agg, inputs)) {
+      diags.push({
+        severity: "error",
+        code: "loom.create-param-overwritten",
+        message: declared
+          ? diagMessage("loom.create-param-overwritten", { agg: agg.name, field })
+          : diagMessage("loom.create-param-overwritten#unlisted", { agg: agg.name, field }),
+        source,
+        origin: create.origin,
+      });
+    }
+    // An `onCreate` stamp runs at the save, after the body, and the save mints
+    // the row version.
+    const stamped = stampedFields(agg);
+    for (const field of createBodyEffect(agg, []).targets) {
+      const minted = field === ROW_VERSION_FIELD && rowVersionGuarded(agg);
+      if (!minted && !stamped.has(field)) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.create-param-overwritten",
+        message: minted
+          ? diagMessage("loom.create-param-overwritten#version", { agg: agg.name, field })
+          : diagMessage("loom.create-param-overwritten#stamped", { agg: agg.name, field }),
+        source,
+        origin: create.origin,
+      });
+    }
+    if (!declared) continue;
     const suppliable = new Map(forCreateInput(agg.fields).map((f) => [f.name, f] as const));
     const inputOnly = new Set(inputOnlyCreateParams(agg).map((p) => p.name));
 
@@ -137,11 +175,28 @@ export function validateDeclaredCreateParams(ctx: BoundedContextIR, diags: LoomD
       }
     }
 
-    const stamped = stampedFields(agg);
     const omitted = [...suppliable.values()].filter(
       (f) => !declared.has(f.name) && !factoryCanInitialise(f, stamped),
     );
+    const body = createBodyEffect(
+      agg,
+      omitted.map((f) => f.name),
+    );
     for (const f of omitted) {
+      if (!body.unassigned.has(f.name)) {
+        if (!body.readEarly.has(f.name)) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.create-param-required-omitted",
+          message: diagMessage("loom.create-param-required-omitted#read-early", {
+            agg: agg.name,
+            field: f.name,
+          }),
+          source,
+          origin: f.origin ?? create.origin,
+        });
+        continue;
+      }
       diags.push({
         severity: "error",
         code: "loom.create-param-required-omitted",

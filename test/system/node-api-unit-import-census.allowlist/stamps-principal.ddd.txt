@@ -1,2 +1,0 @@
-stamps-principal.ddd d/desk-api/routes.ts repository desk/ticket.repository
-stamps-principal.ddd d/desk-api/routes.ts repository journal/note.repository

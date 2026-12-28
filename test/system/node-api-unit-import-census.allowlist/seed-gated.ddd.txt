@@ -1,4 +1,0 @@
-seed-gated.ddd d/desk-api/routes.ts repository desk/badge.repository
-seed-gated.ddd d/desk-api/routes.ts repository desk/card.repository
-seed-gated.ddd d/desk-api/routes.ts repository desk/contact.repository
-seed-gated.ddd d/desk-api/routes.ts repository desk/rule.repository

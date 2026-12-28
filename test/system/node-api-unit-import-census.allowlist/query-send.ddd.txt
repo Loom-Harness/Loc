@@ -1,2 +1,0 @@
-query-send.ddd d/shop-api/routes.ts repository catalog/product.repository
-query-send.ddd d/shop-api/routes.ts repository sales/order.repository

@@ -36,6 +36,7 @@ system FileAccess {
         sealed: File? mask unless currentUser.cleared
         att: Attach?
         contains pages: DocPage[]
+        operation putBody(file: File) { body := file }
         operation addPage(scan: File) { pages += DocPage { scan: scan } }
         entity DocPage { scan: File }
       }

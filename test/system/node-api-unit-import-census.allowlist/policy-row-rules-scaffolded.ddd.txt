@@ -1,6 +1,0 @@
-policy-row-rules-scaffolded.ddd d/catalog-api/routes.ts repository catalog/category.repository
-policy-row-rules-scaffolded.ddd d/catalog-api/routes.ts repository catalog/categoryShare.repository
-policy-row-rules-scaffolded.ddd d/catalog-api/routes.ts repository catalog/ledger.repository
-policy-row-rules-scaffolded.ddd d/catalog-api/routes.ts repository catalog/note.repository
-policy-row-rules-scaffolded.ddd d/catalog-api/routes.ts repository catalog/product.repository
-policy-row-rules-scaffolded.ddd d/catalog-api/routes.ts repository directory/org.repository

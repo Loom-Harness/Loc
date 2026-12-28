@@ -659,7 +659,7 @@
   "effects": {
     "cache": [
       {
-        "entry": "cache_by_id_redis:catalog:item:e83ad7a3:<id>",
+        "entry": "cache_by_id_redis:catalog:item:ddc4f33d:<id>",
         "scopes": [
           {
             "scope": "[\"00000000-0000-4000-8000-0000000000a1\",\"clerk\"]",
