@@ -6,12 +6,11 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { channelPlan } from "../../src/ir/plan/channel-plan.js";
 import { orglessEventNames } from "../../src/ir/plan/event-org.js";
-import type { SystemIR } from "../../src/ir/types/loom-ir.js";
 import { eventHomes } from "../../src/ir/util/event-key.js";
-import { deployableView } from "../../src/ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 async function model(source: string) {
   const { model: ast, errors } = await parseString(source);
@@ -19,7 +18,7 @@ async function model(source: string) {
   const loom = toLoomModel(ast);
   const diags = validateLoomModel(loom);
   return {
-    sys: loom.systems[0] as SystemIR,
+    sys: theSystem(loom),
     of: (code: string) => diags.filter((d) => d.code === code).map((d) => d.source),
     messages: (code: string) => diags.filter((d) => d.code === code).map((d) => d.message),
     refused: diags.filter((d) => d.severity === "error").map((d) => `${d.code} ${d.source}`),
@@ -233,8 +232,7 @@ describe("the tenant of one of two namesakes", () => {
       const fold = all.find((c) => c.name === "Gamma")!.projections[0]!;
       expect(fold.foldTenantClaim !== undefined).toBe(owned);
       const held = all.filter((c) => c.name === "Alpha").flatMap((c) => c.events);
-      const view = deployableView(sys, sys.deployables[0]!);
-      expect([...orglessEventNames(view, held)]).toEqual(owned ? [] : ["Noted"]);
+      expect([...orglessEventNames(sys, held)]).toEqual(owned ? [] : ["Noted"]);
     }
   });
 

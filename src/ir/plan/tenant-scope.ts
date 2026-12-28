@@ -18,7 +18,6 @@ import type {
   AggregateIR,
   BoundedContextIR,
   DomainServiceOperationIR,
-  EventIR,
   ExprIR,
   SystemIR,
   WorkflowIR,
