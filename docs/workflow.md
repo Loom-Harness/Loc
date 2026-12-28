@@ -905,6 +905,8 @@ stored and the answer is 409: `problem.version-conflict` on a versioned aggregat
 `problem.concurrent-write` on any other.  A row that belongs to no tenant can only have
 been deleted, and its save answers 404.
 
+<!-- gate: `test/kit/node-refused-commit.test.ts`, `test/kit/node-row.test.ts` -->
+
 ### Sequences and compensation
 
 A workflow is state plus entry blocks, and every block is one transaction:
