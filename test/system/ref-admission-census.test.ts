@@ -272,6 +272,13 @@ describe("reference admission census — a workflow's state and a folded row che
             expect(text, check).toContain(`await admits${target}(work`);
             expect(text, check).toContain(PROBE.node.probe);
           }
+          // `rival<Target>` reads without the caller's scope: a call decides the refusal
+          // and nothing else.
+          for (const [p, text] of files)
+            for (const [line] of text.matchAll(/^.*\brival[A-Z]\w*\(.*$/gm))
+              expect(line, p).toMatch(
+                /^\s*(?:async (?:function )?rival\w+\(.*Promise<boolean> \{|if \(await (?:\w+\.)?rival\w+\(work, (?:ids|rest)\)\) throw danglingReferenceError\(\);)$/,
+              );
         },
         120_000,
       );

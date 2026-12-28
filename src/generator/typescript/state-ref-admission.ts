@@ -78,6 +78,22 @@ const handleLine = (usingMikro: boolean): string =>
     ? `    const db = ${T.sqlOf}<${TT.EntityManager}>(handle).fork({ keepTransactionContext: true });`
     : `    const db = ${T.sqlOf}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(handle);`;
 
+/** Whether some id names a row of another tenant: read without the caller's scope, and
+ *  answered as a yes or no. */
+function rivalLines({ target, producer }: StateProbe, usingMikro: boolean): string[] {
+  return [
+    `/** Whether some id names a ${target.name} of another tenant. */`,
+    `async function ${rivalMethod(target)}(work: ${STORE_WORK}, ids: readonly string[]): Promise<boolean> {`,
+    "  const tenants = await work.run(async (handle) => {",
+    handleLine(usingMikro),
+    `    return ${rowTenantsExpr(target, producer, "[...ids]", usingMikro)};`,
+    "  });",
+    "  return tenants.some((tenant) => tenant !== work.caller.tenant);",
+    "}",
+    "",
+  ];
+}
+
 function admitsLines(probe: StateProbe, usingMikro: boolean): string[] {
   const { ref, target, producer } = probe;
   const { owned } = ref;
@@ -109,6 +125,7 @@ function admitsLines(probe: StateProbe, usingMikro: boolean): string[] {
     ? renderModuleExpr(ref.gate, { thisName: "this", principalExpr: `${T.userOf}(work.caller)` })
     : undefined;
   return [
+    ...(owned ? rivalLines(probe, usingMikro) : []),
     ...head,
     ...(owned ? [] : reaction([])),
     ...(gate ? [`  if (work.caller.kind !== "reaction" && !(${gate})) throw ${REFUSE}();`] : []),
@@ -118,11 +135,7 @@ function admitsLines(probe: StateProbe, usingMikro: boolean): string[] {
     ...(owned
       ? [
           `  if (work.caller.kind !== "reaction") throw ${REFUSE}();`,
-          "  const tenants = await work.run(async (handle) => {",
-          handleLine(usingMikro),
-          `    return ${rowTenantsExpr(target, producer, "rest", usingMikro)};`,
-          "  });",
-          `  if (tenants.some((tenant) => tenant !== work.caller.tenant)) throw ${REFUSE}();`,
+          `  if (await ${rivalMethod(target)}(work, rest)) throw ${REFUSE}();`,
         ]
       : [`  throw ${REFUSE}();`]),
     "}",
