@@ -30,7 +30,7 @@ function staticText(name: string): string {
     body
       .map((n) => {
         if (n.type === "ContentStatement") return (n as hbs.AST.ContentStatement).value;
-        if (n.type !== "BlockStatement") return "\u0000";
+        if (n.type !== "BlockStatement") return "§";
         const b = n as hbs.AST.BlockStatement;
         return ` ${text(b.program.body)} ${text(b.inverse?.body ?? [])} `;
       })
@@ -88,13 +88,13 @@ describe("the live pack's templates name their imports by reference", () => {
       const declared = new Set(declaredBy(name));
       const written = [
         ...imported.filter((n) =>
-          new RegExp(`(?<![\\w$.'"\u0000-]|(?<!<)/)${n}(?![\\w$-])`).test(text),
+          new RegExp(`(?<![\\w$.'"§-]|(?<!<)/)${n}(?![\\w$-])`).test(text),
         ),
         ...[...text.matchAll(/<\/?([A-Z]\w*)/g)]
           .filter((m) => !/^(ReturnType)$/.test(m[1]!))
           .map((m) => m[1]!),
         ...[...text.matchAll(/(?<![\w.])(use[A-Z]\w*)(?=[(<])/g)].map((m) => m[1]!),
-        ...[...text.matchAll(/(?<![\w$.'"\u0000-])([A-Z]\w*)(?=[.(]|\s&&|\))/g)]
+        ...[...text.matchAll(/(?<![\w$.'"§-])([A-Z]\w*)(?=[.(]|\s&&|\))/g)]
           .map((m) => m[1]!)
           .filter((n) => !(n in globalThis)),
         ...[...text.matchAll(/instanceof (\w+)/g)]
