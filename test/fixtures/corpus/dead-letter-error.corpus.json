@@ -15,6 +15,10 @@
     "unknown{unresolved-name}": {
       "n": 2,
       "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"
+    },
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal in the `!= null` presence gate: the pass types it never?, the IR's untyped null literal carries the string placeholder"
     }
   },
   "authzLadder": {
