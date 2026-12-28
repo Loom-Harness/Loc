@@ -14,7 +14,7 @@
     {
       "seq": 1,
       "method": "POST",
-      "path": "/api/order/{id}/order",
+      "path": "/api/order/{id}/place",
       "status": 204,
       "body": ""
     },
@@ -698,7 +698,7 @@
     {
       "seq": 25,
       "method": "POST",
-      "path": "/api/order/{id}/order",
+      "path": "/api/order/{id}/place",
       "status": 422,
       "body": {
         "code": "problem.field-invalid",
@@ -710,7 +710,7 @@
             "pointer": "/q"
           }
         ],
-        "instance": "/api/order/{id}/order",
+        "instance": "/api/order/{id}/place",
         "status": 422,
         "title": "Validation failed",
         "type": "about:blank"

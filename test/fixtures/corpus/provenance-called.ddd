@@ -28,7 +28,7 @@ system CalledInputs {
         operation sum() { total := lines.sum(l => l.n) }
         function calc(q: int): int = q * price + surcharge()
         function surcharge(): int = fee
-        operation order(q: int) { total := calc(q) }
+        operation place(q: int) { total := calc(q) }
       }
     }
   }
@@ -45,7 +45,7 @@ system CalledInputs {
 
   test e2e "a lineage lists what the called functions read" against d {
     let o = OrderingApi.createOrder(price: 10, fee: 3, total: 0)
-    OrderingApi.orderOrder(id: o.id, q: 4)
+    OrderingApi.placeOrder(id: o.id, q: 4)
     let read = OrderingApi.getOrderById(id: o.id)
     expect(read.total.value).toBe(43)
     expect(read.total.lineage.inputs.length).toBe(3)
