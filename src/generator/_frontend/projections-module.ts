@@ -117,8 +117,11 @@ export function buildProjectionsApiModule(
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { z } from "zod";`);
-  lines.push(`import { ${queryFactory} } from "${queryPackage}";`);
-  lines.push(`import { api } from "./client";`);
+  // Only a hook reads the server; a module of row schemas alone has none.
+  if (projections.length > 0) {
+    lines.push(`import { ${queryFactory} } from "${queryPackage}";`);
+    lines.push(`import { api } from "./client";`);
+  }
   if (scope.usesMoney) {
     lines.push(`import { moneySchema } from "${schemasImport}";`);
   }
