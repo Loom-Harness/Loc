@@ -23,7 +23,7 @@
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
-import { upperFirst } from "../../util/naming.js";
+import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { routeRowsHookName } from "../_frontend/routes-module.js";
 import { type DetectedApiCall, tryDetectApiHook } from "./api-hook-detector.js";
 import { wholeListLocal } from "./js-target-helpers.js";
@@ -196,6 +196,11 @@ export function renderBoundMethodCall(
 ): string {
   return `${binding.varName}.${member}(${renderedArgs})`;
 }
+
+/** How emitter code that binds a write itself spells the binding function `name`
+ *  of `aggregate`; the shell places its import (`ActionMutationState`). */
+export const boundCallee = (ctx: WalkContext, aggregate: string, name: string): string =>
+  ctx.target.reference?.(`../api/${lowerFirst(aggregate)}`, name) ?? name;
 
 /** The error type an awaited call's error arms narrow on, for a target whose
  *  data access raises one. */

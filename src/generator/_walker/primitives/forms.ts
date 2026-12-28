@@ -95,6 +95,8 @@ import { selectPlaceholderAttr } from "./inputs.js";
  *  `emitFormOfAggregate`, which builds the per-field view models and
  *  pushes a `FormOfState` on the shell sink. */
 
+const FORM_RUNTIME = "react-hook-form";
+
 /** The `<Action>FormState` alias of `apiModule` when the form's schema carries a real
  *  TRANSFORM — i.e. some field reaches `money`, the one wire type whose
  *  `z.input` (a decimal string) differs from its `z.output` (a `Decimal`).
@@ -722,7 +724,7 @@ function prepareFormFields(
   // the project's `src/lib/zod-resolver.ts`, which keeps each issue's catalog
   // code on the field error so the error localizes when it renders.
   const formImports = ctx.target.formRuntimeImports?.(useController) ?? [
-    { from: "react-hook-form", named: useController ? ["useForm", "Controller"] : ["useForm"] },
+    { from: FORM_RUNTIME, named: useController ? ["useForm", "Controller"] : ["useForm"] },
     ctx.target.framework === "react"
       ? { from: "../lib/zod-resolver", named: ["zodResolver"] }
       : { from: "@hookform/resolvers/zod", named: ["zodResolver"] },
@@ -777,7 +779,7 @@ function prepareFormFields(
     .filter((vm) => vm.rowFields && vm.rowFields.length > 0)
     .map((vm) => ({ name: vm.path, pascal: upperFirst(vm.path) }));
   if (fieldArrays.length > 0 && !ctx.target.formRuntimeImports) {
-    addImport(ctx, "react-hook-form", "useFieldArray");
+    addImport(ctx, FORM_RUNTIME, "useFieldArray");
   }
   return {
     idTargets,

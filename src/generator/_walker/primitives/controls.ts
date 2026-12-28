@@ -8,7 +8,13 @@ import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
 import { bodyTypeOf } from "../../../util/expr-body-type.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { accessErrorType, type DataAccess, detectDataAccess, noteWait } from "../data-access.js";
+import {
+  accessErrorType,
+  boundCallee,
+  type DataAccess,
+  detectDataAccess,
+  noteWait,
+} from "../data-access.js";
 import { giveUp, giveUpNotice } from "../give-up.js";
 import { skipsEntityHistoryRead } from "../history-read.js";
 import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
@@ -470,7 +476,7 @@ function emitRowAction(
         importOnly: true,
       });
       const local = lowerFirst(`${op.name}${agg.name}`);
-      const hook = ctx.target.reference?.(`../api/${lowerFirst(agg.name)}`, hookName) ?? hookName;
+      const callee = boundCallee(ctx, agg.name, hookName);
       const button = renderPrimitive(ctx, "primitive-button", {
         label,
         onClick: drafts
@@ -487,7 +493,7 @@ function emitRowAction(
         [
           `/** One row's \`${op.name}\` button: its own component, so ${drafts ? "it waits for its own write" : "its hook is bound to that row's id"}. */`,
           `function ${child}({ id, testid, onDone }: { id: string; testid?: string; onDone?: () => void }) {`,
-          `  const ${local} = ${hook}(${drafts ? "" : "id"});`,
+          `  const ${local} = ${callee}(${drafts ? "" : "id"});`,
           `  return ${button};`,
           `}`,
         ].join("\n"),
