@@ -203,7 +203,6 @@ export const messages = {
   "loom.call-arg-duplicate": (p: { label: unknown; param: unknown }) =>
     `${p.label}: parameter '${p.param}' is given more than once — a named argument repeats a position or another name.`,
 
-  // --- the M-T9.56 drain of `statements.ts` -------------------------------
   "loom.precondition-not-bool": (p: Record<"actual", unknown> & Branched) =>
     `'precondition' must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.assign-to-derived": (p: { path: unknown }) =>
@@ -254,7 +253,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.token-nullable": (p: { name: unknown; aggName: unknown }) =>
     `Token field '${p.name}' on aggregate '${p.aggName}' cannot be nullable; \`token\` requires a non-optional type.`,
 
@@ -278,7 +276,6 @@ export const messages = {
   "loom.reduction-non-comparable":
     "`.min`/`.max` require a comparable projection (number, money, string, or datetime).",
 
-  // --- the M-T9.56 drain of `match.ts` ------------------------------------
   // The four `matches(<regex>)` rules stay four codes: arity, named-argument,
   // non-literal and un-compilable are four different fixes.
   "loom.matches-arity": "'matches' takes exactly one argument (a string-literal regex pattern).",
@@ -364,7 +361,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/types.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `types.ts` ------------------------------------
   "loom.operator-non-bool-operands": (p: { op: unknown; left: unknown; right: unknown }) =>
     `Operator '${p.op}' requires boolean operands; got '${p.left}' and '${p.right}'.`,
   "loom.operator-operand-mismatch#never-absent":
