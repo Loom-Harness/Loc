@@ -82,10 +82,10 @@ function predicatedImportSites(
   return sites;
 }
 
-/** The calls that hand a React file the names its templates and walker
- *  primitives spell as plain text, which its import slots carry as `plain`.
- *  The last one to go takes the slot option with it. */
-const PLAIN_CEILING = 19;
+/** The calls that register a name beside the text that writes it.  A pack outside
+ *  the live built-in one spells such names as plain text; on the live one the
+ *  registration only places the import line. */
+const PLAIN_CEILING = 18;
 const PLAIN_NAME = /(?<!function )\b(?:addImportToMap|addImport)\(/g;
 
 function plainNameSites(): string[] {
@@ -139,13 +139,13 @@ describe("hand-predicated import census (M-T9.84)", () => {
     ).toBe(ceiling);
   });
 
-  it("react: the names a template spells as plain text equal the ratcheted ceiling", () => {
+  it("react: the names registered beside their text equal the ratcheted ceiling", () => {
     const n = plainNameSites().length;
     expect(
       n,
       n > PLAIN_CEILING
-        ? `react registers another plain name (${n} > ${PLAIN_CEILING}). Write the usage through ref(sym) instead.`
-        : `react dropped to ${n} plain-name sites — lower PLAIN_CEILING to ${n} in this PR.`,
+        ? `react registers another name beside its text (${n} > ${PLAIN_CEILING}). Write the usage through ref(sym) instead.`
+        : `react dropped to ${n} registered-name sites — lower PLAIN_CEILING to ${n} in this PR.`,
     ).toBe(PLAIN_CEILING);
   });
 

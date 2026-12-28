@@ -66,6 +66,7 @@ import { renderFormField } from "../render-form-field.js";
 import {
   addImport,
   addImportsForPrimitive,
+  packName,
   registerFormFieldImports,
   renderPrimitive,
 } from "../render-primitive.js";
@@ -328,6 +329,7 @@ export function emitWorkflowForm(
  *  idempotent when a Modal registers it too. */
 function registerOperationFormChrome(ctx: WalkContext): void {
   addImportsForPrimitive(ctx, "primitive-modal");
+  if (ctx.target.framework === "react") addImportsForPrimitive(ctx, "form-op-module");
   registerFormFailure(ctx);
 }
 
@@ -559,7 +561,7 @@ function renderFormResult(
         : { ...ctx, lambdaParams: extendLambdaParams(ctx, arm.binding, arm.binding) };
     const message = emitExpr(effect.message, armCtx);
     if (armCtx !== ctx) propagateChildFlags(ctx, armCtx);
-    return `sonnerToast.${arm.isError ? "error" : "success"}(${message});`;
+    return `${packName(ctx, "form-op-module", "sonnerToast")}.${arm.isError ? "error" : "success"}(${message});`;
   };
   const success = plan.arms.find((a) => !a.isError);
   const caught = plan.arms
@@ -752,6 +754,10 @@ function prepareFormFields(
       localizedPageChromeText(ctx, sentenceChromeName("addItem", element)),
     // Each field's identity-keyed label / enum option labels.
     fieldTokens: (vm: FormFieldVM) => formFieldModelTextTokens(ctx, vm),
+    partName: (part: string) =>
+      part === "Controller"
+        ? (ctx.pack.references && ctx.target.reference?.("react-hook-form", part)) || part
+        : packName(ctx, "field-input-string", part),
     optionalGroup: optionalGroupRendererFor(ctx.target.framework),
     arrayInput: arrayInputRendererFor(ctx.target.framework, isReferencePair(ctx)),
     rowBinding: rowBinderFor(ctx.target.framework),

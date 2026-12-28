@@ -7,6 +7,7 @@
 
 import type { ImportSpec } from "../_packs/loader.js";
 import { PACK_CHROME_T_CALLS } from "../_packs/pack-chrome.js";
+import { clauseLocal, clauseRef } from "../_packs/template-references.js";
 import type { FormFieldVM } from "../react/templating/view-models.js";
 import { addImportToMap } from "./name-from.js";
 import { fieldTemplate } from "./render-form-field.js";
@@ -109,6 +110,17 @@ export function addImportsForPrimitive(ctx: WalkContext, name: string): void {
   for (const spec of specs) addImport(ctx, spec.from, ...spec.named);
 }
 
+/** The text of `local`, a name the pack declares for `template`, for emitter code
+ *  that writes a part of the pack itself: a reference where the pack's templates
+ *  hold references. */
+export function packName(ctx: WalkContext, template: string, local: string): string {
+  if (!ctx.pack.references) return local;
+  for (const spec of ctx.pack.manifest.imports?.[template] ?? [])
+    for (const clause of spec.named)
+      if (clauseLocal(clause) === local) return clauseRef(spec.from, clause);
+  throw new Error(`design pack: "${template}" declares no import of "${local}"`);
+}
+
 /** Walk a `FormFieldVM` tree and register each
  *  child template's imports via `imports.field-input-*` on the
  *  pack manifest.  This replaces the previous Mantine-component-
@@ -134,7 +146,6 @@ export function registerFormFieldImports(ctx: WalkContext, vm: FormFieldVM): voi
  *  (e.g. shadcn's primitives that emit only `<div className=…>`
  *  need no imports). */
 export function renderPrimitive(ctx: WalkContext, name: string, templateCtx: unknown): string {
-  const specs: ImportSpec[] = ctx.pack.manifest.imports?.[name] ?? [];
-  for (const spec of specs) addImport(ctx, spec.from, ...spec.named);
+  addImportsForPrimitive(ctx, name);
   return ctx.pack.render(name, templateCtx);
 }

@@ -104,10 +104,6 @@ const T_REF = ref(tsNamed("~/src/i18n", "t"));
 /** Every spelling of a pack-chrome call's start. */
 export const PACK_CHROME_T_CALLS = [PACK_CHROME_T_CALL, `${T_REF}("pack.`] as const;
 
-/** The templates that render into a file the walker assembles. */
-export const isFragmentTemplate = (name: string): boolean =>
-  /^(primitive|field-input|form)-/.test(name);
-
 /** The catalog key for one pack-declared chrome string: `pack.<family>.<role>.<hash>`. */
 export function packChromeKey(family: string, role: string, message: string): string {
   return `pack.${family}.${role}.${contentHash(message)}`;

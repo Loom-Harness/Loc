@@ -45,6 +45,7 @@ import { finalizeFrontendModule } from "../../_frontend/ts-frontend-symbols.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
+import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
 import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
 import {
@@ -530,6 +531,8 @@ export function renderCustomLayoutPage(
   // `useMemo`/`useState`/`useEffect`) so they merge into the shell's single
   // react import line below instead of emitting a second, clashing one.
   const bodyReactSpecifiers = takeReactSpecifiers(imports);
+  // The router has a line of its own.
+  imports.delete(ROUTER_PACKAGE);
   // Same drain, same reason: the shell is the single owner of this file's
   // `Decimal` binding, so the active pack's `field-input-money` declaration is
   // absorbed here rather than serialized beside the shell's own line.  See
@@ -659,16 +662,18 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
 }
 `;
   const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}${component}`;
-  const packImports = viewSlots(imports, belowImports, isBuiltinFrozenPack(pack.manifest.name));
   return finishView(belowImports, {
     path: emitPath,
-    slots: [
+    slots: (code) => [
       authSlot(),
-      reactSlot(component, bodyReactSpecifiers, belowImports),
+      reactSlot(component, bodyReactSpecifiers, code),
       decimalSlot(packDeclaresDecimal),
-      routerSlot(usesRouterLink),
+      routerSlot(usesRouterLink, code),
       visitSlot(),
-      ...packImports,
+      ...viewSlots(imports, code, {
+        references: pack.references,
+        whole: isBuiltinFrozenPack(pack.manifest.name),
+      }),
       ...apiHookImports,
       ...(cells?.slots() ?? []),
       ...actionWiring.imports,
@@ -685,8 +690,8 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
 /** What `finishView` writes above a page's or component's code. */
 interface ViewHead {
   readonly path: string;
-  /** The import slots ahead of the user components'. */
-  readonly slots: readonly string[];
+  /** The import slots of the finished `code` ahead of the user components'. */
+  readonly slots: (code: string) => readonly string[];
   /** The ones after them and the extern functions'. */
   readonly lastSlots: readonly string[];
   /** The page's or component's name. */
@@ -700,10 +705,11 @@ interface ViewHead {
  *  the shell are kept apart (`./shadowing.ts`). */
 function finishView(below: string, head: ViewHead): string {
   const code = aliasImports(below, head.model);
+  const slots = head.slots(code);
   const file = (tags: ReadonlyMap<string, string>): string =>
     [
       "// Auto-generated.  Do not edit by hand.",
-      ...head.slots,
+      ...slots,
       ...[...tags]
         .sort(([, a], [, b]) => (a < b ? -1 : 1))
         .map(([c]) => componentSlot(c, head.externComponents)),
@@ -854,6 +860,35 @@ function formGenericsFor(requestType: string, formStateType: string | undefined)
   return formStateType ? `${formStateType}, unknown, ${requestType}` : requestType;
 }
 
+/** The names a form's declarations take from its api module.  A pack whose
+ *  templates hold references gets them as such. */
+function formNames(
+  pack: LoadedPack,
+  apiModule: string,
+  state: FormOfState,
+  names: { requestSchema: string; mutationHook: string },
+): { formGenerics: string; requestSchema: string; mutationHook: string } {
+  const spelled = (name: string): string => (pack.references ? oneHopRef(apiModule, name) : name);
+  const requestSchema = spelled(names.requestSchema);
+  return {
+    formGenerics: formGenericsFor(requestSchema, state.formStateType),
+    requestSchema,
+    mutationHook: spelled(names.mutationHook),
+  };
+}
+
+/** The names of a record a form picks from. */
+function idTargetNames(pack: LoadedPack, target: FormOfState["idTargets"][number]) {
+  const hook = `use${target.name}Options`;
+  return {
+    name: target.name,
+    nameCamel: lowerFirst(target.name),
+    namePlural: plural(target.name),
+    hookVar: idTargetHookVar(target),
+    optionsHook: pack.references ? oneHopRef(`../api/${lowerFirst(target.name)}`, hook) : hook,
+  };
+}
+
 type FormWiring = {
   /** Page-scope const declarations (the `useForm` destructure, the
    *  mutation hook, idTarget `use<X>List` calls) emitted above the
@@ -885,7 +920,10 @@ function renderFormOfWiring(
   }
   const { agg, idTargets, useController, defaultValuesTs, fieldArrays, onSubmitJs } = state;
   const tplCtx = {
-    formGenerics: formGenericsFor(`Create${agg.name}Request`, state.formStateType),
+    ...formNames(pack, `../api/${lowerFirst(agg.name)}`, state, {
+      requestSchema: `Create${agg.name}Request`,
+      mutationHook: `useCreate${agg.name}`,
+    }),
     aggregateName: agg.name,
     aggregateNameCamel: lowerFirst(agg.name),
     pluralAggregateName: plural(agg.name),
@@ -893,12 +931,7 @@ function renderFormOfWiring(
     humanAgg: humanize(agg.name),
     humanAggLower: humanize(agg.name).toLowerCase(),
     srcImportPrefix,
-    idTargets: idTargets.map((t) => ({
-      name: t.name,
-      nameCamel: lowerFirst(t.name),
-      namePlural: plural(t.name),
-      hookVar: idTargetHookVar(t),
-    })),
+    idTargets: idTargets.map((t) => idTargetNames(pack, t)),
     fieldArrays,
     useController,
     defaultValuesTs,
@@ -928,7 +961,10 @@ function renderFormOpWiring(
     state;
   const opPascal = upperFirst(op.name);
   const tplCtx = {
-    formGenerics: formGenericsFor(`${op.baseName}Request`, state.formStateType),
+    ...formNames(pack, `../api/${lowerFirst(agg.name)}`, state, {
+      requestSchema: `${op.baseName}Request`,
+      mutationHook: `use${op.baseName}`,
+    }),
     // Present iff a this-relative default seeded from the loaded record: the
     // component takes a `record: <recordType>` prop and its `defaultValues`
     // reads it (`record.<field>`).  Absent → no record prop (default path).
@@ -972,12 +1008,7 @@ function renderFormOpWiring(
     errorTestid: `${routeSegmentFor(agg.name)}-op-${op.name}${FORM_ERROR_TESTID_SUFFIX}`,
     srcImportPrefix,
     fieldArrays,
-    idTargets: idTargets.map((t) => ({
-      name: t.name,
-      nameCamel: lowerFirst(t.name),
-      namePlural: plural(t.name),
-      hookVar: idTargetHookVar(t),
-    })),
+    idTargets: idTargets.map((t) => idTargetNames(pack, t)),
     useController,
     defaultValuesTs,
     hasParams: fieldHtmls.length > 0,
@@ -1039,18 +1070,16 @@ function renderFormRunsWiring(
   // `api/workflows.ts` exported.
   const wfPascal = state.requestBase;
   const tplCtx = {
-    formGenerics: formGenericsFor(`${wfPascal}Request`, state.formStateType),
+    ...formNames(pack, "../api/workflows", state, {
+      requestSchema: `${wfPascal}Request`,
+      mutationHook: `use${wfPascal}Workflow`,
+    }),
     workflowName: workflow.name,
     workflowPascal: wfPascal,
     humanWorkflow: humanize(workflow.name),
     srcImportPrefix,
     fieldArrays,
-    idTargets: idTargets.map((t) => ({
-      name: t.name,
-      nameCamel: lowerFirst(t.name),
-      namePlural: plural(t.name),
-      hookVar: idTargetHookVar(t),
-    })),
+    idTargets: idTargets.map((t) => idTargetNames(pack, t)),
     useController,
     defaultValuesTs,
     hasDefaultOnSubmit: onSubmitJs === null,
@@ -1345,6 +1374,8 @@ export function renderUserComponentFile(
   if (needsPackChromeT(form.moduleScope))
     nameFrom({ target: tsxTarget, imports }, I18N_MODULE, "t");
   const bodyReactSpecifiers = takeReactSpecifiers(imports);
+  // The router has a line of its own.
+  imports.delete(ROUTER_PACKAGE);
   const packDeclaresDecimal = takeDecimalImport(imports);
   // An action reads the loaded record too, so it is declared below the guard
   // that narrows it; the hooks of the ones that await stay above it.
@@ -1464,17 +1495,19 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
 }
 `;
   const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}${component}`;
-  const packImports = viewSlots(imports, belowImports, isBuiltinFrozenPack(pack.manifest.name));
   return finishView(belowImports, {
     path: `src/components/${name}.tsx`,
-    slots: [
+    slots: (code) => [
       authSlot(),
-      reactSlot(component, bodyReactSpecifiers, belowImports),
+      reactSlot(component, bodyReactSpecifiers, code),
       decimalSlot(packDeclaresDecimal),
       reactTypeSlot(),
-      routerSlot(usesRouterLink),
+      routerSlot(usesRouterLink, code),
       visitSlot(),
-      ...packImports,
+      ...viewSlots(imports, code, {
+        references: pack.references,
+        whole: isBuiltinFrozenPack(pack.manifest.name),
+      }),
       ...apiHookImports,
       actionTypeSlot(),
       ...recordSlots(new Set([...names.records, ...(cells?.names.records ?? [])])),

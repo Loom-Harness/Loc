@@ -155,6 +155,13 @@ Mantine maps almost every primitive to `@mantine/core`; shadcn maps
 them to local `@/components/ui/*` paths (because shadcn ships
 components as source — see `shellGlobs`).
 
+Each `primitive-*`, `field-input-*` and `form-*` template of the built-in
+`shadcn` pack declares, under its own key, every imported name it writes: the
+loader turns those names into references, and a page imports exactly the ones it
+holds.  A design pack that is neither shadcn nor built in is treated like a
+frozen pack: its page imports the names its templates declare, except those the
+page never writes.
+
 ### `shellFiles` — optional
 Pack-specific files emitted as part of the project shell, declared by
 logical name → output path.  Used for one-off files like
