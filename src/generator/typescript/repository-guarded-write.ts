@@ -6,6 +6,7 @@ import { destroyVersionCheck } from "../../ir/enrich/version-check.js";
 import { refusesAlways, savePreconditionTokenField } from "../../ir/plan/index.js";
 import type { AggregateIR } from "../../ir/types/loom-ir.js";
 import { inWork } from "./open-repository.js";
+import { deletedTenantParam, rootTenantIs } from "./row-tenant.js";
 import {
   deleteReadsWriter,
   EXPECTED_PARAM,
@@ -106,11 +107,12 @@ export function savePreconditionDeleteMethod(
   const param = token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : "";
   const conjuncts = [
     `${T.eq}(${t}.id, id)`,
+    ...rootTenantIs(agg, t, "delete"),
     ...(guard ? [drizzlePrecondition(guard)] : []),
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
   return [
-    `  async #delete(id: ${opts.idType}${param}): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}${deletedTenantParam(agg)}${param}): Promise<void> {`,
     ...(reads
       ? [
           `    const writer = await this.findById(id);`,
@@ -183,11 +185,12 @@ export function rowVersionDeleteMethod(
   const t = `${T.schema}.${tableName}`;
   const conjuncts = [
     `${T.eq}(${t}.id, id)`,
+    ...rootTenantIs(agg, t, "delete"),
     `expectedVersion === undefined ? undefined : ${T.eq}(${t}.rowVersion, expectedVersion)`,
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
   return [
-    `  async #delete(id: ${opts.idType}, expectedVersion?: number): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}${deletedTenantParam(agg)}, expectedVersion?: number): Promise<void> {`,
     ...(observe?.before ?? []),
     ...onHandle(observe, [
       `    const deleted = await tx.delete(${t}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,

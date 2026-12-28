@@ -15,6 +15,7 @@ import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
 import { queryMethodName } from "../../../ir/plan/query-method.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
+import { rowTenantField } from "../../../ir/plan/tenant-tables.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
   ContainmentIR,
@@ -39,6 +40,7 @@ import {
 import { lines } from "../../../util/code-builder.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
 import { mikroInviteGuardLines } from "../invite-guard.js";
@@ -65,6 +67,13 @@ import {
   valueCollectionRows,
 } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
+import {
+  childTenantEntry,
+  childTenantProjection,
+  deletedTenantParam,
+  mikroChildTenant,
+  mikroRootTenant,
+} from "../row-tenant.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -182,10 +191,10 @@ function assocSaveLines(agg: EnrichedAggregateIR, emVar: string, indent: string)
     const tc = joinColumnName(a.targetFk);
     return [
       `${indent}// Full-list replace of the '${a.fieldName}' reference set.`,
-      `${indent}await ${emVar}.nativeDelete(${jc}, { ${oc}: aggregate.id as string });`,
+      `${indent}await ${emVar}.nativeDelete(${jc}, { ${mikroChildTenant(agg, "save")}${oc}: aggregate.id as string });`,
       // `X id[]` is a set: an id given twice is one join row, as on drizzle.
       `${indent}for (const t of new globalThis.Set(aggregate.${a.fieldName})) {`,
-      `${indent}  await ${emVar}.insert(${jc}, { ${oc}: aggregate.id as string, ${tc}: t as string });`,
+      `${indent}  await ${emVar}.insert(${jc}, { ${childTenantEntry(agg)}${oc}: aggregate.id as string, ${tc}: t as string });`,
       `${indent}}`,
     ];
   });
@@ -308,6 +317,7 @@ function mikroHydrateEntity(
  *  directly — VOs flattened to plain objects, ids/money to strings). */
 
 function partProjection(
+  agg: EnrichedAggregateIR,
   part: EntityPartIR,
   varExpr: string,
   ctx: EnrichedBoundedContextIR,
@@ -315,6 +325,7 @@ function partProjection(
 ): string {
   return projectionObject(varExpr, [
     { fieldName: "id", expr: `${varExpr}.id as string` },
+    ...childTenantProjection(agg),
     { fieldName: "parentId", expr: parentIdExpr ?? `${varExpr}.parentId as string` },
     ...part.fields.flatMap((f) =>
       isValueCollectionType(f.type) ? [] : projectFieldEntries(f, varExpr, ctx, true),
@@ -510,6 +521,7 @@ function containSaveLines(
       const parentIdExpr = depth === 0 ? undefined : `${ownerExpr}.id as string`;
       const perChild = [
         ...mikroValueCollectionSyncLines(
+          agg,
           part,
           loopVar,
           `${loopVar}.id as string`,
@@ -522,13 +534,13 @@ function containSaveLines(
       ];
       return [
         `${ind}// Full child sync of the '${c.name}' containment.`,
-        `${ind}const ${existing} = await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} });`,
+        `${ind}const ${existing} = await ${emVar}.find(${prow}, { ${mikroChildTenant(agg, "save")}parentId: ${ownerIdExpr} });`,
         `${ind}const ${currentIds} = new globalThis.Set(${itemsRef}.map((e) => e.id as string));`,
         `${ind}const ${removed} = ${existing}.filter((r) => !${currentIds}.has(r.id)).map((r) => r.id);`,
-        `${ind}if (${removed}.length > 0) await ${emVar}.nativeDelete(${prow}, { id: { $in: ${removed} } });`,
+        `${ind}if (${removed}.length > 0) await ${emVar}.nativeDelete(${prow}, { ${mikroChildTenant(agg, "save")}id: { $in: ${removed} } });`,
         // Every child in one upsert (`upsertMany` splits a long list itself), then
         // each child's own rows.
-        `${ind}if (${currentIds}.size > 0) await ${emVar}.upsertMany(${prow}, ${itemsRef}.map((${loopVar}) => (${partProjection(part, loopVar, ctx, parentIdExpr)})));`,
+        `${ind}if (${currentIds}.size > 0) await ${emVar}.upsertMany(${prow}, ${itemsRef}.map((${loopVar}) => (${partProjection(agg, part, loopVar, ctx, parentIdExpr)}))${rowTenantField(agg) ? `, { onConflictFields: ["${RUNTIME_ROW_TENANT}", "id"] }` : ""});`,
         ...(perChild.length > 0
           ? [`${ind}for (const ${loopVar} of ${itemsRef}) {`, ...perChild, `${ind}}`]
           : []),
@@ -542,6 +554,7 @@ function containSaveLines(
  *  list with its ordinals — the rows `valueCollectionRows` derives for both node
  *  adapters. */
 function mikroValueCollectionSyncLines(
+  agg: EnrichedAggregateIR,
   owner: { name: string; fields: readonly FieldIR[] },
   ownerExpr: string,
   ownerIdExpr: string,
@@ -550,16 +563,21 @@ function mikroValueCollectionSyncLines(
   ctx: EnrichedBoundedContextIR,
   isPart = false,
 ): string[] {
-  return valueCollectionRows(owner, ownerExpr, ownerIdExpr, ctx, isPart).flatMap(
-    ({ vc, list, items, rowFields }) => {
-      const cls = rowRef(valueCollectionRowClassOf(vc));
-      return [
-        `${indent}await ${emVar}.nativeDelete(${cls}, { parentId: ${ownerIdExpr} });`,
-        `${indent}const ${list} = ${items} ?? [];`,
-        `${indent}if (${list}.length > 0) await ${emVar}.insertMany(${cls}, ${list}.map((e, i) => ({ ${rowFields} })));`,
-      ];
-    },
-  );
+  return valueCollectionRows(
+    owner,
+    ownerExpr,
+    ownerIdExpr,
+    ctx,
+    isPart,
+    childTenantEntry(agg),
+  ).flatMap(({ vc, list, items, rowFields }) => {
+    const cls = rowRef(valueCollectionRowClassOf(vc));
+    return [
+      `${indent}await ${emVar}.nativeDelete(${cls}, { ${mikroChildTenant(agg, "save")}parentId: ${ownerIdExpr} });`,
+      `${indent}const ${list} = ${items} ?? [];`,
+      `${indent}if (${list}.length > 0) await ${emVar}.insertMany(${cls}, ${list}.map((e, i) => ({ ${rowFields} })));`,
+    ];
+  });
 }
 
 /** Recursive cascade-delete of a subtree of contained child rows.  The
@@ -594,13 +612,15 @@ function containCascade(
     if (!part) return [];
     const prow = partRow(part.name);
     if (part.contains.length === 0) {
-      return [`${indent}await ${emVar}.nativeDelete(${prow}, { parentId: ${parentIdValue} });`];
+      return [
+        `${indent}await ${emVar}.nativeDelete(${prow}, { ${mikroChildTenant(agg, "delete")}parentId: ${parentIdValue} });`,
+      ];
     }
     const idsVar = `__${N.stem(part.name)}Ids__${numbers.next++}`;
     return [
-      `${indent}const ${idsVar} = (await ${emVar}.find(${prow}, { parentId: ${parentIdValue} })).map((r) => r.id);`,
+      `${indent}const ${idsVar} = (await ${emVar}.find(${prow}, { ${mikroChildTenant(agg, "delete")}parentId: ${parentIdValue} })).map((r) => r.id);`,
       ...containCascade(agg, part.contains, emVar, `{ $in: ${idsVar} }`, indent, numbers),
-      `${indent}await ${emVar}.nativeDelete(${prow}, { parentId: ${parentIdValue} });`,
+      `${indent}await ${emVar}.nativeDelete(${prow}, { ${mikroChildTenant(agg, "delete")}parentId: ${parentIdValue} });`,
     ];
   });
 }
@@ -808,7 +828,7 @@ export function renderMikroRepository(
     `      await em.insert(${row}, ${insertValues});`,
     savedVersionOnInsert("      "),
     `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
+    `      const affected = await em.nativeUpdate(${row}, { ${mikroRootTenant(agg, "save")}id: aggregate.id as string, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
     `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
     savedVersionOnUpdate("      "),
     `    }`,
@@ -843,7 +863,7 @@ export function renderMikroRepository(
     `    if (isNew) {`,
     `      await em.insert(${row}, ${audited ? stampInsertCall(agg, saveProjection, workStamp()) : saveProjection});`,
     `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate}, { filters: false });`,
+    `      const affected = await em.nativeUpdate(${row}, { ${mikroRootTenant(agg, "save")}id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate}, { filters: false });`,
     rowGone("      ", "affected === 0", agg.name),
     `    }`,
   ];
@@ -1018,7 +1038,7 @@ export function renderMikroRepository(
   const deleteCleanup = (): string[] => [
     ...(agg.associations ?? []).map(
       (a) =>
-        `    await em.nativeDelete(${rowRef(joinRowClassOf(a))}, { ${joinColumnName(a.ownerFk)}: id as string });`,
+        `    await em.nativeDelete(${rowRef(joinRowClassOf(a))}, { ${mikroChildTenant(agg, "delete")}${joinColumnName(a.ownerFk)}: id as string });`,
     ),
     ...(hasContains ? containCascadeDeleteLines(agg, "em", "id as string", "    ") : []),
   ];
@@ -1042,21 +1062,21 @@ export function renderMikroRepository(
           )
         : hasChildren
           ? lines(
-              `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+              `  async #delete(id: ${TT.Ids}.${agg.name}Id${deletedTenantParam(agg)}): Promise<void> {`,
               ...deleteLines(
                 [
                   // The root goes first, as a save locks it first: the other order
                   // deadlocks with a save that is writing the parts.
-                  `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
+                  `    await em.nativeDelete(${row}, { ${mikroRootTenant(agg, "delete")}id: id as string }, { filters: false });`,
                 ],
                 deleteCleanup(),
               ),
               `  }`,
             )
           : lines(
-              `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+              `  async #delete(id: ${TT.Ids}.${agg.name}Id${deletedTenantParam(agg)}): Promise<void> {`,
               ...queryLines([
-                `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
+                `    await em.nativeDelete(${row}, { ${mikroRootTenant(agg, "delete")}id: id as string }, { filters: false });`,
               ]),
               `  }`,
             )
@@ -1081,6 +1101,7 @@ export function renderMikroRepository(
       ...(hasAssocs ? assocSaveLines(agg, "em", "    ") : []),
       ...(hasContains ? containSaveLines(agg, ctx, "em", "    ") : []),
       ...mikroValueCollectionSyncLines(
+        agg,
         agg,
         "aggregate",
         "aggregate.id as string",

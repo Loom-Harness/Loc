@@ -129,6 +129,10 @@ export interface FKShape {
    *  loses it records a different constraint. */
   refSchema?: string;
   onDelete: "cascade" | "restrict";
+  /** The tenant column of a child table's key to its owner: the key is
+   *  `(tenantColumn, column)` and points at the owner's `(tenantColumn, id)`, so
+   *  the database refuses a child row in another tenant than its owner's. */
+  tenantColumn?: string;
 }
 
 export interface IndexShape {

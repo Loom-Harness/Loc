@@ -68,7 +68,7 @@ import {
   systemTablesOfHost,
 } from "../ir/plan/system-tables.js";
 import { frozenTenantIndexes, tableReadsByTenant } from "../ir/plan/tenant-index.js";
-import { eventLogTenantClass } from "../ir/plan/tenant-tables.js";
+import { contextTenantTables, eventLogTenantClass } from "../ir/plan/tenant-tables.js";
 import { uniqueKeyFields } from "../ir/plan/unique-key.js";
 import { recordsUploads, UPLOAD_COLUMNS, UPLOAD_PRIMARY_KEY } from "../ir/plan/upload-records.js";
 import type {
@@ -425,7 +425,10 @@ export function schemaFromModule(
 
   const storedJson: StoredJsonShape[] = [];
   for (const agg of withContext ? pool : []) {
-    const produced = withTenantIndex(agg, tablesForOneAggregate(agg), pool);
+    const produced = withRowTenant(
+      withTenantIndex(agg, tablesForOneAggregate(agg), pool),
+      ctxFor(agg),
+    );
     const schema = schemaOf(agg, ctxFor(agg));
     if (schema !== undefined) {
       for (const t of produced) t.schema = schema;
@@ -455,6 +458,7 @@ export function schemaFromModule(
     );
     tables.push(...produced);
   }
+  keyOwnersByTenant(tables);
   // Persisted workflow-correlation state tables (workflow-and-applier.md A2-S2):
   // one per correlation-bearing workflow, keyed by its correlation field with
   // the saga state fields as columns.  Emitted in the (unqualified) public
@@ -1869,7 +1873,10 @@ function diffTable(
   // recorded before the plan gave cross-context references a constraint reads
   // as none, so the first regen after it ADDS them.
   const sameFk = (a: FKShape, b: FKShape): boolean =>
-    a.refTable === b.refTable && a.refSchema === b.refSchema && a.onDelete === b.onDelete;
+    a.refTable === b.refTable &&
+    a.refSchema === b.refSchema &&
+    a.onDelete === b.onDelete &&
+    a.tenantColumn === b.tenantColumn;
   for (const pf of prev.foreignKeys) {
     const column = colRenameMap.get(pf.column) ?? pf.column;
     const nf = next.foreignKeys.find((f) => f.column === column);
@@ -5788,6 +5795,56 @@ function withTenantIndex(
     });
   }
   return tables;
+}
+
+/** Puts the tenant on every row of tenant data, on a live backend: each part's, join
+ *  and value-list table carries its owner's `tenant_id`, and its key to the owner
+ *  includes it.  A row is found by its tenant and its id together, so each of these
+ *  tables with an `id` has a unique `(tenant_id, id)`: a key to it and the conflict
+ *  target of a save both need one. */
+function withRowTenant(tables: TableShape[], ctx: EnrichedBoundedContextIR): TableShape[] {
+  if (columnNamingInForce() === "field-name") return tables;
+  const classes = contextTenantTables(ctx, { tenancy: undefined });
+  for (const t of tables) {
+    const tenancy = classes.get(t.name);
+    if (tenancy?.class !== "tenant") continue;
+    if (tenancy.parentTable !== undefined) {
+      const at = t.columns.findIndex((c) => t.foreignKeys[0]?.column === c.name);
+      t.columns.splice(at, 0, { name: TENANT_COLUMN, type: tenantColumnType(), nullable: false });
+      t.foreignKeys = t.foreignKeys.map((fk, i) =>
+        i === 0 ? { ...fk, tenantColumn: TENANT_COLUMN } : fk,
+      );
+    }
+    if (t.primaryKey.length === 1 && t.primaryKey[0] === "id") uniqueInTenant(t);
+  }
+  return tables;
+}
+
+/** The owner of a child table that carries the tenant has the unique key its
+ *  children's point at, also where only some of its rows are a tenant's (a table
+ *  two subtypes share). */
+function keyOwnersByTenant(tables: readonly TableShape[]): void {
+  for (const t of tables) {
+    for (const fk of t.foreignKeys) {
+      if (fk.tenantColumn === undefined) continue;
+      const owner = tables.find((o) => o.name === fk.refTable && o.schema === t.schema);
+      if (!owner) throw new Error(`internal: the owner table of '${t.name}' is missing`);
+      uniqueInTenant(owner);
+    }
+  }
+}
+
+function uniqueInTenant(t: TableShape): void {
+  const columns = [TENANT_COLUMN, "id"];
+  const existing = t.indexes.find((ix) => !ix.predicate && ix.columns.join() === columns.join());
+  if (existing) existing.unique = true;
+  else
+    t.indexes.push({
+      name: `${t.name}_${columns.join("_")}_idx`,
+      table: t.name,
+      columns,
+      unique: true,
+    });
 }
 
 /** Derive the DB unique index for each `unique (...)` declaration on the

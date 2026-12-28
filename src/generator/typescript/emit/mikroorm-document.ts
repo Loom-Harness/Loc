@@ -43,6 +43,7 @@ import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
+import { deletedTenantParam, mikroRootTenant } from "../row-tenant.js";
 import {
   applySavedVersion,
   rowGone,
@@ -211,8 +212,10 @@ export function renderMikroDocumentRepository(
     : deletesByRowVersion(agg)
       ? lines(...mikroRowVersionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
       : lines(
-          `  async #delete(id: ${idVar}): Promise<void> {`,
-          ...queryLines([`    await em.nativeDelete(${row}, { id: id as string });`]),
+          `  async #delete(id: ${idVar}${deletedTenantParam(agg)}): Promise<void> {`,
+          ...queryLines([
+            `    await em.nativeDelete(${row}, { ${mikroRootTenant(agg, "delete")}id: id as string });`,
+          ]),
           `  }`,
         );
 
@@ -249,7 +252,7 @@ export function renderMikroDocumentRepository(
         `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
         savedVersionOnInsert("      "),
         `    } else {`,
-        `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string, ${ROW_VERSION_FIELD}: expected }, { ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 });`,
+        `      const affected = await em.nativeUpdate(${row}, { ${mikroRootTenant(agg, "save")}id: aggregate.id as string, ${ROW_VERSION_FIELD}: expected }, { ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 });`,
         `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
         savedVersionOnUpdate("      "),
         `    }`,
@@ -259,7 +262,7 @@ export function renderMikroDocumentRepository(
         `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
         `    } else {`,
         `      const existing = await em.findOne(${row}, { id: aggregate.id as string });`,
-        `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, { ${updateData}, ${ROW_VERSION_FIELD}: (existing?.${ROW_VERSION_FIELD} ?? 0) + 1 });`,
+        `      const affected = await em.nativeUpdate(${row}, { ${mikroRootTenant(agg, "save")}id: aggregate.id as string }, { ${updateData}, ${ROW_VERSION_FIELD}: (existing?.${ROW_VERSION_FIELD} ?? 0) + 1 });`,
         rowGone("      ", "affected === 0", agg.name),
         `    }`,
       ];

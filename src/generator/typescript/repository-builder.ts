@@ -43,7 +43,7 @@ import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { rootProjection, saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
-import { rowTenantOf } from "./row-tenant.js";
+import { deletedTenantParam, rootTenantIs, rowTenantOf } from "./row-tenant.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -255,7 +255,12 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   // row — and such ids DO reach it: the polymorphic reader hands each concrete
   // repo a base id cast to that concrete's branded id, laundering the brand.
   // Non-TPH aggregates get `null` here, so their emission is byte-identical.
-  const filter = withKind(`${T.eq}(${T.schema}.${tableName}.id, id)`, kindPredicate(agg, ctx));
+  const byId = `${T.eq}(${T.schema}.${tableName}.id, id)`;
+  const inTenant = rootTenantIs(agg, `${T.schema}.${tableName}`, "delete");
+  const filter = withKind(
+    inTenant.length === 0 ? byId : `${T.and}(${[byId, ...inTenant].join(", ")})`,
+    kindPredicate(agg, ctx),
+  );
   const observe = deleteObserve(agg, ctx);
   if (hasSavePreconditions(agg)) {
     return lines(
@@ -278,7 +283,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
     );
   }
   return lines(
-    `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+    `  async #delete(id: ${TT.Ids}.${agg.name}Id${deletedTenantParam(agg)}): Promise<void> {`,
     ...(observe?.before ?? []),
     ...onHandle(observe, [`    await tx.delete(${T.schema}.${tableName}).where(${filter});`]),
     `  }`,

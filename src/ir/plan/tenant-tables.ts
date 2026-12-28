@@ -22,6 +22,7 @@ import type {
   AggregateIR,
   BoundedContextIR,
   EnrichedBoundedContextIR,
+  FieldIR,
   SystemIR,
 } from "../types/loom-ir.js";
 import { isTphBase, tphConcretesOf } from "../util/inheritance.js";
@@ -63,6 +64,15 @@ function aggregateTenantClass(
       return tenantField(a)?.type.kind === "optional" ? "mixed" : "tenant";
     }),
   );
+}
+
+/** The field of `agg` whose value its row and every row below it carry as
+ *  `tenant_id`: its parts', joins' and value lists', whose tables are of the class
+ *  `tenant`.  Undefined where they belong to no tenant. */
+export function rowTenantField(agg: AggregateIR): FieldIR | undefined {
+  return aggregateTenantClass(agg, [agg], { tenancy: undefined }) === "tenant"
+    ? tenantField(agg)
+    : undefined;
 }
 
 /** The class of `ctx`'s event log, which every stream of the context shares. */

@@ -1,0 +1,94 @@
+// The rows below a tenant's row: a part, a part of a part, a value list on each,
+// and a list of references.  Every one of their tables carries the tenant and
+// points at its owner with it (docs/tenancy.md).
+system TenantChildRows {
+  roles { admin  clerk }
+  user { id: string  tenantId: Org id  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Core {
+    tenancy using Org
+    context Depot has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == admin }
+
+      seed raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+
+      published valueObject Mark { text: string  weight: int }
+
+      aggregate Truck is tenantOwned has crud { plate: string }
+
+      aggregate Order is tenantOwned {
+        code: string
+        marks: Mark[]
+        trucks: Truck id[]
+        entity Label { text: string }
+        entity Parcel {
+          name: string
+          marks: Mark[]
+          contains labels: Label[]
+        }
+        contains parcels: Parcel[]
+
+        create(code: string, marks: Mark[]) { code := code  marks := marks }
+        operation send(truck: Truck id) { trucks += truck }
+        operation recall(truck: Truck id) { trucks -= truck }
+        operation pack(name: string, mark: Mark) {
+          parcels += Parcel { name: name, marks: [mark], labels: [Label { text: name }] }
+        }
+        operation unpack(name: string) { parcels -= parcels.where(p => p.name == name).first }
+        operation remark(marks: Mark[]) { marks := marks }
+        destroy {}
+      }
+    }
+  }
+  api DepotApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: Depot, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Depot]
+    dataSources: [state]
+    serves: DepotApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "rows at every depth are saved, changed and removed in their tenant" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let t = DepotApi.createTruck(plate: "T-1")
+    let o = DepotApi.createOrder(code: "O-1", marks: [{ text: "fragile", weight: 2 }, { text: "cold", weight: 1 }])
+    DepotApi.packOrder(id: o.id, name: "box", mark: { text: "blue", weight: 3 })
+    DepotApi.packOrder(id: o.id, name: "crate", mark: { text: "red", weight: 4 })
+    DepotApi.sendOrder(id: o.id, truck: t.id)
+    let full = DepotApi.getOrderById(id: o.id)
+    expect(full.marks.count()).toBe(2)
+    expect(full.parcels.count()).toBe(2)
+    expect(full.trucks.count()).toBe(1)
+    DepotApi.unpackOrder(id: o.id, name: "box")
+    DepotApi.remarkOrder(id: o.id, marks: [{ text: "warm", weight: 5 }])
+    DepotApi.recallOrder(id: o.id, truck: t.id)
+    let less = DepotApi.getOrderById(id: o.id)
+    expect(less.marks.count()).toBe(1)
+    expect(less.parcels.count()).toBe(1)
+    expect(less.trucks.count()).toBe(0)
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    expect(DepotApi.getOrderById(id: o.id)).toThrow(404)
+    expect(DepotApi.packOrder(id: o.id, name: "bag", mark: { text: "grey", weight: 1 })).toThrow(404)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    DepotApi.destroyOrder(id: o.id)
+    expect(DepotApi.getOrderById(id: o.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Truck { plural: Trucks }
+  term Order { plural: Orders }
+  term Parcel { plural: Parcels }
+  term Label { plural: Labels }
+}

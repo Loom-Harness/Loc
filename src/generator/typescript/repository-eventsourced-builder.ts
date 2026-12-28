@@ -51,6 +51,7 @@ import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { STAMP } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
+import { deletedTenantParam, rootTenantIs } from "./row-tenant.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "./stream-row-filter.js";
 import { DB, T, TT } from "./ts-symbols.js";
 
@@ -186,8 +187,14 @@ export function buildEventSourcedRepositoryFile(
     "",
     ...(destroys
       ? [
-          `  async #delete(id: ${idVar}): Promise<void> {`,
-          `    const stream = ${T.and}(${T.eq}(${T.schema}.${table}.streamType, "${streamType}"), ${T.eq}(${T.schema}.${table}.streamId, id as string));`,
+          `  async #delete(id: ${idVar}${deletedTenantParam(agg)}): Promise<void> {`,
+          `    const stream = ${T.and}(${T.eq}(${T.schema}.${table}.streamType, "${streamType}"), ${T.eq}(${T.schema}.${table}.streamId, id as string)${rootTenantIs(
+            agg,
+            `${T.schema}.${table}`,
+            "delete",
+          )
+            .map((c) => `, ${c}`)
+            .join("")});`,
           // Two statements: the second reads afresh, so it also removes what an
           // append the lock waited for has added.
           ...inWork(DB, "    ", "", [

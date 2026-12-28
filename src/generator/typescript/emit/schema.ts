@@ -21,7 +21,11 @@ import {
 } from "../../../ir/plan/stored-columns.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { tableTenantReadField } from "../../../ir/plan/tenant-index.js";
-import { eventLogTenantClass, type TenantClass } from "../../../ir/plan/tenant-tables.js";
+import {
+  eventLogTenantClass,
+  rowTenantField,
+  type TenantClass,
+} from "../../../ir/plan/tenant-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import type {
   AggregateIR,
@@ -45,7 +49,7 @@ import {
   tenantColumnType,
   valueColumn,
 } from "../../../ir/util/column-name.js";
-import { directParentName } from "../../../ir/util/containment-parent.js";
+import { directParentName, directParentOf } from "../../../ir/util/containment-parent.js";
 import { fkIndexedFields } from "../../../ir/util/fk-index-fields.js";
 import { onStoringEntities } from "../../../ir/util/index-column.js";
 import {
@@ -221,7 +225,12 @@ export function renderSchema(
             ctx,
             enumValues,
             idColumnKeys(part.fields, ctx),
-            { table: partTableName(part), schema, manual: manualOf(agg) },
+            {
+              table: partTableName(part),
+              schema,
+              manual: manualOf(agg),
+              ownerTenant: ownerTenantProp(agg, part.name),
+            },
           ),
         );
       }
@@ -229,11 +238,21 @@ export function renderSchema(
       // the shared base table like the parts (the migration builder's TPH
       // branch derives the same tables).
       for (const vc of valueCollectionsFor(agg)) {
-        tables.push(emitValueCollectionTable(vc, owner, ctx, enumValues, { schema }));
+        tables.push(
+          emitValueCollectionTable(vc, owner, ctx, enumValues, {
+            schema,
+            ownerTenant: rowTenantProp(agg),
+          }),
+        );
       }
       for (const part of agg.parts) {
         for (const vc of valueCollectionsFor(part)) {
-          tables.push(emitValueCollectionTable(vc, part.name, ctx, enumValues, { schema }));
+          tables.push(
+            emitValueCollectionTable(vc, part.name, ctx, enumValues, {
+              schema,
+              ownerTenant: rowTenantProp(agg) && RUNTIME_ROW_TENANT,
+            }),
+          );
         }
       }
       continue;
@@ -287,7 +306,12 @@ export function renderSchema(
           ctx,
           enumValues,
           idColumnKeys(part.fields, ctx),
-          { table: partTableName(part), schema, manual: manualOf(agg) },
+          {
+            table: partTableName(part),
+            schema,
+            manual: manualOf(agg),
+            ownerTenant: ownerTenantProp(agg, part.name),
+          },
         ),
       );
     }
@@ -295,19 +319,29 @@ export function renderSchema(
     // Live in the same schema as the owning aggregate so cross-table
     // FKs stay valid.
     for (const assoc of agg.associations) {
-      tables.push(emitJoinTable(assoc, { schema }));
+      tables.push(emitJoinTable(assoc, { schema, tenant: rowTenantProp(agg) !== undefined }));
     }
     // Id-less child tables for `<VO>[]` value-object collections — one
     // row per element keyed by (parent_id, ordinal), columns flattened
     // from the value object.  Plain relational shape (portable).
     for (const vc of valueCollectionsFor(agg)) {
-      tables.push(emitValueCollectionTable(vc, agg.name, ctx, enumValues, { schema }));
+      tables.push(
+        emitValueCollectionTable(vc, agg.name, ctx, enumValues, {
+          schema,
+          ownerTenant: rowTenantProp(agg),
+        }),
+      );
     }
     for (const part of agg.parts) {
       for (const vc of valueCollectionsFor(part)) {
         // Owner is the PART, not the aggregate — the child table's FK points at
         // the part row (`valueCollectionTableShape(..., partName)` agrees).
-        tables.push(emitValueCollectionTable(vc, part.name, ctx, enumValues, { schema }));
+        tables.push(
+          emitValueCollectionTable(vc, part.name, ctx, enumValues, {
+            schema,
+            ownerTenant: rowTenantProp(agg) && RUNTIME_ROW_TENANT,
+          }),
+        );
       }
     }
   }
@@ -500,7 +534,10 @@ function emitProjectionTable(
  * only, no order) — and an index on the target FK for the reverse
  * membership query.  No `ordinal` column: deterministic read-back order is
  * a read-time projection (ORDER BY the target FK id), not stored state. */
-function emitJoinTable(assoc: AssociationIR, options: { schema?: string } = {}): string {
+function emitJoinTable(
+  assoc: AssociationIR,
+  options: { schema?: string; tenant: boolean },
+): string {
   const tableConst = joinTableConstName(assoc);
   const ownerKey = joinColumnName(assoc.ownerFk);
   const targetKey = joinColumnName(assoc.targetFk);
@@ -508,6 +545,7 @@ function emitJoinTable(assoc: AssociationIR, options: { schema?: string } = {}):
   const tableName = assoc.joinTable;
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   lines.push(`export const ${tableConst} = ${tableFactory}("${tableName}", {`);
+  if (options.tenant) lines.push(childTenantColumn());
   lines.push(`  ${ownerKey}: ${drizzleIdColumn(assoc.ownerFk)}.notNull(),`);
   lines.push(`  ${targetKey}: ${drizzleIdColumn(assoc.targetFk)}.notNull(),`);
   lines.push(`}, (table) => ({`);
@@ -1006,6 +1044,39 @@ function emitTphTable(
  *  object's flattened fields; primary key `(parentId, ordinal)`.  A plain
  *  relational child table — no Postgres array / jsonb — so it ports to any
  *  SQL backend that shares the database. */
+/** The property of `agg`'s own table that holds the tenant its child rows carry
+ *  (`rowTenantField`). */
+const rowTenantProp = (agg: AggregateIR): string | undefined => rowTenantField(agg)?.name;
+
+/** The same, on the table of the row that holds the part named `part`. */
+const ownerTenantProp = (agg: AggregateIR, part: string): string | undefined =>
+  rowTenantProp(agg) &&
+  (directParentOf(agg, part)?.nested ? RUNTIME_ROW_TENANT : rowTenantProp(agg));
+
+/** A child row's columns for its owner, and the key they make: with the tenant of
+ *  tenant data, whose property on the owner's table is `ownerTenant`. */
+function keyToOwner(
+  owner: { table: string; column: string; tenant: string | undefined },
+  childConst: string,
+): { columns: string[]; entries: string[] } {
+  const parentId = `  parentId: ${drizzleIdColumn(owner.column)}.notNull()`;
+  if (owner.tenant === undefined) {
+    return {
+      columns: [`${parentId}.references(() => ${owner.table}.id, { onDelete: "cascade" }),`],
+      entries: [],
+    };
+  }
+  return {
+    columns: [childTenantColumn(), `${parentId},`],
+    entries: [
+      `  ${childConst}OwnerFk: ${T.foreignKey}({ columns: [table.${RUNTIME_ROW_TENANT}, table.parentId], foreignColumns: [${owner.table}.${owner.tenant}, ${owner.table}.id] }).onDelete("cascade"),`,
+    ],
+  };
+}
+
+const childTenantColumn = (): string =>
+  `  ${RUNTIME_ROW_TENANT}: ${drizzleIdColumn(TENANT_COLUMN)}.notNull(),`;
+
 function emitValueCollectionTable(
   vc: ValueCollectionIR,
   // The row this child table hangs off — the aggregate, or the entity part
@@ -1016,24 +1087,27 @@ function emitValueCollectionTable(
   ownerName: string,
   ctx: BoundedContextIR,
   enums: EnumValues,
-  options: { schema?: string } = {},
+  options: { schema?: string; ownerTenant: string | undefined },
 ): string {
   const tableName = vc.childTable;
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   const ownerTableConst = tsTableConst(ownerName);
   const lines: string[] = [];
   lines.push(`export const ${vc.tableConst} = ${tableFactory}("${tableName}", {`);
-  // `.references()` mirrors the migration's `FOREIGN KEY … REFERENCES …
-  // ON DELETE CASCADE`, exactly as the containment-part table does.
-  lines.push(
-    `  parentId: ${drizzleIdColumn(vc.parentFk)}.notNull().references(() => ${ownerTableConst}.id, { onDelete: "cascade" }),`,
+  // Mirrors the migration's `FOREIGN KEY … REFERENCES … ON DELETE CASCADE`,
+  // exactly as the containment-part table does.
+  const key = keyToOwner(
+    { table: ownerTableConst, column: vc.parentFk, tenant: options.ownerTenant },
+    vc.tableConst,
   );
+  lines.push(...key.columns);
   lines.push(`  ordinal: ${T.integer}("ordinal").notNull(),`);
   lines.push(...columnLines(elementColumns(vc.voName, ctx), enums));
   lines.push(`}, (table) => ({`);
   lines.push(
     `  ${vc.tableConst}Pk: ${T.primaryKey}({ columns: [table.parentId, table.ordinal] }),`,
   );
+  lines.push(...key.entries);
   // Index name keys off the REAL FK column (`vc.parentFk`, e.g. `order_id`),
   // matching `valueCollectionTableShape`'s `<child>_<parentFk>_idx` — the same
   // rule the part table above follows.  The literal `parent_id` this used to
@@ -1061,6 +1135,8 @@ function emitTable(
     schema?: string;
     uniqueOf?: AggregateIR;
     manual?: readonly ManualIndexIR[];
+    /** On a part of tenant data: the tenant's property on its owner's table. */
+    ownerTenant?: string;
   },
 ): string {
   const tableName = options.table;
@@ -1075,15 +1151,19 @@ function emitTable(
     `export const ${options.constant ?? tsTableConst(name)} = ${tableFactory}("${tableName}", {`,
   );
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
-  if (parentName) {
-    // `.references()` mirrors the migration's `FOREIGN KEY … REFERENCES …
-    // ON DELETE CASCADE` so the Drizzle schema's relational metadata matches
-    // the DDL Loom emits.
-    const parentTableConst = tsTableConst(parentName);
-    lines.push(
-      `  parentId: ${drizzleIdColumn(ownerKeyColumn(parentName))}.notNull().references(() => ${parentTableConst}.id, { onDelete: "cascade" }),`,
-    );
-  }
+  // Mirrors the migration's `FOREIGN KEY … REFERENCES … ON DELETE CASCADE`, so the
+  // Drizzle schema's relational metadata matches the DDL Loom emits.
+  const key = parentName
+    ? keyToOwner(
+        {
+          table: tsTableConst(parentName),
+          column: ownerKeyColumn(parentName),
+          tenant: options.ownerTenant,
+        },
+        lowerFirst(name),
+      )
+    : undefined;
+  lines.push(...(key?.columns ?? []));
   for (const f of fields) {
     lines.push(...columnLines(storedColumns(f, ctx, "tables"), enums));
   }
@@ -1110,6 +1190,14 @@ function emitTable(
     declared.add(`${tableName}_${parentKey}_idx`);
     indexEntries.push(
       `    ${lowerFirst(name)}${pascalize(snake(parentName))}IdIdx: ${T.index}("${tableName}_${parentKey}_idx").on(table.parentId),`,
+    );
+  }
+  if (options.ownerTenant !== undefined) {
+    const inTenant = `${tableName}_${TENANT_COLUMN}_id_idx`;
+    declared.add(inTenant);
+    indexEntries.push(
+      ...(key?.entries ?? []).map((entry) => `  ${entry}`),
+      `    ${lowerFirst(name)}InTenantIdx: ${T.uniqueIndex}("${inTenant}").on(table.${RUNTIME_ROW_TENANT}, table.id),`,
     );
   }
   for (const col of indexedColumns) {

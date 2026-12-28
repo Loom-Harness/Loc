@@ -290,7 +290,7 @@ function renderAddColumn(
     // FK targets live in the same schema as the referencing table.
     sql +=
       `\nALTER TABLE ${t} ADD CONSTRAINT ${ident(fk.refSchema ? fkConstraintName(table, column.name) : table + "_" + column.name + "_fk")} ` +
-      `FOREIGN KEY (${ident(column.name)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
+      `FOREIGN KEY (${fkColumns(fk, column.name).map(ident).join(", ")}) REFERENCES ${fkTarget(fk, schema)} ` +
       `ON DELETE ${fk.onDelete.toUpperCase()};`;
   }
   return sql;
@@ -336,6 +336,21 @@ function renderAddCheck(check: CheckShape, schema?: string): string {
   );
 }
 
+/** The columns of a foreign key, the tenant's first; `last` is the column that
+ *  names the key, or `id` on the table it points at. */
+function fkColumns(fk: FKShape, last: string): string[] {
+  return fk.tenantColumn === undefined ? [last] : [fk.tenantColumn, last];
+}
+
+/** The table a foreign key points at.  A key with a tenant names its columns: the
+ *  owner's primary key is `id` alone. */
+function fkTarget(fk: FKShape, schema: string | undefined): string {
+  const table = qualified(fk.refSchema ?? schema, fk.refTable);
+  return fk.tenantColumn === undefined
+    ? table
+    : `${table} (${fkColumns(fk, "id").map(ident).join(", ")})`;
+}
+
 /** The constraint name Postgres gives an inline foreign key. */
 function fkConstraintName(table: string, column: string): string {
   return `${table}_${column}_fkey`;
@@ -351,10 +366,10 @@ function renderAddForeignKey(
   validate: boolean,
 ): string {
   const t = qualified(schema, table);
-  const name = ident(fkConstraintName(table, fk.column));
+  const name = ident(fkConstraintName(table, fkColumns(fk, fk.column).join("_")));
   return (
     `ALTER TABLE ${t} ADD CONSTRAINT ${name} ` +
-    `FOREIGN KEY (${ident(fk.column)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
+    `FOREIGN KEY (${fkColumns(fk, fk.column).map(ident).join(", ")}) REFERENCES ${fkTarget(fk, schema)} ` +
     `ON DELETE ${fk.onDelete.toUpperCase()} NOT VALID;` +
     (validate ? `\nALTER TABLE ${t} VALIDATE CONSTRAINT ${name};` : "")
   );
@@ -362,7 +377,7 @@ function renderAddForeignKey(
 
 /** Drops the foreign key of `column` whatever it is called: its name depends on
  *  how it was created, and keeps the table's and column's old names after a
- *  rename.  A table or key that is gone already leaves nothing to do, so another
+ *  rename.  Its last column is the one named here (`fkColumns`).  A table or key that is gone already leaves nothing to do, so another
  *  context's chain can drop the key whichever of the two applies first.  One
  *  line, so a statement splitter keeps the block whole. */
 export function renderDropForeignKey(
@@ -375,7 +390,7 @@ export function renderDropForeignKey(
   return (
     `DO $$ DECLARE fk name; BEGIN ` +
     `FOR fk IN SELECT c.conname FROM pg_constraint c JOIN pg_attribute a ` +
-    `ON a.attrelid = c.conrelid AND c.conkey = ARRAY[a.attnum] ` +
+    `ON a.attrelid = c.conrelid AND c.conkey[cardinality(c.conkey)] = a.attnum ` +
     `WHERE c.contype = 'f' AND c.conrelid = to_regclass(${t}) AND a.attname = ${literal(column)} ` +
     `LOOP EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', ${t}, fk); END LOOP; END $$;`
   );
@@ -383,7 +398,7 @@ export function renderDropForeignKey(
 
 function renderFkConstraint(fk: FKShape, schema?: string): string {
   return (
-    `FOREIGN KEY (${ident(fk.column)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
+    `FOREIGN KEY (${fkColumns(fk, fk.column).map(ident).join(", ")}) REFERENCES ${fkTarget(fk, schema)} ` +
     `ON DELETE ${fk.onDelete.toUpperCase()}`
   );
 }

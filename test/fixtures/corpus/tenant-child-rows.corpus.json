@@ -1,0 +1,6 @@
+{
+  "title": "the rows below a tenant's row carry its tenant: a part, a part of a part, a value list on each and a reference list",
+  "doc": "tenancy",
+  "backends": ["node"],
+  "note": "The tenant on a child table is the live schema; a frozen backend keeps its own."
+}

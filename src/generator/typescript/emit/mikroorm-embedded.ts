@@ -44,6 +44,7 @@ import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
 import { projectFieldEntries } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
+import { deletedTenantParam, mikroRootTenant } from "../row-tenant.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -201,7 +202,7 @@ export function renderMikroEmbeddedRepository(
     `      await em.insert(${row}, ${insertValues});`,
     savedVersionOnInsert("      "),
     `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
+    `      const affected = await em.nativeUpdate(${row}, { ${mikroRootTenant(agg, "save")}id: aggregate.id as string, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
     `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
     savedVersionOnUpdate("      "),
     `    }`,
@@ -349,9 +350,9 @@ export function renderMikroEmbeddedRepository(
       : deletesByRowVersion(agg)
         ? lines(...mikroRowVersionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
         : lines(
-            `  async #delete(id: ${idVar}): Promise<void> {`,
+            `  async #delete(id: ${idVar}${deletedTenantParam(agg)}): Promise<void> {`,
             ...queryLines([
-              `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
+              `    await em.nativeDelete(${row}, { ${mikroRootTenant(agg, "delete")}id: id as string }, { filters: false });`,
             ]),
             `  }`,
           )
@@ -419,7 +420,7 @@ export function renderMikroEmbeddedRepository(
               `    if (isNew) {`,
               `      await em.insert(${row}, ${audited ? stampInsertCall(agg, "rootRow", workStamp()) : "rootRow"});`,
               `    } else {`,
-              `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, "rootRow", workStamp()) : "rootRow"}, { filters: false });`,
+              `      const affected = await em.nativeUpdate(${row}, { ${mikroRootTenant(agg, "save")}id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, "rootRow", workStamp()) : "rootRow"}, { filters: false });`,
               rowGone("      ", "affected === 0", agg.name),
               `    }`,
             ],

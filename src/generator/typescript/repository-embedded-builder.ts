@@ -64,6 +64,7 @@ import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { projectFieldEntries, STAMP, saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
+import { deletedTenantParam, rootTenantIs } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -151,6 +152,9 @@ export function buildEmbeddedRepositoryFile(
   attach: readonly string[] = [],
 ): string {
   const tableName = tsTableConst(agg.name);
+  const savedInTenant = rootTenantIs(agg, `${T.schema}.${tableName}`, "save")
+    .map((c) => `, ${c}`)
+    .join("");
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // A `shape: embedded` aggregate keeps its root scalars as real columns, so a
   // (non-principal) capability `filter` AND-s into every root read as a Drizzle
@@ -330,7 +334,7 @@ export function buildEmbeddedRepositoryFile(
               `        await tx.insert(${T.schema}.${tableName}).values(${inserted(rootRowInsert)});`,
               savedVersionOnInsert("        "),
               `      } else {`,
-              `        const updated = await tx.update(${T.schema}.${tableName}).set(${updated(rootRowUpdate)}).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id), ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
+              `        const updated = await tx.update(${T.schema}.${tableName}).set(${updated(rootRowUpdate)}).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id)${savedInTenant}, ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
               `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
               savedVersionOnUpdate("        "),
               `      }`,
@@ -339,7 +343,7 @@ export function buildEmbeddedRepositoryFile(
               `      if (isNew) {`,
               `        await tx.insert(${T.schema}.${tableName}).values(${inserted("rootRow")});`,
               `      } else {`,
-              `        const updated = await tx.update(${T.schema}.${tableName}).set(${updated("rootRow")}).where(${T.eq}(${T.schema}.${tableName}.id, aggregate.id)).returning({ id: ${T.schema}.${tableName}.id });`,
+              `        const updated = await tx.update(${T.schema}.${tableName}).set(${updated("rootRow")}).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id)${savedInTenant})).returning({ id: ${T.schema}.${tableName}.id });`,
               rowGone("        ", "updated.length === 0", agg.name),
               `      }`,
             ]),
@@ -356,8 +360,8 @@ export function buildEmbeddedRepositoryFile(
         : deletesByRowVersion(agg)
           ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
           : [
-              `  async #delete(id: ${idVar}): Promise<void> {`,
-              `    await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, id)));`,
+              `  async #delete(id: ${idVar}${deletedTenantParam(agg)}): Promise<void> {`,
+              `    await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${T.and}(${[`${T.eq}(${T.schema}.${tableName}.id, id)`, ...rootTenantIs(agg, `${T.schema}.${tableName}`, "delete")].join(", ")})));`,
               `  }`,
               "",
             ]

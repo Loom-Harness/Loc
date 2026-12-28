@@ -55,7 +55,15 @@ import {
   repoTableName,
 } from "./repository-find-predicate.js";
 import { savePreconditionGuardedWrite } from "./repository-guarded-write.js";
-import { crossOrgSaveCheck, rowTenantOf } from "./row-tenant.js";
+import {
+  childTenantEntry,
+  childTenantProjection,
+  childWhere,
+  conflictKey,
+  crossOrgSaveCheck,
+  rootTenantIs,
+  rowTenantOf,
+} from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -82,7 +90,9 @@ export function valueCollectionRows(
   ownerExpr: string,
   ownerIdExpr: string,
   ctx: BoundedContextIR,
-  isPart = false,
+  isPart: boolean,
+  /** `childTenantEntry` of the aggregate. */
+  tenant: string,
 ): { vc: ValueCollectionIR; list: string; items: string; rowFields: string }[] {
   return valueCollectionsFor(owner).map((vc) => {
     const vo = findValueObjectInScope(ctx, vc.voName);
@@ -90,7 +100,7 @@ export function valueCollectionRows(
       projectValueEntries(vf.name, vf.type, `e.${N.prop(vf.name)}`, ctx, vf.optional, true),
     );
     const rowFields = [
-      `parentId: ${ownerIdExpr} as string`,
+      `${tenant}parentId: ${ownerIdExpr} as string`,
       `ordinal: i`,
       ...voEntries.map((en) => `${en.fieldName}: ${en.expr}`),
     ].join(", ");
@@ -104,6 +114,7 @@ export function valueCollectionRows(
  *  identity-less, so there is nothing to diff on.  Delete every child row for
  *  this owner, then re-insert the current list with its ordinals. */
 function valueCollectionSyncLines(
+  agg: EnrichedAggregateIR,
   owner: { name: string; fields: readonly FieldIR[] },
   ownerExpr: string,
   ownerIdExpr: string,
@@ -111,16 +122,21 @@ function valueCollectionSyncLines(
   ctx: BoundedContextIR,
   isPart = false,
 ): string[] {
-  return valueCollectionRows(owner, ownerExpr, ownerIdExpr, ctx, isPart).flatMap(
-    ({ vc, list, items, rowFields }) => [
-      "",
-      `${indent}await tx.delete(${T.schema}.${vc.tableConst}).where(${T.eq}(${T.schema}.${vc.tableConst}.parentId, ${ownerIdExpr}));`,
-      `${indent}const ${list} = ${items} ?? [];`,
-      `${indent}for (const __batch of ${T.batches}(${list}.map((e, i) => ({ ${rowFields} })))) {`,
-      `${indent}  await tx.insert(${T.schema}.${vc.tableConst}).values(__batch);`,
-      `${indent}}`,
-    ],
-  );
+  return valueCollectionRows(
+    owner,
+    ownerExpr,
+    ownerIdExpr,
+    ctx,
+    isPart,
+    childTenantEntry(agg),
+  ).flatMap(({ vc, list, items, rowFields }) => [
+    "",
+    `${indent}await tx.delete(${T.schema}.${vc.tableConst}).where(${childWhere(agg, `${T.schema}.${vc.tableConst}`, [`${T.eq}(${T.schema}.${vc.tableConst}.parentId, ${ownerIdExpr})`])});`,
+    `${indent}const ${list} = ${items} ?? [];`,
+    `${indent}for (const __batch of ${T.batches}(${list}.map((e, i) => ({ ${rowFields} })))) {`,
+    `${indent}  await tx.insert(${T.schema}.${vc.tableConst}).values(__batch);`,
+    `${indent}}`,
+  ]);
 }
 
 /** Inner body of the save db.transaction callback at 6-space indent.
@@ -166,16 +182,16 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const body = `${indent}  `;
     return [
       "",
-      `${indent}const existing${cap} = await tx.select({ id: ${T.schema}.${childTable}.id }).from(${T.schema}.${childTable}).where(${T.eq}(${T.schema}.${childTable}.parentId, ${ownerIdExpr}));`,
+      `${indent}const existing${cap} = await tx.select({ id: ${T.schema}.${childTable}.id }).from(${T.schema}.${childTable}).where(${childWhere(agg, `${T.schema}.${childTable}`, [`${T.eq}(${T.schema}.${childTable}.parentId, ${ownerIdExpr})`])});`,
       `${indent}const ${existingIds} = new ${jsGlobal("Set")}(existing${cap}.map((r) => r.id));`,
       `${indent}const ${currentIds} = new ${jsGlobal("Set")}(${itemsRef}.map((e) => e.id as string));`,
       `${indent}const ${removedIds} = [...${existingIds}].filter((id) => !${currentIds}.has(id));`,
       `${indent}if (${removedIds}.length > 0) {`,
-      `${indent}  await tx.delete(${T.schema}.${childTable}).where(${T.and}(${T.eq}(${T.schema}.${childTable}.parentId, ${ownerIdExpr}), ${T.inArray}(${T.schema}.${childTable}.id, ${removedIds})));`,
+      `${indent}  await tx.delete(${T.schema}.${childTable}).where(${childWhere(agg, `${T.schema}.${childTable}`, [`${T.eq}(${T.schema}.${childTable}.parentId, ${ownerIdExpr})`, `${T.inArray}(${T.schema}.${childTable}.id, ${removedIds})`])});`,
       `${indent}}`,
       // Every child in one upsert per batch, then each child's own rows.
-      `${indent}for (const __batch of ${T.batches}(${itemsRef}.map((${loopVar}) => (${entityProjection(part, loopVar, ctx, depth > 0 ? ownerIdExpr : undefined)})))) {`,
-      `${body}await tx.insert(${T.schema}.${childTable}).values(__batch).onConflictDoUpdate({ target: ${T.schema}.${childTable}.id, set: ${T.proposed}(${T.schema}.${childTable}, __batch[0]!) });`,
+      `${indent}for (const __batch of ${T.batches}(${itemsRef}.map((${loopVar}) => (${entityProjection(agg, part, loopVar, ctx, depth > 0 ? ownerIdExpr : undefined)})))) {`,
+      `${body}await tx.insert(${T.schema}.${childTable}).values(__batch).onConflictDoUpdate({ target: ${conflictKey(agg, `${T.schema}.${childTable}`)}, set: ${T.proposed}(${T.schema}.${childTable}, __batch[0]!) });`,
       `${indent}}`,
       ...perChild(part, { loopVar, existingIds, nth }, itemsRef, indent, depth),
     ];
@@ -201,7 +217,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
           ]
         : []),
       // This part's own value-object collections, keyed by this child's id.
-      ...valueCollectionSyncLines(part, loopVar, `${loopVar}.id`, body, ctx, true),
+      ...valueCollectionSyncLines(agg, part, loopVar, `${loopVar}.id`, body, ctx, true),
       // Recurse: this part's OWN nested containments, keyed by this child's id.
       ...part.contains.flatMap((nested) =>
         syncContain(nested, loopVar, `${loopVar}.id`, body, depth + 1),
@@ -235,21 +251,22 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     ];
     return [
       "",
-      `      const ${stored} = await tx.select({ id: ${T.schema}.${joinConst}.${targetCol} }).from(${T.schema}.${joinConst}).where(${T.eq}(${T.schema}.${joinConst}.${ownerCol}, aggregate.id));`,
+      `      const ${stored} = await tx.select({ id: ${T.schema}.${joinConst}.${targetCol} }).from(${T.schema}.${joinConst}).where(${childWhere(agg, `${T.schema}.${joinConst}`, [`${T.eq}(${T.schema}.${joinConst}.${ownerCol}, aggregate.id)`])});`,
       `      const ${existingIds} = new ${jsGlobal("Set")}(${stored}.map((r) => r.id));`,
       `      const ${currentIds} = new ${jsGlobal("Set")}(aggregate.${assoc.fieldName}.map((id) => id as string));`,
       `      const ${removedIds} = [...${existingIds}].filter((id) => !${currentIds}.has(id));`,
       `      if (${removedIds}.length > 0) {`,
-      `        await tx.delete(${T.schema}.${joinConst}).where(${T.and}(${T.eq}(${T.schema}.${joinConst}.${ownerCol}, aggregate.id), ${T.inArray}(${T.schema}.${joinConst}.${targetCol}, ${removedIds})));`,
+      `        await tx.delete(${T.schema}.${joinConst}).where(${childWhere(agg, `${T.schema}.${joinConst}`, [`${T.eq}(${T.schema}.${joinConst}.${ownerCol}, aggregate.id)`, `${T.inArray}(${T.schema}.${joinConst}.${targetCol}, ${removedIds})`])});`,
       `      }`,
       // Only the pairs the table does not hold: an unchanged set writes nothing.
       `      const ${addedIds} = [...${currentIds}].filter((id) => !${existingIds}.has(id));`,
-      `      for (const __batch of ${T.batches}(${addedIds}.map((id) => ({ ${ownerCol}: aggregate.id as string, ${targetCol}: id })))) {`,
+      `      for (const __batch of ${T.batches}(${addedIds}.map((id) => ({ ${childTenantEntry(agg)}${ownerCol}: aggregate.id as string, ${targetCol}: id })))) {`,
       `        await tx.insert(${T.schema}.${joinConst}).values(__batch).onConflictDoNothing({ target: [${T.schema}.${joinConst}.${ownerCol}, ${T.schema}.${joinConst}.${targetCol}] });`,
       `      }`,
     ];
   });
   const valueCollectionBlocks = valueCollectionSyncLines(
+    agg,
     agg,
     "aggregate",
     "aggregate.id",
@@ -278,7 +295,11 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   // duplicate id.  The guard belongs on the WRITE, so a foreign-subtype id
   // matches nothing, changes nothing, and raises the same ConcurrencyError the
   // lost-race path raises.  `null` for a non-TPH aggregate ⇒ byte-identical.
-  const kindPred = drizzleKindPredicate(agg, ctx);
+  // A tenant's row is matched by its tenant too.
+  const rowPred =
+    [drizzleKindPredicate(agg, ctx), ...rootTenantIs(agg, `${T.schema}.${tableName}`, "save")]
+      .filter(Boolean)
+      .join(", ") || null;
 
   // Optimistic concurrency (`versioned` capability, versioned-capability.ts):
   // the unconditional `insert...onConflictDoUpdate` upsert becomes a guarded
@@ -304,7 +325,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
         indent: "      ",
         insertValues: audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow",
         updateSet: audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow",
-        kindPred,
+        kindPred: rowPred,
       }),
       ...containBlocks,
       ...assocBlocks,
@@ -329,7 +350,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
       savedVersionOnInsert("        "),
       `      } else {`,
-      `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id), ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected)${kindPred ? `, ${kindPred}` : ""})).returning({ id: ${T.schema}.${tableName}.id });`,
+      `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id), ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected)${rowPred ? `, ${rowPred}` : ""})).returning({ id: ${T.schema}.${tableName}.id });`,
       `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
       savedVersionOnUpdate("        "),
       `      }`,
@@ -342,7 +363,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   const insertValues = audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow";
   const updateSet = audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow";
   const byId = `${T.eq}(${T.schema}.${tableName}.id, aggregate.id)`;
-  const updatedRow = kindPred ? `${T.and}(${byId}, ${kindPred})` : byId;
+  const updatedRow = rowPred ? `${T.and}(${byId}, ${rowPred})` : byId;
   return [
     `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
     `      if (isNew) {`,
@@ -532,6 +553,7 @@ export function rootProjection(
 }
 
 function entityProjection(
+  agg: EnrichedAggregateIR,
   part: EntityPartIR,
   varExpr: string,
   ctx: BoundedContextIR,
@@ -544,6 +566,7 @@ function entityProjection(
 ): string {
   return projectionObject(varExpr, [
     { fieldName: "id", expr: `${varExpr}.id as string` },
+    ...childTenantProjection(agg),
     { fieldName: "parentId", expr: parentIdExpr ?? `${varExpr}.parentId as string` },
     // A value-object collection lives in its own child table, written after
     // the part row (see `valueCollectionSyncLines`).

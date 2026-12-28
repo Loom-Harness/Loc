@@ -4,6 +4,7 @@
 
 import { refusesAlways, savePreconditionTokenField } from "../../../ir/plan/index.js";
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
+import { deletedTenantParam, mikroRootTenant } from "../row-tenant.js";
 import {
   deleteReadsWriter,
   EXPECTED_PARAM,
@@ -30,7 +31,7 @@ export function mikroPreconditionGuardedWrite(
 ): string[] {
   const host = { stored: storedColumn, writer: "aggregate" };
   const guard = writeGuard(agg, "update", host);
-  const where = `{ id: aggregate.id as string${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
+  const where = `{ ${mikroRootTenant(agg, "save")}id: aggregate.id as string${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
   return [
     ...expectedLocalLine(agg, "aggregate", "    "),
     `    if (isNew) {`,
@@ -74,9 +75,9 @@ export function mikroPreconditionDeleteMethod(
   const guard = writeGuard(agg, "delete", host);
   const token = savePreconditionTokenField(agg);
   const param = token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : "";
-  const where = `{ id: id as string${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
+  const where = `{ ${mikroRootTenant(agg, "delete")}id: id as string${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
   return [
-    `  async #delete(id: ${opts.idType}${param}): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}${deletedTenantParam(agg)}${param}): Promise<void> {`,
     ...(reads
       ? [
           `    const writer = await this.findById(id);`,
@@ -114,9 +115,9 @@ export function mikroRowVersionDeleteMethod(
   agg: AggregateIR,
   opts: { idType: string; row: string; cleanup: readonly string[] },
 ): string[] {
-  const where = `{ id: id as string, ...(expectedVersion === undefined ? {} : { rowVersion: expectedVersion }) }`;
+  const where = `{ ${mikroRootTenant(agg, "delete")}id: id as string, ...(expectedVersion === undefined ? {} : { rowVersion: expectedVersion }) }`;
   return [
-    `  async #delete(id: ${opts.idType}, expectedVersion?: number): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}${deletedTenantParam(agg)}, expectedVersion?: number): Promise<void> {`,
     ...deleteLines(
       [
         `    const deleted = await em.nativeDelete(${opts.row}, ${where}, { filters: false });`,

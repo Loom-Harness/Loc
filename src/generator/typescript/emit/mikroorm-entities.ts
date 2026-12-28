@@ -27,10 +27,11 @@ import {
   storedColumns,
 } from "../../../ir/plan/stored-columns.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
-import { eventLogTenantClass } from "../../../ir/plan/tenant-tables.js";
+import { eventLogTenantClass, rowTenantField } from "../../../ir/plan/tenant-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import { absenceProbe } from "../../../ir/plan/value-object-columns.js";
 import type {
+  AggregateIR,
   AssociationIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -362,11 +363,13 @@ function elementJsonSql(
 function renderValueCollectionRowEntities(
   owner: { name: string; fields: readonly FieldIR[] },
   ctx: EnrichedBoundedContextIR,
+  tenant: readonly MikroColumn[],
 ): { block: string; schemaName: string }[] {
   return valueCollectionsFor(owner).map((vc) => {
     const cls = valueCollectionRowClassOf(vc);
     const schemaName = `${cls}Schema`;
     const cols: MikroColumn[] = [
+      ...tenant,
       {
         prop: "parentId",
         mikroType: "string",
@@ -503,7 +506,10 @@ const keyColumn = (prop: string, column: string): MikroColumn => ({
 
 /** Render one pivot Row entity class + EntitySchema for an association. */
 
-function renderJoinRowEntity(assoc: AssociationIR): { block: string; schemaName: string } {
+function renderJoinRowEntity(
+  assoc: AssociationIR,
+  tenant: readonly MikroColumn[],
+): { block: string; schemaName: string } {
   const cls = joinRowClassOf(assoc);
   const schemaName = `${cls}Schema`;
   const ownerProp = joinColumnName(assoc.ownerFk);
@@ -512,6 +518,7 @@ function renderJoinRowEntity(assoc: AssociationIR): { block: string; schemaName:
     schemaName,
     block: lines(
       `export class ${cls} {`,
+      ...tenant.map(classFieldLine),
       `  ${ownerProp}!: string;`,
       `  ${targetProp}!: string;`,
       `}`,
@@ -520,6 +527,7 @@ function renderJoinRowEntity(assoc: AssociationIR): { block: string; schemaName:
       `  class: ${cls},`,
       `  tableName: "${assoc.joinTable}",`,
       `  properties: {`,
+      ...tenant.map(mikroPropertyLine),
       // Composite PK over (owner, target): the whole row IS the set membership
       // (no payload).
       mikroPropertyLine(keyColumn(ownerProp, assoc.ownerFk)),
@@ -632,11 +640,13 @@ function renderPartRowEntity(
   ctx: EnrichedBoundedContextIR,
   /** The entity whose row the part's FK references (`directParentName`). */
   parentName: string,
+  tenant: readonly MikroColumn[],
 ): { block: string; schemaName: string } {
   const cls = partRowClassOf(part.name);
   const schemaName = `${cls}Schema`;
   const cols: MikroColumn[] = [
     { prop: "id", mikroType: "string", tsType: "string", nullable: false, primary: true },
+    ...tenant,
     {
       prop: "parentId",
       mikroType: "string",
@@ -791,6 +801,10 @@ const TENANT = (
   prop: string,
   opts: { primary?: boolean; nullable?: boolean } = {},
 ): MikroColumn => ({ ...TEXT(prop, opts), mikroType: "uuid" });
+
+/** The tenant column of the rows below `agg`'s root (`rowTenantField`). */
+const childTenantColumns = (agg: AggregateIR): readonly MikroColumn[] =>
+  rowTenantField(agg) ? [TENANT(RUNTIME_ROW_TENANT)] : [];
 
 const TIMESTAMPTZ = (prop: string, opts: { nullable?: boolean } = {}): MikroColumn => ({
   prop,
@@ -1193,6 +1207,7 @@ export function renderMikroEntities(
           part,
           ctx,
           directParentName(agg, part.name, owner),
+          childTenantColumns(agg),
         );
         schemaNames.push(partSchema);
         blocks.push(block);
@@ -1200,7 +1215,11 @@ export function renderMikroEntities(
       // …and its value-object collections, inherited ones included, keep their
       // child tables, FK'd to the shared base row like the parts.
       for (const owned of [agg, ...(agg.parts ?? [])]) {
-        for (const { block, schemaName: s } of renderValueCollectionRowEntities(owned, ctx)) {
+        for (const { block, schemaName: s } of renderValueCollectionRowEntities(
+          owned,
+          ctx,
+          childTenantColumns(agg),
+        )) {
           schemaNames.push(s);
           blocks.push(block);
         }
@@ -1318,7 +1337,10 @@ export function renderMikroEntities(
     // jsonb column, see `embeddedColumnsOf`) they ride inline — no pivot table.
     if (!document && !embedded)
       for (const assoc of agg.associations ?? []) {
-        const { block, schemaName: joinSchema } = renderJoinRowEntity(assoc);
+        const { block, schemaName: joinSchema } = renderJoinRowEntity(
+          assoc,
+          childTenantColumns(agg),
+        );
         schemaNames.push(joinSchema);
         blocks.push(block);
       }
@@ -1332,6 +1354,7 @@ export function renderMikroEntities(
           part,
           ctx,
           directParentName(agg, part.name, agg.name),
+          childTenantColumns(agg),
         );
         schemaNames.push(partSchema);
         blocks.push(block);
@@ -1339,7 +1362,11 @@ export function renderMikroEntities(
       // Value-object collections: one child table each, on the root and on
       // every part.
       for (const owned of [agg, ...(agg.parts ?? [])]) {
-        for (const { block, schemaName: s } of renderValueCollectionRowEntities(owned, ctx)) {
+        for (const { block, schemaName: s } of renderValueCollectionRowEntities(
+          owned,
+          ctx,
+          childTenantColumns(agg),
+        )) {
           schemaNames.push(s);
           blocks.push(block);
         }

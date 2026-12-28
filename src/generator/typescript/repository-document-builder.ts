@@ -67,6 +67,7 @@ import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { STAMP, saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
+import { deletedTenantParam, rootTenantIs } from "./row-tenant.js";
 import {
   applySavedVersion,
   rowGone,
@@ -111,6 +112,9 @@ export function buildDocumentRepositoryFile(
   attach: readonly string[] = [],
 ): string {
   const tableName = tsTableConst(agg.name);
+  const savedInTenant = rootTenantIs(agg, `${T.schema}.${tableName}`, "save")
+    .map((c) => `, ${c}`)
+    .join("");
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // A principal-referencing (tenancy) capability filter evaluates the user
   // IN-APP over the rehydrated document: each read binds the user of the repository's
@@ -240,13 +244,13 @@ export function buildDocumentRepositoryFile(
       `      } else {`,
       ...(versioned
         ? [
-            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id), ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
+            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id)${savedInTenant}, ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
             `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
             savedVersionOnUpdate("        "),
           ]
         : [
             `        const existing = await tx.select({ ${ROW_VERSION_FIELD}: ${T.schema}.${tableName}.${ROW_VERSION_FIELD} }).from(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, aggregate.id));`,
-            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(${T.eq}(${T.schema}.${tableName}.id, aggregate.id)).returning({ id: ${T.schema}.${tableName}.id });`,
+            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id)${savedInTenant})).returning({ id: ${T.schema}.${tableName}.id });`,
             rowGone("        ", "updated.length === 0", agg.name),
           ]),
       `      }`,
@@ -262,8 +266,8 @@ export function buildDocumentRepositoryFile(
       ? deletesByRowVersion(agg)
         ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
         : [
-            `  async #delete(id: ${idVar}): Promise<void> {`,
-            `    await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, id)));`,
+            `  async #delete(id: ${idVar}${deletedTenantParam(agg)}): Promise<void> {`,
+            `    await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${T.and}(${[`${T.eq}(${T.schema}.${tableName}.id, id)`, ...rootTenantIs(agg, `${T.schema}.${tableName}`, "delete")].join(", ")})));`,
             `  }`,
             "",
           ]

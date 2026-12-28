@@ -215,6 +215,7 @@ const TS_SYM = {
   unique: tsNamed("drizzle-orm/pg-core", "unique"),
   uniqueIndex: tsNamed("drizzle-orm/pg-core", "uniqueIndex"),
   primaryKey: tsNamed("drizzle-orm/pg-core", "primaryKey"),
+  foreignKey: tsNamed("drizzle-orm/pg-core", "foreignKey"),
   jsonb: tsNamed("drizzle-orm/pg-core", "jsonb"),
   customType: tsNamed("drizzle-orm/pg-core", "customType"),
   HTTPException: tsNamed("hono/http-exception", "HTTPException"),
