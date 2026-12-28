@@ -11,10 +11,10 @@ describe("a share rule", async () => {
   const ctx = sys.subdomains.flatMap((s) => s.contexts).find((c) => c.policyRowRules.length > 0)!;
   const ruleOf = (access: "read" | "write"): ExprIR =>
     ctx.policyRowRules.find((r) => r.aggregate === "Category" && r.access === access)!.where;
-  const share = { category: "c1", tenantId: "A", user: "ann", revoked: false, write: false };
+  const share = { category: "c1", tenant: "A", user: "ann", revoked: false, write: false };
   const env = (rows: readonly object[] | undefined, user = "ann"): EvalEnv => ({
     user: { id: user, operatingTenant: "A" },
-    row: { id: "c1", tenantId: "A" },
+    row: { id: "c1", tenant: "A" },
     rowsOf: () => rows as readonly Record<string, unknown>[] | undefined,
   });
 
@@ -34,7 +34,7 @@ describe("a share rule", async () => {
   it("gives no verdict without the rows, or on a row that lacks a field", () => {
     expect(holds(ruleOf("read"), env(undefined))).toBe("undecidable");
     expect(holds(ruleOf("read"), { ...env([]), rowsOf: undefined })).toBe("undecidable");
-    const { tenantId: _, ...untold } = share;
+    const { tenant: _, ...untold } = share;
     expect(holds(ruleOf("read"), env([untold]))).toBe("undecidable");
     // One record that does open the row decides it whatever the others lack.
     expect(holds(ruleOf("read"), env([untold, share]))).toBe(true);
