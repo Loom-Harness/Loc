@@ -43,16 +43,14 @@ const quoted = (id: string): string => `"${id.replace(/"/g, '""')}"`;
 const tableSql = (t: TableName): string =>
   t.schema === undefined ? quoted(t.name) : `${quoted(t.schema)}.${quoted(t.name)}`;
 
-/** The rows of `t` that belong to `{tenant}`.  A tenant id is compared without
- *  case: a token may spell the uuid in either, and the column stores what the
- *  token said. */
+/** The rows of `t` that belong to `{tenant}`. */
 function tenantPredicate(t: TenantTable): string {
-  const is = (expr: string): string => `lower(${expr}) = lower({tenant}::text)`;
+  const column = quoted(t.tenant.column);
   switch (t.tenant.kind) {
     case "column":
-      return is(`${quoted(t.tenant.column)}::text`);
+      return `${column} = {tenant}::uuid`;
     case "owner":
-      return `${quoted(t.tenant.column)} IN (SELECT "id" FROM ${tableSql(t.tenant.owner)} WHERE ${tenantPredicate(t.tenant.owner)})`;
+      return `${column} IN (SELECT "id" FROM ${tableSql(t.tenant.owner)} WHERE ${tenantPredicate(t.tenant.owner)})`;
   }
 }
 

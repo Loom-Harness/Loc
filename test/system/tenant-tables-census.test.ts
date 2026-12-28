@@ -67,8 +67,12 @@ function mismatch({ where, table, tenancy }: Classified): string[] {
   // The rows of a child table are found through its parent table's.
   if (tenancy.parentTable !== undefined) return [];
   const column = table.columns.find((c) => c.name === TENANT_COLUMN);
-  // Shared data may declare a field stored in a column of that name.
-  if (tenancy.class === "none") return [];
+  // Shared data may declare a field stored in a column of that name; the runtime
+  // declares none.
+  if (tenancy.class === "none")
+    return column && table.name.startsWith("__")
+      ? [`${where}: 'none' with a ${TENANT_COLUMN}`]
+      : [];
   if (!column) return [`${where}: '${tenancy.class}' without a ${TENANT_COLUMN} column`];
   const out: string[] = [];
   if (column.type.kind !== "uuid") out.push(`${where}: ${column.type.kind}`);

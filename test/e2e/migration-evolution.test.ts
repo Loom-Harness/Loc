@@ -12,6 +12,7 @@ import {
   runFieldDefaultEvolutionGate,
   runFkToggleGate,
   runGuidBackfillEvolutionGate,
+  runInstanceTenantGate,
   runJournalOrderingGate,
   runMigrationEvolutionGate,
   runMoneyBoundsCatchUpGate,
@@ -377,3 +378,12 @@ describe.skipIf(!ENABLED)("migration-chain gate — a model's changes over store
     expect(held).toBe(13);
   }, 240_000);
 });
+
+describe.skipIf(!ENABLED)(
+  "instance-tenant gate — a model with stored instances takes a tenancy",
+  () => {
+    it("refuses an instance whose tenant is unknown, and applies where none is stored", async () => {
+      await runInstanceTenantGate();
+    }, 240_000);
+  },
+);

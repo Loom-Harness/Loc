@@ -1873,9 +1873,9 @@ references. `undefined` means the unqualified `public` schema.
 
 Under a tenancy the `node` backend keys a workflow's instance table by
 `(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-tenant)).
-On an existing table the chain adds `tenant_id TEXT NOT NULL DEFAULT '?'`, then
-drops the primary key and adds the composite one. No other table's key is
-replaced.
+A null tenant means that no tenant started the instance, so the key is a unique
+index with `NULLS NOT DISTINCT` and the table has no primary key. No other
+table's key is replaced.
 
 ```ddd
 workflow Fulfil {
@@ -1885,17 +1885,19 @@ workflow Fulfil {
 ```
 
 ```sql
-ALTER TABLE "sales"."fulfils" ADD COLUMN "tenant_id" TEXT NOT NULL DEFAULT '?';
+ALTER TABLE "sales"."fulfils" ADD COLUMN "tenant_id" UUID NULL;
+ALTER TABLE "sales"."fulfils" ADD CONSTRAINT "fulfils_tenant_id_known" CHECK ("tenant_id" IS NOT NULL);
+ALTER TABLE "sales"."fulfils" DROP CONSTRAINT "fulfils_tenant_id_known";
 ALTER TABLE "sales"."fulfils" DROP CONSTRAINT "fulfils_pkey";
-ALTER TABLE "sales"."fulfils" ADD PRIMARY KEY ("tenant_id", "order_id");
+CREATE UNIQUE INDEX CONCURRENTLY "fulfils_key" ON "sales"."fulfils" ("tenant_id", "order_id") NULLS NOT DISTINCT;
 ```
 
-**Instances in flight are not resumed.** A row stored before the upgrade has a
-tenant that cannot be derived, so it keeps the marker `?` (a `persistedAs:
-eventLog` stream keeps its bare key and no tenant): no read answers it and no
-event continues it. An event that would have continued it is dropped, or starts
-a new instance, and logs `workflow_instance_unresumed`. Drain the sagas that
-matter before upgrading.
+**A stored instance fails the migration.** Nothing says which tenant it belongs
+to, and a null would make it an instance of no tenant, which other tenants may
+read. The constraint checks every stored row (for a `persistedAs: eventLog`
+workflow, every stored event of its stream) and goes again. Finish or delete the
+instances, then migrate.
+<!-- gate: `test/e2e/migration-evolution.test.ts` -->
 
 ## A field that becomes a reference, or stops being one
 

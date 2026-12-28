@@ -51,6 +51,8 @@ export function readFixture(
     | "vo-collection-base"
     | "vo-collection-evolved"
     | "childless-tph-base"
+    | "instance-tenant-base"
+    | "instance-tenant-owned"
     | "childless-tph-evolved"
     | "field-default-base"
     | "field-default-evolved"
@@ -1310,6 +1312,72 @@ export async function runReshapeFkGate(): Promise<void> {
     } catch {
       /* best-effort */
     }
+  }
+}
+
+/** A model takes a tenancy while a workflow keeps instances.  Whose they are is
+ *  unknown, and a null tenant says "of no tenant", which every tenant may read: so
+ *  the migration that adds the column fails on a stored row or stream, and applies
+ *  where none is stored. */
+export async function runInstanceTenantGate(): Promise<void> {
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-instance-tenant-"));
+  let server: PgServer | undefined;
+  const db = "instancetenant";
+  try {
+    generate(readFixture("instance-tenant-base"), "node", tree);
+    const migDir = path.join(tree, "d", "migrations");
+    const sqlFiles = (): string[] =>
+      contextEntries(migDir)
+        .filter((f) => f.endsWith(".sql"))
+        .sort();
+    const first = sqlFiles();
+    const ddd = path.join(tree, "app.ddd");
+    fs.writeFileSync(ddd, asRoot(readFixture("instance-tenant-owned")));
+    for (const command of [`migrate add tenancy ${ddd}`, `generate system ${ddd} -o ${tree}`])
+      execSync(`node ${cli} ${command}`, { stdio: "pipe", cwd: repoRoot });
+    const second = sqlFiles().filter((f) => !first.includes(f));
+    expect(second.length).toBeGreaterThan(0);
+
+    const pg = await startPgServer();
+    server = pg;
+    const apply = (files: readonly string[]): void => {
+      for (const f of files) {
+        const sql = fs.readFileSync(path.join(migDir, f), "utf8");
+        // A concurrent index build runs a statement at a time, outside a transaction.
+        const statements = sql.startsWith("-- migrate:no-transaction")
+          ? sql.replace("-- migrate:no-transaction", "").split("--> statement-breakpoint")
+          : [sql];
+        for (const statement of statements) if (statement.trim()) psql(pg, db, statement);
+      }
+    };
+    const job = "11111111-1111-4111-8111-111111111111";
+    const stored = [
+      `INSERT INTO "work"."follows" ("job_id") VALUES ('${job}')`,
+      `INSERT INTO "work"."work_events" ("stream_type", "stream_id", "version", "type", "data") VALUES ('Trail', '${job}', 1, 'Went', '{}')`,
+    ];
+    for (const row of stored) {
+      resetDatabase(pg, db);
+      apply(first);
+      psql(pg, db, row);
+      expect(() => apply(second), row).toThrow(/tenant_id_known/);
+    }
+    resetDatabase(pg, db);
+    apply(first);
+    apply(second);
+    expect(
+      psql(
+        pg,
+        db,
+        `SELECT string_agg(table_name || ' ' || data_type || ' ' || is_nullable, ', ' ORDER BY table_name) ` +
+          `FROM information_schema.columns WHERE column_name = 'tenant_id' AND table_schema = 'work'`,
+      ),
+    ).toBe("follows uuid YES, work_events uuid YES");
+    const unowned = `INSERT INTO "work"."follows" ("job_id") VALUES ('${job}')`;
+    psql(pg, db, unowned);
+    expect(() => psql(pg, db, unowned)).toThrow(/follows_key/);
+  } finally {
+    server?.stop();
+    fs.rmSync(tree, { recursive: true, force: true });
   }
 }
 

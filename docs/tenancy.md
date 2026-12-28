@@ -745,6 +745,21 @@ aggregate applies no tenant filter, so it is refused with
 `ignoring tenantOwned`; a declared `find`, the list and the by-id read are
 scoped.
 
+## Which tables name a tenant
+
+Every table of a `node` deployable is in one of three classes. The model decides
+it, never a column's name (`src/ir/plan/tenant-tables.ts`).
+
+| Class | `tenant_id` | Tables |
+|---|---|---|
+| tenant | `uuid NOT NULL` | tenant-owned aggregates, documents included; folds of tenant events; an event log whose every stream is a tenant's |
+| mixed | `uuid`, null for no tenant | workflow instances; an event log that also holds other streams; audit entries, access records, lineage records; the outbox, uploads and idempotency keys |
+| none | none | shared aggregates, the registry, folds of shared events, the runtime's other tables |
+
+The tables of an aggregate's parts, value lists and references take its class;
+their rows are found through their owner's. A document's tenant stands beside
+its `data`, which doesn't repeat it.
+
 ## Workflow instances — rows carry the starter's tenant
 
 Under a tenancy a workflow instance is keyed by `(tenant, correlation key)`
@@ -752,12 +767,14 @@ and belongs to the tenant that started it: the caller's for a command `create`,
 the triggering event's for an event trigger. Two tenants whose events carry the
 same key drive two instances, and an event continues only its own tenant's. The
 `node` backend stores the tenant in `tenant_id`, which leads the state table's
-primary key; a `persistedAs: eventLog` workflow stores it on every event and
+key; a `persistedAs: eventLog` workflow stores it on every event and
 prefixes the stream id with it.
 
 The instance routes and `W.instances()` / `W.instance(k)` apply the tenant
 floor, so another tenant lists none and reads 404. An instance a tenant-less
-frame started (a shared event, a timer tick) has no tenant. A caller the
+frame started (a shared event, a timer tick) has no tenant: its `tenant_id` is
+null. The key is therefore a unique index, `(tenant_id, plan_id) NULLS NOT
+DISTINCT`, and the table has no primary key. A caller the
 workflow's header gate admits reads it only when that gate reads token
 permissions alone: `currentUser.permissions.contains(…)` of permissions no
 `roles { }` entry grants, joined by `&&` / `||`. With no gate, or a gate that
@@ -772,18 +789,14 @@ workflow Listing requires currentUser.permissions.contains(permissions.ops) {
 ```
 
 ```ts
-requireCurrentUser();
-const orgs = ["", currentEventOrigin()?.tenant ?? ""].filter((o) => o !== "?");
-const rows = await db.select().from(schema.listings)
-  .where(inArray(schema.listings.tenantId, orgs));
+const tenants = caller.tenant === null ? [] : [caller.tenant];
+const rows = await conn.select().from(schema.listings)
+  .where(or(inArray(schema.listings.tenantId, tenants), isNull(schema.listings.tenantId)));
 ```
 
-A row stored before the column existed has a tenant that cannot be derived. The
-migration gives it the marker `?`, which no read admits and no event continues,
-so an instance in flight across the upgrade is not resumed: the event that would
-have continued it is dropped, or starts a new instance, and logs
-`workflow_instance_unresumed` with the workflow, the event type and the key
-(see [migrations.md](migrations.md#workflow-instances-under-a-tenancy)). A query-time
+A model that takes a tenancy while instances are stored can't say whose they are,
+so the migration that adds the column fails until none is left (see
+[migrations.md](migrations.md#workflow-instances-under-a-tenancy)). A query-time
 projection `from <Workflow>` is refused
 (`loom.tenancy-projection-over-scoped-workflow`): that read applies no floor.
 
@@ -838,7 +851,7 @@ const rows = await db.select().from(schema.totalses).where(eq(schema.totalses.te
 
 ```sql
 -- the fold table: one row per (tenant, key)
-"tenant_id" TEXT NOT NULL,
+"tenant_id" UUID NOT NULL,
 PRIMARY KEY ("tenant_id", "acct_id")
 ```
 
