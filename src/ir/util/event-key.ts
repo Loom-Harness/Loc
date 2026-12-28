@@ -73,7 +73,7 @@ export const eventsByKey = (contexts: readonly BoundedContextIR[]): Map<string, 
 
 /** The uis whose browsers hear `dep`: those it serves itself, and those of a
  *  frontend that targets it. */
-export function relayedUis(
+function relayedUis(
   sys: Pick<SystemIR, "deployables" | "uis">,
   dep: Pick<DeployableIR, "name">,
 ): UiIR[] {

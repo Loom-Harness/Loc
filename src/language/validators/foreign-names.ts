@@ -14,7 +14,7 @@
 // So is `P.Order id` beside a local aggregate `Order`: the id type and the
 // table its foreign key references are found by that name.
 //
-// A subscription is matched by the event's bare name too, so one context cannot
+// The code of a context holds one event of a name too, so one context cannot
 // subscribe to a foreign event that shares its name with a local event or with a
 // subscribed event of a third context, and one ui cannot listen to two of a name.
 

@@ -1,6 +1,8 @@
 // An event is matched by its context and name: two contexts may declare one
 // name, and a fact about one of the events says nothing about the other.
 
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { channelPlan } from "../../src/ir/plan/channel-plan.js";
 import { orglessEventNames } from "../../src/ir/plan/event-org.js";
@@ -234,6 +236,15 @@ describe("the tenant of one of two namesakes", () => {
       const view = deployableView(sys, sys.deployables[0]!);
       expect([...orglessEventNames(view, held)]).toEqual(owned ? [] : ["Noted"]);
     }
+  });
+
+  it("an event named like one the partnership raises is refused outside its context", async () => {
+    const fixture = path.resolve(__dirname, "../fixtures/corpus/membership-second-database.ddd");
+    const source = fs.readFileSync(fixture, "utf8").replaceAll("__PLATFORM__", "node");
+    expect((await model(source)).of("loom.foreign-name-clash")).toEqual([]);
+    const unheard = source.replace(/workflow Hear \{[\s\S]*?\n {6}\}\n/, "");
+    const named = await model(unheard.replace(/\bTold\b/g, "PartnerLinked"));
+    expect(named.of("loom.foreign-name-clash")).toEqual(["Board/PartnerLinked"]);
   });
 
   it("a shared row may name a shared aggregate beside a tenant's namesake", async () => {

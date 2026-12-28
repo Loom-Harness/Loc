@@ -210,6 +210,7 @@ async function foreignCheckingAggregates(
 const STATE_FIXTURES = [
   "listener-cause",
   "membership-second-database",
+  "namesake-event-tenancy",
   "policy-system-rule",
   "principal-copy",
   "read-audit-tenant",
