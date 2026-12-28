@@ -618,10 +618,10 @@ language Domain { term Order { plural: Orders } }
       // (zod-openapi's Env constraint rejects custom Variables) — the
       // same shape the trace_id read uses.
       expect(dispatch).toMatch(
-        /requestLog\(\)\.info\(\{ event: "aggregate_created", aggregate: "Order", id: order\.id as string \}\)/,
+        /requestLog\(\)\.info\(\{ event: "aggregate_created", aggregate: "Order", id: order\.id \}\)/,
       );
       expect([...files].find(([p]) => p.endsWith("sales/order.gates.ts"))![1]).toMatch(
-        /requestLog\(\)\.info\(\{ event: "operation_invoked", aggregate: "Order", op: "[^"]+", id: order\.id as string \}\)/,
+        /requestLog\(\)\.info\(\{ event: "operation_invoked", aggregate: "Order", op: "[^"]+", id: order\.id \}\)/,
       );
       // onError: client/domain faults → warn; system faults → error.
       expect(answers).toMatch(
