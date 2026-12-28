@@ -26,6 +26,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import type { DetectedApiCall } from "../../../src/generator/_walker/api-hook-detector.js";
 import type {
   ApiCallSite,
@@ -270,7 +271,7 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
   it("renderForEach diverges: TSX keyed `.map` Fragment, HEEx `for` comprehension", () => {
     // depth 0 → no brace wrap; default key references the synthesised
     // index var, so the loop binds `(o, oIdx)`.
-    const tsx = tsxTarget.renderForEach("orders", "o", "oIdx", "oIdx", "<Card />", 0);
+    const tsx = spellMarkers(tsxTarget.renderForEach("orders", "o", "oIdx", "oIdx", "<Card />", 0));
     expect(tsx).toContain("orders.map((o, oIdx) =>");
     expect(tsx).toContain("<Fragment key={oIdx}>");
     expect(tsx).toContain("<Card />");
@@ -281,7 +282,7 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
   });
 
   it("renderForEach: nested depth returns a self-contained `<>{…}</>` (child AND expression position)", () => {
-    const tsx = tsxTarget.renderForEach("orders", "o", "oIdx", "o.id", "<Card />", 1);
+    const tsx = spellMarkers(tsxTarget.renderForEach("orders", "o", "oIdx", "o.id", "<Card />", 1));
     // A bare `{…}` is legal only in JSX CHILD position.  A nested `For` also
     // lands in EXPRESSION position — a `QueryView { data: rows => For { … } }`
     // body goes straight into the pack template's `{query.data && ( … )}` —

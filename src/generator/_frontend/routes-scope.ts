@@ -62,7 +62,7 @@ export function routesModuleScope(
         name,
         context,
       ),
-    inputType: (t, _context, dtos) =>
-      componentPropTsType(t, aggregates, dtos, valueObjects, " | null | undefined"),
+    inputType: (t, _context, names) =>
+      componentPropTsType(t, aggregates, names, valueObjects, " | null | undefined"),
   };
 }

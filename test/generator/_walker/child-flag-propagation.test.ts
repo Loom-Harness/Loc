@@ -39,7 +39,6 @@ const BOOL_FLAGS = [
   "usesChildren",
   "usesCodeBlock",
   "usesFileUpload",
-  "usesFragment",
 ] as const;
 
 function blankCtx(): WalkContext {
