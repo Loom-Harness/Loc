@@ -90,13 +90,25 @@ describe("ts `-=` element removal — money compares by value (A14)", () => {
 
   it("uses decimal.js `.eq` for a money[] element", () => {
     expect(renderTsStatements([removeStmt("money")])).toBe(
-      "    { const __rm = this._p; const __kept = this._prices.filter((e) => !(e.eq(__rm))); this._prices.splice(0, this._prices.length, ...__kept); }",
+      [
+        "    {",
+        "      const __rm = this._p;",
+        "      const __kept = this._prices.filter((e) => !e.eq(__rm));",
+        "      this._prices.splice(0, this._prices.length, ...__kept);",
+        "    }",
+      ].join("\n"),
     );
   });
 
-  it("keeps `===` identity for a non-money element (byte-identical)", () => {
+  it("keeps `===` identity for a non-money element", () => {
     expect(renderTsStatements([removeStmt("int")])).toBe(
-      "    { const __rm = this._p; const __kept = this._prices.filter((e) => !(e === (__rm))); this._prices.splice(0, this._prices.length, ...__kept); }",
+      [
+        "    {",
+        "      const __rm = this._p;",
+        "      const __kept = this._prices.filter((e) => e !== __rm);",
+        "      this._prices.splice(0, this._prices.length, ...__kept);",
+        "    }",
+      ].join("\n"),
     );
   });
 });
@@ -119,25 +131,25 @@ describe("ts `-=` element removal — every boxed element type compares by value
     collection: true,
   });
   const scan = (s: StmtIR): string =>
-    /filter\(\(e\) => !\((.*)\)\); /.exec(renderTsStatements([s]))?.[1] ?? "<no scan emitted>";
+    /filter\(\(e\) => (.*)\);$/m.exec(renderTsStatements([s]))?.[1] ?? "<no scan emitted>";
 
   it("datetime compares by `getTime()`, never by reference", () => {
     expect(scan(removeOf({ kind: "primitive", name: "datetime" }))).toBe(
-      "e.getTime() === (__rm).getTime()",
+      "e.getTime() !== __rm.getTime()",
     );
   });
 
   it("a value-object element uses the class's own `equals()`", () => {
-    expect(scan(removeOf({ kind: "valueobject", name: "Money" }))).toBe("e.equals(__rm)");
+    expect(scan(removeOf({ kind: "valueobject", name: "Money" }))).toBe("!e.equals(__rm)");
   });
 
   it("`json` compares structurally, matching the VO emitter's json arm", () => {
     expect(scan(removeOf({ kind: "primitive", name: "json" }))).toBe(
-      "JSON.stringify(e) === JSON.stringify(__rm)",
+      "JSON.stringify(e) !== JSON.stringify(__rm)",
     );
   });
 
-  it("branded ids, enums and scalars keep `===` (byte-identical)", () => {
+  it("branded ids, enums and scalars keep identity", () => {
     for (const t of [
       { kind: "id", targetName: "Order" },
       { kind: "enum", name: "Status" },
@@ -146,7 +158,7 @@ describe("ts `-=` element removal — every boxed element type compares by value
       // identity-scoped — the instance held IS the one being removed.
       { kind: "entity", name: "Line", declKind: "part" },
     ] as TypeIR[]) {
-      expect(scan(removeOf(t)), `${t.kind} should keep reference identity`).toBe("e === (__rm)");
+      expect(scan(removeOf(t)), `${t.kind} should keep reference identity`).toBe("e !== __rm");
     }
   });
 
@@ -158,7 +170,30 @@ describe("ts `-=` element removal — every boxed element type compares by value
       elementType: { kind: "primitive", name: "datetime" },
       collection: false,
     };
-    expect(scan(scalar)).toBe("e === __rm");
+    expect(scan(scalar)).toBe("e !== __rm");
+  });
+});
+
+describe("ts statements that read one value twice", () => {
+  const param = (name: string): ExprIR => ({ kind: "ref", name, refKind: "param" });
+  const change = (kind: "add" | "remove", value: ExprIR): StmtIR => ({
+    kind,
+    target: path("tags"),
+    value,
+    elementType: { kind: "id", targetName: "Tag" },
+    collection: true,
+  });
+
+  it("reads a named value by its name", () => {
+    expect(renderTsStatements([change("add", param("tag"))])).toBe(
+      "    if (!this._tags.includes(tag)) this._tags.push(tag);",
+    );
+  });
+
+  it("binds a value called `e`, which the filter's own parameter would hide", () => {
+    expect(renderTsStatements([change("remove", param("e"))])).toContain(
+      "filter((e) => e !== __rm)",
+    );
   });
 });
 

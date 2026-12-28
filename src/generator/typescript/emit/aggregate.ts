@@ -1387,6 +1387,12 @@ function renderEntity(
               "",
             ];
           }),
+          "  /** Record an event and fold it, so the state shows it before the command returns. */",
+          `  private _raise(ev: ${TT.Events}.DomainEvent): void {`,
+          "    this._events.push(ev);",
+          "    this._apply(ev);",
+          "  }",
+          "",
           `  private _apply(ev: ${TT.Events}.DomainEvent): void {`,
           ...(foldsParts ? ["    this._foldOrdinal = 0;"] : []),
           "    switch (ev.type) {",

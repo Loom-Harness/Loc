@@ -60,7 +60,7 @@ export interface TraceCtx {
   unprinted?: ReadonlySet<string>;
   /** True when rendering a body on an event-sourced (`persistedAs: eventLog`)
    *  aggregate.  An `emit` then both records the event AND folds it into
-   *  state via `this._apply(ev)` so the in-memory aggregate stays consistent
+   *  state via `this._raise(ev)` so the in-memory aggregate stays consistent
    *  for the command's response — the state transition the appliers own.
    *  Off ⇒ `emit` is byte-identical to the legacy notification-event push. */
   eventSourced?: boolean;
@@ -283,7 +283,9 @@ function tsStmtTarget(
       // member already held changes nothing, in memory as in the store.
       const base =
         s.collection && s.elementType.kind === "id"
-          ? `${INDENT}{ const __add = ${rx(s.value)}; if (!${path}.includes(__add)) ${path}.push(__add); }`
+          ? withValue(rx(s.value), "__add", (added) => [
+              `if (!${path}.includes(${added})) ${path}.push(${added});`,
+            ])
           : `${INDENT}${path}.push(${holdsDates(s.elementType) ? ownValueOf(rx(s.value), s.value, s.elementType) : rx(s.value)});`;
       return withTrace(base, s.prov, s.target, s.value, emitProvenance, ix.prov);
     },
@@ -292,8 +294,17 @@ function tsStmtTarget(
       const path = renderPath(s.target);
       const value = rx(s.value);
       // `xs -= v` removes every element equal to `v`, in place.
-      const eq = s.collection ? removeElementEquals(s.elementType, "__rm") : "e === __rm";
-      const base = `${INDENT}{ const __rm = ${value}; const __kept = ${path}.filter((e) => !(${eq})); ${path}.splice(0, ${path}.length, ...__kept); }`;
+      const differs = (removed: string): string =>
+        tsNot(s.collection ? removeElementEquals(s.elementType, removed) : `e === ${removed}`);
+      const base = withValue(
+        value,
+        "__rm",
+        (removed) => [
+          `const __kept = ${path}.filter((e) => ${differs(removed)});`,
+          `${path}.splice(0, ${path}.length, ...__kept);`,
+        ],
+        true,
+      );
       return withTrace(base, s.prov, s.target, s.value, emitProvenance, ix.prov);
     },
 
@@ -305,14 +316,10 @@ function tsStmtTarget(
       };
       const fields = s.fields.map((f) => tsEntry(f.name, field(f.value))).join(", ");
       const ev = `{ type: ${JSON.stringify(s.eventName)}, ${fields} }`;
-      // Event-sourced: record the event and fold it immediately, so the
-      // aggregate's in-memory state reflects the transition before the
-      // command returns (the applier is the only place state changes).  The
-      // explicit `Events.DomainEvent` annotation keeps the `type` tag a
-      // string literal (a bare `const __ev = {…}` would widen it to `string`
-      // and fail the discriminated-union push/apply).
+      // Event-sourced: `_raise` records the event and folds it at once (the applier is
+      // the only place state changes).
       if (traceCtx.eventSourced) {
-        return `${INDENT}{ const __ev: ${TT.Events}.DomainEvent = ${ev}; this._events.push(__ev); this._apply(__ev); }`;
+        return `${INDENT}this._raise(${ev});`;
       }
       // Raised inside the operation's `with currentTenant = …`:
       // the event carries the tenant it is raised in and the tenant it is sent from.
@@ -406,7 +413,11 @@ function tsStmtTarget(
       const ret = (value: string): string =>
         traceCtx.assertBeforeReturn &&
         !(s.variantTag && traceCtx.discardingReturns?.has(s.variantTag))
-          ? `${INDENT}{ const __ret: ${traceCtx.assertReturnType ?? "unknown"} = ${value}; ${traceCtx.assertBeforeReturn}; return __ret; }`
+          ? block([
+              `const __ret: ${traceCtx.assertReturnType ?? "unknown"} = ${value};`,
+              `${traceCtx.assertBeforeReturn};`,
+              "return __ret;",
+            ])
           : `${INDENT}return ${value};`;
       if (!s.variantTag) return ret(v);
       const tag = JSON.stringify(s.variantTag);
@@ -450,11 +461,30 @@ function tsStmtTarget(
 function removeElementEquals(elementType: TypeIR, v: string): string {
   if (elementType.kind === "primitive") {
     if (elementType.name === "money") return `e.eq(${v})`;
-    if (elementType.name === "datetime") return `e.getTime() === (${v}).getTime()`;
+    if (elementType.name === "datetime") return `e.getTime() === ${v}.getTime()`;
     if (elementType.name === "json") return `JSON.stringify(e) === JSON.stringify(${v})`;
   }
   if (elementType.kind === "valueobject") return `e.equals(${v})`;
-  return `e === (${v})`;
+  return `e === ${v}`;
+}
+
+/** Statements in a scope of their own. */
+const block = (lines: readonly string[]): string =>
+  [`${INDENT}{`, ...lines.map((l) => `${INDENT}  ${l}`), `${INDENT}}`].join("\n");
+
+/** Statements that read `value` several times: by its name where it is one, else bound
+ *  first.  `scoped`: they declare a name themselves. */
+function withValue(
+  value: string,
+  binding: string,
+  statements: (value: string) => string[],
+  scoped = false,
+): string {
+  // `e` is the element of the filter around it.
+  const named = value !== "e" && /^[A-Za-z_$][\w$]*$/.test(value);
+  const lines = statements(named ? value : binding);
+  if (named && !scoped) return lines.map((l) => `${INDENT}${l}`).join("\n");
+  return block(named ? lines : [`const ${binding} = ${value};`, ...lines]);
 }
 
 /** Render a precondition — plain throw when trace is off; under
