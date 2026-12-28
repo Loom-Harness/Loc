@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { useParams, Link as RouterLink } from "react-router";
 import { useNavigate } from "../../lib/page-per-path";
-import { ApiError } from "../../api/client";
 import { ProductResponse, UpdateProductRequest, type UpdateProductFormState, useUpdateProduct } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";

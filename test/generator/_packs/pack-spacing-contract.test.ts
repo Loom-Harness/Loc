@@ -31,6 +31,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import { loadPack } from "../../../src/generator/_packs/loader-fs.js";
 import {
   rulePx,
@@ -302,7 +303,7 @@ const containerCtx = { ...layoutCtx, hasSize: true, size: "md" };
  *  template (charts on the non-charting packs, forms on Angular). */
 function render(pack: ReturnType<typeof loadPack>, name: string, ctx: unknown): string | null {
   if (!pack.templates.has(name)) return null;
-  return pack.render(name, ctx);
+  return spellMarkers(pack.render(name, ctx));
 }
 
 /** The RAW source of one of the pack's templates, by logical name.

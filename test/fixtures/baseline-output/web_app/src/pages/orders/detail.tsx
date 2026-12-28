@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { useParams, Link as RouterLink } from "react-router";
 import { useNavigate } from "../../lib/page-per-path";
-import { ApiError } from "../../api/client";
 import { AddLineRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineFormState, useAddLine, useConfirmOrder, useUpdateOrder } from "../../api/order";
 import { useProductOptions } from "../../api/product";
 import { t } from "../../i18n";

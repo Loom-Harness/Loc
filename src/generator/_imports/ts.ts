@@ -317,6 +317,14 @@ function relativizeHandSpecifiers(text: string, path: string | undefined): strin
 /** One imported binding, whatever position (value or type) references it. */
 const bindingKey = (s: ImportSymbol): string => `${s.module}|${s.name ?? ""}|${s.alias ?? ""}`;
 
+/** The import statement of `clauses` (`Card`, `type Row`, `Link as RouterLink`),
+ *  or of the default export under `clauses`, written out by an emitter whose text
+ *  spells the names itself. */
+export const tsImportLine = (module: string, clauses: readonly string[] | string): string =>
+  typeof clauses === "string"
+    ? `import ${clauses} from "${module}";`
+    : braced("import", clauses, module, true);
+
 /** Every local name a hand-written top-level import statement binds, with the
  *  specifier(s) it binds it from. */
 function handBindings(text: string): Map<string, Set<string>> {

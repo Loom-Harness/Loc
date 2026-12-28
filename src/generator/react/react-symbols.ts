@@ -12,7 +12,7 @@ import {
   externFunctionImportSpecifier,
 } from "../_frontend/extern-shim.js";
 import { mapMarkers, ref, resolveMarkers } from "../_imports/symbol.js";
-import { refType, tsDefault, tsImportSlot, tsNamed } from "../_imports/ts.js";
+import { refType, tsDefault, tsImportLine, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
 import { clauseLocal, clauseRef, rootModule } from "../_packs/template-references.js";
 import { storeHookName } from "../_walker/js-target-helpers.js";
@@ -175,7 +175,7 @@ export const zustandSlots = (): string[] => [
 /** decimal.js's line, written out where a template spells the class as plain
  *  text. */
 export const decimalSlot = (plain = false): string =>
-  plain ? `import Decimal from "${DECIMAL}";` : tsImportSlot(DECIMAL);
+  plain ? tsImportLine(DECIMAL, "Decimal") : tsImportSlot(DECIMAL);
 /** The lines of the effects a view calls. */
 export const effectSlots = (): string[] => [
   tsImportSlot(TOAST),
@@ -222,7 +222,7 @@ function importLine(module: string, clauses: readonly string[], code: string): s
     const alias = used.find((s) => s.module === module && s.name === clause)?.alias;
     return alias === undefined ? clause : `${clause} as ${alias}`;
   });
-  return `import { ${names.join(", ")} } from "${module}";`;
+  return tsImportLine(module, names);
 }
 
 /** A line per module of `imports`, the names a view's walk registered: its place
