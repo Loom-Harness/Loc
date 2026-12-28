@@ -111,7 +111,14 @@ export default defineMacro({
       // braces: `hasDashboardTable` above already skipped that aggregate
       // entirely, so this loop never sees one.
       for (const f of summableFields(agg)) {
-        members.push(field(`${f.name}Sum`, primType(f.primitive)));
+        members.push(
+          field(
+            `${f.name}Sum`,
+            f.size
+              ? primType("decimal", { size: f.size.map((value) => ({ value })) })
+              : primType(f.primitive),
+          ),
+        );
         selects.push({
           field: `${f.name}Sum`,
           expr: callExpr("sum", [{ value: memberAccess(nameRefExpr(ALIAS), f.name) }]),

@@ -6,6 +6,7 @@ import type {
   PostfixSuffix,
 } from "../generated/ast.js";
 import { isCallSuffix, isMemberSuffix } from "../generated/ast.js";
+import { printPrimitive } from "./print-type.js";
 
 // ---------------------------------------------------------------------------
 // AST → `.ddd` source printer for expressions.
@@ -400,7 +401,7 @@ export function printTypeAtomLite(node: import("../generated/ast.js").TypeAtom):
   let s: string;
   switch (base.$type) {
     case "PrimitiveType":
-      s = base.name;
+      s = printPrimitive(base);
       break;
     case "SlotType":
       s = "slot";

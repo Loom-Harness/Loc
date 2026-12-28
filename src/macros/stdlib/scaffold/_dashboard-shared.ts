@@ -18,6 +18,7 @@ import {
   isProjection,
   isProperty,
 } from "../../../language/generated/ast.js";
+import { exactDecimalType, MAX_PRECISION } from "../../../util/exact-decimal.js";
 import { declaredProperties } from "../../api/factories.js";
 
 /** Whether this aggregate can carry a dashboard at all — the precondition for
@@ -183,9 +184,16 @@ export const ALIAS = "o";
 export type Summable = "money" | "int" | "long" | "decimal";
 const SUMMABLE: ReadonlySet<string> = new Set<Summable>(["money", "int", "long", "decimal"]);
 
-export function summableFields(agg: Aggregate): Array<{ name: string; primitive: Summable }> {
+export interface SummableField {
+  readonly name: string;
+  readonly primitive: Summable;
+  /** The precision and scale of the sum, when the field is a `decimal(p, s)`. */
+  readonly size?: readonly [number, number];
+}
+
+export function summableFields(agg: Aggregate): SummableField[] {
   if (!fieldsAreColumns(agg)) return [];
-  const out: Array<{ name: string; primitive: Summable }> = [];
+  const out: SummableField[] = [];
   for (const m of declaredProperties(agg)) {
     const t = m.type;
     // A `TypeRef` wraps the atom: `array`/`optional` live on the ref, the
@@ -201,7 +209,13 @@ export function summableFields(agg: Aggregate): Array<{ name: string; primitive:
     const base = t.base;
     if (base?.$type !== "PrimitiveType") continue;
     if (!SUMMABLE.has(base.name)) continue;
-    out.push({ name: m.name, primitive: base.name as Summable });
+    const size = exactDecimalType(base);
+    out.push({
+      name: m.name,
+      primitive: size.name as Summable,
+      // A sum has more digits before the point than its addends.
+      ...(size.scale === undefined ? {} : { size: [MAX_PRECISION, size.scale] }),
+    });
   }
   return out;
 }

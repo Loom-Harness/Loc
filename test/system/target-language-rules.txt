@@ -69,7 +69,7 @@ nothing to write @ 14-apis-storage-resources-channels.md#per-aggregate-layout-sh
 nothing to write @ not built <= `Order.asOf(id, date)`.
 nothing to write @ 04-type-system.md#primitive-scalars <= `money` is a permanent alias of `decimal(19, 4)`; it is not the built-in `Money`, which differs by its capital letter.
 nothing to write @ 04-type-system.md#numeric-representation-rules <= A JSON number, and the stored value equals what the wire carries: a value is narrowed when it is written.
-run time @ not built <= Input beyond the declared scale or precision is refused with 422, never rounded.
+run time @ 04-type-system.md#exact-decimals--decimalp-s <= Input beyond the declared scale or precision is refused with 422, never rounded; a computed value is rounded half-even once, where it is stored or sent, and is a 422 when its column cannot hold it.
 nothing to write @ 04-type-system.md#byte-strings--bytesmax-n <= Written like call arguments, positional or named, with fixed parameter names:
 loom.removed-union-bar @ 09-payloads-and-unions.md#anonymous-union--a-or-b <= Unions, spelled `or` everywhere (the `\|` spelling is removed), with a tagged `type` on the wire.
 loom.unhandled-result loom.union-return-match-nonexhaustive @ 09-payloads-and-unions.md#anonymous-union--a-or-b <= A result of `A or E` must be matched, and a non-exhaustive `return match` in an operation that returns a union is an error; an error arm answers with `fail`, and a returned `E` rolls the unit of work back.

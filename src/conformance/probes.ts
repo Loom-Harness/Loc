@@ -27,6 +27,7 @@
 // Pure and browser-safe.
 
 import { claimPathFor } from "../generator/_auth/claim-types.js";
+import { isNumberSized, sizeOf } from "../ir/enrich/codec.js";
 import { effectivePermissions, roleGrantsTable } from "../ir/plan/effective-permissions.js";
 import { type EntryRules, entryRules, type RuleGate } from "../ir/plan/entry-rules.js";
 import { type Entry, type EntryKind, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
@@ -1008,7 +1009,7 @@ class Generator {
    *  accepted, else one of the schema's. */
   private sample(type: TypeIR | undefined, raw: Json, marker: string): unknown {
     const t = type && bare(type);
-    if (t?.kind === "primitive" && t.name === "money") return "1.00";
+    if (t?.kind === "primitive" && t.name === "money") return isNumberSized(sizeOf(t)) ? 1 : "1.00";
     if (t?.kind === "primitive" && t.name === "guid") return SAMPLE_GUID;
     if (t?.kind === "primitive" && t.name === "File") {
       throw new NotDerivable(
@@ -3004,7 +3005,7 @@ function amounts(body: Json, types: ReadonlyMap<string, TypeIR>): Json {
 }
 
 const onWire = (v: unknown, t: TypeIR | undefined): unknown =>
-  isMoney(t) && typeof v === "number" ? String(v) : v;
+  isMoney(t) && !isNumberSized(sizeOf(t)) && typeof v === "number" ? String(v) : v;
 
 function nonNull(doc: OpenApiDoc, raw: unknown): Json | undefined {
   const s = resolveSchema(doc, raw);

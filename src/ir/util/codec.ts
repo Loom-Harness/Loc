@@ -30,6 +30,7 @@
 // disagree that no rule pins goes in `UNRULED` as an owner question; until it
 // is answered no backend may be moved onto a value for it.
 
+import { type DecimalSize, MAX_NUMBER_DIGITS, MONEY_SIZE } from "../../util/exact-decimal.js";
 import {
   INT32_MAX,
   INT32_MIN,
@@ -46,10 +47,10 @@ import type { ColumnType } from "../types/migrations-ir.js";
 
 /** Fractional digits a `money` value carries on the wire and in its column
  *  (RS-12).  `src/generator/money-scale.ts` re-exports it for the emitters. */
-export const MONEY_SCALE = 4;
+export const MONEY_SCALE = MONEY_SIZE.scale;
 
 /** Total significant digits of the `money` column — `NUMERIC(19,4)`. */
-export const MONEY_PRECISION = 19;
+export const MONEY_PRECISION = MONEY_SIZE.precision;
 
 /** The grammar a `money` wire string must match (RS-42): ASCII digits, an
  *  optional leading `-` and an optional fraction — no grouping, exponent,
@@ -72,6 +73,8 @@ export type CodecPrimitive = Exclude<PrimitiveName, "duration" | "AuditEntry" | 
  *   - `fixed-scale-decimal` — a JSON string `-?d+.dddd` at exactly `scale`
  *     fractional digits on egress; ingress accepts `grammar` (any scale) and
  *     refuses a JSON number (D-NUMERIC-INGRESS-STRICT).
+ *   - `fixed-scale-number`  — a JSON number of at most `scale` fractional digits:
+ *     a `decimal(p, s)` whose `p` a double carries exactly.
  *   - `float64`             — a JSON number, narrowed to an IEEE-754 double at
  *     the response boundary (RS-24); the request side keeps the wide type.
  *   - `integer`             — a JSON integer inside `[min, max]`; outside it is
@@ -86,6 +89,7 @@ export type CodecPrimitive = Exclude<PrimitiveName, "duration" | "AuditEntry" | 
 export type WireEncoding =
   | { form: "fixed-scale-decimal"; json: "string"; scale: number; grammar: string }
   | { form: "float64"; json: "number" }
+  | { form: "fixed-scale-number"; json: "number"; precision: number; scale: number }
   | { form: "integer"; json: "number"; min: number; max: number; rangeMessage: string }
   | {
       form: "instant";
@@ -262,6 +266,41 @@ export function scalarCodec(name: PrimitiveName): ScalarCodec {
   return SCALARS[name];
 }
 
+type PrimitiveType = Extract<TypeIR, { kind: "primitive" }>;
+
+/** The size of an exact decimal type, under any `optional` / `array`: what
+ *  `decimal(p, s)` declares, else `money`'s own. */
+export function sizeOf(t: TypeIR | undefined): DecimalSize {
+  if (t?.kind === "optional") return sizeOf(t.inner);
+  if (t?.kind === "array") return sizeOf(t.element);
+  return t?.kind === "primitive" && t.precision !== undefined && t.scale !== undefined
+    ? { precision: t.precision, scale: t.scale }
+    : MONEY_SIZE;
+}
+
+/** The size of a `decimal(p, s)` other than `money`'s, undefined for any other type. */
+export function ownSizeOf(t: TypeIR): DecimalSize | undefined {
+  return t.kind === "primitive" && t.precision !== undefined ? sizeOf(t) : undefined;
+}
+
+/** Whether a decimal of this size crosses the wire as a JSON number. */
+export const isNumberSized = (size: DecimalSize): boolean => size.precision <= MAX_NUMBER_DIGITS;
+
+/** The codec of a primitive TYPE: `scalarCodec` of its name, in the size a
+ *  `decimal(p, s)` declares. */
+export function primitiveCodec(t: PrimitiveType): ScalarCodec {
+  const codec = scalarCodec(t.name);
+  if (t.precision === undefined) return codec;
+  const size = sizeOf(t);
+  return {
+    ...codec,
+    column: { kind: "decimal", ...size },
+    wire: isNumberSized(size)
+      ? { form: "fixed-scale-number", json: "number", ...size }
+      : { ...moneyWire(), scale: size.scale },
+  };
+}
+
 type WireOf<F extends WireEncoding["form"]> = Extract<WireEncoding, { form: F }>;
 
 function wireOf<F extends WireEncoding["form"]>(name: CodecPrimitive, form: F): WireOf<F> {
@@ -354,7 +393,7 @@ function codecOfAt(t: TypeIR, lookupVo: ValueObjectLookup | undefined, seen: Set
     case "primitive":
       return t.name === "duration"
         ? { kind: "opaque", reason: "duration is expression-only" }
-        : { kind: "scalar", scalar: scalarCodec(t.name) };
+        : { kind: "scalar", scalar: primitiveCodec(t) };
     case "id":
       return { kind: "id", target: t.targetName, scalar: scalarCodec(ID_SCALAR) };
     case "enum":
@@ -388,7 +427,7 @@ function codecOfAt(t: TypeIR, lookupVo: ValueObjectLookup | undefined, seen: Set
 export function scalarCodecOf(t: TypeIR): ScalarCodec | undefined {
   const inner = t.kind === "optional" ? t.inner : t;
   return inner.kind === "primitive" && inner.name !== "duration"
-    ? scalarCodec(inner.name)
+    ? primitiveCodec(inner)
     : undefined;
 }
 

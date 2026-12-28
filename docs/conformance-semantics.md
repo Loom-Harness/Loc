@@ -321,7 +321,10 @@ the conforming backends, and the fix that established it.
   `Math.Round(x, 4, MidpointRounding.ToEven).ToString("F4")`, Java
   `setScale(4, RoundingMode.HALF_EVEN).toPlainString()`, Python
   `quantize(Decimal("1e-4"), ROUND_HALF_EVEN)`, Elixir
-  `Decimal.round(d, 4, :half_even)` (the `round_money/1` wire helper). This subsumes the `seqTag` derived-money
+  `Decimal.round(d, 4, :half_even)` (the `round_money/1` wire helper). That is a
+  computed value: node refuses a request value with more than four decimals with a
+  422 at its field (`field.decimal-scale`), as for every `decimal(p, s)`
+  ([D-DECIMAL-SIZE](decisions/D-DECIMAL-SIZE.md)); the frozen backends round it. This subsumes the `seqTag` derived-money
   candidate: a money value carries scale 4 in every wire context.
 - **Conforms.** node, dotnet, java, python, elixir. (node/python/java/dotnet
   runtime round-trip verified byte-identical on a real postgres boot — stored
@@ -1683,8 +1686,9 @@ the conforming backends, and the fix that established it.
   changed. .NET / Java / Elixir are unchanged.
 - **Historical rows.** Values node and python persisted before this rule are
   NOT rewritten — see [`migrations.md`](migrations.md).
-- **Not part of the guarantee (named, handed off).** node computes at decimal.js's
-  default 20 significant digits (python/.NET/Elixir 28; Java exact for `+ - *`,
+- **Not part of the guarantee (named, handed off).** node computes with
+  76 significant digits, enough for a product of two of the largest
+  `decimal(p, s)` (python/.NET/Elixir 28; Java exact for `+ - *`,
   34 digits for `/`) — every value above agrees after the narrowing, and a
   result that differs only in its 18th–28th digit is the precision-alignment
   follow-up, not a conformance claim here. The wire-boundary zod `.refine` node
@@ -2276,8 +2280,8 @@ the conforming backends, and the fix that established it.
   `test/generator/_expr/checked-int.test.ts`.
 
 ### RS-49 · A number its column cannot hold is a 422 "Value out of range" and is never stored
-- **Guarantee.** A computed `money` with more than 15 digits before the point,
-  or a `money` or `decimal` that is not finite (`NaN`, `Infinity`,
+- **Guarantee.** A computed `money` with more than 15 digits before the point, a
+  computed `decimal(p, s)` with more than `p - s`, or a `money` or `decimal` that is not finite (`NaN`, `Infinity`,
   `-Infinity`), is refused where the row is written, with the same answer as
   RS-48, and the row keeps its stored value. This covers an aggregate however it
   is stored, a workflow's own state, a folded projection's column and an event

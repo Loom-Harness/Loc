@@ -57,6 +57,8 @@ const FIELD_TEXT: Readonly<Record<FieldRejectionReason, string>> = {
   "integer-range": "Must be between {min} and {max}",
   "money-grammar": "Invalid decimal {value}",
   "money-range": "Amount out of range",
+  "decimal-scale": "At most {scale} digits after the point",
+  "decimal-range": "Number out of range",
   // Also the text of an unnamed single-field rule (`rule-text.ts`).
   rule: "Invalid value",
   "type-mismatch": "Invalid value",

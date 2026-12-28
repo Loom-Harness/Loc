@@ -6,6 +6,7 @@
 // findById / findManyByIds / findQueryMethod live in
 // repository-find-builder.ts.
 
+import { sizeOf } from "../../ir/enrich/codec.js";
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions, observesAt } from "../../ir/plan/index.js";
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
@@ -40,7 +41,7 @@ import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { inviteGuardLines } from "./invite-guard.js";
 import { saveOpening } from "./marked-rows.js";
-import { TS_NUMERIC } from "./numeric-codec.js";
+import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { inWork, raiseLine } from "./open-repository.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
@@ -605,7 +606,7 @@ function projectValueEntries(
       // Persist as a precise-decimal string at the column's scale, quantized
       // half-even here (the `repo-write` leaf) rather than by Postgres's cast.
       // An optional money is `Decimal | null`, so guard the deref (tsc-strict).
-      const write = numericEncode(TS_NUMERIC, "money", "repo-write", valueExpr);
+      const write = tsExact(sizeOf(t), "repo-write", valueExpr);
       return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${write}` : write }];
     }
     return [{ fieldName, expr: valueExpr }];
@@ -629,7 +630,7 @@ function projectValueEntries(
       const list: TypeIR = optional ? { kind: "optional", inner: t } : t;
       return [{ fieldName, expr: readOnly ? ownValue(valueExpr, list) : valueExpr }];
     }
-    const mapped = `${valueExpr}.map((__v) => ${numericEncode(TS_NUMERIC, money ? "money" : "decimal", "repo-write", "__v")})`;
+    const mapped = `${valueExpr}.map((__v) => ${money ? tsExact(sizeOf(el), "repo-write", "__v") : numericEncode(TS_NUMERIC, "decimal", "repo-write", "__v")})`;
     return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${mapped}` : mapped }];
   }
   if (t.kind === "valueobject") {

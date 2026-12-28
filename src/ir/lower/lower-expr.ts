@@ -3939,13 +3939,11 @@ export function lowerEmitFields(
  *  null for non-anchor types (int, string, bool, etc.) — int doesn't
  *  anchor anything because every IntLit already types as int.
  *
- *  `money` anchors only the operators money is CLOSED under (`+`, `-`,
- *  comparisons).  Scaling is money × SCALAR, so under `*` / `/` the
- *  scalar literal must KEEP its own type: promoting it would stamp a
- *  `money × money` binary node the renderers have no leaf for.  Kept
- *  byte-for-byte in step with the validator mirror
- *  (`src/language/validators/_shared.ts`) — the two disagreeing is what
- *  made `price / 2` a self-contradicting diagnostic. */
+ *  `money` anchors only `+`, `-` and the comparisons.  Under `*` / `/` a
+ *  literal keeps its own type: `price / 2` is a division by a number, which
+ *  every backend renders, where `money ÷ money` is a quotient of two exact
+ *  decimals.  Kept in step with the validator mirror
+ *  (`src/language/validators/_shared.ts`). */
 
 function tryPromoteNumericLit(expr: Expression, target: PrimitiveName): ExprIR | null {
   // A negated literal (`-1.0`) is the same literal with its sign.

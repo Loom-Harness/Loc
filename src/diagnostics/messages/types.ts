@@ -565,7 +565,7 @@ export const messages = {
     `Two '${p.type}' values have no order, so '${p.op}' cannot compare them. Compare with '==' or '!=', or compare a field of theirs.`,
   "loom.compare-type-mismatch": (p: { op: unknown; lt: unknown; rt: unknown }) =>
     `Operator '${p.op}' cannot compare '${p.lt}' with '${p.rt}'. ` +
-    `Operands must be the same type, both numeric (int / long / decimal), both money, ` +
+    `Operands must be the same type, both numeric (int / long / decimal), both exact (money / decimal(p, s)), ` +
     `or one a null literal against an optional.`,
   "loom.compare-type-mismatch#id-text": (p: { id: unknown; text: unknown }) =>
     `'${p.id}' cannot be compared with the text "${p.text}", which is not an id. Write an id ("00000000-0000-4000-8000-000000000001"), or test for a value with '!= null' and for none with '== null'.`,

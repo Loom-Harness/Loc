@@ -118,6 +118,7 @@ import {
   mkCanExpr,
   mkCommandHandler,
   mkCreate,
+  mkDecimalSize,
   mkDestroy,
   mkFilterDecl,
   mkIdType,
@@ -183,6 +184,12 @@ const setContainer = _setContainer;
 // Type-reference factories
 // ---------------------------------------------------------------------------
 
+/** The size arguments of a primitive as written, to rebuild it with. */
+export const sizeArgs = (base: PrimitiveType): { name?: string; value: number }[] =>
+  base.size.map((a) =>
+    a.name === undefined ? { value: a.value } : { name: a.name, value: a.value },
+  );
+
 /** A primitive type reference: `string`, `int`, `datetime`, etc.
  * Wraps the primitive in a `TypeRef` envelope as the parser does. */
 export function primType(
@@ -198,10 +205,24 @@ export function primType(
     | "string"
     /** The built-in record a history read answers. */
     | "AuditEntry",
-  opts: { array?: boolean; optional?: boolean; paged?: boolean } = {},
+  opts: {
+    array?: boolean;
+    optional?: boolean;
+    paged?: boolean;
+    /** The size of a `decimal(p, s)`: its precision and its scale. */
+    size?: readonly { name?: string; value: number }[];
+  } = {},
 ): TypeRef {
   const origin = currentOrigin();
-  const prim: PrimitiveType = tag(mkPrimitiveType({ $type: "PrimitiveType", name }), origin);
+  const prim: PrimitiveType = tag(
+    mkPrimitiveType({ $type: "PrimitiveType", name, size: [] }),
+    origin,
+  );
+  for (const arg of opts.size ?? []) {
+    const size = tag(mkDecimalSize({ $type: "DecimalSize", ...arg }), origin);
+    setContainer(size, prim, "size", prim.size.length);
+    prim.size.push(size);
+  }
   const ref: TypeRef = tag(
     mkTypeRef({
       $type: "TypeRef",
@@ -1174,7 +1195,7 @@ export function cloneTypeHead(t: TypeRef | TypeAtom): TypeRef {
   const opts = { array: !!t.array, optional: !!t.optional };
   const b = t.base;
   if (b.$type === "PrimitiveType") {
-    return primType(b.name as Parameters<typeof primType>[0], opts);
+    return primType(b.name as Parameters<typeof primType>[0], { ...opts, size: sizeArgs(b) });
   }
   if (b.$type === "IdType") {
     const id = carryTarget(idRef(b.target.$refText, opts), b);

@@ -169,6 +169,9 @@ const SORTED = [
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live
    *  targets are checked to spell them. */
   "name:keyword@member",
+  /** `money * money`, `rate / money`: a product or quotient of two exact decimals,
+   *  whose digits outrun a frozen backend's working precision. */
+  "op:exactProduct@body",
   /** A create param naming no field that the create's body reads: input only,
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
@@ -335,6 +338,9 @@ const SORTED = [
   /** A `bytes(max: N)` field on a request record: the request door reads it
    *  as a raw body or a base64 JSON string and refuses one over its maximum. */
   "type:bytes@record",
+  /** A `decimal(p, s)` with a size of its own (`src/util/exact-decimal.ts`): its
+   *  column, its wire form and its check against the declared digits. */
+  "type:exactDecimal@model",
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */

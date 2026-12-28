@@ -14,6 +14,7 @@ import {
   isSubdomain,
   type Projection,
 } from "../../../language/generated/ast.js";
+import { exactDecimalType } from "../../../util/exact-decimal.js";
 import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
@@ -359,7 +360,8 @@ function declaredMoneyFields(agg: Aggregate, name: string): string[] {
   const declared = ctx.members.find((m): m is Projection => isProjection(m) && m.name === name);
   return (declared?.members ?? []).filter(isProperty).flatMap((p) => {
     const base = p.type.base;
-    const amount = !p.type.array && base.$type === "PrimitiveType" && base.name === "money";
+    const amount =
+      !p.type.array && base.$type === "PrimitiveType" && exactDecimalType(base).name === "money";
     return amount || isMoneyTypeRef(p.type) ? [p.name] : [];
   });
 }

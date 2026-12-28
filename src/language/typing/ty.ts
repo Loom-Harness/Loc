@@ -82,7 +82,7 @@ export type UnknownCause =
   | "no-rule"
   /** A lambda typed without a context that gives its parameter a type. */
   | "contextual-lambda"
-  /** Operands outside every operator rule (`string * bool`, `money * money`). */
+  /** Operands outside every operator rule (`string * bool`, `money + decimal`). */
   | "ill-typed-operands"
   /** A self- or mutually-recursive binding. */
   | "cycle"
@@ -94,7 +94,9 @@ export type UnknownCause =
   | "not-a-value";
 
 export type Ty =
-  | { kind: "primitive"; name: PrimitiveName }
+  /** `precision` / `scale`: a `decimal(p, s)`, which is the `money` primitive in its
+   *  own size (`src/util/exact-decimal.ts`).  Two sizes are one type. */
+  | { kind: "primitive"; name: PrimitiveName; precision?: number; scale?: number }
   | { kind: "id"; target: Aggregate | EntityPart | Workflow | Projection | undefined; name: string }
   /** `candidates` (two or more) marks a bare enum value several enums at the
    *  same level declare: AMBIGUOUS until an expected type picks one (`ref` is
@@ -247,7 +249,9 @@ export function wireOf(t: Ty): Ty {
 export function toTypeIR(t: Ty): TypeIR {
   switch (t.kind) {
     case "primitive":
-      return { kind: "primitive", name: t.name };
+      return t.precision === undefined
+        ? { kind: "primitive", name: t.name }
+        : { kind: "primitive", name: t.name, precision: t.precision, scale: t.scale };
     case "id":
       return { kind: "id", targetName: t.name };
     case "enum":

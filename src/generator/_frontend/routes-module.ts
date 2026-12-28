@@ -13,6 +13,7 @@
 import { PAGE_WINDOW } from "../../ir/plan/grid-read.js";
 import { PAGED_MAX_PAGE_SIZE } from "../../ir/stdlib/generics.js";
 import type { PageApiSent, TypeIR } from "../../ir/types/loom-ir.js";
+import { sizeOf } from "../../ir/util/codec.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { upperFirst } from "../../util/naming.js";
@@ -180,9 +181,16 @@ export function buildRoutesApiModule(
       return `\${pathSegment(${held && held !== "number" ? `String(${value})` : value})}`;
     });
     const enabled = pathParams.length > 0 ? pathParams.map(isGiven).join(" && ") : "true";
+    // A computed amount may have more digits than the parameter's type holds.
+    const sent = (p: RouteRead["params"][number], value: string): string => {
+      const t = p.type.kind === "optional" ? p.type.inner : p.type;
+      if (t.kind !== "primitive" || t.name !== "money") return value;
+      const { precision, scale } = sizeOf(t);
+      return `sentDecimal(${value}, ${precision}, ${scale})`;
+    };
     const searchOf = (value: (name: string) => string): string =>
       `new URLSearchParams([${queryParams
-        .map((p) => `[${JSON.stringify(p.wire)}, ${value(p.name)}] as const`)
+        .map((p) => `[${JSON.stringify(p.wire)}, ${sent(p, value(p.name))}] as const`)
         .join(
           ", ",
         )}].flatMap(([k, v]) => (v == null ? [] : [[k, String(v)] as [string, string]]))).toString()`;
@@ -246,7 +254,10 @@ export function buildRoutesApiModule(
     const mod = from.replace("../api/", "./");
     names.imports.set(mod, (names.imports.get(mod) ?? new Set()).add(`type ${type}`));
   }
-  if (/\bmoneySchema\b/.test(text)) names.imports.set("../lib/schemas", new Set(["moneySchema"]));
+  const shared = ["moneySchema", "exactValue", "sentDecimal"].filter((n) =>
+    new RegExp(`\\b${n}\\b`).test(text),
+  );
+  if (shared.length > 0) names.imports.set("../lib/schemas", new Set(shared));
   const client = ["api", ...(usesSeg ? ["pathSegment"] : [])];
   const lines = [
     "// Auto-generated.  Do not edit by hand.",

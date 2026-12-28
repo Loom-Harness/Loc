@@ -65,6 +65,10 @@ const NOT_REACHED_FROZEN: Readonly<Record<string, string>> = {
   // `Money` operators render on node only; a frozen backend refuses them with
   // `loom.target-frozen-unsupported`, so no model reaches the 422.
   "problem.currency-mismatch": "Money operators are refused on a frozen backend",
+  // A frozen backend refuses a `decimal(p, s)` of its own size with the same code, and
+  // rounds a `money` sent with more decimals than its column.
+  "field.decimal-range": "decimal(p, s) is refused on a frozen backend",
+  "field.decimal-scale": "a frozen backend rounds a finer money value",
 };
 const notReached = (platform: string): Readonly<Record<string, string>> =>
   platform === "node" ? {} : NOT_REACHED_FROZEN;

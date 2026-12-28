@@ -1,3 +1,4 @@
+import { sizeOf } from "../../ir/enrich/codec.js";
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { type ReadRestriction, rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
@@ -43,7 +44,7 @@ import {
   saveOpening,
   storedRowType,
 } from "./marked-rows.js";
-import { TS_NUMERIC } from "./numeric-codec.js";
+import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { queryMember, STORE_WORK, WORK_USER, workMember } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
@@ -806,7 +807,7 @@ export function deserializeField(
     return `(${accessor} == null ? null : ${deserializeField(t.inner, accessor, ctx)})`;
   }
   if (t.kind === "primitive") {
-    if (t.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-read", accessor);
+    if (t.name === "money") return tsExact(sizeOf(t), "repo-read", accessor);
     if (t.name === "datetime") return `new Date(${accessor})`;
     if (t.name === "decimal") return numericEncode(TS_NUMERIC, "decimal", "repo-read", accessor);
     return accessor;

@@ -271,6 +271,8 @@
   "chrome.toolbarActions": "Actions",
   "chrome.tryAgain": "Try again",
   "chrome.unreachable": "Could not reach the server. Try again.",
+  "field.decimal-range": "Number out of range",
+  "field.decimal-scale": "At most {scale} digits after the point",
   "field.greater-than": "Must be greater than {min}",
   "field.integer-range": "Must be between {min} and {max}",
   "field.length": "{length, plural, one {Must be exactly # character} other {Must be exactly # characters}}",

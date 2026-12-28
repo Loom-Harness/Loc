@@ -124,7 +124,11 @@ const BAD_MONEY_STRING: Record<Platform, Seam[]> = {
     },
     {
       why: "typed zod issue rather than a throw",
-      shape: /message: `Invalid decimal: \$\{JSON\.stringify\(s\)\}`/,
+      shape: /return refuse\(`Invalid decimal`, "field\.money-grammar", \{\}\);/,
+    },
+    {
+      why: "a refusal is an issue at the field",
+      shape: /const refuse = [^\n]*\n\s*ctx\.addIssue\(\{/,
     },
     // Scoped to the ROUTE file: the schema module always defines moneySchema,
     // so an unscoped search stays green with every request field widened to a
@@ -387,10 +391,11 @@ const STRINGIFIED_NUMBER: Record<Platform, Seam[]> = {
  *  it, so deleting the range check cannot be masked by the format check. */
 const MONEY_OUT_OF_RANGE: Record<Platform, Seam[]> = {
   node: [
-    { why: "integer-digit bound in moneySchema", shape: /\.length > 15\)/ },
+    { why: "integer-digit bound", shape: /whole\.replace\([^\n]*\)\.length > precision - scale\)/ },
+    { why: "moneySchema's bound is 19 - 4", shape: /readExact\(s, 19, 4, true, ctx\)/ },
     {
       why: "its own typed issue",
-      shape: /message: `Money out of range: \$\{JSON\.stringify\(s\)\}`/,
+      shape: /money \? refuse\(`Money out of range`, "field\.money-range", \{\}\)/,
     },
   ],
   dotnet: [
