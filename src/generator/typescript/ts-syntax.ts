@@ -75,8 +75,8 @@ function templatePart(text: string, e: ExprIR): string {
   }
   if (isTemplate(e) && text.startsWith("`")) return text.slice(1, -1);
   // `${x}` converts as `String(x)` does.
-  if (e.kind === "convert" && text.startsWith("String(")) return `\${${text.slice(7, -1)}}`;
-  return `\${${tsBare(text)}}`;
+  const converted = e.kind === "convert" && /^String(\(.*\))$/s.exec(text)?.[1];
+  return `\${${tsBare(converted || text)}}`;
 }
 
 /** The template literal of a string concatenation with a text of the model in it, or
