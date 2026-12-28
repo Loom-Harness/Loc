@@ -1,4 +1,5 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
+import { storedEventField } from "../../util/builtin-aggregates.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { instanceRecordName } from "../../util/instance-record.js";
@@ -2258,8 +2259,8 @@ function synthesizeInspect(agg: AggregateIR, voLookup: Map<string, ValueObjectIR
   for (const f of agg.fields) {
     // A `mask unless` or `secret` field is as sensitive as a declared one: `inspect` is what
     // `toString()` / `Inspect` delegate to — the text a log line or an
-    // exception carries, which no principal check guards.
-    const isSensitive = fieldRedactedInInspect(f);
+    // exception carries, which no principal check guards.  A stored event can hold one.
+    const isSensitive = fieldRedactedInInspect(f) || storedEventField(agg) === f.name;
     pushField(f.name, valueForField(f.name, f.type, isSensitive, f.optional === true));
   }
 

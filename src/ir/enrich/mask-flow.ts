@@ -64,6 +64,9 @@ export const revealsToNobody = (pred: ExprIR): boolean =>
 export interface FlowScope {
   /** The label of one member read off `owner`. */
   memberLabel: (owner: string | undefined, member: string) => Label;
+  /** What a read redacts in that member before a body holds it, for the principal
+   *  the read runs as: hidden from anybody else (a dead letter's `payload`). */
+  redactedLabel?: (owner: string, member: string) => Label;
   functionOf: (owner: string | undefined, name: string) => FunctionIR | undefined;
   /** Set where `exposed(…)` hides nothing, in any body entered too: the asker
    *  records that a value left, and a waiver accepts that it does. */
@@ -664,8 +667,12 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       }
       const receiver = flowOf(e.receiver, f);
       const owner = holderNameOf(e.receiverType);
-      const read =
-        owner === undefined ? NONE : (receiver.rows ?? f.scope).memberLabel(owner, e.member);
+      const at = receiver.rows ?? f.scope;
+      const redacted = f.judgesOther && owner ? at.redactedLabel?.(owner, e.member) : undefined;
+      const read = union(
+        owner === undefined ? NONE : at.memberLabel(owner, e.member),
+        redacted ?? NONE,
+      );
       const rows = receiver.rows ? { rows: receiver.rows } : {};
       const field = receiver.fields?.get(e.member);
       if (field) return { ...rows, ...plus(field, union(hidden(f, read), receiver.own)) };

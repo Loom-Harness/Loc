@@ -11,6 +11,7 @@ import { parseString } from "../_helpers/parse.js";
 const model = (members: string, pin: string) => `system S {
   roles { operator }
   user { id: string  role: string }
+  user Bot { role: operator }
   auth { provider: keycloak  enforcement: opt }
   subdomain Ops { context Halls has handlers {
     event Rung { note: Note id, pin: string ${pin} }
@@ -58,5 +59,33 @@ describe("a read that compares a dead letter's payload", () => {
 
   it("is no matter for the other columns", async () => {
     expect(await refusals("criterion Of(t: string) of DeadLetter = type == t")).toEqual([]);
+  });
+});
+
+// The read has redacted the payload for the principal it ran as.  Anybody else who
+// is handed a copy would see what that principal saw.
+describe("a dead letter's payload handed on", () => {
+  const letter = "let l = DeadLetter.get(c.id)";
+  const command = (body: string, answers = "") =>
+    `error Bad { p: json }  command Take { id: DeadLetter id }
+     commandHandler Take(c: Take)${answers} { ${body} }`;
+  const store = `aggregate Copy has crud { c: json }  ${command(`${letter}  let x = Copy.create(c: l.payload)`)}`;
+  const other = command(
+    `with currentUser = Bot { ${letter}  fail Bad { p: l.payload } }  return 1`,
+    ": int or Bad",
+  );
+
+  it.each([
+    ["stored", store],
+    ["answered out of another principal's block", other],
+  ])("is refused when it is %s and an event has a masked field", async (_, members) => {
+    const hits = await refusals(members);
+    expect(hits.map((h) => h.split(":")[0])).toEqual(["loom.mask-flow Halls/Take"]);
+    expect(hits[0]).toContain("'Rung.pin'");
+  });
+
+  it("is admitted when nothing is hidden, and for the caller the read redacted it for", async () => {
+    expect(await refusals(store, "")).toEqual([]);
+    expect(await refusals(command(`${letter}  return l.payload`, ": json"))).toEqual([]);
   });
 });
