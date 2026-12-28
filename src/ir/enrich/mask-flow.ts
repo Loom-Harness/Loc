@@ -332,9 +332,8 @@ function store(f: Frame, to: Omit<MaskStore, "carried" | "at">, v: Flow, taken?:
  *  each recorded input, a list or part with everything inside it. */
 function namedIn(e: ExprIR, f: Frame): Label {
   const asked: Frame = { ...f, raw: true, sinks: undefined, echo: undefined };
-  return union(
-    ...lineageInputs(e).map((x) => union(whole(flowOf(x, asked)), contentTaken(x, asked))),
-  );
+  const inputs = lineageInputs(e, (name) => f.scope.functionOf(f.owner, name));
+  return union(...inputs.map((x) => union(whole(flowOf(x, asked)), contentTaken(x, asked))));
 }
 
 /** What is hidden inside an entity handed over whole: no response serializer

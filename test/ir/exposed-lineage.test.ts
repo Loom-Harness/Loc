@@ -86,9 +86,11 @@ system S { roles { hr }  user { id: string  role: string }
     expect(await found(field, body)).toEqual([OPEN]);
   });
 
-  it("is accepted when a called function accepts the value, which the lineage does not list", async () => {
+  // `exposed(…)` in a function accepts the value it computes, and the lineage of
+  // a write that calls it lists what the function reads.
+  it("is refused when a called function accepts the value, which the lineage lists", async () => {
     const high = "function high(): bool = exposed(pay > 100)";
-    expect(await found(BAND, "band := high() ? 1 : 2", high)).toEqual([OPEN]);
+    expect((await found(BAND, "band := high() ? 1 : 2", high)).sort()).toEqual(["lineage", OPEN]);
   });
 
   it("is accepted where the field carries the same mask, needed or not", async () => {

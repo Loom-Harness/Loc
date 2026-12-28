@@ -65,6 +65,7 @@ import { numericEncode } from "../../_numeric/target.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES, tsBackingSlot } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
+import { tsLineageValue } from "../codec-spelling.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { TS_NUMERIC } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
@@ -200,8 +201,19 @@ export function renderAggregate(
 ): string {
   // Entity parts never carry operations (see `partShape`), so they never
   // contribute op fragments — only the root render call gets `opFragments`.
+  // A lineage of this aggregate may record a part.
+  const recordsParts = emitProvenance && agg.fields.some((f) => f.provenanced);
   const partsRendered = agg.parts.map((p) =>
-    renderEntity(partShape(p, agg), ctx, emitProvenance, emitTrace),
+    renderEntity(
+      partShape(p, agg),
+      ctx,
+      emitProvenance,
+      emitTrace,
+      undefined,
+      undefined,
+      new Set(),
+      recordsParts,
+    ),
   );
   const rootRendered = renderEntity(
     rootShape(agg, ctx),
@@ -412,6 +424,7 @@ function renderEntity(
   opFragments?: OpFragment[],
   snapshotMethod?: string[],
   crossOrg: ReadonlySet<StmtIR> = new Set(),
+  recordedInLineage = false,
 ): string {
   const assertName = invariantHelperName(e);
   // The check after `op`'s body.  A break there is the model's bug, except
@@ -635,6 +648,25 @@ function renderEntity(
   // owns the name: a model's own `toJSON` member is spelled around it.
   const refusal = JSON.stringify(`${e.name} is answered through its serializer`);
   getters.push(`  toJSON(): never { throw new Error(${refusal}); }`);
+  if (recordedInLineage) {
+    const members = [
+      "id: this.id",
+      ...e.fields.map((f) => {
+        const name = DOMAIN_NAMES.ts.field(f.name);
+        return `${name}: ${tsLineageValue(`this.${name}`, f.type)}`;
+      }),
+      ...e.contains.map((c) => {
+        const name = DOMAIN_NAMES.ts.field(c.name);
+        const part: TypeIR = { kind: "entity", name: c.partName, declKind: "part" };
+        const type: TypeIR = c.collection ? { kind: "array", element: part } : part;
+        return `${name}: ${tsLineageValue(`this.${name}`, type)}`;
+      }),
+    ];
+    getters.push(
+      `  /** The part as a provenance lineage records it. */`,
+      `  __lineage(): Record<string, unknown> { return { ${members.join(", ")} }; }`,
+    );
+  }
   // Host-language debug-string hooks delegate to the `inspect` getter
   // emitted by the loop above.  Two slots: `toString()` for
   // `String(x)` / `${x}` interpolation, and `util.inspect.custom` for
@@ -757,7 +789,7 @@ function renderEntity(
       ops.push(`  ${checkName}(${params}): void {`);
       const checkBody = renderTsStatements(
         opBody,
-        emitProvenance,
+        emitProvenance && e.functions,
         {
           emitTrace,
           aggregate: e.name,
@@ -857,13 +889,15 @@ function renderEntity(
           }
         : {}),
     };
-    const chunks = renderTsStatementChunks(opBody, emitProvenance, bodyCtx).map((chunk, i) => {
-      const s = opBody[i]!;
-      const field = s.kind === "assign" ? s.target.segments[0] : undefined;
-      return field !== undefined && patched.includes(field)
-        ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
-        : chunk;
-    });
+    const chunks = renderTsStatementChunks(opBody, emitProvenance && e.functions, bodyCtx).map(
+      (chunk, i) => {
+        const s = opBody[i]!;
+        const field = s.kind === "assign" ? s.target.segments[0] : undefined;
+        return field !== undefined && patched.includes(field)
+          ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
+          : chunk;
+      },
+    );
     const body = chunks.join("\n");
     if (opFragments && chunks.length > 0) {
       // Expression-level marks (span-tracking-emission.md)
@@ -1127,7 +1161,7 @@ function renderEntity(
             .join(", ")}): void {`,
           renderTsStatements(
             esCreate.statements,
-            emitProvenance,
+            emitProvenance && e.functions,
             {
               emitTrace,
               aggregate: e.name,
@@ -1251,7 +1285,7 @@ function renderEntity(
                 ].join(", ")}): void {`,
                 renderTsStatements(
                   e.createBody,
-                  emitProvenance,
+                  emitProvenance && e.functions,
                   {
                     emitTrace,
                     aggregate: e.name,
@@ -1372,7 +1406,7 @@ function renderEntity(
     ap,
     body: renderTsStatements(
       ap.statements,
-      emitProvenance,
+      emitProvenance && e.functions,
       { emitTrace, aggregate: e.name, unprinted, op: `apply(${ap.event})`, eventSourced: true },
       foldCtx,
     ),

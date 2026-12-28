@@ -1,0 +1,720 @@
+{
+  "case": "provenance-called",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/order",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/order/{id}/order",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/order/{id}",
+      "status": 200,
+      "body": {
+        "addr": null,
+        "direct": {
+          "lineage": null,
+          "value": 0
+        },
+        "fee": 3,
+        "guarded": {
+          "lineage": null,
+          "value": 0
+        },
+        "id": "<volatile:key>",
+        "lines": [],
+        "nested": {
+          "lineage": null,
+          "value": 0
+        },
+        "price": 10,
+        "total": {
+          "lineage": {
+            "computedValue": 43,
+            "inputs": [
+              {
+                "path": "q",
+                "value": 4
+              },
+              {
+                "path": "price",
+                "value": 10
+              },
+              {
+                "path": "fee",
+                "value": 3
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "total",
+              "type": "Order"
+            }
+          },
+          "value": 43
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/order/{id}/add",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/order/{id}/tally",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/order/{id}",
+      "status": 200,
+      "body": {
+        "addr": null,
+        "direct": {
+          "lineage": null,
+          "value": 0
+        },
+        "fee": 3,
+        "guarded": {
+          "lineage": null,
+          "value": 0
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "n": 5
+          }
+        ],
+        "nested": {
+          "lineage": null,
+          "value": 0
+        },
+        "price": 10,
+        "total": {
+          "lineage": {
+            "computedValue": 5,
+            "inputs": [
+              {
+                "path": "lines",
+                "value": [
+                  {
+                    "id": "<volatile:key>",
+                    "n": 5
+                  }
+                ]
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "total",
+              "type": "Order"
+            }
+          },
+          "value": 5
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/order/{id}/add",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/order/{id}/sum",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/order/{id}",
+      "status": 200,
+      "body": {
+        "addr": null,
+        "direct": {
+          "lineage": null,
+          "value": 0
+        },
+        "fee": 3,
+        "guarded": {
+          "lineage": null,
+          "value": 0
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "n": 5
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 2
+          }
+        ],
+        "nested": {
+          "lineage": null,
+          "value": 0
+        },
+        "price": 10,
+        "total": {
+          "lineage": {
+            "computedValue": 7,
+            "inputs": [
+              {
+                "path": "lines",
+                "value": [
+                  {
+                    "id": "<volatile:key>",
+                    "n": 5
+                  },
+                  {
+                    "id": "<volatile:key>",
+                    "n": 2
+                  }
+                ]
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "total",
+              "type": "Order"
+            }
+          },
+          "value": 7
+        }
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/order/{id}/zip_direct",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/order/{id}/zip_called",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/order/{id}",
+      "status": 200,
+      "body": {
+        "addr": null,
+        "direct": {
+          "lineage": {
+            "computedValue": 0,
+            "inputs": [
+              {
+                "path": "addr",
+                "value": null
+              },
+              {
+                "path": "addr.zip",
+                "value": null
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "direct",
+              "type": "Order"
+            }
+          },
+          "value": 0
+        },
+        "fee": 3,
+        "guarded": {
+          "lineage": {
+            "computedValue": 0,
+            "inputs": [
+              {
+                "path": "addr",
+                "value": null
+              },
+              {
+                "path": "addr.zip",
+                "value": null
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "guarded",
+              "type": "Order"
+            }
+          },
+          "value": 0
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "n": 5
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 2
+          }
+        ],
+        "nested": {
+          "lineage": null,
+          "value": 0
+        },
+        "price": 10,
+        "total": {
+          "lineage": {
+            "computedValue": 7,
+            "inputs": [
+              {
+                "path": "lines",
+                "value": [
+                  {
+                    "id": "<volatile:key>",
+                    "n": 5
+                  },
+                  {
+                    "id": "<volatile:key>",
+                    "n": 2
+                  }
+                ]
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "total",
+              "type": "Order"
+            }
+          },
+          "value": 7
+        }
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/order/{id}/move",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/order/{id}/lat_called",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/order/{id}",
+      "status": 200,
+      "body": {
+        "addr": {
+          "geo": null,
+          "zip": 7
+        },
+        "direct": {
+          "lineage": {
+            "computedValue": 0,
+            "inputs": [
+              {
+                "path": "addr",
+                "value": null
+              },
+              {
+                "path": "addr.zip",
+                "value": null
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "direct",
+              "type": "Order"
+            }
+          },
+          "value": 0
+        },
+        "fee": 3,
+        "guarded": {
+          "lineage": {
+            "computedValue": 0,
+            "inputs": [
+              {
+                "path": "addr",
+                "value": null
+              },
+              {
+                "path": "addr.zip",
+                "value": null
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "guarded",
+              "type": "Order"
+            }
+          },
+          "value": 0
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "n": 5
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 2
+          }
+        ],
+        "nested": {
+          "lineage": {
+            "computedValue": 0,
+            "inputs": [
+              {
+                "path": "addr",
+                "value": {
+                  "geo": null,
+                  "zip": 7
+                }
+              },
+              {
+                "path": "addr.geo",
+                "value": null
+              },
+              {
+                "path": "addr.geo.lat",
+                "value": null
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "nested",
+              "type": "Order"
+            }
+          },
+          "value": 0
+        },
+        "price": 10,
+        "total": {
+          "lineage": {
+            "computedValue": 7,
+            "inputs": [
+              {
+                "path": "lines",
+                "value": [
+                  {
+                    "id": "<volatile:key>",
+                    "n": 5
+                  },
+                  {
+                    "id": "<volatile:key>",
+                    "n": 2
+                  }
+                ]
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "total",
+              "type": "Order"
+            }
+          },
+          "value": 7
+        }
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/order/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/order",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "addr": {
+              "geo": null,
+              "zip": 7
+            },
+            "direct": {
+              "lineage": {
+                "computedValue": 0,
+                "inputs": [
+                  {
+                    "path": "addr",
+                    "value": null
+                  },
+                  {
+                    "path": "addr.zip",
+                    "value": null
+                  }
+                ],
+                "snapshotId": "<volatile:key>",
+                "target": {
+                  "field": "direct",
+                  "type": "Order"
+                }
+              },
+              "value": 0
+            },
+            "fee": 5,
+            "guarded": {
+              "lineage": {
+                "computedValue": 0,
+                "inputs": [
+                  {
+                    "path": "addr",
+                    "value": null
+                  },
+                  {
+                    "path": "addr.zip",
+                    "value": null
+                  }
+                ],
+                "snapshotId": "<volatile:key>",
+                "target": {
+                  "field": "guarded",
+                  "type": "Order"
+                }
+              },
+              "value": 0
+            },
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "n": 5
+              },
+              {
+                "id": "<volatile:key>",
+                "n": 2
+              }
+            ],
+            "nested": {
+              "lineage": {
+                "computedValue": 0,
+                "inputs": [
+                  {
+                    "path": "addr",
+                    "value": {
+                      "geo": null,
+                      "zip": 7
+                    }
+                  },
+                  {
+                    "path": "addr.geo",
+                    "value": null
+                  },
+                  {
+                    "path": "addr.geo.lat",
+                    "value": null
+                  }
+                ],
+                "snapshotId": "<volatile:key>",
+                "target": {
+                  "field": "nested",
+                  "type": "Order"
+                }
+              },
+              "value": 0
+            },
+            "price": 20,
+            "total": {
+              "lineage": {
+                "computedValue": 7,
+                "inputs": [
+                  {
+                    "path": "total",
+                    "value": 7
+                  }
+                ],
+                "snapshotId": "<volatile:key>",
+                "target": {
+                  "field": "total",
+                  "type": "Order"
+                }
+              },
+              "value": 7
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 17,
+      "method": "DELETE",
+      "path": "/api/order/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/order/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/order/{id}",
+        "params": {
+          "type": "Ordering.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "PATCH",
+      "path": "/api/order",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/order",
+        "instance": "/api/order",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/order",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/order",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/order/{id}/tally",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/order/{id}/tally",
+        "params": {
+          "type": "Ordering.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/order/{id}/tally",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/order/{id}/tally",
+        "params": {
+          "type": "Ordering.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/order/{id}/tally",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/order/{id}/tally",
+        "params": {
+          "type": "Ordering.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/order/{id}/order",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "q is required",
+            "pointer": "/q"
+          }
+        ],
+        "instance": "/api/order/{id}/order",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "title": "a provenanced write whose rule calls a `function`: the lineage lists the fields the function reads, through a second function too",
+  "doc": "provenance",
+  "backends": ["node"],
+  "note": "The frozen backends record the names the assigned expression writes and do not follow a called function."
+}
