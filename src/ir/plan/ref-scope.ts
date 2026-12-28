@@ -390,7 +390,12 @@ export function unreachableStateReferences(
   deployment: Parameters<typeof foreignReferences>[3],
 ): UnreachableStateReference[] {
   return stateHolders(ctx, contexts).flatMap(({ owner, holder }) =>
-    foreignReferences({ ...holder, parts: [], contains: [] }, ctx, contexts, deployment)
+    foreignReferences(
+      { ...holder, parts: [], contains: [], capabilities: [] },
+      ctx,
+      contexts,
+      deployment,
+    )
       .filter((r) => r.reach === "unreachable")
       .filter((r) => {
         const target = contexts
