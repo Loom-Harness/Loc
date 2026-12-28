@@ -773,7 +773,21 @@ scoped.
 
 A caller can work without a tenant (a token without the claim, a request that names none,
 a timer), and a row can name none. They share nothing: a compare with the caller's tenant
-is false without a tenant.
+is false without a tenant. One rule covers every place: **A missing claim never grants anything.**
+
+```ddd
+// a filter: the caller without a tenant sees no row, whichever way it is written
+filter this.org == currentTenant
+criterion Foreign of Card = this.org != currentTenant
+
+// a gate: refused, 403
+operation close(owner: Org id?) requires owner != currentTenant { }
+
+// a body: `==` is false, so the grant is not given; `!=` is its opposite and true,
+// so the refusal still refuses
+if card.org == currentTenant { card.open() }
+if card.org != currentTenant { return Refused { } }
+```
 
 | Written | Holds |
 |---|---|
@@ -784,11 +798,7 @@ is false without a tenant.
 The same holds for the tenancy's claim (`currentUser.tenantId`), for a local bound to
 either, and where the tenant arrives as an argument (`criterion Of(org: Org id) of Card =
 this.org == org`). The rule is part of the model a live backend is emitted from, so a
-table, a document and a stream answer the same rows on both adapters:
-
-```ddd
-filter this.org == currentTenant
-```
+table, a document and a stream answer the same rows on both adapters. The first filter:
 
 ```ts
 and((user.operatingTenant != null ? sql`true` : sql`false`), eq(schema.papers.org, user.operatingTenant))
