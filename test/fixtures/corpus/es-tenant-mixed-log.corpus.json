@@ -11,6 +11,13 @@
     "python",
     "vanilla"
   ],
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  },
   "apiCaller": {
     "uncalled": {
       "route:GET /api/orgs": "tenantRegistryRow",
