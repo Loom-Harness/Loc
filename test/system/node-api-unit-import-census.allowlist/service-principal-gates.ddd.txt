@@ -1,1 +1,3 @@
 service-principal-gates.ddd d/desk-api/routes.ts repository desk/booking.repository
+service-principal-gates.ddd d/desk-api/routes.ts repository desk/stay.repository
+service-principal-gates.ddd d/desk-api/routes.ts repository rooms/room.repository
