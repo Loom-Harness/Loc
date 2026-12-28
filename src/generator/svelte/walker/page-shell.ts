@@ -56,8 +56,8 @@ import type { LoadedPack } from "../../_packs/loader.js";
 import { chromeMessage, opDialogChrome, sentenceChromeName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
 import { storeMemberLocal } from "../../_walker/js-target-helpers.js";
+import { addImportToMap } from "../../_walker/name-from.js";
 import {
-  addImportToMap,
   I18N_MODULE,
   needsPackChromeT,
   takeDecimalImport,

@@ -8,21 +8,17 @@ import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
 import { bodyTypeOf } from "../../../util/expr-body-type.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import {
-  type DataAccess,
-  detectDataAccess,
-  noteAccessErrorType,
-  noteWait,
-} from "../data-access.js";
+import { accessErrorType, type DataAccess, detectDataAccess, noteWait } from "../data-access.js";
 import { giveUp, giveUpNotice } from "../give-up.js";
 import { skipsEntityHistoryRead } from "../history-read.js";
 import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
 import { lookupBuiltinIcon } from "../icons.js";
 import { actionButtonLabel } from "../model-text-sites.js";
+import { refusalToast } from "../name-from.js";
 import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
 import { queryShape } from "../paged-query.js";
 import { isReferencePair } from "../reference-pair.js";
-import { addImport, renderPrimitive } from "../render-primitive.js";
+import { renderPrimitive } from "../render-primitive.js";
 import {
   actionRefArg,
   boolNamed,
@@ -414,10 +410,9 @@ export function emitAction(
   const thenArg = namedArgValue(call, "then");
   const thenJs = thenArg ? emitActionThen(thenArg, ctx) : undefined;
   // A refused action leaves the page as it was and shows the refusal in a toast.
-  if (!drafts) addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
   const onClick = drafts
     ? `() => ${clickedWrite(localVar, idExpr, "{}", thenJs)}`
-    : `() => void ${localVar}.mutateAsync({}).then(${thenJs ? `() => { ${thenJs}; }` : "undefined"}, showRefusalToast)`;
+    : `() => void ${localVar}.mutateAsync({}).then(${thenJs ? `() => { ${thenJs}; }` : "undefined"}, ${refusalToast(ctx)})`;
   const button = renderPrimitive(ctx, "primitive-button", {
     label: actionButtonLabel(ctx, agg, op.name),
     onClick,
@@ -465,7 +460,6 @@ function emitRowAction(
   const thenJs = thenArg ? emitActionThen(thenArg, ctx) : undefined;
   const label = actionButtonLabel(ctx, agg, op.name);
   const drafts = isReferencePair(ctx);
-  if (!drafts) addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
   if (ctx.target.framework === "react") {
     const child = `${op.baseName}RowAction`;
     if (!ctx.actionMutations.some((m) => m.localVar === child)) {
@@ -476,11 +470,12 @@ function emitRowAction(
         importOnly: true,
       });
       const local = lowerFirst(`${op.name}${agg.name}`);
+      const hook = ctx.target.reference?.(`../api/${lowerFirst(agg.name)}`, hookName) ?? hookName;
       const button = renderPrimitive(ctx, "primitive-button", {
         label,
         onClick: drafts
           ? `() => ${local}.click({ id }, {}, onDone)`
-          : `() => void ${local}.mutateAsync({}).then(() => onDone?.(), showRefusalToast)`,
+          : `() => void ${local}.mutateAsync({}).then(() => onDone?.(), ${refusalToast(ctx)})`,
         hasOnClick: true,
         ...pendingControl(`${local}.isPending`, undefined, ctx),
         testidAttr: " data-testid={testid}",
@@ -492,7 +487,7 @@ function emitRowAction(
         [
           `/** One row's \`${op.name}\` button: its own component, so ${drafts ? "it waits for its own write" : "its hook is bound to that row's id"}. */`,
           `function ${child}({ id, testid, onDone }: { id: string; testid?: string; onDone?: () => void }) {`,
-          `  const ${local} = ${hookName}(${drafts ? "" : "id"});`,
+          `  const ${local} = ${hook}(${drafts ? "" : "id"});`,
           `  return ${button};`,
           `}`,
         ].join("\n"),
@@ -522,7 +517,7 @@ function emitRowAction(
   const mutate = `${localVar}.mutateAsync({})`;
   return renderPrimitive(ctx, "primitive-button", {
     label,
-    onClick: `() => { ${holder}.current = ${rowId}; void ${mutate}.then(${thenJs ? `() => { ${thenJs}; }` : "undefined"}, showRefusalToast); }`,
+    onClick: `() => { ${holder}.current = ${rowId}; void ${mutate}.then(${thenJs ? `() => { ${thenJs}; }` : "undefined"}, ${refusalToast(ctx)}); }`,
     hasOnClick: true,
     disabled: undefined,
     hasDisabled: false,
@@ -813,7 +808,7 @@ export function renderQueryView(
   // query library: `empty:` is what the author wrote for it.  A view with no
   // `empty:` arm keeps showing `error:`.
   const missingShowsEmpty = single && empty !== undefined && isReferencePair(ctx);
-  if (forbidden || missingShowsEmpty) noteAccessErrorType(ctx, addImport);
+  if (forbidden || missingShowsEmpty) accessErrorType(ctx);
   const emptyJsx = asBranchExpr(walkBranch(empty, ctx, depth, nothing), ctx);
 
   // `data:` branch supports the lambda-binding form `rows => …`.

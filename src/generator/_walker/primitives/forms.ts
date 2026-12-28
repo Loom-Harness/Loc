@@ -59,13 +59,13 @@ import {
   workflowRunDefault,
   workflowRunModelText,
 } from "../model-text-sites.js";
+import { nameFrom, refusalToast, typeFrom } from "../name-from.js";
 import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
 import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
 import {
   addImport,
   addImportsForPrimitive,
-  addTypeImport,
   registerFormFieldImports,
   renderPrimitive,
 } from "../render-primitive.js";
@@ -95,7 +95,7 @@ import { selectPlaceholderAttr } from "./inputs.js";
  *  `emitFormOfAggregate`, which builds the per-field view models and
  *  pushes a `FormOfState` on the shell sink. */
 
-/** The `<Action>FormState` alias name when the form's schema carries a real
+/** The `<Action>FormState` alias of `apiModule` when the form's schema carries a real
  *  TRANSFORM — i.e. some field reaches `money`, the one wire type whose
  *  `z.input` (a decimal string) differs from its `z.output` (a `Decimal`).
  *  `undefined` otherwise.
@@ -105,11 +105,15 @@ import { selectPlaceholderAttr } from "./inputs.js";
  *  would break every non-money form.  Returning `undefined` keeps those forms
  *  on the single-generic `useForm`, byte-identical to before. */
 function formStateTypeFor(
+  ctx: WalkContext,
+  apiModule: string,
   action: string,
   fields: readonly { type: TypeIR }[],
   home: WalkerHome,
 ): string | undefined {
-  return fields.some((f) => formStateDiffers(f.type, home)) ? `${action}FormState` : undefined;
+  return fields.some((f) => formStateDiffers(f.type, home))
+    ? typeFrom(ctx, apiModule, `${action}FormState`)
+    : undefined;
 }
 
 export function emitCreateForm(
@@ -251,10 +255,9 @@ export function emitDestroyForm(
   const confirmMsg = localizedPageChromeValue(ctx, sentenceChromeName("deleteConfirm", agg.name));
   // A refused delete leaves the page as it was and shows the refusal in a toast.
   const drafts = isReferencePair(ctx);
-  if (!drafts) addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
   const onClick = drafts
     ? `() => { if (window.confirm(${confirmMsg})) ${clickedWrite(localVar, 'id ?? ""', "undefined", thenJs)}; }`
-    : `() => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(id ?? "").then(() => { ${thenJs}; }, showRefusalToast); }`;
+    : `() => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(id ?? "").then(() => { ${thenJs}; }, ${refusalToast(ctx)}); }`;
   const testidNamespace = stringNamed(call, "testid") ?? `${routeSegmentFor(agg.name)}-destroy`;
   ctx.collectedTestids.add(testidNamespace);
   // A caller the destroy's `requires` refuses does not see the button, as with
@@ -489,16 +492,15 @@ function emitFormOfOperationByName(
     );
   }
   const opLabel = opModelText(ctx, home, agg.name, op.name);
-  addImport(ctx, `../api/${lowerFirst(agg.name)}`, `${op.baseName}Request`, `use${op.baseName}`);
+  const apiModule = `../api/${lowerFirst(agg.name)}`;
+  addImport(ctx, apiModule, `${op.baseName}Request`, `use${op.baseName}`);
   ctx.collectedTestids.add(testidNamespace);
   ctx.collectedTestids.add(`${testidNamespace}-form`);
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
   // The request schema carries every param, a masked merge-patch key the form
   // leaves out included, so its money fields decide the generics.
-  const opFormStateType = formStateTypeFor(op.baseName, op.params, home);
-  if (opFormStateType) addTypeImport(ctx, `../api/${lowerFirst(agg.name)}`, opFormStateType);
+  const opFormStateType = formStateTypeFor(ctx, apiModule, op.baseName, op.params, home);
   const gate = autoGate ? opGateFor(ctx, agg, op) : undefined;
-  if (gate) addImport(ctx, `../api/${lowerFirst(agg.name)}`, gate.hook);
   ctx.formOfs.push({
     kind: "operation",
     // Pack chrome the op-module TEMPLATE bakes in — resolved HERE because this
@@ -521,7 +523,7 @@ function emitFormOfOperationByName(
     triggerLabel: opLabel?.markup ?? humanize(op.name),
     triggerPrimary: true,
     ...(opLabel ? { opLabel } : {}),
-    gate,
+    gate: gate && { ...gate, hook: nameFrom(ctx, apiModule, gate.hook) },
     ...renderFormResult(ctx, namedArgValue(call, "onResult")),
   });
   // An enclosing `Modal` discards this and renders its own authored trigger; a
@@ -620,11 +622,9 @@ function blanksEnums(ctx: WalkContext): boolean {
   return isReferencePair(ctx);
 }
 
-const PICKER_FAILURE_TAG = "<ReadFailure ";
-
 /** A picker whose options did not load has nothing to pick, and says why. */
-function pickerFailure(read: string, testId: string): string {
-  return `{ ${read}.isError && (${PICKER_FAILURE_TAG}error={${read}.error} onRetry={() => { void ${read}.refetch(); }} className="text-sm text-destructive" testid="${testId}-failure" />) }`;
+function pickerFailure(ctx: WalkContext, read: string, testId: string): string {
+  return `{ ${read}.isError && (<${nameFrom(ctx, "../lib/read-failure", "ReadFailure")} error={${read}.error} onRetry={() => { void ${read}.refetch(); }} className="text-sm text-destructive" testid="${testId}-failure" />) }`;
 }
 
 /** Whether the pack's datetime control takes an instant. */
@@ -756,15 +756,16 @@ function prepareFormFields(
     arrayInput: arrayInputRendererFor(ctx.target.framework, isReferencePair(ctx)),
     rowBinding: rowBinderFor(ctx.target.framework),
     formControl: ctx.pack.manifest.formControl,
-    ...(isReferencePair(ctx) ? { optionsFailure: pickerFailure } : {}),
+    ...(isReferencePair(ctx)
+      ? {
+          optionsFailure: (read: string, testId: string) => pickerFailure(ctx, read, testId),
+        }
+      : {}),
   };
   const fieldHtmls = fieldVMs.map((vm) => renderFormField(vm, ctx.pack, fieldChrome));
   // The one part of a scalar list's field that a form does not import already.
   if (isReferencePair(ctx) && fieldVMs.some((vm) => vm.arrayInput?.kind === "scalar"))
     addImportsForPrimitive(ctx, "field-input-string");
-  if (fieldHtmls.some((h) => h.includes(PICKER_FAILURE_TAG))) {
-    addImport(ctx, "../lib/read-failure", "ReadFailure");
-  }
   if (fieldHtmls.some((h) => h.includes(`${FIELD_ERROR_TEXT}(`))) {
     addImport(ctx, "../lib/field-error", FIELD_ERROR_TEXT);
   }
@@ -988,12 +989,8 @@ function emitFormOfAggregate(
     true,
     wordChoices(ctx.model.createInvariants(home, agg)),
   );
-  addImport(
-    ctx,
-    `../api/${lowerFirst(agg.name)}`,
-    `Create${agg.name}Request`,
-    `useCreate${agg.name}`,
-  );
+  const apiModule = `../api/${lowerFirst(agg.name)}`;
+  addImport(ctx, apiModule, `Create${agg.name}Request`, `useCreate${agg.name}`);
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
   const onSubmitJs = emitFormOnSubmit(ctx, call, prepared.idTargets, "create");
   // Gate on the FULL create request, not the `!optional`-filtered `fields`
@@ -1002,10 +999,7 @@ function emitFormOfAggregate(
   // request — and that is also the set its `dualTypeAliases` gate reads.  An
   // aggregate whose only money field is OPTIONAL takes the dual alias, so the
   // filtered list would disagree with the schema.
-  const createFormStateType = formStateTypeFor(`Create${agg.name}`, request, home);
-  if (createFormStateType) {
-    addTypeImport(ctx, `../api/${lowerFirst(agg.name)}`, createFormStateType);
-  }
+  const createFormStateType = formStateTypeFor(ctx, apiModule, `Create${agg.name}`, request, home);
   ctx.formOfs.push({
     kind: "aggregate",
     agg,
@@ -1130,8 +1124,13 @@ function emitFormRuns(
         : landing.kind === "index"
           ? `navigate("/workflows")`
           : "form.reset()";
-  const wfFormStateType = formStateTypeFor(wfPascalForImport, fields, home);
-  if (wfFormStateType) addTypeImport(ctx, "../api/workflows", wfFormStateType);
+  const wfFormStateType = formStateTypeFor(
+    ctx,
+    "../api/workflows",
+    wfPascalForImport,
+    fields,
+    home,
+  );
   ctx.formOfs.push({
     kind: "workflow",
     workflow,
@@ -1283,24 +1282,24 @@ function emitFormOfOperation(
     wordChoices(op.invariants),
   );
   const opLabel = opModelText(ctx, home, agg.name, op.name);
-  addImport(ctx, `../api/${lowerFirst(agg.name)}`, `${op.baseName}Request`, `use${op.baseName}`);
+  const apiModule = `../api/${lowerFirst(agg.name)}`;
+  addImport(ctx, apiModule, `${op.baseName}Request`, `use${op.baseName}`);
   // The threaded record prop is typed as the aggregate's response type
   // (`<Agg>Response`).  When the instance is a function-top param (a component
   // prop) the shell's props-interface channel already imports it — importing it
   // again would duplicate the binding — so only add the import for a data-lambda
   // binding (a page's QueryView `data`), whose type the shell does NOT import.
+  let recordType = `${agg.name}Response`;
   if (wantsRecord && !ctx.paramNames.has(instanceName)) {
-    addImport(ctx, `../api/${lowerFirst(agg.name)}`, `${agg.name}Response`);
+    recordType = nameFrom(ctx, apiModule, recordType);
   }
   ctx.collectedTestids.add(testidNamespace);
   ctx.collectedTestids.add(`${testidNamespace}-form`);
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
   // The request schema carries every param, a masked merge-patch key the form
   // leaves out included, so its money fields decide the generics.
-  const opFormStateType = formStateTypeFor(op.baseName, op.params, home);
-  if (opFormStateType) addTypeImport(ctx, `../api/${lowerFirst(agg.name)}`, opFormStateType);
+  const opFormStateType = formStateTypeFor(ctx, apiModule, op.baseName, op.params, home);
   const gate = autoGate ? opGateFor(ctx, agg, op) : undefined;
-  if (gate) addImport(ctx, `../api/${lowerFirst(agg.name)}`, gate.hook);
   ctx.formOfs.push({
     kind: "operation",
     // Pack chrome the op-module TEMPLATE bakes in — resolved HERE because this
@@ -1336,11 +1335,11 @@ function emitFormOfOperation(
           recordVar: ctx.paramNames.has(instanceName)
             ? emitExpr(receiver, ctx)
             : `${emitExpr(receiver, ctx)}!`,
-          recordType: `${agg.name}Response`,
+          recordType,
         }
       : {}),
     record: emitExpr(receiver, ctx),
-    gate,
+    gate: gate && { ...gate, hook: nameFrom(ctx, apiModule, gate.hook) },
     ...renderFormResult(ctx, namedArgValue(call, "onResult")),
   });
   // An enclosing Modal discards this and renders its own authored trigger; a

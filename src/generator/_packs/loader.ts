@@ -22,7 +22,7 @@ import Handlebars from "handlebars";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { PackFormat } from "../../util/builtin-formats.js";
 import { humanize, lowerFirst, plural, snake, upperFirst } from "../../util/naming.js";
-import { chromeHelpers } from "./pack-chrome.js";
+import { chromeHelpers, isFragmentTemplate } from "./pack-chrome.js";
 import { describePackDefects, manifestDefects } from "./pack-defects.js";
 
 /** Output format the pack's templates produce.  `tsx` is the v0
@@ -486,8 +486,11 @@ export function compilePack(
   // `registerPackHelpers` must for its manifest tables) keeps them scoped to
   // this pack — and Handlebars threads run-time helpers through partials, so a
   // primitive reached via `{{> primitive-button}}` sees the same bindings.
-  let chromeI18n = false;
-  let helpers = chromeHelpers(manifest, chromeI18n);
+  const helpersFor = (i18n: boolean) => ({
+    file: chromeHelpers(manifest, i18n),
+    fragment: chromeHelpers(manifest, i18n, true),
+  });
+  let helpers = helpersFor(false);
 
   const render = (name: string, context: unknown): string => {
     const t = templates.get(name);
@@ -496,7 +499,7 @@ export function compilePack(
         `loader: pack ${manifest.name}: no template registered for "${name}".  Add it to pack.json's emits map (or place a shared default under one of vite/, api/, docker/) and create the .hbs file.`,
       );
     }
-    return t.fn(context, { helpers });
+    return t.fn(context, { helpers: isFragmentTemplate(name) ? helpers.fragment : helpers.file });
   };
   return {
     manifest,
@@ -504,8 +507,7 @@ export function compilePack(
     templates,
     render,
     setChromeI18n(enabled: boolean) {
-      chromeI18n = enabled;
-      helpers = chromeHelpers(manifest, chromeI18n);
+      helpers = helpersFor(enabled);
     },
   };
 }

@@ -47,7 +47,8 @@ import {
   pageNameEntry,
   RICH_TEXT_ROLE,
 } from "./i18n-extract.js";
-import { registerI18nImport, registerI18nRichImport } from "./render-primitive.js";
+import { nameFrom } from "./name-from.js";
+import { registerI18nImport } from "./render-primitive.js";
 import { namedArgValue, positionalArgs, unwrapTextLiteral } from "./shared/args.js";
 import type { StringPart, WalkerTarget } from "./target.js";
 import { emitExpr, renderTextContent, type WalkContext } from "./walker-core.js";
@@ -101,7 +102,7 @@ function translateExpr(
   if (ctx.target.renderTranslate) return ctx.target.renderTranslate({ key, message, values });
   const args = [JSON.stringify(key), JSON.stringify(message)];
   if (values) args.push(`{ ${values.map((v) => `${v.name}: ${v.expr}`).join(", ")} }`);
-  return `t(${args.join(", ")})`;
+  return `${ctx.target.reference?.(PAGE_I18N_IMPORT, "t") ?? "t"}(${args.join(", ")})`;
 }
 
 /** A model-identity text EXPRESSION — `label(…)` / `plural(…)`, or an implicit
@@ -613,16 +614,6 @@ function fillHoles(
  *  the module specifier, which only this file should know. */
 export { registerI18nImport };
 
-/** The literal prefix of every chrome `t()` binding {@link localizedChromeText}
- *  and {@link localizedChromeAttr} emit.
- *
- *  A hoisted-child renderer greps its RENDERED body for this to decide whether
- *  that file needs `t` wired in — the honest question, because whether the
- *  chrome appears at all is the active design pack's call (a pack with no pager
- *  renders none).  Precise on purpose: a looser `"t("` test matches
- *  `getContext(`, `format(` and friends. */
-export const CHROME_T_CALL = 't("chrome.';
-
 /** True when `rendered` (a hoisted child's markup or column defs) calls the
  *  generated `t(…)` with ANY key — chrome, an authored string, or a
  *  model-identity key.  The word-boundary guard keeps `format("` and
@@ -852,8 +843,8 @@ export function localizedRichText(
   if (!rich || !ctx.i18nPrefix) return undefined;
   const key = messageKey(ctx.i18nPrefix, RICH_TEXT_ROLE, rich.positional);
   const values = rich.holes.map((h) => ({ name: h.name, expr: emitExpr(h.expr, ctx) }));
-  registerI18nRichImport(ctx);
   return ctx.target.renderRichText({
+    fn: nameFrom(ctx, PAGE_I18N_IMPORT, "tRich"),
     key,
     message: sourceText(key, rich.display),
     ...(values.length > 0 ? { values } : {}),

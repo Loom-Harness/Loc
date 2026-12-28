@@ -42,7 +42,8 @@ import type { ImportSpec, LoadedPack } from "../../_packs/loader.js";
 import { chromeMessage, opDialogChrome } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
 import { storeHookName, storeMemberLocal } from "../../_walker/js-target-helpers.js";
-import { addImportToMap, I18N_MODULE, needsPackChromeT } from "../../_walker/render-primitive.js";
+import { addImportToMap } from "../../_walker/name-from.js";
+import { I18N_MODULE, needsPackChromeT } from "../../_walker/render-primitive.js";
 import type { DataBinding } from "../../_walker/walker-core.js";
 import {
   closeUsedActions,

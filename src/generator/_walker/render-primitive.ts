@@ -6,8 +6,9 @@
 // reuse them without dragging the rest of the walker.
 
 import type { ImportSpec } from "../_packs/loader.js";
-import { PACK_CHROME_T_CALL } from "../_packs/pack-chrome.js";
+import { PACK_CHROME_T_CALLS } from "../_packs/pack-chrome.js";
 import type { FormFieldVM } from "../react/templating/view-models.js";
+import { addImportToMap } from "./name-from.js";
 import { fieldTemplate } from "./render-form-field.js";
 import type { ImportMap, WalkContext } from "./walker-core.js";
 
@@ -67,30 +68,13 @@ export function registerI18nImport(ctx: WalkContext): void {
   addImport(ctx, I18N_MODULE, "t");
 }
 
-/** Register the `tRich` import — the rich-text sentence twin of `t` on the four
- *  JS frontends. */
-export function registerI18nRichImport(ctx: WalkContext): void {
-  addImport(ctx, I18N_MODULE, "tRich");
-}
-
 /** True when `rendered` carries a PACK-DECLARED chrome binding, i.e. the file
  *  it lands in has to resolve `t`.  The map-level twin of
  *  {@link wirePackChromeImport}, for a page-shell that assembles a pack
  *  fragment (an operation-form module) outside the walk and therefore holds an
  *  import map rather than a walk context. */
 export function needsPackChromeT(rendered: string): boolean {
-  return rendered.includes(PACK_CHROME_T_CALL);
-}
-
-/** Add a named import straight to an import MAP — for the same page-shell
- *  callers that have no walk context. */
-export function addImportToMap(imports: ImportMap, from: string, ...names: string[]): void {
-  let s = imports.get(from);
-  if (!s) {
-    s = new Set();
-    imports.set(from, s);
-  }
-  for (const n of names) s.add(n);
+  return PACK_CHROME_T_CALLS.some((call) => rendered.includes(call));
 }
 
 /** Wire `t` into the page for PACK-DECLARED chrome (`pack.json`'s `chrome`
@@ -99,12 +83,11 @@ export function addImportToMap(imports: ImportMap, from: string, ...names: strin
  *  Nothing in the walk can answer that question up front: the string lives in a
  *  `.hbs`, behind the pack's own conditionals — a `{{#if rowFields}}` branch, a
  *  pack that renders no empty-picker option at all.  So this greps for the
- *  binding's literal prefix, the same honest question the hoisted-`DataGrid`-
- *  child renderers ask of their own bodies with `CHROME_T_CALL`.
+ *  binding's literal prefix.
  *
  *  Returns `rendered` unchanged so a call site can wrap an expression. */
 export function wirePackChromeImport(ctx: WalkContext, rendered: string): string {
-  if (rendered.includes(PACK_CHROME_T_CALL)) registerI18nImport(ctx);
+  if (needsPackChromeT(rendered)) registerI18nImport(ctx);
   return rendered;
 }
 
@@ -112,27 +95,6 @@ export function wirePackChromeImport(ctx: WalkContext, rendered: string): string
  *  Idempotent — duplicate names dedupe inside the Set per source. */
 export function addImport(ctx: WalkContext, from: string, ...names: string[]): void {
   addImportToMap(ctx.imports, from, ...names);
-}
-
-/** Register a TYPE-ONLY named import: the map stores the inline
- *  `type X` import SPECIFIER, so every frontend's import-line renderer
- *  emits `import { type X, ... }` with no renderer change.  Required
- *  for a name that exists only in the type layer (the `<Action>FormState`
- *  aliases): SvelteKit's generated tsconfig turns `verbatimModuleSyntax`
- *  on, and under it a plain value import of a type is a hard
- *  svelte-check error (TS1484).  The inline form is what
- *  `verbatimModuleSyntax` prescribes, and is byte-inert everywhere a
- *  plain import already type-checked. */
-export function addTypeImport(ctx: WalkContext, from: string, name: string): void {
-  addImport(ctx, from, `type ${name}`);
-}
-
-/** Convenience for the (still many) emit functions that haven't been
- *  ported to the pack contract yet — they all want named imports
- *  from `@mantine/core`.  Keeps call sites compact and grep-able
- *  while the migration finishes. */
-export function addMantineImport(ctx: WalkContext, ...names: string[]): void {
-  addImport(ctx, "@mantine/core", ...names);
 }
 
 /** Register the imports a non-rendered primitive needs.  Used by

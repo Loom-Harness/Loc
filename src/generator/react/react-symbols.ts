@@ -21,6 +21,8 @@ const AUTH_GATE = "~/src/auth/AuthGate";
 const SESSION = "~/src/auth/session";
 const TOAST = "~/src/lib/toast";
 const USE_ACTION = "~/src/platform/use-action";
+const I18N = "~/src/i18n";
+const ENUMS = "~/src/lib/enums";
 const DECIMAL = "decimal.js";
 const PAGE_PER_PATH = "~/src/lib/page-per-path";
 const ROUTE_PARAMS = "~/src/lib/route-params";
@@ -50,7 +52,11 @@ export const R = {
   /** decimal.js's class.  A file imports it as a value, also where only a type
    *  names it. */
   Decimal: ref(tsDefault(DECIMAL, "Decimal")),
+  useAction: named(USE_ACTION, "useAction"),
+  useActionRun: named(USE_ACTION, "useActionRun"),
   ActionHandler: refType(tsNamed(USE_ACTION, "ActionHandler")),
+  t: named(I18N, "t"),
+  ariaSort: named("~/src/lib/sort-header", "ariaSort"),
   useOptionalSession: named(AUTH_GATE, "useOptionalSession"),
   create: named("zustand", "create"),
   persist: named(ZUSTAND_MIDDLEWARE, "persist"),
@@ -145,6 +151,17 @@ export const recordSlots = (records: Iterable<string>): string[] =>
  *  (`../api/order`). */
 export const oneHopRef = (from: string, name: string): string => named(rootModule(from), name);
 
+/** {@link oneHopRef} for a type. */
+export const oneHopTypeRef = (from: string, name: string): string =>
+  refType(tsNamed(rootModule(from), name));
+
+/** The enum label functions `code` calls. */
+export const enumLabelsIn = (code: string): string[] =>
+  resolveMarkers(code)
+    .used.filter((s) => s.module === ENUMS && s.name!.endsWith("Label"))
+    .map((s) => s.name!);
+export const enumLabelRef = (name: string): string => named(ENUMS, name);
+
 /** A store's hook. */
 export const storeHookRef = (store: string): string =>
   oneHopRef(`../stores/${kebabFile(snake(store))}`, storeHookName(store));
@@ -180,48 +197,60 @@ export const routerSlot = (linked: boolean): string =>
     plain: linked ? ["Link as RouterLink"] : [],
   });
 
-/** The react line: the hooks `text` calls by reference, then `plain`, the ones
- *  its templates spell. */
-export function reactSlot(text: string, plain: readonly string[]): string {
-  const called = SHELL_HOOKS.filter((h) => text.includes(R[h]));
-  return tsImportSlot("react", { order: [...called, ...[...plain].sort()], plain });
+/** The react line of a file: the hooks its component `body` calls, then `names`, the
+ *  ones a primitive or a template brings, in `code`. */
+export function reactSlot(body: string, names: readonly string[], code: string): string {
+  const called = SHELL_HOOKS.filter((h) => body.includes(R[h]));
+  const brought = [...names].sort();
+  return tsImportSlot("react", {
+    order: [...called, ...brought],
+    plain: brought.filter((n) => !code.includes(named("react", n))),
+  });
 }
 
-/** The exported name an import clause brings (`type Row`, `Link as RouterLink`). */
+/** An import clause's exported name (`type Row`, `Link as RouterLink`). */
 const clauseName = (clause: string): string => clause.replace(/^type /, "").replace(/ as .*$/, "");
 
-/** One slot per module of `imports`, whose names a template spells as plain
- *  text. */
-export function plainSlots(imports: ImportMap): string[] {
+/** One slot per module of `imports`, the names a view's walk registered: `code`
+ *  holds a reference to a name, or a template spells it as plain text.  A pack
+ *  declares the imports of a primitive as a whole (every part of a `Card`), and
+ *  one use may write only some of them: unless `whole`, a name `code` neither
+ *  references nor says is left out.  A name in a comment or a text counts as
+ *  said, so an import a page needs is never dropped. */
+export function viewSlots(imports: ImportMap, code: string, whole: boolean): string[] {
+  const { used } = resolveMarkers(code);
+  const referenced = new Set(used.map((s) => `${s.module}|${s.name}`));
+  const said = new Set(mapMarkers(code, () => " ").match(/[\w$]+/g));
   return [...imports]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([from, names]) => {
-      const plain = [...names].sort();
-      return tsImportSlot(rootModule(from), {
-        order: plain.map(clauseName),
+      const module = rootModule(from);
+      const clauses = [...names].sort();
+      return tsImportSlot(module, {
+        order: clauses.map(clauseName),
         exclusive: true,
         inlineType: true,
-        plain,
+        plain: clauses.filter(
+          (c) => !referenced.has(`${module}|${clauseName(c)}`) && (whole || said.has(localName(c))),
+        ),
       });
     });
 }
 
-/** One slot per module of `uses`, in the order given: each name is referenced
- *  where the file calls it, or a `plain` import clause. */
-export function hookSlots(
-  uses: Iterable<{ from: string; name: string; plain?: boolean }>,
-): string[] {
-  const byModule = new Map<string, Map<string, boolean>>();
-  for (const { from, name, plain = false } of uses) {
-    const names = byModule.get(from) ?? new Map<string, boolean>();
-    byModule.set(from, names.set(name, plain));
+/** The name an import clause binds in the file. */
+const localName = (clause: string): string => clause.replace(/^type /, "").replace(/^.* as /, "");
+
+/** One slot per module of `uses`, in the order given. */
+export function hookSlots(uses: Iterable<{ from: string; name: string }>): string[] {
+  const byModule = new Map<string, Set<string>>();
+  for (const { from, name } of uses) {
+    byModule.set(from, (byModule.get(from) ?? new Set()).add(name));
   }
   return [...byModule].map(([from, names]) =>
     tsImportSlot(rootModule(from), {
-      order: [...names.keys()].sort().map(clauseName),
+      order: [...names].sort().map(clauseName),
       exclusive: true,
       inlineType: true,
-      plain: [...names].filter(([, plain]) => plain).map(([name]) => name),
     }),
   );
 }

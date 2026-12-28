@@ -84,10 +84,10 @@ import {
 import { escapeHtmlAttr } from "./a11y-emit.js";
 import {
   type ActionMutationState,
+  accessErrorType,
   bindAccess,
   type DataAccess,
   detectDataAccess,
-  noteAccessErrorType,
   type OpGateState,
   renderAccessSite,
   renderBoundMethodCall,
@@ -96,6 +96,7 @@ import {
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
 import { localizedModelTextNode } from "./i18n-emit.js";
 import { storeAwaitingMember, storeMemberLocal } from "./js-target-helpers.js";
+import { nameFrom, refusalToast, typeFrom } from "./name-from.js";
 import { emitUserComponent, renderQueryView } from "./primitives/controls.js";
 import { isReferencePair } from "./reference-pair.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
@@ -176,10 +177,8 @@ function renderDerived(ctx: WalkContext, name: string, position: RenderPosition)
  *  declare their own imports (shadcn pulls `@/components/ui/button`,
  *  lucide-react, etc., not just Mantine).
  *
- *  Existing emit functions that haven't yet been ported to the
- *  pack contract use `addMantineImport` (below) which appends to
- *  this map keyed by `"@mantine/core"`.  The page-shell consumer
- *  iterates the map and emits one `import` line per source. */
+ *  The page-shell consumer iterates the map and emits one `import`
+ *  line per source. */
 export type ImportMap = Map<string, Set<string>>;
 
 // The page-top import-block renderers (renderImportLines,
@@ -415,10 +414,7 @@ export function walkBody(
    *  markup).  `walkBodyToTsx` (src/generator/react/body-walker.ts)
    *  threads `tsxTarget`; the Svelte walker threads `svelteTarget`. */
   target: WalkerTarget,
-  /** Loaded design pack — drives per-pack rendering for primitives
-   *  ported through the pack contract.  Emits not yet ported still
-   *  call `addMantineImport` directly; the pack reference is unused
-   *  by them and harmless to thread through. */
+  /** Loaded design pack — drives per-pack rendering of the primitives. */
   pack: LoadedPack,
   /** Names of the page's route params; refs to these
    *  names emit as `{name}` JSX expressions (resolved by
@@ -1632,9 +1628,9 @@ export function renderActionHandlers(
           : undefined;
     const typedParam = `${param ?? ""}${param && paramTs ? `: ${paramTs}` : ""}`;
     if (isAsync && isReferencePair(baseCtx)) {
-      addPageImport(baseCtx, "../platform/use-action", "useAction");
+      const useAction = nameFrom(baseCtx, "../platform/use-action", "useAction");
       out.push(
-        `const ${action.name} = useAction(async (${typedParam}) => { ${bodyStmts.join(" ")} });`,
+        `const ${action.name} = ${useAction}(async (${typedParam}) => { ${bodyStmts.join(" ")} });`,
       );
       continue;
     }
@@ -1962,7 +1958,7 @@ export function emitHref(arg: ExprIR, ctx: WalkContext): string {
     return renderRouteLink(
       arg,
       (e) => emitExpr(e, ctx),
-      (from, name) => addPageImport(ctx, from, name),
+      (from, name) => nameFrom(ctx, from, name),
     );
   }
   return emitExpr(arg, ctx);
@@ -2721,20 +2717,6 @@ function stmtText(stmt: StmtIR, ctx: WalkContext): string {
   }
 }
 
-/** Add a named import the page/component shell must emit (`from` module →
- *  `name`).  A thin wrapper over `ctx.imports` (an `ImportMap`) so the
- *  variant-match envelope can pull in `ApiError` + the op's union response
- *  type without reaching for the primitive-layer `addImport` (which would form
- *  a runtime import cycle back into this module). */
-function addPageImport(ctx: WalkContext, from: string, name: string): void {
-  let names = ctx.imports.get(from);
-  if (!names) {
-    names = new Set<string>();
-    ctx.imports.set(from, names);
-  }
-  names.add(name);
-}
-
 /** Emit a `variant-match` StmtIR (async-actions-and-effects.md Stage 2) — the
  *  `match await <op>() { Variant b => … }` effect form in a frontend action
  *  body.  walker-core does the FRAMEWORK-NEUTRAL work here — detect the awaited
@@ -2846,8 +2828,7 @@ function emitVariantMatch(
     mutationVar = bound.mutationVar;
     mutateArgs = bound.mutateArgs;
     mutateTarget = bound.mutateTarget;
-    resultType = `WriteAnswer<typeof ${mutationVar}>`;
-    addPageImport(ctx, "../lib/write", "type WriteAnswer");
+    resultType = `${typeFrom(ctx, "../lib/write", "WriteAnswer")}<typeof ${mutationVar}>`;
   } else if (detected) {
     home = ctx.model.homeOfAggregate(detected.aggregateName);
     const agg = ctx.aggregatesByName.get(detected.aggregateName);
@@ -2906,8 +2887,7 @@ function emitVariantMatch(
       // The op's `or`-union response type — the discriminated union the
       // api-module emits.  The action's `result` narrows on it, and the
       // page-shell imports it alongside the binding.
-      resultType = `${op.baseName}Response`;
-      addPageImport(ctx, `${binding.importFrom}`, resultType);
+      resultType = nameFrom(ctx, binding.importFrom, `${op.baseName}Response`);
     }
   }
   /** The record or entity variant of the awaited answer tagged `tag`. */
@@ -2952,17 +2932,18 @@ function emitVariantMatch(
   const errorVariants = arms
     .filter((a) => a.isError)
     .map((a) => ({ tag: a.tag, uri: errorTypeUri(a.tag) }));
-  if (errorVariants.length > 0) noteAccessErrorType(ctx, addPageImport);
   const elseBody = stmt.elseBody?.map((s) => emitStmt(s, ctx));
   const okArm = arms.find((_, i) => stmt.arms[i]!.ok);
   const answer = live ? sent?.answer : undefined;
   const single = answer && answer.kind !== "union" ? answer : undefined;
   // A refusal reaches the `else` as an `ApiError`.
-  if (okArm && elseBody && !live) noteAccessErrorType(ctx, addPageImport);
-  if (live) {
-    addPageImport(ctx, "../lib/refusal-toast", "showRefusalToast");
-    if (elseBody) addPageImport(ctx, "../lib/write", "EarlierSave");
-  }
+  const apiError =
+    errorVariants.length > 0 || (okArm && elseBody && !live) ? accessErrorType(ctx) : undefined;
+  const names = {
+    ...(apiError === undefined ? {} : { apiError }),
+    ...(live ? { refusalToast: refusalToast(ctx) } : {}),
+    ...(live && elseBody ? { earlierSave: nameFrom(ctx, "../lib/write", "EarlierSave") } : {}),
+  };
 
   return ctx.target.renderVariantMatch({
     mutationVar,
@@ -2987,6 +2968,7 @@ function emitVariantMatch(
       : {}),
     ...(okArm ? { okBody: okArm.body } : {}),
     ...(live ? { live } : {}),
+    ...names,
   });
 }
 
