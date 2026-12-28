@@ -763,19 +763,17 @@ function extraIndexEntries(args: {
   const { entity, tableName, declared, manual, tenantReads, fields } = args;
   const isColumn = (name: string) => name === "id" || fields.some((f) => f.name === name);
   const out: string[] = [];
-  const push = (cols: readonly string[], keys: readonly string[]): void => {
+  const push = (cols: readonly string[], keys: readonly string[], unique = false): void => {
     const name = `${tableName}_${cols.join("_")}_idx`;
     if (declared.has(name)) return;
     declared.add(name);
     const key = `${lowerFirst(entity)}${keys.map((k) => pascalize(k)).join("")}Idx`;
-    out.push(`    ${key}: ${T.index}("${name}").on(${keys.map((k) => `table.${k}`).join(", ")}),`);
+    out.push(
+      `    ${key}: ${unique ? T.uniqueIndex : T.index}("${name}").on(${keys.map((k) => `table.${k}`).join(", ")}),`,
+    );
   };
-  // A unique `(tenant_id)` admits one row per tenant, so a page needs no
-  // ordered index.
-  const oneRowPerTenant = tenantReads?.of.uniqueKeys?.some(
-    (uk) => uniqueKeyFields(tenantReads.of, uk).join() === tenantReads.field,
-  );
-  if (tenantReads && !oneRowPerTenant) push(["tenant_id", "id"], [tenantReads.field, "id"]);
+  // Unique: the keys of the rows below point at it (`keyToOwner`).
+  if (tenantReads) push([TENANT_COLUMN, "id"], [tenantReads.field, "id"], true);
   for (const m of manual ?? []) {
     if (m.entity !== entity || !m.columns.every(isColumn)) continue;
     push(

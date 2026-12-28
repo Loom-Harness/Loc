@@ -62,10 +62,14 @@ function classified(name: string, loom: EnrichedLoomModel): Classified[] {
 }
 
 /** What is wrong with the tenant column of a classified table, if anything. */
-function mismatch({ where, table, tenancy }: Classified): string[] {
+function mismatch(classified: Classified): string[] {
+  const { where, table, tenancy } = classified;
   if (!tenancy) return [`${where}: in no class`];
-  // The rows of a child table are found through its parent table's.
-  if (tenancy.parentTable !== undefined) return [];
+  if (tenancy.parentTable !== undefined && tenancy.class === "tenant") {
+    const owner = table.foreignKeys.find((fk) => fk.refTable === tenancy.parentTable);
+    if (owner?.tenantColumn !== TENANT_COLUMN)
+      return [`${where}: its key to '${tenancy.parentTable}' leaves the tenant out`];
+  }
   const column = table.columns.find((c) => c.name === TENANT_COLUMN);
   // Shared data may declare a field stored in a column of that name; the runtime
   // declares none.

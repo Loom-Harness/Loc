@@ -31,12 +31,6 @@ import type { SystemTables } from "./system-tables.js";
 import { scopeTenant } from "./tenant-scope.js";
 import { contextTenantTables, systemTableClass } from "./tenant-tables.js";
 
-/** How a table's row names its tenant. */
-export type TenantKey =
-  | { readonly kind: "column"; readonly column: string }
-  /** The tenant of the row `column` points to. */
-  | { readonly kind: "owner"; readonly column: string; readonly owner: TenantTable };
-
 /** A table as SQL names it. */
 export interface TableName {
   readonly schema: string | undefined;
@@ -45,7 +39,8 @@ export interface TableName {
 
 /** A table holding rows of a tenant. */
 export interface TenantTable extends TableName {
-  readonly tenant: TenantKey;
+  /** The column that names the tenant of a row. */
+  readonly tenantColumn: string;
 }
 
 /** A table one of the jobs reads or deletes from, and the databases it is in
@@ -96,7 +91,8 @@ const isProvenance = (t: TableShape): boolean =>
 
 /** What the purge of one tenant does with each table of a deployable. */
 export interface TenantPurge {
-  /** Tables whose rows of the tenant are deleted, a part's after its owner's. */
+  /** Tables whose rows of the tenant are deleted, each by its own `tenant_id`: a part's, a join's
+   *  and a value list's as much as the root's. */
   readonly purged: readonly InDatabases<TenantTable>[];
   /** Every other table: a row in one that names the tenant is reported. */
   readonly kept: readonly InDatabases<TableName>[];
@@ -120,37 +116,18 @@ export function tenantPurge(
   const all = finalTables(histories);
   const keyOf = (schema: string | undefined, name: string): string => `${schema ?? ""}.${name}`;
   const found = new Map<string, InDatabases<TenantTable>>();
-  const add = (t: FinalTable, tenant: TenantKey): void => {
-    const { schema, name } = t.table;
-    found.set(keyOf(schema, name), {
-      table: { schema, name, tenant },
-      ...(t.databases ? { databases: t.databases } : {}),
-    });
-  };
   for (const t of all) {
     if (agedColumns(t.table) !== undefined) continue;
     const tenancy =
       t.chain.kind === "deployable"
         ? { class: systemTableClass(t.table.name, systemTables, sys) }
         : classes.get(t.chain.name)?.get(t.table.name);
-    // A child table's rows are found through their owner's.
-    if (!tenancy || tenancy.class === "none" || tenancy.parentTable !== undefined) continue;
-    add(t, { kind: "column", column: TENANT_COLUMN });
-  }
-  // Parts of parts: until no table is newly reached.
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const t of all) {
-      if (found.has(keyOf(t.table.schema, t.table.name))) continue;
-      for (const fk of t.table.foreignKeys) {
-        if (fk.onDelete !== "cascade") continue;
-        const owner = found.get(keyOf(fk.refSchema ?? t.table.schema, fk.refTable));
-        if (!owner) continue;
-        add(t, { kind: "owner", column: fk.column, owner: owner.table });
-        grew = true;
-        break;
-      }
-    }
+    if (!tenancy || tenancy.class === "none") continue;
+    const { schema, name } = t.table;
+    found.set(keyOf(schema, name), {
+      table: { schema, name, tenantColumn: TENANT_COLUMN },
+      ...(t.databases ? { databases: t.databases } : {}),
+    });
   }
   const derived = new Map(
     contexts.map((c) => [

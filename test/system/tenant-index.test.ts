@@ -42,7 +42,7 @@ const sqlOf = (files: Map<string, string>): string =>
     .join("\n");
 
 describe("tenantOwned → derived tenant_id index DDL", () => {
-  it("derives a non-unique `(tenant_id, id)` index on a tenantOwned aggregate", async () => {
+  it("derives a unique `(tenant_id, id)` index on a tenantOwned aggregate", async () => {
     const files = await generateSystemFiles(
       withPlurals(tenancySystem(`aggregate Invoice is tenantOwned { number: string }`)),
     );
@@ -50,9 +50,8 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     // Ordered on the primary key behind the tenant: a tenant's page
     // (`WHERE tenant_id = $1 ORDER BY id`) is an index range scan.
     expect(sql).toMatch(
-      /CREATE INDEX "?invoices_tenant_id_id_idx"? ON \S+ \("?tenant_id"?, "?id"?\)/,
+      /CREATE UNIQUE INDEX "?invoices_tenant_id_id_idx"? ON \S+ \("?tenant_id"?, "?id"?\)/,
     );
-    expect(sql).not.toMatch(/CREATE UNIQUE INDEX "?invoices_tenant_id_id_idx"?/);
   });
 
   it("derives none for the registry or a crossTenant aggregate (no tenant_id column)", async () => {
@@ -118,16 +117,15 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     expect(sqlOf(files)).not.toMatch(/data_key/);
   });
 
-  it("does not duplicate a hand-declared single-column unique (tenant) index", async () => {
+  it("keeps it beside a hand-declared unique (tenant): a child row's key points at both columns", async () => {
     const files = await generateSystemFiles(
       withPlurals(
         tenancySystem(`aggregate Invoice is tenantOwned { number: string  unique (tenant) }`),
       ),
     );
     const sql = sqlOf(files);
-    // The unique index covers the prefix; no extra plain index derived.
     expect(sql).toMatch(/invoices_tenant_id_uq/);
-    expect(sql).not.toMatch(/invoices_tenant_id_id_idx/);
+    expect(sql).toMatch(/CREATE UNIQUE INDEX "?invoices_tenant_id_id_idx"?/);
   });
 
   it("derives the index on a TPH shared table whose tenantOwned stance is only on a subtype", async () => {
@@ -140,7 +138,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
       ),
     );
     expect(sqlOf(files)).toMatch(
-      /CREATE INDEX "?assets_tenant_id_id_idx"? ON \S+ \("?tenant_id"?, "?id"?\)/,
+      /CREATE UNIQUE INDEX "?assets_tenant_id_id_idx"? ON \S+ \("?tenant_id"?, "?id"?\)/,
     );
   });
 });

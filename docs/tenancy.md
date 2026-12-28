@@ -122,7 +122,7 @@ system Billder {
 
   The field is a reference to the registry, stored in the column `tenant_id` with
   the type of the registry's id. It is `unchecked`, so no save looks the tenant
-  up. The migrations carry the column with a derived non-unique
+  up. The migrations carry the column with a derived unique
   `(tenant_id, id)` index, `<table>_tenant_id_id_idx`: every tenant read starts
   with `tenant_id` and a list orders by `id`, so the index serves the page in
   order. `internal` keeps the field out of create inputs, so a client can never
@@ -162,7 +162,7 @@ system Billder {
     "tenant_id" UUID NOT NULL,
     …
   );
-  CREATE INDEX "invoices_tenant_id_id_idx" ON "invoicing"."invoices" ("tenant_id", "id");
+  CREATE UNIQUE INDEX "invoices_tenant_id_id_idx" ON "invoicing"."invoices" ("tenant_id", "id");
   ```
 
   `tenant` is the only field tenancy adds to a row. The registry is
@@ -778,9 +778,33 @@ it, never a column's name (`src/ir/plan/tenant-tables.ts`).
 | mixed | `uuid`, null for no tenant | workflow instances; an event log that also holds other streams; audit entries, access records, lineage records; the outbox, uploads and idempotency keys |
 | none | none | shared aggregates, the registry, folds of shared events, the runtime's other tables |
 
-The tables of an aggregate's parts, value lists and references take its class;
-their rows are found through their owner's. A document's tenant stands beside
-its `data`, which doesn't repeat it.
+A document's tenant stands beside its `data`, which doesn't repeat it.
+
+The tables of an aggregate's parts, value lists and references take its class. A
+save writes the root's tenant on each of their rows, and their key to the owner
+includes it, so the database refuses a row in another tenant than its owner's:
+
+```ddd
+aggregate Invoice is tenantOwned {
+  number: string
+  entity Line { text: string }
+  contains lines: Line[]
+}
+```
+```sql
+CREATE UNIQUE INDEX "invoices_tenant_id_id_idx" ON "billing"."invoices" ("tenant_id", "id");
+CREATE TABLE "billing"."lines" (
+  "id" UUID NOT NULL,
+  "tenant_id" UUID NOT NULL,
+  "invoice_id" UUID NOT NULL,
+  "text" TEXT NOT NULL,
+  PRIMARY KEY ("id"),
+  FOREIGN KEY ("tenant_id", "invoice_id") REFERENCES "billing"."invoices" ("tenant_id", "id") ON DELETE CASCADE
+);
+```
+
+The WHERE of every save and remove names the tenant beside the id. The frozen
+backends keep child tables without the column.
 
 ## Workflow instances — rows carry the starter's tenant
 
@@ -1359,8 +1383,8 @@ docker compose run --rm api node dist/purge-tenant.js <tenant id> --confirm
 
 ```sql
 -- platform/purge.store.ts (generated), the statement it runs, shortened: one per database
-WITH d0 AS (DELETE FROM "billing"."invoices" WHERE lower("tenant_id"::text) = lower($1::text) RETURNING 1),
-d1 AS (DELETE FROM "billing"."line" WHERE "invoice_id" IN (SELECT "id" FROM "billing"."invoices" WHERE …) RETURNING 1)
+WITH d0 AS (DELETE FROM "billing"."invoices" WHERE "tenant_id" = $1::uuid RETURNING 1),
+d1 AS (DELETE FROM "billing"."line" WHERE "tenant_id" = $1::uuid RETURNING 1)
 SELECT …
 ```
 

@@ -18,6 +18,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { workflowStateTableName } from "../../../util/naming.js";
 import { tableNameFor } from "../../../util/storage-names.js";
+import { TENANT_COLUMN } from "../../../util/tenant-names.js";
 import { foldTenancyFor } from "../../enrich/fold-tenancy.js";
 import { foldTables } from "../../plan/fold-parts.js";
 import { contextHosts } from "../../plan/migration-chains.js";
@@ -28,6 +29,7 @@ import {
   lineageColumn,
   storedColumns,
 } from "../../plan/stored-columns.js";
+import { rowTenantField } from "../../plan/tenant-tables.js";
 import { hasStateRow } from "../../plan/workflow-sets.js";
 import type {
   EnrichedAggregateIR,
@@ -37,6 +39,7 @@ import type {
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
 import {
+  columnNamingInForce,
   columnNamingOf,
   ownerKeyColumn,
   valueColumn,
@@ -82,6 +85,11 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
         ...(lineage ? [{ column: lineage.column, member: `the lineage of '${f.name}'` }] : []),
       ];
     });
+  // A row below a tenant's row carries its tenant, on a live backend.
+  const inTenant = (agg: EnrichedAggregateIR): Column[] =>
+    rowTenantField(agg) && columnNamingInForce() !== "field-name"
+      ? [{ column: TENANT_COLUMN, member: "the tenant the row belongs to" }]
+      : [];
   const lists = (agg: EnrichedAggregateIR, owner: { name: string; fields: readonly FieldIR[] }) => {
     for (const vc of valueCollectionsFor(owner)) {
       out.push({
@@ -89,6 +97,7 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
         owner: `the rows of '${owner.name}.${vc.fieldName}'`,
         declaredName: `${owner.name}.${vc.fieldName}`,
         columns: [
+          ...inTenant(agg),
           { column: vc.parentFk, member: `the key of its '${owner.name}'` },
           { column: "ordinal", member: "its place in the list" },
           ...elementColumns(vc.voName, ctx).map((c) => ({
@@ -138,6 +147,7 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
         declaredName: part.name,
         columns: [
           ROW_ID,
+          ...inTenant(agg),
           { column: ownerKeyColumn(parent), member: `the key of its '${parent}'` },
           ...fieldColumns(part.fields, "tables"),
         ],

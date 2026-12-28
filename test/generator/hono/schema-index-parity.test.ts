@@ -186,9 +186,11 @@ describe("hono drizzle schema — tenant read index", () => {
     expect([...declared].filter((n) => !migrated.has(n))).toEqual([]);
     expect(declared).toContain("desks_tenant_id_id_idx");
     expect(declared).toContain("rooms_tenant_id_id_idx");
-    // One row per tenant needs no ordered index, and shared data has no tenant.
+    // The key a child row's points at, also where a tenant has one row; shared data
+    // has no tenant.
     expect(declared).toContain("settings_tenant_id_uq");
-    expect([...declared].filter((n) => /^(settings|shareds)_tenant_id_id/.test(n))).toEqual([]);
+    expect(declared).toContain("settings_tenant_id_id_idx");
+    expect([...declared].filter((n) => /^shareds_tenant_id_id/.test(n))).toEqual([]);
   });
 });
 

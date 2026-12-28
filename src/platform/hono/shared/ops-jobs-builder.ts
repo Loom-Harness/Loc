@@ -44,15 +44,7 @@ const tableSql = (t: TableName): string =>
   t.schema === undefined ? quoted(t.name) : `${quoted(t.schema)}.${quoted(t.name)}`;
 
 /** The rows of `t` that belong to `{tenant}`. */
-function tenantPredicate(t: TenantTable): string {
-  const column = quoted(t.tenant.column);
-  switch (t.tenant.kind) {
-    case "column":
-      return `${column} = {tenant}::uuid`;
-    case "owner":
-      return `${column} IN (SELECT "id" FROM ${tableSql(t.tenant.owner)} WHERE ${tenantPredicate(t.tenant.owner)})`;
-  }
-}
+const tenantPredicate = (t: TenantTable): string => `${quoted(t.tenantColumn)} = {tenant}::uuid`;
 
 /** `text` as a template literal. */
 const templateText = (text: string): string => `\`${text.replace(/[\\`$]/g, "\\$&")}\``;
