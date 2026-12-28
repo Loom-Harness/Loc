@@ -143,7 +143,7 @@ system S {
         region: D.Region id?
         create(e: A.Filed) by e.note { }
       }
-      projection Tally keyed by note {
+      projection Tally key: note {
         note: ${note}
         seen: int
         on(e: A.Filed) { seen := seen + 1 }

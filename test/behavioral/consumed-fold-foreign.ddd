@@ -14,7 +14,7 @@ system ConsumedForeignSys {
   }
   subdomain Reporting {
     context Reports has handlers {
-      projection OrderBoard keyed by order {
+      projection OrderBoard key: order {
         order: Orders.Order id
         placed: int
         on(e: Orders.OrderPlaced) { placed := placed + 1 }
