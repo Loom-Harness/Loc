@@ -87,9 +87,7 @@ describe("the live pack's templates name their imports by reference", () => {
       const text = staticText(name);
       const declared = new Set(declaredBy(name));
       const written = [
-        ...imported.filter((n) =>
-          new RegExp(`(?<![\\w$.'"§-]|(?<!<)/)${n}(?![\\w$-])`).test(text),
-        ),
+        ...imported.filter((n) => new RegExp(`(?<![\\w$.'"§-]|(?<!<)/)${n}(?![\\w$-])`).test(text)),
         ...[...text.matchAll(/<\/?([A-Z]\w*)/g)]
           .filter((m) => !/^(ReturnType)$/.test(m[1]!))
           .map((m) => m[1]!),
