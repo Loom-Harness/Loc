@@ -24,7 +24,8 @@ All on `claude/archa3-sent-results` @ 5e4e6ee4d9 unless it says otherwise.
 - **Unit suite**, 8 shards: two failures, both outdated tests, fixed and re-run alone; the whole suite was not
   repeated after that. The authorization census ran alone: 2,966 passed, none unrun.
 - **Whole corpus booted**: Drizzle 4,363 passed, 0 failed, 0 differences from the goldens.
-  MikroORM 2,757 passed, 0 failed, 0 differences, 36 expected failures (models it refuses, #7261).
+  MikroORM 2,757 passed, 0 failed, 0 differences, 36 expected failures: 31 stop at
+  `ddd generate`, 5 later; each has its issue in the runner (28 are #7261).
 - **Strict `tsc` of every generated corpus project**, both adapters: 907 of 926 pass. The other 19 are MikroORM
   models `ddd generate` refuses (`loom.observe-persistence-unsupported`), checked one by one.
 - **Leak sweeps** ran on branch 4 only, not on 5 and 6: no new finding. They exit 1 for outdated
