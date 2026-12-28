@@ -67,6 +67,11 @@ interface Pin {
 
 // key = "<file>:<identifier>"
 const PINNED: Record<string, Pin> = {
+  "src/macros/expander.ts:_expandedRoots": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakSet of the AST root nodes the expander has written into; a re-parse produces a fresh root, which expands afresh.",
+  },
   "src/ir/contract/allowlist.ts:DENIED": {
     discipline: "build-once-cache",
     reason:
