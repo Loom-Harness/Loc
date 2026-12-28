@@ -916,15 +916,20 @@ function closeOverNamedTypes(
     if (!ordinal.has(key)) ordinal.set(key, ordinal.size);
   };
   for (const ctx of allContexts) {
+    for (const vo of ctx.valueObjects) declared(`vo:${vo.name}`);
+    for (const en of ctx.enums) declared(`enum:${en.name}`);
+  }
+  // The contract is what the exposed contexts serve, so a namesake in a context
+  // this system does not expose never answers for theirs.
+  const exposed = exposedContexts(sys);
+  for (const ctx of [...exposed, ...allContexts.filter((c) => !exposed.includes(c))]) {
     for (const vo of ctx.valueObjects) {
-      declared(`vo:${vo.name}`);
       if (!vo.systemLevel && isBuiltinShared(vo.name)) carry(`vo:${vo.name}`, ctx.name);
       if (vos.has(vo.name)) continue;
       vos.set(vo.name, vo);
       if (!vo.systemLevel && !isBuiltinShared(vo.name)) owner.set(`vo:${vo.name}`, ctx.name);
     }
     for (const en of ctx.enums) {
-      declared(`enum:${en.name}`);
       if (!en.systemLevel && isBuiltinShared(en.name)) carry(`enum:${en.name}`, ctx.name);
       if (enums.has(en.name)) continue;
       enums.set(en.name, en);
@@ -992,7 +997,7 @@ function closeOverNamedTypes(
   // `EnumBadge` catalogues the value text of each enum in its contexts' scope.
   // Every value object does too: a client emits a wire model per value object
   // of its contexts (Flutter's `models.dart`).
-  for (const ctx of exposedContexts(sys)) {
+  for (const ctx of exposed) {
     for (const en of ctx.enums) pushEnum(en.name);
     for (const vo of ctx.valueObjects) pushVo(vo.name);
   }

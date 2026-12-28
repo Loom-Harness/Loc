@@ -25,7 +25,11 @@ import {
 } from "../../../src/ir/contract/frontend-contract.js";
 import type { BoundedContextIR, EnrichedSystemIR } from "../../../src/ir/types/loom-ir.js";
 import { frozenContractOperations } from "../../../src/ir/util/derived-operations.js";
-import { enumPool, findValueObjectInScope } from "../../../src/ir/util/reachable-types.js";
+import {
+  enumPool,
+  findValueObjectInScope,
+  valueObjectPool,
+} from "../../../src/ir/util/reachable-types.js";
 import { servedPerContext } from "../../../src/util/builtin-aggregates.js";
 import { inLanguageOf } from "../../../src/util/naming.js";
 import { expectReach } from "../../_helpers/census-reach.js";
@@ -73,9 +77,14 @@ function probes(contract: FrontendContract, contexts: readonly BoundedContextIR[
   const valueObjects = w.valueObjects.map((v) => v.name).sort();
   return {
     enums,
-    // An enum of another context is met only through a type the home's own
+    // A type of another context is met only through a type the home's own
     // declarations name, so a home is asked about the ones it reaches.
-    reached: new Map(contexts.map((c) => [c.name, new Set(enumPool(c).map((e) => e.name))])),
+    reached: new Map(
+      contexts.map((c) => [
+        c.name,
+        new Set([...enumPool(c), ...valueObjectPool(c)].map((d) => d.name)),
+      ]),
+    ),
     valueObjects,
     types: [
       ...new Set([
@@ -97,6 +106,7 @@ function serialize(
   p: ReturnType<typeof probes>,
   aggregateNames: readonly string[],
 ) {
+  const reaches = (home: WalkerHome) => (n: string) => p.reached.get(home.name)?.has(n) ?? true;
   const homeFacts = (home: WalkerHome) => ({
     name: home.name,
     // An `EnumBadge` catalogues the text of every enum a home declares; the
@@ -104,11 +114,11 @@ function serialize(
     declaredEnums: home.enums.map((e) => e.name).sort(),
     enums: Object.fromEntries(
       p.enums
-        .filter((n) => p.reached.get(home.name)?.has(n) ?? true)
+        .filter(reaches(home))
         .map((n) => [n, enumPool(home).find((e) => e.name === n)?.values ?? null]),
     ),
     valueObjects: Object.fromEntries(
-      p.valueObjects.map((n) => [
+      p.valueObjects.filter(reaches(home)).map((n) => [
         n,
         findValueObjectInScope(home, n)?.fields.map((f) => ({
           name: f.name,

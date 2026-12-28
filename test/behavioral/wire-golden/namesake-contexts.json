@@ -72,6 +72,24 @@
     },
     {
       "seq": 6,
+      "method": "GET",
+      "path": "/api/projections/placed_orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bill": "<uuid>",
+            "kind": "draft"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 409,
@@ -88,7 +106,118 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/parcels/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/parcels",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "kind": "draft",
+            "order": "<uuid>",
+            "rowVersion": 2,
+            "total": {
+              "cents": 7,
+              "currency": "USD"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/parcels/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "kind": "draft",
+        "order": "<uuid>",
+        "rowVersion": 2,
+        "total": {
+          "cents": 7,
+          "currency": "USD"
+        }
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "bill": "b2",
+        "id": "<volatile:key>",
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bill": "b2",
+            "id": "<volatile:key>",
+            "rowVersion": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "DELETE",
+      "path": "/api/parcels/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 17,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -102,7 +231,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 18,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -116,7 +245,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 19,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -130,7 +259,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 20,
       "method": "GET",
       "path": "/api/projections/placed_orders/{id}",
       "status": 404,
@@ -144,7 +273,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 21,
       "method": "POST",
       "path": "/api/orders/{id}/place",
       "status": 422,

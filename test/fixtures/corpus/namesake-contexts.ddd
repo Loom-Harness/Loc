@@ -60,7 +60,18 @@ system NamesakeContexts {
     TradeApi.placeOrder(id: bill.id, kind: draft)
     let placed = TradeApi.getPlacedOrders(key: bill.id)
     expect(placed.kind).toBe(draft)
+    expect(TradeApi.listPlacedOrders().items.length).toBe(1)
     expect(TradeApi.destroyOrder(id: bill.id)).toThrow(409)
+    TradeApi.updateParcel(id: p.id, order: bill.id, kind: draft, total: { cents: 7, currency: "USD" })
+    let parcels = TradeApi.listParcels()
+    expect(parcels.items.length).toBe(1)
+    expect(TradeApi.getParcelById(id: p.id).total.currency).toBe("USD")
+    TradeApi.updateOrder(id: bill.id, bill: "b2")
+    expect(TradeApi.getOrderById(id: bill.id).bill).toBe("b2")
+    expect(TradeApi.listOrders().items.length).toBe(1)
+    TradeApi.destroyParcel(id: p.id)
+    TradeApi.destroyOrder(id: bill.id)
+    expect(TradeApi.listOrders().items.length).toBe(0)
   }
 }
 language L { term Order { plural: Orders } term Parcel { plural: Parcels } }

@@ -177,6 +177,7 @@ const FOREIGN_FIXTURES = [
   "tenancy-gated",
   "tenancy-owned",
   "tenant-links",
+  "namesake-contexts",
 ] as const;
 
 /** The corpus fixtures whose node deployable asks a read port. */
