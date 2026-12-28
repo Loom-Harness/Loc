@@ -28,7 +28,7 @@ No pull requests: reviewed heads go to the train sessions.
 
 ## Next steps for #8690
 1. Review of `claude/8690-changes`, then a train after #5179 and #8884.
-2. ARCHA2 builds #8682 (`contained_as`) on `child-rows.ts` and has the head. They need one list per part table over several clauses and owners, and owner columns that are not only `parentId`. Deletes already come before inserts.
+2. #8682 (`contained_as`, planned by ARCHA2) is to be built on `child-rows.ts`. ARCHA2 asked for the head, but that session has ended: tell whoever continues #8682. It needs one list per part table over several clauses and owners, and owner columns that are not only `parentId`. Deletes already come before inserts.
 3. A part with a `File` field is not in `part-batches.mjs` yet.
 4. Slice 3 (one load per row per transaction, with #8870) starts after BUG15's shared transaction work and #8826 steps 1 to 3. The shape: https://github.com/Loom-Harness/Loc/issues/8824#issuecomment-8129225542. The owner wants all three slices in v1. ARCHLEAD's earlier target for slice 2 on main was 9 January.
 
