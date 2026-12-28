@@ -259,7 +259,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
 
   it("node (drizzle) transactional workflow picks up the dataSource's isolationLevel", async () => {
     const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional: default"));
-    expect(body).toMatch(/work\.transaction\(async \(work\) => \{[\s\S]*\}, "serializable"\)/);
+    expect(body).toMatch(/work\.join\(async \(work\) => \{[\s\S]*\}, "serializable"\)/);
   });
 
   it("node (mikroorm) transactional workflow picks up the dataSource's isolationLevel", async () => {
@@ -277,7 +277,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
 
   it("node non-transactional workflow ignores the dataSource isolationLevel", async () => {
     const body = await nodeWorkflows(nodeModel("node", "bumpCredit"));
-    expect(body).toMatch(/work\.transaction\(/);
+    expect(body).toMatch(/work\.join\(/);
     expect(body).not.toMatch(/"serializable"/);
   });
 

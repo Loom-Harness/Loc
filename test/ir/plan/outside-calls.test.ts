@@ -5,9 +5,8 @@ import { describe, expect, it } from "vitest";
 import { callsOutside } from "../../../src/ir/plan/outside-effects.js";
 import { waitsOutside } from "../../../src/platform/hono/shared/workflow/route.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
-import { withPlurals } from "../../_helpers/plurals.js";
 
-const SOURCE = withPlurals(`
+const SOURCE = `
 system S {
   subdomain D {
     context C has handlers {
@@ -20,11 +19,12 @@ system S {
       query One { }
       queryHandler One(q: One): int { return 1 }
       workflow price { create(at: int) { let r = Rates.today()  send CreateBill { total: r + at } } }
-      workflow priceHeld transactional { create(at: int) { let r = Rates.today()  send CreateBill { total: r + at } } }
+      workflow priceHeld transactional: default { create(at: int) { let r = Rates.today()  send CreateBill { total: r + at } } }
       workflow plain { create(at: int) { send CreateBill { total: at } } }
     }
   }
-}`);
+}
+language Domain { term Bill { plural: Bills } }`;
 
 describe("a body that calls outside the system", () => {
   it("is found by its own call, and by that of a handler it sends to", async () => {

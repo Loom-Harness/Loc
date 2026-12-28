@@ -158,10 +158,9 @@ export const messages = {
     `Declare it on each concrete subtype.`,
   // A containment graph must be a tree: an aggregate is loaded whole, so a part
   // that contains itself names a value with no finite serialisation.  The
-  // message carries the CHAIN because a two-part cycle is obvious and a
-  // three-part one is not, and it names the shape that does work — the natural
-  // domains here (sub-task tree, bill of materials, threaded comment) are ones
-  // an author will want to model some other way, not abandon.
+  // message carries the CHAIN because a three-part cycle is not obvious, and it
+  // names the shape that works: these domains (sub-task tree, bill of materials,
+  // threaded comment) can all be modelled another way.
   "loom.abstract-aggregate-contains": (p: { name: unknown; member: unknown }) =>
     `Abstract aggregate '${p.name}' cannot hold the part field '${p.member}' — an abstract ` +
     `base owns no repository and its concretes do not inherit its parts, so the part's ` +
@@ -392,8 +391,7 @@ export const messages = {
     `The factory input is the field-derived create-input contract, not the arguments the call happens to pass: ` +
     `${p.input}.  A field is omittable only when it is optional, carries an \`= default\`, or has a ` +
     `language-defined implicit default (a bare \`bool\`). Supply it, give it a default, or make it optional.`,
-  // A declared `create(…)`'s parameter list is the create input, so each
-  // param must BE a client-suppliable field.
+  // A declared `create(…)`'s parameters: each sets a field or is read.
   "loom.create-param-not-a-field": (p: { agg: unknown; param: unknown; fields: unknown }) =>
     `Aggregate '${p.agg}': \`create\` parameter '${p.param}' names no field, and neither the ` +
     `body nor the \`requires\` uses it.  A parameter with a field's name sets that field; any ` +
@@ -414,8 +412,6 @@ export const messages = {
     `Aggregate '${p.agg}': \`create\` parameter '${p.param}' does not have the type of the ` +
     `field '${p.param}' (including its \`?\`).  The parameter is that field's wire slot, so ` +
     `declare it with the field's exact type.`,
-  // A field a narrowed `create(…)` leaves out must be one the factory can
-  // initialise on its own.
   "loom.create-param-overwritten": (p: { agg: unknown; field: unknown }) =>
     `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}' on every path and never ` +
     `reads the parameter, so what the caller sends for it is lost.  Remove the parameter ` +
@@ -432,6 +428,7 @@ export const messages = {
   "loom.create-param-overwritten#version": (p: { agg: unknown; field: unknown }) =>
     `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}', the row's version, which ` +
     `the save sets on every new row, so the body's value is lost.  Remove the assignment.`,
+  // The factory must be able to initialise a field a `create(…)` leaves out.
   "loom.create-param-required-omitted": (p: { agg: unknown; field: unknown }) =>
     `Aggregate '${p.agg}': the declared \`create(…)\` leaves out '${p.field}', which is ` +
     `required (non-nullable, with no default), and its body does not assign it on every path.  ` +

@@ -199,6 +199,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
     "ArrayType",
     "DrizzleQueryError",
+    "LostRow",
     "PgTimestamp",
     "Element",
     "EntityManager",

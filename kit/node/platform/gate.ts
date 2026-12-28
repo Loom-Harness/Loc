@@ -391,7 +391,9 @@ export function onceSettled(row: object, body: () => Promise<void>): Promise<voi
 
 /** The tenant `row` was stored under when it was loaded, which its UPDATE and its DELETE
  *  name.  Only a store may import it. */
-export const loadedTenant = <Tenant = string>(row: object): Tenant => records.get(row)!.owner!.stored as Tenant;
+export function loadedTenant<T = string>(row: object): T {
+  return records.get(row)!.owner!.stored as T;
+}
 
 /** A write matched no row: since `aggregate` was loaded, another request deleted it or
  *  moved it to another tenant.  It carries the SQLSTATE of the refusal the database itself
