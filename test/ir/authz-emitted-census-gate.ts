@@ -1214,12 +1214,7 @@ const PLANNED_REFUSALS: readonly (readonly [
     /vehicle\.query\.ts$/,
     /find all/,
   ],
-  [
-    "the `requires` of a start an event triggers",
-    "system-gate",
-    /host\/workflows\.ts$/,
-    /Forbidden: /,
-  ],
+  ["the `requires` of a start an event triggers", "system-gate", /\.workflow\.ts$/, /Forbidden: /],
   [
     "whose row a tenant block writes",
     "cross-tenant-write",

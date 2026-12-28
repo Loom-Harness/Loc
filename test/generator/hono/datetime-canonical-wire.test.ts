@@ -191,7 +191,10 @@ describe("node datetime wire form — raw persistence rows", () => {
 
       it("leaves a raw `toISOString()` nowhere on any of the three surfaces", async () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
+        const bodies = [...files.keys()].filter((p) => p.endsWith(".workflow.ts"));
+        expect(bodies, "the workflow's own module").not.toEqual([]);
         for (const path of [
+          ...bodies,
           "d/host/projections.ts",
           "d/host/workflows.ts",
           "d/host/query-projections.wire.ts",
