@@ -418,7 +418,7 @@ function renderAddIndex(idx: IndexShape, schema?: string, concurrently = false):
   const cols = idx.columns.map((c) => ident(c) + (gin ? " jsonb_path_ops" : "")).join(", ");
   return (
     `CREATE ${unique}INDEX ${conc}${ident(idx.name)} ON ${qualified(schema, idx.table)} ` +
-    `${gin ? "USING gin " : ""}(${cols})${where};`
+    `${gin ? "USING gin " : ""}(${cols})${idx.nullsNotDistinct ? " NULLS NOT DISTINCT" : ""}${where};`
   );
 }
 

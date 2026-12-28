@@ -40,8 +40,6 @@ import {
 import { projectFieldEntries } from "../../../generator/typescript/repository-save-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
-  INSTANCE_NO_TENANT,
-  INSTANCE_UNKNOWN_TENANT,
   type WorkflowInstanceRowScope,
   workflowInstanceRowScope,
 } from "../../../ir/plan/route-scope.js";
@@ -66,7 +64,7 @@ import {
 const N = DOMAIN_NAMES.ts;
 
 /** Who a store is opened for. */
-const STORE_CALLER = refType(tsNamed(authModule("callers"), "StoreCaller"));
+const _STORE_CALLER = refType(tsNamed(authModule("callers"), "StoreCaller"));
 
 const storeName = (name: string): string => ref(tsNamed(NODE_MODULES.workflowStore, name));
 const instancesOpener = (wf: { name: string }): string => `open${N.type(wf.name)}Instances`;
@@ -108,7 +106,6 @@ export function buildWorkflowStoreFile(
     tsImportSlot("drizzle-orm"),
     tsImportSlot(barrel("schema")),
     "",
-    ...(kept.some((wf) => workflowInstanceRowScope(wf)) ? [...tenantLines(), ""] : []),
     ...holdLines(args.usingMikro),
     "",
     ...(streams ? [...emitWorkflowStreamSerializers(ctx), ""] : []),
@@ -119,24 +116,13 @@ export function buildWorkflowStoreFile(
   );
 }
 
-/** The tenant a caller works in, as an instance stores it. */
-function tenantLines(): string[] {
-  return [
-    "/** The tenant `within` works in.  An instance no tenant started, by a shared",
-    " *  event or a timer, holds the empty name. */",
-    `function tenantOf(within: ${STORE_CALLER}): string {`,
-    `  return within.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)};`,
-    "}",
-  ];
-}
-
 /** `holdInstance(conn, …)`: wait for the instance and keep it to the end of the
  *  transaction. */
 function holdLines(usingMikro: boolean): string[] {
   return [
     "/** Wait until no other transaction works on the instance these name, and hold it",
     " *  until this one ends. */",
-    `async function holdInstance(conn: ${realHandle(usingMikro)}, ...name: string[]): Promise<void> {`,
+    `async function holdInstance(conn: ${realHandle(usingMikro)}, ...name: (string | null)[]): Promise<void> {`,
     usingMikro
       ? `  await conn.execute("select pg_advisory_xact_lock(hashtextextended(?, 0))", [JSON.stringify(name)]);`
       : `  await conn.execute(${T.sql}\`select pg_advisory_xact_lock(hashtextextended(\${JSON.stringify(name)}, 0))\`);`,
@@ -150,16 +136,9 @@ const holdLine = (wf: WorkflowIR, scoped: boolean): string =>
 const realHandle = (usingMikro: boolean): string =>
   usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${T.schema}>`;
 
-/** The tenants whose instances a caller reads, their own first: nobody reads a row
- *  whose tenant is unknown, and a tenant-less one only through a header gate on token
- *  permissions. */
-function readableTenants(scope: WorkflowInstanceRowScope): string {
-  const none = JSON.stringify(INSTANCE_NO_TENANT);
-  const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
-  return scope.tenantlessReadable
-    ? `  const tenants = [tenantOf(caller), ${none}].filter((o) => o !== ${unknown});`
-    : `  const tenants = [tenantOf(caller)].filter((o) => o !== ${none} && o !== ${unknown});`;
-}
+/** The tenant whose instances a caller reads, as a list: empty for a caller without
+ *  one, who then reads at most the instances no tenant started. */
+const readableTenants = "  const tenants = caller.tenant === null ? [] : [caller.tenant];";
 
 /** An instance belongs to its starter's tenant, so nobody has none
  *  (`loom.anonymous-route-tenant-data` refuses such a start). */
@@ -174,7 +153,7 @@ function instancesHead(
     `/** The ${wf.name} instances${scope ? ` the caller of \`work\` may read: its tenant's own${scope.tenantlessReadable ? ", and those no tenant started" : ""}` : ""}. */`,
     `export function ${instancesOpener(wf)}(work: ${STORE_WORK}) {`,
     ...onLines(args.databaseOf(wf), realHandle(args.usingMikro), args.usingMikro),
-    ...(scope ? [callerLine, readableTenants(scope)] : []),
+    ...(scope ? [callerLine, readableTenants] : []),
     "  return {",
   ];
 }
@@ -188,16 +167,10 @@ function runHead(
     `/** The ${wf.name} instances a body works on${scope ? ", in the tenant the caller works in" : ""}. */`,
     `export function ${runOpener(wf)}(work: ${STORE_WORK}) {`,
     ...onLines(args.databaseOf(wf), realHandle(args.usingMikro), args.usingMikro),
-    ...(scope ? [callerLine, "  const tenant = tenantOf(caller);"] : []),
+    ...(scope ? [callerLine, "  const { tenant } = caller;"] : []),
     "  return {",
   ];
 }
-
-const PREDATES = [
-  "    /** An instance of `key` from before instances had a tenant is stored.  Nobody",
-  "     *  resumes it. */",
-  "    async predatesTenants(key: string): Promise<boolean> {",
-];
 
 // ---------------------------------------------------------------------------
 // An event-sourced workflow: its instance is a stream
@@ -216,8 +189,6 @@ function streamStore(
     usingMikro,
     ...(streamContextOf ? { resolveStreamContext: streamContextOf } : {}),
   }).map((l) => (l === `type ${state} = {` ? `export ${l}` : l));
-  // Asked only by a reaction, so the helper exists only where there is one.
-  const asksUnscoped = helpers.some((l) => l.startsWith(`async function ${h.hasUnscoped}(`));
   return [
     ...helpers,
     "",
@@ -233,7 +204,7 @@ function streamStore(
           `    async get(key: string): Promise<${state} | undefined> {`,
           ...(scope
             ? [
-                "      for (const tenant of tenants) {",
+                `      for (const tenant of ${scope.tenantlessReadable ? "[...tenants, null]" : "tenants"}) {`,
                 `        const stream = await ${h.load}(conn, key, tenant);`,
                 `        if (stream.length > 0) return ${h.fold}(key, stream);`,
                 "      }",
@@ -256,7 +227,6 @@ function streamStore(
     `      const stream = await ${h.load}(conn, key${scope ? ", tenant" : ""});`,
     `      return { state: ${h.fold}(key, stream), started: stream.length > 0 };`,
     "    },",
-    ...(asksUnscoped ? [...PREDATES, `      return ${h.hasUnscoped}(conn, key);`, "    },"] : []),
     "    /** Append those of `events` this workflow folds. */",
     `    async append(key: string, events: ${TT.Events}.DomainEvent[]): Promise<void> {`,
     `      await ${h.append}(conn, key, events.filter((e) => ${h.foldedSet}.has(e.type))${scope ? ", tenant" : ""});`,
@@ -367,17 +337,28 @@ function rowStore(
       ? [`const row = await conn.findOne(${rowClass}, ${mikro});`]
       : [`const [row] = await conn.select().from(${table}).where(${where})${orderBy}.limit(1);`];
   const byKey = `${T.eq}(${table}.${corr}, key)`;
-  const at = (value: string): [string, string] =>
-    scope
-      ? [
-          `${T.and}(${byKey}, ${T.eq}(${table}.${tenant}, ${value}))`,
-          `{ ${corr}: key, ${tenant}: ${value} }`,
-        ]
-      : [byKey, `{ ${corr}: key }`];
+  // The one instance of `key` a run works on.
+  const oneRow = scope
+    ? [
+        `${T.and}(${byKey}, tenant === null ? ${T.isNull}(${table}.${tenant}) : ${T.eq}(${table}.${tenant}, tenant))`,
+        `{ ${corr}: key, ${tenant}: tenant }`,
+      ]
+    : [byKey, `{ ${corr}: key }`];
+  // The rows a caller may read: its tenant's, and those no tenant started where the
+  // header gate allows it.
+  const visible = !scope
+    ? undefined
+    : usingMikro
+      ? scope.tenantlessReadable
+        ? `$or: [{ ${tenant}: { $in: tenants } }, { ${tenant}: null }]`
+        : `${tenant}: { $in: tenants }`
+      : scope.tenantlessReadable
+        ? `${T.or}(${T.inArray}(${table}.${tenant}, tenants), ${T.isNull}(${table}.${tenant}))`
+        : `${T.inArray}(${table}.${tenant}, tenants)`;
 
   const list = usingMikro
-    ? `await conn.find(${rowClass}, {${scope ? ` ${tenant}: { $in: tenants } ` : ""}})`
-    : `await conn.select().from(${table})${scope ? `.where(${T.inArray}(${table}.${tenant}, tenants))` : ""}`;
+    ? `await conn.find(${rowClass}, {${visible ? ` ${visible} ` : ""}})`
+    : `await conn.select().from(${table})${visible ? `.where(${visible})` : ""}`;
   // What every read answers for a `row` it found: the state a body computes with.
   const fromRow = codec.map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx)}`).join(", ");
   // The row is narrowed before any spread: asserting the whole literal fails
@@ -413,11 +394,7 @@ function rowStore(
               {
                 rowType: state,
                 source: usingMikro ? rowClass : table,
-                where: !scope
-                  ? undefined
-                  : usingMikro
-                    ? `{ ${tenant}: { $in: tenants } }`
-                    : `${T.inArray}(${table}.${tenant}, tenants)`,
+                where: usingMikro && visible ? `{ ${visible} }` : visible,
                 order: [corr, ...(tenant ? [tenant] : [])],
                 rows:
                   own.length > 0
@@ -430,16 +407,16 @@ function rowStore(
             )
           : []),
         `    async get(key: string): Promise<${state} | undefined> {`,
-        // A key can name the caller's own instance and a tenant-less one; the
-        // empty name sorts last.
+        // A key can name the caller's own instance and a tenant-less one; null
+        // sorts last.
         ...(scope && usingMikro
           ? [
-              `      const [row] = await conn.find(${rowClass}, { ${corr}: key, ${tenant}: { $in: tenants } }, { orderBy: { ${tenant}: "desc" }, limit: 1 });`,
+              `      const [row] = await conn.find(${rowClass}, { ${corr}: key, ${visible} }, { orderBy: { ${tenant}: "asc" }, limit: 1 });`,
             ]
           : read(
-              scope ? `${T.and}(${byKey}, ${T.inArray}(${table}.${tenant}, tenants))` : byKey,
-              at("")[1],
-              scope ? `.orderBy(${T.desc}(${table}.${tenant}))` : "",
+              visible ? `${T.and}(${byKey}, ${visible})` : byKey,
+              oneRow[1]!,
+              scope ? `.orderBy(${table}.${tenant})` : "",
             ).map((l) => `      ${l}`)),
         "      if (!row) return undefined;",
         ...own.map((l) => `      ${l}`),
@@ -464,26 +441,22 @@ function rowStore(
     ...runHead(wf, scope, args),
     `    async load(key: string): Promise<${state} | undefined> {`,
     holdLine(wf, scope !== undefined),
-    ...read(...at("tenant")).map((l) => `      ${l}`),
+    ...read(oneRow[0]!, oneRow[1]!).map((l) => `      ${l}`),
     "      if (!row) return undefined;",
     ...own.map((l) => `      ${l}`),
     `      return ${inState};`,
     "    },",
-    ...(scope
-      ? [
-          ...PREDATES,
-          ...read(...at(JSON.stringify(INSTANCE_UNKNOWN_TENANT))).map((l) => `      ${l}`),
-          `      return row !== ${usingMikro ? "null" : "undefined"};`,
-          "    },",
-        ]
-      : []),
     `    async save(state: ${state}): Promise<void> {`,
     ...(objects.length > 0
       ? [`      const { ${objects.map((n) => `${n}: _${n}`).join(", ")}, ...rest } = state;`]
       : []),
     `      const row = { ${toRow} };`,
     usingMikro
-      ? `      await conn.upsert(${rowClass}, row);`
+      ? scope
+        ? // The ORM finds a row to update by its primary key, and this key may
+          // hold a null.  `load` holds the instance, so nothing comes between.
+          `      if ((await conn.nativeUpdate(${rowClass}, ${oneRow[1]!.replace(": key,", `: row.${corr},`)}, row)) === 0) await conn.insert(${rowClass}, row);`
+        : `      await conn.upsert(${rowClass}, row);`
       : `      await conn.insert(${table}).values(row).onConflictDoUpdate({ target: ${target}, set: row });`,
     "    },",
     "  };",

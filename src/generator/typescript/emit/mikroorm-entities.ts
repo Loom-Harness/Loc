@@ -27,6 +27,7 @@ import {
   storedColumns,
 } from "../../../ir/plan/stored-columns.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { eventLogTenantClass } from "../../../ir/plan/tenant-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import { absenceProbe } from "../../../ir/plan/value-object-columns.js";
 import type {
@@ -1038,8 +1039,11 @@ function workflowStateColumns(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): Mi
         ]
       : fieldColumns(f, ctx, "state"),
   );
-  // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
-  if (wf.instanceTenancy) cols.unshift({ ...TEXT(RUNTIME_ROW_TENANT), primary: true });
+  // The instance's tenant, which leads its key (`workflowInstanceRowScope`).  The ORM
+  // wants a primary key and the table has none, since an instance may have no tenant:
+  // the store writes the row by both columns itself.
+  if (wf.instanceTenancy)
+    cols.unshift(TENANT(RUNTIME_ROW_TENANT, { nullable: true, primary: true }));
   return cols;
 }
 
@@ -1346,11 +1350,16 @@ export function renderMikroEntities(
   for (const owner of eventLogOwners) {
     const cls = eventRowClassOf(owner);
     const schemaName = `${cls}Schema`;
-    // An `eventSourced` workflow's stream carries its instance's tenant
-    // (`workflowInstanceRowScope`).
-    const tenant = (ctx.workflows ?? []).some(
-      (wf) => wf.eventSourced && wf.instanceTenancy && streamOwner(wf.name) === owner,
+    // The tenant of a stream that has one.  A project's contexts are merged here, so
+    // the class is asked for this log's own streams.
+    const tenancy = eventLogTenantClass(
+      {
+        aggregates: aggs.filter((a) => streamOwner(a.name) === owner),
+        workflows: (ctx.workflows ?? []).filter((w) => streamOwner(w.name) === owner),
+      },
+      { tenancy: undefined },
     );
+    const tenant = tenancy === "none" ? undefined : eventLogTenantMetadata(ctx)[0]!;
     schemaNames.push(schemaName);
     blocks.push(
       lines(
@@ -1372,7 +1381,9 @@ export function renderMikroEntities(
         "  type!: string;",
         "  data!: unknown;",
         "  occurredAt!: Date;",
-        ...(tenant ? eventLogTenantMetadata(ctx).map((m) => `  ${m.field}?: string | null;`) : []),
+        ...(tenant
+          ? [`  ${tenant.field}${tenancy === "tenant" ? "!: string" : "?: string | null"};`]
+          : []),
         "}",
         "",
         `export const ${schemaName} = new ${mikroCore("EntitySchema")}<${cls}>({`,
@@ -1393,9 +1404,9 @@ export function renderMikroEntities(
         '    data: { type: "json", columnType: "jsonb" },',
         '    occurredAt: { type: "Date", columnType: "timestamptz" },',
         ...(tenant
-          ? eventLogTenantMetadata(ctx).map(
-              (m) => `    ${m.field}: { type: "string", nullable: true },`,
-            )
+          ? [
+              `    ${tenant.field}: { type: "uuid"${tenancy === "tenant" ? "" : ", nullable: true"} },`,
+            ]
           : []),
         "  },",
         "});",

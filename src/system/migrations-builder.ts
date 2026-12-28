@@ -12,7 +12,6 @@ import {
   projectionTableName,
   tableNameFor,
 } from "../ir/enrich/storage-names.js";
-import { eventLogCarriesTenant, STREAM_TENANT_METADATA } from "../ir/enrich/stream-tenancy.js";
 import { crossContextForeignKeys } from "../ir/plan/cross-context-fk.js";
 import { DELIVERY_COLUMNS, DELIVERY_KEY_INDEX } from "../ir/plan/delivery.js";
 import {
@@ -32,6 +31,7 @@ import {
   hasStateRow,
   inboxDedupes,
   keepsSendResults,
+  workflowStreamType,
 } from "../ir/plan/index.js";
 import {
   chainKey,
@@ -46,7 +46,7 @@ import {
   RATE_LIMIT_COLUMNS,
   RATE_LIMIT_PRIMARY_KEY,
 } from "../ir/plan/rate-limit.js";
-import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
+import { instanceKeyIndex, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
   elementColumns,
   type ListPlace,
@@ -68,6 +68,7 @@ import {
   systemTablesOfHost,
 } from "../ir/plan/system-tables.js";
 import { frozenTenantIndexes, tableReadsByTenant } from "../ir/plan/tenant-index.js";
+import { eventLogTenantClass } from "../ir/plan/tenant-tables.js";
 import { uniqueKeyFields } from "../ir/plan/unique-key.js";
 import { recordsUploads, UPLOAD_COLUMNS, UPLOAD_PRIMARY_KEY } from "../ir/plan/upload-records.js";
 import type {
@@ -473,12 +474,7 @@ export function schemaFromModule(
       ctx.aggregates.some((a) => a.persistedAs === "eventLog") ||
       ctx.workflows.some((w) => w.eventSourced);
     if (hasEventStream) {
-      const t = eventLogTableForStream(
-        snake(ctx.name),
-        module.name,
-        eventLogCarriesTenant(ctx) ||
-          ctx.workflows.some((w) => w.eventSourced && w.instanceTenancy),
-      );
+      const t = eventLogTableForStream(snake(ctx.name), module.name, eventLogTenantColumn(ctx));
       if (ctxSchema !== undefined) t.schema = ctxSchema;
       tables.push(t);
     }
@@ -1051,26 +1047,42 @@ function workflowStateTableShape(
     }
     for (const mapped of columnsForField(f, types, "state", wf.name)) columns.push(mapped.column);
   }
-  // The instance's tenant leads its key.  A row the column is added under takes
-  // the unknown-tenant marker, which no read admits.
+  // The instance's tenant leads its key.  An instance no tenant started has none,
+  // so the key is a unique index: a primary key takes no null.
   const key = columnNamed(wf.stateFields ?? [], corr);
   const scope = workflowInstanceRowScope(wf);
-  if (scope) {
-    columns.push({
-      name: scope.column,
-      type: { kind: "text" },
-      nullable: false,
-      default: `'${INSTANCE_UNKNOWN_TENANT}'`,
-    });
+  if (!scope) {
+    return {
+      name: tableName,
+      ownerModule,
+      columns,
+      primaryKey: [key],
+      foreignKeys: [],
+      indexes: [],
+    };
   }
+  columns.push({
+    name: scope.column,
+    type: tenantColumnType(),
+    nullable: true,
+    requiredOfStored: `${quoteIdent(scope.column)} IS NOT NULL`,
+  });
   return {
     name: tableName,
     ownerModule,
     columns,
-    primaryKey: scope ? [scope.column, key] : [key],
-    ...(scope ? { rekeyable: true as const } : {}),
+    primaryKey: [],
+    rekeyable: true,
     foreignKeys: [],
-    indexes: [],
+    indexes: [
+      {
+        name: instanceKeyIndex(tableName),
+        table: tableName,
+        columns: [scope.column, key],
+        unique: true,
+        nullsNotDistinct: true,
+      },
+    ],
   };
 }
 
@@ -1308,6 +1320,28 @@ function documentTableForAggregate(
   };
 }
 
+/** The tenant column of `ctx`'s event log, when a stream in it has a tenant.
+ *  Nullable where the log also holds streams that belong to none.  A frozen
+ *  backend's column stays nullable text. */
+function eventLogTenantColumn(ctx: EnrichedBoundedContextIR): ColumnShape | undefined {
+  const cls = eventLogTenantClass(ctx, { tenancy: undefined });
+  if (cls === "none") return undefined;
+  const live = columnNamingInForce() !== "field-name";
+  const scoped = ctx.workflows
+    .filter((w) => w.eventSourced && workflowInstanceRowScope(w))
+    .map((w) => `'${workflowStreamType(w)}'`);
+  return {
+    name: TENANT_COLUMN,
+    type: tenantColumnType(),
+    nullable: !live || cls === "mixed",
+    ...(live && scoped.length > 0
+      ? {
+          requiredOfStored: `${quoteIdent(TENANT_COLUMN)} IS NOT NULL OR "stream_type" NOT IN (${scoped.join(", ")})`,
+        }
+      : {}),
+  };
+}
+
 /** The single per-context append-only event log `<ctx>_events`
  *  (event-log-architecture.md) — the shared event-sourcing store, one table per
  *  bounded context, holding every `persistedAs: eventLog` aggregate stream AND
@@ -1324,7 +1358,7 @@ function documentTableForAggregate(
 function eventLogTableForStream(
   snakeCtxName: string,
   ownerModule: string,
-  carriesTenant: boolean,
+  tenant: ColumnShape | undefined,
 ): TableShape {
   const tableName = eventLogTable(snakeCtxName);
   return {
@@ -1338,16 +1372,7 @@ function eventLogTableForStream(
       { name: "type", type: { kind: "text" }, nullable: false },
       { name: "data", type: { kind: "json" }, nullable: false },
       { name: "occurred_at", type: { kind: "datetime" }, nullable: false, default: "now()" },
-      // Stream tenant metadata (`stream-tenancy.ts`): nullable, because the
-      // log's other streams (a `crossTenant` aggregate, an `eventSourced`
-      // workflow) carry none.
-      ...(carriesTenant
-        ? STREAM_TENANT_METADATA.map((m) => ({
-            name: m.column,
-            type: { kind: "text" as const },
-            nullable: true,
-          }))
-        : []),
+      ...(tenant ? [tenant] : []),
     ],
     primaryKey: ["stream_type", "stream_id", "version"],
     foreignKeys: [],
@@ -1407,20 +1432,15 @@ interface DiffBuckets {
   addCheck: MigrationStep[];
 }
 
-/** Replace the primary key of a surviving table whose key may change (a
- *  workflow's instance table, which gains its tenant), once the new key columns
- *  exist. */
+/** Drop the primary key of a surviving instance table that gains its tenant: a
+ *  unique index holds the new key. */
 function rekeyTableSteps(prev: TableShape, next: TableShape): MigrationStep[] {
-  if (!next.rekeyable || prev.primaryKey.join(",") === next.primaryKey.join(",")) return [];
+  if (!next.rekeyable || prev.primaryKey.length === 0) return [];
   const table = qualifiedSql(next.schema, next.name);
   return [
     {
       op: "sqlExec",
       sql: `ALTER TABLE ${table} DROP CONSTRAINT ${quoteIdent(`${prev.name}_pkey`)};`,
-    },
-    {
-      op: "sqlExec",
-      sql: `ALTER TABLE ${table} ADD PRIMARY KEY (${next.primaryKey.map(quoteIdent).join(", ")});`,
     },
   ];
 }
@@ -1607,6 +1627,17 @@ function isDiffableColumn(c: ColumnShape): boolean {
   return c.valueArrayChildTable === undefined;
 }
 
+/** Fail the migration on a stored row that does not meet `condition`: a check
+ *  constraint reads every row as it is added, and goes again. */
+function storedRowsMeet(t: TableShape, column: string, condition: string): MigrationStep[] {
+  const table = qualifiedSql(t.schema, t.name);
+  const name = quoteIdent(`${t.name}_${column}_known`);
+  return [
+    { op: "sqlExec", sql: `ALTER TABLE ${table} ADD CONSTRAINT ${name} CHECK (${condition});` },
+    { op: "sqlExec", sql: `ALTER TABLE ${table} DROP CONSTRAINT ${name};` },
+  ];
+}
+
 function diffTable(
   prev: TableShape,
   next: TableShape,
@@ -1740,6 +1771,8 @@ function diffTable(
             ? { op: "addColumn", table: next.name, schema, column: c, ifNotExists: true }
             : { op: "addColumn", table: next.name, schema, column: c },
       );
+      if (c.requiredOfStored !== undefined)
+        buckets.addColumn.push(...storedRowsMeet(next, c.name, c.requiredOfStored));
     }
   }
   // Type / nullable alters — only for columns present on both sides.
@@ -1902,6 +1935,7 @@ function indexRenamed(
 ): boolean {
   if (di.unique !== ai.unique) return false;
   if ((di.predicate ?? "") !== (ai.predicate ?? "")) return false;
+  if (di.nullsNotDistinct !== ai.nullsNotDistinct) return false;
   if (di.using !== ai.using) return false;
   const mapCol = (c: string): string => colRename.get(c) ?? c;
   const dCols = di.columns.map(mapCol);

@@ -117,13 +117,6 @@ export function workflowInstanceTarget(context: string, workflow: string): RowSc
   return { kind: "workflowInstance", context, workflow };
 }
 
-/** The stored tenant of an instance a tenant-less frame started (a shared event,
- *  a timer tick). */
-export const INSTANCE_NO_TENANT = "";
-/** The stored tenant of a row written before the column existed, whose tenant
- *  cannot be derived.  It is not tenant-less: nobody reads it. */
-export const INSTANCE_UNKNOWN_TENANT = "?";
-
 export interface WorkflowInstanceRowScope extends StreamTenantMetadataField {
   /** The header gate reads token permissions alone, so a caller it admits
    *  also reads the tenant-less instances. */
@@ -135,7 +128,7 @@ export interface WorkflowInstanceRowScope extends StreamTenantMetadataField {
  *
  *  An instance is keyed by (tenant, correlation key).  A row carries the tenant of
  *  what started it, the starter's for a command `create` and the event's for an
- *  event trigger, or {@link INSTANCE_NO_TENANT}.  A read admits the caller's own
+ *  event trigger, or null.  A read admits the caller's own
  *  tenant's rows, and the tenant-less ones when `tenantlessReadable`; no rung is
  *  written on a workflow, so nothing else reaches a row.  The header gate is the
  *  entry's ladder. */
@@ -144,6 +137,10 @@ export function workflowInstanceRowScope(
 ): WorkflowInstanceRowScope | undefined {
   return wf.instanceTenancy ? { ...STREAM_TENANT_METADATA[0], ...wf.instanceTenancy } : undefined;
 }
+
+/** The unique index that holds the key `(tenant, correlation key)` of a scoped
+ *  instance table: a primary key takes no null. */
+export const instanceKeyIndex = (table: string): string => `${table}_key`;
 
 /** The rows a handler, workflow or reactor body reaches: the aggregates it
  *  reaches through a repository, in `reposNeeded` order, then the rows of every

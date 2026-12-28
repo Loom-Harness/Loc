@@ -4,11 +4,7 @@ import {
   partTableName,
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
-import {
-  eventLogTenantMetadata,
-  isTenantScopedStream,
-  type StreamTenantMetadataField,
-} from "../../../ir/enrich/stream-tenancy.js";
+import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
 import {
   DELIVERY_COLUMNS,
   DELIVERY_KEY_INDEX,
@@ -16,7 +12,7 @@ import {
 } from "../../../ir/plan/delivery.js";
 import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, hasStateRow } from "../../../ir/plan/index.js";
-import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
+import { instanceKeyIndex, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import {
   elementColumns,
   lineageColumn,
@@ -25,6 +21,7 @@ import {
 } from "../../../ir/plan/stored-columns.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { tableTenantReadField } from "../../../ir/plan/tenant-index.js";
+import { eventLogTenantClass, type TenantClass } from "../../../ir/plan/tenant-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import type {
   AggregateIR,
@@ -318,19 +315,17 @@ export function renderSchema(
   // table shared by every `persistedAs: eventLog` aggregate and every
   // `eventSourced` workflow of the context, discriminated by `stream_type`.
   // An aggregate's binding fixes the schema, else the workflow schema resolver.
-  let eventLog: { schema?: string; tenant?: readonly StreamTenantMetadataField[] } | undefined;
+  let eventLog: { schema?: string } | undefined;
   for (const agg of ctx.aggregates) {
     if (agg.persistedAs !== "eventLog") continue;
     eventLog ??= { schema: schemaFor(agg) };
-    // A tenant-scoped stream puts the tenant metadata columns on its log.
-    if (isTenantScopedStream(agg)) eventLog.tenant = eventLogTenantMetadata(ctx);
   }
   for (const wf of ctx.workflows) {
     if (!wf.eventSourced) continue;
     eventLog ??= { schema: registerSchema(opts.resolveWorkflowSchema?.(wf)) };
-    if (wf.instanceTenancy) eventLog.tenant = eventLogTenantMetadata(ctx);
   }
-  if (eventLog) tables.push(emitEventLogTable(ctx.name, eventLog));
+  if (eventLog)
+    tables.push(emitEventLogTable(ctx.name, { ...eventLog, tenant: eventLogTenant(ctx) }));
   // Persisted workflow-correlation state (workflow-and-applier.md A2-S2):
   // one row per running workflow instance, keyed by the correlation field, with
   // the saga state fields as columns.  Emitted for any workflow that declares a
@@ -837,11 +832,10 @@ function emitWorkflowStateTable(
   }
   // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
   if (scope) {
-    const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
-    lines.push(`  ${scope.field}: ${T.text}("${scope.column}").notNull().default(${unknown}),`);
+    lines.push(`  ${scope.field}: ${tenantColumn(scope.column)},`);
     lines.push(`}, (table) => ({`);
     lines.push(
-      `  ${constName}Pk: ${T.primaryKey}({ columns: [table.${scope.field}, table.${wf.correlationField}] }),`,
+      `  ${constName}Key: ${T.unique}("${instanceKeyIndex(tableName)}").on(table.${scope.field}, table.${wf.correlationField}).nullsNotDistinct(),`,
     );
     lines.push(`}));`);
   } else {
@@ -859,9 +853,21 @@ function emitWorkflowStateTable(
  *  position in the stream (1-based, gap-free).  `type` discriminates the
  *  event for the fold; `data` is the event payload.  No global sequence in
  *  the MVP — `(stream_id, version)` ordering is all fold-from-zero needs. */
+interface EventLogTenant {
+  readonly field: string;
+  readonly column: string;
+  readonly class: TenantClass;
+}
+
+/** The tenant column of `ctx`'s event log, when a stream in it has a tenant. */
+function eventLogTenant(ctx: BoundedContextIR): EventLogTenant | undefined {
+  const cls = eventLogTenantClass(ctx, { tenancy: undefined });
+  return cls === "none" ? undefined : { ...eventLogTenantMetadata(ctx)[0]!, class: cls };
+}
+
 function emitEventLogTable(
   name: string,
-  options: { schema?: string; tenant?: readonly StreamTenantMetadataField[] } = {},
+  options: { schema?: string; tenant?: EventLogTenant } = {},
 ): string {
   const tableName = eventLogTable(name);
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
@@ -883,7 +889,11 @@ function emitEventLogTable(
     // `tenantOwned` stream shares this log; null on every other stream's rows.
     // Property names match the aggregate's `tenantOwned` fields, so the
     // tenancy read restriction lowers over this table unchanged.
-    ...(options.tenant ?? []).map((m) => `  ${m.field}: ${T.text}("${m.column}"),`),
+    ...(options.tenant
+      ? [
+          `  ${options.tenant.field}: ${tenantColumn(options.tenant.column)}${options.tenant.class === "tenant" ? ".notNull()" : ""},`,
+        ]
+      : []),
     `}, (table) => ({`,
     `  ${constName}Pk: ${T.primaryKey}({ columns: [table.streamType, table.streamId, table.version] }),`,
     // The replay cursor's index, as the migration creates it.

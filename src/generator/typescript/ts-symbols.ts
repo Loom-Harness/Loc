@@ -212,6 +212,7 @@ const TS_SYM = {
   date: tsNamed("drizzle-orm/pg-core", "date"),
   uuid: tsNamed("drizzle-orm/pg-core", "uuid"),
   index: tsNamed("drizzle-orm/pg-core", "index"),
+  unique: tsNamed("drizzle-orm/pg-core", "unique"),
   uniqueIndex: tsNamed("drizzle-orm/pg-core", "uniqueIndex"),
   primaryKey: tsNamed("drizzle-orm/pg-core", "primaryKey"),
   jsonb: tsNamed("drizzle-orm/pg-core", "jsonb"),

@@ -172,8 +172,13 @@ export async function run() {
     await undo((h) => W.openTabRun(h, reaction(ACME)).save({ ...again, total: new Decimal(1) }));
     check("state: a run that rolls back leaves the row as it was", (await W.openTabRun(db, reaction(ACME)).load(BILL)).total.eq("10.75"));
 
-    // --- instances no tenant started, and those from before instances had one
+    // --- instances no tenant started, and those whose tenant is unknown
     await W.openNoticeRun(db, reaction(null)).save({ ruleId: RULE });
+    await W.openNoticeRun(db, reaction(null)).save({ ruleId: RULE });
+    const unowned = await q("select tenant_id from billing.notices");
+    check("tenant-less: stored with no tenant, one row per key", same(unowned, [{ tenant_id: null }]), unowned);
+    const twice = await q("insert into billing.notices (tenant_id, rule_id) values (null, '" + RULE + "')").then(() => "stored", (e) => String(e.cause?.message ?? e.message));
+    check("tenant-less: the database refuses a second row of its key", /unique|duplicate/.test(twice), twice);
     await W.openTabRun(db, reaction(null)).save({ billId: RULE, total: new Decimal(3), rate: 1 });
     await W.openDigestRun(db, reaction(null)).append(RULE, [{ type: "Listed", ruleId: RULE }]);
     check("tenant-less: read by any tenant through a gate on token permissions",
@@ -183,25 +188,18 @@ export async function run() {
         (await W.openDigestInstances(db, caller(GLOBEX)).get(RULE))?.listed === 1);
     check("tenant-less: read by nobody without such a gate, a caller with no tenant included",
       (await W.openTabInstances(db, caller(GLOBEX)).get(RULE)) === undefined &&
-        (await W.openTabInstances(db, caller("")).all()).length === 0 &&
         (await W.openTabInstances(db, caller(null)).all()).length === 0);
     await W.openDigestRun(db, reaction(ACME)).append(RULE, [{ type: "Listed", ruleId: RULE }, { type: "Listed", ruleId: RULE }]);
     check("tenant-less: a caller's own instance is read before a tenant-less one of its key",
       (await W.openDigestInstances(db, caller(ACME)).get(RULE))?.listed === 2);
 
-    await q("insert into billing.notices (tenant_id, rule_id) values ('?', 'c0000000-0000-4000-8000-000000000002')");
-    await q("insert into billing.tabs (tenant_id, bill_id, total, rate) values ('?', 'c0000000-0000-4000-8000-000000000002', 1, 1)");
-    await q("insert into billing.billing_events (stream_type, stream_id, version, type, data) values ('Digest', 'c0000000-0000-4000-8000-000000000002', 1, 'Listed', '{}')");
+    // A stream whose id has no tenant part: nothing says whose it is.
     const OLD = "c0000000-0000-4000-8000-000000000002";
-    const notices = W.openNoticeRun(db, reaction(null));
-    const digests = W.openDigestRun(db, reaction(null));
-    check("unknown tenant: neither read nor resumed, and a run can tell",
-      (await W.openNoticeInstances(db, caller("?")).get(OLD)) === undefined &&
-        (await W.openDigestInstances(db, caller("?")).get(OLD)) === undefined &&
-        (await W.openTabInstances(db, caller("?")).get(OLD)) === undefined &&
-        (await notices.load(OLD)) === undefined && !(await digests.load(OLD)).started &&
-        (await notices.predatesTenants(OLD)) && (await digests.predatesTenants(OLD)) &&
-        !(await notices.predatesTenants(RULE)) && !(await digests.predatesTenants(RULE)));
+    await q("insert into billing.billing_events (stream_type, stream_id, version, type, data) values ('Digest', '" + OLD + "', 1, 'Listed', '{}')");
+    const gated = W.openDigestInstances(db, caller(GLOBEX));
+    check("unknown tenant: a stream is neither listed, read nor resumed",
+      (await gated.all()).length === 1 && (await gated.get(OLD)) === undefined &&
+        !(await W.openDigestRun(db, reaction(null)).load(OLD)).started, await gated.all());
 
     // --- streams
     const fresh = await W.openJournalRun(db, reaction(ACME)).load(BILL);
@@ -275,8 +273,8 @@ export async function run() {
       const [slow, beside] = [pass(async () => { await new Promise((r) => setTimeout(r, 300)); }), new Promise((r) => setTimeout(r, 100)).then(() => pass())];
       check("outbox: two relays never take one message", same([(await slow).sent, (await beside).sent], [["m2"], []]));
     } else {
-      const effect = (h, total) => W.openTabRun(h, reaction("effect")).save({ billId: BILL, total: new Decimal(total), rate: 1 });
-      const effected = async () => (await W.openTabRun(db, reaction("effect")).load(BILL))?.total?.toString();
+      const effect = (h, total) => W.openTabRun(h, reaction(INITECH)).save({ billId: BILL, total: new Decimal(total), rate: 1 });
+      const effected = async () => (await W.openTabRun(db, reaction(INITECH)).load(BILL))?.total?.toString();
       await box.record([message("e")]);
       await pass(async (m, h) => { await effect(h, 1); throw new Error("no"); }, { limit: 1 });
       check("per key: a failed listener's effects go back", (await effected()) === undefined);

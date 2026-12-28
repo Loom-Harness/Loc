@@ -84,6 +84,11 @@ export interface ColumnShape {
    *  Not persisted: `canonicalSnapshot` strips it (the persisted `default`
    *  is what the database holds).  Optional ⇒ `schemaVersion` stays 1. */
   addColumnDefault?: string;
+  /** The condition every stored row must meet once this column exists, set where a
+   *  null would say something no stored row is known to mean (an instance's tenant).
+   *  The add-column diff checks it, so the migration fails on such a row.
+   *  Derivation-only, exactly like `addColumnDefault`. */
+  requiredOfStored?: string;
   /** The built-in capability that contributed this column (`softDeletable`'s
    *  `is_deleted`, `tenantOwned`'s `tenant_id`, `timestamped` / `attributed`'s stamps) — the
    *  author never declared it, so when it arrives on a populated table the
@@ -143,6 +148,9 @@ export interface IndexShape {
    *  column for the containment operator `@>` alone (`jsonb_path_ops`), the
    *  question the lookup of a file's holders asks (`fileIndexes`). */
   using?: "gin";
+  /** On a unique index over a nullable `tenant_id`: two rows without a tenant and
+   *  with one key are the same row (`NULLS NOT DISTINCT`). */
+  nullsNotDistinct?: true;
 }
 
 /** What a {@link CheckShape} enforces.  The kind decides which backends carry

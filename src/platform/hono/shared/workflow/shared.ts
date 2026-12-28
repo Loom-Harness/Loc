@@ -20,7 +20,7 @@ import {
   withReadRepoRepos,
 } from "../../../../ir/plan/index.js";
 import { queryMethodName } from "../../../../ir/plan/query-method.js";
-import { INSTANCE_NO_TENANT, workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
+import { workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
 import { namesBound } from "../../../../ir/plan/workflow-names.js";
 import type { StartAnswer, WorkflowStart } from "../../../../ir/plan/workflow-start.js";
 import type {
@@ -102,9 +102,7 @@ export const OUTBOX = TS_RUNTIME.outboxTable;
 /** Announce an instance's key through the dispatcher, which holds it until the
  *  write commits (`workflowNotice`, `http/realtime.ts`). */
 export function announceInstance(wf: WorkflowIR, key: string, pad: string): string {
-  const org = workflowInstanceRowScope(wf)
-    ? `, ${WORK}.caller.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)}`
-    : "";
+  const org = workflowInstanceRowScope(wf) ? `, ${WORK}.caller.tenant` : "";
   const notice = `${ref(tsNamed(NODE_MODULES.realtime, "workflowNotice"))}(${JSON.stringify(noticeType(wf.name))}, String(${key})${org})`;
   return raiseCollected(pad, `[${notice}]`);
 }
