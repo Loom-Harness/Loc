@@ -31,7 +31,7 @@ export function mikroPreconditionGuardedWrite(
 ): string[] {
   const host = { stored: storedColumn, writer: "aggregate" };
   const guard = writeGuard(agg, "update", host);
-  const where = `{ ${mikroRootTenant(agg, "save")}id: aggregate.id as string${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
+  const where = `{ id: aggregate.id as string${mikroRootTenant(agg, "save")}${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
   return [
     ...expectedLocalLine(agg, "aggregate", "    "),
     `    if (isNew) {`,
@@ -75,7 +75,7 @@ export function mikroPreconditionDeleteMethod(
   const guard = writeGuard(agg, "delete", host);
   const token = savePreconditionTokenField(agg);
   const param = token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : "";
-  const where = `{ ${mikroRootTenant(agg, "delete")}id: id as string${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
+  const where = `{ id: id as string${mikroRootTenant(agg, "delete")}${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
   return [
     `  async #delete(id: ${opts.idType}${deletedTenantParam(agg)}${param}): Promise<void> {`,
     ...(reads
@@ -115,7 +115,7 @@ export function mikroRowVersionDeleteMethod(
   agg: AggregateIR,
   opts: { idType: string; row: string; cleanup: readonly string[] },
 ): string[] {
-  const where = `{ ${mikroRootTenant(agg, "delete")}id: id as string, ...(expectedVersion === undefined ? {} : { rowVersion: expectedVersion }) }`;
+  const where = `{ id: id as string${mikroRootTenant(agg, "delete")}, ...(expectedVersion === undefined ? {} : { rowVersion: expectedVersion }) }`;
   return [
     `  async #delete(id: ${opts.idType}${deletedTenantParam(agg)}, expectedVersion?: number): Promise<void> {`,
     ...deleteLines(

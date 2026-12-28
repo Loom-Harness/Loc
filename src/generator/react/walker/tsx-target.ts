@@ -28,6 +28,7 @@ import { exactOperandText } from "../../../util/exact-decimal.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
 import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";
 import { routeHookName, routeWriteHookName } from "../../_frontend/routes-module.js";
+import { S } from "../../_frontend/ts-frontend-symbols.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
 import type { DetectedApiCall } from "../../_walker/api-hook-detector.js";
@@ -639,8 +640,7 @@ export const tsxTarget: LiveWalkerTarget = {
     const { precision, scale } = sizeOf(held);
     // A record's own value has the digits of its type; any other may have more.
     if (e.kind === "member" && isSize(e.memberType, precision, scale)) return given;
-    addImport(ctx, "../lib/schemas", "sentDecimal");
-    return `sentDecimal(${given}, ${precision}, ${scale})`;
+    return `${S.sentDecimal}(${given}, ${precision}, ${scale})`;
   },
 
   // --- Type-default seam --------------------------------------------------

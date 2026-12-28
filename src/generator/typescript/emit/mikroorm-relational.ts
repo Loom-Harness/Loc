@@ -828,7 +828,7 @@ export function renderMikroRepository(
     `      await em.insert(${row}, ${insertValues});`,
     savedVersionOnInsert("      "),
     `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { ${mikroRootTenant(agg, "save")}id: aggregate.id as string, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
+    `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string${mikroRootTenant(agg, "save")}, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
     `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
     savedVersionOnUpdate("      "),
     `    }`,
@@ -863,7 +863,7 @@ export function renderMikroRepository(
     `    if (isNew) {`,
     `      await em.insert(${row}, ${audited ? stampInsertCall(agg, saveProjection, workStamp()) : saveProjection});`,
     `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { ${mikroRootTenant(agg, "save")}id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate}, { filters: false });`,
+    `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string${mikroRootTenant(agg, "save")} }, ${audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate}, { filters: false });`,
     rowGone("      ", "affected === 0", agg.name),
     `    }`,
   ];
@@ -1067,7 +1067,7 @@ export function renderMikroRepository(
                 [
                   // The root goes first, as a save locks it first: the other order
                   // deadlocks with a save that is writing the parts.
-                  `    await em.nativeDelete(${row}, { ${mikroRootTenant(agg, "delete")}id: id as string }, { filters: false });`,
+                  `    await em.nativeDelete(${row}, { id: id as string${mikroRootTenant(agg, "delete")} }, { filters: false });`,
                 ],
                 deleteCleanup(),
               ),
@@ -1076,7 +1076,7 @@ export function renderMikroRepository(
           : lines(
               `  async #delete(id: ${TT.Ids}.${agg.name}Id${deletedTenantParam(agg)}): Promise<void> {`,
               ...queryLines([
-                `    await em.nativeDelete(${row}, { ${mikroRootTenant(agg, "delete")}id: id as string }, { filters: false });`,
+                `    await em.nativeDelete(${row}, { id: id as string${mikroRootTenant(agg, "delete")} }, { filters: false });`,
               ]),
               `  }`,
             )

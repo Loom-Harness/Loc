@@ -74,7 +74,7 @@ export function childWhere(agg: AggregateIR, table: string, conjuncts: string[])
 /** The members of a MikroORM filter: on the root's row, and on a row below it. */
 export const mikroRootTenant = (agg: AggregateIR, of: TenantOf): string => {
   const field = rowTenantField(agg);
-  return field ? `${field.name}: ${tenantIn(agg, of)}, ` : "";
+  return field ? `, ${field.name}: ${tenantIn(agg, of)}` : "";
 };
 export const mikroChildTenant = (agg: AggregateIR, of: TenantOf): string =>
   rowTenantField(agg) ? `${RUNTIME_ROW_TENANT}: ${tenantIn(agg, of)}, ` : "";
