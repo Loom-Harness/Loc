@@ -33,7 +33,7 @@ describe("typescript generator — stdlib prelude", () => {
     // `.length` on a string is a CODE-POINT count (RS-31), so the inlined
     // prelude body spreads before measuring.
     expect(domain).toContain(
-      "get blank(): boolean { return ([...this._name.trim()].length === 0); }",
+      "get blank(): boolean { return [...this._name.trim()].length === 0; }",
     );
     expect(domain).toContain("[...this._name.trim()].length > 0");
     expect(domain).toContain('[...this._name].slice(0, (0) + (8)).join("")');
