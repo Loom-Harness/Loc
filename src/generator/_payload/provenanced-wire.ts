@@ -90,7 +90,7 @@ export const PROVENANCED_REQUEST_ERROR =
  *  the emitter's.
  *
  *  ```ts
- *  // Hono `toWire`
+ *  // node serializer
  *  const body = provenancedEntries("o.total", "o.total_provenance ?? null")
  *    .map(([k, v]) => `${k}: ${v}`).join(", ");   // → "value: o.total, lineage: o.total_provenance ?? null"
  *  ```

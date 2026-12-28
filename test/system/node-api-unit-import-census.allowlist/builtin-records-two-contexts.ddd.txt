@@ -1,2 +1,0 @@
-builtin-records-two-contexts.ddd d/shop-api/routes.ts repository sales/lead.repository
-builtin-records-two-contexts.ddd d/shop-api/routes.ts repository stock/item.repository

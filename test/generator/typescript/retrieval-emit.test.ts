@@ -118,12 +118,12 @@ const LOADS_SRC = `
 `;
 
 /** Body of one `async find<Name>(…)` method, bounded by the next class
- *  member (`async `, the `toWire` helper, or the class close). */
+ *  member (`async `, or the class close). */
 function runBody(repo: string, name: string): string {
   const start = repo.indexOf(`async ${name}(`);
   expect(start, `${name} method not found`).toBeGreaterThanOrEqual(0);
   const rest = repo.slice(start + 1);
-  const endRel = rest.search(/\n {2}(?:async |toWire\()|\n\}/);
+  const endRel = rest.search(/\n {2}async |\n\}/);
   return rest.slice(0, endRel === -1 ? rest.length : endRel);
 }
 

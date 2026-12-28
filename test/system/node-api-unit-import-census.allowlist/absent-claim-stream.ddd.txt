@@ -1,2 +1,0 @@
-absent-claim-stream.ddd d/shop-api/routes.ts repository directory/org.repository
-absent-claim-stream.ddd d/shop-api/routes.ts repository sales/entry.repository

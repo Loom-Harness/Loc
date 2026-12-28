@@ -1,4 +1,0 @@
-workflow-entry-gates.ddd d/desk-api/routes.ts repository desk/draft.repository
-workflow-entry-gates.ddd d/desk-api/routes.ts repository desk/ledger.repository
-workflow-entry-gates.ddd d/desk-api/routes.ts repository desk/ticket.repository
-workflow-entry-gates.ddd d/desk-api/routes.ts repository desk/vault.repository

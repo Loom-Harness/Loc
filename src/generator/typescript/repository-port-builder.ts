@@ -15,8 +15,8 @@
 // The port is ORM-neutral BY CONSTRUCTION: it is derived from the concrete
 // repo's PUBLIC method headers, which already name only domain types
 // (`Loaded<Agg>`, `Ids.<Agg>Id`, value objects, the principal `User`) — no Drizzle/`Tx`
-// vocabulary ever appears in a public signature.  Presentation (`toWire`) is
-// excluded (it is not part of the repository contract — audit note).
+// vocabulary ever appears in a public signature.  A repository serializes
+// nothing, so no presentation member can reach the port.
 //
 // A domain service changes no row, so its port has the READS only and they answer
 // the read-only `Loaded<Agg>`: a service can neither store a row nor run an
@@ -79,7 +79,6 @@ export interface RepoPortSpec {
 // This matches ONLY the public async methods of the repository class:
 //   - the constructor is not `async`;
 //   - `private async _loadAll()` starts with `private `, so it fails `^  async`;
-//   - `toWire(...)` is not `async`;
 //   - module-level serialiser functions are at 0-indent (`export function …`),
 //     never `  async name(`.
 // So a whole-file line scan yields exactly the port-eligible surface.
@@ -89,8 +88,7 @@ const PORT_HEADER_RE = /^ {2}async ([A-Za-z0-9_]+)\((.*)\):\s*(.+?)\s*\{$/;
  *  source for its public `async` method headers — `  async foo(a): Promise<X> {`
  *  becomes `  foo(a): Promise<X>;`.  A method that takes a marked row is a write, and
  *  takes nothing else here; the deletion by id is private.
- *  ORM-neutral by construction (public signatures name only domain types);
- *  presentation (`toWire`) is excluded because it is not `async`. */
+ *  ORM-neutral by construction (public signatures name only domain types). */
 export function portMembersFromSource(src: string, rows: PortRowTypes): RepoPortSpec["members"] {
   const reads: string[] = [];
   const writes: string[] = [];

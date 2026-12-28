@@ -1,2 +1,0 @@
-context-named-like-app.ddd claims/claims-api/routes.ts repository claims/clm.repository
-context-named-like-app.ddd claims/claims-api/routes.ts repository claims/ledger.repository

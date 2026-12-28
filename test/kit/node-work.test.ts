@@ -15,6 +15,7 @@ import {
   keep,
   kept,
   LateStoreCall,
+  mayWrite,
   own,
   type Raised,
   unboundedWork,
@@ -816,6 +817,18 @@ describe("the transaction of a request", () => {
       log.push("answered");
     });
     expect(log.slice(1)).toEqual(["checked", "1:begin", "1:a", "1:b", "answered", "1:commit"]);
+  });
+
+  it("tells whether it may write, in a body that joined it and in a savepoint too", async () => {
+    const seen = async (how: { reads: boolean }) =>
+      request([], how, async (work) => [
+        mayWrite(work),
+        await work.join(async (work) => mayWrite(work)),
+        await work.transaction(async (work) => mayWrite(work)),
+      ]);
+    expect(await seen(reads)).toEqual([false, false, false]);
+    expect(await seen(writes)).toEqual([true, true, true]);
+    await withWork(fake([]), ann, quiet, async (work) => expect(mayWrite(work)).toBe(false));
   });
 
   it("tells whether it is open", async () => {

@@ -258,6 +258,12 @@ class Work<out Caller> extends Handed<Caller> {
     return work.#unit.level !== undefined && work.#unit.db !== undefined;
   }
 
+  static mayWrite(work: Work<unknown>): boolean {
+    if (work.#unit.level === undefined) return false;
+    for (let u: Unit | undefined = work.#unit; u; u = u.within && now(u.within)) if (u.closes !== undefined) return false;
+    return true;
+  }
+
   static entered(work: Work<unknown>): Entry {
     return work.#unit.entry;
   }
@@ -695,6 +701,11 @@ export const kept = (work: Handed<unknown>, table: string, id: string): unknown 
 /** Whether the transaction of `work` is open.  What a request that only reads finds there
  *  is as old as its snapshot. */
 export const hasOpened = (work: Handed<unknown>): boolean => Work.hasOpened(own(work));
+
+/** Whether `work` stands in a transaction that may write.  A read claims its rows (`FOR
+ *  UPDATE`) only there: outside a transaction the lock ends with the statement, and the
+ *  database refuses it in a request that only reads, which is to see every row anyway. */
+export const mayWrite = (work: Handed<unknown>): boolean => Work.mayWrite(own(work));
 
 /** Runs `body` once the transaction `work` stands in has settled (`Work.afterwards`). */
 export const afterwards = (work: Handed<unknown>, body: () => Promise<void>): Promise<void> => own(work).afterwards(body);

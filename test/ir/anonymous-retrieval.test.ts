@@ -77,7 +77,7 @@ describe("anonymous retrieval — run(retrieval { where, sort, loads })", () => 
         for o in ys { }`),
     );
     const repo = [...files].find(([k]) => /order\.repository\.ts$/.test(k))?.[1] ?? "";
-    const wf = [...files].find(([k]) => /workflows\.ts$/.test(k))?.[1] ?? "";
+    const wf = [...files].find(([k]) => /\.workflow\.ts$/.test(k))?.[1] ?? "";
     expect(repo).toContain("const inRegionCriterion = (rgn: string) =>");
     expect(repo).toContain(".where(inRegionCriterion(rgn))");
     expect(wf).toContain(

@@ -11,7 +11,6 @@ import { readOrderFor } from "../../../ir/enrich/read-scope.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import { claimsReadRows } from "../../../ir/plan/delivery.js";
 import { hasSavePreconditions } from "../../../ir/plan/index.js";
-import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
 import { queryMethodName } from "../../../ir/plan/query-method.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
@@ -43,6 +42,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
 import { mikroInviteGuardLines } from "../invite-guard.js";
 import { insertAllMember, removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
+import { OWN_MAY_WRITE } from "../open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
@@ -64,7 +64,6 @@ import {
   provColumnEntries,
   valueCollectionRows,
 } from "../repository-save-builder.js";
-import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -649,9 +648,10 @@ export function mikroRetrievalMethod(
   // Only the first path segment (a direct column) is used in v1 — nested /
   // collection sort paths are gated by validateRetrievals, same as drizzle.
   const orderBy = `, ${mikroOrderBy(readOrderFor(r.sort), codePointSortFields(agg.fields))}`;
-  // MikroORM takes a pessimistic lock only inside a transaction.
+  // MikroORM refuses a pessimistic lock outside a transaction, and the database in one
+  // that only reads.
   const claim = claimsReadRows(agg)
-    ? `, lockMode: ${L.em}.isInTransaction() ? ${T.MikroLockMode}.PESSIMISTIC_PARTIAL_WRITE : undefined`
+    ? `, lockMode: ${OWN_MAY_WRITE} ? ${T.MikroLockMode}.PESSIMISTIC_PARTIAL_WRITE : undefined`
     : "";
   return lines(
     `  async ${methodName}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
@@ -1147,18 +1147,6 @@ export function renderMikroRepository(
     ),
     ...findMethods.flatMap((m) => ["", m]),
     ...retrievalMethods.flatMap((m) => ["", m]),
-    "",
-    toWireMethod(agg, ctx),
-    // Response-boundary read masking (`mask unless`) — the SAME sibling
-    // serializer the drizzle repository emits (`repository-builder.ts`).  The
-    // route handlers call `repo.toWireMasked(row, currentUser)` unconditionally
-    // for a masked aggregate, on BOTH persistence adapters, so a mikroorm
-    // repository that emitted only `toWire` shipped a call to a method that did
-    // not exist: TypeError → 500 on every read of a masked aggregate, which is
-    // the crash-shaped failure of the one feature whose quiet failure is a leak.
-    // Invisible until `field-mask` got its first runtime caller (#2468).
-    // Mask-free aggregates emit nothing here and stay byte-identical.
-    ...(aggregateWireMasked(agg) ? ["", toWireMaskedMethod(agg, ctx)] : []),
     `}`,
   );
 

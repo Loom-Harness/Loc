@@ -20,6 +20,7 @@ import {
 } from "../../../../generator/typescript/read-record.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
+import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import { type EntrySurface, requiresSignIn } from "../../../../ir/plan/entry-surface.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
@@ -34,14 +35,14 @@ import { readCall } from "../../../../ir/plan/read-signature.js";
 import { tenantSourceOf } from "../../../../ir/plan/tenant-source.js";
 import { commitsApart } from "../../../../ir/plan/workflow-sends.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
-import {
-  type ApiIR,
-  type EnrichedBoundedContextIR,
-  exprUsesCurrentUser,
-  type FindIR,
-  type RouteIR,
+import type {
+  ApiIR,
+  EnrichedBoundedContextIR,
+  FindIR,
+  RouteIR,
 } from "../../../../ir/types/loom-ir.js";
 import { tenantContextPlan } from "../../../../ir/util/current-tenant.js";
+import { bodyCreatesNeedCurrentUser } from "../../../../ir/util/op-gates.js";
 import {
   pagedRowRead,
   pagedRunArgs,
@@ -69,14 +70,14 @@ import {
 } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import { answerZod } from "./answer-schema.js";
-import { type DispatchBlock, NO_RECORDS } from "./dispatch.js";
+import { type DispatchBlock, entryRef, NO_RECORDS, PAGE, pageFunction } from "./dispatch.js";
 import { pageControlZod, pagedQueryParse, pathParamZod, sortZod } from "./request.js";
 import { maskBind, pagedSchema, routedProblemResponseLines } from "./responses.js";
 import { type AnsweredBody, planRouteAnswers } from "./route-answers.js";
 import { routeBody, startBody } from "./route-body.js";
 import { hatchBody } from "./route-hatch.js";
 import { bindRouteRequest, requestLocals, routeRegistration } from "./route-registration.js";
-import { type CacheHost, type Handler, handlerEntryKey, handlerUserBind } from "./shared.js";
+import { type CacheHost, callerLine, type Handler, handlerEntryKey } from "./shared.js";
 
 /** The paged read enrichment synthesized for `run`. */
 function pagedRunFind(
@@ -103,7 +104,7 @@ function emitPagedRunHandler(
   route: RouteIR,
   h: Handler,
   ctx: EnrichedBoundedContextIR,
-): readonly [head: string[], body: string[]] {
+): { readonly head: string[]; readonly body: string[]; readonly page: DispatchBlock } {
   const method = route.method.toLowerCase();
   // A row read (`let e = X.events(id)`, `let h = X.history(id)`) pages one row's
   // stored records oldest first: the route takes `page` / `pageSize` only.
@@ -123,14 +124,9 @@ function emitPagedRunHandler(
   const queryParams = slots.filter((s) => s.source !== "path");
   // The read's own `let` is not emitted, so only the parameters are the author's.
   const handleOf = repoHandles([], h.params);
-  const pagedRepo = (stream ?? run)?.repoName;
-  // The request-wire local is a temporary only where a parameter or the
-  // repository's variable is itself called `query`.
-  const wireVar =
-    h.params.some((p) => p.name === "query") ||
-    (pagedRepo !== undefined && handleOf(pagedRepo) === "query")
-      ? "__query"
-      : "query";
+  // The request-wire local is a temporary only where a parameter is itself called
+  // `query`.
+  const wireVar = h.params.some((p) => p.name === "query") ? "__query" : "query";
   const out: string[] = [];
   out.push(`${T.serve}(app,`);
   out.push(`  createRoute({`);
@@ -192,8 +188,6 @@ function emitPagedRunHandler(
   for (const b of bindings) {
     const local = DOMAIN_NAMES.ts.binding(b.param.name);
     if (b.record) {
-      // An empty record has nothing the read could take from it.
-      if (b.slots.length === 0) continue;
       const fields = b.slots
         .map((s) => {
           const value = wireToDomainExpr(wireRead(s), s.type, ctx);
@@ -204,17 +198,22 @@ function emitPagedRunHandler(
           return `${DOMAIN_NAMES.ts.field(s.name)}: ${filled}`;
         })
         .join(", ");
-      out.push(`    const ${local} = { ${fields} };`);
+      out.push(`    const ${local} = ${fields === "" ? "{}" : `{ ${fields} }`};`);
     } else {
       const s = b.slots[0]!;
       out.push(`    const ${local} = ${wireToDomainExpr(wireRead(s), s.type, ctx)};`);
     }
     paramExprs.set(b.param.name, local);
   }
+  const [binding] = bindings;
+  const record = dispatchedRecord(ctx, h.name)?.record;
+  if (!binding?.record || !record)
+    throw new Error(`internal: paged handler '${h.name}' has no record`);
+  const requestLines = out.splice(0);
   // The handler's `requires` gates (`pagedHandler(requires:)` splices one) —
   // a 403 before the read, rendered through the shared workflow stmt target.
   const gates = pagedRunGates(h);
-  // The expressions this route evaluates itself, ahead of the read or for it.
+  // The expressions the body evaluates itself, ahead of the read or for it.
   const evaluated = [
     ...gates.map((g) => g.expr),
     h.rateLimit?.key,
@@ -225,14 +224,11 @@ function emitPagedRunHandler(
   const call = read
     ? readCall(read, {
         declared: (_, i) => renderExprWithParams(pagedRunArgs(run)[i]!, paramExprs, "this"),
-        page: (control) => `${wireVar}.${control}`,
+        page: (control) => `${PAGE}.${control}`,
         principal: () => "currentUser",
         evaluated,
       })
     : undefined;
-  if (call?.bindsPrincipal ?? evaluated.some(exprUsesCurrentUser)) {
-    out.push(handlerUserBind(h, true));
-  }
   out.push(
     ...renderWorkflowStmtChunks(
       gates,
@@ -255,6 +251,28 @@ function emitPagedRunHandler(
     ).flat(),
     ...(h.rateLimit ? [takeLine(h.rateLimit, ctx, paramExprs, "    ")] : []),
   );
+  /** The body as the context's `page<Record>`, and the route that answers its page. */
+  const paged = (value: string) => ({
+    head,
+    body: [
+      ...requestLines,
+      `    const __result = await ${entryRef(ctx.name, h, record)}(${WORK}, ${DOMAIN_NAMES.ts.binding(binding.param.name)}, ${wireVar});`,
+      ...answerLines("__result", 200),
+      `  },`,
+      `);`,
+    ],
+    page: pageFunction(
+      h,
+      ctx,
+      record,
+      {
+        name: binding.param.name,
+        fields: binding.slots.map((s) => ({ field: s.name, type: s.type })),
+      },
+      run ? ["page", "pageSize", "sort", "dir"] : ["page", "pageSize"],
+      [...out, `    return ${value};`],
+    ),
+  });
   if (stream?.kind === "history-let") {
     // The aggregate's history read, a page at a time: the row resolves
     // through the entity read (absent or out of scope → `null` → the getById
@@ -263,28 +281,18 @@ function emitPagedRunHandler(
     if (!agg) throw new Error(`internal: history read over unknown aggregate '${stream.aggName}'`);
     const id = renderExprWithParams(stream.id, paramExprs, "this");
     out.push(
-      `    const result = await ${historyPageReaderRef(agg)}(${WORK}, ${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
+      `    const result = await ${historyPageReaderRef(agg)}(${WORK}, ${id}, ${PAGE}.page, ${PAGE}.pageSize);`,
       `    if (!result) ${tsNotFoundThrow(agg.name, id)}`,
-      ...answerLines(
-        recordsRow(agg, ctx) ? recordedAnswer(answerHeld("result"), h.name, WORK) : "result",
-        200,
-      ),
-      `  },`,
-      `);`,
     );
-    return [head, out];
+    return paged(
+      recordsRow(agg, ctx) ? recordedAnswer(answerHeld("result"), h.name, WORK) : "result",
+    );
   }
   if (list) {
-    const call = pagedListCall(list, h.returnType, ctx, wireVar, (e) =>
+    const call = pagedListCall(list, h.returnType, ctx, PAGE, (e) =>
       renderExprWithParams(e, paramExprs, "this"),
     );
-    out.push(
-      `    const result = ${recordedAnswer(call, h.name, WORK)};`,
-      ...answerLines("result", 200),
-      `  },`,
-      `);`,
-    );
-    return [head, out];
+    return paged(recordedAnswer(call, h.name, WORK));
   }
   if (stream) {
     // The row resolves through the entity read first (absent or out of scope
@@ -294,13 +302,10 @@ function emitPagedRunHandler(
     out.push(`    const ${repoVar} = ${openOnWork(repositoryRef(stream.aggName), WORK)};`);
     const streamed = ctx.aggregates.find((a) => a.name === stream.aggName);
     const served = streamed && recordsEvents(streamed, ctx) ? servedArg : "";
-    const page = `await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize${served})`;
+    const page = `await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${PAGE}.page, ${PAGE}.pageSize${served})`;
     out.push(`    const result = ${recordedAnswer(page, h.name, WORK)};`);
     out.push(`    if (!result) ${tsNotFoundThrow(stream.aggName, id)}`);
-    out.push(...answerLines("result", 200));
-    out.push(`  },`);
-    out.push(`);`);
-    return [head, out];
+    return paged("result");
   }
   if (!run || !call) throw new Error(`internal: paged queryHandler '${h.name}' has no read`);
   const repoVar = handleOf(run.repoName);
@@ -309,11 +314,19 @@ function emitPagedRunHandler(
     `    const result = await ${repoVar}.${pageMethodName(ctx, run.aggName, pagedRunFindName(run))}(${call.args.join(", ")});`,
   );
   const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
-  out.push(...maskBind(runMasked, "route"));
-  out.push(...answerLines(answeredPage(run.aggName, "result", ctx, h.name), 200));
-  out.push(`  },`);
-  out.push(`);`);
-  return [head, out];
+  out.push(...maskBind(runMasked));
+  return paged(answeredPage(run.aggName, "result", ctx, h.name));
+}
+
+/** `body` with the caller and the `work` it names bound ahead of it. */
+function framed(
+  h: Handler,
+  passesOn: boolean,
+  body: readonly string[],
+  database: string | undefined,
+): string[] {
+  const lines = [...callerLine(h, passesOn, body, "    "), ...body];
+  return [...bindsWork(lines, database), ...lines];
 }
 
 /** The request's `work`, for a body that names it: on the database of its context, in
@@ -371,8 +384,9 @@ export function emitRouteHandler(
   // returns the `{items,page,pageSize,total,totalPages}` envelope, each
   // item serialized.
   if (!h.extern && h.returnType && pagedReturn(h.returnType)) {
-    const [head, body] = emitPagedRunHandler(api.name, route, h, ctx);
-    return [...head, ...bindsWork(body, database), ...body];
+    const { head, body, page } = emitPagedRunHandler(api.name, route, h, ctx);
+    dispatchSink.push(page);
+    return [...head, ...framed(h, true, body, undefined)];
   }
   const request = bindRouteRequest({ route, h, ctx });
   const { materialised } = request;
@@ -382,8 +396,6 @@ export function emitRouteHandler(
     ctx,
     request,
     hatchHost,
-    hostPrincipal,
-    starts: start !== undefined,
     emitTrace,
   });
   const { paramExprs } = locals;
@@ -404,6 +416,7 @@ export function emitRouteHandler(
           answers,
         });
   if (body.dispatch) dispatchSink.push(body.dispatch);
+  const passesOn = !h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx);
   const written = [...locals.lines, ...body.lines];
   const effects = outsideEffects(h, {
     contexts,
@@ -425,8 +438,7 @@ export function emitRouteHandler(
         : ctx.queryHandlers.includes(h as (typeof ctx.queryHandlers)[number]) &&
           callsOutside(h, contexts),
     }),
-    ...bindsWork(written, database),
-    ...written,
+    ...framed(h, passesOn, written, database),
     `  },`,
     ...knownBeside(
       readsLinkTenant(api.name, route, ctx, cacheHost) ? [LINK_TENANT_PARAM] : [],

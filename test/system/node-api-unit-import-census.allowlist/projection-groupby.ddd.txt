@@ -1,2 +1,0 @@
-projection-groupby.ddd d/orders-api/routes.ts repository orders/customer.repository
-projection-groupby.ddd d/orders-api/routes.ts repository orders/order.repository

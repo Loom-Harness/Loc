@@ -90,6 +90,7 @@ import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
 import type { SourceMapRecorder } from "../../../generator/_trace/sourcemap.js";
 import { buildAggregateWireFile } from "../../../generator/typescript/aggregate-wire.js";
 import {
+  buildBaseQueryFile,
   buildBaseReaderFile,
   buildBaseRoutesFile,
   buildBaseUnionFile,
@@ -179,6 +180,7 @@ import {
   resourceModule,
   routesApiOf,
   schedulerFile,
+  workflowModule,
 } from "../../../generator/typescript/layout.js";
 import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
 import {
@@ -194,7 +196,6 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
-import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
 import { buildEmbeddedRepositoryFile } from "../../../generator/typescript/repository-embedded-builder.js";
@@ -407,8 +408,13 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
-import { buildWorkflowsFile, type SentRecord, startKeys } from "./workflow-builder.js";
-import { answerRecords, resultRevival, structuralResultTs } from "./workflow-send-builder.js";
+import {
+  buildWorkflowsFile,
+  type SentRecord,
+  startKeys,
+  workflowBodiesFile,
+} from "./workflow-builder.js";
+import { answerShapes, resultInDomain } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
 /** The member of the principal naming the tenant it works in: the operating
@@ -1686,8 +1692,7 @@ export function generateTypeScriptForContexts(
     return database === undefined ? {} : { database };
   };
   const sentRecords = new Map<string, SentRecord>();
-  /** The contexts with the records their answers are spelled by. */
-  const answerContexts = contexts.map((c) => ({ ...c, payloads: answerRecords(c) }));
+  const answers = answerShapes(contexts);
   const recordEntry = (ctx: EnrichedBoundedContextIR, record: string, fn: string): void => {
     const payload = ctx.payloads.find((p) => p.name === record);
     const returnType = handlerFor(ctx, record)?.returnType;
@@ -1700,8 +1705,7 @@ export function generateTypeScriptForContexts(
       ...(patched?.size ? { patched } : {}),
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
-      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx, answerRecords(ctx)) } : {}),
-      ...resultRevival(returnType, answerContexts),
+      ...resultInDomain(returnType, answers),
     });
   };
   for (const ctx of contexts)
@@ -1724,20 +1728,13 @@ export function generateTypeScriptForContexts(
     const ctx = contexts.find((c) => c.name === start.context)!;
     const answer = startAnswer(start);
     sentRecords.set(`${start.context}.${start.record}`, {
-      module: NODE_MODULES.workflows,
+      module: workflowModule(start.context, start.workflow.name),
       fn: `dispatch${start.record}`,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
       ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
       ...(waitsOutside(start.body, ctx) ? { waits: true } : {}),
       ...databaseOfRecord(start.context),
-      ...(answer.kind === "result"
-        ? {
-            resultTs: structuralResultTs(answer.type, ctx, answerRecords(ctx)),
-            ...resultRevival(answer.type, answerContexts),
-          }
-        : answer.kind === "instance-id"
-          ? { resultTs: renderModuleType(answer.type) }
-          : {}),
+      ...(answer.kind === "result" ? resultInDomain(answer.type, answers) : {}),
     });
   }
   // A start is keyed when its body keys an outside effect (an api call, a port
@@ -1760,15 +1757,12 @@ export function generateTypeScriptForContexts(
   // `http/workflows.ts` also carries the outbox machinery, so a deployable
   // with an outbox tier and no workflow still emits it.
   if (merged.workflows.length > 0 || chPlan.hasOutbox) {
-    // Only collected when a recorder is actually threaded in — a
+    // Fragments are only collected when a recorder is actually threaded in — a
     // no-sourcemap run pays no per-statement bookkeeping cost.
-    // `http/workflows.ts` pools every workflow, so it never gets a
-    // whole-file region — only these fragment-only statement regions.
-    const workflowOpFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
-    const workflowsContent = buildWorkflowsFile(
+    const workflowFiles = buildWorkflowsFile(
       merged,
       systemTables,
-      workflowOpFragments,
+      sourcemap !== undefined,
       resolveStreamContext,
       usingMikro,
       authRequired,
@@ -1784,7 +1778,22 @@ export function generateTypeScriptForContexts(
       settles,
       chPlan.queuedFromBroker,
     );
-    out.set(NODE_FILES.workflows, workflowsContent);
+    out.set(NODE_FILES.workflows, workflowFiles.host);
+    for (const bodies of workflowFiles.bodies) {
+      const path = contextFiles(bodies.context).workflow(bodies.workflow);
+      out.set(path, workflowBodiesFile(bodies));
+      if (!sourcemap || !bodies.fragments) continue;
+      const spelling = out.spellingOf(path);
+      for (const frag of bodies.fragments)
+        sourcemap.fragment(
+          path,
+          spelling.reserved,
+          spellMarkers(frag.fragmentText),
+          frag.subRegions,
+          undefined,
+          spelling,
+        );
+    }
     // The instances a workflow's own routes answer, where no record says the same.
     const wires = merged.workflows
       .filter((wf) => answersInstance(wf, merged) && !instanceRecord(wf, merged))
@@ -1802,21 +1811,8 @@ export function generateTypeScriptForContexts(
         `// Auto-generated.  Do not edit by hand.\n${wires.join("\n\n")}\n`,
       );
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
-    if (workflowsContent.includes("export function startOutboxRelay(")) {
+    if (workflowFiles.host.includes("export function startOutboxRelay(")) {
       out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
-    }
-    if (sourcemap && workflowOpFragments) {
-      const spelling = out.spellingOf(NODE_FILES.workflows);
-      for (const frag of workflowOpFragments) {
-        sourcemap.fragment(
-          NODE_FILES.workflows,
-          spelling.reserved,
-          spellMarkers(frag.fragmentText),
-          frag.subRegions,
-          undefined,
-          spelling,
-        );
-      }
     }
   }
   // A store module, and the vocabulary it is opened with once per project.
@@ -1941,6 +1937,7 @@ export function generateTypeScriptForContexts(
   for (const { ctx, dispatch } of dispatchFiles) {
     if (!dispatch) continue;
     out.set(dispatch.path, dispatch.content);
+    if (dispatch.entries.length === 0) continue;
     const bus = buildContextBusFile(ctx, dispatch.entries);
     out.set(bus.path, bus.content);
   }
@@ -2639,9 +2636,17 @@ export function generateTypeScriptForContexts(
       if (routedPolymorphicRead(base, ctx)) {
         place(
           ctx.name,
+          "base-query",
+          base.name,
+          buildBaseQueryFile(base, masked, ctx),
+          base.origin,
+          baseConstruct,
+        );
+        place(
+          ctx.name,
           "http-routes",
           base.name,
-          buildBaseRoutesFile(base, read, masked, ctx),
+          buildBaseRoutesFile(base, read, ctx),
           base.origin,
           baseConstruct,
         );
@@ -2686,9 +2691,17 @@ export function generateTypeScriptForContexts(
       if (routedPolymorphicRead(base, ctx)) {
         place(
           ctx.name,
+          "base-query",
+          base.name,
+          buildBaseQueryFile(base, masked, ctx),
+          base.origin,
+          baseConstruct,
+        );
+        place(
+          ctx.name,
           "http-routes",
           base.name,
-          buildBaseRoutesFile(base, read, masked, ctx),
+          buildBaseRoutesFile(base, read, ctx),
           base.origin,
           baseConstruct,
         );

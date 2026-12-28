@@ -1,4 +1,0 @@
-projection-tph-source.ddd d/claims-api/claim.routes.ts repository claims/claim.repository
-projection-tph-source.ddd d/claims-api/routes.ts repository claims/autoClaim.repository
-projection-tph-source.ddd d/claims-api/routes.ts repository claims/bill.repository
-projection-tph-source.ddd d/claims-api/routes.ts repository claims/propertyClaim.repository

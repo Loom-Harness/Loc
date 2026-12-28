@@ -5,7 +5,6 @@ import {
   copiedDisclosures,
   type DisclosedField,
   dataSubject,
-  deadLetterDisclosures,
   entryDisclosures,
   partAnswers,
   recordedPart,
@@ -203,24 +202,6 @@ export function validateDisclosures(sys: SystemIR, diags: LoomDiagnostic[]): voi
           const source = `${served.context}/${served.shape.name}`;
           if (f.manyRows && served.summary) reportSummary(f, field, served.summary, source);
         }
-      }
-      for (const { context, event, field } of deadLetterDisclosures(entry, contexts)) {
-        // No aggregate's own observer sees an event, so the context's answer.
-        if (
-          !records(context, { kind: "aggregate", name: event }, { tags: field.sensitivity ?? [] })
-        )
-          continue;
-        const source = `${context.name}/${event}.${field.name}`;
-        if (first(`dead letter ${source}`))
-          diags.push({
-            severity: "error",
-            code: "loom.disclosure-dead-letter-unsupported",
-            message: diagMessage("loom.disclosure-dead-letter-unsupported", {
-              context: context.name,
-              field: `${event}.${field.name}`,
-            }),
-            source,
-          });
       }
     }
     for (const ctx of contexts) {

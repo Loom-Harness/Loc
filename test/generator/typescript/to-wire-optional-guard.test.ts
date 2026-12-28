@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { expectEmitted } from "../../_helpers/emitted.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
-// M-T6.74 N5 — node `toWire` guarded an optional value object / datetime /
+// M-T6.74 N5 — the node serializer guarded an optional value object / datetime /
 // money field TWICE: the `optional` arm wrapped `x == null ? null : …` and
 // then handed `optional: true` to the inner arm, which emitted the same guard
 // again — `(shop.addr == null ? null : (shop.addr == null ? null : { … }))`.
@@ -40,7 +40,7 @@ system OptVo {
 }
 `;
 
-describe("node toWire — one null guard per optional field", () => {
+describe("node serializer — one null guard per optional field", () => {
   it("an optional value object / datetime is guarded exactly once", async () => {
     const files = await generateSystemFiles(SRC);
     const body = expectEmitted(files, "d/c/shop.wire.ts");

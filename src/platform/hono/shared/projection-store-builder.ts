@@ -17,6 +17,7 @@ import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikr
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { storePageLines } from "../../../generator/typescript/list-page.js";
 import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
+import { hydrateValueExpr } from "../../../generator/typescript/repository-find-hydrate.js";
 import {
   admitStateLines,
   type StateProbe,
@@ -39,6 +40,7 @@ import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { lines } from "../../../util/code-builder.js";
 import { WORK } from "./body-frame.js";
 import { foldRowProps, foldSeedLines } from "./fold-row-start.js";
+import { computedProjections } from "./read-locals.js";
 import { eachOn, onLines } from "./store-on-work.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -58,6 +60,11 @@ export const foldIntoProjectionStore = (p: ProjectionIR): string =>
 /** The type of one stored row, `<P>Row`. */
 export const storedProjectionRow = (p: { name: string }): string =>
   refType(tsNamed(NODE_MODULES.projectionStore, `${N.type(p.name)}Row`));
+
+const valueName = (p: { name: string }): string => `${N.stem(p.name)}Value`;
+
+/** `<p>Value`: what turns one stored row into the values a body computes on. */
+export const projectionRowValue = (p: { name: string }): string => storeRef(valueName(p));
 
 export interface ProjectionStoreArgs {
   readonly usingMikro: boolean;
@@ -79,6 +86,7 @@ export function buildProjectionStoreFile(
   args: ProjectionStoreArgs,
 ): string {
   const folded = ctx.projections.filter(isMaterializedProjection);
+  const computed = computedProjections(ctx);
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     tsImportSlot("drizzle-orm"),
@@ -89,7 +97,26 @@ export function buildProjectionStoreFile(
       args.usingMikro,
     ),
     ...folded.flatMap((p) => renderStore(p, ctx, args)),
+    ...folded.filter((p) => computed.has(p.name)).flatMap((p) => renderValue(p, ctx)),
   );
+}
+
+/** `<p>Value(row)`: the declared fields of a stored row in their domain form, as a
+ *  repository reads an aggregate's.  A `mask unless` field holds its value here, as
+ *  an aggregate's does, and so do an `internal` and a `secret` one: what a body does
+ *  with them is the mask flow's to refuse (D-MASK-FLOW). */
+function renderValue(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[] {
+  // The fold holds a value in every required column, and each is nullable.
+  const fields = p.stateFields.map(
+    (f) => `${f.name}: ${hydrateValueExpr(f.name, f.type, "row", ctx, f.optional, true)}`,
+  );
+  return [
+    `/** One ${p.name} row as the values a body computes on. */`,
+    `export function ${valueName(p)}(row: ${N.type(p.name)}Row) {`,
+    `  return { ${fields.join(", ")} };`,
+    "}",
+    "",
+  ];
 }
 
 /** The rows the opened scope's principal may read, as a drizzle condition or

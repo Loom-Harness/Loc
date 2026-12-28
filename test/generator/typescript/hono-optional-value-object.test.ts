@@ -101,8 +101,7 @@ describe("Hono optional value-object field", () => {
       "billing: (orderRow.billingStreet == null && orderRow.billingCity == null ? null : new Address(orderRow.billingStreet!, orderRow.billingCity!))",
     );
     // The buggy nested double-guard (outer probe on the nonexistent `orderRow.billing`
-    // column) must be gone.  `toWire`, which operates on the DOMAIN object, still
-    // legitimately references `orderRow.billing`, so scope the negative to the pattern.
+    // column) must be gone.
     expect(repo).not.toContain("orderRow.billing == null ? null : (orderRow.billingStreet");
     // The un-narrowed form the audit measured.
     expect(repo).not.toContain("new Address(orderRow.billingStreet, orderRow.billingCity)");

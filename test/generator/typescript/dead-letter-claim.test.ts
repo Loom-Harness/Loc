@@ -16,13 +16,15 @@ const repository = async (platform: string): Promise<string> => {
 };
 
 describe("the dead-letter criterion read", () => {
-  it("locks and skips held rows on drizzle", async () => {
-    expect(await repository("node")).toContain('.for("update", { skipLocked: true })');
+  it("locks and skips held rows on drizzle, where the transaction may write", async () => {
+    expect(await repository("node")).toContain(
+      'if (mayWrite(this.#work)) query = query.for("update", { skipLocked: true });',
+    );
   });
 
-  it("locks them inside a transaction on MikroORM", async () => {
+  it("locks them in the same transactions on MikroORM", async () => {
     expect(await repository("node { persistence: mikroorm }")).toContain(
-      "isInTransaction() ? LockMode.PESSIMISTIC_PARTIAL_WRITE : undefined",
+      "mayWrite(this.#work) ? LockMode.PESSIMISTIC_PARTIAL_WRITE : undefined",
     );
   });
 });

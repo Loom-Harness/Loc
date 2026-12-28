@@ -1,5 +1,0 @@
-registry-founded.ddd d/people-api/routes.ts repository directory/founding.repository
-registry-founded.ddd d/people-api/routes.ts repository directory/inviteLog.repository
-registry-founded.ddd d/people-api/routes.ts repository directory/org.repository
-registry-founded.ddd d/people-api/routes.ts repository people/member.repository
-registry-founded.ddd d/people-api/routes.ts repository people/memberErasure.repository

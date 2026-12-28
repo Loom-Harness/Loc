@@ -44,7 +44,7 @@ async function routesFile(readClause: string): Promise<string> {
   expect(route).toContain("dispatchGetTicketBySubject(work, query");
   const dispatch = file("tickets/dispatch.ts");
   if (readClause.includes("currentUser")) {
-    expect(route).toContain('.get("currentUser")');
+    expect(dispatch).toContain("const currentUser = work.caller.user;");
   }
   return dispatch;
 }

@@ -1,3 +1,0 @@
-audited.ddd d/ordering-api/routes.ts repository ordering/auditEntry.repository
-audited.ddd d/ordering-api/routes.ts repository ordering/order.repository
-audited.ddd d/ordering-api/routes.ts repository ordering/shipment.repository

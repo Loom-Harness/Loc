@@ -22,6 +22,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A durable (`retention: log`) channel + an aggregate whose operation emits
@@ -133,7 +134,7 @@ const from = (src: string, marker: string): string => {
 describe("outbox write atomicity — node/Hono (drizzle)", () => {
   it("the outbox dispatcher writes the row on the transaction handle it is given", async () => {
     const files = await emit("node");
-    const wf = fileEndingWith(files, "host/workflows.ts");
+    const wf = workflowText(files);
     const record = from(wf, "async recordDurable(");
     expect(record).toContain("const txDb = tx as NodePgDatabase<typeof schema>;");
     expect(record).toContain("await txDb.insert(schema.outbox).values(");
@@ -146,13 +147,13 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
     // Structural: only a crash between commit and a later insert tells the two
     // placements apart, which no booted tier stages.
     const files = await emit("node");
-    const wf = fileEndingWith(files, "host/workflows.ts");
-    const route = from(wf, '"/replay"');
-    const txOpen = route.indexOf("await work.join(async (work) => {");
-    const raise = route.indexOf("await work.raise(raisedBy(work.caller, workflowEvents));");
+    const wf = workflowText(files);
+    const start = from(wf, "export async function startReplay(");
+    const txOpen = start.indexOf("await work.join(async (work) => {");
+    const raise = start.indexOf("await work.raise(raisedBy(work.caller, workflowEvents));");
     expect(txOpen, "the workflow runs in a transaction").toBeGreaterThan(-1);
     expect(raise, "the events are raised inside its callback").toBeGreaterThan(txOpen);
-    expect(raise).toBeLessThan(route.indexOf("\n      });", txOpen));
+    expect(raise).toBeLessThan(start.indexOf("\n  });", txOpen));
   });
 
   it("a reactor records its durable emits inside its consumer-claim transaction", async () => {
@@ -169,7 +170,7 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
       )
       .replace("carries: OrderPlaced", "carries: [OrderPlaced, Tracked]");
     const files = await generateSystemFiles(src);
-    const wf = fileEndingWith(files, "host/workflows.ts");
+    const wf = workflowText(files);
     const apply = from(wf, "async function trackStartOrderPlacedApply(");
     expect(apply.slice(0, apply.indexOf("\n}\n"))).toContain(
       "await work.raise(raisedBy(work.caller, workflowEvents));",

@@ -4,7 +4,7 @@
 // (`src/ir/lower/hoist-reads.ts`), so every backend renders the same
 // repository call its `let x = …; return x` spelling renders.  Without the
 // hoist the read lowered as a method call on the unresolved repository name
-// (node `items.toWire(Items.getBy(sku))`) and a criterion `all(<C>)` as the
+// (node `Items.getBy(sku)`) and a criterion `all(<C>)` as the
 // collection quantifier (`(Items).every(this.qty > n).length`).
 //
 // A read the body evaluates only on some paths cannot be hoisted and is

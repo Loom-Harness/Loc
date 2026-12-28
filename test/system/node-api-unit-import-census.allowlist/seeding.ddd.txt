@@ -1,2 +1,0 @@
-seeding.ddd d/catalog-api/routes.ts repository catalog/gadget.repository
-seeding.ddd d/catalog-api/routes.ts repository catalog/widget.repository

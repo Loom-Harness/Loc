@@ -1,2 +1,0 @@
-projection-agg-filters.ddd d/orders-api/routes.ts repository accounts/organization.repository
-projection-agg-filters.ddd d/orders-api/routes.ts repository orders/order.repository

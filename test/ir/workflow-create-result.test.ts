@@ -115,7 +115,11 @@ describe("workflow create(…): T — every backend answers 200 with the value",
         `200: { description: "OK", content: { "application/json": { schema: z.string().openapi({ format: "uuid" }) } } },`,
       );
       expect(t).toContain("workflowResult = account;");
-      expect(t).toContain("return answer(c, workflowResult as string, 200);");
+      // The workflow's own function answers, and the route passes it on.
+      expect(t).toContain("return workflowResult as string;");
+      expect(t).toMatch(
+        /const result = await startOpenAccount\(requestWork\(c\), .*\n\s+return answer\(c, result, 200\);/,
+      );
       // transactional: the value is read INSIDE the tx callback.
       expect(t).toMatch(/workflowResult = sourceNow\.balance;\n\s+\}\);/);
       // the result-less sibling keeps its 204.

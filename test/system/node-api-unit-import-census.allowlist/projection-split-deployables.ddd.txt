@@ -1,2 +1,0 @@
-projection-split-deployables.ddd billing/billing-api/routes.ts repository billing/invoice.repository
-projection-split-deployables.ddd reports/analytics-api/routes.ts repository analytics/visit.repository

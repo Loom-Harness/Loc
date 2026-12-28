@@ -135,10 +135,11 @@ tenant that started it, so its entry is in that trail. An instance no tenant
 started is recorded in the trail of the tenant the reader works in, where that
 tenant's callers whom the `read AuditEntry` line admits see it.
 
-A read of a dead letter is not recorded. A context that records disclosures and
-opens its dead letters is refused while one can show a `sensitive(…)` field of
-its event (`loom.disclosure-dead-letter-unsupported`); under `is readAudited`
-reading one leaves no `read` entry, as with every built-in store.
+A read of a dead letter records the `sensitive(…)` fields its event shows the
+caller: `targetType` is `DeadLetter`, and the subject is whom the event field's
+`of <field>` names, or the letter itself for `of this`. A field the mask hid from
+the caller is left out. Under `is readAudited` reading one leaves no `read` entry,
+as with every built-in store.
 
 A list pays for each row it serves. Measured on one machine with a local
 PostgreSQL 16, a 50-row page with one tagged field per row went from a median of

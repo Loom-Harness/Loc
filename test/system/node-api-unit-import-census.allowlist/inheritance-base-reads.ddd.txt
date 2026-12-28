@@ -1,7 +1,0 @@
-inheritance-base-reads.ddd d/fleet-api/crew.routes.ts repository fleet/crew.repository
-inheritance-base-reads.ddd d/fleet-api/equipment.routes.ts repository fleet/equipment.repository
-inheritance-base-reads.ddd d/fleet-api/routes.ts repository fleet/car.repository
-inheritance-base-reads.ddd d/fleet-api/routes.ts repository fleet/crane.repository
-inheritance-base-reads.ddd d/fleet-api/routes.ts repository fleet/forklift.repository
-inheritance-base-reads.ddd d/fleet-api/routes.ts repository fleet/truck.repository
-inheritance-base-reads.ddd d/fleet-api/vehicle.routes.ts repository fleet/vehicle.repository

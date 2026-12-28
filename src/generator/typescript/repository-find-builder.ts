@@ -40,7 +40,15 @@ import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { storedRowType } from "./marked-rows.js";
-import { CONN, inWork, OWN_CALLER, onWork, openAside, WORK_USER } from "./open-repository.js";
+import {
+  CONN,
+  inWork,
+  OWN_CALLER,
+  OWN_MAY_WRITE,
+  onWork,
+  openAside,
+  WORK_USER,
+} from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
 import {
@@ -537,8 +545,8 @@ export function findQueryMethod(
   // `page` / `pageSize` controls, runs a count query + a `limit`/`offset`
   // page query, hydrates the page rows the same way the array branch does,
   // and returns the wrapped `{ items, page, pageSize, total, totalPages }`
-  // shape.  1-based page; `items` are domain instances (the route maps them
-  // through `toWire`).
+  // shape.  1-based page; `items` are domain instances, which the route
+  // serializes.
   if (pagedReturn(find.returnType)) {
     const eagerContains = eagerContainsOf(agg);
     const needsIdsLocal =
@@ -820,13 +828,14 @@ export function runMethod(
   // renders it bare.  A find takes the user as a trailing parameter; a retrieval's own
   // trailing `page?` is optional, so it binds the user of the repository's caller.
   const bindsPrincipal = exprUsesCurrentUser(retrieval.where);
-  const claim = claimsReadRows(agg) ? `.for("update", { skipLocked: true })` : "";
   return onWork(
     lines(
       `  async ${methodName}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
       bindsPrincipal && `    const ${L.currentUser} = ${T.userOf}(${OWN_CALLER});`,
       // `page` is optional — apply limit / offset only when supplied.
-      `    let ${L.query} = ${CONN}.select().from(${T.schema}.${tableName})${whereClause}${orderByClause}${claim}.$dynamic();`,
+      `    let ${L.query} = ${CONN}.select().from(${T.schema}.${tableName})${whereClause}${orderByClause}.$dynamic();`,
+      claimsReadRows(agg) &&
+        `    if (${OWN_MAY_WRITE}) ${L.query} = ${L.query}.for("update", { skipLocked: true });`,
       `    if (${L.page}?.limit !== undefined) ${L.query} = ${L.query}.limit(${L.page}.limit);`,
       `    if (${L.page}?.offset !== undefined) ${L.query} = ${L.query}.offset(${L.page}.offset);`,
       `    const ${L.rootRows} = ${rootRowsOf(L.query, CONN, actorTenant)};`,

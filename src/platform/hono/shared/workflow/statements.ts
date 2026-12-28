@@ -20,10 +20,7 @@ import {
   NODE_MODULES,
 } from "../../../../generator/typescript/layout.js";
 import { readHeld } from "../../../../generator/typescript/read-record.js";
-import {
-  renderBodyType,
-  renderModuleExpr,
-} from "../../../../generator/typescript/render-module-expr.js";
+import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow, tsRuleParams } from "../../../../generator/typescript/wire-policy-ts.js";
 import { type BranchAnswer, branchAnswer } from "../../../../ir/plan/branch-answer.js";
@@ -317,7 +314,7 @@ export function honoWorkflowStmtTarget(
     gatesAhead: (statements, indent) =>
       statements.flatMap((st) => gatesAtLoad(gates.beforeLoad(st), false, indent)),
     indentUnit: "  ",
-    ...(sends ? honoSendLeaf(sends, renderArg, (t) => renderBodyType(t, ctx)) : {}),
+    ...(sends ? honoSendLeaf(sends, renderArg) : {}),
     // A workflow body changes no row; a handler's saves are its announcer's.
     saveBefore: () => [],
     saveRules: LIVE_SAVES,

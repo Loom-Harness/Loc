@@ -1,3 +1,0 @@
-policy-read-before-write.ddd d/direct-api/routes.ts repository direct/item.repository
-policy-read-before-write.ddd d/direct-api/routes.ts repository directory/org.repository
-policy-read-before-write.ddd d/handled-api/routes.ts repository scaffolded/task.repository

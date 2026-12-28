@@ -1,2 +1,0 @@
-workflow-end-commit.ddd d/shop-api/routes.ts repository shop/counter.repository
-workflow-end-commit.ddd d/shop-api/routes.ts repository shop/order.repository

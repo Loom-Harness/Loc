@@ -25,6 +25,7 @@
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModelUnchecked, generateSystemFiles } from "../_helpers/index.js";
+import { workflowText } from "../_helpers/node-layout.js";
 
 const SRC = (deployable: string) => `
 system Acme {
@@ -57,6 +58,7 @@ system Acme {
 
 const fileEndingWith = async (deployable: string, suffix: string): Promise<string> => {
   const files = await generateSystemFiles(SRC(deployable));
+  if (suffix.endsWith("host/workflows.ts")) return workflowText(files);
   const hit = [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
   expect(hit, `file ending ${suffix}`).toBeDefined();
   return hit as string;
@@ -186,6 +188,7 @@ system Shop {
 
 const assignedFile = async (deployable: string, suffix: string): Promise<string> => {
   const files = await generateSystemFiles(ASSIGNED(deployable));
+  if (suffix.endsWith("host/workflows.ts")) return workflowText(files);
   const hit = [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
   expect(hit, `file ending ${suffix}`).toBeDefined();
   return hit as string;

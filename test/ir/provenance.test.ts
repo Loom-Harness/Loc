@@ -14,7 +14,7 @@ import {
   generateSystemFiles,
   recordChain,
 } from "../_helpers/generate.js";
-import { nodeFile } from "../_helpers/node-layout.js";
+import { nodeFile, workflowText } from "../_helpers/node-layout.js";
 import { parseHelper } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
@@ -493,7 +493,7 @@ describe("provenanced — workflow capture", () => {
     // Drop `provenanced` → no aggregate has a prov write-site → no flush, and
     // the workflow body stays in the root frame (byte-identical to before).
     const src = SYSTEM_WF.replace("total: int provenanced", "total: int");
-    const wf = (await generateSystemFiles(src)).get("api/host/workflows.ts")!;
+    const wf = workflowText(await generateSystemFiles(src));
     expect(wf).not.toContain("runInChildContext");
     expect(wf).not.toMatch(/drainLineage|\.lineage\(/);
   });
@@ -543,7 +543,7 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
 describe("provenanced — reactor capture", () => {
   it("leaves a provenance-free reactor without a flush or child frame", async () => {
     const src = SYSTEM_REACTOR.replace("fee: int provenanced", "fee: int");
-    const wf = (await generateSystemFiles(src)).get("api/host/workflows.ts")!;
+    const wf = workflowText(await generateSystemFiles(src));
     expect(wf).not.toContain("runInChildContext");
     expect(wf).not.toMatch(/drainLineage|\.lineage\(/);
   });

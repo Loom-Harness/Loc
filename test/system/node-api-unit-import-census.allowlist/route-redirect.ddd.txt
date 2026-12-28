@@ -1,1 +1,0 @@
-route-redirect.ddd d/links-api/routes.ts repository links/link.repository

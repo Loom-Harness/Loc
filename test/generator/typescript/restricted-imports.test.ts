@@ -4,7 +4,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { RESTRICTED_IMPORTS } from "../../../src/generator/typescript/restricted-imports.js";
+import {
+  MODULE_BOUNDS,
+  RESTRICTED_IMPORTS,
+} from "../../../src/generator/typescript/restricted-imports.js";
 import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
@@ -79,7 +82,7 @@ describe("the table", () => {
     },
     "only a body with a `with` block": {
       line: 'import { inTenant } from "../platform/auth/callers";',
-      admits: ["sales/dispatch.ts", "host/workflows.ts"],
+      admits: ["sales/dispatch.ts", "sales/restock.workflow.ts"],
     },
     "only `platform/auth/callers.ts`, and": {
       line: 'import { systemPrincipalFor } from "../platform/auth/middleware";',
@@ -119,7 +122,7 @@ describe("the table", () => {
     },
     "a new module takes the `work` of its entry": {
       line: 'import { ambientWork } from "../platform/ambient-work";',
-      admits: ["sales/dispatch.ts", "host/workflows.ts", "sales/order.test.ts"],
+      admits: ["sales/dispatch.ts", "sales/restock.workflow.ts", "sales/order.test.ts"],
     },
     "only the host app and the event relay": {
       line: 'import { settling } from "../platform/settled-writes";',
@@ -147,6 +150,33 @@ describe("the table", () => {
   });
 });
 
+describe("the bounds of a module", () => {
+  const cases: Readonly<Record<string, { line: string; bound: string; free: string }>> = {
+    "a repository answers rows": {
+      line: 'import { orderWire } from "./order.wire";',
+      bound: "sales/order.repository.ts",
+      free: "sales/dispatch.ts",
+    },
+    "a route reaches a context": {
+      line: 'import { OrderRepository } from "../sales/order.repository";',
+      bound: "sales-api/routes.ts",
+      free: "sales/dispatch.ts",
+    },
+    "a workflow's body lives in its context": {
+      line: 'import { dispatchPlaceOrder } from "../sales/dispatch";',
+      bound: "host/workflows.ts",
+      free: "sales/restock.workflow.ts",
+    },
+  };
+
+  it.each(MODULE_BOUNDS.map((b) => b.why))("%s", (why) => {
+    const found = Object.entries(cases).find(([start]) => why.startsWith(start))?.[1];
+    expect(found, "a bound without a case here").toBeDefined();
+    expect(write(found!.bound, found!.line)).toThrow(why);
+    expect(write(found!.free, found!.line)).not.toThrow();
+  });
+});
+
 describe("a generated test", () => {
   // It runs as the user it names; any other caller would be a way around a gate.
   it.each([
@@ -157,6 +187,47 @@ describe("a generated test", () => {
     'import { withWork } from "../platform/work";',
   ])("makes no caller: %s", (line) => {
     expect(write("sales/order.test.ts", line)).toThrow();
+  });
+});
+
+describe("an api unit", () => {
+  it.each([
+    'import { OrderRepository } from "../sales/order.repository";',
+    'import type { OrderRepositoryPort } from "../sales/repository-ports";',
+    'import { orders } from "../sales/schema";',
+    'import { Order } from "../sales/order";',
+    'import { placeOrderImpl } from "../sales/place-order-handler-impl";',
+    'import * as services from "../sales/services";',
+    'import * as schema from "../host/schema";',
+  ])("does not reach inside a context: %s", (line) => {
+    for (const file of ["sales-api/routes.ts", "sales-api/order.routes.ts"])
+      expect(write(file, line), file).toThrow(/a route reaches a context through its entries/);
+  });
+
+  it.each([
+    'import { dispatchPlaceOrder, pageListOrders } from "../sales/dispatch";',
+    'import { readVehiclePage } from "../sales/vehicle.query";',
+    'import { readOrderHistory } from "../sales/order.history.query";',
+    'import { orderWire } from "../sales/order.wire";',
+    'import { OrderId } from "../sales/public";',
+    'import { readTotalsPage } from "../host/projections";',
+    'import { OrderResponse } from "./order.routes";',
+    'import { AggregateNotFoundError } from "../kernel/errors";',
+  ])("enters it where the context lets it: %s", (line) => {
+    expect(write("sales-api/routes.ts", line)).not.toThrow();
+  });
+});
+
+describe("a repository", () => {
+  // A method that serialized a row could hand it out without the caller its mask asks for.
+  it("imports no serializer of its aggregate", () => {
+    const line = 'import { orderSnapshot } from "./order.wire";';
+    expect(write("sales/order.repository.ts", line)).toThrow(/a repository answers rows/);
+  });
+
+  it("still marks a page of its stream", () => {
+    const line = 'import { orderEventWire } from "./order.events.wire";';
+    expect(write("sales/order.repository.ts", line)).not.toThrow();
   });
 });
 

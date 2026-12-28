@@ -1,2 +1,0 @@
-empty-list-ternary.ddd d/matching-api/routes.ts repository matching/provider.repository
-empty-list-ternary.ddd d/matching-api/routes.ts repository matching/score.repository

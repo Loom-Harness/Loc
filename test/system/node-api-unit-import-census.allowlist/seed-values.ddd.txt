@@ -1,2 +1,0 @@
-seed-values.ddd d/catalog-api/routes.ts repository catalog/meetup.repository
-seed-values.ddd d/catalog-api/routes.ts repository catalog/part.repository

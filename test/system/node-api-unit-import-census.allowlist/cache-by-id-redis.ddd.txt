@@ -1,3 +1,0 @@
-cache-by-id-redis.ddd d/catalog-api/routes.ts repository catalog/item.repository
-cache-by-id-redis.ddd d/catalog-api/routes.ts repository catalog/note.repository
-cache-by-id-redis.ddd d/catalog-api/routes.ts repository directory/org.repository

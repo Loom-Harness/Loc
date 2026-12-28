@@ -1,1 +1,0 @@
-scaffold-scalar-returns.ddd d/shop-api/routes.ts repository orders/order.repository

@@ -1,3 +1,0 @@
-channels-broker-projection.ddd sales_api/orders-api/routes.ts repository orders/deadLetter.repository
-channels-broker-projection.ddd sales_api/orders-api/routes.ts repository orders/order.repository
-channels-broker-projection.ddd ship_api/shipping-api/routes.ts repository shipping/shipment.repository
