@@ -66,6 +66,6 @@ describe("row-scoped Action — each row's button mutates its own row", () => {
     expect(src).toMatch(button);
     // The one-time wiring the row buttons share.
     expect(src).toMatch(/function ActivateCustomerRowAction\(\{ id, testid, onDone \}/);
-    expect(src).toContain("useActivateCustomer(id)");
+    expect(src).toContain("activateCustomer.click({ id }, {}, onDone)");
   });
 });

@@ -1,7 +1,7 @@
 // node MikroORM adapter — timerSource scheduling parity (M-T6.23 slice 3).
 //
 // A `timerSource` fires a plain domain event on a wall-clock cadence: `cron:`
-// timers run on pg-boss (durable, retried), `every:` timers in-process
+// timers claim each scheduled time, `every:` timers each period
 // (a setInterval poll + the `_timer` period claim).  The deployable that OWNS
 // the timer (its subdomain's `migrationsOwner`) emits `scheduler.ts`.
 //
@@ -65,9 +65,6 @@ describe("MikroORM timerSource scheduling", () => {
       "d/host/scheduler.ts",
     ) as string;
     expect(src).not.toMatch(/drizzle-orm|@mikro-orm|\/schema"/);
-    // One role on this adapter, so pg-boss makes its own tables on it.
-    expect(src).toContain('import { PgBoss } from "pg-boss";');
-    expect(src).toContain(": new PgBoss({ connectionString: process.env.DATABASE_URL });");
   });
 
   // The store's statements, spelled for MikroORM: positional `?` parameters, and
@@ -82,9 +79,8 @@ describe("MikroORM timerSource scheduling", () => {
     const runs = '\\"d\\".__timer_runs';
     for (const statement of [
       `execute("CREATE TABLE IF NOT EXISTS ${runs} (timer text PRIMARY KEY, last_fired_at timestamptz NOT NULL DEFAULT now())")`,
-      `execute("INSERT INTO ${runs} (timer, last_fired_at) VALUES (?, now()) ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()", [queue])`,
-      `execute("INSERT INTO ${runs} (timer, last_fired_at) VALUES (?, now()) ON CONFLICT (timer) DO NOTHING", [queue])`,
-      `(await conn.execute("SELECT last_fired_at FROM ${runs} WHERE timer = ?", [queue])) as unknown[]`,
+      `execute("INSERT INTO ${runs} AS t (timer, last_fired_at) VALUES (?, ?) ON CONFLICT (timer) DO NOTHING", [timer, at])`,
+      `tx.execute("INSERT INTO ${runs} AS t (timer, last_fired_at) VALUES (?, ?) ON CONFLICT (timer) DO UPDATE SET last_fired_at = EXCLUDED.last_fired_at WHERE t.last_fired_at < EXCLUDED.last_fired_at RETURNING t.timer", [timer, at])`,
     ]) {
       expect(src).toContain(statement);
     }
@@ -105,9 +101,7 @@ describe("MikroORM timerSource scheduling", () => {
     const boot = files.get("d/host/boot.ts") as string;
     expect(boot).toContain('import { startTimerScheduler } from "./scheduler";');
     expect(index).toContain("const db = orm.em;");
-    expect(boot).toContain(
-      "const stopTimers = await startTimerScheduler(db, inProcessEvents, { infra: opts.infra });",
-    );
+    expect(boot).toContain("const stopTimers = await startTimerScheduler(db, inProcessEvents);");
     expect(boot).toContain("await stopTimers();");
   });
 
@@ -115,10 +109,9 @@ describe("MikroORM timerSource scheduling", () => {
     const cronPkg = (await emit(sys("mikroorm", 'cron: "*/5 * * * *"'))).get(
       "d/package.json",
     ) as string;
-    expect(cronPkg).toContain('"pg-boss"');
     expect(cronPkg).toContain('"cron-parser"');
     const everyPkg = (await emit(sys("mikroorm", "every: 30s"))).get("d/package.json") as string;
-    expect(everyPkg).not.toContain('"pg-boss"');
+    expect(everyPkg).not.toContain('"cron-parser"');
   });
 
   it("keeps the watermark alive across boots: boot never diffs the schema", async () => {
@@ -146,21 +139,12 @@ describe("MikroORM timerSource scheduling", () => {
     expect(noTimers.get("d/host/scheduler.ts")).toBeUndefined();
   });
 
-  it("renders one scheduler for both adapters, but for who makes pg-boss's tables", async () => {
+  it("renders one scheduler for both adapters", async () => {
     const on = async (adapter: "drizzle" | "mikroorm", cadence: string) =>
       (await emit(sys(adapter, cadence))).get("d/host/scheduler.ts") as string;
-    expect(await on("drizzle", "every: 30s")).toBe(await on("mikroorm", "every: 30s"));
-
-    const cron = 'cron: "*/5 * * * *"';
-    // Drizzle has an owner beside the app's role, and it makes them.
-    const setup = / {2}\/\/ pg-boss's tables belong to the owner[\s\S]*?\n {2}}\n/;
-    const drizzle = await on("drizzle", cron);
-    expect(drizzle).toMatch(setup);
-    expect(
-      drizzle
-        .replace(setup, "")
-        .replace(", ...(owner ? { createSchema: false, migrate: false } : {})", ""),
-    ).toBe(await on("mikroorm", cron));
+    for (const cadence of ["every: 30s", 'cron: "*/5 * * * *"']) {
+      expect(await on("drizzle", cadence)).toBe(await on("mikroorm", cadence));
+    }
   });
 
   it("no longer refuses to generate (the honest gate it replaced)", async () => {

@@ -1387,7 +1387,7 @@ first test**.  It truncates every application table **of every tenant**
 and re-applies any declared `seed` data, restoring the
 just-migrated-and-seeded state, not an empty database, so fixtures that
 assume seeded rows still find them.  The migration ledger, the timer
-watermark and the pg-boss job store are preserved.  Cost is one loopback
+marks are preserved.  Cost is one loopback
 round trip (median 6 ms against a local Postgres).
 
 **It is opt-in on both ends, with a shared secret** — it is an "erase the
@@ -1629,6 +1629,24 @@ the request happened and it can be sent again. A request that may have changed
 something answers 500 instead: one that already sent a changing statement, and
 any request other than a read in an app that calls other systems (a port, an
 api, mail, a queue, files, a channel broker) or runs `extern` code.
+
+On `platform: node` a connection that is lost fails the work on it, and only
+that; the pool opens another. The app logs `db_disconnected` with the reason. A
+database host that vanishes without closing its connections, as in a failover,
+is noticed too: when a statement has had no answer for 30 s, the app opens one
+more connection and asks the server whether it still works on it. After two
+looks that say no, 15 s apart, the connection is ended and the reason reads
+`the server never answered`, so timers and event deliveries go on after about a
+minute. A statement that is slow or waits for a lock is left alone.
+
+What an operator should know:
+
+- Leave room for that one extra connection per pool under `max_connections`.
+- Behind a connection pooler (PgBouncer) the server's answer says nothing about
+  the app's own connection, so the app does not ask; TCP keep-alive is what
+  notices a dead one there.
+- An answer that is still on its way more than 15 s after the server has
+  finished is cut off, and the work on it fails like that of any lost connection.
 
 A request whose transaction Postgres refuses because another one was changing the
 same rows (a serialization failure, `40001`, or a deadlock, `40P01`) answers **409**

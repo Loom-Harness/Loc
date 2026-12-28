@@ -1,0 +1,27 @@
+{
+  "title": "a union result whose success arm holds an optional single part: the served document types the part as the reference does",
+  "doc": "payloads",
+  "backends": [
+    "node",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "The runner's probe compares the document the app serves with the reference; the wire holds the part absent and present.",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8986",
+        "expect": "error",
+        "match": "CS0246",
+        "reason": "frozen backend: the union's record names the parts' response records without importing them, so the project does not build"
+      },
+      "dapper": {
+        "issue": "#8986",
+        "expect": "error",
+        "match": "CS0246",
+        "reason": "frozen backend: the union's record names the parts' response records without importing them, so the project does not build"
+      }
+    }
+  }
+}

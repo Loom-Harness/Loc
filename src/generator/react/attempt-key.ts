@@ -1,36 +1,41 @@
-// The `Idempotency-Key` of a submit: every call of a write method on the api
-// client is one attempt and names it with a fresh key.  The key is chosen
-// before `request` runs, so the retry after a session refresh repeats it.
+// The `Idempotency-Key` of a write.  A generated page sends every write through a
+// draft (`kit/react/src/platform/draft.ts`), which chooses the key and passes it
+// in `headers`.  A call of the client by hand has no draft: it is one attempt,
+// under a fresh key.  Either key is chosen before `request` runs, so the retry
+// after a session refresh repeats it.
 
-import { EFFECT_KEY_HEADER } from "../../ir/plan/effect-key.js";
+/** The key's module, as the generated `src/api/client.ts` imports it. */
+const ATTEMPT_KEY_MODULE = "../platform/attempt-key";
 
-/** `crypto.randomUUID` exists on https and localhost only, so a plain-http host
- *  falls back to a time and random key. */
-const ATTEMPT_KEY = `// Names one submit attempt, so the server can tell a repeat of it apart.
-const attemptKey = (): string =>
-  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-    ? crypto.randomUUID()
-    : \`\${Date.now().toString(36)}-\${Math.random().toString(36).slice(2, 10)}\`;
-
-export const api = {`;
+const SEND = `
+  send: (method: string, path: string, body: unknown, headers?: Record<string, string>) =>
+    request(path, {
+      method,
+      body: JSON.stringify(body ?? {}),
+      headers: { [ATTEMPT_KEY]: attemptKey(), ...headers },
+    }),`;
 
 /** The kit client with a key on every write.  Each anchor must be present: a kit
- *  edit that moves one fails generation here rather than dropping the key. */
-export function withAttemptKeys(client: string): string {
-  const header = `"${EFFECT_KEY_HEADER}": attemptKey()`;
+ *  edit that moves one fails generation here rather than dropping the key.  With
+ *  `send`, the client also sends a write by any other method. */
+export function withAttemptKeys(client: string, send = false): string {
   const edits: ReadonlyArray<readonly [string, string]> = [
-    ["export const api = {", ATTEMPT_KEY],
+    [
+      'import { getLogger } from "../logger";',
+      `import { getLogger } from "../logger";\nimport { ATTEMPT_KEY, attemptKey } from "${ATTEMPT_KEY_MODULE}";`,
+    ],
     [
       'request(path, { method: "POST", body: JSON.stringify(body ?? {}), headers }),',
       `request(path, {
       method: "POST",
       body: JSON.stringify(body ?? {}),
-      headers: { ${header}, ...headers },
+      headers: { [ATTEMPT_KEY]: attemptKey(), ...headers },
     }),`,
     ],
     [
       'delete: (path: string) => request(path, { method: "DELETE" }),',
-      `delete: (path: string) => request(path, { method: "DELETE", headers: { ${header} } }),`,
+      `delete: (path: string, headers?: Record<string, string>) =>
+    request(path, { method: "DELETE", headers: { [ATTEMPT_KEY]: attemptKey(), ...headers } }),${send ? SEND : ""}`,
     ],
   ];
   let out = client;

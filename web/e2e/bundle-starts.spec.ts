@@ -63,7 +63,7 @@ test("clicking Bundle the moment Generate lands actually starts a bundle", async
   // machine, which is exactly why this reproduced only on loaded CI runners
   // and read as flake.  CI widens the window; this narrows the click.  Same
   // race, opposite lever, and this one is deterministic everywhere.
-  await page.evaluate(async () => {
+  const stateAfterClick = await page.evaluate(async () => {
     await new Promise<void>((resolve) => {
       const tick = (): void => {
         if (/generated \d+ file\(s\)/.test(document.body.innerText)) {
@@ -77,7 +77,13 @@ test("clicking Bundle the moment Generate lands actually starts a bundle", async
     const btn = document.querySelector<HTMLElement>('[data-testid="btn-bundle"]');
     if (!btn) throw new Error("btn-bundle not in the DOM when Generate landed");
     btn.click();
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+    return btn.dataset.state;
   });
+  // The click has to wait for the generate cycle that is still running, and the
+  // button says so.  Read inside the page, a few frames after the click: a
+  // driver-side read could come after a bundle that settled at once.
+  expect(stateAfterClick).toBe("running");
 
   // The click DID something — the pipeline reached a settled bundle outcome,
   // success or failure.  Either proves the point; only "nothing at all" is

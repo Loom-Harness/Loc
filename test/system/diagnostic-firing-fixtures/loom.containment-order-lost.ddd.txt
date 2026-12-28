@@ -1,0 +1,13 @@
+system S { subdomain D { context C has handlers {
+  aggregate Cart has crud { name: string
+    contains lines: Line[]
+    entity Line { sku: string  rank: int }
+    operation add(sku: string) { lines += Line { sku: sku, rank: 1 } }
+    operation go() { lines := lines.sortBy(l => l.sku) }
+  } } }
+  api Api has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
+}
+language Domain { term Cart { plural: Carts } term Line { plural: Lines } }

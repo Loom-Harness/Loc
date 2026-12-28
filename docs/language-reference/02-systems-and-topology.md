@@ -134,6 +134,22 @@ Writing `customer: Customer id` inside `Orders` is refused:
 error loom.foreign-name-unqualified: 'Customer' is declared in context 'Customers', not in 'Orders'. Name it 'Customers.Customer'.
 ```
 
+A `ui` is in no context. It names a context's value object by its bare name, in a type and in a builder, and with its context when two contexts declare the name:
+
+```ddd
+page Seat {
+  route: "/seat"
+  state { place: Place = Place { row: "A", number: 1 } }     // or Seats.Place { … }
+  body: Text { place.row }
+}
+```
+
+```tsx
+const [place, setPlace] = useState<{ row: string; number: number }>(({ row: "A", number: 1 }));
+```
+
+A bare builder of a name two contexts declare is refused (`loom.ambiguous-value-object`), and the message lists the spellings.
+
 ### Published declarations
 
 A declaration inside a context is internal to it. Another context may use only the context's **published part**: every aggregate's id, without a word, and the events, enums, value objects and records (`command`, `query`, `response`, `payload`, `error`) declared with `published` in front. Operations, handlers, workflows, repositories, projections and criteria are never published. A root-level declaration is the shared kernel: every context uses it without a word, so `published` on it is redundant and draws a warning (`loom.published-root-level`).

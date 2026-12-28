@@ -46,6 +46,10 @@ export function pipelineReducer(
       };
 
     // ---- Bundle -------------------------------------------------------
+    case "BUNDLE_QUEUED":
+      return { ...state, bundleQueued: true };
+    case "BUNDLE_UNQUEUED":
+      return { ...state, bundleQueued: false };
     case "BUNDLE_START":
       return {
         ...state,

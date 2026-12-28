@@ -31,6 +31,10 @@ test("the dev server shows the source, highlighted, with live diagnostics", asyn
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  // Vite reloads the page when it finds a dependency its pre-bundle list
+  // misses: the list must be whole, so the page loads only when this spec asks.
+  let loads = 0;
+  page.on("load", () => loads++);
 
   // The second load finds every module in the browser's cache, so they are
   // evaluated in another order.
@@ -61,4 +65,5 @@ test("the dev server shows the source, highlighted, with live diagnostics", asyn
   await page.keyboard.press("Control+Home");
   await page.keyboard.type("nonsense here\n");
   await expect(page.locator(".monaco-editor .squiggly-error").first()).toBeVisible();
+  expect(loads, "page loads").toBe(2);
 });

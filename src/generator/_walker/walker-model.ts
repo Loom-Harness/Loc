@@ -115,6 +115,9 @@ export interface WalkerOperation {
   /** Its action gates when every one reads only `currentUser` and constants
    *  (`clientActionGates`). */
   readonly clientGates?: readonly ExprIR[];
+  /** The masked fields it always writes: a record that answers one `null` was
+   *  loaded by a caller who may not run it (`maskedWrites`). */
+  readonly maskedWrites?: readonly string[];
   /** The rules its request is validated against before sending
    *  (`operationWireInvariants`). */
   readonly invariants: readonly WireInvariant[];
@@ -474,6 +477,7 @@ function contractAggregateOf(
             }),
           gated: gated.has(o.opName),
           ...(o.clientGates ? { clientGates: o.clientGates } : {}),
+          ...(o.maskedWrites ? { maskedWrites: o.maskedWrites } : {}),
           invariants: o.invariants ?? [],
         };
       }),

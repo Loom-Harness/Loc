@@ -482,16 +482,6 @@ async function runtimeRole(
   return role && role !== (await signedInAs(owner)) ? role : undefined;
 }
 
-/** The same for a schema another library fills as the owner (pg-boss). */
-export async function grantRuntimeSchema(
-  owner: NodePgDatabase<any>,
-  schema: string,
-  runtime: NodePgDatabase<any>,
-): Promise<void> {
-  const role = await runtimeRole(owner, runtime);
-  if (role !== undefined) await grantSchema(owner, schema, role);
-}
-
 async function grantRuntimeRole(
   db: NodePgDatabase<any>,
   root: string,

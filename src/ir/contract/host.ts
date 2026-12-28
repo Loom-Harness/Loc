@@ -10,6 +10,7 @@
 // re-derives.
 
 import { noticeType } from "../../util/read-model-notice.js";
+import { dedupesRequests } from "../plan/effect-key.js";
 import { announcedReadModels } from "../plan/read-model-notices.js";
 import type { DeployableIR, SystemIR, ThemeIR } from "../types/loom-ir.js";
 import { sourceLocaleOf } from "../types/loom-ir.js";
@@ -44,6 +45,9 @@ export interface FrontendHost {
   serves: string[];
   /** The bounded contexts the frontend reaches, in system declaration order. */
   contexts: string[];
+  /** The server answers a repeated write from its key store (`dedupesRequests`),
+   *  so the client may repeat one whose answer was lost. */
+  dedupesRequests?: true;
   /** The system authenticates its callers (it declares an `auth` block). */
   auth?: true;
   /** The page `requires` guard renders client-side: the deployable opts into
@@ -83,6 +87,7 @@ export function buildFrontendHost(sys: SystemIR, deployable: DeployableIR): Fron
     ...(target ? { target: { name: target.name, port: target.port } } : {}),
     serves: [...(target ?? deployable).serves],
     contexts: contexts.map((c) => c.name),
+    ...(dedupesRequests(target ?? deployable) ? { dedupesRequests: true as const } : {}),
     ...(sys.auth !== undefined ? { auth: true as const } : {}),
     authUi: !!(deployable.auth?.ui && target?.auth?.required && sys.user),
     realtime: {
