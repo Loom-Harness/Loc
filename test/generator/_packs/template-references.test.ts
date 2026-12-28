@@ -81,14 +81,25 @@ describe("the lines of a pack whose templates spell plain names", () => {
 describe("the live pack's templates name their imports by reference", () => {
   it("each template declares the components and hooks it writes, and no other name", () => {
     expect(fragments.length).toBeGreaterThan(60);
+    // A name another template imports is one this template imports too.
+    const imported = [...new Set(fragments.flatMap(declaredBy))];
     for (const name of fragments) {
       const text = staticText(name);
       const declared = new Set(declaredBy(name));
       const written = [
+        ...imported.filter((n) =>
+          new RegExp(`(?<![\\w$.'"\u0000-]|(?<!<)/)${n}(?![\\w$-])`).test(text),
+        ),
         ...[...text.matchAll(/<\/?([A-Z]\w*)/g)]
           .filter((m) => !/^(ReturnType)$/.test(m[1]!))
           .map((m) => m[1]!),
         ...[...text.matchAll(/(?<![\w.])(use[A-Z]\w*)(?=[(<])/g)].map((m) => m[1]!),
+        ...[...text.matchAll(/(?<![\w$.'"\u0000-])([A-Z]\w*)(?=[.(]|\s&&|\))/g)]
+          .map((m) => m[1]!)
+          .filter((n) => !(n in globalThis)),
+        ...[...text.matchAll(/instanceof (\w+)/g)]
+          .map((m) => m[1]!)
+          .filter((n) => !(n in globalThis)),
       ];
       expect(
         written.filter((n) => !declared.has(n)),

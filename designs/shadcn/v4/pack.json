@@ -604,6 +604,12 @@
         "from": "../lib/form-failure",
         "named": ["FormFailure"]
       }
+    ],
+    "primitive-query-view": [
+      {
+        "from": "../api/client",
+        "named": ["ApiError"]
+      }
     ]
   },
   "shellFiles": {
