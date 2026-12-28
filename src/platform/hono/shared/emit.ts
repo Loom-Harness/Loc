@@ -10,6 +10,7 @@ import { renderLongModule } from "../../../generator/typescript/emit/long.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
+import type { StateProbe } from "../../../generator/typescript/state-ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import {
   aggregateCrossOrgEmits,
@@ -50,7 +51,7 @@ import {
   systemSlots,
 } from "../../../ir/plan/principal-copy.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
-import { foreignReferences } from "../../../ir/plan/ref-scope.js";
+import { foreignReferences, stateReferences, workflowHolders } from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
   referencedDeleteAnswer,
@@ -1794,10 +1795,33 @@ export function generateTypeScriptForContexts(
     out.set(path, text);
     if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   };
+  // The references a workflow's or a fold's save checks (`stateReferences`).
+  const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
+  const stateProbesFor = (
+    holder: Parameters<typeof stateReferences>[0],
+    home: string | undefined,
+  ): StateProbe[] => {
+    const ctx = contexts.find((c) => c.name === home);
+    if (!ctx) return [];
+    const deployment = { sys: system.sys, dep: system.deployable };
+    return stateReferences(holder, ctx, sysContexts, deployment).flatMap((ref) => {
+      const producer = contexts.find((c) => c.name === ref.context);
+      const target = producer?.aggregates.find((a) => a.name === ref.target);
+      return producer && target ? [{ ref, target, producer }] : [];
+    });
+  };
   const workflowStore = buildWorkflowStoreFile(merged, {
     usingMikro,
     streamContextOf: resolveStreamContext,
     databaseOf: (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
+    refsOf: (wf) =>
+      workflowHolders(wf, sysContexts).map((h) => ({
+        record: h.name,
+        probes: stateProbesFor(
+          h,
+          owningContextOf((c) => c.workflows, wf.name),
+        ),
+      })),
   });
   if (workflowStore) writeStore(NODE_FILES.workflowStore, workflowStore);
   if (merged.projections.some(isMaterializedProjection)) {
@@ -1810,6 +1834,11 @@ export function generateTypeScriptForContexts(
         dedupe: foldsDedupe(merged, chPlan.receivesDurable),
         databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
         noticed,
+        refsOf: (p) =>
+          stateProbesFor(
+            { name: p.name, fields: p.stateFields },
+            owningContextOf((c) => c.projections, p.name),
+          ),
       }),
     );
     const folds = buildProjectionsFile(
@@ -2235,7 +2264,6 @@ export function generateTypeScriptForContexts(
   // The references into another hosted context a save checks
   // (`foreignReferences`): on the writer's storage by a probe in its own
   // transaction, on another one through the producer's read port.
-  const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
   // The membership table's repository guards a new pending row
   // (`invite-guard.ts`).
   const members = membershipRole(system.sys);
