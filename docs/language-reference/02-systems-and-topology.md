@@ -171,7 +171,7 @@ subdomain Sales {
     aggregate Order is optimisticallyConcurrent, has crud { priority: Priority  stage: Stage }
   }
   context Shipping {
-    projection Queue keyed by order {
+    projection Queue key: order {
       order: Orders.Order id                           // an id: always usable
       priority: Orders.Priority?                       // published
       on(e: Orders.OrderPlaced) { priority := e.priority }
@@ -230,7 +230,7 @@ Deployable:
   '}'
 ```
 
-A `deployable` is one shippable project. `platform:` is the lead clause; every other clause is **order-independent**. A backend deployable lists the `contexts:` it hosts, the `dataSources:` binding those contexts to physical storage (plus `channels:` for broker-transported events — [Channels](14-apis-storage-resources-channels.md#channel--channelsource)), and the `serves:` api contracts it exposes. `serves:` is required on a backend deployable (`loom.serves-required`); one that serves no api (a consumer or listener) writes `serves: none`. A frontend deployable `targets:` a backend (inheriting its module set), mounts a `ui:`, and names its `design:` pack (required on every deployable that renders a ui except `flutter`, `loom.design-required`). One frontend or fullstack deployable may serve several uis with `hosts: [Web, Admin]`, and a subdomain's contexts may be inherited by any number of frontends. `port:` is the *host* port published in compose, from 1 to 65535 (`loom.deployable-port-range`); the container's internal port is the platform default. A project run natively — `npm run dev`, `dotnet run`, `gradle bootRun`, `mix phx.server`, `ng serve` — listens on its `port:` too (a `PORT` env overrides it on the node, vite and Phoenix projects), and a frontend's dev server proxies `/api` to its target backend's `port:`. `auth: required` (backend) / `auth: ui` (frontend) opts into the OIDC layer ([Auth](17-auth.md)); `favicon:` copies an icon into the frontend bundle.
+A `deployable` is one shippable project. `platform:` is the lead clause; every other clause is **order-independent**. A backend deployable lists the `contexts:` it hosts, the `dataSources:` binding those contexts to physical storage (plus `channels:` for broker-transported events — [Channels](14-apis-storage-resources-channels.md#channel--channelsource)), and the `serves:` api contracts it exposes. `serves:` is required on a backend deployable (`loom.serves-required`); one that serves no api (a consumer or listener) writes `serves: none`. A frontend deployable `targets:` a backend (inheriting its module set), mounts a `ui:`, and names its `design:` pack (required on every deployable that renders a ui except `flutter`, `loom.design-required`). One frontend or fullstack deployable may serve several uis with `hosts: [Web, Admin]`, and a subdomain's contexts may be inherited by any number of frontends. `port:` is the *host* port published in compose, from 1 to 65535 (`loom.deployable-port-range`); the container's internal port is the platform default. A project run natively — `npm run dev`, `dotnet run`, `gradle bootRun`, `mix phx.server`, `ng serve` — listens on its `port:` too (a `PORT` env overrides it on the node, vite and Phoenix projects), and a frontend's dev server proxies `/api` to its target backend's `port:`. `auth: required` (backend) / `auth: ui` (frontend) opts into the OIDC layer ([Auth](17-auth.md)); `favicon:` names the icon the app's page links to.  A clause on a deployable that has no use for it is `loom.deployable-clause-misplaced`: `design:` and `favicon:` where no ui is rendered, and `contexts:`, `origins:` and `auth: required` on a frontend.
 
 A context belongs to exactly one backend deployable: its tables, its migrations and its rows live in that deployable's database. A second backend listing the same context in `contexts:` is refused (`loom.deployable-shares-context`); another deployable reads the context through its api or receives its events.
 
@@ -536,7 +536,7 @@ Each backend's connection string targets its storage's database (`…/primary`) 
 
 ## Backend platforms
 
-The reference pair is `platform: node` with the React `shadcn` pack. Every other platform, ui framework and design pack is frozen: a construct it does not render is refused with `loom.target-frozen-unsupported`, and a macro prints the same source on every host without reading the target.
+The reference pair is `platform: node` with the React `shadcn` pack. Every other platform, ui framework and design pack is frozen: a construct it does not render is refused with `loom.target-frozen-unsupported`, and a macro prints the same source on every host without reading the target. The frozen ones are experimental: `version 1` supports the reference pair, and each deployable that generates for another target gets one warning that says so (`loom.target-experimental`).
 
 `platform:` admits five backend families, three frontend platforms, the `gateway` ([below](#gateway-platform--gathers)) and the contract-class `mock`. The full `Platform` rule:
 

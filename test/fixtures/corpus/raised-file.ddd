@@ -20,7 +20,7 @@ system RaisedFile {
         create(e: Kept) by e.trail { send CreateTrail { note: "kept" } }
       }
       command KeepIt { trail: Trail id  file: File? }
-      commandHandler KeepIt(cmd: KeepIt) isolation(serializable) { emit Kept { trail: cmd.trail, file: cmd.file } }
+      commandHandler KeepIt(cmd: KeepIt) isolationLevel: serializable { emit Kept { trail: cmd.trail, file: cmd.file } }
       command KeepByHand { trail: Trail id  file: File? }
       commandHandler KeepByHand(cmd: KeepByHand) extern;
     }

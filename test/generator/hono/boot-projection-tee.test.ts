@@ -25,7 +25,7 @@ system S {
         orderId: Order id
         create(e: OrderPlaced) by e.order { send CreateNote { text: "placed" } }
       }
-      projection OrderBook keyed by order {
+      projection OrderBook key: order {
         order: Order id
         status: string
         on(e: OrderPlaced) { status := "Placed" }

@@ -91,3 +91,12 @@ export const OIDC_ENV_DEFAULTS = {
   clientId: "OIDC_CLIENT_ID",
   audience: "OIDC_AUDIENCE",
 } as const;
+
+/** What a claim at `path` holds, by its name in the token.  `list`: always an array —
+ *  Keycloak's own role claims, and `amr`, which OpenID Connect defines as one.  `usually`:
+ *  a claim called `roles` or `groups`, which providers fill with an array, though a mapping
+ *  at the provider may send one text. */
+export function claimHoldsList(path: string): "list" | "usually" | undefined {
+  if (/^(?:realm_access|resource_access\..+)\.roles$|^amr$/.test(path)) return "list";
+  return /(?:^|[.:/])(?:roles|groups)$/.test(path) ? "usually" : undefined;
+}

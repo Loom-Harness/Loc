@@ -261,7 +261,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
     expect(
       await codes(
         withProjection(
-          `projection OrderBoard keyed by order { order: Order id
+          `projection OrderBoard key: order { order: Order id
             from Order as o
             select order = o.id }`,
           "SalesApi.OrderBoard",
@@ -275,7 +275,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
       await codes(
         withProjection(
           `event OrderPlaced { order: Order id }
-           projection OrderBook keyed by order { order: Order id
+           projection OrderBook key: order { order: Order id
              on(e: OrderPlaced) { } }`,
           "SalesApi.OrderBook",
         ),

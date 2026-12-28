@@ -46,7 +46,7 @@ system ProjectionSys {
       // reserved SQL word, and identifier quoting in the projection read-model
       // DDL/DML is not uniform across backends (Drizzle quotes; JPA/mikroorm do
       // not), which is an orthogonal concern to the fold this fixture proves.
-      projection OrderBoard keyed by orderRef {
+      projection OrderBoard key: orderRef {
         orderRef: Order id
         status: BoardStatus?
         at: datetime?

@@ -134,7 +134,7 @@ describe("IR unknown-name diagnostics suggest the nearest real name", () => {
 
   it("loom.projection-key-unknown", async () => {
     const m = await messageOf("loom.projection-key-unknown", {
-      ctx: `projection P keyed by ordr {
+      ctx: `projection P key: ordr {
               order: Order id
               on(e: Done) { order := e.order }
             }`,

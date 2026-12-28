@@ -66,7 +66,6 @@ export function lowerAuth(node: AuthBlock): AuthIR {
   return {
     provider: node.provider,
     oidc,
-    sessions: (menuValue(node, "sessions") ?? "cookie") as AuthIR["sessions"],
     claims,
     // The LANGUAGE DEFAULT is `denyByDefault` — an `auth { … }` block that
     // writes no `enforcement:` gets the deny-by-default posture; the opt-in

@@ -23,12 +23,7 @@
 // number it is checking cannot notice the seam and the emitter disagreeing.
 
 import { describe, expect, it } from "vitest";
-import {
-  INT32_MAX,
-  INT32_MIN,
-  LONG_SAFE_MAX,
-  LONG_SAFE_MIN,
-} from "../../src/util/numeric-range.js";
+import { INT32_MAX, INT32_MIN, LONG_MAX, LONG_MIN } from "../../src/util/numeric-range.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -77,11 +72,10 @@ describe("an integral aggregate is range-checked, not silently narrowed (all fiv
     expect(src).toContain(
       `qtySum: intWire(row?.qtySum ?? 0, ${INT32_MIN}, ${INT32_MAX}, "qtySum")`,
     );
-    // The `long` field takes the safe-integer ceiling, not the int32 one — the
-    // two bounds must not collapse into one.
-    expect(src).toContain(
-      `soldSum: intWire(row?.soldSum ?? 0, ${LONG_SAFE_MIN}, ${LONG_SAFE_MAX}, "soldSum")`,
-    );
+    // The `long` field is int64 digits, not an int32 number: the two bounds
+    // and the two forms must not collapse into one.
+    expect(src).toContain('soldSum: longWire(row?.soldSum ?? 0, "soldSum")');
+    expect(src).toContain(`n < ${LONG_MIN}n || n > ${LONG_MAX}n`);
     // Emitting the call without the definition is a TS2304.
     expect(src).toContain("function intWire(value: unknown, min: number, max: number");
     // The decimal mean is NOT range-checked — the money/decimal arms are a

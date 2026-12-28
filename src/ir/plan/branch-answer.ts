@@ -40,12 +40,15 @@ export function branchAnswer(
 ): BranchAnswer {
   const last = statements.at(-1);
   if (!answer || !last) return NONE;
+  const tests = last.kind === "if" ? ifChain(last) : [];
   const branches =
     last.kind === "if-let"
       ? [last.thenBody, last.elseBody ?? []]
       : last.kind === "variant-match"
         ? [...last.arms.map((a) => a.body), last.elseBody ?? []]
-        : [];
+        : last.kind === "if"
+          ? tests.map((t) => t.body)
+          : [];
   const outer = new Set(namesBound([statements.slice(0, -1)]));
   if (last.kind === "if-let") outer.add(last.var);
   // The part of the answer a branch gives is the value arm at its position.
@@ -59,7 +62,13 @@ export function branchAnswer(
             answer.otherwise,
           ]
         : [answer.variantArms[0]?.value, answer.otherwise]
-      : branches.map(() => answer);
+      : answer.kind === "match" && answer.overEnum
+        ? tests.map(
+            (t) =>
+              answer.arms.find((a) => t.cond && sameNode(a.cond, t.cond))?.value ??
+              answer.otherwise,
+          )
+        : branches.map(() => answer);
   const byBranch = new Map<readonly WorkflowStmtIR[], CarriedLet[]>();
   const carried = new Map<string, CarriedLet>();
   branches.forEach((body, i) => {
@@ -80,5 +89,18 @@ export function branchAnswer(
   return { byBranch, carried: [...carried.values()] };
 }
 
-/** Both sides come from one lowering, so equal types are equal data. */
+/** The branches of an `if` / `else if` chain with the test of each. */
+function ifChain(
+  s: Extract<WorkflowStmtIR, { kind: "if" }>,
+): { cond?: ExprIR; body: readonly WorkflowStmtIR[] }[] {
+  const rest = s.elseBody ?? [];
+  const next = rest.length === 1 ? rest[0] : undefined;
+  return [
+    { cond: s.cond, body: s.thenBody },
+    ...(next?.kind === "if" && next.overEnum ? ifChain(next) : [{ body: rest }]),
+  ];
+}
+
+/** Both sides come from one lowering, so equal nodes are equal data. */
+const sameNode = (a: ExprIR, b: ExprIR): boolean => JSON.stringify(a) === JSON.stringify(b);
 const sameType = (a: TypeIR, b: TypeIR): boolean => JSON.stringify(a) === JSON.stringify(b);

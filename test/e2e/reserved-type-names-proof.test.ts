@@ -129,7 +129,7 @@ const RICH = [
   "at: datetime",
   "day: date",
   "amount: decimal",
-  "count: long",
+  "count: int",
   "ref: guid?",
   "tags: string[]",
   "flag: bool",

@@ -1,6 +1,5 @@
 // Declares today's plural for every aggregate, part, workflow and projection in
-// a `.ddd` file (those a macro writes included), and for every operation of a
-// model whose api spells its routes `urlStyle: resource`.
+// a `.ddd` file (those a macro writes included).
 // usage: node add-language-terms.mjs <file.ddd>...   (rewrites in place)
 import { readFileSync, writeFileSync } from "node:fs";
 import { AstUtils, EmptyFileSystem, URI } from "langium";
@@ -36,7 +35,6 @@ for (const file of process.argv.slice(2)) {
   const have = new Set(BUILTIN_AGGREGATES.map((b) => b.name));
   const names = new Set();
   const kinds = ["Aggregate", "EntityPart", "Workflow", "Projection"];
-  if (/urlStyle:\s*resource/.test(src)) kinds.push("Operation");
   for (const node of AstUtils.streamAst(root)) {
     if (node.$type === "LanguageTerm") have.add(node.name);
     if (kinds.includes(node.$type) && node.name) names.add(node.name);

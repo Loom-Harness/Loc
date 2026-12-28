@@ -218,7 +218,7 @@ describe("enum value rename — the migration chain", () => {
   it("projection and saga state tables are columns too, and are updated", async () => {
     const extra = `
     event Placed { order: Order id  status: Status }
-    projection Overview keyed by order {
+    projection Overview key: order {
       order: Order id
       status: Status
       on(e: Placed) {

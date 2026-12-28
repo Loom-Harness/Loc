@@ -215,6 +215,11 @@ Each app reports three counts, and fails when the last two together exceed the f
 - **not reached**: routes that refused every caller, with the closest answer they gave (`refused`, `no row`, `wrong state`, `input`, `failed`). `test/behavioral/not-reached/` lists each by name, one file per model, and is exact: a route that joins or leaves fails the run until the file says so (`LOOM_NOT_REACHED_UPDATE=1` rewrites it). A `policy { deny … }` or a gate nobody passes lands here by design;
 - **not probed**: declarations the sweep cannot judge, with the reason: a hidden field that carries no marker (a `bool`, an enum), a predicate outside the evaluator, tenancy on the parts of an aggregate a share opens, the write gates of an aggregate an event-driven body also writes.
 
+Where a handler enters the tenant a field of its request names (`with currentTenant = cmd.org { … }`), the sweep names each of its two tenants there. What the block writes belongs to the tenant entered, and that tenant's rules are asked of the caller as he is there: the same claims, and no role where a membership gives it. What a successful answer shows of that tenant is the model's own disclosure; a refusal may show nothing of it.
+
+A route the served document asks sign-in for never answers the anonymous caller, whatever the answer says. This holds a written path and a pattern it also fits (`/notices/private` beside an open `/notices/{id}`) each to its own rule (`test/behavioral/leaks/route-pairs.ddd`); where the open one is listed first it may be the one that answers.
+<!-- gate: `test/conformance/sweep.test.ts` -->
+
 A `File` field is attacked too. The sweep uploads a text file of its own for each such field and row, then asks for it as every caller: the text inside counts as a value of the field that names the file. It also has a caller who may not read a file (another tenant's, behind a read gate, on a row a rule closes to him, or masked for him) name it in a row of his own, which would open it to him wherever a download is scoped by the row. A file no row names belongs to nobody, and is not judged.
 
 A route the app mounts and its document leaves out fails the run too, unless the list names it. A count that includes another tenant's rows, and a value computed from a masked one, carry no marker and are not seen; the list names these gaps, and every run prints them.

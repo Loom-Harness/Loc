@@ -65,7 +65,7 @@ system WorkflowStateReferences {
         note: Note id
         create(e: Dropped) by e.note { }
       }
-      projection Links keyed by note {
+      projection Links key: note {
         note: Note id
         other: Note id?
         client: Clients.Client id?

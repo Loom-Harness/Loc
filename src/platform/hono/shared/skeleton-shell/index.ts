@@ -17,6 +17,8 @@
 
 import { tokenAudienceLines } from "../../../../generator/_auth/audience.js";
 import { claimShapes, UUID_PATTERN } from "../../../../generator/_auth/claim-decode.js";
+import { kitFile } from "../../../../generator/_kit/kit.js";
+import { NODE_FILES } from "../../../../generator/typescript/layout.js";
 import { referencedDeleteAnswer } from "../../../../ir/plan/referenced-delete.js";
 import { inMatchOrder } from "../../../../ir/plan/route-order.js";
 import type { TypeIR } from "../../../../ir/types/loom-ir.js";
@@ -65,6 +67,7 @@ export const SHELL_FILES = {
   auth: "src/auth.ts",
   db: "src/db.ts",
   http: "src/http.ts",
+  knownInput: "src/known-input.ts",
   contract: "src/contract.ts",
   routes: "src/routes.ts",
 } as const;
@@ -107,6 +110,7 @@ function shellOf(input: SkeletonShellInput, pins: BackendPins): SkeletonShell {
   out.set(SHELL_FILES.auth, authTs(input));
   out.set(SHELL_FILES.db, dbTs(input.schemaManifest));
   out.set(SHELL_FILES.http, httpTs());
+  out.set(SHELL_FILES.knownInput, kitFile("node", NODE_FILES.knownInput));
   out.set(SHELL_FILES.contract, contractTs(shapes.records, ops));
   out.set(SHELL_FILES.routes, routesTs(input, ops));
   return { files: out, agentFiles: [SHELL_FILES.routes] };
@@ -321,7 +325,7 @@ serve({ fetch: app.fetch, port: config.port }, (info) => {
 function claimType(t: TypeIR): string {
   switch (t.kind) {
     case "primitive":
-      if (["int", "long", "decimal", "money"].includes(t.name)) return "number";
+      if (["int", "decimal", "money"].includes(t.name)) return "number";
       if (t.name === "bool") return "boolean";
       return "string";
     case "id":
@@ -336,8 +340,14 @@ function claimType(t: TypeIR): string {
   }
 }
 
+/** Whether a claim is a 64-bit integer. */
+const isLong = (t: TypeIR): boolean => t.kind === "primitive" && t.name === "long";
+
 /** The check a claim value of type `t` passes, over the expression `v`. */
 function claimCheck(t: TypeIR, uuid: boolean, v: string): string {
+  // The number form is accepted while a double still holds it exactly.
+  if (isLong(t))
+    return `(typeof ${v} === "string" ? /^-?[0-9]+$/.test(${v}) : Number.isSafeInteger(${v}))`;
   const ts = claimType(t);
   if (uuid) return `(typeof ${v} === "string" && UUID.test(${v}))`;
   if (ts === "unknown") return `${v} !== undefined`;
@@ -365,17 +375,19 @@ function authTs(input: SkeletonShellInput): string {
     const bare = s.field.type.kind === "optional" ? s.field.type.inner : s.field.type;
     const element = bare.kind === "array" ? bare.element : bare;
     const uuid = s.format === "uuid";
+    // A 64-bit integer is held as its decimal digits, the form the wire has.
+    const held = isLong(element) ? `String(${raw})` : raw;
     reads.push(`  const ${raw} = claimAt(p, ${JSON.stringify(s.path)});`);
     if (s.list) {
       reads.push(
-        `  const ${s.field.name} = Array.isArray(${raw}) ? ${raw}.filter((x: unknown) => ${claimCheck(element, uuid, "x")}) : [];`,
+        `  const ${s.field.name} = Array.isArray(${raw}) ? ${raw}.filter((x: unknown) => ${claimCheck(element, uuid, "x")})${isLong(element) ? ".map(String)" : ""} : [];`,
       );
     } else if (s.optional) {
-      reads.push(`  const ${s.field.name} = ${claimCheck(element, uuid, raw)} ? ${raw} : null;`);
+      reads.push(`  const ${s.field.name} = ${claimCheck(element, uuid, raw)} ? ${held} : null;`);
     } else {
       reads.push(
         `  if (!(${claimCheck(element, uuid, raw)})) return null;`,
-        `  const ${s.field.name} = ${raw};`,
+        `  const ${s.field.name} = ${held};`,
       );
     }
   }
@@ -573,6 +585,7 @@ import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import { type CurrentUser, verifyToken } from "./auth.js";
+import { type InputSchema, sentQuery, unknownKeys } from "./known-input.js";
 
 /** One operation of the contract (src/contract.ts). */
 export interface Operation {
@@ -713,13 +726,15 @@ function hasKey(input: unknown, path: ReadonlyArray<PropertyKey>): boolean {
 }
 
 /** The 422 a request that does not match the contract's types answers. */
-function invalid(c: Context, input: unknown, error: z.ZodError, prefix: string): Response {
-  const errors = error.issues.map((issue) => {
-    const path = [...(prefix ? [prefix] : []), ...issue.path];
+function invalid(c: Context, input: unknown, issues: readonly z.core.$ZodIssue[], unknown: ReturnType<typeof unknownKeys> = []): Response {
+  const errors: object[] = issues.map((issue) => {
+    const path = issue.path;
     return hasKey(input, issue.path) || issue.path.length === 0
       ? { pointer: pointerOf(path), message: issue.message, code: ${JSON.stringify(fieldCode("type-mismatch"))} }
       : { pointer: pointerOf(path), message: \`\${String(issue.path[issue.path.length - 1])} ${fieldSentenceSuffix("missing")}\`, code: ${JSON.stringify(fieldCode("missing"))} };
   });
+  for (const { path, message, params } of unknown)
+    errors.push({ pointer: pointerOf(path), message, code: params.code, params: params.values });
   return problem(c, "field-invalid", ${JSON.stringify(fieldInvalid)}, { errors }).refusal;
 }
 
@@ -741,14 +756,17 @@ export function mount<O extends Operation>(
       return problem(c, "unauthenticated", "sign-in required").refusal;
     }
     const params = op.params.safeParse(c.req.param());
-    if (!params.success) return invalid(c, c.req.param(), params.error, "");
+    if (!params.success) return invalid(c, c.req.param(), params.error.issues);
     const asked = Object.fromEntries(
       Object.entries(c.req.queries()).map(([k, v]) => [k, v.length === 1 ? v[0] : v]),
     );
     const query = op.query.safeParse(asked);
-    if (!query.success) return invalid(c, asked, query.error, "");
+    // What the contract does not declare is refused by name, not dropped.
+    const strayQuery = unknownKeys(op.query as unknown as InputSchema, sentQuery(c.req.url));
+    if (!query.success || strayQuery.length > 0)
+      return invalid(c, asked, query.error?.issues ?? [], strayQuery);
     const headers = op.headers.safeParse(c.req.header());
-    if (!headers.success) return invalid(c, c.req.header(), headers.error, "");
+    if (!headers.success) return invalid(c, c.req.header(), headers.error.issues);
     let input: unknown;
     if (op.body) {
       try {
@@ -759,7 +777,9 @@ export function mount<O extends Operation>(
         return problem(c, "malformed-body", ${JSON.stringify(wireFixedDetail("malformed-body"))}).refusal;
       }
       const parsed = op.body.safeParse(input);
-      if (!parsed.success) return invalid(c, input, parsed.error, "");
+      const stray = op.bodyKind === "json" ? unknownKeys(op.body as unknown as InputSchema, input) : [];
+      if (!parsed.success || stray.length > 0)
+        return invalid(c, input, parsed.error?.issues ?? [], stray);
       input = parsed.data;
     }
     const answer: Answer<number, unknown> | Refused | Response = await body({

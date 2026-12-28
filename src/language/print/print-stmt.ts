@@ -1,10 +1,10 @@
 import type { LValue, SendRhs, Statement } from "../generated/ast.js";
 import {
   indentBlock,
+  printArmHead,
   printCall,
   printCond,
   printExpr,
-  printTypeAtomLite,
   registerStatementPrinter,
   withIndent,
   wrapBraced,
@@ -90,10 +90,7 @@ export function printStmt(node: Statement): string {
         return stmtBlock("", stmts);
       };
       const parts = withIndent(() => {
-        const rows = node.varArms.map(
-          (a) =>
-            `${printTypeAtomLite(a.varType)}${a.binding ? ` ${a.binding}` : ""} => ${armText(a.body)}`,
-        );
+        const rows = node.varArms.map((a) => `${printArmHead(a)} => ${armText(a.body)}`);
         if (node.elseBody.length > 0) rows.push(`else => ${armText(node.elseBody)}`);
         return rows;
       });

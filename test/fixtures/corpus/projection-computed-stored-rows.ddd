@@ -19,7 +19,7 @@ system ComputedStoredRows {
 
       event Weighed { parcel: Parcel id, rate: decimal, due: money, fee: Fee? }
 
-      projection Tariff keyed by parcel {
+      projection Tariff key: parcel {
         parcel: Parcel id
         rate: decimal
         due: money

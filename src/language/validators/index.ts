@@ -39,6 +39,7 @@ export {
 } from "./deployable.js";
 export { checkDuplicateSiblings } from "./duplicate-siblings.js";
 export { checkDuplicateNames } from "./duplicates.js";
+export { checkEnumMatches } from "./enum-match.js";
 export { checkEventStreamNames } from "./event-stream.js";
 export { checkFailStatements } from "./fail-statement.js";
 export {

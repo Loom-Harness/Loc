@@ -15,7 +15,7 @@ system S {
       aggregate Cond is optimisticallyConcurrent {
         flag: bool?
         n: int?
-        l: long?
+        l: int?
         d: decimal?
         upper: decimal?
         attributes: string[]

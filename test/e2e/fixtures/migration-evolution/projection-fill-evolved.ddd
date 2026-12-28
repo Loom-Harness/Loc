@@ -11,7 +11,7 @@ system ShopFill {
       aggregate Order is optimisticallyConcurrent, has crud {
         total: int
       }
-      projection OrderBoard keyed by order {
+      projection OrderBoard key: order {
         order: Order id
         total: int = 0
         note: string?

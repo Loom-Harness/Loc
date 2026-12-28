@@ -49,12 +49,13 @@ export interface RouteRead {
 
 /** What a page holds for a slot of the URL that is no text: a `0` and a `false` are given as
  *  any other value.  A page's own parameter arrives as text, whatever its type. */
-function heldAs(type: TypeIR): "number" | "boolean" | "Decimal" | undefined {
+function heldAs(type: TypeIR): "number" | "bigint" | "boolean" | "Decimal" | undefined {
   const t = type.kind === "optional" ? type.inner : type;
   if (t.kind !== "primitive") return undefined;
   if (t.name === "money") return "Decimal";
   if (t.name === "bool") return "boolean";
-  return ["int", "long", "decimal"].includes(t.name) ? "number" : undefined;
+  if (t.name === "long") return "bigint";
+  return t.name === "int" || t.name === "decimal" ? "number" : undefined;
 }
 
 const isGiven = (p: { name: string; type: TypeIR }): string =>
@@ -183,10 +184,12 @@ export function buildRoutesApiModule(
     const signatureOf = (params: RouteRead["params"]): string =>
       params
         .map((p) => {
-          const money = heldAs(p.type) === "Decimal";
+          const held = heldAs(p.type);
+          const type = held === "Decimal" ? DECIMAL_TYPE : held;
+          const object = held === "Decimal" || held === "bigint" ? ` | ${type}` : "";
           if (p.location === "query")
-            return `${p.name}?: string | number | boolean${money ? ` | ${DECIMAL_TYPE}` : ""} | null`;
-          return `${p.name}: string${money ? ` | ${DECIMAL_TYPE}` : heldAs(p.type) ? ` | ${heldAs(p.type)}` : ""} | undefined`;
+            return `${p.name}?: string | number | boolean${object} | null`;
+          return `${p.name}: string${held ? ` | ${type}` : ""} | undefined`;
         })
         .join(", ");
     const pathParams = r.params.filter((p) => p.location === "path");

@@ -13,6 +13,7 @@ import type {
   EventDecl,
   Expression,
   FunctionDecl,
+  MatchStmt,
   Model,
   Operation,
   PayloadDecl,
@@ -277,6 +278,9 @@ export interface Env {
   /** In a body that answers from the branches of its last statement: the env
    *  each branch ends in, by its statement list.  Shared by the whole body. */
   branchEnvs?: Map<readonly Statement[], Env>;
+  /** The local that holds the subject of a `match` over an enum value whose
+   *  branches answer the body (`bindEnumSubject`, `lower-workflow.ts`). */
+  matchSubjects?: ReadonlyMap<MatchStmt, ExprIR>;
 }
 
 export function newEnv(
@@ -963,9 +967,16 @@ export function markUnchecked(t: TypeIR): TypeIR {
   }
 }
 
+/** The variant type a match arm names.  An arm that names an enum value or
+ *  `null` over a subject that is no enum has none, and phase ④ refuses it. */
+export function lowerArmType(t: TypeAtom | undefined, env: Env): TypeIR {
+  return t ? lowerAtom(t, env) : { kind: "none" };
+}
+
 /** `Ok` written as a match arm's variant, with no declared type of that name:
  *  the success arm of an operation that answers nothing. */
-export function isOkArm(t: TypeAtom): boolean {
+export function isOkArm(t: TypeAtom | undefined): boolean {
+  if (!t) return false;
   const base = t.base;
   return (
     !t.array &&

@@ -31,7 +31,7 @@ system ChannelsBrokerProjectionSys {
         orderRef: string
         status: string
       }
-      projection OrderBook keyed by order {
+      projection OrderBook key: order {
         order: Orders.Order id
         status: string
         on(e: Orders.OrderPlaced) { status := "Placed" }

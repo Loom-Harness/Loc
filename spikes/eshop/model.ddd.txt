@@ -44,7 +44,6 @@ system EShop {
       audience: env("OIDC_AUDIENCE")
       clientId: env("OIDC_CLIENT_ID")
     }
-    sessions: cookie
   }
 
   // ═════════════════════════════ Catalog ═════════════════════════════

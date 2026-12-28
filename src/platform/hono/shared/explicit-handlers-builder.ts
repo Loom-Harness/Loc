@@ -54,6 +54,7 @@ import {
   NODE_MODULES,
 } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
+import { entrySurface } from "../../../ir/plan/entry-surface.js";
 import type { HatchHost } from "../../../ir/plan/handler-hatch.js";
 import { resolveRoute } from "../../../ir/plan/route-handler.js";
 import { inMatchOrder } from "../../../ir/plan/route-order.js";
@@ -122,6 +123,7 @@ export function buildExplicitRoutesFile(
   roundOf: (route: RouteIR) => number = () => 0,
 ): { readonly content: string; readonly routers: readonly ExplicitRouter[] } | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
+  const surface = cacheHost && entrySurface({ ...cacheHost, contexts });
   const rounds = new Map<number, string[][]>();
   // The schemas the routes may name beside the model's own.  Each is written iff
   // a route reaches it, so a route offers every one its handler could need.
@@ -181,6 +183,7 @@ export function buildExplicitRoutesFile(
         sentRecords,
         databaseOf(ctx.name),
         contexts,
+        surface,
       ).map((l) => inContext(l, ctx.name)),
     );
   }

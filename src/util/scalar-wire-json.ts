@@ -19,7 +19,7 @@ export const SCALAR_WIRE_JSON: Readonly<
   Record<Exclude<PrimitiveName, "duration" | "AuditEntry">, WireJson>
 > = {
   int: "number",
-  long: "number",
+  long: "string",
   decimal: "number",
   money: "string",
   string: "string",

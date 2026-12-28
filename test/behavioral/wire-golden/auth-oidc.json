@@ -299,7 +299,9 @@
         "permissions": [
           "support.close"
         ],
-        "role": "agent"
+        "roles": [
+          "agent"
+        ]
       }
     },
     {

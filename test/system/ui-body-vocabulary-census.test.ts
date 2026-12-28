@@ -252,7 +252,7 @@ const PROBES: readonly Probe[] = [
         `rows => For { each: rows, r => ${QV("A.listOrderByOrdersByCustomer(customerId: r.customerId)", 'xs2 => Text { "y" }')} }`,
       ),
     },
-    expect: { renders: true },
+    expect: { refused: "loom.api-call-argument" },
   },
 ];
 

@@ -20,7 +20,7 @@ const SYS = `
         }
         event OrderPlaced { order: Order id }
         channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
-        projection OrderBoard keyed by order {
+        projection OrderBoard key: order {
           order: Order id
           status: BoardStatus?
           on(e: OrderPlaced) { status := Placed }

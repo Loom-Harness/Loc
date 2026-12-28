@@ -39,7 +39,7 @@ system Shop {
 }
 requirement US-1 { type: UserStory  title: "t" }
 testCase TC-1 verifies US-1 {
-  covers [ ${body.refs} ]
+  covers: [ ${body.refs} ]
 }
 `;
 
@@ -114,7 +114,7 @@ describe("traceability targets — rename", () => {
       "amount",
     );
     expect(out).toContain("amount: int");
-    expect(out).toContain("covers [ Sales.Orders.Order.amount ]");
+    expect(out).toContain("covers: [ Sales.Orders.Order.amount ]");
   });
 
   it("renames an invariant and its qualified covers entry", async () => {
@@ -128,7 +128,7 @@ describe("traceability targets — rename", () => {
       "positive",
     );
     expect(out).toContain("invariant positive:");
-    expect(out).toContain("covers [ Sales.Orders.Order.positive ]");
+    expect(out).toContain("covers: [ Sales.Orders.Order.positive ]");
   });
 
   it("renames a page and its qualified covers entry", async () => {
@@ -137,7 +137,7 @@ describe("traceability targets — rename", () => {
       "Start",
     );
     expect(out).toContain("page Start {");
-    expect(out).toContain("covers [ Admin.Start ]");
+    expect(out).toContain("covers: [ Admin.Start ]");
   });
 });
 
@@ -153,6 +153,6 @@ describe("traceability targets — rename an enclosing declaration", () => {
       "Sale",
     );
     expect(out).toContain("aggregate Sale is optimisticallyConcurrent {");
-    expect(out).toContain("covers [ Sales.Orders.Sale.total ]");
+    expect(out).toContain("covers: [ Sales.Orders.Sale.total ]");
   });
 });

@@ -9,6 +9,7 @@ import {
   contextFiles,
   handlerImplModule,
 } from "../../../../generator/typescript/layout.js";
+import { admitsAnonymous } from "../../../../ir/plan/anonymous-gates.js";
 import type { CachedHandlerRead } from "../../../../ir/plan/cache.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import type { EntryKind } from "../../../../ir/plan/entry-surface.js";
@@ -22,12 +23,34 @@ import type {
   SystemIR,
 } from "../../../../ir/types/loom-ir.js";
 import { commandedOperation, handlerAction } from "../../../../ir/util/handler-action.js";
+import { handlesVisitors } from "../../../../ir/util/principal-presence.js";
 import { snake } from "../../../../util/naming.js";
 
 /** A route handler body's binding of the request principal. */
 export const CURRENT_USER_BIND = `    const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
 
 export type Handler = CommandHandlerIR | QueryHandlerIR;
+
+/** The type a body's `currentUser` is bound as.  Wherever nobody may be signed in,
+ *  behind `requires true` or in a body that tests it (`handlesVisitors`), nobody
+ *  reads as null: `undefined` would pass the test `currentUser != null`.  A body
+ *  that hands it on as the writer of a row, or has no test, keeps the caller's
+ *  type. */
+export function boundUser(h: Handler, passesOn: boolean): { type: string; orNull: string } {
+  const user = `import("${authModule("user-types")}").User`;
+  const tests = handlesVisitors(h);
+  const open = h.statements.some((s) => s.kind === "requires" && admitsAnonymous([s.expr]));
+  if (!tests && !open) return { type: user, orNull: "" };
+  return { type: tests && !passesOn ? `${user} | null` : user, orNull: " ?? null" };
+}
+
+/** The `currentUser` binding of `h`'s route body. */
+export function handlerUserBind(h: Handler, passesOn: boolean): string {
+  const { type, orNull } = boundUser(h, passesOn);
+  if (orNull === "") return CURRENT_USER_BIND;
+  const read = `(__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`;
+  return `    const currentUser = (${read}${orNull}) as ${type};`;
+}
 
 // --- Extern handler (bodyless) — scaffold-once user impl file --------------
 // An `extern` commandHandler / queryHandler has NO DSL body: the route

@@ -41,7 +41,7 @@ const COMMAND_ONLY = `
       return o.id
     }
 
-    workflow placeOrder transactional {
+    workflow placeOrder transactional: default {
       create(total: int) { send CreateOrder { total: total } }
     }
   }}

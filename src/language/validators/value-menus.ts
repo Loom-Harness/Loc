@@ -22,7 +22,6 @@ interface Menu {
 /** `$type` of the node → AST property → the menu its value comes from. */
 export const VALUE_MENUS: Readonly<Record<string, Readonly<Record<string, Menu>>>> = {
   AuthBlock: {
-    sessions: { label: "sessions", values: ["cookie", "jwt"] },
     enforcement: { label: "enforcement", values: ["denyByDefault", "opt"] },
   },
   Aggregate: {
@@ -49,8 +48,8 @@ export const VALUE_MENUS: Readonly<Record<string, Readonly<Record<string, Menu>>
       values: ["react", "svelte", "vue", "angular", "feliz", "flutter", "phoenixLiveView"],
     },
   },
-  Workflow: { isolation: { label: "transactional", values: ISOLATION } },
-  CommandHandler: { isolation: { label: "isolation", values: ISOLATION } },
+  Workflow: { transactional: { label: "transactional", values: ["default", ...ISOLATION] } },
+  CommandHandler: { isolationLevel: { label: "isolationLevel", values: ISOLATION } },
 };
 
 /** The `resource` kinds that once existed; refused with their own message. */

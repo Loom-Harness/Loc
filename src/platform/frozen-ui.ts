@@ -5,11 +5,17 @@ import type { DeployableIR } from "../ir/types/loom-ir.js";
 import { parseBuiltinDesignRef } from "../util/builtin-formats.js";
 import { frameworkFacts, PACK_FAMILY_FACTS } from "./target-facts.js";
 
-/** The frozen target a ui renders through, or `undefined` when it is live:
- *  its framework, else its built-in design pack. */
-export function frozenUiTarget(fw: string, d: DeployableIR): string | undefined {
-  if (frameworkFacts(fw)?.frozen) return `ui framework ${fw}`;
+/** The frozen targets a ui renders through, none when it is live: its framework
+ *  and its built-in design pack. */
+export function frozenUiTargets(fw: string, d: DeployableIR): string[] {
   const family = d.design ? parseBuiltinDesignRef(d.design)?.family : undefined;
-  if (family && PACK_FAMILY_FACTS[family]?.frozen) return `design pack ${family}`;
-  return undefined;
+  return [
+    ...(frameworkFacts(fw)?.frozen ? [`ui framework ${fw}`] : []),
+    ...(family && PACK_FAMILY_FACTS[family]?.frozen ? [`design pack ${family}`] : []),
+  ];
+}
+
+/** The one a refusal names: the framework, else the design pack. */
+export function frozenUiTarget(fw: string, d: DeployableIR): string | undefined {
+  return frozenUiTargets(fw, d)[0];
 }

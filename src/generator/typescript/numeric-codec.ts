@@ -1,6 +1,6 @@
 import { moneyWire } from "../../ir/enrich/codec.js";
 import { lines } from "../../util/code-builder.js";
-import { type IntegralKind, NODE_INT_RANGE } from "../_expr/checked-int.js";
+import { DECLARED_INT_RANGE, type IntegralKind } from "../_expr/checked-int.js";
 import type { NumericTarget } from "../_numeric/target.js";
 import { tsMoneyColumnLabel, tsMoneyIntegerDigits } from "./codec-spelling.js";
 import { T } from "./ts-symbols.js";
@@ -56,14 +56,19 @@ export const TS_NUMERIC: NumericTarget = {
     "projection-read": (e) => `Number(${e})`,
   },
   int: {
-    // int/long are already numbers coming off the ORM; a projection's raw
+    // An int is already a number coming off the ORM; a projection's raw
     // driver value (string, from a `numeric`-typed SQL aggregate provider,
     // or already a JS number) narrows through the same `Number(...)` rule as
     // decimal — one rule keeps the three shapes on one line at the call site.
     "projection-read": (e) => `Number(${e})`,
   },
+  // A `bigint` in memory and its digits on the wire.  `BigInt` takes the text a
+  // stored document or a driver holds, and a value that already is one.
   long: {
-    "projection-read": (e) => `Number(${e})`,
+    "repo-read": (e) => `BigInt(${e})`,
+    "find-param": (e) => `BigInt(${e})`,
+    "dto-map": (e) => `String(${e})`,
+    "projection-read": (e) => `String(${e})`,
   },
 };
 
@@ -87,12 +92,13 @@ export const integerFunctions = (module: string): string[] => kernelImports(modu
  *  `used` names the functions the project imports. */
 export function renderIntegers(used: ReadonlySet<string>): string {
   const check = (name: string, kind: IntegralKind): string[] => {
-    const { min, max } = NODE_INT_RANGE[kind];
+    const { min, max } = DECLARED_INT_RANGE[kind];
+    const [type, unit] = kind === "long" ? ["bigint", "n"] : ["number", ""];
     return [
       "",
       `/** \`value\`, refused when \`${kind}\` arithmetic left the range ${min} to ${max}. */`,
-      `export function ${name}(value: number): number {`,
-      `  if (value < ${min} || value > ${max}) throw ${T.DomainError}.arithmeticOverflow();`,
+      `export function ${name}(value: ${type}): ${type} {`,
+      `  if (value < ${min}${unit} || value > ${max}${unit}) throw ${T.DomainError}.arithmeticOverflow();`,
       "  return value;",
       "}",
     ];

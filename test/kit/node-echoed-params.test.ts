@@ -27,7 +27,6 @@ describe("echoedParams", () => {
       at: new Date(0),
       amount: new Decimal("1.5"),
       held: new Secret(),
-      big: 1n,
       call: () => 1,
       nan: Number.NaN,
       absent: undefined,
@@ -37,6 +36,14 @@ describe("echoedParams", () => {
     expect(echoed).toStrictEqual({ kept: 1, inner: { kept: "y" } });
     expect(echoedParams("a string")).toStrictEqual({});
     expect(echoedParams(new Secret())).toStrictEqual({});
+  });
+
+  it("echoes a 64-bit integer as its digits, within the same room", () => {
+    expect(echoedParams({ views: 9007199254740993n, marks: [1n, -2n] })).toStrictEqual({
+      views: "9007199254740993",
+      marks: ["1", "-2"],
+    });
+    expect(echoedParams({ views: 10n ** 5000n })).toStrictEqual({});
   });
 
   it("does not reflect an oversized or deeply nested value back whole", () => {

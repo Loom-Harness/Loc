@@ -9,7 +9,7 @@ import { expectCallKind } from "../_helpers/call-kind.js";
 import { parseString } from "../_helpers/parse.js";
 
 function mk(workflowBody: string, opts: { transactional?: boolean } = {}): string {
-  const t = opts.transactional ? " transactional" : "";
+  const t = opts.transactional ? " transactional: default" : "";
   return `
 system Sys {
   subdomain Sales { context Sales {

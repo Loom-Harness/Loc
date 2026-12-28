@@ -17,7 +17,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { typeUsesMoney } from "../../../ir/types/loom-ir.js";
 import { enumPool } from "../../../ir/util/reachable-types.js";
-import { actionsSignOut } from "../../../ir/util/sign-out-effect.js";
+import { sessionEffectsOf } from "../../../ir/util/session-effects.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import {
   escapeTsIdent,
@@ -92,6 +92,7 @@ import type {
 } from "../body-walker.js";
 import { emitExpr, walkBodyToTsx } from "../body-walker.js";
 import { idTargetHookVar } from "../form-helpers.js";
+import { currentUserBinding } from "../public-pages.js";
 import {
   authSlot,
   hookSlots,
@@ -326,6 +327,9 @@ function renderPageModule(
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
   /** Declared value objects by name — a cell of one is spelled from its fields. */
   valueObjects: ReadonlyMap<string, PropValueObject> = new Map(),
+  /** The page shows without sign-in (`isPublicPage`), so its `currentUser` may be
+   *  null. */
+  visitors = false,
 ): string {
   // The packs and the shims below spell their paths from the file.
   const srcImportPrefix = srcPrefixFrom(emitPath);
@@ -375,6 +379,7 @@ function renderPageModule(
     navGates,
     storeReserved,
     awaitingActions(actions, (store, action) => storeMemberLocal(store, action, storeReserved)),
+    visitors,
     stateNow,
   );
   // Page-derived bindings → hoisted `useMemo` computeds, in declaration
@@ -748,7 +753,12 @@ function renderPageModule(
   // fails.  The guard lands AFTER every hook (useSession is itself a hook, so it
   // stays unconditional) and right before the body `return`, keeping the
   // rules-of-hooks contract intact while short-circuiting the render.
-  const gate = renderPageGate(requires, session.usesCurrentUser, i18nPrefix !== undefined);
+  const gate = renderPageGate(
+    requires,
+    session.usesCurrentUser,
+    i18nPrefix !== undefined,
+    visitors,
+  );
   const store = renderStoreWiring(storeUses, storeReserved);
   // `toast(<msg>)` from an `action` body / an `Action { then: … }` slot renders
   // as a bare call, so the page has to import the effect the project emits at
@@ -756,11 +766,7 @@ function renderPageModule(
   const toastImport = usesToastEffect(body, actions, externFunctions)
     ? `import { toast } from "${srcImportPrefix}lib/toast";\n`
     : "";
-  // `signOut()` in an `action` body renders as a bare call into the session
-  // module the \`auth: ui\` shell already emits.
-  const signOutImport = actionsSignOut(actions)
-    ? `import { signOut } from "${srcImportPrefix}auth/session";\n`
-    : "";
+  const sessionEffectImport = renderSessionEffectImport(actions, srcImportPrefix);
   // Module-scope declarations a primitive hoisted out of the body (DataGrid's
   // generated child component + its column defs).  They sit between the
   // imports and the page component: a hook-bearing component cannot be
@@ -775,7 +781,7 @@ function renderPageModule(
   const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${pageName}() {
 ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedLines}${apiHookDecls}${actionWiring.decls}${form.decls}${tail}  return (
-    ${indentJsx(tsx, "    ")}
+    ${indentJsx(asExpression(tsx), "    ")}
   );
 }
 `;
@@ -785,9 +791,18 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
   );
   return finalizeFrontendModule(
     `// Auto-generated.  Do not edit by hand.
-${slotLines([authSlot(), reactSlot(belowImports, usesFragment === true, bodyReactSpecifiers)])}${decimalImportFor(belowImports, decimalImport)}${slotLines([routerSlot(usesRouterLink), visitSlot(), ...packImports, ...apiHookImports])}${cells?.imports(srcImportPrefix) ?? ""}${slotLines([...actionWiring.imports, ...store.slots])}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${slotLines([routeParamsSlot()])}${belowImports}`,
+${slotLines([authSlot(), reactSlot(belowImports, usesFragment === true, bodyReactSpecifiers)])}${decimalImportFor(belowImports, decimalImport)}${slotLines([routerSlot(usesRouterLink), visitSlot(), ...packImports, ...apiHookImports])}${cells?.imports(srcImportPrefix) ?? ""}${slotLines([...actionWiring.imports, ...store.slots])}${toastImport}${sessionEffectImport}${userComponentImports}${externFunctionImports}${slotLines([routeParamsSlot()])}${belowImports}`,
     emitPath,
   );
+}
+
+/** `signOut()` and `signIn()` in an `action` body render as bare calls into the
+ *  session module the `auth: ui` shell emits. */
+function renderSessionEffectImport(actions: readonly ActionIR[], srcImportPrefix: string): string {
+  const called = [...sessionEffectsOf(actions)].sort();
+  return called.length === 0
+    ? ""
+    : `import { ${called.join(", ")} } from "${srcImportPrefix}auth/session";\n`;
 }
 
 /** Import slots as the lines they stand on. */
@@ -850,13 +865,14 @@ function renderPageGate(
   requires: ExprIR | undefined,
   usesCurrentUser: boolean,
   i18n = false,
+  visitors = false,
 ): { binding: string; guard: string } {
   if (!requires && !usesCurrentUser) return { binding: "", guard: "" };
   // Dynamic JWT claims → the session user is loosely typed; the cast keeps
   // chained claim access (`currentUser.tenant.tier`) and membership (`.includes`)
   // clean under the generated project's `strict` tsconfig.  `any` (not
   // `unknown`) because an `unknown` claim can't be indexed/called past one hop.
-  const binding = `  const currentUser = ${R.useSession}().user as Record<string, any>;`;
+  const user = currentUserBinding(visitors);
   // The Forbidden short-circuit only fires for a page-level `requires`.
   const text = forbiddenTexts(i18n, (call) => `{${call}}`);
   const forbidden = requires
@@ -872,7 +888,7 @@ function renderPageGate(
       ].join("\n")
     : "";
   return {
-    binding: `${binding}\n`,
+    binding: user.line.replace(user.hook, R[user.hook]),
     guard: forbidden ? `${forbidden}\n` : "",
   };
 }
@@ -1216,6 +1232,8 @@ function renderComponentModule(
   /** Menu-link gates by route (`navLinkGates`): a `NavLink` to a gated page
    *  renders behind the gate, which binds `currentUser` like an action gate. */
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
+  /** A public page renders the component, so its `currentUser` may be null. */
+  visitors = false,
 ): string {
   const paramNames = new Set(params.map((p) => p.name));
   const cells = isBuiltinFrozenPack(pack.manifest.name)
@@ -1263,6 +1281,7 @@ function renderComponentModule(
     navGates,
     storeReserved,
     awaitingActions(actions, (store, action) => storeMemberLocal(store, action, storeReserved)),
+    visitors,
     stateNow,
   );
   // Component-derived bindings → hoisted `useMemo` computeds (same as the
@@ -1577,7 +1596,7 @@ function renderComponentModule(
   // never has a page-level `requires`, so this is binding-only — no
   // Forbidden short-circuit.  Components sit one hop from `src/`, so the
   // `useSession` shim resolves via `../`.
-  const gate = renderPageGate(undefined, session.usesCurrentUser);
+  const gate = renderPageGate(undefined, session.usesCurrentUser, false, visitors);
   // Suppress used-prop warnings — params declared but unused at
   // walker-emit time (e.g. typed pass-through to a child component
   // not yet wired) shouldn't trigger TS lint noise.  We reference
@@ -1588,9 +1607,7 @@ function renderComponentModule(
   const toastImport = usesToastEffect(body, actions, externFunctions)
     ? `import { toast } from "../lib/toast";\n`
     : "";
-  const signOutImport = actionsSignOut(actions)
-    ? `import { signOut } from "../auth/session";\n`
-    : "";
+  const sessionEffectImport = renderSessionEffectImport(actions, "../");
   // Module-scope hoists (DataGrid's child component) — same contract as the
   // page shell above; a user `component` can host a DataGrid too.
   const moduleDecls = (hoistedModuleDecls ?? []).join("\n");
@@ -1614,7 +1631,7 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
   );
   return finalizeFrontendModule(
     `// Auto-generated.  Do not edit by hand.
-${slotLines([authSlot(), reactSlot(belowImports, usesFragment === true, bodyReactSpecifiers)])}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${slotLines([reactTypeSlot(), routerSlot(usesRouterLink), visitSlot(), ...packImports, ...apiHookImports])}${dtoImportLines}${slotLines([...actionWiring.imports, ...store.slots])}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`,
+${slotLines([authSlot(), reactSlot(belowImports, usesFragment === true, bodyReactSpecifiers)])}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${slotLines([reactTypeSlot(), routerSlot(usesRouterLink), visitSlot(), ...packImports, ...apiHookImports])}${dtoImportLines}${slotLines([...actionWiring.imports, ...store.slots])}${toastImport}${sessionEffectImport}${userComponentImports}${externFunctionImports}${belowImports}`,
     `src/components/${name}.tsx`,
   );
 }

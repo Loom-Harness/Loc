@@ -65,10 +65,9 @@ describe("java generator — embedded-SPA fullstack mount", () => {
   });
 
   it("a standalone java deployable still serves /api routes and emits no SPA files", async () => {
-    const standalone = SRC.replace(/^ {4}ui: Admin.*\n/m, "").replace(
-      /^ {2}ui Admin has .*\n/m,
-      "",
-    );
+    const standalone = SRC.replace(/^ {4}ui: Admin.*\n/m, "")
+      .replace(/^ {2}ui Admin has .*\n/m, "")
+      .replace(/^ {4}design: .*\n/m, "");
     const files_ = await generateSystemFiles(standalone);
     const c = javaFile(files_, `${ROOT}/features/products/ProductsController.java`)!;
     expect(c).toContain('@RequestMapping("/api/products")');

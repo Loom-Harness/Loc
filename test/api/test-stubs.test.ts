@@ -22,8 +22,8 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: pg }
   ${deployables}
 }
-testCase TC-1 verifies AC-1 { title: "known total"  covers [ Sales.Orders.Order.total ] }
-testCase TC-2 verifies AC-1 { covers [ Sales.Orders.Order ] }
+testCase TC-1 verifies AC-1 { title: "known total"  covers: [ Sales.Orders.Order.total ] }
+testCase TC-2 verifies AC-1 { covers: [ Sales.Orders.Order ] }
 `;
 
 const ONE_BACKEND =
@@ -41,7 +41,7 @@ describe("scaffoldTestStubs", () => {
       position: "after",
     });
     expect(result.source).toContain(
-      'testCase TC-1 verifies AC-1 { title: "known total"  covers [ Sales.Orders.Order.total ] }\n\n' +
+      'testCase TC-1 verifies AC-1 { title: "known total"  covers: [ Sales.Orders.Order.total ] }\n\n' +
         'test e2e "TC-1: known total" against Api verifies TC-1 {\n' +
         "  // AC-1: Totals add up\n" +
         "  // TC-1: known total\n" +
