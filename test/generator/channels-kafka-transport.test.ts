@@ -74,7 +74,11 @@ system Acme {
 describe("kafka log transport (M-T4.4 slice 4)", () => {
   it("emits the kafkajs driver with the §4 topology on both wired deployables", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    for (const dep of ["sales_api", "ship_api"]) {
+    // Only the deployable that streams the event to browsers marks a redelivery.
+    for (const [dep, handlerParams] of [
+      ["sales_api", "envelope, again"],
+      ["ship_api", "envelope"],
+    ]) {
       const mod = files.get(`${dep}/host/channels.ts`) ?? "";
       expect(mod).toContain(
         'import {\n  type Consumer,\n  Kafka,\n  logLevel,\n  type Producer,\n} from "kafkajs";',
@@ -88,7 +92,7 @@ describe("kafka log transport (M-T4.4 slice 4)", () => {
       // deployables, competing within).
       expect(mod).toContain("const consumer = kafka.consumer({ groupId: group ?? address });");
       expect(mod).toContain(
-        't.subscribe(b.address, b.queue || (b.transport as string) === "kafka" ? b.group : null, async (envelope, again) => {',
+        `t.subscribe(b.address, b.queue || (b.transport as string) === "kafka" ? b.group : null, async (${handlerParams}) => {`,
       );
       // Dead-letter v1: park onto <address>.dlq + advance.
       expect(mod).toContain(
