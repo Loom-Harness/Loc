@@ -695,15 +695,6 @@ export function entityTypeOf(
   return { kind: "entity", name: decl.name, declKind: entityDeclKindOf(decl) };
 }
 
-/** `entityTypeOf` as `env`'s context reads it: a declaration of another context
- *  carries that context. */
-export function entityTypeIn(
-  env: Env,
-  decl: Parameters<typeof entityTypeOf>[0],
-): Extract<TypeIR, { kind: "entity" }> {
-  return { ...entityTypeOf(decl), ...foreignContextOf(decl, env.ctx) };
-}
-
 function entityDeclKindOf(
   decl: Aggregate | EntityPart | EventDecl | PayloadDecl | Workflow | Projection,
 ): EntityDeclKind {

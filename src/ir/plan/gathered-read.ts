@@ -28,9 +28,9 @@ import type {
   ProjectionIR,
   SystemIR,
 } from "../types/loom-ir.js";
+import { homeOf } from "../util/home-of.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { walkExprDeep } from "../util/walk.js";
-import { homeOf } from "./declaration-home.js";
 import { findLadder, ladderPredicates } from "./gate-ladder.js";
 import { type ReadMask, readMasks } from "./mask-points.js";
 import { type ReadScope, rowScopeRestrictions } from "./row-scope.js";

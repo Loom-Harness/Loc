@@ -598,11 +598,12 @@ describe("a masked event field of another context", () => {
 });
 
 describe("two contexts declaring one event name", () => {
-  // A fold carries its event's bare name, so the declarations are joined.  No
-  // deployable listens to one and handles the other, so the join refuses a
-  // model that would be sound under its qualified name and never admits one
-  // that is not.  Resolving by name alone to either declaration would.
-  it("is refused on the other declaration's answer, across deployables", async () => {
+  // A fold names its event through its context, so that declaration's mask is
+  // the one the column must carry, whatever the other declaration says.
+  it.each([
+    ["admitted into a column carrying the named one's mask", MASK, []],
+    ["refused into a column carrying none, as the other has", "", ["Views/View.on(Moved)"]],
+  ])("is %s, across deployables", async (_, column, expected) => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr }
       user { id: guid  role: string }
@@ -620,7 +621,7 @@ describe("two contexts declaring one event name", () => {
         context Views has handlers {
           projection View key: who {
             who: Src.Acct id
-            pay: int ${MASK}
+            pay: int ${column}
             on(e: Src.Moved) by e.who { pay := e.pay }
           }
         }
@@ -630,13 +631,13 @@ describe("two contexts declaring one event name", () => {
     }`);
     expect(errors).toEqual([]);
     const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
-    expect(refused.map((d) => d.source)).toEqual(["Views/View"]);
+    expect(refused.map((d) => d.source)).toEqual(expected);
   });
 });
 
 describe("one event name declared twice with different masks", () => {
-  // The join keeps every mask, whichever declaration comes first: the column
-  // must carry all of them, since the name alone does not say which is meant.
+  // The fold names `Src`'s, so the column must carry that one's mask, whichever
+  // declaration comes first.
   const STAFF = "mask unless currentUser.role == staff";
   it.each([
     ["the other declaration first", true],

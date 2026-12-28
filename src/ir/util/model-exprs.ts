@@ -308,6 +308,9 @@ export const SITES = {
    *    fields the row reads, which the walk reaches on those fields. */
   aliased: new Set<string>([
     "BoundedContextIR.foreignTypes",
+    "ForeignTypesIR.events",
+    "ForeignTypesIR.valueObjects",
+    "EnrichedForeignTypesIR.valueObjects",
     "ExistsReadIR.args",
     "EnrichedAggregateIR.parts",
     "EnrichedBoundedContextIR.aggregates",

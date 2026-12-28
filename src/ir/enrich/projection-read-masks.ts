@@ -14,9 +14,9 @@
 // read runs as: a row read as another principal keeps its labels
 // (`BodyScope.rowOf`).
 
-import { homeOf } from "../plan/declaration-home.js";
 import type { BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/projection.js";
+import { homeOf } from "../util/home-of.js";
 import { projectionSourceAggregate, projectionSourceContext } from "../util/projection-source.js";
 import { mapExprChildren, walkExprDeep } from "../util/walk.js";
 import { allMaskPredicates, conjoinPredicates, maskedMembersRead } from "./mask-members.js";

@@ -8,12 +8,12 @@
 // (`homeOf`) and grouped by it, so a namesake in a third context never answers.
 // `src/ir/util/reachable-types.ts` is the reader.
 
-import { homeOf } from "../plan/declaration-home.js";
 import type {
   EnrichedBoundedContextIR,
   EnrichedForeignTypesIR,
   FromContext,
 } from "../types/loom-ir.js";
+import { homeOf } from "../util/home-of.js";
 
 /** `contexts`, each with the foreign declarations it reaches. */
 export function withForeignTypes(contexts: EnrichedBoundedContextIR[]): EnrichedBoundedContextIR[] {
