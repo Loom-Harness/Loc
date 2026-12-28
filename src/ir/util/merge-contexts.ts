@@ -24,13 +24,7 @@
 // ---------------------------------------------------------------------------
 
 import { dedupeByName } from "../../util/dedupe.js";
-import type {
-  EnrichedBoundedContextIR,
-  EnrichedForeignTypesIR,
-  EnrichedValueObjectIR,
-  EnumIR,
-  EventIR,
-} from "../types/loom-ir.js";
+import type { EnrichedBoundedContextIR, EnrichedForeignTypesIR } from "../types/loom-ir.js";
 
 /** A synthetic context standing for several.  The mark lets a fact that holds
  *  of a declaring context alone refuse the merge. */
