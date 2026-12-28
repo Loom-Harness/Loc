@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../../src/platform/hono/v5/pins.js";
+import { writeOutRefusals } from "../../_helpers/declared-refusals.js";
 import { generateBackendFromFile, generateBackendFromSource } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
 import { theSystem } from "../../_helpers/system-view.js";
@@ -14,7 +15,7 @@ import { theSystem } from "../../_helpers/system-view.js";
 const apiRoutes = (files: Map<string, string>): string => {
   const hit = [...files].find(([p]) => p.endsWith("-api/routes.ts"));
   if (!hit) throw new Error("no <api>/routes.ts emitted");
-  return hit[1];
+  return writeOutRefusals(hit[1]);
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));

@@ -39,6 +39,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { onBackend } from "../../_helpers/backend-system.js";
+import { writeOutRefusals } from "../../_helpers/declared-refusals.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -186,7 +187,7 @@ describe("Hono validation-error extension — emission", () => {
     // alongside 400.  See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/validation-error-extension.md.
     const { files } = await buildAcme();
     const root = honoRootOf(files);
-    const customerSrc = files.get(`${root}/customer-mgmt-api/routes.ts`)!;
+    const customerSrc = writeOutRefusals(files.get(`${root}/customer-mgmt-api/routes.ts`)!);
     const fourHundreds = customerSrc.match(
       /400:\s*\{ description: "Bad Request", content: \{ "application\/problem\+json": \{ schema: ProblemDetails \} \} \}/g,
     );
