@@ -33,10 +33,7 @@ const primitivesDir = path.resolve(here, "../../../src/generator/_walker/primiti
 
 /** module → why its user-visible text is not in the message catalog yet.
  *  Each entry is a slice of the i18n epic (M-T1.11), not a defect. */
-const NO_SLOT_YET: Readonly<Record<string, string>> = {
-  "chart.ts":
-    'the derived accessible name ("Line chart of <projection>: <y> by <x>", a11y `role="img"` + needsName) is EMITTER-built from model identifiers, so it belongs with the `chrome.*` sentence-frame keys rather than a per-call catalog slot',
-};
+const NO_SLOT_YET: Readonly<Record<string, string>> = {};
 
 /** Entries in `NO_SLOT_YET` whose module DOES route some other text through an
  *  `i18n-emit` helper, while the gap named above survives.
@@ -123,6 +120,7 @@ const SLOT_EMITTERS: Readonly<Record<string, readonly string[]>> = {
   navSection: ["frame.ts"],
   navLink: ["frame.ts"],
   modalTitle: ["forms.ts"],
+  chartLabel: ["chart.ts"],
   fileLinkLabel: ["file-link.ts"],
   iconLabel: ["icon.ts"],
   codeBlockTitle: ["code-block.ts"],

@@ -19,7 +19,11 @@ import {
   historyHookName,
   pickerOptionsHook,
 } from "../_frontend/api-module.js";
-import { withFormTextImports } from "../_frontend/form-text-runtime.js";
+import {
+  finalizeFrontendModule,
+  formTextSlots,
+  schemaSlot,
+} from "../_frontend/ts-frontend-symbols.js";
 import {
   AUDIT_ENTRY_LIST_TYPE,
   emitAuditEntrySchemas,
@@ -31,7 +35,6 @@ import {
   zodForRequest,
   zodForResponseInner,
 } from "../_frontend/zod-schemas.js";
-import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 import { querySchemaName } from "../_walker/js-target-helpers.js";
 // ---------------------------------------------------------------------------
@@ -59,7 +62,7 @@ export function buildSvelteApiModule(
   const repo = { finds: options.finds };
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { z } from "zod";`);
+  lines.push(`import { z } from "zod";`, ...formTextSlots());
   lines.push(
     `import { createMutation, createQuery, useQueryClient } from "@tanstack/svelte-query";`,
   );
@@ -67,16 +70,8 @@ export function buildSvelteApiModule(
   // precondition (`_frontend/occ.ts` — the same predicate react/vue/angular use).
   const anyOcc = contractOps.some((o) => o.kind === "operation" && o.ifMatch === true);
   lines.push(`import { api,${anyOcc ? " ifMatch," : ""} pathSegment } from "./client";`);
-  if (agg.usesMoney) {
-    lines.push(`import { moneySchema } from "../schemas";`);
-  }
-  // Provenance lineage rides the response schema when this aggregate has a
-  // `provenanced` field, so the scaffold's `ProvenanceInfo` "?" disclosure has a
-  // typed lineage to read (mirrors React/Vue).
-  const carryProv = agg.carriesProvenance;
-  if (carryProv) {
-    lines.push(`import { provLineageSchema } from "../schemas";`);
-  }
+  lines.push(schemaSlot("moneySchema"));
+  lines.push(schemaSlot("provLineageSchema"));
   lines.push("");
 
   // Schemas — identical emission path to the React module.
@@ -270,7 +265,7 @@ export function buildSvelteApiModule(
     lines.push(`}`);
   }
   lines.push("");
-  lines.push(...pickerOptionsHook(agg.name, tag, allPaged?.name, "createQuery"));
+  lines.push(...pickerOptionsHook(agg.name, tag, allPaged?.name));
   lines.push("");
 
   lines.push(`export function use${agg.name}ById(id: () => string | undefined) {`);
@@ -433,8 +428,8 @@ export function buildSvelteApiModule(
     lines.push("");
   }
 
-  return declareLocals(
-    withFormTextImports(narrowSegImport(lines.join("\n")), "../form-text", "../schemas"),
+  return finalizeFrontendModule(
+    narrowSegImport(lines.join("\n")),
     `src/lib/api/${lowerFirst(agg.name)}.ts`,
   );
 }

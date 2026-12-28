@@ -667,13 +667,13 @@ export function emulationContract(hostName: string, host: EmulationHost): void {
             for (let i = 0; i < 5; i++) model.nack(last().deliveryId, "boom");
             const dlq = model
               .inspect()
-              .rabbitmq.queues.find((q) => q.name === "loom.dlq.loom.A.Ch");
+              .rabbitmq.queues.find((q) => q.name === "loom.dlq.d.loom.A.Ch");
             expect(dlq?.messages.map((m) => [m.id, m.attempts])).toEqual([[id, 5]]);
             expect(JSON.parse(dlq?.messages[0]?.body ?? "{}").data).toEqual({ n: 1 });
 
             const before = received.length;
             expect(
-              model.redrive({ transport: "rabbitmq", deadLetter: "loom.dlq.loom.A.Ch" }),
+              model.redrive({ transport: "rabbitmq", deadLetter: "loom.dlq.d.loom.A.Ch" }),
             ).toEqual({
               moved: 1,
             });
@@ -681,7 +681,7 @@ export function emulationContract(hostName: string, host: EmulationHost): void {
             expect(idOf(last())).toBe(id);
             expect(last().attempts).toBe(1);
             expect(
-              model.inspect().rabbitmq.queues.find((q) => q.name === "loom.dlq.loom.A.Ch")?.ready,
+              model.inspect().rabbitmq.queues.find((q) => q.name === "loom.dlq.d.loom.A.Ch")?.ready,
             ).toBe(0);
             expect(
               model

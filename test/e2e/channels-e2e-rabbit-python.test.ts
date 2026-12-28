@@ -10,7 +10,7 @@
 //      producer's outbox, published by the relay (design §5), and consumed
 //      by exactly one replica of the competing-consumer fleet;
 //   2. DLQ parking — a poisoned (malformed) message published straight to
-//      the channel exchange parks in `acme.dlq.<address>`.
+//      the channel exchange parks in `acme.dlq.shipApi.<address>`.
 //
 // Opt-in: LOOM_CHANNELS_E2E_RABBIT_PYTHON=1 (npm run
 // test:channels-rabbit-python).  Needs docker + `uv` on PATH.
@@ -304,7 +304,7 @@ describe.skipIf(!ENABLED)("rabbitmq queue semantics — python leg (M-T4.4 slice
     await waitFor(
       async () => {
         const out = sh(
-          `docker exec loom-channels-rbpy-mq rabbitmqadmin get messages --queue acme.dlq.${ADDRESS}`,
+          `docker exec loom-channels-rbpy-mq rabbitmqadmin get messages --queue acme.dlq.shipApi.${ADDRESS}`,
         );
         return out.includes("not-json{{");
       },

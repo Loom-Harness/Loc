@@ -253,6 +253,7 @@
   "chrome.goBack": "Go back",
   "chrome.next": "Next",
   "chrome.notFound": "Not found",
+  "chrome.notifications": "Notifications",
   "chrome.opNotAllowed": "Not available in the current state",
   "chrome.openMenu": "Open menu",
   "chrome.operationDone": "Done",
@@ -317,5 +318,6 @@
   "problem.unavailable": "The service is temporarily unavailable. Try again in a moment.",
   "problem.unique-conflict": "This already exists.",
   "problem.unsupported-media-type": "The request could not be read.",
-  "problem.version-conflict": "Someone else changed this. Reload and try again."
+  "problem.version-conflict": "Someone else changed this. Reload and try again.",
+  "problem.workflow-already-started": "This has already been started."
 }

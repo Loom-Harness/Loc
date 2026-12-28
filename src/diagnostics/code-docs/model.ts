@@ -71,4 +71,5 @@ export const anchors: Readonly<Record<string, string>> = {
     "06-behavior-and-statements.md#create--destroy--lifecycle-actions",
   "loom.aggregate-test-context": "18-testing.md#test---an-in-process-unit-test",
   "loom.member-unresolved": "05-expressions.md#member-access--calls",
+  "loom.member-through-id": "05-expressions.md#member-access--calls",
 };

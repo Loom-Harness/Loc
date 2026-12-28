@@ -64,7 +64,6 @@ const LEGAL: ResourceOpSitePolicy = { verdict: "legal" };
  *  with no resource client in scope. */
 export const RESOURCE_OP_SITES: Readonly<Record<string, ResourceOpSitePolicy>> = {
   // --- legal: the application layer ---------------------------------------
-  "WorkflowIR.statements": LEGAL,
   "CreateIR.statements": LEGAL,
   "OnIR.statements": LEGAL,
   "CommandHandlerIR.statements": LEGAL,

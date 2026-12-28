@@ -61,8 +61,11 @@ describe("a sibling-context enum renders as an enum on the frontend", () => {
       // The option labels are identity-keyed under the enum's own context
       // (`A.Kind.value.Fire`), not the form's (`B`).
       expect(tsx, page).toContain(`<SelectTrigger data-testid="${testId}">`);
-      expect(tsx, page).toMatch(/\(\["Fire", ?"Theft"\]\)/);
-      expect(tsx, page).toContain('"Fire": t("A.Kind.value.Fire", "Fire")');
+      expect(tsx, page).toContain("KIND_VALUES.map(");
+      expect(tsx, page).toContain("{ kindLabel(value) }");
     }
+    const enums = bySuffix(files, "lib/enums.ts");
+    expect(enums).toContain('export const KIND_VALUES = ["Fire", "Theft"];');
+    expect(enums).toContain('Fire: t("A.Kind.value.Fire", "Fire"),');
   });
 });

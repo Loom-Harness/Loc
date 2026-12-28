@@ -70,10 +70,13 @@ export async function run() {
     check("the branch answers the live quantity", JSON.parse(settled).value === 9, settled);
     await start("its other branch answers the declared error", "restock/settle",
       { itemId: "01900000-0000-7000-8000-000000000000" }, 409, 9);
-    await start("an event-sourced workflow's own start appends", "tally", { item: id }, 204, 9);
-    await start("a named start appends to the same stream", "tally/recount", { item: id, n: 4 }, 204, 9);
-    const tally = await (await send("GET", "/api/workflows/tally/instances/" + id)).json();
-    check("the instance folds what both starts emitted", tally.total === 5, tally);
+    await start("an event-sourced workflow's own start opens its stream", "tally", { item: id }, 204, 9);
+    const total = async (of) => (await (await send("GET", "/api/workflows/tally/instances/" + of)).json()).total;
+    const other = "01900000-0000-7000-8000-000000000001";
+    await start("a named start opens another instance's stream", "tally/recount", { item: other, n: 4 }, 204, 9);
+    await start("a named start of an instance that has started is refused", "tally/recount", { item: id, n: 4 }, 409, 9);
+    const totals = [await total(id), await total(other)];
+    check("each instance folds what its one start emitted", totals.join() === "1,4", totals);
 
     const served = await (await send("GET", "/openapi.json")).json();
     const reference = ${J(reference)};

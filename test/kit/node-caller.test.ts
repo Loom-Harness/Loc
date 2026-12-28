@@ -42,6 +42,30 @@ describe("the user of a caller", () => {
     expect(() => held.lists.push("write")).toThrow(TypeError);
   });
 
+  it.each([
+    ["a principal", (u: object) => principalScope(u, "acme").user],
+    ["a reaction", (u: object) => reactionScope(u, "acme", "a test").user],
+  ])("holds dates that are read only: %s", (_, scope) => {
+    const at = "2027-03-01T10:30:00.000Z";
+    const held = scope(
+      Object.freeze({ until: new Date(at), days: [new Date(at)], cause: { until: new Date(at) } }),
+    ) as { until: Date; days: Date[]; cause: { until: Date } };
+    const setters = Object.getOwnPropertyNames(Date.prototype).filter((n) => /^set/.test(n));
+    expect(setters).toContain("setTime");
+    for (const date of [held.until, held.days[0]!, held.cause.until]) {
+      for (const name of setters) {
+        const set = (date as unknown as Record<string, (v: number) => void>)[name]!;
+        expect(() => set.call(date, 1), name).toThrow(TypeError);
+      }
+      expect(date).toEqual(new Date(at));
+      expect(JSON.stringify(date)).toBe(JSON.stringify(at));
+      const copy = new Date(date);
+      copy.setFullYear(2030);
+      expect(copy.getFullYear()).toBe(2030);
+      expect(date.toISOString()).toBe(at);
+    }
+  });
+
   it("keeps an instance of a class as it is", () => {
     const held = principalScope(user(), "acme").user;
     held.limit.value = 2;

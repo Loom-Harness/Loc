@@ -109,7 +109,13 @@ export type Caller =
   /** A token for `principal` that the server must refuse. */
   | {
       readonly principal: string;
-      readonly token: "forged" | "expired" | "wrong-issuer" | "wrong-audience" | "malformed";
+      readonly token:
+        | "forged"
+        | "expired"
+        | "wrong-issuer"
+        | "wrong-audience"
+        | "wrong-use"
+        | "malformed";
     };
 
 /** One check on one answer.  Strings may hold `{{var}}` placeholders. */
@@ -1190,6 +1196,8 @@ class Generator {
         "expired",
         "wrong-issuer",
         "wrong-audience",
+        // Only a model whose provider sets `token_use` checks it.
+        ...(this.a.sys.auth?.oidc.tokenUse ? (["wrong-use"] as const) : []),
         "malformed",
       ] as const) {
         steps.push({
@@ -1733,18 +1741,35 @@ class Generator {
     if (!ctx) return undefined;
     const asked = printGateExpr(gate);
     let why: string | undefined;
-    let runs = false;
-    const visit = (s: WorkflowStmtIR, block: string | undefined): void => {
+    // Whether every run of `s` asks the gate; `why` keeps the first block that
+    // holds it back.
+    const asks = (s: WorkflowStmtIR, block: string | undefined): boolean => {
       const own = s.kind === "requires" ? [s.expr] : [];
       const gates = [...own, ...callGates(s, ctx, "request").map((g) => g.expr)];
       if (gates.some((e) => printGateExpr(e) === asked)) {
-        if (block === undefined) runs = true;
         why ??= block;
+        return true;
       }
       const inside = block ?? BLOCK_ASKS[s.kind];
-      walkWorkflowStmtChildren(s, { workflowStmt: (c) => visit(c, inside) });
+      const some = (body: readonly WorkflowStmtIR[]): boolean =>
+        body.map((c) => asks(c, inside)).includes(true);
+      switch (s.kind) {
+        case "if-let":
+          return [s.thenBody, s.elseBody ?? []].map(some).every(Boolean);
+        case "variant-match": {
+          const arms = s.arms.map((a) => a.body);
+          return [...arms, ...(s.elseBody ? [s.elseBody] : [])].map(some).every(Boolean);
+        }
+        default: {
+          const body: WorkflowStmtIR[] = [];
+          walkWorkflowStmtChildren(s, { workflowStmt: (c) => body.push(c) });
+          return some(body) && BLOCK_ASKS[s.kind] === undefined;
+        }
+      }
     };
-    for (const body of this.bodiesOf(entry)) for (const s of body) visit(s, undefined);
+    const runs = this.bodiesOf(entry).some((body) =>
+      body.map((s) => asks(s, undefined)).includes(true),
+    );
     return runs ? undefined : why;
   }
 
@@ -2853,6 +2878,8 @@ function asSent(claims: Json, name: string): Json {
 /** The blocks whose gates a request may pass by unasked, or be refused at before
  *  they are asked, and what the probe would have to know. */
 const BLOCK_ASKS: Partial<Record<WorkflowStmtIR["kind"], string>> = {
+  "if-let": "on the row it looks for, and the probe does not know which rows there are",
+  "variant-match": "in an arm of a `match`, and the probe does not know which answer it gets",
   "for-each": "in a loop, once per row it finds, and the probe does not know which rows",
   "with-tenant": "in a tenant the body enters, and the probe does not know one it may enter",
   "with-user": "as a principal of the body's own, not as the caller",

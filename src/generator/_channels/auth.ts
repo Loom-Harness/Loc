@@ -33,9 +33,9 @@ import { systemNamespace } from "../../util/system-namespace.js";
 import { type BrokerBinding, brokerChannelBindings } from "./bindings.js";
 import { RABBIT_DECLARE } from "./delivery-policy.js";
 
-/** The broker names (vhost, dead-letter topology) of one system. */
-function topologyOfSystem(sys: DeclaredSystemIR): BrokerTopology {
-  return brokerTopology(systemNamespace(sys.name));
+/** The broker names (vhost, dead-letter topology) one deployable uses. */
+function topologyFor(sys: DeclaredSystemIR, deployableName: string): BrokerTopology {
+  return brokerTopology(systemNamespace(sys.name), deployableName);
 }
 
 const slug = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
@@ -83,8 +83,8 @@ export function rabbitPasswordHash(password: string): string {
 /** The RabbitMQ permission regex for one deployable on the `loom` vhost —
  *  an exact-match alternation over its compiler-known resources: the
  *  channel exchanges (`<namespace>.<ctx>.<channel>`), its group queues
- *  (`<address>.<deployable>`), and the shared dead-letter topology
- *  (`<namespace>.dlx`, `<namespace>.dlq.<address>`).  Used for configure/write/read
+ *  (`<address>.<deployable>`), and its own dead-letter topology
+ *  (`<namespace>.dlx.<deployable>`, `<namespace>.dlq.<deployable>.<address>`).  Used for configure/write/read
  *  alike: the split per AMQP operation is finer than v1 needs, and the
  *  name scope is what keeps one service out of another's queues. */
 /** The credentialed broker URL one deployable's binding rides in compose —
@@ -159,11 +159,11 @@ export function renderRabbitDefinitions(
   password?: BrokerPassword,
 ): string {
   const grants = brokerGrants(sys, storageName);
-  const topo = topologyOfSystem(sys);
+  const vhost = systemNamespace(sys.name);
   const { exchanges, queues, bindings } = rabbitTopology(sys, storageName);
   return `${JSON.stringify(
     {
-      vhosts: [{ name: topo.vhost }],
+      vhosts: [{ name: vhost }],
       users: grants.map((g) => ({
         name: g.user,
         // The broker hashes a plain password itself when it imports the file.
@@ -175,13 +175,14 @@ export function renderRabbitDefinitions(
             }),
         tags: [],
       })),
-      permissions: grants.map((g) => ({
-        user: g.user,
-        vhost: topo.vhost,
-        configure: rabbitPermissionRegex(topo, g.addresses, g.groups),
-        write: rabbitPermissionRegex(topo, g.addresses, g.groups),
-        read: rabbitPermissionRegex(topo, g.addresses, g.groups),
-      })),
+      permissions: grants.map((g) => {
+        const own = rabbitPermissionRegex(
+          topologyFor(sys, g.deployableName),
+          g.addresses,
+          g.groups,
+        );
+        return { user: g.user, vhost, configure: own, write: own, read: own };
+      }),
       exchanges,
       queues,
       bindings,
@@ -189,6 +190,33 @@ export function renderRabbitDefinitions(
     null,
     2,
   )}\n`;
+}
+
+/** A queue a deployable consumes a RabbitMQ channel from, the address it is bound to,
+ *  and the broker it is on: two storages can carry the same address. */
+export interface RabbitConsumerQueue {
+  queue: string;
+  address: string;
+  broker: string;
+  /** The consuming deployable, whose dead-letter exchange the queue uses. */
+  deployableName: string;
+}
+
+export function rabbitConsumerQueues(sys: DeclaredSystemIR): RabbitConsumerQueue[] {
+  const ctxByName = contextsByName(sys);
+  const queues: RabbitConsumerQueue[] = [];
+  for (const d of sys.deployables) {
+    const consumed = consumedEventNames(d, ctxByName);
+    for (const b of brokerChannelBindings(d, sys))
+      if (b.transport === "rabbitmq" && b.events.some((e) => consumed.has(e)))
+        queues.push({
+          queue: b.group,
+          address: b.address,
+          broker: b.storageName,
+          deployableName: d.name,
+        });
+  }
+  return queues;
 }
 
 /** The RabbitMQ topology this storage needs, declared UP FRONT in the
@@ -208,9 +236,10 @@ export function renderRabbitDefinitions(
  *  instead of merely losing a message.  Pinned against the node emitter
  *  (`typescript/emit/channels.ts`) and cross-checked with java's
  *  (`java/emit/channels.ts`): fanout+durable per address, one durable
- *  dead-letter queue per address bound to the direct `<namespace>.dlx` by the address
- *  as routing key, and one durable consumer queue per consuming deployable
- *  carrying the two dead-letter arguments.
+ *  consumer queue per consuming deployable carrying the two dead-letter
+ *  arguments, and beside it that deployable's dead-letter queue for the address,
+ *  bound to its own direct `<namespace>.dlx.<deployable>` by the address as
+ *  routing key.
  *
  *  Only deployables that actually CONSUME get a queue: `brokerChannelBindings`
  *  emits a group name for every listed channelSource, producer side included,
@@ -235,87 +264,72 @@ function rabbitTopology(
     routing_key: string;
   }[];
 } {
-  const topo = topologyOfSystem(sys);
-  const ctxByName = contextsByName(sys);
+  const vhost = systemNamespace(sys.name);
   const addresses = new Set<string>();
-  // queue name -> the address it binds to, so a deployable consuming two
-  // channels contributes two distinct queues and neither is emitted twice.
-  const consumerQueues = new Map<string, string>();
-  for (const d of sys.deployables) {
-    const consumed = consumedEventNames(d, ctxByName);
-    for (const b of brokerChannelBindings(d, sys)) {
-      if (b.storageName !== storageName || b.transport !== "rabbitmq") continue;
-      addresses.add(b.address);
-      if (b.events.some((e) => consumed.has(e))) consumerQueues.set(b.group, b.address);
-    }
-  }
+  for (const d of sys.deployables)
+    for (const b of brokerChannelBindings(d, sys))
+      if (b.storageName === storageName && b.transport === "rabbitmq") addresses.add(b.address);
+  // Keyed by queue name, so a deployable consuming two channels contributes two
+  // distinct queues and neither is emitted twice.
+  const consumers = [
+    ...new Map(
+      rabbitConsumerQueues(sys)
+        .filter((q) => q.broker === storageName)
+        .map((q) => [q.queue, q] as const),
+    ).values(),
+  ]
+    .sort((a, b) => a.queue.localeCompare(b.queue))
+    .map((q) => ({ ...q, topo: topologyFor(sys, q.deployableName) }));
   if (addresses.size === 0) return { exchanges: [], queues: [], bindings: [] };
-  const sortedAddresses = [...addresses].sort();
+  const exchange = (name: string, type: string) => ({
+    name,
+    vhost,
+    type,
+    ...RABBIT_DECLARE.exchange,
+    arguments: {},
+  });
+  const queue = (name: string, args: Record<string, string> = {}) => ({
+    name,
+    vhost,
+    ...RABBIT_DECLARE.queue,
+    arguments: args,
+  });
+  const binding = (source: string, destination: string, routing_key: string) => ({
+    source,
+    vhost,
+    destination,
+    destination_type: "queue",
+    routing_key,
+  });
   const exchanges = [
-    // The shared dead-letter exchange, declared once.
-    {
-      name: `${topo.deadLetterExchange}`,
-      vhost: topo.vhost,
-      type: "direct",
-      ...RABBIT_DECLARE.exchange,
-      arguments: {},
-    },
-    ...sortedAddresses.map((a) => ({
-      name: a,
-      vhost: topo.vhost,
-      type: "fanout",
-      ...RABBIT_DECLARE.exchange,
-      arguments: {},
-    })),
+    // One dead-letter exchange per consuming deployable, which alone may write to it.
+    ...[...new Set(consumers.map((c) => c.topo.deadLetterExchange))]
+      .sort()
+      .map((name) => exchange(name, "direct")),
+    ...[...addresses].sort().map((name) => exchange(name, "fanout")),
   ];
   const queues = [
-    ...sortedAddresses.map((a) => ({
-      name: `${topo.deadLetterQueuePrefix}${a}`,
-      vhost: topo.vhost,
-      ...RABBIT_DECLARE.queue,
-      arguments: {} as Record<string, string>,
-    })),
-    ...[...consumerQueues.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([queue, address]) => ({
-        name: queue,
-        vhost: topo.vhost,
-        ...RABBIT_DECLARE.queue,
-        arguments: {
-          "x-dead-letter-exchange": `${topo.deadLetterExchange}`,
-          "x-dead-letter-routing-key": address,
-        } as Record<string, string>,
-      })),
+    ...consumers.map((c) => queue(`${c.topo.deadLetterQueuePrefix}${c.address}`)),
+    ...consumers.map((c) =>
+      queue(c.queue, {
+        "x-dead-letter-exchange": c.topo.deadLetterExchange,
+        "x-dead-letter-routing-key": c.address,
+      }),
+    ),
   ];
   const bindings = [
-    ...sortedAddresses.map((a) => ({
-      source: `${topo.deadLetterExchange}`,
-      vhost: topo.vhost,
-      destination: `${topo.deadLetterQueuePrefix}${a}`,
-      destination_type: "queue",
-      routing_key: a,
-    })),
-    ...[...consumerQueues.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([queue, address]) => ({
-        source: address,
-        vhost: topo.vhost,
-        destination: queue,
-        destination_type: "queue",
-        // Fanout ignores the routing key; the clients bind with "" and the
-        // definitions must say the same or the binding is a DIFFERENT one.
-        routing_key: "",
-      })),
-    // The bounded-retry route: a consumer republishes a failed delivery to
-    // `<namespace>.dlx` under `<namespace>.retry.<queue>`, which lands back on its own
-    // queue — through an exchange the ACL grants, never the default one.
-    ...[...consumerQueues.keys()].sort().map((queue) => ({
-      source: `${topo.deadLetterExchange}`,
-      vhost: topo.vhost,
-      destination: queue,
-      destination_type: "queue",
-      routing_key: rabbitRetryRoutingKey(topo, queue),
-    })),
+    ...consumers.map((c) =>
+      binding(c.topo.deadLetterExchange, `${c.topo.deadLetterQueuePrefix}${c.address}`, c.address),
+    ),
+    // Fanout ignores the routing key; the clients bind with "" and the
+    // definitions must say the same or the binding is a DIFFERENT one.
+    ...consumers.map((c) => binding(c.address, c.queue, "")),
+    // The bounded-retry route: a consumer republishes a failed delivery to its
+    // own dead-letter exchange under `<namespace>.retry.<queue>`, which lands back
+    // on its own queue — through an exchange the ACL grants, never the default one.
+    ...consumers.map((c) =>
+      binding(c.topo.deadLetterExchange, c.queue, rabbitRetryRoutingKey(c.topo, c.queue)),
+    ),
   ];
   return { exchanges, queues, bindings };
 }

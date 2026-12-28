@@ -15,9 +15,6 @@
 //
 // Angular is immune (it emits hoisted `interface`s, not `const` bindings), so
 // the three Zod-emitting frontends are the ones asserted here.
-//
-// `collectUsedTypes` orders the pool for all three, and each frontend emits its
-// api module for every served aggregate, whether or not a page reads it.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";

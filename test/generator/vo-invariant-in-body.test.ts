@@ -53,7 +53,7 @@ describe("M-T5.1 — a value object refused inside a body answers 422 with error
     expect(pd).toContain("export function domainFloorProblem(");
     expect(pd).toContain('const entry = { pointer: "", message: err.message, code');
     const answer = 'domainFloorProblem(c, err, 422, "Unprocessable Entity") ?? problem(422';
-    expect(find(fs, "/order.routes.ts")).toContain(answer);
+    expect(find(fs, "platform/error-answers.ts")).toContain(answer);
     expect(find(fs, "host/workflows.ts")).toContain(answer);
   });
 

@@ -65,9 +65,7 @@ describe("Hono canonical-destroy → DELETE route", () => {
     // The SQLSTATE is `restrict_violation` (23001), not `foreign_key_violation`
     // (23503): the FK is emitted `ON DELETE RESTRICT`, and a RESTRICT check raises
     // its own code.  23503 stays in the set for a NO ACTION FK.
-    expect(dispatch).toContain(
-      '["23001", "23503"].includes(((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) as string)',
-    );
+    expect(dispatch).toContain('["23001", "23503"].includes(sqlState(err) ?? "")');
     expect(dispatch).toContain('throw new ReferencedInUseError("Widget")');
   });
 

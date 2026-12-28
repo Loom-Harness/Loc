@@ -55,8 +55,7 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
   // active-row unique index refuses the second claim, which is then done.
   const unlessClaimed = [
     ".catch((err: unknown) => {",
-    "          const e = err as { code?: string; cause?: { code?: string } };",
-    `          if ((e.code ?? e.cause?.code) !== "${PG_UNIQUE_VIOLATION}") throw err;`,
+    `          if (${T.sqlState}(err) !== "${PG_UNIQUE_VIOLATION}") throw err;`,
     "        });",
   ];
   const invited = JSON.stringify(b.invitedValue);

@@ -7,6 +7,10 @@
 // one, else the English default lowering derived (`MessageIR.text`).  Its wire
 // `code` is that identity key.
 //
+// The default is the rule's name.  A rule is named for what HOLDS, so on a live
+// target the default says that it does not (`chrome.ruleNotMet`, "Not met: email
+// looks right"); a frozen target answers the bare name it was frozen with.
+//
 // An UNNAMED rule answers a GENERIC message.  Never its `.ddd` source: an
 // expression like `qty <= stock` is the model's internals, not a sentence a
 // user can act on, and it would leak the DSL into every response.  The source
@@ -28,9 +32,38 @@ import { fieldCode, wireCode } from "../../ir/util/wire-policy.js";
 import { sourceText } from "./source-text.js";
 import { wireErrorMessage } from "./wire-error-text.js";
 
+/** The catalog key of the sentence a rule without a message of its own answers. */
+export const RULE_NOT_MET_KEY = "chrome.ruleNotMet";
+export const RULE_NOT_MET = "Not met: {rule}";
+
+let live = false;
+
+/** Run `fn` with the rule texts of a live target (`on`) or a frozen one.  Ambient,
+ *  as the source overrides are (`withSourceOverrides`): the text is read at every
+ *  place a rule is emitted, and is a property of the target. */
+export function withLiveRuleTexts<T>(on: boolean, fn: () => T): T {
+  const previous = live;
+  live = on;
+  try {
+    return fn();
+  } finally {
+    live = previous;
+  }
+}
+
+/** `sentence` with the rule's name in it.  The name stands inside a sentence, so
+ *  its first word loses its capital, unless it is an acronym. */
+export function ruleNotMet(sentence: string, name: string): string {
+  const inner = /^\p{Lu}(?!\p{Lu})/u.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name;
+  return sentence.replace("{rule}", () => inner);
+}
+
 /** The source-language text of a named rule's `MessageIR`. */
 export function namedRuleText(message: MessageIR): string {
-  return sourceText(message.key, message.text);
+  const byName = live
+    ? ruleNotMet(sourceText(RULE_NOT_MET_KEY, RULE_NOT_MET), message.text)
+    : message.text;
+  return sourceText(message.key, byName);
 }
 
 /** The generic key an UNNAMED rule answers with. */

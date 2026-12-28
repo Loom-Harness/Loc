@@ -1,4 +1,4 @@
-import { audienceUnsetReason } from "../../../generator/_auth/audience.js";
+import { audienceUnsetReason, tokenAudienceLines } from "../../../generator/_auth/audience.js";
 import { bootRequiredAuthEnv } from "../../../generator/_auth/boot-required.js";
 import {
   type ClaimShape,
@@ -65,6 +65,7 @@ import {
   wireStatus,
 } from "../../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../../util/api-base.js";
+import { AUDIENCE_CLAIM } from "../../../util/auth-providers.js";
 import { lines } from "../../../util/code-builder.js";
 import {
   ACCESS_REASON_HEADER,
@@ -1707,6 +1708,7 @@ function renderOidcVerifier(
   // Deploy env overrides the declared value — see envOverridableExpr (the
   // 401-from-the-bundled-IdP failure mode caught live by the parity 403 test).
   const issuerExpr = envOverridableExpr("OIDC_ISSUER", auth.oidc.issuer);
+  const { audienceClaim } = auth.oidc;
   const audienceConst = `\nconst AUDIENCE = ${envOverridableExpr("OIDC_AUDIENCE", auth.oidc.audience)};`;
   const verifierDoc = `/** Generated OIDC verifier — validates signature (JWKS), issuer and
  *  audience, then maps claims onto User.  Returns null to reject (→ 401).
@@ -1831,10 +1833,10 @@ function assertAuthEnv(): void {
   }
   if (missing.length > 0) process.exit(1);
 }
-// \`aud\` is always validated: a token minted
+// \`${audienceClaim}\` is always validated: a token minted
 // for a DIFFERENT client of the same issuer is rejected, and an EMPTY AUDIENCE
 // (OIDC_AUDIENCE unset or "") rejects every token rather than skip the check.
-const VERIFY_OPTIONS = { issuer: ISSUER, audience: AUDIENCE };
+const VERIFY_OPTIONS = { issuer: ISSUER${audienceClaim === AUDIENCE_CLAIM ? ", audience: AUDIENCE" : ""} };
 
 /** Does a failed key lookup say something about the token (no key matches it),
  *  or only that the keys could not be read?  jose has a class or code of its
@@ -1963,8 +1965,12 @@ ${verifierDoc}
 export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => {
   const token = bearer(req);
   if (!token) return null;
-  // An audience that resolves empty fails closed: jose skips the
-  // \`aud\` check for an empty \`audience\` option, so refuse here instead.
+${
+  audienceClaim === AUDIENCE_CLAIM
+    ? `  // An audience that resolves empty fails closed: jose skips the
+  // \`aud\` check for an empty \`audience\` option, so refuse here instead.`
+    : "  // An audience that resolves empty fails closed."
+}
   if (!AUDIENCE) {
     ${renderHonoStoreLogCall("authTokenRejected", `reason: ${JSON.stringify(audienceUnsetReason(auth))}`)}
     return null;
@@ -1979,7 +1985,12 @@ export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => 
     });
     // An ID token says who signed in, to the app that asked; it is not a
     // credential for this api, even when its audience matches.
-    if (payload.typ === "ID") throw new Error("an ID token is not an access token");
+    if (payload.typ === "ID") throw new Error("an ID token is not an access token");${tokenAudienceLines(
+      auth.oidc,
+      "AUDIENCE",
+    )
+      .map((l) => `\n    ${l}`)
+      .join("")}
     return toUser(payload);
   } catch (err) {
     // No keys to check the token with: that says nothing about the token.
@@ -2067,9 +2078,11 @@ function renderHandshake(auth: AuthIR): string {
   // `offline_access` asks the IdP for a refresh token; add it (idempotently)
   // so the /refresh rotation below has something to rotate.  Confidential and
   // public clients both benefit — refresh rotation is the "session depth"
-  // this handshake was missing.
+  // this handshake was missing.  A provider without that scope grants the token
+  // by itself.
   const scopeList = scopes.split(/\s+/).filter(Boolean);
-  if (!scopeList.includes("offline_access")) scopeList.push("offline_access");
+  const { offlineScope, signOutParam } = auth.oidc.handshake;
+  if (offlineScope && !scopeList.includes("offline_access")) scopeList.push("offline_access");
   const finalScopes = scopeList.join(" ");
   return `// Auto-generated.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -2142,7 +2155,7 @@ function base64url(buf: Buffer): string {
 }
 
 /** The tokens an authorization-code / refresh exchange returns.  \`refresh_token\`
- *  is present only when the IdP grants one (the \`offline_access\` scope). */
+ *  is present only when the IdP grants one${offlineScope ? " (the `offline_access` scope)" : ""}. */
 interface TokenResponse {
   access_token: string;
   refresh_token?: string;
@@ -2237,7 +2250,14 @@ async function endSessionUrl(idToken: string | undefined, signal: AbortSignal): 
     if (!end_session_endpoint) return null;
     const url = new URL(end_session_endpoint);
     url.searchParams.set("client_id", CLIENT_ID);
-    url.searchParams.set("post_logout_redirect_uri", new URL(POST_LOGIN, REDIRECT_URI).toString());
+    ${
+      signOutParam === undefined
+        ? `url.searchParams.set("post_logout_redirect_uri", new URL(POST_LOGIN, REDIRECT_URI).toString());`
+        : `const back = new URL(POST_LOGIN, REDIRECT_URI).toString();
+    url.searchParams.set("post_logout_redirect_uri", back);
+    // The provider's own name for it.
+    url.searchParams.set(${JSON.stringify(signOutParam)}, back);`
+    }
     if (idToken) url.searchParams.set("id_token_hint", idToken);
     return url.toString();
   } catch {

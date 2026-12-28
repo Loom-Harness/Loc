@@ -94,12 +94,15 @@ describe("label(…) / plural(…) on React", () => {
     const files = await generateSystemFiles(SYSTEM(TWO_PAGES));
     const home = fileEnding(files, "src/pages/home.tsx");
     // The create form's enum select maps each wire value to its label.
-    expect(home).toContain('"InReview": t("Cat.Status.value.InReview", "In Review")');
+    expect(home).toContain("{ statusLabel(value) }");
+    expect(fileEnding(files, "src/lib/enums.ts")).toContain(
+      'InReview: t("Cat.Status.value.InReview", "In Review"),',
+    );
     expect(home).toContain('<FormLabel>{ t("Cat.Product.field.status", "Status") }</FormLabel>');
     expect(home).toContain('{t("Cat.Product.op.create", "Create")}');
-    // The badge renders the label, falling back to the raw value.
+    // The badge renders the label.
     const other = fileEnding(files, "src/pages/other.tsx");
-    expect(other).toMatch(/"Draft": t\("Cat\.Status\.value\.Draft", "Draft"\).*\)\(row\.status\)/);
+    expect(other).toContain("{ statusLabel(row.status) }");
     const catalog = JSON.parse(fileEnding(files, "contracts/messages.en.json")) as Record<
       string,
       string

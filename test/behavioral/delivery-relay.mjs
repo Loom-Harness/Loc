@@ -19,6 +19,9 @@
 //   hold-back     a parked row holds back later rows of its
 //                 key for its listener only                  → the per-key pick
 //   dedupe        a redelivered row applies once             → the inbox claim
+//   unrouted      an event its broker has no queue for waits,
+//                 spending no attempt; later rows of its key
+//                 wait too, everything else goes out         → UnroutedEventError
 //   undestined    a row written before the delivery columns
 //                 parks                                      → parkUndestinedSql
 //   older shape   a row whose event lacks a required field,
@@ -77,9 +80,17 @@ export async function run() {
     };
     const q = async (sql) => (await pglite.query(sql)).rows;
     const relays = [];
+    let noQueueFor;
+    const chain = (h) => {
+      const next = projectionTee(h, createInProcessDispatcher(h));
+      return { ...next, dispatch: async (e) => {
+        if (e.__destination === noQueueFor) throw Object.assign(new Error("no queue is bound"), { name: "UnroutedEventError" });
+        return next.dispatch(e);
+      } };
+    };
     const relay = (n = 1) => {
       for (let i = 0; i < n; i++)
-        relays.push(startOutboxRelay(db, (h) => projectionTee(h, createInProcessDispatcher(h)), { intervalMs: 10, maxAttempts: 3 }));
+        relays.push(startOutboxRelay(db, chain, { intervalMs: 10, maxAttempts: 3 }));
     };
     const stopRelays = () => { for (const stop of relays.splice(0)) stop(); };
     const until = async (what, pred, ms = 20000) => {
@@ -152,6 +163,23 @@ export async function run() {
     relay();
     await until("redelivered", async () => (await pendingFor(FOLD)) === 0);
     check("dedupe: a redelivered row applies once (inbox claim)", (await trail(a)) === before, { before, after: await trail(a) });
+
+    // unrouted: the fold's rows find no queue; the workflow's of the same events do.
+    stopRelays();
+    const u = (await call("POST", "/api/accounts", { name: "u" })).id;
+    await post(u, "u1");
+    await post(u, "u2");
+    noQueueFor = FOLD;
+    relay();
+    await until("audit of u", async () => (await entries(u)).join() === "u1,u2");
+    const held = await q("select attempts, dead_at, next_attempt_at, last_error from d.__outbox where order_key = '" + u + "' and dispatched_at is null order by position");
+    check("unrouted: an event no queue takes waits without an attempt, with its key's later rows, and the others go out",
+      (await entries(u)).join() === "u1,u2" && held.length === 2 && held.every((r) => r.attempts === 0 && r.dead_at === null) &&
+        held[0].last_error === "no queue is bound" && held[0].next_attempt_at !== null && held[1].next_attempt_at === null,
+      { entries: await entries(u), held });
+    noQueueFor = undefined;
+    await until("u folded", async () => (await pendingFor(FOLD)) === 0);
+    check("unrouted: it goes out in order once there is a queue", (await trail(u)) === ",u1,u2", await trail(u));
 
     // undestined: a row from before the delivery columns parks.
     await q("insert into d.__outbox (type, payload) values ('Posted', '{}'::jsonb)");

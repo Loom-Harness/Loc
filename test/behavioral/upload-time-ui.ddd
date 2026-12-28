@@ -1,6 +1,7 @@
 // What a scaffolded form sends that only a browser can show: a picked file and
 // a wall-clock time.  Booted by `run-ui.mjs` (`textProbe: "upload-time"`), in a
-// browser zone ahead of UTC.
+// browser zone ahead of UTC.  `Programme` also shows a `date` and a `datetime`,
+// read in zones on both sides of it.
 system UploadTime {
   subdomain Core {
     context Stage has handlers {
@@ -10,6 +11,7 @@ system UploadTime {
         listedAt: datetime = now()
         poster: File?
         soldOut: bool?
+        saleOpens: date?
       }
     }
   }
@@ -22,7 +24,9 @@ system UploadTime {
         single: true,
         data: s => Stack {
           FileLink { s.poster, label: "Get the poster", testid: "labelled" },
-          FileLink { s.poster, testid: "named" }
+          FileLink { s.poster, testid: "named" },
+          DateDisplay { s.saleOpens, testid: "sale" },
+          DateDisplay { s.startsAt, testid: "starts" }
         }
       }
     }

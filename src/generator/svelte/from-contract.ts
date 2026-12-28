@@ -306,8 +306,6 @@ export function generateSvelteFromContract(
           queryPackage: "@tanstack/svelte-query",
           queryFactory: "createQuery",
           thunkOptions: true,
-          schemasImport: "../schemas",
-          formTextImport: "../form-text",
           path: "src/lib/api/projections.ts",
         },
       ),

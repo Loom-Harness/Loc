@@ -148,7 +148,15 @@ page Seat {
 const [place, setPlace] = useState<{ row: string; number: number }>(({ row: "A", number: 1 }));
 ```
 
-A bare builder of a name two contexts declare is refused (`loom.ambiguous-value-object`), and the message lists the spellings.
+A frontend is generated against one backend and knows the types of the contexts that backend hosts. So a `ui` may name such a type, and a type declared at the root of the file:
+
+| The ui names | Answer |
+|---|---|
+| a type of a context its backend does not host | `loom.ui-type-not-served`. Host the context on that backend, or declare the type at the root |
+| a bare name two contexts declare | `loom.ambiguous-ui-type` in a type, `loom.ambiguous-value-object` in a builder; the message lists the spellings |
+| two types of one name, `Seats.Place` and `Shelves.Place` | `loom.foreign-name-clash`. Both would be `Place` in the frontend, so rename one |
+
+A component declared at the root is generated into every frontend, so its types are checked against each of them. An `X id` is a string in a frontend and may name any context's aggregate.
 
 ### Published declarations
 

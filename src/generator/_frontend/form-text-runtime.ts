@@ -17,7 +17,6 @@ import {
   type LongText,
 } from "../../ir/plan/form-text.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
-import { LONG_SCHEMAS } from "./long-module.js";
 
 function ruleLiteral(r: FormTextRule): string {
   const bound = (v: number | bigint): string => (typeof v === "bigint" ? `${v}n` : String(v));
@@ -245,37 +244,3 @@ const ANGULAR_HALF: readonly string[] = [
   "  return parsed;",
   "}",
 ];
-
-/** Add the imports a schema module's parsed-text fields need, after its zod
- *  import: `formNumber` / `formNumberOpt` from `formTextSpec`, `moneyText` /
- *  `moneyTextOpt` from `schemasSpec`, and the `long` schemas from the module
- *  beside it.  Read off the module text, so a module
- *  imports exactly the builders its schemas call. */
-export function withFormTextImports(
-  src: string,
-  formTextSpec: string,
-  schemasSpec: string,
-): string {
-  const used = (name: string) => new RegExp(`\\b${name}\\b`).test(src);
-  const lines: string[] = [];
-  const numbers = ["formNumber", "formNumberOpt", "formNumberList"].filter((n) =>
-    new RegExp(`\\b${n}\\(`).test(src),
-  );
-  if (numbers.length > 0) lines.push(`import { ${numbers.join(", ")} } from "${formTextSpec}";`);
-  const money = ["moneyText", "moneyTextOpt"].filter(used);
-  if (money.length > 0) lines.push(`import { ${money.join(", ")} } from "${schemasSpec}";`);
-  const long = LONG_SCHEMAS.filter(used);
-  if (long.length > 0)
-    lines.push(`import { ${long.join(", ")} } from "${schemasSpec.replace(/schemas$/, "long")}";`);
-  // A module whose money fields all moved to the form builders no longer reads
-  // the read schema; its import goes with it.
-  const moneyImport = `import { moneySchema } from "${schemasSpec}";\n`;
-  if (src.includes(moneyImport) && (src.match(/\bmoneySchema\b/g) ?? []).length === 1) {
-    src = src.replace(moneyImport, "");
-  }
-  if (lines.length === 0) return src;
-  const zodImport = `import { z } from "zod";`;
-  if (!src.includes(zodImport))
-    throw new Error("withFormTextImports: the module has no zod import");
-  return src.replace(zodImport, `${zodImport}\n${lines.join("\n")}`);
-}

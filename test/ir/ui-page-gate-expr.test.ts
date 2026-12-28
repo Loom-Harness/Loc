@@ -120,7 +120,7 @@ describe("page `requires` gate — refused at phase ⑦, not crashed at phase �
     }
   });
 
-  it("the message names the offending kind and the renderers, not just 'unsupported'", async () => {
+  it("the message names the offending form and what a gate may hold, and claims no crash", async () => {
     const { model } = await parseString(sys(`string(currentUser.role) == "admin"`, "svelte"), {
       validate: false,
     });
@@ -129,7 +129,8 @@ describe("page `requires` gate — refused at phase ⑦, not crashed at phase �
       .map((d) => d.message)
       .join("\n");
     expect(text).toContain("convert");
-    expect(text).toContain("src/generator/_frontend/gate-expr.ts");
+    expect(text).toContain("comparisons, boolean operators");
+    expect(text).not.toMatch(/crash|src\//i);
   });
 
   // ---- controls ----------------------------------------------------------

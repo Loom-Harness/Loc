@@ -39,7 +39,7 @@ import { obsFile } from "../../../generator/typescript/layout.js";
 export function emitObservabilityFiles(
   out: Map<string, string>,
   serviceName: string,
-  /** MikroORM's errors carry no bound values, and its projects no drizzle. */
+  /** The project uses MikroORM and has no drizzle. */
   usingMikro = false,
   /** A request may call another system (`callsOtherSystems`). */
   otherSystems = false,
@@ -55,10 +55,33 @@ export function emitObservabilityFiles(
     out.set(obsFile(name), kitFile("node", obsFile(name)));
   }
   const queryError = obsFile("query-error");
-  out.set(queryError, usingMikro ? "export {};\n" : kitFile("node", queryError));
+  out.set(queryError, usingMikro ? MIKRO_QUERY_ERROR : kitFile("node", queryError));
   const driverValues = obsFile("driver-values");
   out.set(driverValues, usingMikro ? MIKRO_DRIVER_VALUES : kitFile("node", driverValues));
 }
+
+/** The `persistence: mikroorm` half of `platform/obs/query-error`: both adapters
+ *  print the database's own message and no value of the row. */
+const MIKRO_QUERY_ERROR = [
+  "// Auto-generated.",
+  "// MikroORM adds Postgres's detail to a failed query's message, and the detail",
+  "// quotes the values of the row.  It is left out of the error, so a log line and",
+  "// a stored error name the constraint and no value.",
+  'import { PostgreSqlPlatform } from "@mikro-orm/postgresql";',
+  "",
+  "type Convert = (this: unknown, exception: Error) => Error;",
+  "const converter = Object.getPrototypeOf(new PostgreSqlPlatform().getExceptionConverter()) as {",
+  "  convertException: Convert;",
+  "};",
+  "const convert = converter.convertException;",
+  "converter.convertException = function (exception) {",
+  "  const failed = exception as { detail?: unknown; code?: unknown };",
+  "  delete failed.detail;",
+  '  if (typeof failed.code === "string") exception.message += ` [${failed.code}]`;',
+  "  return convert.call(this, exception);",
+  "};",
+  "",
+].join("\n");
 
 /** The `persistence: mikroorm` half of `platform/obs/driver-values` (the kit
  *  holds drizzle's), written here because the kit depends on no MikroORM. */

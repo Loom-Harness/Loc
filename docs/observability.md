@@ -93,7 +93,7 @@ The full list lives in `src/generator/_obs/log-events.ts`. Highlights:
 
 **Domain narrative** (info — emitted on every domain action):
 `aggregate_created`, `operation_invoked`, `event_dispatched`,
-`workflow_started`, `workflow_completed`.
+`workflow_started`, `workflow_completed`, and on node `workflow_start_skipped` (info: a start event for a key that already has an instance).
 
 A route served by an explicit handler (`handlers` + `routes`, or a
 hand-written handler) announces the domain operations its body performs exactly
@@ -154,9 +154,9 @@ crashes later, is brought back by compose.
 `migrations_starting`, `migration_applied`, `migrations_complete`,
 `migration_failed` (error).  The `error` field of `migration_failed` names the
 database's reason, not just the failing statement: Hono walks drizzle's
-wrapped error chain and appends the Postgres `code` / `detail` / `constraint`
-(e.g. `Key (number)=(T-1) is duplicated.` for a unique index over existing
-rows); .NET spells out the `PostgresException`'s SQLSTATE, message and
+wrapped error chain and appends the Postgres `code`, the key's columns and the
+`constraint` (e.g. `key: (number)` for a unique index over existing rows), and no
+value of a row; .NET spells out the `PostgresException`'s SQLSTATE, message and
 constraint (Npgsql redacts `detail` unless the connection string sets
 `Include Error Detail`); Python's `str(exc)` and Phoenix's
 `Exception.message/1` already carry the driver's detail.  Java's Flyway

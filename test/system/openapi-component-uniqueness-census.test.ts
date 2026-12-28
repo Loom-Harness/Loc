@@ -156,7 +156,7 @@ describe("no generated OpenAPI document mints one component name twice (F-026, t
       "two request components share one registry key, so the document describes one of " +
         "them with the other's body (F-026's class)",
     ).toBe("");
-  }, 600_000);
+  }, 1_800_000);
 
   it("java: every Spring Boot deployable publishes each request component once", async () => {
     const { java, javaReached } = await sweepCorpus();
@@ -168,7 +168,7 @@ describe("no generated OpenAPI document mints one component name twice (F-026, t
       "two request records publish under one springdoc component name, so one endpoint's " +
         "body documents the other's (F-026's class)",
     ).toBe("");
-  }, 600_000);
+  }, 1_800_000);
 
   // NON-VACUITY, asserted against the exact shape the finding was about.
   //

@@ -17,6 +17,8 @@ import type {
 } from "../../types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../types/loom-ir.js";
 import { loweredAggregate } from "../../types/lowered.js";
+import type { OriginRef } from "../../types/origin.js";
+import { writtenByMembershipEntry } from "../../util/membership-aggregate.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import { TENANCY_SELF_SCOPE_ORIGIN, TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -147,7 +149,13 @@ interface BypassRead {
    *  read — a query-time projection may read another context's aggregate. */
   aggContext?: BoundedContextIR;
   site: string;
+  /** The body a `membership using` entry wrote around the read: its `ignoring`
+   *  is not the author's to change, and its gate and row condition come with it. */
+  fromMembership?: boolean;
 }
+
+const fromMembership = (n: { origin?: OriginRef }): Pick<BypassRead, "fromMembership"> =>
+  writtenByMembershipEntry(n) ? { fromMembership: true } : {};
 
 /** Recursively collect inline `Repo.all(...)` reads that
  *  carry an `ignoring` clause from a workflow-statement body (descends into
@@ -156,7 +164,7 @@ interface BypassRead {
 
 function collectBypassRepoRuns(
   stmts: readonly WorkflowStmtIR[],
-  owner: string,
+  owner: { label: string; origin?: OriginRef },
   out: BypassRead[],
 ): void {
   for (const root of stmts)
@@ -166,7 +174,8 @@ function collectBypassRepoRuns(
           bypassAll: s.bypassAll,
           bypassCaps: s.bypassCaps,
           aggName: s.aggName,
-          site: `${owner} inline read '${writtenName(s)}'`,
+          site: `${owner.label} inline read '${writtenName(s)}'`,
+          ...fromMembership(owner),
         });
       }
     });
@@ -194,14 +203,22 @@ function bypassReadsInContext(
     }
   }
   for (const wf of ctx.workflows) {
-    const owner = `workflow '${wf.name}'`;
+    const owner = { label: `workflow '${wf.name}'`, origin: wf.origin };
     for (const c of wf.creates) collectBypassRepoRuns(c.statements, owner, out);
     for (const on of wf.subscriptions ?? []) collectBypassRepoRuns(on.statements, owner, out);
   }
   for (const h of ctx.queryHandlers ?? [])
-    collectBypassRepoRuns(h.statements, `queryHandler '${h.name}'`, out);
+    collectBypassRepoRuns(
+      h.statements,
+      { label: `queryHandler '${h.name}'`, origin: h.origin },
+      out,
+    );
   for (const h of ctx.commandHandlers ?? [])
-    collectBypassRepoRuns(h.statements, `commandHandler '${h.name}'`, out);
+    collectBypassRepoRuns(
+      h.statements,
+      { label: `commandHandler '${h.name}'`, origin: h.origin },
+      out,
+    );
   // A query-time projection's `ignoring` clause bypasses its `from` source
   // aggregate's capability filters — same triage as any other read.
   for (const p of ctx.projections ?? []) {
@@ -215,6 +232,7 @@ function bypassReadsInContext(
         aggName: q.source,
         ...(home && home !== ctx ? { aggContext: home } : {}),
         site: `query-time projection '${p.name}'`,
+        ...fromMembership(p),
       });
     }
   }
@@ -366,6 +384,7 @@ export function validateTenancyFilterBypass(sys: SystemIR, diags: LoomDiagnostic
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
       for (const read of bypassReadsInContext(ctx, contexts)) {
+        if (read.fromMembership) continue;
         const { agg, ctxName: aggCtxName } = bypassTarget(read, ctx);
         const dropped = droppedTenancyFilters(read, agg);
         if (dropped.length === 0) continue;

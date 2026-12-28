@@ -46,6 +46,7 @@ import {
 } from "./emitted-schema.mjs";
 import { optInTestReset } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { runBrokerDeadLetterChecks } from "./broker-dead-letter.mjs";
 import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
 import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
@@ -92,6 +93,7 @@ import { runPartOrderChecks } from "./part-order.mjs";
 import { runFileLinkChecks } from "./file-link.mjs";
 import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
+import { runWorkflowStartAnswerChecks } from "./workflow-start-answer.mjs";
 import { runCronTickChecks } from "./cron-tick.mjs";
 import { closeFastHost, compareFastRun, comparesFast, FAST_CASES, runFastRunChecks } from "./fast-run.mjs";
 import { checkDealer, coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
@@ -718,6 +720,17 @@ if (runsCheck("eventlog-destroy")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// What a second start of a workflow instance answers (workflow-start-answer.mjs).
+if (runsCheck("workflow-start-answer")) {
+  process.stdout.write("\n▶ workflow-start-answer\n");
+  const checks = await runWorkflowStartAnswerChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // A `cron:` tick is claimed once per scheduled time, with its delivery rows (cron-tick.mjs).
 if (runsCheck("cron-tick")) {
   process.stdout.write("\n▶ cron-tick\n");
@@ -1145,6 +1158,18 @@ if (runsCheck("file-link")) {
 if (runsCheck("browser-backplane")) {
   process.stdout.write("\n▶ browser-backplane\n");
   const checks = await runBrowserBackplaneChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A failing listener of a broker event parks as a dead letter and applies on
+// retry (broker-dead-letter.mjs).
+if (runsCheck("broker-dead-letter")) {
+  process.stdout.write("\n▶ broker-dead-letter\n");
+  const checks = await runBrokerDeadLetterChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
