@@ -63,7 +63,7 @@ describe("conform --suite: principals", () => {
     const loom = await buildLoomModel(withPlurals(SRC));
     const sys = theSystem(loom);
     const { set } = backendProbeSets(sys)[0]!;
-    const issuer = await startIssuer({ clientId: "c" });
+    const issuer = await startIssuer({ clientId: "c", token: { audienceClaim: "aud" } });
     try {
       const m = await mintSuiteTokens(sys, set, issuer);
       const clerk = payload(m.byKey[`{"role":"clerk"}`]!);
@@ -144,7 +144,7 @@ it("wrong against d", async () => expect(await ask(tokens['{"role":"clerk"}'])).
 it("clerk against other", async () => expect(await ask()).toBe("other"));
 `,
     );
-    const issuer = await startIssuer({ clientId: "c" });
+    const issuer = await startIssuer({ clientId: "c", token: { audienceClaim: "aud" } });
     try {
       const suite = await runSuite({
         dir: root,

@@ -213,7 +213,11 @@ describe("signed in", () => {
       compile: async (s) => s,
       dispatch: fakeBackend(),
       signIn: {
-        callers: { runner: { sub: "ada" }, principals: { k: { sub: "bob" } } },
+        callers: {
+          token: { audienceClaim: "aud" },
+          runner: { sub: "ada" },
+          principals: { k: { sub: "bob" } },
+        },
         mint: async (claims) => String(claims.sub),
       },
     });

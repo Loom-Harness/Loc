@@ -32,6 +32,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.auth-missing-issuer": "17-auth.md#auth-----oidc-config",
+  "loom.auth-audience-claim-invalid": "17-auth.md#auth-----oidc-config",
   "loom.auth-unknown-claim-field": "17-auth.md#auth-----oidc-config",
   "loom.auth-without-user": "17-auth.md#auth-required--per-deployable-middleware--verifier-seam",
   "loom.currentuser-not-in-request-scope": "17-auth.md#currentuser--claim-access-in-domain-logic",

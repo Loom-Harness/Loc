@@ -8,6 +8,7 @@
 //   - a `provider:` must name a known preset
 //   - without a `provider:`, `oidc { … }` needs an `issuer` and a `clientId`
 //   - OIDC always needs a `clientId`
+//   - `audienceClaim:` is a claim's name
 //   - every `claims:` entry must target a real `user { … }` field
 
 import type { ValidationAcceptor } from "langium";
@@ -35,13 +36,11 @@ export function checkAuthBlock(
   const provider = auth.provider;
   const refused = REFUSED_PROVIDERS.find((p) => p === provider);
   if (refused !== undefined) {
-    accept(
-      "error",
-      refused === "google"
-        ? diagMessage("loom.auth-provider-unsupported#google")
-        : diagMessage("loom.auth-provider-unsupported#cognito"),
-      { node: auth, property: "provider", code: "loom.auth-provider-unsupported" },
-    );
+    accept("error", diagMessage("loom.auth-provider-unsupported"), {
+      node: auth,
+      property: "provider",
+      code: "loom.auth-provider-unsupported",
+    });
   } else if (provider !== undefined && !KNOWN_PROVIDERS.includes(provider)) {
     accept(
       "error",
@@ -70,7 +69,18 @@ export function checkAuthBlock(
     });
   }
 
-  // 4. Claim mappings must target real user fields.
+  // 4. The audience claim is a name.  An empty one would name no claim, and every
+  //    token would be refused.
+  const claim = auth.oidc?.audienceClaim;
+  if (claim !== undefined && !/^\S+$/.test(claim)) {
+    accept("error", diagMessage("loom.auth-audience-claim-invalid", { claim }), {
+      node: auth.oidc!,
+      property: "audienceClaim",
+      code: "loom.auth-audience-claim-invalid",
+    });
+  }
+
+  // 5. Claim mappings must target real user fields.
   for (const entry of auth.claims?.entries ?? []) {
     if (!userFields.has(entry.field)) {
       accept("error", diagMessage("loom.auth-unknown-claim-field", { field: entry.field }), {

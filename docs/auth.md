@@ -2347,7 +2347,7 @@ wrapped by `web/src/runtime/infra/oidc.ts`:
   service names, with Keycloak's endpoint paths
   (`/.well-known/openid-configuration`, `/protocol/openid-connect/certs`,
   `…/token`, `…/userinfo`, `…/logout`). Tokens are RS256, signed with a WebCrypto key whose
-  public half is the JWKS. `aud` is `OIDC_AUDIENCE` when compose sets it,
+  public half is the JWKS. `aud` (or the model's `audienceClaim:`) is `OIDC_AUDIENCE` when compose sets it,
   otherwise what the dev realm's audience mapper mints (the declared
   `audience:`), otherwise the client id.
 - **Personas.** The users of the generated dev realm (`keycloak/realm.json`),
@@ -2443,7 +2443,8 @@ sets; an empty one always does. It logs every missing setting before it exits.
 ## Token audience (`aud`)
 
 `oidc { audience: … }` is the token's intended recipient. The verifier always
-requires the token's `aud` claim to carry it, so a token the same issuer minted
+requires the token's `aud` claim (or the one `audienceClaim:` names, below) to
+carry it, so a token the same issuer minted
 for a *different* client is refused with 401. There is one rule
 (`src/generator/_auth/audience.ts`), which each backend's verifier renders, and
 no way to switch the check off.
@@ -2474,14 +2475,13 @@ falling back to the declared value:
 > | `okta` | a custom authorization server, named by `OIDC_ISSUER` | that server's audience |
 > | `auth0` | an API, made the tenant's default audience: without one the access token is opaque | the API's identifier |
 > | `zitadel` | the application's access token type: JWT (the default is opaque) | an id the token lists in `aud` |
+> | `cognito` | an app client; the server reads the audience from `client_id` | the app client's id |
 > | `entra`, `microsoft` | an app registration that exposes a scope, asked for with `oidc { scopes: ["openid", "api://…/…"] }`; `OIDC_ISSUER` names your tenant, not `common` | the api's client id |
 >
 > These follow each provider's documentation; only Keycloak is run in this
 > repository's tests. `google` is refused: its access tokens are opaque and no
-> setting changes that. `cognito` is refused: an AWS Cognito access token names
-> the app client in `client_id` and carries no `aud`
-> (`loom.auth-provider-unsupported`). Keycloak can offer either as a login of its
-> own.
+> setting changes that (`loom.auth-provider-unsupported`). Keycloak can offer it
+> as a login of its own.
 >
 > **An audience that resolves empty fails closed.** Every verifier rejects every
 > token (401) and logs `auth_token_rejected` with the reason
@@ -2505,6 +2505,44 @@ falling back to the declared value:
 > `OIDC_AUDIENCE: "<realm>-app"` on each token-verifying service, so the dev stack
 > enforces the check out of the box. Point a deployment at a real IdP and set
 > `OIDC_AUDIENCE` to the value that IdP puts in `aud`.
+
+### The audience in another claim (`audienceClaim:`)
+
+A provider that names the client elsewhere gets the claim's name. The value
+checked there is the same required one, and there is still no way to switch the
+check off:
+
+```ddd
+auth { oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audienceClaim: "client_id" } }
+```
+
+```ts
+// node — platform/auth/oidc.ts, after the signature, `iss` and `exp`
+if (![payload["client_id"]].flat().includes(AUDIENCE)) {
+  throw new Error("unexpected \"client_id\" claim value");
+}
+```
+
+Name a claim that only an access token carries: an ID token usually has an `azp`
+too, so `azp` would let one through at a provider that does not mark it.
+
+**`provider: cognito`** sets this up for an AWS Cognito user pool. The audience is
+read from `client_id`, and `token_use` has to be `access`, so the pool's ID token
+is refused. The sign-in does not ask for `offline_access`, which Cognito does not
+have (it grants a refresh token without it), and its sign-out also sends
+`logout_uri`. Set there: `OIDC_ISSUER` to
+`https://cognito-idp.<region>.amazonaws.com/<user pool id>`, `OIDC_CLIENT_ID` and
+`OIDC_AUDIENCE` to the app client's id, the callback and sign-out URLs of the app
+client to the app's, and the scopes `openid`, `email` and `profile` on it. A
+Cognito access token carries no e-mail and no custom attribute: a `user` field that
+needs one takes a pre token generation trigger that adds the claim, and
+`claims: { groups: "cognito:groups" }` maps its groups onto a `groups: string[]`.
+
+This follows AWS's documentation. It has **not been tried against a real user
+pool**: the tests use tokens of the documented shape, and the bundled dev realm
+mints the same claims. A frozen backend refuses `audienceClaim:` and
+`provider: cognito` (`loom.target-frozen-unsupported`).
+<!-- gate: `test/generator/typescript/auth-audience-claim.test.ts` -->
 
 ```ddd
 auth {

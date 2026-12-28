@@ -20,6 +20,8 @@ const DIR = "src/platform/hono/shared/skeleton-shell";
 
 /** The modules the shell may import, from the repository root. */
 const ALLOWED = new Set([
+  // Which claim names the audience: the sign-in's, not the surface's.
+  "src/generator/_auth/audience.ts",
   "src/generator/_auth/claim-decode.ts",
   "src/ir/plan/referenced-delete.ts",
   // Orders the contract's own operations; it reads their method and path alone.
@@ -28,6 +30,7 @@ const ALLOWED = new Set([
   // The status and code of a body over its maximum, nothing else of it.
   "src/ir/util/routed-handler.ts",
   "src/ir/util/wire-policy.ts",
+  "src/util/auth-providers.ts",
   "src/util/code-builder.ts",
   "src/util/emission-sink.ts",
   "src/util/service-slug.ts",

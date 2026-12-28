@@ -15,10 +15,11 @@ export interface TokenMinter {
   /** A valid access token carrying `claims` (by claim path). */
   mint(claims: Readonly<Record<string, unknown>>): Promise<string>;
   /** A token the server must refuse: signed by a key the issuer does not
-   *  publish, expired, naming another issuer, or minted for another audience. */
+   *  publish, expired, naming another issuer, minted for another audience, or
+   *  whose `token_use` says it is no access token. */
   bad(
     claims: Readonly<Record<string, unknown>>,
-    kind: "forged" | "expired" | "wrong-issuer" | "wrong-audience",
+    kind: "forged" | "expired" | "wrong-issuer" | "wrong-audience" | "wrong-use",
   ): Promise<string>;
 }
 

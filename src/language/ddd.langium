@@ -261,6 +261,9 @@ OidcConfig:
           | ('clientId' ':' clientId=AuthConfigValue ','?)
           | ('clientSecret' ':' clientSecret=AuthConfigValue ','?)
           | ('audience' ':' audience=AuthConfigValue ','?)
+            // The access-token claim that carries the audience: `aud` unless
+            // the provider names it elsewhere (AWS Cognito: `client_id`).
+          | ('audienceClaim' ':' audienceClaim=STRING ','?)
           | ('scopes' ':' ('[' scopes+=STRING (',' scopes+=STRING)* ','? ']' | scopes+=STRING) ','?)
         )*
     '}';
@@ -2431,7 +2434,7 @@ Name returns string:
 // argument whose value is a list (`[code]` would parse both ways).
 SoftKeywordsExceptSort returns string:
       'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'allow'  | 'app' | 'apps' | 'at' | 'attachment'
-      | 'api' | 'area' | 'asc' | 'audience' | 'auth'
+      | 'api' | 'area' | 'asc' | 'audience' | 'audienceClaim' | 'auth'
       | 'body' | 'bytes'  | 'by'  | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'

@@ -917,8 +917,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     code: "loom.auth-provider-unsupported",
     kind: "scope",
     site: "src/language/validators/auth.ts#checkAuthBlock",
-    what: "`provider: cognito` (its access token names the client in `client_id`, not `aud`) and `provider: google` (an opaque access token)",
-    mission: "#8760",
+    what: "`provider: google`: its access token is opaque, so no server can check it",
     verified: true,
   },
 ];

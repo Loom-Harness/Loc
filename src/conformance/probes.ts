@@ -109,7 +109,13 @@ export type Caller =
   /** A token for `principal` that the server must refuse. */
   | {
       readonly principal: string;
-      readonly token: "forged" | "expired" | "wrong-issuer" | "wrong-audience" | "malformed";
+      readonly token:
+        | "forged"
+        | "expired"
+        | "wrong-issuer"
+        | "wrong-audience"
+        | "wrong-use"
+        | "malformed";
     };
 
 /** One check on one answer.  Strings may hold `{{var}}` placeholders. */
@@ -1189,6 +1195,8 @@ class Generator {
         "expired",
         "wrong-issuer",
         "wrong-audience",
+        // Only a model whose provider sets `token_use` checks it.
+        ...(this.a.sys.auth?.oidc.tokenUse ? (["wrong-use"] as const) : []),
         "malformed",
       ] as const) {
         steps.push({
