@@ -539,7 +539,7 @@ function withTrace(
   const inputs = collectLeaves(value, renderLineageInput, [], (name) =>
     emitProvenance.find((f) => f.name === name),
   )
-    .map((l) => `{ path: ${JSON.stringify(l.path)}, value: ${tsLineageValue(l.value, l.type)} }`)
+    .map((l) => `{ path: ${JSON.stringify(l.path)}, value: ${l.value} }`)
     .join(", ");
   const { tmp, lin } = provTempNames(index);
   // A collection target (`add` / `remove`) records the collection as it is.
@@ -558,7 +558,8 @@ function withTrace(
 /** An input as the record reads it.  It is read before the write, outside any
  *  null guard the rule puts around it, so a path through an absent value is
  *  null.  A member's type does not say whether its field is optional, so every
- *  value object or part the path goes through is guarded. */
+ *  value object or part the path goes through is guarded.  The guard stands
+ *  around the recorded form: a money or a list converts the value it read. */
 function renderLineageInput(e: ExprIR): string {
   const absent: string[] = [];
   const through = (x: ExprIR): void => {
@@ -572,7 +573,8 @@ function renderLineageInput(e: ExprIR): string {
     }
   };
   through(e);
-  const read = renderModuleExpr(e);
+  const type = e.kind === "ref" ? e.type : e.kind === "member" ? e.memberType : undefined;
+  const read = tsLineageValue(renderModuleExpr(e), type);
   return absent.length === 0 ? read : `(${absent.join(" || ")} ? null : ${read})`;
 }
 
