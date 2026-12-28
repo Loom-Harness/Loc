@@ -114,7 +114,7 @@ export function spelledWithImports(code: string): { code: string; imports: Impor
 }
 
 /** A record's wire type, from the api module that declares it. */
-export const recordRef = (name: string): string =>
+const recordRef = (name: string): string =>
   refType(tsNamed(`~/src/api/${lowerFirst(name)}`, `${name}Response`));
 
 /** The records and money a file spells in the types of its props, cells and

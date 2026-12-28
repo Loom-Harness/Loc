@@ -31,7 +31,7 @@ function signOutCalls(actions: readonly ActionIR[]): Extract<StmtIR, { kind: "ca
 /** True when an `action` list calls `signOut()`.  A ui that declares its own
  *  `function signOut` owns the name (the call then resolves to that function,
  *  never `private-operation`), so it does not count. */
-export function actionsSignOut(actions: readonly ActionIR[]): boolean {
+function actionsSignOut(actions: readonly ActionIR[]): boolean {
   return signOutCalls(actions).length > 0;
 }
 

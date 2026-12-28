@@ -238,7 +238,7 @@ export function renderJsMoneyBinary(
  *  parenthesised exactly as the TypeScript backend parenthesises it before
  *  calling the same table, so a page body and a `derived` produce the same
  *  string for the same node. */
-export function frontendCollectionOp(decimal: string) {
+function frontendCollectionOp(decimal: string) {
   const renderers = jsCollectionRenderers(decimal);
   return (spec: {
     op: string;
