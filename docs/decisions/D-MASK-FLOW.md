@@ -88,6 +88,10 @@ value. With `pay: int mask unless currentUser.role == hr`, an operation
 gets; a result, a comparison, an event or an email does the same. Asking where a
 value came from answers all of these with one analysis.
 
+Each called body has one summary while it is read: what its arguments carry, what it
+answers, what decided that it runs, and what it writes. It is read again until none of
+them grows, so a body that calls itself is followed like any other.
+
 **Rejected.**
 
 - *A check per position* (one for sorts, one for projections, one for handler
@@ -102,4 +106,4 @@ value came from answers all of these with one analysis.
   who may set `price` finds a masked `cost` through `invariant price >= cost` in a
   few calls. The author now writes that down, or gates the operation.
 
-**Enforced by:** `test/ir/mask-answers.test.ts`, `test/ir/mask-stores.test.ts`, `test/ir/mask-projections.test.ts`, `test/ir/mask-gates.test.ts`, `test/ir/mask-row-predicates.test.ts`, `test/ir/mask-refusals.test.ts`, `test/system/mask-point-census.test.ts`
+**Enforced by:** `test/ir/mask-answers.test.ts`, `test/ir/mask-stores.test.ts`, `test/ir/mask-projections.test.ts`, `test/ir/mask-gates.test.ts`, `test/ir/mask-row-predicates.test.ts`, `test/ir/mask-refusals.test.ts`, `test/ir/mask-calls.test.ts`, `test/system/rule-flow.test.ts`, `test/system/mask-point-census.test.ts`

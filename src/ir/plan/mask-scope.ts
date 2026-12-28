@@ -10,6 +10,7 @@ import type {
   ExprIR,
   FieldIR,
   FunctionIR,
+  TypeIR,
 } from "../types/loom-ir.js";
 import type { LoweredFieldIR } from "../types/lowered.js";
 import { eventNames, eventsNamed } from "../util/events-named.js";
@@ -115,6 +116,10 @@ export function maskScope(
     },
     functionOf: (owner, name) =>
       owner === undefined ? undefined : read.get(owner)?.functions?.find((f) => f.name === name),
+    derivedOf: (owner, member) =>
+      owner === undefined
+        ? undefined
+        : read.get(owner)?.derived?.find((d) => d.name === member)?.expr,
     operationOf(owner, name) {
       const agg = aggregates.get(owner);
       return [...(agg?.operations ?? []), ...(agg?.destroys ?? [])].find((o) => o.name === name);
@@ -144,6 +149,20 @@ export function maskScope(
       );
     },
     isError: (tag) => errors.has(tag),
+    refsTo(part) {
+      const points = (t: TypeIR): boolean =>
+        t.kind === "optional" ? points(t.inner) : t.kind === "id" && t.targetName === part;
+      const holders = ctx.aggregates.flatMap((a) =>
+        a.parts.some((p) => p.name === part) ? [a, ...a.parts] : [],
+      );
+      return new Map(
+        holders.flatMap((h) =>
+          h.fields
+            .filter((f) => points(f.type))
+            .flatMap((f) => [...scope.memberLabel(h.name, f.name)]),
+        ),
+      );
+    },
     rowOf(projection) {
       const p = ctx.projections.find((x) => x.name === projection);
       const { rowMasks = [], joinMasks = [] } = p?.query ?? {};

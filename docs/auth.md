@@ -1567,6 +1567,14 @@ and a read that filters by it is refused rather than gated.  What `internal` and
 `secret` each promise is in
 [Domain modeling](language-reference/03-domain-modeling.md#what-internal-and-secret-promise).
 
+A value is followed through every body the operation reaches: a `private operation` or
+a `function` called as a statement or inside an expression, a `derived` member of the
+root, a part, a base or a value object, a lambda, and a body that calls itself.  So is
+what decided that a body runs: an arm of a ternary or a `match`, the second operand of
+`&&`, `||` and `??`, a turn of a loop, and what stands after an early `return`.  Taking a
+part out of its list counts as a refusal decided by the references to that part, since a
+part that is referred to stays.
+
 Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 (`loom.field-mask-not-current-user`), never the row or the value the caller
 sent, so a right guess at the hidden value and a wrong one get the same answer.
@@ -1731,9 +1739,6 @@ is refused (`loom.mask-flow`) for every caller unless the key is written
 
 **What a mask does not promise.**  A masked value can still be inferred from:
 
-- *what a call did.*  `if cost > 100 { emit Review { … } }` or
-  `if cost > 100 { price := 100 }` shows in the event or in the new price, and
-  a rule of the row may refuse what the branch wrote;
 - *hand-written code*: an `extern` operation, a port or a hatch that reads the
   row can answer or refuse as it likes;
 - *a rule tightened after rows were stored*: a stored row that breaks the new
