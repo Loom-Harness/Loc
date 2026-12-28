@@ -228,7 +228,7 @@ describe("buildProjectionsApiModule — one hook per readable projection", () =>
       queryPackage: "@tanstack/svelte-query",
       queryFactory: "createQuery",
       thunkOptions: true,
-      schemasImport: "../schemas",
+      path: "src/lib/api/projections.ts",
     });
     expect(svelte).toContain('import { createQuery } from "@tanstack/svelte-query";');
     expect(svelte).toContain('import { moneySchema } from "../schemas";');
