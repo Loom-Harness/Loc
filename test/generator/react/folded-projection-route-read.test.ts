@@ -16,7 +16,7 @@ system P {
       }
       published event OrderPlaced { order: Order id }
       channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
-      projection OrderBoard keyed by order {
+      projection OrderBoard key: order {
         order: Order id
         placed: int
         on(e: OrderPlaced) { placed := placed + 1 }

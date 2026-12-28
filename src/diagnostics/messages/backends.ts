@@ -93,6 +93,14 @@ export const messages = {
   // bare `throw new Error` in `liveview-emit.ts`, raised mid-generate on a
   // `.ddd` that had just validated `0 error(s), 0 warning(s)`.
   // ----------------------------------------------------------------------
+  "loom.target-experimental": (p: {
+    dName: unknown;
+    targets: unknown;
+    backends: unknown;
+    uis: unknown;
+  }) =>
+    `Deployable '${p.dName}' generates for an experimental target: ${p.targets}. ` +
+    `\`version 1\` supports platform ${p.backends} with ui framework ${p.uis}.`,
   "loom.target-frozen-unsupported": (p: {
     what: unknown;
     construct: unknown;

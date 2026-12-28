@@ -141,13 +141,13 @@ describe("what may not cross", () => {
     const found = await errors(
       edit(
         edit(BOTH, "event VisitFinished { visit", "published event VisitFinished { visit"),
-        "projection SampleCountries keyed by country {",
-        `projection FinishedVisits keyed by visit {
+        "projection SampleCountries key: country {",
+        `projection FinishedVisits key: visit {
         visit: Visits.Visit id
         times: int
         on(e: Visits.VisitFinished) { times := times + 1 }
       }
-      projection SampleCountries keyed by country {`,
+      projection SampleCountries key: country {`,
       ),
     );
     expect(found.map((d) => d.code)).toEqual(["loom.tenancy-crossing", "loom.tenancy-crossing"]);

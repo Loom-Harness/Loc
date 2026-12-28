@@ -92,7 +92,7 @@ const SRC = `system Shop {
       }
       criterion OrdersById(id: int) of Order = this.id == id
       criterion OrdersOpen of Order = true
-      projection OrderRow(limit: int) keyed by sku requires permissions.read {
+      projection OrderRow(limit: int) key: sku requires permissions.read {
         total: decimal
         on(e: Placed) {
           total := 1
@@ -223,7 +223,7 @@ describe("Model v2 — context-level constructs render as nodes", () => {
       "from Order as o",
       "join Tenant as t",
       "select total",
-      "keyed by sku",
+      "key: sku",
       "1 fold",
     ]);
     expect(n.drillable).toBe(true);

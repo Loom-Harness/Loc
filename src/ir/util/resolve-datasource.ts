@@ -195,7 +195,7 @@ export function isEmbeddedShaped(
 /** Resolve the effective transaction isolation level for a workflow.
  *
  *  The DSL has two surfaces that can set isolation:
- *    1. `workflow.transactional(<level>)` — per-workflow override
+ *    1. `workflow W transactional: <level>` — per-workflow override
  *    2. `dataSource X { for: ctx, kind: state, isolationLevel: <level> }`
  *       — per-context default for any transactional workflow in `ctx`
  *

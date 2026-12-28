@@ -44,6 +44,7 @@ import { aggregatesAskedByScopes } from "../ir/util/scope-asks.js";
 import { tenantField } from "../ir/util/tenant-field.js";
 import { classifyTenantStance, eventOrg } from "../ir/util/tenant-stance.js";
 import { walkExprChildren, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
+import { API_BASE_PATH } from "../util/api-base.js";
 import { ACCESS_RECORD, AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
@@ -60,6 +61,15 @@ export type RowOwnership =
    *  of the root's fields, which a part's row does not hold, so tenancy is not
    *  judged. */
   | "opened";
+
+/** A route whose handler enters the tenant a field of its request names
+ *  (`with currentTenant = cmd.org { … }`): what the block writes belongs to that
+ *  tenant, and its rules are asked of the caller as he is there. */
+export interface EnteringRoute {
+  /** `POST /api/post`. */
+  readonly route: string;
+  readonly fields: readonly string[];
+}
 
 /** `allow [write] crossTenant on X when …`: the callers who reach every
  *  tenant's rows. */
@@ -199,6 +209,7 @@ export interface SweepFacts {
   /** By field name, the table a reference whose name does not say it points at
    *  (`grantee: Org id`, or `partner: Org id` beside `aggregate Partner`). */
   readonly misleading?: Readonly<Record<string, string>>;
+  readonly entering: readonly EnteringRoute[];
   /** The rows a predicate asks about across a read gate. */
   readonly asks: readonly AskedRow[];
   /** Every gate and mask the model writes, for choosing the callers. */
@@ -338,6 +349,7 @@ function factsOf(
     ...(entries ? { accessRecords: tableOf(entries, pool) } : {}),
     tables,
     misleading: misleadingReferences(pool),
+    entering: enteringRoutes(sys, contexts),
     asks: contexts.flatMap((c) => asksOf(c, contexts)),
     predicates,
     notJudged,
@@ -368,6 +380,35 @@ function misleadingReferences(pool: readonly AggregateIR[]): Record<string, stri
       return table && !other && table !== tableNamed(field) ? [[field, table]] : [];
     }),
   );
+}
+
+function enteringRoutes(sys: SystemIR, contexts: readonly BoundedContextIR[]): EnteringRoute[] {
+  const out: EnteringRoute[] = [];
+  for (const { method, path, binding } of sys.apis.flatMap((a) => a.routes)) {
+    const ctx = contexts.find((c) => c.name === binding.context);
+    if (!ctx || binding.kind !== "send") continue;
+    const bodies = [
+      ...ctx.commandHandlers,
+      ...ctx.queryHandlers,
+      ...ctx.workflows.flatMap((w) => w.creates),
+    ].filter((h) =>
+      h.params.some((p) => p.type.kind === "entity" && p.type.name === binding.record),
+    );
+    const fields = new Set<string>();
+    for (const top of bodies.flatMap((b) => b.statements)) {
+      walkWorkflowStmtsDeep(top, (s) => {
+        if (s.kind !== "with-tenant") return;
+        const { org } = s;
+        const ofParam = org.kind === "member" ? org.receiver : org;
+        if (ofParam.kind !== "ref" || ofParam.refKind !== "param") return;
+        fields.add(org.kind === "member" ? org.member : ofParam.name);
+      });
+    }
+    if (fields.size > 0) {
+      out.push({ route: `${method} ${API_BASE_PATH}${path}`, fields: [...fields] });
+    }
+  }
+  return out;
 }
 
 /** What the criteria and retrievals of `ctx` ask about read-gated rows.  One

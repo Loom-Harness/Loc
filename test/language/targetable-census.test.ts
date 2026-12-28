@@ -1,6 +1,6 @@
 // Census: every AST type that carries a `name` is either a traceability
-// target (`Targetable` in ddd.langium — a `solution … entitles [...]` /
-// `testCase … covers [...]` may name it) or listed below with the reason it
+// target (`Targetable` in ddd.langium — a `solution … entitles: [...]` /
+// `testCase … covers: [...]` may name it) or listed below with the reason it
 // is not a declaration of the model.  A new named construct fails here until
 // it is placed on one side.  A stale exclusion (a type that no longer
 // carries a name, or that became Targetable) fails too.

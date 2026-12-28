@@ -15,6 +15,7 @@ import {
   instantWire,
   integerWire,
   lineageUsesWire,
+  longWire,
   moneyIntegerDigits,
   primitiveCodec,
   scalarCodec,
@@ -25,7 +26,8 @@ import type { TypeIR } from "../../ir/types/loom-ir.js";
 import type { ColumnType } from "../../ir/types/migrations-ir.js";
 import { FILE_REF_ZOD as FILE_REF_MEMBERS_ZOD } from "../../util/file-ref.js";
 import { isLocalSchemaRef, soleRefName } from "../_imports/ts.js";
-import { tsExact } from "./numeric-codec.js";
+import { numericEncode } from "../_numeric/target.js";
+import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { T } from "./ts-symbols.js";
 
 type PrimitiveType = Extract<TypeIR, { kind: "primitive" }>;
@@ -35,8 +37,7 @@ type PrimitiveType = Extract<TypeIR, { kind: "primitive" }>;
 // ---------------------------------------------------------------------------
 
 /** The drizzle column factory call for a scalar column of this codec column
- *  type.  A `bigint` is read in `number` mode (the fact's `long` ceiling is
- *  2^53−1); a `date` in `string` mode, so the column's `YYYY-MM-DD` never
+ *  type.  A `bigint` is read as a JS `bigint`; a `date` in `string` mode, so the column's `YYYY-MM-DD` never
  *  becomes a JS `Date` at the host's local midnight (a server west of UTC would
  *  read the previous day back). */
 export function drizzleColumn(c: ColumnType, colName: string): string {
@@ -45,7 +46,7 @@ export function drizzleColumn(c: ColumnType, colName: string): string {
     case "int":
       return `${T.integer}(${name})`;
     case "bigint":
-      return `${T.bigint}(${name}, { mode: "number" })`;
+      return `${T.bigint}(${name}, { mode: "bigint" })`;
     case "decimal":
       return c.precision !== undefined && c.scale !== undefined
         ? `${T.numeric}(${name}, { precision: ${c.precision}, scale: ${c.scale} })`
@@ -74,11 +75,11 @@ export function drizzleScalarColumn(type: PrimitiveType, colName: string): strin
 }
 
 /** The drizzle column of a column the runtime owns (an outbox delivery
- *  column): the same factory a declared field of that type gets, and a
- *  `bigserial` read in `number` mode. */
+ *  column): the factory a declared field of that type gets, but a `bigint` and
+ *  a `bigserial` are counters the runtime reads as numbers. */
 export function drizzleRuntimeColumn(c: ColumnType, colName: string): string {
-  return c.kind === "bigserial"
-    ? `${T.bigserial}(${JSON.stringify(colName)}, { mode: "number" })`
+  return c.kind === "bigserial" || c.kind === "bigint"
+    ? `${c.kind === "bigint" ? T.bigint : T.bigserial}(${JSON.stringify(colName)}, { mode: "number" })`
     : drizzleColumn(c, colName);
 }
 
@@ -109,7 +110,7 @@ export function mikroScalar(type: PrimitiveType): MikroScalar {
     case "int":
       return { mikro: "integer", ts: "number" };
     case "bigint":
-      return { mikro: "bigint", ts: "number" };
+      return { mikro: "bigint", ts: "bigint" };
     case "decimal":
       return {
         mikro: "decimal",
@@ -174,10 +175,16 @@ export function tsMoneyColumnLabel(): string {
   return c.kind === "decimal" ? `NUMERIC(${c.precision},${c.scale})` : "NUMERIC";
 }
 
-/** The inclusive range of an integral scalar, for a zod bound or a read guard. */
-export function tsIntegerRange(name: "int" | "long"): { min: number; max: number } {
-  const { min, max } = integerWire(name);
+/** The inclusive range of an `int`, for a zod bound or a read guard. */
+export function tsIntegerRange(): { min: number; max: number } {
+  const { min, max } = integerWire("int");
   return { min, max };
+}
+
+/** The inclusive range of a `long`, as `bigint` literals. */
+export function tsLongRange(): { min: string; max: string } {
+  const { min, max } = longWire();
+  return { min: `${min}n`, max: `${max}n` };
 }
 
 // ---------------------------------------------------------------------------
@@ -185,9 +192,9 @@ export function tsIntegerRange(name: "int" | "long"): { min: number; max: number
 // ---------------------------------------------------------------------------
 
 /** A value as it is written into a provenance lineage: a scalar in its wire
- *  encoding (`lineageUsesWire` — the fact's `RULINGS` and #3527).  Two node
+ *  encoding (`lineageUsesWire` — the fact's `RULINGS` and #3527).  Three node
  *  values do not serialize to it on their own: a decimal.js money, which
- *  `JSON.stringify` writes unscaled (`"1050.105"`), and a `Date`, which it
+ *  `JSON.stringify` writes unscaled (`"1050.105"`), a `bigint`, which it refuses, and a `Date`, which it
  *  writes with `toISOString()`'s `.000Z` on a whole second.  Every other
  *  scalar's in-memory value already IS its wire form (a `decimal` is a JS
  *  number, a `date` its `YYYY-MM-DD` string).  A non-scalar is recorded as the
@@ -198,9 +205,11 @@ export function tsLineageValue(expr: string, type: TypeIR | undefined): string {
   const encoded =
     form === "fixed-scale-decimal" || form === "fixed-scale-number"
       ? tsExact(sizeOf(type), "dto-map", expr)
-      : form === "instant"
-        ? tsInstantWire(expr)
-        : undefined;
+      : form === "integer-text"
+        ? numericEncode(TS_NUMERIC, "long", "dto-map", expr)
+        : form === "instant"
+          ? tsInstantWire(expr)
+          : undefined;
   // Guarded even for a non-optional type: an optional FIELD is a plain
   // primitive type with `FieldIR.optional` set, which this type cannot see.
   return encoded === undefined ? expr : `(${expr} == null ? null : ${encoded})`;

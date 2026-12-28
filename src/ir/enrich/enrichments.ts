@@ -2,7 +2,7 @@ import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { instanceRecordName } from "../../util/instance-record.js";
-import { plural, pluralsOf, repositoryName, setDeclaredPlurals } from "../../util/naming.js";
+import { pluralsOf, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
@@ -51,7 +51,6 @@ import type {
   LoomInterface,
   LoomModel,
   NeedIR,
-  OperationIR,
   PayloadIR,
   PolicyReadGateIR,
   ProjectionIR,
@@ -190,13 +189,7 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
     contexts: attachSiblingValueObjects(
       applyMaskReadGates(
         loom.contexts.map((c) =>
-          enrichContext(
-            withBuiltinsWhereLive(c, false),
-            enrichedRootVOs,
-            rootEnums,
-            "literal",
-            rootPayloads,
-          ),
+          enrichContext(withBuiltinsWhereLive(c, false), enrichedRootVOs, rootEnums, rootPayloads),
         ),
       ),
     ),
@@ -225,7 +218,7 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
  * conflicts (unique / version / when / FK / event-store) surface in
  * app-GLOBAL exception handlers with no per-context tag, so their status is
  * resolved once across EVERY api (first-declared api wins on a conflicting
- * code, mirroring urlStyle / errorStatuses), defaulting to 409. Consumed
+ * code, mirroring errorStatuses), defaulting to 409. Consumed
  * uniformly by every backend at both the runtime arm and the OpenAPI
  * declaration so the two cannot drift.
  *
@@ -317,19 +310,9 @@ function enrichSystem(
   rootEnums: EnumIR[],
   rootPayloads: PayloadIR[] = [],
 ): Omit<EnrichedSystemIR, "language"> {
-  // Resolve each subdomain's lifecycle URL style from the api(s) that
-  // surface it (`api X has routes(of: <subdomain>)`).  An aggregate belongs to one
-  // subdomain, so this uniquely determines its actions' route slugs.
-  // First-declared api wins if two surface the same subdomain with
-  // differing styles (the validator warns — see checkApiUrlStyle).
-  const urlStyleBySubdomain = new Map<string, "literal" | "resource">();
-  for (const a of sys.apis) {
-    for (const sd of apiSubdomains(a, sys.subdomains))
-      if (!urlStyleBySubdomain.has(sd)) urlStyleBySubdomain.set(sd, a.urlStyle);
-  }
   // Merge each subdomain's per-error HTTP status overrides from every api that
   // surfaces it (`httpStatus <Error> -> <Code>`).  First-declared api wins on a
-  // conflicting code for the same error (mirrors urlStyle).  Consumed by the
+  // conflicting code for the same error.  Consumed by the
   // route translator as `ctx.errorStatusOverrides` (exception-less.md A1).
   const errorStatusesBySubdomain = new Map<string, Record<string, number>>();
   for (const a of sys.apis) {
@@ -361,8 +344,7 @@ function enrichSystem(
     }
   }
   const structuralErrorStatuses = foldStructuralStatuses(sys.apis);
-  // First enrich each subdomain's contexts (auto-findAll, wire-shape,
-  // routeSlug).
+  // First enrich each subdomain's contexts (auto-findAll, wire-shape).
   const live = liveHostedContexts(sys);
   const ungated: EnrichedSubdomainIR[] = sys.subdomains.map((m) => ({
     ...m,
@@ -371,7 +353,6 @@ function enrichSystem(
         withBuiltinsWhereLive(c, live.has(c.name)),
         rootValueObjects,
         rootEnums,
-        urlStyleBySubdomain.get(m.name) ?? "literal",
         rootPayloads,
       ),
       errorStatusOverrides: errorStatusesBySubdomain.get(m.name),
@@ -995,7 +976,6 @@ export function enrichContext(
   ctx: BoundedContextIR,
   rootValueObjects: EnrichedValueObjectIR[] = [],
   rootEnums: EnumIR[] = [],
-  urlStyle: "literal" | "resource" = "literal",
   rootPayloads: PayloadIR[] = [],
 ): EnrichedBoundedContextIR {
   // Fold the ambient root-level VOs / enums into the context's
@@ -1140,7 +1120,7 @@ export function enrichContext(
   // `write X requires` gates every write of X (`policy-write-gates.ts`).
   const aggregates = applyPolicyWriteGates(
     applyShareGates(
-      withInheritance.map((a) => applyMaskWriteGates(enrichAggregate(a, valueObjects, urlStyle))),
+      withInheritance.map((a) => applyMaskWriteGates(enrichAggregate(a, valueObjects))),
       ctx.policyShareGates,
     ),
     ctx.policyWriteGates,
@@ -2055,19 +2035,7 @@ function monomorphizeGenericInstances(
   return out;
 }
 
-/** Derive an action's HTTP path segment from the surfacing api's
- * urlStyle (D-URLSTYLE).  Canonical (unnamed) actions resolve to the
- * bare collection / canonical-id URL, signalled by `undefined`. */
-function routeSlugFor(op: OperationIR, urlStyle: "literal" | "resource"): string | undefined {
-  if (op.canonical) return undefined;
-  return urlStyle === "resource" ? plural(op.name) : op.name;
-}
-
-function enrichAggregate(
-  agg: AggregateIR,
-  contextVOs: ValueObjectIR[],
-  urlStyle: "literal" | "resource" = "literal",
-): EnrichedAggregateIR {
+function enrichAggregate(agg: AggregateIR, contextVOs: ValueObjectIR[]): EnrichedAggregateIR {
   const parts = agg.parts.map(enrichPart);
   const fields = promoteStampTargets(agg.fields.map(resolveFieldAccess), agg.contextStamps);
   // Synthesize a `derived inspect: string = <structural>` when the user
@@ -2095,18 +2063,9 @@ function enrichAggregate(
   // `resolveFieldAccess` skips fields that already carry access).  The canonical
   // read rows are NOT stamped — every consumer reads them on demand from the
   // declared response record via `responseWireFor` (see CLAUDE.md "Derive, don't stamp").
-  // Stamp routeSlug on every lifecycle action.  New objects (don't
-  // mutate shared refs).
-  const stamp = (o: OperationIR): OperationIR => ({ ...o, routeSlug: routeSlugFor(o, urlStyle) });
-  const operations = agg.operations.map(stamp);
-  const creates = agg.creates?.map(stamp);
-  const destroys = agg.destroys?.map(stamp);
   const resolved: AggregateIR = { ...agg, derived, fields };
   return {
     ...resolved,
-    operations,
-    creates,
-    destroys,
     parts,
     associations: associationsForAggregate(resolved),
     displayDerived: derived.find((d) => d.name === "display"),

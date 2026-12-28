@@ -61,7 +61,8 @@ it with the pages. The menu has a section per context, headed with its name, hol
 workflows (the index of workflows from several contexts sits under "Workflows"), then every page you wrote
 that has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
 the two reads of one tenancy that binds a `membership`, `LocaleSwitcher`, and under `auth: ui` a
-`SessionMenu` component that signs out.
+`SessionMenu` component that signs out. With a [public page](auth.md#public-pages) in the ui it
+offers `signIn()` to a visitor instead.
 
 ```ddd
 ui Web has pages(of: [SalesApi]), home {
@@ -530,7 +531,7 @@ for an absent key. A workflow's `List<W>Instances` is paged the same way. The ke
 422.
 
 A query-time projection is read the same way, at its derived path: a
-projection answering rows, `keyed by` or not, by `List<P>` (`P.all()`; a keyed
+projection answering rows, `key:` or not, by `List<P>` (`P.all()`; a keyed
 query-time projection has no read by key), one answering a single
 aggregate row by `Get<P>` (`P.get()`), and a parameterised one through a
 record named like the handler, carrying its parameters (`P(query.max).all()`).  Its

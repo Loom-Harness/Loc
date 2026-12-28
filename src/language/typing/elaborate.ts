@@ -203,6 +203,7 @@ import {
   type PayloadDecl,
   type SendRhs,
 } from "../generated/ast.js";
+import { isLongLiteral } from "../int-literal.js";
 import { originOf } from "../macro-origin.js";
 import { resolvePageLink } from "../page-link.js";
 import { sendAnswer } from "../send-result.js";
@@ -244,7 +245,7 @@ function isPageArg(lit: AstNode, names: readonly string[]): boolean {
 // ---------------------------------------------------------------------------
 
 /** The effect calls a ui body may make in value position. */
-const UI_EFFECTS: ReadonlySet<string> = new Set(["toast", "navigate", "signOut"]);
+const UI_EFFECTS: ReadonlySet<string> = new Set(["toast", "navigate", "signOut", "signIn"]);
 export type BindingKind =
   | "param"
   | "let"
@@ -532,7 +533,8 @@ export class Elaborator {
       this.synth(node.subject, inner);
       for (const arm of node.varArms) {
         const armScope = inner.child();
-        armScope.bind(arm.binding, this.resolveAtom(arm.varType, inner), arm, "match");
+        if (arm.varType)
+          armScope.bind(arm.binding, this.resolveAtom(arm.varType, inner), arm, "match");
         this.visitBlock(arm.body, armScope);
       }
       this.visitBlock(node.elseBody, inner.child());
@@ -946,7 +948,7 @@ export class Elaborator {
       for (const h of e.holes) this.synth(h.value, scope);
       return Ty.prim("string");
     }
-    if (isIntLit(e)) return Ty.prim("int");
+    if (isIntLit(e)) return Ty.prim(isLongLiteral(e) ? "long" : "int");
     if (isDecLit(e)) return Ty.prim("decimal");
     if (isBoolLit(e)) return Ty.prim("bool");
     if (isNullLit(e)) return Ty.opt(Ty.never);
@@ -992,7 +994,8 @@ export class Elaborator {
       }
       for (const arm of e.varArms) {
         const armScope = scope.child();
-        armScope.bind(arm.binding, this.resolveAtom(arm.varType, scope), arm, "match");
+        if (arm.varType)
+          armScope.bind(arm.binding, this.resolveAtom(arm.varType, scope), arm, "match");
         fold(this.synth(arm.value, armScope));
       }
       if (e.elseExpr) fold(this.synth(e.elseExpr, scope));

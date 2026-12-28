@@ -262,6 +262,7 @@ const TS_SYM = {
   exactDecimal: tsNamed(NODE_MODULES.libSchemas, "exactDecimal"),
   exactMember: tsNamed(NODE_MODULES.libSchemas, "exactMember"),
   exactNumber: tsNamed(NODE_MODULES.libSchemas, "exactNumber"),
+  longSchema: tsNamed(NODE_MODULES.long, "longSchema"),
   JsonValue: tsNamed(NODE_MODULES.jsonValue, "JsonValue"),
   Events: tsNamespace(barrel("events"), "Events"),
   raw: tsNamed("@mikro-orm/core", "raw"),

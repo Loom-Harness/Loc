@@ -212,7 +212,7 @@ system BindFoldedMoney {
       valueObject Cash { amount: money currency: string }
       event E { h: H id f: Cash? }
       aggregate H is optimisticallyConcurrent, has crud { f: Cash? operation go() { emit E { h: id, f: f } } }
-      projection Pj keyed by h { h: H id f: Cash? on(e: E) { f := e.f } }
+      projection Pj key: h { h: H id f: Cash? on(e: E) { f := e.f } }
     }
   }
   api A has routes(of: D)

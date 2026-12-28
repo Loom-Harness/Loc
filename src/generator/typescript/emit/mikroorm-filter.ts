@@ -24,6 +24,7 @@ import { principalMembership, principalTerm } from "../../../ir/util/principal-t
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
 import { nestedKey, snake } from "../../../util/naming.js";
+import { jsLongLiteral } from "../../_expr/js-long.js";
 import { MAKE_INTERVAL_ARG, temporalInterval } from "../../_expr/pg-interval.js";
 import { pgRoundHalfEven } from "../../_expr/pg-intrinsics.js";
 import { renderPrincipalMembership, renderPrincipalTest } from "../../_expr/principal-term.js";
@@ -437,10 +438,11 @@ function filterValue(e: ExprIR, acc: string): string {
         case "bool":
           return e.value;
         case "int":
-        case "long":
         case "decimal":
         case "money":
           return e.value;
+        case "long":
+          return jsLongLiteral(e.value);
         // `{ col: null }` / `{ col: { $ne: null } }` — MikroORM renders a null
         // operand as `IS NULL` / `IS NOT NULL`, the same SQL the drizzle and
         // EF Core lowerings emit for `== null` / `!= null`.

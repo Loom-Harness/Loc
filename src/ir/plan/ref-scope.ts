@@ -48,6 +48,7 @@
 // (D-TENANCY-FLAT §7) made checkable, and it holds for a system-principal
 // write (a reactor, a timer) as much as for a request.
 
+import { foldTenancyFor } from "../enrich/fold-tenancy.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -57,6 +58,7 @@ import type {
   StmtIR,
   SystemIR,
   TypeIR,
+  WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
@@ -66,6 +68,7 @@ import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { tenantField } from "../util/tenant-field.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
+import { foldedEventNames } from "./event-log.js";
 import { findLadder, ladderPredicates } from "./gate-ladder.js";
 import { sharesStorage } from "./gathered-read.js";
 
@@ -109,11 +112,10 @@ type Stance = Pick<
   "name" | "capabilities" | "contextFilterOrigins" | "reachSlot"
 >;
 
-/** The scope a reference to `target` resolves in when written from `source`,
- *  read off the target alone: a `tenantOwned` target resolves in the row's
+/** The scope a reference to `target` resolves in, read off the target alone: a `tenantOwned` target resolves in the row's
  *  tenant when its table lives beside the row (`hosted`), and is unresolvable
  *  otherwise. */
-export function refScopeOf(_source: Stance, target: Stance, hosted: boolean): RefScope {
+export function refScopeOf(target: Stance, hosted: boolean): RefScope {
   if (!hasTenantOwned(target) && target.reachSlot === undefined) return "global";
   return hosted ? "row-tenant" : "unresolvable";
 }
@@ -126,6 +128,13 @@ export interface ContainStep {
   optional: boolean;
 }
 
+/** What stores the references: an aggregate, or a state row or a stored event,
+ *  which have fields and no parts. */
+export type ReferenceHolder = Pick<
+  AggregateIR,
+  "name" | "fields" | "parts" | "contains" | "capabilities"
+>;
+
 /** Every persisted `X id` column of `agg` (its own fields, then each
  *  contained part's, depth first), with the scope it resolves in.  The field
  *  `tenantOwned` declares is none: no caller names it, and no save looks the
@@ -134,7 +143,7 @@ export interface ContainStep {
  *  `elsewhere` resolves any other target (the rest of the system), so a
  *  tenant-scoped target there reads as `unresolvable` rather than `global`. */
 export function scopedReferences(
-  agg: AggregateIR,
+  agg: ReferenceHolder,
   hosted: readonly AggregateIR[],
   elsewhere: (name: string) => AggregateIR | undefined = () => undefined,
 ): ScopedReference[] {
@@ -161,7 +170,7 @@ export function scopedReferences(
         unchecked: ref.unchecked,
         scope:
           target && !ref.unchecked
-            ? refScopeOf(loweredAggregate(agg), loweredAggregate(target), local !== undefined)
+            ? refScopeOf(loweredAggregate(target), local !== undefined)
             : "global",
       });
     }
@@ -256,7 +265,7 @@ export interface ForeignReference extends Omit<ScopedReference, "scope"> {
  *  aggregate of another context, with the reach of the deployable `dep`
  *  writing it. */
 export function foreignReferences(
-  agg: AggregateIR,
+  agg: ReferenceHolder,
   ctx: Pick<BoundedContextIR, "name" | "aggregates">,
   contexts: readonly BoundedContextIR[],
   deployment: {
@@ -286,6 +295,137 @@ export function foreignReferences(
     });
   }
   return out;
+}
+
+/** A reference a workflow's state, a stored event of its stream or a folded
+ *  row holds, and how its save asks for the row. */
+export interface StateReference {
+  field: string;
+  /** The referenced aggregate and the context declaring it. */
+  target: string;
+  context: string;
+  collection: boolean;
+  /** `beside`: the target's table is in the database the save runs on.  `port`:
+   *  it is in another one, so the save asks the producer's read port. */
+  reach: "beside" | "port";
+  /** A tenant owns the target's rows.  Otherwise a level narrows who reads them,
+   *  which is asked of a user and not of a reaction. */
+  owned: boolean;
+  /** The by-id read gate of a target in another context. */
+  gate?: ExprIR;
+}
+
+/** The references of `holder`, a record of `ctx` that is no aggregate, whose save
+ *  asks for the row: those an aggregate's save probes under the target's read
+ *  scope.  Such a record has no foreign key, so a reference to a global target
+ *  is stored as given.
+ *
+ *  A save for a request admits exactly what an aggregate's save admits.  A save
+ *  for a reaction refuses a row of another tenant and admits a missing one: an
+ *  event may name a row deleted since, or because of which it was raised. */
+export function stateReferences(
+  holder: Pick<AggregateIR, "name" | "fields">,
+  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
+  contexts: readonly BoundedContextIR[],
+  deployment: Parameters<typeof foreignReferences>[3],
+): StateReference[] {
+  const record: ReferenceHolder = {
+    name: holder.name,
+    fields: holder.fields,
+    parts: [],
+    contains: [],
+    capabilities: [],
+  };
+  const own = scopedReferences(record, ctx.aggregates)
+    .filter((r) => r.scope === "row-tenant")
+    .map(
+      (r): StateReference => ({
+        field: r.field,
+        target: r.target,
+        context: ctx.name,
+        collection: r.collection,
+        reach: "beside",
+        owned: ownedByTenant(ctx.aggregates.find((a) => a.name === r.target)),
+      }),
+    );
+  const foreign = foreignReferences(record, ctx, contexts, deployment).flatMap(
+    (r): StateReference[] => {
+      if (r.reach !== "checked" && r.reach !== "port") return [];
+      const target = contexts
+        .find((c) => c.name === r.context)
+        ?.aggregates.find((a) => a.name === r.target);
+      if (!target || refScopeOf(loweredAggregate(target), true) !== "row-tenant") return [];
+      return [
+        {
+          field: r.field,
+          target: r.target,
+          context: r.context,
+          collection: r.collection,
+          reach: r.reach === "port" ? "port" : "beside",
+          owned: ownedByTenant(target),
+          ...(r.gate ? { gate: r.gate } : {}),
+        },
+      ];
+    },
+  );
+  return [...own, ...foreign];
+}
+
+const ownedByTenant = (target: AggregateIR | undefined): boolean =>
+  target !== undefined && hasTenantOwned(target);
+
+/** Every reference the workflows and folded projections of `ctx` save: of a
+ *  state row, of each event a stream stores, and of a fold's row in a tenant. */
+export function contextStateReferences(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+  deployment: Parameters<typeof foreignReferences>[3],
+): StateReference[] {
+  const of = (h: Pick<AggregateIR, "name" | "fields">): StateReference[] =>
+    stateReferences(h, ctx, contexts, deployment);
+  return [
+    ...ctx.workflows.flatMap((wf) => workflowHolders(wf, contexts).flatMap(of)),
+    ...ctx.projections
+      .filter((p) => foldTenancyFor(p) !== undefined)
+      .flatMap((p) => of({ name: p.name, fields: p.stateFields })),
+  ];
+}
+
+/** Whether a start of a workflow of `contexts` can answer the refusal of a
+ *  reference its state names (`stateReferences`).  A target none of them declares
+ *  counts: another hosted context may. */
+export function startsCanRefuseReference(contexts: readonly BoundedContextIR[]): boolean {
+  const targets = new Map(contexts.flatMap((c) => c.aggregates).map((a) => [a.name, a]));
+  return contexts
+    .flatMap((c) => c.workflows)
+    .filter((wf) => (wf.creates ?? []).some((c) => c.triggerKind !== "event"))
+    .flatMap((wf) => workflowHolders(wf, contexts))
+    .flatMap((h) => h.fields)
+    .some((f) => {
+      const ref = referenceShape(f.type);
+      if (!ref || ref.unchecked) return false;
+      const target = targets.get(ref.target);
+      return !target || refScopeOf(loweredAggregate(target), true) === "row-tenant";
+    });
+}
+
+/** The records workflow `wf` saves: its state row, or its key and the events its
+ *  stream stores. */
+export function workflowHolders(
+  wf: WorkflowIR,
+  contexts: readonly BoundedContextIR[],
+): Pick<AggregateIR, "name" | "fields">[] {
+  if (!wf.correlationField) return [];
+  const fields = wf.stateFields ?? [];
+  if (!wf.eventSourced) return [{ name: wf.name, fields }];
+  const events = contexts.flatMap((c) => c.events);
+  return [
+    { name: wf.name, fields: fields.filter((f) => f.name === wf.correlationField) },
+    ...foldedEventNames(wf).flatMap((name) => {
+      const event = events.find((e) => e.name === name);
+      return event ? [{ name, fields: event.fields }] : [];
+    }),
+  ];
 }
 
 /** Whether a supplied value is certainly there: a value that can be absent

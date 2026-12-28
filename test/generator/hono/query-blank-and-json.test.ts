@@ -9,7 +9,7 @@ import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import type { TypeIR } from "../../../src/ir/types/loom-ir.js";
 import { requiredParam, zodFor } from "../../../src/platform/hono/shared/routes-builder.js";
 
-const prim = (name: "int" | "long" | "decimal" | "json"): TypeIR => ({ kind: "primitive", name });
+const prim = (name: "int" | "decimal" | "json"): TypeIR => ({ kind: "primitive", name });
 const opt = (inner: TypeIR): TypeIR => ({ kind: "optional", inner });
 
 /** Evaluates an emitted schema; a source that does not parse throws. */
@@ -25,7 +25,7 @@ const evaluate = (source: string): z.ZodType => {
 const schema = (t: TypeIR, context: "body" | "query"): z.ZodType => evaluate(zodFor(t, context));
 
 describe("an empty query value", () => {
-  it.each(["int", "long", "decimal"] as const)("is refused for an %s, optional or not", (name) => {
+  it.each(["int", "decimal"] as const)("is refused for an %s, optional or not", (name) => {
     for (const t of [prim(name), opt(prim(name))]) {
       expect(schema(t, "query").safeParse("").success).toBe(false);
       expect(schema(t, "query").parse("3")).toBe(3);
@@ -90,7 +90,7 @@ describe("the served document", () => {
     return `${parse}${suffix}`;
   };
 
-  it.each(["int", "long", "decimal"] as const)("is unchanged for a %s parameter", (name) => {
+  it.each(["int", "decimal"] as const)("is unchanged for a %s parameter", (name) => {
     for (const t of [prim(name), opt(prim(name))]) {
       const now = zodFor(t, "query");
       const routed = (s: string): string => (t.kind === "optional" ? s : requiredParam(s, t));

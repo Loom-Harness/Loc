@@ -14,6 +14,7 @@ import {
   tsInstantWire,
   tsIntegerRange,
   tsLineageValue,
+  tsLongRange,
   tsMoneyColumnLabel,
   tsMoneyIntegerDigits,
 } from "../../../src/generator/typescript/codec-spelling.js";
@@ -26,7 +27,7 @@ describe("drizzle columns", () => {
   it("spells each scalar column as the schema emitter always has", () => {
     expect(spellMarkers(drizzleScalarColumn(prim("int"), "n"))).toBe('integer("n")');
     expect(spellMarkers(drizzleScalarColumn(prim("long"), "n"))).toBe(
-      'bigint("n", { mode: "number" })',
+      'bigint("n", { mode: "bigint" })',
     );
     expect(spellMarkers(drizzleScalarColumn(prim("decimal"), "n"))).toBe('numeric("n")');
     expect(spellMarkers(drizzleScalarColumn(prim("money"), "n"))).toBe(
@@ -53,7 +54,7 @@ describe("drizzle columns", () => {
 describe("MikroORM scalars", () => {
   it("maps each scalar as the entity emitter always has", () => {
     expect(mikroScalar(prim("int"))).toEqual({ mikro: "integer", ts: "number" });
-    expect(mikroScalar(prim("long"))).toEqual({ mikro: "bigint", ts: "number" });
+    expect(mikroScalar(prim("long"))).toEqual({ mikro: "bigint", ts: "bigint" });
     expect(mikroScalar(prim("decimal"))).toEqual({
       mikro: "decimal",
       ts: "string",
@@ -106,7 +107,8 @@ describe("wire spellings", () => {
   it("reads the money bounds and integer ranges off the fact", () => {
     expect(tsMoneyIntegerDigits()).toBe(15);
     expect(tsMoneyColumnLabel()).toBe("NUMERIC(19,4)");
-    expect(tsIntegerRange("int")).toEqual({ min: -2147483648, max: 2147483647 });
+    expect(tsIntegerRange()).toEqual({ min: -2147483648, max: 2147483647 });
+    expect(tsLongRange()).toEqual({ min: "-9223372036854775808n", max: "9223372036854775807n" });
   });
 });
 

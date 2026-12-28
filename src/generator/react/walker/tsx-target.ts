@@ -69,6 +69,7 @@ import {
   startsEmpty,
 } from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
+import { reactLongLeaves } from "./long-leaves.js";
 import { reactStateNow, reactStateSetter } from "./state-setter.js";
 
 /** The clock read `now()` renders as. */
@@ -154,12 +155,13 @@ export const tsxTarget: LiveWalkerTarget = {
 
   // --- Expression-syntax leaves (JS) — shared by all JSX-family frontends --
   ...jsExprLeaves,
+  ...reactLongLeaves,
 
   /** `now()` is the current instant in the form a datetime has on this side of
    *  the wire: its ISO text.  (A store initializer refuses it, and the shell
    *  holds one value per mount for a read's arguments — `CLOCK_READ_JS`.) */
   exprLiteral(lit, value) {
-    return lit === "now" ? CLOCK_READ_JS : jsExprLeaves.exprLiteral(lit, value);
+    return lit === "now" ? CLOCK_READ_JS : reactLongLeaves.exprLiteral(lit, value);
   },
 
   /** A datetime is ISO text here, so `+`/`-` with a duration (milliseconds)
@@ -648,6 +650,10 @@ export const tsxTarget: LiveWalkerTarget = {
   renderLocaleSwitcher(_call, ctx) {
     addImport(ctx, "../lib/locale-switcher", "LocaleSwitcher");
     return "<LocaleSwitcher />";
+  },
+
+  renderCurrentUser() {
+    return "currentUser";
   },
 
   renderOrgSwitch(_call, ctx) {

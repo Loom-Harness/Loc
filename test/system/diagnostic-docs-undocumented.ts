@@ -252,7 +252,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.store-state-inline-write",
   "loom.store-url-field-invalid",
   "loom.sub-primitive-misplaced",
-  "loom.subdomain-conflicting-urlstyle",
   "loom.table-filter-server-paged",
   "loom.table-filter-unsupported",
   "loom.tenancy-claim-type-mismatch",

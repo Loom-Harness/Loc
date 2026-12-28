@@ -11,11 +11,12 @@
 // a frame, none of which has a page's params or state.
 
 import type { ExprIR, PageIR, UiIR } from "../types/loom-ir.js";
+import { isPublicPage } from "./public-pages.js";
 
 /** The gate a link to `page` evaluates to decide whether to render, or
- *  undefined when the link is always shown. */
+ *  undefined when the link is always shown, as one to a public page is. */
 export function navLinkGate(page: Pick<PageIR, "requires">, authUi: boolean): ExprIR | undefined {
-  return authUi ? page.requires : undefined;
+  return authUi && !isPublicPage(page) ? page.requires : undefined;
 }
 
 /** The gate of every gated page of `ui`, by route — what a walk renders a

@@ -30,6 +30,7 @@ import {
   subframeKey,
   subframesOfPage,
 } from "../../ir/plan/page-frame.js";
+import type { VisitorReach } from "../../ir/plan/public-pages.js";
 import type { ComponentIR, ParamIR, UiFunctionIR, UiIR } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import {
@@ -56,7 +57,6 @@ import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { componentKeyPrefix, pageKeyPrefix } from "../_walker/i18n-extract.js";
 import { type WalkerModel, walkerWorkflowsOf } from "../_walker/walker-model.js";
-import { isWalkableLayoutBody } from "./body-walker.js";
 import { renderExternComponentStub } from "./component-stub.js";
 import {
   buildExternFunctionShim,
@@ -99,6 +99,9 @@ export interface PageEmitContext {
    *  (Vue/Svelte reuse this context and do not read it), so absent means
    *  "ungated". */
   authUi?: boolean;
+  /** What a visitor who is not signed in can have on screen (`visitorReach`):
+   *  there `currentUser` may be null.  Absent on a ui with no public page. */
+  visitors?: VisitorReach;
   /** Generate-time source-map recorder (`--sourcemap`) — see
    *  `PlatformSurface.emitProject`'s doc comment.  Absent means "record
    *  nothing" (the default, flag-off shape). */
@@ -202,7 +205,7 @@ export function deriveExtraRoutesFromUi(
   for (const page of ui.pages) {
     if (!page.route) continue;
     if (classifyPage(page, nameCtx).kind !== "custom") continue;
-    if (isWalkableLayoutBody(page.body, userComponents)) {
+    if (page.body) {
       const route: import("./templating/preparers/app-shell.js").ExtraPageRoute = {
         // Both halves come from the page's emit identity, NOT from `page.name`.
         // The component name must match what `emitPagesForUi` writes into the
@@ -366,6 +369,7 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
       ctx.i18nEnabled ? componentKeyPrefix(ui, c) : undefined,
       externComponentNames,
       navGates,
+      ctx.visitors?.components.has(c.name) ?? false,
     );
     out.set(componentPath, componentContent);
     ctx.sourcemap?.file(
@@ -397,7 +401,7 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
     // always walker-eligible.  `classifyPage` distinguishes scaffold pages (the
     // per-aggregate page-object emitter above handles those) from `custom` ones
     // (which get the walker-side per-page page-object).
-    if (isWalkableLayoutBody(page.body, userComponents)) {
+    if (page.body) {
       // `page.emitPath` overrides the default
       // `src/pages/<page-snake>.tsx` location.  Set by lowering from the
       // `area` containment path, or by the scaffold expander to land
@@ -435,7 +439,8 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
         page.derived,
         // `page { requires <expr> }` UI gate — only meaningful when the
         // frontend has a verified session to evaluate it against.
-        ctx.authUi ? page.requires : undefined,
+        // A public page has none: everybody passes.
+        ctx.authUi && !ctx.visitors?.pages.has(page) ? page.requires : undefined,
         // `auth: ui` also enables currentUser-only operation `requires`
         // gating on `Action(...)` buttons inside the body.
         ctx.authUi,
@@ -448,6 +453,7 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
         externComponentNames,
         navGates,
         valueObjects,
+        ctx.visitors?.pages.has(page) ?? false,
       );
       out.set(emitPath, pageContent);
       const pageConstruct = pageConstructId(ui.name, page);

@@ -25,10 +25,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
 
-/** `source` with its elixir deployable re-targeted at python: the same
- *  model, generated on a backend whose migrations the SQL renderer writes. */
+/** `source` with its elixir deployable re-targeted at python: the same model,
+ *  generated on a backend whose migrations the SQL renderer writes.  The design
+ *  pack is Phoenix's own; a python deployable without a ui refuses one. */
 export function onPython(source) {
-  const head = /(\bdeployable\s+\w+\s*\{[^{}]*?platform:\s*)elixir\b/;
+  const head = /(\bdeployable\s+\w+\s*\{[^{}]*?platform:\s*)elixir\b(\s+design:\s*\w+)?/;
   if (!head.test(source)) throw new Error("shared-schema: no `platform: elixir` deployable to re-target");
   return source.replace(head, "$1python");
 }

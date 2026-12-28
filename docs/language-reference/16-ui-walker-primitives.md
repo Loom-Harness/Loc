@@ -1405,7 +1405,9 @@ The list key is the loop index (`tagIdx` / `$index`). Inline stdlib collection o
 
 ## `match` in markup — the ternary/block split
 
-`match { pred => value, … else => value }` is the predicate-arm conditional. In body position it is where React and everyone else part ways: React renders a markup-valued ternary, the rest emit block control flow. A bare identifier before `=>` parses as a **lambda** (`submitted => …` is `param => body`), so write the comparison out (`submitted == true =>`).
+`match { pred => value, … else => value }` is the predicate-arm conditional; without `else` it shows nothing when no arm holds. In body position it is where React and everyone else part ways: React renders a markup-valued ternary, the rest emit block control flow. A bare identifier before `=>` parses as a **lambda** (`submitted => …` is `param => body`), so write the comparison out (`submitted == true =>`).
+
+`match status { Draft => Badge { … }, Done => Text { … } }` branches markup on an enum value. Every value needs an arm, or the `match` ends in `else` (`loom.match-non-exhaustive`).
 
 ```ddd
 match {

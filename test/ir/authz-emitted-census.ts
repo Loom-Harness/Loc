@@ -572,6 +572,10 @@ function tsClassify(label: string): ReadKind | undefined {
   // Its `exists<Registry>` answers only whether a tenant exists, the save's own
   // probe; `read-port-census.test.ts` keeps it to the tenancy registry.
   if (/^exists\w+$/.test(l)) return "write";
+  // The save of a workflow's state or a folded row asks `rival<Agg>` whether a row is
+  // another tenant's: a yes or no, which `ref-admission-census.test.ts` keeps to the
+  // refusal of the save.
+  if (/^rival\w+$/.test(l)) return "write";
   if (["getbyid", "getbyidforwrite", "findbyidforwrite"].includes(l)) return "commandLoad";
   return undefined;
 }

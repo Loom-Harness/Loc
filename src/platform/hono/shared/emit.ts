@@ -6,9 +6,11 @@ import {
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { connectionOf, readingBeside } from "../../../generator/typescript/emit/database-handle.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
+import { renderLongModule } from "../../../generator/typescript/emit/long.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
+import type { StateProbe } from "../../../generator/typescript/state-ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import {
   aggregateCrossOrgEmits,
@@ -37,6 +39,7 @@ import {
   routedPolymorphicRead,
   workflowsDedupe,
 } from "../../../ir/plan/index.js";
+import { holdsLong } from "../../../ir/plan/long-widening.js";
 import {
   contextReadsCommand,
   observerAppendTargets,
@@ -48,7 +51,7 @@ import {
   systemSlots,
 } from "../../../ir/plan/principal-copy.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
-import { foreignReferences } from "../../../ir/plan/ref-scope.js";
+import { foreignReferences, stateReferences, workflowHolders } from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
   referencedDeleteAnswer,
@@ -212,7 +215,13 @@ import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/cl
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
-import { anonymousRoutes, entrySurface, httpEntries } from "../../../ir/plan/entry-surface.js";
+import {
+  anonymousRoutes,
+  entrySurface,
+  httpEntries,
+  optionalSignInRoutes,
+  requiresSignIn,
+} from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
@@ -244,6 +253,7 @@ import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
 import { servesSeatMember } from "../../../ir/plan/test-members.js";
 import { recordsUploads } from "../../../ir/plan/upload-records.js";
+import { visitorStreamTypes } from "../../../ir/plan/visitor-stream.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -1783,10 +1793,33 @@ export function generateTypeScriptForContexts(
     out.set(path, text);
     if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   };
+  // The references a workflow's or a fold's save checks (`stateReferences`).
+  const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
+  const stateProbesFor = (
+    holder: Parameters<typeof stateReferences>[0],
+    home: string | undefined,
+  ): StateProbe[] => {
+    const ctx = contexts.find((c) => c.name === home);
+    if (!ctx) return [];
+    const deployment = { sys: system.sys, dep: system.deployable };
+    return stateReferences(holder, ctx, sysContexts, deployment).flatMap((ref) => {
+      const producer = contexts.find((c) => c.name === ref.context);
+      const target = producer?.aggregates.find((a) => a.name === ref.target);
+      return producer && target ? [{ ref, target, producer }] : [];
+    });
+  };
   const workflowStore = buildWorkflowStoreFile(merged, {
     usingMikro,
     streamContextOf: resolveStreamContext,
     databaseOf: (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
+    refsOf: (wf) =>
+      workflowHolders(wf, sysContexts).map((h) => ({
+        record: h.name,
+        probes: stateProbesFor(
+          h,
+          owningContextOf((c) => c.workflows, wf.name),
+        ),
+      })),
   });
   if (workflowStore) writeStore(NODE_FILES.workflowStore, workflowStore);
   if (merged.projections.some(isMaterializedProjection)) {
@@ -1799,6 +1832,11 @@ export function generateTypeScriptForContexts(
         dedupe: foldsDedupe(merged, chPlan.receivesDurable),
         databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
         noticed,
+        refsOf: (p) =>
+          stateProbesFor(
+            { name: p.name, fields: p.stateFields },
+            owningContextOf((c) => c.projections, p.name),
+          ),
       }),
     );
     const folds = buildProjectionsFile(
@@ -2063,6 +2101,9 @@ export function generateTypeScriptForContexts(
       system.sys,
       !!noticeBackplane(channelBindings, system.deployable.name),
       channelBindings.some((b) => fansOutToReplicas(b, chPlan.streamedFromBroker)),
+      system.sys && requiresSignIn(system.deployable, system.sys)
+        ? visitorStreamTypes(merged, system.sys)
+        : undefined,
     );
     if (realtimeFile) {
       out.set(NODE_FILES.realtime, realtimeFile.routes);
@@ -2218,7 +2259,6 @@ export function generateTypeScriptForContexts(
   // The references into another hosted context a save checks
   // (`foreignReferences`): on the writer's storage by a probe in its own
   // transaction, on another one through the producer's read port.
-  const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
   // The membership table's repository guards a new pending row
   // (`invite-guard.ts`).
   const members = membershipRole(system.sys);
@@ -2657,6 +2697,7 @@ export function generateTypeScriptForContexts(
       membershipFeedRoutes(surface, system.sys),
       usesWork,
       refusesInBlocks,
+      optionalSignInRoutes(surface),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
@@ -2901,7 +2942,11 @@ export function generateTypeScriptForContexts(
   // setting stops the process before it serves.
   const portFiles = emitPortsRuntime(system.sys, system.deployable, contexts);
   for (const [path, content] of portFiles) out.set(path, content);
-  if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
+  if (portFiles.size > 0) {
+    resourceImports.push(`import "${resourceModule("ports")}";`);
+    // For a hand-written adapter: nothing generated imports it.
+    out.set(NODE_FILES.fetchOutside, kitFile("node", NODE_FILES.fetchOutside));
+  }
   // What effect keys start with, where the request-key check or a body reads it.
   if ([...out.values()].some((text) => text.includes('/effect-keys"')))
     out.set(NODE_FILES.effectKeys, renderEffectKeys());
@@ -2937,6 +2982,9 @@ export function generateTypeScriptForContexts(
     if ([...out.values()].some((text) => text.includes(module)))
       out.set(file, kitFile("node", file));
   }
+  // `serve()` imports the check of what a request may carry.
+  if (out.has(NODE_FILES.route))
+    out.set(NODE_FILES.knownInput, kitFile("node", NODE_FILES.knownInput));
 
   // The test clock ships as kit source, only for a model whose tests move time.
   if (system && usesTestClock(system.sys)) {
@@ -3016,6 +3064,17 @@ export function generateTypeScriptForContexts(
 
   const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));
   if (storedNumbers.size > 0) out.set(NODE_FILES.storedNumbers, renderStoredNumbers(storedNumbers));
+
+  // A `long` has its JSON form from this module, so the app loads it first.
+  if ([...contexts, system.sys.user].some(holdsLong)) {
+    out.set(NODE_FILES.long, renderLongModule());
+    const app = out.get(NODE_FILES.hostApp);
+    if (app)
+      out.replace(
+        NODE_FILES.hostApp,
+        app.replace(/^import /m, `import "${NODE_MODULES.long}";\nimport `),
+      );
+  }
 
   // A typed api client reading a callee's money imports the schema helper too.
   const projectUsesMoney =

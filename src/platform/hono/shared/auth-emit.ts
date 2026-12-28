@@ -134,8 +134,12 @@ export function emitAuthFiles(
   callers = false,
   /** A rule may refuse with `params` inside a block of another tenant or of a service principal. */
   refusesInBlocks = false,
+  /** `METHOD /path` of the anonymous routes that know a caller who presents a
+   *  token (`optionalSignInRoutes`). */
+  optionalSignIn: readonly string[] = [],
 ): void {
   if (!sys.user || !sys.auth) return;
+  const optional = optionalSignIn.length > 0;
   const membership = membershipRole(sys) !== undefined;
   const auth = sys.auth;
   // The tenancy claim field, when the system declares `tenancy using …`.
@@ -146,7 +150,7 @@ export function emitAuthFiles(
   // never consulted and the principal is exactly the declared claims.
   const plan = tenantContextPlan(sys, hostedContextNames, tenantSource);
   out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership, sys.tenancy));
-  out.set(authFile("verifier"), renderVerifier());
+  out.set(authFile("verifier"), renderVerifier(optional));
   out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
   // What admits a tenant other than the caller's own, and whether it is recorded.
   const admission = orgAdmission(sys, hostedContextNames, tenantSource);
@@ -176,6 +180,7 @@ export function emitAuthFiles(
       membershipFeed,
       refusesInBlocks,
       callers,
+      optionalSignIn,
     ),
   );
   if (callers)
@@ -202,7 +207,7 @@ export function emitAuthFiles(
   out.set(authFile("provider"), kitFile("node", authFile("provider")));
   // Its own module, so a host that boots this project without `index.ts` (the
   // behavioural harness boots `createApp`) registers the same verifier.
-  out.set(authFile("oidc"), renderOidcVerifier(sys.user, auth, usesTestClock(sys)));
+  out.set(authFile("oidc"), renderOidcVerifier(sys.user, auth, usesTestClock(sys), optional));
 }
 
 /** `auth/openapi-security.ts` — what the served OpenAPI document says about
@@ -461,7 +466,9 @@ function renderUserTypes(
   );
 }
 
-function renderVerifier(): string {
+/** `optional`: some route answers with or without sign-in, so the middleware asks
+ *  whether a request presents a credential before it verifies one. */
+function renderVerifier(optional: boolean): string {
   return `// Auto-generated.
 import type { UserClaims } from "${authModule("user-types")}";
 
@@ -473,12 +480,38 @@ import type { UserClaims } from "${authModule("user-types")}";
 export type UserVerifier = (req: Request) => Promise<UserClaims | null> | UserClaims | null;
 
 let registered: UserVerifier | null = null;
+${
+  optional
+    ? `
+/** Does the request present a credential for the verifier to judge?  Asked on a
+ *  route that also answers without sign-in: with none the caller is nobody, and
+ *  one that does not verify is refused as everywhere else. */
+export type CredentialTest = (req: Request) => boolean;
 
+const tokenOrSession: CredentialTest = (req) =>
+  req.headers.has("authorization") || ${T.sessionToken}(req.headers.get("cookie")) !== null;
+
+let presents: CredentialTest = tokenOrSession;
+
+/** Register the verifier, and what counts as a credential when it reads one from
+ *  somewhere else.  Calling more than once overwrites. */
+export function registerUserVerifier(fn: UserVerifier, credential: CredentialTest = tokenOrSession): void {
+  registered = fn;
+  presents = credential;
+}
+
+/** See \`CredentialTest\`. */
+export function presentsCredential(req: Request): boolean {
+  return presents(req);
+}
+`
+    : `
 /** Register the verifier.  Calling more than once overwrites. */
 export function registerUserVerifier(fn: UserVerifier): void {
   registered = fn;
 }
-
+`
+}
 /** Internal — called by the middleware on every authenticated request. */
 export async function verifyUserOrThrow(req: Request): Promise<UserClaims> {
   if (!registered) {
@@ -541,7 +574,13 @@ function renderMiddleware(
   refusesInBlocks: boolean,
   /** `callers.ts` shares the role tables and helpers. */
   shared = false,
+  /** The anonymous routes that know a caller who presents a token. */
+  optionalSignIn: readonly string[] = [],
 ): string {
+  const optional = optionalSignIn.length > 0;
+  // On those a caller the token alone does not admit is nobody, not refused.
+  const orVisitor = (pad: string): string[] =>
+    optional ? [`${pad}if (open) return asVisitor(c, next);`] : [];
   const tenantContext = plan.gate;
   const host = admission !== undefined;
   const recordsAccess = admission?.recorded ?? false;
@@ -552,7 +591,8 @@ function renderMiddleware(
     closedOrgless === undefined
       ? []
       : [
-          `  if (!ORGLESS_ENTRY_ROUTES.has(route) && (await orgIsClosed(${org}))) {`,
+          `  if (${optional ? "(open || " : ""}!ORGLESS_ENTRY_ROUTES.has(route)${optional ? ")" : ""} && (await orgIsClosed(${org}))) {`,
+          ...orVisitor("    "),
           `    return orgClosedForbidden(c, ${org});`,
           "  }",
         ];
@@ -654,6 +694,7 @@ function linkTenant(c: Context): string | undefined {
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
         `  const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
+        ...(optional ? ["  if (operatingTenant === null && open) return asVisitor(c, next);"] : []),
         '  if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);',
         ...refuseClosed("operatingTenant"),
         ...(recordsAccess
@@ -669,6 +710,7 @@ function linkTenant(c: Context): string | undefined {
                     "    viaAccess = true;",
                   ]
                 : ["  if (operatingTenant !== homeTenant) {"]),
+              ...orVisitor("    "),
               `    const reason = (c.req.header("${ACCESS_REASON_HEADER}") ?? "").trim();`,
               '    if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);',
               `    await recordAccess(String(claims.${idField ?? "id"}), operatingTenant, reason);`,
@@ -911,7 +953,15 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
       if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
     }
-    if (role === null) {
+    if (role === null) {${
+      optional
+        ? `
+      if (answersWithoutSignIn(c)) {
+        c.set("currentUser", undefined as unknown as User);
+        return asVisitor(c, next);
+      }`
+        : ""
+    }
       const exempt = MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(answeringRoute(c) ?? "");
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
@@ -936,6 +986,42 @@ function membershipForbidden(c: Context) {
   );
 }
 `;
+  const optionalSignInSeam = `
+/** Those of them that know a caller who presents a token: without one the caller
+ *  is nobody, with one \`currentUser\` is bound, and one that does not verify is
+ *  refused as on any other route. */
+const OPTIONAL_SIGN_IN_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(optionalSignIn)});
+
+/** Does the route answer without sign-in?  Only its canonical spelling does. */
+function answersWithoutSignIn(c: Context): boolean {
+  return (
+    c.req.path === new URL(c.req.url).pathname &&
+    ANONYMOUS_ROUTES.has(answeringRoute(c) ?? "")
+  );
+}
+
+/** Go on as nobody: a caller whose token verifies but who does not belong where
+ *  the request would work (no membership, a closed tenant, a tenant they may not
+ *  enter) gets on such a route what they would get without the token. */
+async function asVisitor(c: Context, next: () => Promise<void>): Promise<void> {
+  const frame = requestContext();
+  if (frame) {
+    frame.currentUser = null;
+    frame.actorId = null;
+  }
+  await next();
+  markAnswerByCaller(c);
+}
+
+/** The answer of such a route depends on who asks: a cache keeps it per
+ *  credential, and does not keep a signed-in caller's at all. */
+function markAnswerByCaller(c: Context): void {
+  if (!(c.res.headers.get("vary") ?? "").includes("Authorization")) {
+    c.res.headers.append("vary", "Authorization, Cookie");
+  }
+  if (requestContext()?.currentUser != null) c.res.headers.set("cache-control", "private, no-store");
+}
+`;
   return `// Auto-generated.
 import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
@@ -946,13 +1032,13 @@ import { baseLogger } from "${obsModule("log")}";
 import { answerProblem } from "${NODE_MODULES.wire}";
 import { principalCopy } from "${authModule("principal-copy")}";
 import type { User, UserClaims } from "${authModule("user-types")}";
-import { verifyUserOrThrow } from "${authModule("verifier")}";
+import { ${optional ? "presentsCredential, " : ""}verifyUserOrThrow } from "${authModule("verifier")}";
 
 /** The routes the middleware lets through without sign-in, as \`METHOD /path\`
  *  in the OpenAPI spelling; the served OpenAPI document marks every other
  *  operation as protected (\`openapi-security.ts\`). */
 export const ANONYMOUS_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(anonymous)});
-
+${optional ? optionalSignInSeam : ""}
 ${linkSeam}/** The \`METHOD /path\` key of a router path (\`/api/orders/:id\`). */
 export function routeKey(method: string, path: string): string {
   return \`\${method.toUpperCase()} \${path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}\`;
@@ -999,11 +1085,24 @@ export const authMiddleware = createMiddleware<{
   // nothing serves falls through to the 404 handler, and a wrong verb to the 405
   // one, rather than being challenged.
   const route = answeringRoute(c);
-  if (c.req.path === new URL(c.req.url).pathname && ANONYMOUS_ROUTES.has(route ?? "")) {
+${
+  optional
+    ? `  const open = answersWithoutSignIn(c);
+  if (open) {
+    const knows = OPTIONAL_SIGN_IN_ROUTES.has(route ?? "");
+    if (!knows || !presentsCredential(c.req.raw)) {
+      await next();
+      if (knows) markAnswerByCaller(c);
+      return;
+    }
+  }
+`
+    : `  if (c.req.path === new URL(c.req.url).pathname && ANONYMOUS_ROUTES.has(route ?? "")) {
     await next();
     return;
   }
-  if (route === undefined) {
+`
+}  if (route === undefined) {
     await next();
     return;
   }
@@ -1021,7 +1120,7 @@ export const authMiddleware = createMiddleware<{
   const ctx = requestContext();
   if (ctx) ctx.currentUser = user;${stampActorId}
   c.set("currentUser", user);
-  await next();
+  await next();${optional ? "\n  if (open) markAnswerByCaller(c);" : ""}
 });
 ${membership ? membershipMiddleware : ""}
 /** The verified principal for the current request, read from the ambient
@@ -1527,7 +1626,9 @@ function systemValueFor(f: FieldIR): string {
   if (t.kind !== "primitive") return "null";
   switch (t.name) {
     case "int":
+      return "0";
     case "long":
+      return "0n";
     case "decimal":
       return "0";
     case "money":
@@ -1568,9 +1669,13 @@ const CLAIM_READERS = {
     const n = claimNumber(v);
     return n !== null && (n | 0) === n ? n : null;
   }`,
+  // From its digits or a JSON number.  A number past 2^53 has already lost its
+  // last digits, so it is refused too.
   long: () => `(v: unknown) => {
-    const n = claimNumber(v);
-    return n !== null && Number.isSafeInteger(n) ? n : null;
+    const text = typeof v === "number" && Number.isSafeInteger(v) ? String(v) : v;
+    if (typeof text !== "string" || !/^-?[0-9]+$/.test(text)) return null;
+    const n = BigInt(text);
+    return BigInt.asIntN(64, n) === n ? n : null;
   }`,
   decimal: () => `(v: unknown) => claimNumber(v)`,
   money: () =>
@@ -1590,7 +1695,7 @@ const CLAIM_READERS = {
 } as const;
 type NodeClaimFormat = keyof typeof CLAIM_READERS;
 
-const NUMERIC_FORMATS: readonly NodeClaimFormat[] = ["int", "long", "decimal", "money"];
+const NUMERIC_FORMATS: readonly NodeClaimFormat[] = ["int", "decimal", "money"];
 const DAY_FORMATS: readonly NodeClaimFormat[] = ["date", "datetime"];
 
 /** The shape node checks a claim, or each element of a list claim, against.
@@ -1605,7 +1710,12 @@ function nodeClaimFormat(s: ClaimShape): NodeClaimFormat | null {
   return element.name in CLAIM_READERS ? (element.name as NodeClaimFormat) : null;
 }
 
-function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): string {
+function renderOidcVerifier(
+  user: UserIR,
+  auth: AuthIR,
+  testClock: boolean,
+  optional: boolean,
+): string {
   const bootRequired = [
     ...bootRequiredAuthEnv(auth).map((r) => [r.setting, r.vars]),
     // This backend also runs the sign-in, which needs two more: without them
@@ -1905,7 +2015,7 @@ export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => 
  *  BEFORE \`serve(...)\`.  Override by registering your own afterwards. */
 export function registerOidcVerifier(): void {
   assertAuthEnv();
-  registerUserVerifier(oidcVerifier);
+  registerUserVerifier(oidcVerifier${optional ? ", (req) => bearer(req) !== null" : ""});
 }
 `;
 }
@@ -2259,7 +2369,11 @@ export function authRoutes(): Hono {
   // Bypassed by the auth middleware — the caller has no valid access token yet.
   app.post("/refresh", async (c) => {
     const refresh = getCookie(c, "refresh");
-    if (!refresh) return answerAuthError(c, { error: "no_refresh_token" }, 401);
+    if (!refresh) {
+      // Nothing can renew the session this browser still names.
+      if (${T.sessionToken}(c.req.header("cookie"))) ${T.clearSessionCookie}(c);
+      return answerAuthError(c, { error: "no_refresh_token" }, 401);
+    }
     let exchange = refreshing.get(refresh);
     if (!exchange) {
       exchange = redeem(refresh).finally(() => refreshing.delete(refresh));

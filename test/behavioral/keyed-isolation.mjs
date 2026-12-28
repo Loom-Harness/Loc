@@ -1,4 +1,4 @@
-// A keyed request to a handler that declares `isolation(serializable)`, booted
+// A keyed request to a handler that declares `isolationLevel: serializable`, booted
 // on a real Postgres with each node persistence adapter (two requests at once
 // need two connections, which PGlite does not have).  Two requests with
 // different keys update one row at once:
@@ -217,7 +217,7 @@ system KeyedGate {
         s.give()
         return true
       }
-      workflow Swap transactional(serializable) {
+      workflow Swap transactional: serializable {
         create(seat: Seat id, other: Seat id) {
           send Free { seat: other }
           send Give { seat: seat }
@@ -258,7 +258,7 @@ system KeyedCount {
         s.touch()
         return true
       }
-      workflow Tick transactional(serializable) {
+      workflow Tick transactional: serializable {
         create(seat: Seat id, who: string)
             requires who != "blocked" rateLimited(20, per: days(1), by: who) {
           send Touch { seat: seat }

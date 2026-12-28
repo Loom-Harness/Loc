@@ -128,6 +128,13 @@ export const LogEvents = {
     level: "error",
     fields: ["host", "path", "reason"],
   },
+  // `fetchOutside` did not fetch an address a user gave; `reason` is the refusal
+  // the adapter reads, `host` is absent when the address named none.
+  outsideFetchRefused: {
+    event: "outside_fetch_refused",
+    level: "warn",
+    fields: ["reason", "host"],
+  },
   // Sign-out could not revoke the refresh token at the IdP (unreachable, slow or
   // refused).  The browser is signed out; the token lives until it expires.
   authRevokeFailed: { event: "auth_revoke_failed", level: "warn", fields: ["reason"] },

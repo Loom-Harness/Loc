@@ -36,7 +36,7 @@ system LeakTwoTenancies {
         operation finish() { emit VisitFinished { visit: this.id, patient: this.patient } }
       }
       event VisitFinished { visit: Visit id  patient: string }
-      projection FinishedVisits keyed by visit {
+      projection FinishedVisits key: visit {
         visit: Visit id
         patient: string
         on(e: VisitFinished) { patient := e.patient }
@@ -58,7 +58,7 @@ system LeakTwoTenancies {
         operation release(note: string) { emit SampleReleased { sample: this.id, note: note } }
       }
       event SampleReleased { sample: Sample id  note: string }
-      projection Releases keyed by sample {
+      projection Releases key: sample {
         sample: Sample id
         note: string
         on(e: SampleReleased) { note := e.note }

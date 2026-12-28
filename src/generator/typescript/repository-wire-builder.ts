@@ -15,6 +15,7 @@ import type { WireMaskPlan } from "../../ir/util/response-wire.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
 import { lines } from "../../util/code-builder.js";
+import { numericEncode } from "../_numeric/target.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import {
@@ -24,7 +25,7 @@ import {
 } from "./aggregate-wire-names.js";
 import { tsInstantWire } from "./codec-spelling.js";
 import { readOnlyRow } from "./gates-builder.js";
-import { tsExact } from "./numeric-codec.js";
+import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
 import { recordsRow } from "./read-record.js";
 import { renderModuleExpr } from "./render-module-expr.js";
@@ -224,6 +225,10 @@ export function wireProjectionValue(
       return optional
         ? `(${expr} == null ? null : ${tsExact(sizeOf(t), "dto-map", expr)})`
         : tsExact(sizeOf(t), "dto-map", expr);
+    if (t.name === "long") {
+      const digits = numericEncode(TS_NUMERIC, "long", "dto-map", expr);
+      return optional ? `(${expr} == null ? null : ${digits})` : digits;
+    }
     // A file's address follows from its key: the one a row stores may come from
     // a client, or from before the routes moved.
     if (t.name === "File") {

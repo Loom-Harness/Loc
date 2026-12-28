@@ -14,7 +14,7 @@ system LeakFold {
         operation pay(amount: int) { emit Paid { bill: id, code: code, amount: amount } }
       }
       event Paid is tenantOwned { bill: Bill id  code: string  amount: int }
-      projection Payments keyed by bill {
+      projection Payments key: bill {
         bill: Bill id
         code: string
         total: int = 0

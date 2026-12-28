@@ -131,7 +131,7 @@ it("a transactional create that answers with one is told so, and refused where i
   const all = (
     await validate(
       calling(
-        `workflow Keep transactional { create(c: string): Orders.Order id { return ${made("c")} } }`,
+        `workflow Keep transactional: default { create(c: string): Orders.Order id { return ${made("c")} } }`,
       ),
     )
   ).diagnostics.map((d) => d.code);

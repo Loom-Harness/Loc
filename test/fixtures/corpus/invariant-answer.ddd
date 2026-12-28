@@ -45,7 +45,7 @@ system InvariantAnswer {
       }
 
       event Spent { cart: Cart id }
-      projection Spends keyed by cart {
+      projection Spends key: cart {
         cart: Cart id
         times: int
         on(e: Spent) { times := times + 1 }

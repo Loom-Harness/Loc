@@ -57,7 +57,7 @@ system UploadCleanup {
       }
       channel Moves { carries: [Shown, Tracked, Logged, Kept]  delivery: broadcast  retention: ephemeral }
       channel Parcels { carries: Sent  delivery: queue  retention: work }
-      projection Overview keyed by thing {
+      projection Overview key: thing {
         thing: Thing id
         file: File?
         on(e: Shown) { file := e.file }

@@ -29,7 +29,7 @@ system TwoTenancies {
     }
     context Visits has handlers, multitenancy(Clinic) {
       aggregate Visit has crud { patient: string }
-      projection VisitCountries keyed by country {
+      projection VisitCountries key: country {
         country: Geo.Country id
         renames: int
         on(e: Geo.CountryRenamed) { renames := renames + 1 }
@@ -54,7 +54,7 @@ system TwoTenancies {
     }
     context Samples has handlers, multitenancy(Lab) {
       aggregate Sample has crud { code: string }
-      projection SampleCountries keyed by country {
+      projection SampleCountries key: country {
         country: Geo.Country id
         renames: int
         on(e: Geo.CountryRenamed) { renames := renames + 1 }

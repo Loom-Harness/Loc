@@ -127,12 +127,15 @@ system MembershipSecondDatabase {
 
   test e2e "an event reaches a partner tenant and no other" against d {
     as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "ada@acme.test" }
-    let n = BoardApi.createNote(text: "here")
+    BoardApi.createNote(text: "here")
+    in { tenant: globex }
+    let n = BoardApi.createNote(text: "there")
+    in { tenant: acme }
     expect(BoardApi.tellIt(to: "00000000-0000-4000-8000-0000000000b2", note: n.id, text: "from Acme")).toBe(1)
     expect(BoardApi.tellIt(to: "00000000-0000-4000-8000-0000000000c3", note: n.id, text: "from Acme")).toThrow(403)
     settle
     in { tenant: globex }
-    expect(BoardApi.listNotes().items.first().text).toBe("from Acme")
+    expect(BoardApi.listNotes(sortKey: "text", sortDir: "asc").items.first().text).toBe("from Acme")
   }
 }
 

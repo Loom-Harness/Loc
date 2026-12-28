@@ -20,7 +20,7 @@ Everything below is verbatim from two `generate system` runs over scratch models
 
 ```
 Api:        'api' name=ID header=DeclHeader? ('from' source=[Subdomain:ID])?
-                ('{' ('urlStyle' ':' ('literal'|'resource'))? ApiStatus* Route* '}')?
+                ('{' (ApiStatus | Route)* '}')?
 ApiStatus:  'httpStatus' error=ID '->' code=INT
 Route:      'route' method=HttpMethod path=STRING 'send' sends=RecordRef
 HttpMethod: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -31,7 +31,6 @@ An `api` is a contract over a *subdomain*: `has routes(of: Sales)` prints the ro
 
 ```ddd
 api OrdersApi has routes(of: Sales) {
-  urlStyle: resource     // route segments use the plural noun (default: literal → the op name)
   httpStatus NotFound -> 404 // map an `error NotFound` variant to 404 (default for unmapped: 500)
 }
 ```
@@ -156,7 +155,7 @@ Handler gates (all `src/ir/validate/checks/api-checks.ts` unless noted): a `quer
 
 A routed handler returning a single-row `T?` over an aggregate (`query ByCode { c: string }  queryHandler ByCode(q: ByCode): Order?`) answers a miss as the find-absence 404 (`not_found` ProblemDetails) on all five backends, the status a `getBy` miss and a remote api call's `T?` read treat as absence ([D-ABSENCE-MODEL](../decisions/D-ABSENCE-MODEL.md)); a hit is the `<Agg>Response` at 200. A scalar `T?` return and an `extern` handler keep their value as-is. `src/ir/util/handler-contracts.ts` (`routedAbsenceAnswers404`) is the one predicate every backend's routed route reads.
 
-`urlStyle` only changes the **route segment of custom operations** — `op.routeSlug` is `op.name` under `literal` and `plural(op.name)` under `resource` (`src/platform/hono/shared/routes-builder.ts`, enriched per-subdomain in `enrichments.ts`). The base CRUD paths above are identical either way; the operationId, request DTO names, and extern-handler keys always stay keyed on the op name.
+A named operation, create or destroy is routed under its own name (`operation cancel()` is `POST /orders/{id}/cancel`); another address is a `route` line.
 
 `httpStatus <Error> -> <Code>` overrides the HTTP status the RFC-7807 ProblemDetails translator emits for an exception-less operation returning that `error` variant. It only surfaces on an operation that actually returns the named error (`operation cancel(): Order or NotFound`); with no such operation it emits nothing, and the validator (`structural-checks.ts`) warns when a returned custom error has neither a stdlib default nor an `httpStatus` mapping (it would default to 500). The per-error → status map carries into every backend's error translator (`errorStatuses` in the IR; consumed by the .NET `[ProducesResponseType]`, Python `errors.py`, Java/Hono ProblemDetails emitters).
 
@@ -250,6 +249,18 @@ api BillingApi has routes(of: Billing) {
 
 - `query "…"`, `path "…"` and `form "…"` bind a field to a query parameter, a path placeholder or a field of a form body under that wire name, which may differ from the field's own (a legacy URL or form keeps its names, the record keeps its own). Each carries one text value: a scalar, an id or an enum, optional only on a query or form value. `path "c"` names a placeholder `{c}` of the route path.
 - `part "…"` binds a `bytes(max: N)` or `string` field to a part of a `multipart/form-data` body; a `bytes` part past its maximum answers **413**. A form body is `application/x-www-form-urlencoded`, or `multipart/form-data` once a field is a `part`. A form or part needs a method with a body, and no other field may ride JSON beside it.
+
+A route reads what it declares and refuses the rest: a query key or a JSON field, at any depth, that neither the record nor the runtime's paging declares answers **422** and names the key and the accepted ones.
+
+```ts
+// GET /api/orders?status=open, on a list with no such parameter
+{ "status": 422, "errors": [{ "pointer": "/status", "message": "status is unknown; accepted: page, pageSize, sort, dir",
+  "code": "field.unknown", "params": { "field": "status", "accepted": ["page", "pageSize", "sort", "dir"] } }] }
+```
+
+A field the record has but the route does not write (`id`, `rowVersion`, a `managed` field), as in a row read and sent back whole, is refused as `field.read-only`: "id cannot be set here". An `internal`, `secret` or masked field is not confirmed to exist: it is refused as an unknown one.
+
+To filter on the server, declare the parameter: a `query` record with a `status` field and a handler that uses it. A route with a `raw body`, `form` or `part` binding ignores an extra key, because a foreign client dictates that format, and events and stored rows are not checked. The frozen backends ignore extra keys everywhere ([RS-50](../conformance-semantics.md)).
 
 `part` and `raw body` are for wire formats a foreign client dictates (a webhook, a legacy form post). An app stores and serves its own files with [`File`](04-type-system.md) and `/files`.
 
@@ -567,7 +578,7 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 | `schema` | the database schema of everything the context stores, its event log included; the context's name when omitted | `kind: state`, relational storage only |
 | `keyPrefix` | key-value namespace | redis / inMemory only |
 | `ttl` | cache expiry, a duration literal (`60s`, `5m`, `1h`, `1d`) | `kind: cache` only |
-| `isolationLevel` | `readUncommitted` … `serializable` | relational, non-`cache` |
+| `isolationLevel` | `readUncommitted` … `serializable` | relational, `kind: state` |
 | `readonly` | read-only binding | — |
 | `shape` | per-aggregate saving shape, `{ Cart: document }` — [below](#per-aggregate-layout-shape-and-inheritanceusing) | `kind: state` only |
 | `inheritanceUsing` | per-aggregate inheritance table layout, `{ Party: ownTable }` | `kind: state` only |

@@ -228,6 +228,7 @@ export function variantMatch(
       mkVariantArm({
         $type: "VariantArm",
         varType,
+        absent: false,
         value: a.value,
         ...(a.binding !== undefined ? { binding: a.binding } : {}),
       }),

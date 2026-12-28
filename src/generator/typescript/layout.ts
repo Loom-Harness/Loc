@@ -41,6 +41,7 @@ const mod = (path: string): string => `~/${path.replace(/\.ts$/, "")}`;
 /** Files of the shared units and the project root. */
 export const NODE_FILES = {
   hostIndex: "host/index.ts",
+  fetchOutside: "platform/fetch-outside.ts",
   hostBoot: "host/boot.ts",
   hostApp: "host/app.ts",
   testClock: "platform/test-clock.ts",
@@ -87,6 +88,7 @@ export const NODE_FILES = {
   jsonValue: "platform/json-value.ts",
   reply: "platform/reply.ts",
   route: "platform/route.ts",
+  knownInput: "platform/known-input.ts",
   probeWires: "platform/probes.wire.ts",
   store: "platform/store.ts",
   settledWrites: "platform/settled-writes.ts",
@@ -130,6 +132,7 @@ export const NODE_FILES = {
   historyActors: "platform/audit/actors.store.ts",
   byIdCache: "platform/cache/by-id-cache.ts",
   libSchemas: "platform/lib/schemas.ts",
+  long: "platform/lib/long.ts",
   decimalSetup: "platform/lib/decimal-setup.ts",
   errors: "kernel/errors.ts",
   storedNumbers: "kernel/stored-numbers.ts",

@@ -20,9 +20,17 @@ const MODELS = ["examples", "journey"].flatMap((dir) =>
     .map((f) => `${dir}/${f}`),
 );
 
+/** The model shows a target outside the supported pair, which the warning says. */
+const SHOWS_AN_EXPERIMENTAL_TARGET = {
+  "loom.target-experimental": "the example is there to show that target",
+};
+
 /** Warnings a teaching model carries on purpose, per model, with the reason.
  *  Ratchets both ways: an entry the model no longer raises fails the test. */
 const EXPECTED_WARNINGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "examples/acme.ddd": SHOWS_AN_EXPERIMENTAL_TARGET,
+  "examples/operation-return-dotnet.ddd": SHOWS_AN_EXPERIMENTAL_TARGET,
+  "examples/paged-dotnet.ddd": SHOWS_AN_EXPERIMENTAL_TARGET,
   "examples/showcase.ddd": {
     "loom.mask-exposed":
       "a rule compares the masked email on purpose: `exposed(…)` is how an author accepts that its refusal depends on it",
@@ -30,10 +38,13 @@ const EXPECTED_WARNINGS: Readonly<Record<string, Readonly<Record<string, string>
       "the example deploys one replica of its backend, so a browser listener needs no broker; the warning is the scale-out reminder",
   },
   "examples/svelte-shop.ddd": {
+    ...SHOWS_AN_EXPERIMENTAL_TARGET,
     "loom.ui-event-single-replica":
       "the example deploys one replica of its backend, so a browser listener needs no broker; the warning is the scale-out reminder",
   },
+  "examples/tasks-vanilla.ddd": SHOWS_AN_EXPERIMENTAL_TARGET,
   "examples/vue-showcase.ddd": {
+    ...SHOWS_AN_EXPERIMENTAL_TARGET,
     "loom.ui-event-single-replica":
       "the example deploys one replica of its backend, so a browser listener needs no broker; the warning is the scale-out reminder",
   },

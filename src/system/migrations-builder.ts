@@ -1090,7 +1090,7 @@ function workflowStateTableShape(
 }
 
 /** Projection read-model table (projection.md) — mirrors
- *  `workflowStateTableShape`: PK is the projection's `keyed by` correlation
+ *  `workflowStateTableShape`: PK is the projection's `key:` correlation
  *  column, the remaining state fields are read-model columns.  No FK to the
  *  aggregates whose events it folds (a derived row is standalone).  No
  *  idempotent marker in v1 (in-process, at-most-once). */

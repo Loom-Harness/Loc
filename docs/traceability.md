@@ -60,7 +60,7 @@ system Shop {
 
 solution SOL-001 for US-001 {
   title: "Login handled by the LoginSession aggregate"
-  entitles [
+  entitles: [
     Identity.Auth.LoginSession.start,
     AuthApi
   ]
@@ -68,7 +68,7 @@ solution SOL-001 for US-001 {
 
 testCase TC-001 verifies AC-001 {
   title: "Successful login"
-  covers [ Identity.Auth.LoginSession.start ]
+  covers: [ Identity.Auth.LoginSession.start ]
 }
 ```
 
@@ -112,8 +112,8 @@ carry them.
 | Hierarchy | Requirement → Requirement | `parent` |
 | Justification | Solution → Requirement | `for` |
 | Verification | TestCase → Requirement | `verifies` |
-| Entitlement | Solution → code symbol | `entitles [...]` |
-| Coverage | TestCase → code symbol | `covers [...]` |
+| Entitlement | Solution → code symbol | `entitles: [...]` |
+| Coverage | TestCase → code symbol | `covers: [...]` |
 | Execution | `test` / `test e2e` → TestCase | `verifies` |
 
 ## Generated documentation

@@ -307,7 +307,7 @@ describe("a masked column of a projection's row", () => {
   // No aggregate here carries a mask: the column's own is enough.
   const context = `aggregate Desk has crud { name: string  operation use() { emit Used { desk: id, n: 1 } } }
     event Used { desk: Desk id  n: int }
-    projection Overview keyed by desk { desk: Desk id  uses: int  cost: int mask unless ${HR}
+    projection Overview key: desk { desk: Desk id  uses: int  cost: int mask unless ${HR}
       on(u: Used) { uses := uses + 1  cost := cost + u.n } }`;
   const refusals = async (handler: string) => {
     const source = `system S {

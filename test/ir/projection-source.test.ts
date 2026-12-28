@@ -23,7 +23,7 @@ system S {
   subdomain D { context C {
     aggregate Order { total: int  status: string  operation place() { emit OrderPlaced { order: id, total: 1 } } }
     event OrderPlaced { order: Order id  total: int }
-    projection OrderTotals keyed by orderId {
+    projection OrderTotals key: orderId {
       orderId: Order id
       total: int
       on(e: OrderPlaced) by e.order { total := e.total }

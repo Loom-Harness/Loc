@@ -38,6 +38,13 @@ import {
   storedUnlikeDomain,
 } from "../../../generator/typescript/repository-find-hydrate.js";
 import { projectFieldEntries } from "../../../generator/typescript/repository-save-builder.js";
+import {
+  admitEventLines,
+  admitStateLines,
+  probedFields,
+  type StateProbe,
+  stateRefHelpers,
+} from "../../../generator/typescript/state-ref-admission.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   type WorkflowInstanceRowScope,
@@ -87,6 +94,9 @@ export interface WorkflowStoreArgs {
   readonly streamContextOf?: (workflow: string) => string | undefined;
   /** The workflow's database, on a deployable keeping state in several. */
   readonly databaseOf: (wf: WorkflowIR) => string | undefined;
+  /** The references a save of workflow `wf`'s record `record` checks: its state row,
+   *  or its key (`record` is the workflow's name) and each event of its stream. */
+  readonly refsOf: (wf: WorkflowIR) => readonly { record: string; probes: readonly StateProbe[] }[];
 }
 
 /** `host/workflows.store.ts`, or undefined where no workflow keeps an instance. */
@@ -105,9 +115,14 @@ export function buildWorkflowStoreFile(
     tsImportSlot(barrel("entities")),
     tsImportSlot("drizzle-orm"),
     tsImportSlot(barrel("schema")),
+    tsImportSlot(barrel("read-scopes")),
     "",
     ...holdLines(args.usingMikro),
     "",
+    ...stateRefHelpers(
+      kept.flatMap((wf) => args.refsOf(wf).flatMap((r) => r.probes)),
+      args.usingMikro,
+    ),
     ...(streams ? [...emitWorkflowStreamSerializers(ctx), ""] : []),
     ...kept.flatMap((wf) => [
       ...eachOn(wf.eventSourced ? streamStore(wf, ctx, args) : rowStore(wf, ctx, args)),
@@ -129,6 +144,12 @@ function holdLines(usingMikro: boolean): string[] {
     "}",
   ];
 }
+
+/** The caller's `work` on the workflow's database. */
+const onDatabaseOf = (wf: WorkflowIR, args: WorkflowStoreArgs): string => {
+  const database = args.databaseOf(wf);
+  return database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
+};
 
 const holdLine = (wf: WorkflowIR, scoped: boolean): string =>
   `      await holdInstance(conn, ${JSON.stringify(wf.name)}, ${scoped ? "tenant, " : ""}key);`;
@@ -184,6 +205,7 @@ function streamStore(
   const { usingMikro, streamContextOf } = args;
   const scope = workflowInstanceRowScope(wf);
   const h = esHelperNames(wf);
+  const checked = args.refsOf(wf).filter((r) => r.probes.length > 0);
   const state = stateTypeName(wf);
   const helpers = emitWorkflowFoldHelpers(wf, ctx, {
     usingMikro,
@@ -229,7 +251,22 @@ function streamStore(
     "    },",
     "    /** Append those of `events` this workflow folds. */",
     `    async append(key: string, events: ${TT.Events}.DomainEvent[]): Promise<void> {`,
-    `      await ${h.append}(conn, key, events.filter((e) => ${h.foldedSet}.has(e.type))${scope ? ", tenant" : ""});`,
+    ...(checked.length > 0
+      ? [
+          `      const own = events.filter((e) => ${h.foldedSet}.has(e.type));`,
+          `      const prior = await ${h.load}(conn, key${scope ? ", tenant" : ""});`,
+          ...admitEventLines(
+            checked.filter((r) => r.record === wf.name).flatMap((r) => r.probes),
+            checked
+              .filter((r) => r.record !== wf.name)
+              .map((r) => ({ event: r.record, probes: r.probes })),
+            { work: onDatabaseOf(wf, args), events: "own", prior: "prior", pad: "      " },
+          ),
+          `      await ${h.append}(conn, key, own${scope ? ", tenant" : ""});`,
+        ]
+      : [
+          `      await ${h.append}(conn, key, events.filter((e) => ${h.foldedSet}.has(e.type))${scope ? ", tenant" : ""});`,
+        ]),
     "    },",
     "  };",
     "}",
@@ -356,6 +393,21 @@ function rowStore(
         ? `${T.or}(${T.inArray}(${table}.${tenant}, tenants), ${T.isNull}(${table}.${tenant}))`
         : `${T.inArray}(${table}.${tenant}, tenants)`;
 
+  // What the stored row names already is not asked again.
+  const probes = args.refsOf(wf).flatMap((r) => r.probes);
+  const key = `state.${corr}`;
+  const heldRow = usingMikro
+    ? [
+        `      const held = await conn.findOne(${rowClass}, { ${corr}: ${key}${tenant ? ", " + tenant + ": tenant" : ""} });`,
+      ]
+    : [
+        `      const [held] = await conn.select({ ${probedFields(probes)
+          .map((f) => `${f}: ${table}.${f}`)
+          .join(
+            ", ",
+          )} }).from(${table}).where(${tenant ? `${T.and}(${T.eq}(${table}.${corr}, ${key}), ${T.eq}(${table}.${tenant}, tenant))` : `${T.eq}(${table}.${corr}, ${key})`}).limit(1);`,
+      ];
+
   const list = usingMikro
     ? `await conn.find(${rowClass}, {${visible ? ` ${visible} ` : ""}})`
     : `await conn.select().from(${table})${visible ? `.where(${visible})` : ""}`;
@@ -447,6 +499,17 @@ function rowStore(
     `      return ${inState};`,
     "    },",
     `    async save(state: ${state}): Promise<void> {`,
+    ...(probes.length > 0
+      ? [
+          ...heldRow,
+          ...admitStateLines(probes, {
+            work: onDatabaseOf(wf, args),
+            state: "state",
+            held: "held",
+            pad: "      ",
+          }),
+        ]
+      : []),
     ...(objects.length > 0
       ? [`      const { ${objects.map((n) => `${n}: _${n}`).join(", ")}, ...rest } = state;`]
       : []),

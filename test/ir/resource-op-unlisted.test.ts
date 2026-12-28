@@ -64,7 +64,7 @@ describe("loom.datasource-unused in a context with no aggregate", () => {
 
   it("does not call the database of a workflow's instances or a fold's rows unused", async () => {
     const kept = `${TICK} workflow W { key: O.A id  n: int  create(e: Tick) by e.key { n := 1 } }`;
-    const fold = `${TICK} projection P keyed by key { key: O.A id  n: int = 0  on(e: Tick) { n := n + 1 } }`;
+    const fold = `${TICK} projection P key: key { key: O.A id  n: int = 0  on(e: Tick) { n := n + 1 } }`;
     expect(await raised(model(kept, "st"), UNUSED)).toEqual([]);
     expect(await raised(model(fold, "st"), UNUSED)).toEqual([]);
   });

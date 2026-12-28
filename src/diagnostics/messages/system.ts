@@ -114,6 +114,14 @@ export const messages = {
     arg: unknown;
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that operation.`,
+  "loom.api-call-argument#row": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    arg: unknown;
+    row: unknown;
+  }) =>
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` with a value of '${p.row}' as '${p.arg}'.  A page starts its calls when it opens, before it has '${p.row}'.  Make the call in a component that takes the value as a parameter, and pass it from here.`,
   "loom.api-call-argument#route": (p: {
     site: unknown;
     api: unknown;
@@ -215,8 +223,8 @@ export const messages = {
     `the context stores follows it. Got kind: ${p.kind}. Move the clause there (a context whose ` +
     `aggregates are all event-sourced declares one for it), or drop it: the default is the ` +
     `context's name.`,
-  "loom.resource-knob-kind-mismatch#isolation-on-cache": (p: { name: unknown }) =>
-    `resource '${p.name}': 'isolationLevel' is not meaningful on kind: cache (no transactional semantics).`,
+  "loom.resource-knob-kind-mismatch#isolation": (p: { name: unknown; kind: unknown }) =>
+    `resource '${p.name}': 'isolationLevel' has no effect on kind: ${p.kind}. A context's level is read from its 'kind: state' resource; a command handler or a workflow can also name its own.`,
   "loom.resource-knob-storage-mismatch#schema": (p: { name: unknown; storageType: unknown }) =>
     `resource '${p.name}': 'schema' is only meaningful on a relational storage (postgres / mysql / sqlite / inMemory). Got '${p.storageType}'.`,
   "loom.resource-knob-storage-mismatch#key-prefix": (p: { name: unknown; storageType: unknown }) =>
@@ -519,6 +527,14 @@ export const messages = {
     label: unknown;
   }) =>
     `api '${p.name}' declares 'httpStatus ${p.record} -> ${p.code}', a redirect, but route '${p.label}' sends '${p.record}' with no \`header "Location"\` in its reply. A redirect names its target: bind a result field to it (\`reply { url: header "Location" }\`).`,
+  "loom.deployable-clause-misplaced": (p: { name: unknown; clause: unknown }) =>
+    `Deployable '${p.name}' serves no pages, so '${p.clause}:' has no effect. Write it on the deployable that renders the ui.`,
+  "loom.deployable-clause-misplaced#auth": (p: { name: unknown }) =>
+    `Frontend deployable '${p.name}' declares 'auth: required', which only a backend enforces. Write 'auth: ui' to give the app its sign-in.`,
+  "loom.deployable-clause-misplaced#contexts": (p: { name: unknown }) =>
+    `Frontend deployable '${p.name}' lists 'contexts:', but it hosts none: it reads its contexts through the backend it 'targets:'. Remove the clause.`,
+  "loom.deployable-clause-misplaced#origins": (p: { name: unknown }) =>
+    `Frontend deployable '${p.name}' lists 'origins:', but only a backend sends the redirects they allow. Write them on the backend.`,
   "loom.deployable-origin": (p: { name: unknown; origin: unknown }) =>
     `deployable '${p.name}' lists origin "${p.origin}", which is not an origin. Write the scheme and host, and the port if any, with no path: "https://shop.example".`,
   "loom.api-status-error-code": (p: { name: unknown; record: unknown; code: unknown }) =>
@@ -531,13 +547,6 @@ export const messages = {
   // --- the M-T9.56 drain of `ddd-validator.ts` ----------------------------
   "loom.api-from-removed": (p: { name: unknown; sub: unknown }) =>
     `api '${p.name}' names its subdomain with 'from ${p.sub}', which is not part of the language. Write 'api ${p.name} has routes(of: ${p.sub})', and give each context of '${p.sub}' 'has handlers'.`,
-  "loom.subdomain-conflicting-urlstyle": (p: {
-    name: unknown;
-    style: unknown;
-    sub: unknown;
-    prior: unknown;
-  }) =>
-    `api '${p.name}' sets urlStyle '${p.style}' on subdomain '${p.sub}', which another api already surfaces as '${p.prior}'.  The first-declared style ('${p.prior}') wins; route slugs use it.`,
 
   // ----------------------------------------------------------------------
   // src/macros/expander.ts

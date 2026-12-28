@@ -200,7 +200,7 @@ describe("phoenix request-component modules (F-026)", () => {
         }
       }
 
-      workflow scheduleWorkOrder transactional {
+      workflow scheduleWorkOrder transactional: default {
         create(note: string) {
           send CreateWorkOrder { title: note, scheduled: false }
         }

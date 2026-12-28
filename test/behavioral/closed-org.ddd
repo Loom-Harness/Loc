@@ -80,7 +80,7 @@ system ClosedOrg {
           send CreateNotice { org: "dropped" }
         }
       }
-      projection ClosedOrgs keyed by org {
+      projection ClosedOrgs key: org {
         org: Org id
         times: int
         on(e: OrgClosed) { times := times + 1 }

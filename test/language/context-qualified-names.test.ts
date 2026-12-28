@@ -34,7 +34,7 @@ system S {
         join ${q("Customers")}Customer as c on o.customer
         select total = o.total, name = c.name
       }
-      projection Joins keyed by customer {
+      projection Joins key: customer {
         customer: ${q("Customers")}Customer id
         n: int
         on(e: ${q("Customers")}CustomerJoined) { customer := e.customer  n := n + 1 }
@@ -197,7 +197,7 @@ describe("an unqualified name means the local declaration first", () => {
     workflow: "workflow Thing { create(sm: int) { } }",
     projection: `event Ev { k: Src id }
       aggregate Src has crud { n: int }
-      projection Thing keyed by k { k: Src id  sm: int  on(e: Ev) { sm := 1 } }`,
+      projection Thing key: k { k: Src id  sm: int  on(e: Ev) { sm := 1 } }`,
     criterion: `aggregate Held { h: int }
       criterion Thing(x: int) of Held = this.h > x`,
     domainService: "domainService Thing { operation sm(x: int): int { return x } }",
@@ -239,7 +239,7 @@ describe("an unqualified name means the local declaration first", () => {
       "a projection read",
       `event Seen { k: Feed id }
        aggregate Feed has crud { n: int }
-       projection Thing keyed by k { k: Feed id  lm: int  on(e: Seen) { lm := 1 } }
+       projection Thing key: k { k: Feed id  lm: int  on(e: Seen) { lm := 1 } }
        query L1 { }
        queryHandler L1(q: L1): Thing[] { let r = Thing.all()  return r }`,
       ["aggregate", "workflow"],
@@ -340,7 +340,7 @@ describe("loom.foreign-name-clash on a subscription", () => {
   const create = (ev: string) => `workflow C { k: int  create(e: ${ev}) by e.n { } }`;
   const on = (ev: string) => `workflow R { k: int  on(e: ${ev}) by e.n { } }`;
   const fold = (ev: string) =>
-    `aggregate Log has crud { } projection V keyed by ref { ref: Log id  on(e: ${ev}) { } }`;
+    `aggregate Log has crud { } projection V key: ref { ref: Log id  on(e: ${ev}) { } }`;
   const forms = [
     ["on(e: …)", on],
     ["an event-triggered create", create],

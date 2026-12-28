@@ -39,7 +39,7 @@ system ObserveWriteSys {
       event QtyChanged { order: Order id, before: int, after: int, revision: int }
       channel Lifecycle { carries: [Opened, QtyChanged]  delivery: queue  retention: work }
 
-      projection Trail keyed by order {
+      projection Trail key: order {
         order: Order id
         opened: int
         changes: int

@@ -73,11 +73,11 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.tenancy-tenantless-gate": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-tenantless-ref": "02-systems-and-topology.md#tenancy-using-registry",
-  "loom.tenancy-workflow-mixed-hosts": "10-repositories-and-queries.md#folded--keyed-by--one-event",
+  "loom.tenancy-workflow-mixed-hosts": "10-repositories-and-queries.md#folded--key--one-event",
   "loom.tenancy-projection-over-scoped-workflow":
-    "10-repositories-and-queries.md#folded--keyed-by--one-event",
+    "10-repositories-and-queries.md#folded--key--one-event",
   "loom.tenancy-projection-over-scoped-fold":
-    "10-repositories-and-queries.md#folded--keyed-by--one-event",
+    "10-repositories-and-queries.md#folded--key--one-event",
   "loom.tenancy-filter-bypass":
     "11-capabilities-filters-stamps.md#ignoring--bypassing-a-filter-at-a-read-site",
 };

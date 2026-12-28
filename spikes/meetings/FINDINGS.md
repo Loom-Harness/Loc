@@ -121,7 +121,7 @@ Kept out of the counts.
 | `addMonths` | "Date arithmetic (`addDays`, `addMonths`, `startOfMonth`, `toDays()`)…" | coming |
 | Not serving a generated route (event-sourced `create`, `can_*`) | "`api X { route … }` An api is exactly its lines… The form `api X from <Subdomain>`… goes away"; "an api serves only the routes it lists" | coming |
 | `requires` on an event-sourced `create` (node) | Not addressed. Row 120 "`X.create(…)` on an event-sourced aggregate — Always runs the create action" covers only the workflow-create refusal. | partly, coming |
-| Check-then-act across rows (`joinMeetingGroup`, `createMeeting`) | "`transactional(serializable)` is the documented answer for check-then-act across rows" | coming |
+| Check-then-act across rows (`joinMeetingGroup`, `createMeeting`) | "`transactional: serializable` is the documented answer for check-then-act across rows" | coming |
 | Money sign rule | "There is no built-in sign rule: a model that needs one writes `invariant total.amount >= 0`" | decided: not built in |
 | Cross-context id sharing | "Holding another context's id (`Catalog.Product id`) — Allowed with no marker, and checked…" (references, not shared identity) | coming (partly relevant) |
 | `if let` over an optional event field | Not addressed. | not addressed |

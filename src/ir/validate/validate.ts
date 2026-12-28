@@ -46,7 +46,7 @@ import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
 import { validateEventLogStarts } from "./checks/eventlog-start-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
-import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
+import { validateFrozenTargets, warnExperimentalTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
 import { validateHandlerUnionAnswer } from "./checks/handler-union-answer-checks.js";
@@ -92,6 +92,7 @@ import { validatePortBindings, validatePortContext } from "./checks/port-checks.
 import { validateProjections } from "./checks/projection-checks.js";
 import { validateProjectionForeignSources } from "./checks/projection-foreign-source-checks.js";
 import { validateProjectionReadGates } from "./checks/projection-read-gate-checks.js";
+import { validatePublicPages } from "./checks/public-page-checks.js";
 import {
   validatePolicyReadGates,
   validateProjectionGates,
@@ -133,7 +134,7 @@ import {
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
 import { validateServicePrincipalGates } from "./checks/service-principal-gate-checks.js";
-import { validateSignOutAuth } from "./checks/sign-out-checks.js";
+import { validateSessionEffectAuth } from "./checks/session-effect-checks.js";
 import { validateSnapshotCalls } from "./checks/snapshot-checks.js";
 import { validateStores } from "./checks/store-checks.js";
 import {
@@ -420,6 +421,7 @@ function validateLoomModelIn(
     // the capability table (`src/util/target-capabilities.ts`).
     perTenancy(sys, diags, validateTargetCapabilities);
     perTenancy(sys, diags, validateFrozenTargets);
+    warnExperimentalTargets(sys, diags);
     perTenancy(sys, diags, validateBrokerEventMasks);
     perTenancy(sys, diags, validateAnonymousRoutes);
     validatePlatformPaths(sys, diags);
@@ -428,7 +430,8 @@ function validateLoomModelIn(
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);
-    validateSignOutAuth(sys, diags);
+    validateSessionEffectAuth(sys, diags);
+    validatePublicPages(sys, diags);
     validateUiBodyStatementKinds(sys, diags);
     validateUiBodyRules(sys, diags);
     validateUiBodyVocabulary(sys, diags);
