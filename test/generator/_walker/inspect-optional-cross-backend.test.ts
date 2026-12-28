@@ -87,7 +87,7 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
     expect(line).toMatch(/this\._tier\b/);
 
     // A required field is untouched — no guard, no parentheses around it.
-    expect(line).toContain('"\'" + this._fullName + "\'"');
+    expect(line).toContain("'${this._fullName}'");
 
     // An ARRAY keeps the shorthand: unbounded, which is what it is for.
     expect(line).toContain("[string[]]");
