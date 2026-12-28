@@ -10,6 +10,7 @@
 // here is what that wire cannot see: emission shape.
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 /** An audited aggregate with a masked field, a stamp, and a `versioned`
@@ -62,7 +63,9 @@ describe("entity history — negative authz", () => {
   it("declares the inherited gate's 403 in the route's OpenAPI responses", async () => {
     const files = await emitFiles(MASKED);
     const routes = [...files].find(([p]) => p.endsWith("a/routes.ts"))?.[1] ?? "";
-    const handler = routes.slice(routes.indexOf('path: "/employees/{id}/history"'));
+    const handler = writeOutRefusals(
+      routes.slice(routes.indexOf('path: "/employees/{id}/history"')),
+    );
     expect(handler).toContain('403: { description: "Forbidden"');
   });
 });
