@@ -2,10 +2,12 @@
 // walker primitive that renders one (`Modal { OperationForm }`, a bare
 // `OperationForm`, `Action`).
 
+import { gateForVisitors } from "../../ir/plan/public-pages.js";
 import { upperFirst } from "../../util/naming.js";
 import { tryRenderGate } from "../_frontend/gate-expr.js";
 import { opGateReasonName } from "./i18n-chrome.js";
 import { localizedPageChromeValue } from "./i18n-emit.js";
+import { isReferencePair } from "./reference-pair.js";
 import type { OpGateState, WalkContext } from "./walker-core.js";
 import type { WalkerOperation } from "./walker-model.js";
 
@@ -53,8 +55,30 @@ export function opRequiresClientGate(
   if (!ctx.authUi) return null;
   const gates = op.clientGates ?? [];
   if (gates.length === 0) return null;
-  const parts = gates.map((g) => tryRenderGate(g, "currentUser"));
+  const parts = gates.map((g) =>
+    tryRenderGate(ctx.visitors ? gateForVisitors(g) : g, "currentUser"),
+  );
   if (!parts.every((p) => p !== null)) return null;
   ctx.usesCurrentUser = true;
   return parts.map((p) => `(${p})`).join(" && ");
+}
+
+/** The condition under which the trigger of `op` is shown, or null when it always
+ *  is: what the operation's own gates ask of the session, and, on the reference
+ *  pair, that the loaded `record` answers every masked field the operation always
+ *  writes.  A field answered `null` is one this caller may not read, so every
+ *  submit would be a 403. */
+export function opTriggerShown(
+  op: Pick<WalkerOperation, "clientGates" | "maskedWrites">,
+  record: string | undefined,
+  ctx: WalkContext,
+): string | null {
+  const own = opRequiresClientGate(op, ctx);
+  const readable =
+    record !== undefined && isReferencePair(ctx)
+      ? (op.maskedWrites ?? []).map((f) => `${record}?.${f} !== null`)
+      : [];
+  return own === null && readable.length === 0
+    ? null
+    : [own, ...readable].filter(Boolean).join(" && ");
 }

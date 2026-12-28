@@ -614,7 +614,6 @@ function systemView(ast: Model, name: string): ViewGraph {
             // An unset `enforcement:` is not "none" — lowering defaults it to
             // `denyByDefault` (M-T1.36 F11), so say what actually applies.
             `enforcement: ${a.enforcement ?? `${DEFAULT_ENFORCEMENT} (default)`}`,
-            ...(a.sessions ? [`sessions: ${a.sessions}`] : []),
             ...(a.oidc ? ["oidc configured"] : []),
           ],
         });
@@ -941,7 +940,7 @@ function contextExtraItem(m: ContextMember, next: (kind: string) => number): Raw
           ...(p.source ? [`from ${p.source.$refText}${p.sourceAlias ? ` as ${p.sourceAlias}` : ""}`] : []),
           ...p.joins.map((j) => `join ${j.aggregate?.$refText ?? "?"} as ${j.alias}`),
           ...(p.selects.length > 0 ? [`select ${p.selects.map((s) => s.field).join(", ")}`] : []),
-          ...(p.key ? [`keyed by ${p.key}`] : []),
+          ...(p.key ? [`key: ${p.key}`] : []),
           ...(folds > 0 ? [plural(folds, "fold")] : []),
         ],
         badges: badgesOf(gateBadge(p.gate)),

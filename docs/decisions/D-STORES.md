@@ -25,7 +25,7 @@ handle belong to **store modules**: `*.store.ts` and `*.repository.ts`.
 
 ```ddd
 event PlanViewed is tenantOwned { plan: Plan id }
-projection PlanViews keyed by plan {
+projection PlanViews key: plan {
   plan: Plan id
   times: int
   on(e: PlanViewed) { times := times + 1 }

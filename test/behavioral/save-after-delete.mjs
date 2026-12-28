@@ -45,6 +45,9 @@ const SHAPES = {
   Guarded: null,
 };
 
+/** The create body of a shape that takes something other than its name alone. */
+const CREATED = { PlainBare: {}, PlainList: { name: "a", others: [] } };
+
 /** How each database is opened: two handles, `replicas`, as source of the bundle. */
 export const OPENED = {
   pglite: (dir) => ({
@@ -145,6 +148,7 @@ export async function run() {
       checks.push({ name: "kept: " + name, ok: (await here.findById(kept.id)) !== null });
     }
     if (${database !== "pglite"}) {
+      const CREATED = ${J(CREATED)};
       const apps = replicas.map((db) => createApp(db));
       const call = (i, method, path, body) =>
         apps[i % 2].fetch(new Request("http://x/api/" + path, { method, headers: { "content-type": "application/json" }, body: body && JSON.stringify(body) }));
@@ -154,7 +158,7 @@ export async function run() {
         let back = 0;
         let deleted = 0;
         for (let i = 0; i < 30; i++) {
-          const made = await call(0, "POST", path, { name: "a", others: [] });
+          const made = await call(0, "POST", path, CREATED[name] ?? { name: "a" });
           if (made.status >= 300) throw new Error(name + ": " + made.status + " " + (await made.text()));
           const { id } = await made.json();
           const answers = await Promise.all([1, 2, 3, 4].map((k) => (k === 2 ? call(k, "DELETE", path + "/" + id) : call(k, "POST", path + "/" + id + "/touch", {}))));

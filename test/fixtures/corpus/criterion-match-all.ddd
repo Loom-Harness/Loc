@@ -18,7 +18,7 @@ system CriterionMatchAll {
       }
       criterion Everything of Item = true
 
-      workflow bumpAll transactional {
+      workflow bumpAll transactional: default {
         create() {
           let xs = Item.all(Everything, page: { offset: 0, limit: 100 })
           for x in xs {

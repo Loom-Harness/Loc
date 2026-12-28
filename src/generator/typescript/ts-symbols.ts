@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // The node backend's importable symbols, as `ref()` markers.  Interpolate one
-// — `new ${T.PgBoss}(…)` — and the module's finalizer (`TsOutputMap` →
+// — `new ${T.Redis}(…)` — and the module's finalizer (`TsOutputMap` →
 // `finalizeTsModule`) spells it and derives its import.  A project module is
 // named from the project root (`~/domain/ids`); the finalizer makes the
 // specifier relative to the importing file.  `TT` holds the same symbols for
@@ -25,11 +25,10 @@ import {
 } from "./layout.js";
 
 const TS_SYM = {
-  PgBoss: tsNamed("pg-boss", "PgBoss"),
   startRelayLoop: tsNamed(outboxModule("relay-loop"), "startRelayLoop"),
   backoffMs: tsNamed(outboxModule("relay-loop"), "backoffMs"),
-  CronBoss: tsNamed(schedulerModule("cron-boss"), "CronBoss"),
-  createInProcessCronBoss: tsNamed(schedulerModule("cron-boss"), "createInProcessCronBoss"),
+  createCronTick: tsNamed(schedulerModule("cron-tick"), "createCronTick"),
+  scheduledAtOrBefore: tsNamed(schedulerModule("cron-tick"), "scheduledAtOrBefore"),
   installTestClock: tsNamed(NODE_MODULES.testClock, "installTestClock"),
   advanceTestClock: tsNamed(NODE_MODULES.testClock, "advanceTestClock"),
   resetTestClock: tsNamed(NODE_MODULES.testClock, "resetTestClock"),
@@ -38,7 +37,6 @@ const TS_SYM = {
   failSends: tsNamed(NODE_MODULES.testFaults, "failSends"),
   clearSendFaults: tsNamed(NODE_MODULES.testFaults, "clearSendFaults"),
   createIntervalTick: tsNamed(schedulerModule("interval-tick"), "createIntervalTick"),
-  CronExpressionParser: tsNamed("cron-parser", "CronExpressionParser"),
   Ids: tsNamespace(barrel("ids"), "Ids"),
   AuditEntry: tsNamed(NODE_MODULES.entityHistory, "AuditEntry"),
   AuditEntryResponse: tsNamed(NODE_MODULES.entityHistory, "AuditEntryResponse"),
@@ -75,17 +73,28 @@ const TS_SYM = {
   migrate: tsNamed(NODE_MODULES.migrate, "migrate"),
   asMigrator: tsNamed(NODE_MODULES.migrate, "asMigrator"),
   requireRuntimeRole: tsNamed(NODE_MODULES.migrate, "requireRuntimeRole"),
-  grantRuntimeSchema: tsNamed(NODE_MODULES.migrate, "grantRuntimeSchema"),
   schemaGaps: tsNamed(NODE_MODULES.migrate, "schemaGaps"),
   runSeeds: tsNamed(NODE_MODULES.seed, "runSeeds"),
   eq: tsNamed("drizzle-orm", "eq"),
   desc: tsNamed("drizzle-orm", "desc"),
+  notInArray: tsNamed("drizzle-orm", "notInArray"),
+  isNotNull: tsNamed("drizzle-orm", "isNotNull"),
+  count: tsNamed("drizzle-orm", "count"),
+  lte: tsNamed("drizzle-orm", "lte"),
+  gte: tsNamed("drizzle-orm", "gte"),
+  gt: tsNamed("drizzle-orm", "gt"),
+  asc: tsNamed("drizzle-orm", "asc"),
+  not: tsNamed("drizzle-orm", "not"),
+  or: tsNamed("drizzle-orm", "or"),
+  ne: tsNamed("drizzle-orm", "ne"),
   lt: tsNamed("drizzle-orm", "lt"),
   inArray: tsNamed("drizzle-orm", "inArray"),
   isNull: tsNamed("drizzle-orm", "isNull"),
   and: tsNamed("drizzle-orm", "and"),
   MikroLockMode: tsNamed("@mikro-orm/core", "LockMode"),
-  NoopDomainEventDispatcher: tsNamed(barrel("events"), "NoopDomainEventDispatcher"),
+  // From the module that declares it: a context's `events` may declare an event of
+  // this name, which hides the value it re-exports.
+  NoopDomainEventDispatcher: tsNamed(NODE_MODULES.hostEvents, "NoopDomainEventDispatcher"),
   createInProcessDispatcher: tsNamed(NODE_MODULES.workflows, "createInProcessDispatcher"),
   createOutboxDispatcher: tsNamed(NODE_MODULES.workflows, "createOutboxDispatcher"),
   startOutboxRelay: tsNamed(NODE_MODULES.workflows, "startOutboxRelay"),
@@ -180,6 +189,10 @@ const TS_SYM = {
   resolveRowActors: tsNamed(NODE_MODULES.historyActors, "resolveRowActors"),
   provenanceRecordRowOf: tsNamed(barrel("entities"), "provenanceRecordRowOf"),
   sql: tsNamed("drizzle-orm", "sql"),
+  drizzle: tsNamed("drizzle-orm/node-postgres", "drizzle"),
+  pg: tsDefault("pg", "pg"),
+  MikroORM: tsNamed("@mikro-orm/postgresql", "MikroORM"),
+  mikroConfig: tsDefault(NODE_MODULES.mikroConfig, "mikroConfig"),
   batches: tsNamed(NODE_MODULES.batch, "batches"),
   proposed: tsNamed(NODE_MODULES.batch, "proposed"),
   SQL: tsNamed("drizzle-orm", "SQL"),
@@ -243,6 +256,7 @@ const TS_SYM = {
   readPart: tsNamed(NODE_MODULES.problemDetails, "readPart"),
   answerProblem: tsNamed(NODE_MODULES.wire, "answerProblem"),
   moneySchema: tsNamed(NODE_MODULES.libSchemas, "moneySchema"),
+  longSchema: tsNamed(NODE_MODULES.long, "longSchema"),
   JsonValue: tsNamed(NODE_MODULES.jsonValue, "JsonValue"),
   Events: tsNamespace(barrel("events"), "Events"),
   raw: tsNamed("@mikro-orm/core", "raw"),
@@ -251,6 +265,7 @@ const TS_SYM = {
   Caller: tsNamed(NODE_MODULES.store, "Caller"),
   Actor: tsNamed(NODE_MODULES.row, "Actor"),
   HandedWork: tsNamed(NODE_MODULES.work, "HandedWork"),
+  Work: tsNamed(NODE_MODULES.work, "Work"),
   Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
   Changed: tsNamed(NODE_MODULES.row, "Changed"),
   Acted: tsNamed(NODE_MODULES.row, "Acted"),

@@ -4,7 +4,9 @@ import {
   BY_ID_CACHE_PATH,
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import { connectionOf, readingBeside } from "../../../generator/typescript/emit/database-handle.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
+import { renderLongModule } from "../../../generator/typescript/emit/long.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
@@ -13,6 +15,7 @@ import {
   aggregateCrossOrgEmits,
   hostedPartnerLink,
   systemHasCrossOrgEmits,
+  partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
@@ -35,6 +38,7 @@ import {
   routedPolymorphicRead,
   workflowsDedupe,
 } from "../../../ir/plan/index.js";
+import { holdsLong } from "../../../ir/plan/long-widening.js";
 import {
   contextReadsCommand,
   observerAppendTargets,
@@ -111,7 +115,6 @@ import { renderHistoryQuery } from "../../../generator/typescript/emit/history-q
 import { renderHistoryStore } from "../../../generator/typescript/emit/history-store.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
 import {
-  MIKRO_INDEX_IMPORTS,
   MIKRO_ORM_VERSION,
   mikroConnectionSetup,
   renderMikroConfig,
@@ -125,6 +128,7 @@ import {
   type PortSourceRead,
   renderReadPort,
 } from "../../../generator/typescript/emit/read-port.js";
+import type { ExplicitRouterMount } from "../../../generator/typescript/emit/routes.js";
 import {
   type DatasetOrder,
   emitMikroSeeds,
@@ -185,7 +189,7 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
 import { buildEmbeddedRepositoryFile } from "../../../generator/typescript/repository-embedded-builder.js";
@@ -213,7 +217,13 @@ import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/cl
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
-import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
+import {
+  anonymousRoutes,
+  entrySurface,
+  httpEntries,
+  optionalSignInRoutes,
+  requiresSignIn,
+} from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
@@ -235,6 +245,7 @@ import {
 } from "../../../ir/plan/read-model-notices.js";
 import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { mountRounds } from "../../../ir/plan/route-order.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { servicePrincipals, usesWithUser } from "../../../ir/plan/service-principals.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
@@ -244,6 +255,7 @@ import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
 import { servesSeatMember } from "../../../ir/plan/test-members.js";
 import { recordsUploads } from "../../../ir/plan/upload-records.js";
+import { visitorStreamTypes } from "../../../ir/plan/visitor-stream.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -369,6 +381,8 @@ import {
   jobEntries,
   type OpsJobs,
   renderJobDatabases,
+  renderParkedJob,
+  renderParkedStore,
   renderPurgeAuditJob,
   renderPurgeStore,
   renderPurgeTenantJob,
@@ -559,9 +573,9 @@ export function withoutParams(err: unknown): unknown {
 function domainFloorProblemTs(valueObjectInvariants: boolean, domainFloorCodes: boolean): string {
   const guard = domainFloorCodes
     ? valueObjectInvariants
-      ? "if (!(err instanceof DomainError) || (!(err instanceof ValueObjectInvariantError) && err.code === undefined)) return undefined;"
-      : "if (!(err instanceof DomainError) || err.code === undefined) return undefined;"
-    : "if (!(err instanceof ValueObjectInvariantError)) return undefined;";
+      ? `if (!(err instanceof ${T.DomainError}) || (!(err instanceof ${T.ValueObjectInvariantError}) && err.code === undefined)) return undefined;`
+      : `if (!(err instanceof ${T.DomainError}) || err.code === undefined) return undefined;`
+    : `if (!(err instanceof ${T.ValueObjectInvariantError})) return undefined;`;
   const pointer = domainFloorCodes ? 'err.pointer ?? ""' : '""';
   return `
 /** Answer a refusal the domain raised with one \`errors[]\` entry, in the shape a
@@ -594,6 +608,9 @@ function errorsTs(
   emitSavePrecondition = false,
   emitReferencedInUse = false,
   emitWithoutParams = false,
+  /** Under a tenancy a tenant block's refusal names the tenant, which the
+   *  delivery relay reads. */
+  emitTenantRefusal = false,
 ): string {
   // `message` names the failed gate and feeds the `forbidden` log line every
   // onError arm writes; `detail` is what the 403 BODY says.  The gate is DSL
@@ -612,8 +629,22 @@ ${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectIn
  *  \`detail\` is the 403 body's \`detail\` — the constant \`Forbidden\`: the
  *  predicate is internal and stays in the server log. */
 export class ForbiddenError extends Error {
-  readonly detail: string;
-  constructor(message: string) { super(message); this.name = "ForbiddenError"; this.detail = ${forbiddenDetailInit}; }
+  readonly detail: string;${
+    emitTenantRefusal
+      ? `
+  /** The tenant a \`with currentTenant\` block was refused entry to, and why. */
+  readonly refusedTenant: string | undefined;
+  readonly refusedState: string | undefined;
+  constructor(message: string, refusedTenant?: string, refusedState?: string) {
+    super(message);
+    this.name = "ForbiddenError";
+    this.detail = ${forbiddenDetailInit};
+    this.refusedTenant = refusedTenant;
+    this.refusedState = refusedState;
+  }`
+      : `
+  constructor(message: string) { super(message); this.name = "ForbiddenError"; this.detail = ${forbiddenDetailInit}; }`
+  }
 }
 /** State-gate failure — raised when an operation's 'when' predicate
  *  evaluates false against the loaded aggregate.  The per-route catch maps this to
@@ -729,16 +760,12 @@ export function problemDetailsTs(
   const typedCodes = WIRE_REJECTION_CLASSES.filter((cls) => wireParams(cls).includes("type")).map(
     (cls) => JSON.stringify(wireCode(cls)),
   );
-  const errorImports = [
-    domainFloorCodes ? "DomainError" : null,
-    valueObjectInvariants ? "ValueObjectInvariantError" : null,
-  ].filter((n): n is string => n !== null);
   return `// Auto-generated.  Do not edit by hand.
 import { z } from "zod";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
-${errorImports.length > 0 ? `import { ${errorImports.join(", ")} } from "${NODE_MODULES.errors}";\n` : ""}${valueObjectInvariants || domainFloorCodes ? domainFloorProblemTs(valueObjectInvariants, domainFloorCodes) : ""}
+${valueObjectInvariants || domainFloorCodes ? domainFloorProblemTs(valueObjectInvariants, domainFloorCodes) : ""}
 /** An id on the wire: 32 hex digits in the dashed uuid layout, checked here so
  *  that a malformed id never reaches the database driver.
  *
@@ -1159,16 +1186,22 @@ function ownsIntervalTimers(system: { deployable: DeployableIR; sys: SystemIR })
   return ownedTimerSources(system).some((ts) => ts.cadence.kind === "every");
 }
 
-/** The timer bookkeeping tables a clock reset clears: a period claimed in the
- *  moved clock's future would otherwise hold the timer back. */
-function claimedTimerTables(
+/** What a clock reset does to the timers' bookkeeping: a period or a scheduled
+ *  time claimed in the moved clock's future would otherwise hold the timer
+ *  back.  An `every:` claim is dropped, so the current period fires; a `cron:`
+ *  mark comes back to the wall clock, so no past time fires. */
+function timerClockResets(
   system: { deployable: DeployableIR; sys: SystemIR },
   tables: SystemTables,
 ): string[] {
   const timers = ownedTimerSources(system);
   return [
-    ...(timers.some((t) => t.cadence.kind !== "cron") ? [tables.ref("timer")] : []),
-    ...(anyTimerUsesCron(timers) ? [tables.ref("timerRuns")] : []),
+    ...(timers.some((t) => t.cadence.kind !== "cron")
+      ? [`delete from ${tables.ref("timer")}`]
+      : []),
+    ...(anyTimerUsesCron(timers)
+      ? [`update ${tables.ref("timerRuns")} set last_fired_at = now()`]
+      : []),
   ];
 }
 
@@ -1384,6 +1417,7 @@ export function generateTypeScriptForContexts(
       // stays byte-identical.
       handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
       refusesInBlocks,
+      !!system?.sys.tenancy,
     ),
   );
   // The server never translates a response: every refusal carries the
@@ -1480,6 +1514,7 @@ export function generateTypeScriptForContexts(
       : undefined;
   /** The tenant registry's database, on a deployable with several. */
   const registryDatabase = databaseOfContext(registryContextName(system.sys));
+  const membershipDatabase = databaseOfContext(membershipRole(system.sys)?.context.name);
   /** Repositories, the bodies of handlers and workflows, the reads of a projection and a
    *  request with a key run on a `work`. */
   const usesWork =
@@ -1674,7 +1709,7 @@ export function generateTypeScriptForContexts(
             ...resultRevival(answer.type, answerContexts),
           }
         : answer.kind === "instance-id"
-          ? { resultTs: renderTsType(answer.type) }
+          ? { resultTs: renderModuleType(answer.type) }
           : {}),
     });
   }
@@ -1853,11 +1888,19 @@ export function generateTypeScriptForContexts(
     const bus = buildContextBusFile(ctx, dispatch.entries);
     out.set(bus.path, bus.content);
   }
-  const explicitRouters: { fn: string; module: string; mountPath: string }[] = [];
-  for (const apiName of system.deployable.serves) {
-    const api = system.sys.apis.find((a) => a.name === apiName);
-    if (!api || api.routes.length === 0) continue;
-    const content = buildExplicitRoutesFile(
+  const servedApis = system.deployable.serves.flatMap(
+    (name) => system.sys.apis.find((a) => a.name === name && a.routes.length > 0) ?? [],
+  );
+  const rounds = mountRounds(
+    servedApis.map((a) => a.routes),
+    (r) => ({ method: r.method, path: `${API_BASE_PATH}${r.path}` }),
+    httpEntries(entrySurface({ deployable: system.deployable, contexts, sys: system.sys })).flatMap(
+      (e) => (e.kind === "explicitRoute" ? [] : [e.trigger]),
+    ),
+  );
+  const explicitRouters: ExplicitRouterMount[] = [];
+  for (const api of servedApis) {
+    const file = buildExplicitRoutesFile(
       api,
       api.routes,
       contexts,
@@ -1866,15 +1909,17 @@ export function generateTypeScriptForContexts(
       emitTrace,
       sentRecords,
       databaseOfContext,
+      (r) => rounds.get(r) ?? 0,
     );
-    if (!content) continue;
-    const slug = lowerFirst(api.name);
-    out.set(apiFiles(api.name).routes, content);
-    explicitRouters.push({
-      fn: `${slug}Routes`,
-      module: apiModules(api.name).routes,
-      mountPath: API_BASE_PATH,
-    });
+    if (!file) continue;
+    out.set(apiFiles(api.name).routes, file.content);
+    for (const router of file.routers) {
+      explicitRouters.push({
+        ...router,
+        module: apiModules(api.name).routes,
+        mountPath: API_BASE_PATH,
+      });
+    }
   }
   // File upload/download wiring: when this deployable hosts a
   // File-bearing aggregate AND binds an objectStore, `createApp` mounts the
@@ -1964,7 +2009,7 @@ export function generateTypeScriptForContexts(
       ...(usesWork ? { opensWork: true } : {}),
       ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
-        ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
+        ? { testClock: { timerResets: timerClockResets(system, systemTables) } }
         : {}),
       ...(system && (usesSettle(system.sys) || usesSendFaults(system.sys))
         ? {
@@ -2002,13 +2047,14 @@ export function generateTypeScriptForContexts(
         authRequired && system
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
           : undefined,
-      membershipDatabase: databaseOfContext(membershipRole(system.sys)?.context.name),
+      membershipDatabase,
       // A cross-tenant emit's partner check reads the partner rows where they are
       // hosted; elsewhere it has none to read and refuses (fail-closed).
       partnerLink:
         authRequired && system && systemHasCrossOrgEmits(system.sys)
           ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
+      partnerDatabase: databaseOfContext(systemPartnerLink(system.sys)?.context.name),
       ...(askedRegistry
         ? {
             bindTenantStates: bindTenantStatesLine(databaseOfContext(askedRegistry.context.name)),
@@ -2030,6 +2076,9 @@ export function generateTypeScriptForContexts(
       system.sys,
       !!noticeBackplane(channelBindings, system.deployable.name),
       channelBindings.some((b) => fansOutToReplicas(b, chPlan.streamedFromBroker)),
+      system.sys && requiresSignIn(system.deployable, system.sys)
+        ? visitorStreamTypes(merged, system.sys)
+        : undefined,
     );
     if (realtimeFile) {
       out.set(NODE_FILES.realtime, realtimeFile.routes);
@@ -2484,9 +2533,8 @@ export function generateTypeScriptForContexts(
         out.get(NODE_FILES.workflows) ?? "",
       ),
       // The project's own runner whenever it ships one (see `hasMigrations`).
-      ...(!usingMikro && (system.migrations?.length ?? 0) > 0
-        ? { migrator: NODE_MODULES.migrate }
-        : {}),
+      ...((system.migrations?.length ?? 0) > 0 ? { migrator: NODE_MODULES.migrate } : {}),
+      persistence: usingMikro ? "mikroorm" : "drizzle",
       // The auth layer is emitted below under the same condition.
       ...(authRequired && system.sys.user ? { user: testPrincipalShape(system.sys) } : {}),
     });
@@ -2603,10 +2651,7 @@ export function generateTypeScriptForContexts(
       crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
       several: allDatabases.length > 1,
       sentFromMember: systemSlots(system.sys.user).sentFrom,
-      doorReads: [
-        registryDatabase,
-        databaseOfContext(membershipRole(system.sys)?.context.name),
-      ].filter((name) => name !== undefined),
+      doorReads: [registryDatabase, membershipDatabase].filter((name) => name !== undefined),
       reacts:
         merged.eventSubscriptions.length > 0 ||
         merged.projections.some((p) => isMaterializedProjection(p) && p.handlers.length > 0),
@@ -2631,6 +2676,7 @@ export function generateTypeScriptForContexts(
       membershipFeedRoutes(surface, system.sys),
       usesWork,
       refusesInBlocks,
+      optionalSignInRoutes(surface),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
@@ -2764,11 +2810,15 @@ export function generateTypeScriptForContexts(
     const histories = passHistories(chainPasses(system.sys, system.migrations ?? []));
     const all = databasesOf(system.sys, system.deployable);
     const aged = agedTables(histories);
-    if (!closable && aged.length === 0) return undefined;
+    // MikroORM keeps one outbox row per event and no tenant on it.
+    const parkedIn =
+      !usingMikro && system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
+    if (!closable && aged.length === 0 && parkedIn === undefined) return undefined;
     return {
       persistence: usingMikro ? "mikroorm" : "drizzle",
       databases: all,
       aged,
+      ...(parkedIn === undefined ? {} : { parkedIn }),
       ...(closable
         ? {
             tenant: {
@@ -2784,7 +2834,12 @@ export function generateTypeScriptForContexts(
     };
   })();
   if (jobs) {
-    writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    if (jobs.tenant || jobs.aged.length > 0)
+      writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    if (jobs.parkedIn) {
+      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parkedIn));
+      out.set(NODE_FILES.deadLettersJob, renderParkedJob());
+    }
     out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
     if (jobs.tenant) out.set(NODE_FILES.purgeTenant, renderPurgeTenantJob(jobs.tenant));
     if (jobs.aged.length > 0) out.set(NODE_FILES.purgeAudit, renderPurgeAuditJob());
@@ -2866,7 +2921,11 @@ export function generateTypeScriptForContexts(
   // setting stops the process before it serves.
   const portFiles = emitPortsRuntime(system.sys, system.deployable, contexts);
   for (const [path, content] of portFiles) out.set(path, content);
-  if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
+  if (portFiles.size > 0) {
+    resourceImports.push(`import "${resourceModule("ports")}";`);
+    // For a hand-written adapter: nothing generated imports it.
+    out.set(NODE_FILES.fetchOutside, kitFile("node", NODE_FILES.fetchOutside));
+  }
   // What effect keys start with, where the request-key check or a body reads it.
   if ([...out.values()].some((text) => text.includes('/effect-keys"')))
     out.set(NODE_FILES.effectKeys, renderEffectKeys());
@@ -2907,6 +2966,9 @@ export function generateTypeScriptForContexts(
     if ([...out.values()].some((text) => text.includes(module)))
       out.set(file, kitFile("node", file));
   }
+  // `serve()` imports the check of what a request may carry.
+  if (out.has(NODE_FILES.route))
+    out.set(NODE_FILES.knownInput, kitFile("node", NODE_FILES.knownInput));
 
   // The test clock ships as kit source, only for a model whose tests move time.
   if (system && usesTestClock(system.sys)) {
@@ -2934,13 +2996,12 @@ export function generateTypeScriptForContexts(
         systemTables,
         usesTestClock(system.sys),
         authRequired,
-        usingMikro,
       ),
     );
     writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
     if (anyTimerUsesCron(ownedTimers)) {
-      out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
+      out.set(schedulerFile("cron-tick"), kitFile("node", schedulerFile("cron-tick")));
     }
     if (ownedTimers.some((t) => t.cadence.kind !== "cron")) {
       out.set(schedulerFile("interval-tick"), kitFile("node", schedulerFile("interval-tick")));
@@ -2987,6 +3048,17 @@ export function generateTypeScriptForContexts(
 
   const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));
   if (storedNumbers.size > 0) out.set(NODE_FILES.storedNumbers, renderStoredNumbers(storedNumbers));
+
+  // A `long` has its JSON form from this module, so the app loads it first.
+  if ([...contexts, system.sys.user].some(holdsLong)) {
+    out.set(NODE_FILES.long, renderLongModule());
+    const app = out.get(NODE_FILES.hostApp);
+    if (app)
+      out.replace(
+        NODE_FILES.hostApp,
+        app.replace(/^import /m, `import "${NODE_MODULES.long}";\nimport `),
+      );
+  }
 
   // A typed api client reading a callee's money imports the schema helper too.
   const projectUsesMoney =
@@ -3107,6 +3179,7 @@ export function generateTypeScriptForContexts(
     ),
     orgAdmission: admission,
     ...(registryDatabase === undefined ? {} : { registryDatabase }),
+    ...(membershipDatabase === undefined ? {} : { membershipDatabase }),
     dropsClosedOrgs: closable !== undefined,
     ...(databases ? { databases } : {}),
   };
@@ -3144,10 +3217,7 @@ export function generateTypeScriptForContexts(
   // re-exports them all.
   const portsOf = contexts.flatMap((c) => {
     const names = new Set(c.aggregates.map((a) => a.name));
-    const file = renderRepositoryPortsFile(
-      portSpecs.filter((p) => names.has(p.aggName)),
-      c,
-    );
+    const file = renderRepositoryPortsFile(portSpecs.filter((p) => names.has(p.aggName)));
     return file ? [{ c, file }] : [];
   });
   const scopesOf = contexts.flatMap((c) => {
@@ -3283,8 +3353,6 @@ function projectPackageJson(
     : { ...pins.dependencies };
   const devDependencies = {
     ...(mikro ? { ...devDepsNoDrizzle } : { ...pins.devDependencies }),
-    // pg-boss (the durable cron-timer store, scheduling.md) ships its
-    // own types, so no @types devDep is needed for the timer path.
     // Types for the amqplib broker dep — devDep so the
     // generated project's `tsc --noEmit` resolves `import amqp from "amqplib"`.
     ...(opts.withRabbitChannels ? { "@types/amqplib": "0.10.8" } : {}),
@@ -3337,11 +3405,9 @@ function projectPackageJson(
           // OIDC token verification (D-AUTH-OIDC) — jose owns JWKS fetch +
           // signature/claims validation in the generated verifier.
           ...(opts.withOidc ? { jose: JOSE_VERSION } : {}),
-          // Durable timer scheduler (scheduling.md) — pg-boss runs
-          // cron: timers as Postgres-backed durable jobs (single-fire + retry);
-          // cron-parser computes the previous boundary for the coalesce-once
-          // catch-up.  An `every:`-only deployable needs neither (in-process).
-          ...(opts.withCronTimers ? { "pg-boss": "12.38.0", "cron-parser": "5.10.2" } : {}),
+          // cron-parser reads a `cron:` timer's scheduled times; an
+          // `every:`-only deployable needs no dependency.
+          ...(opts.withCronTimers ? { "cron-parser": "5.10.2" } : {}),
           // Broker transport — ioredis (MIT, design §6a)
           // speaks RESP to the compose-provisioned Valkey sidecar.
           ...(opts.withRedisChannels ? { ioredis: "5.11.1" } : {}),
@@ -3714,6 +3780,8 @@ interface ProjectEntryConfig {
   readonly orgAdmission?: OrgAdmission;
   /** The tenant registry's database, on a deployable with several. */
   readonly registryDatabase?: string;
+  /** The memberships' database, likewise. */
+  readonly membershipDatabase?: string;
   /** A tenant can be closed (`hostedClosableRegistry`): every delivery path runs
    *  behind `dropClosedOrgs`. */
   readonly dropsClosedOrgs: boolean;
@@ -3740,7 +3808,7 @@ function indentBlock(text: string): string {
  *
  * `opts` carries the browser's answers, each defaulting to the deployed
  * behaviour: `infra: "in-process"` (no broker and no second Postgres connection — the
- * brokers become one in-memory transport and `cron:` timers run in-process),
+ * brokers become one in-memory transport),
  * and `channelTransport` (the seam an emulated broker plugs into).
  */
 function renderProjectBootTs(cfg: ProjectEntryConfig): string {
@@ -3800,10 +3868,10 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         "// The tenant gate asks the tenancy registry whether the caller can read the",
         "// requested tenant's row.",
         `${middleware("registerOrgRegistry")}({`,
-        `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${cfg.registryDatabase === undefined ? "(handle ?? db) as typeof db" : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(cfg.registryDatabase)}, handle)`}, org),`,
+        `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${readingBeside(cfg.registryDatabase)}, org),`,
         ...(admission.membership
           ? [
-              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(db, ${T.systemScope}("tenant gate")).isActive(user, org),`,
+              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(${connectionOf(cfg.membershipDatabase)}, ${T.systemScope}("tenant gate")).isActive(user, org),`,
             ]
           : []),
         "});",
@@ -3812,7 +3880,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
               "",
               "// A switch to a tenant other than the home tenant writes the access record.",
               `${middleware("registerAccessRecorder")}({`,
-              `  record: (actor, org, reason) => ${orgsStore("openOrgs")}(db, ${T.systemScope}("access record")).recordEntry(actor, org, reason),`,
+              `  record: (actor, org, reason) => ${orgsStore("openOrgs")}(${connectionOf(cfg.registryDatabase)}, ${T.systemScope}("access record")).recordEntry(actor, org, reason),`,
               "});",
             ]
           : []),
@@ -3883,6 +3951,16 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     cfg.dropsClosedOrgs
       ? `${T.dropClosedOrgs}(${dispatcher}${handle === undefined ? "" : `, ${handle}`})`
       : dispatcher;
+  // A tick goes out the way a command's events do: a durable one is captured
+  // in the outbox, a broker-bound one published.
+  const timerChain = (): string => {
+    const captured = outboxRelay
+      ? `${T.createOutboxDispatcher}(db, inProcessEvents)`
+      : "inProcessEvents";
+    return timerTicksOverBroker
+      ? `${T.channelPublishTee}(channelTransports, ${captured})`
+      : captured;
+  };
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
 const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
@@ -4004,15 +4082,10 @@ const stopOutboxRelay = (): void => {
 }${
   hasTimers
     ? `// Timer sources: infrastructure fires tick events on a
-// wall-clock cadence.  cron: timers run on pg-boss (durable, retried,
-// single-fire across replicas); every: timers run in-process under an
-// advisory lock.  \`infra: "in-process"\` runs both in this process alone:
-// no pg-boss (it opens its own Postgres connection) and no lock.
-const stopTimers = await ${T.startTimerScheduler}(db, ${
-        timerTicksOverBroker
-          ? `${T.channelPublishTee}(channelTransports, inProcessEvents)`
-          : "inProcessEvents"
-      }, { infra: opts.infra });
+// wall-clock cadence.  A tick is an ordinary event, raised once for its
+// scheduled time or period across replicas: a durable one is recorded in the
+// outbox, like a command's events.
+const stopTimers = await ${T.startTimerScheduler}(db, ${timerChain()});
 `
     : ""
 }`;
@@ -4096,8 +4169,8 @@ import { createApp } from "${NODE_MODULES.hostApp}";
  *  behaviour; a host with no broker or no second Postgres connection sets them. */
 export interface BootOptions {
   /** \`"external"\` (default): broker drivers from CHANNEL_*_URL and
-   *  pg-boss for \`cron:\` timers.  \`"in-process"\`: one in-memory transport for
-   *  every channel binding and an in-process \`cron:\` loop — no durability,
+   *  timers over the database.  \`"in-process"\`: one in-memory transport for
+   *  every channel binding — no durability,
    *  no retry, no cross-replica single-fire. */
   infra?: "external" | "in-process";${
     cfg.databases
@@ -4159,7 +4232,7 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
           `if (!process.env.${env}) {`,
           `  throw new Error("${env} is required: the connection of database '${dbase.name}'.");`,
           "}",
-          `const orm${i + 1} = await MikroORM.init(mikroConfigFor(process.env.${env}, ${JSON.stringify(dbase.name)}));`,
+          `const orm${i + 1} = await ${T.MikroORM}.init(${ref(tsNamed(NODE_MODULES.mikroConfig, "mikroConfigFor"))}(process.env.${env}, ${JSON.stringify(dbase.name)}));`,
           `const db${i + 1} = orm${i + 1}.em;`,
         );
       return lines(
@@ -4175,7 +4248,7 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
         "    reason: err instanceof Error ? err.message : String(err),",
         "  });",
         "});",
-        `const db${i + 1} = drizzle(pool${i + 1}, { schema });`,
+        `const db${i + 1} = ${T.drizzle}(pool${i + 1}, { ${T.schema} });`,
       );
     })
     .join("");
@@ -4192,25 +4265,14 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
   ].join("\n  ");
   // Persistence wiring (D-REALIZATION-AXES `persistence:`) — drizzle (pg pool +
   // boot-time migrate) vs mikroorm (MikroORM.init + the same boot-time migrate).
-  const importHeader = usingMikro
-    ? `import { serve } from "@hono/node-server";
-import { bootApp } from "${NODE_MODULES.hostBoot}";
-${MIKRO_INDEX_IMPORTS.join("\n")}${extra.length > 0 ? `\nimport { mikroConfigFor } from "${NODE_MODULES.mikroConfig}";` : ""}
-${migImport}import { baseLogger } from "${obsModule("log")}";
-import { shutdownTracing } from "${obsModule("tracing")}";`
-    : `import { drizzle } from "drizzle-orm/node-postgres";
-import pg from "pg";
-import { serve } from "@hono/node-server";
-import * as schema from "${NODE_MODULES.hostSchema}";
-import { bootApp } from "${NODE_MODULES.hostBoot}";
-${migImport}import { watchDatabase } from "${obsModule("database")}";
-import { baseLogger } from "${obsModule("log")}";
-import { shutdownTracing } from "${obsModule("tracing")}";`;
   const connectionBlock = usingMikro
     ? `// Persistence connection — owned by the mikroorm PersistenceAdapter\n// (MikroORM.init → EntityManager as \`db\`).\n${mikroConnectionSetup().join("\n")}`
     : `// Persistence connection — owned by the drizzle PersistenceAdapter\n// (DATABASE_URL guard → pg pool → pool-error logging → drizzle db).\n${DRIZZLE_CONNECTION_SETUP.join("\n")}`;
   return `// Auto-generated.
-${importHeader}
+import { serve } from "@hono/node-server";
+import { bootApp } from "${NODE_MODULES.hostBoot}";
+${migImport}import { baseLogger } from "${obsModule("log")}";
+import { shutdownTracing } from "${obsModule("tracing")}";
 ${resourceImportBlock}
 ${connectionBlock}${extraConnections}
 ${renderBootLock(usingMikro)}

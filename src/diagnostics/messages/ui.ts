@@ -29,6 +29,8 @@ export const messages = {
     `ui '${p.ui}' listens to '${p.event}', whose field '${p.field}' is \`sensitive(…)\`. A push to a browser is no audited read, so it may not carry the value. Drop the field from the event, and let the page read it (\`refetch(<Aggregate>)\`).`,
   "loom.ui-listener-row-ruled-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source not every signed-in user may read (a row rule, or a read gate on an event no tenant owns), so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
+  "loom.ui-listener-visitor-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
+    `ui '${p.ui}' is used without sign-in too and reads '${p.field}' of '${p.event}': a visitor receives that event as a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
   "loom.ui-slot-type": (p: {
     primitive: unknown;
     slot: unknown;
@@ -459,7 +461,7 @@ export const messages = {
     name: unknown;
   }) =>
     `reads projection '${p.member}' (\`${p.name}.${p.member}\`), which a ui ` +
-    `cannot consume. Only an UNKEYED QUERY-TIME projection (no 'keyed by', a 'from … select' ` +
+    `cannot consume. Only an UNKEYED QUERY-TIME projection (no 'key:', a 'from … select' ` +
     `comprehension — whole-table singleton or 'group by' list) is readable from a page today. ` +
     `A keyed projection returns rows parameterised by key and a folded one is read by key off ` +
     `its materialized table; neither has a frontend client yet, so this would emit an ` +
@@ -529,13 +531,9 @@ export const messages = {
     `compile error on React and Feliz, and nothing at all on Vue / Svelte / Angular / ` +
     `Flutter.  Move the shared markup into a \`component … { body: … Slot { } }\` and ` +
     `have the page call it with the content as extra positional arguments.`,
-  // Every frontend resolves a `match await` subject to an aggregate instance
-  // operation and renders nothing else.
   "loom.async-effect-subject-unsupported": (p: { uiName: unknown; reason: unknown }) =>
-    `\`match await …\` (an async effect) on ui '${p.uiName}' cannot be rendered by ANY ` +
-    `frontend — ${p.reason}.  Every frontend resolves the awaited subject the same way, so ` +
-    `this is not a per-target limit: write \`match await <api>.<Agg>.<op>(args?) { <Variant> ` +
-    `b => … … else? => … }\` — an aggregate instance operation (with or without params), one ` +
-    `or more named success/error arms, and an optional \`else\`.  To await a workflow or a ` +
-    `collection read, drive it through a form primitive (WorkflowForm / QueryView) instead.`,
+    `\`match await …\` on ui '${p.uiName}' sends nothing: ${p.reason}.  Await a write an api ` +
+    `routes, \`match await <Api>.<operation>(…) { <Answer> a => … else => … }\`: a create, an ` +
+    `operation, a \`commandHandler\` or a workflow start.  Its success arm names what the route ` +
+    `answers, \`Ok\` when it answers nothing.  A read goes in a \`QueryView\`.`,
 } satisfies Record<string, MessageEntry>;

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { clientWorkflows } from "../../../src/generator/_frontend/contract.js";
 import {
   buildWorkflowsApiModule,
-  workflowsModuleScope,
+  workflowsModuleScopeOfContract,
 } from "../../../src/generator/_frontend/workflows-module.js";
 import { buildFrontendContract } from "../../../src/ir/contract/frontend-contract.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
@@ -41,7 +41,7 @@ const COMMAND_ONLY = `
       return o.id
     }
 
-    workflow placeOrder transactional {
+    workflow placeOrder transactional: default {
       create(total: int) { send CreateOrder { total: total } }
     }
   }}
@@ -54,12 +54,10 @@ async function apiModule(srcText: string): Promise<string> {
   const loom = enrichLoomModel(lowerModel(model));
   const contexts = allContexts(loom);
   const contract = buildFrontendContract(loom, theSystem(loom));
+  const names = contexts.map((c) => c.name);
   return buildWorkflowsApiModule(
-    clientWorkflows(
-      contract,
-      contexts.map((c) => c.name),
-    ),
-    workflowsModuleScope(contexts),
+    clientWorkflows(contract, names),
+    workflowsModuleScopeOfContract(contract, names, []),
   );
 }
 

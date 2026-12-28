@@ -21,6 +21,7 @@ import { claimAwareView } from "../ir/plan/absent-claims.js";
 import { withoutBaseReadHandlers, withoutBaseReadRoutes } from "../ir/plan/base-reads.js";
 import { withChangeAuditAsAudited } from "../ir/plan/frozen-change-audit.js";
 import { withoutScaffoldedHandlers, withScaffoldedApiDerived } from "../ir/plan/frozen-scaffold.js";
+import { withLongWidenings } from "../ir/plan/long-widening.js";
 import {
   scaffoldedQueryRoutes,
   withoutScaffoldedQueryReads,
@@ -41,11 +42,12 @@ const isFrozen = (d: Pick<DeployableIR, "platform">): boolean =>
   factsFor(d.platform)?.frozen === true;
 
 /** A tenancy's view of the system as `d` renders it: a live target reads the
- *  authorization predicates with the absent-claim rule written into them. */
+ *  authorization predicates with the absent-claim rule written into them, and
+ *  the implicit conversions between `int`, `long` and `decimal` written out. */
 export function viewForEmission(sys: EnrichedSystemIR, d: DeployableIR): EnrichedSystemIR {
   const frozen =
     isFrozen(d) || mountedUis(sys, d).some(({ fw }) => frozenUiTarget(fw, d) !== undefined);
-  return frozen ? sys : claimAwareView(sys);
+  return frozen ? sys : withLongWidenings(claimAwareView(sys));
 }
 
 /** `ctx` as deployable `d` emits it, `apis` being the system's apis. */

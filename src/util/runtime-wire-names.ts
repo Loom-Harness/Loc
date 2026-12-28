@@ -25,7 +25,14 @@ export const RUNTIME_HEADERS = {
   /** The effect key a mutating call carries; the callee answers each key once
    *  (`src/ir/plan/effect-key.ts`). */
   idempotencyKey: "idempotency-key",
+  /** Whose session it is.  `/auth/me` answers it, a page sends it back, and the
+   *  api refuses a request of a page another user of the browser opened. */
+  sessionUser: "x-session-user",
 } as const;
+
+/** The query parameter an event stream names its page's user in: a browser opens
+ *  one without headers (`RUNTIME_HEADERS.sessionUser` elsewhere). */
+export const SESSION_USER_PARAM = "sessionUser";
 
 /** Headers a route's binding block may not name, on the request or the reply
  *  side: the runtime reads or writes them itself (credentials, the tenant switch,
@@ -87,6 +94,9 @@ export const RUNTIME_ENV = {
   maxBodyBytes: "MAX_BODY_BYTES",
   /** The largest file upload in bytes. */
   maxUploadBytes: "MAX_UPLOAD_BYTES",
+  /** The internal hosts `fetchOutside` may call: comma-separated, each `host`
+   *  or `host:port`. */
+  outsideFetchAllow: "OUTSIDE_FETCH_ALLOW",
 } as const;
 
 /** The scrape token the generated compose stack sets on each live backend and

@@ -142,7 +142,7 @@ export interface FelizRead {
    *  id like a byId, so `UrlChanged` resets and `pageCmd` refires it on every
    *  entry, which is where an op's `Done` lands (it navigates).  Decodes the
    *  `{ allowed }` body to a `bool`; the view disables the trigger on
-   *  `Loaded false`.  Carries the op's URL segment (`snake(routeSlug ?? name)`). */
+   *  `Loaded false`.  Carries the op's URL segment (`snake(name)`). */
   gateProbe?: { opPath: string };
   /** A query-time PROJECTION read (M-T1.3) rather than an aggregate
    *  read.  It is SINGLE-shaped like a byId (`Remote<'T option>`, rendered by
@@ -874,7 +874,7 @@ export interface FelizOperationForm extends FormRecord {
   doneMsg: string;
   /** Collection base route (`/api/products`) — the api fn appends `/<id>/<op>`. */
   route: string;
-  /** The op's URL path segment (`rename` — `snake(routeSlug ?? name)`). */
+  /** The op's URL path segment (`rename` — `snake(name)`). */
   opPath: string;
   /** `Router.navigate` segments after success (`["products"]`). */
   navigateSegs: string[];
@@ -920,7 +920,7 @@ export interface FelizAction {
   doneMsg: string;
   /** Collection base route (`/api/products`) — the api fn appends `/<id>/<op>`. */
   route: string;
-  /** The op's URL path segment (`activate` — `snake(routeSlug ?? name)`). */
+  /** The op's URL path segment (`activate` — `snake(name)`). */
   opPath: string;
   /** Button label (`Activate` — `humanize(op)`). */
   label: string;
@@ -2105,7 +2105,7 @@ export interface FelizAsyncEffect {
   apiFn: string;
   /** Collection base route (`/api/orders`) — the api fn appends `/<id>/<opPath>`. */
   route: string;
-  /** The op's URL path segment (`reserve` — `snake(routeSlug ?? name)`). */
+  /** The op's URL path segment (`reserve` — `snake(name)`). */
   opPath: string;
   /** True when the outcome is a discriminated union (more than one named arm) —
    *  drives the DU type + per-case Msg/decode wrapping.  A single named arm stays

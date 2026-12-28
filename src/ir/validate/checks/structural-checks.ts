@@ -1,3 +1,4 @@
+import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { loweredUniqueKey } from "../../types/lowered.js";
 import { forEachModelExpr } from "../../util/model-exprs.js";
 
@@ -15,9 +16,8 @@ import { tableNameFor } from "../../../util/storage-names.js";
 import { buildCreateInput } from "../../enrich/wire-projection.js";
 import { SHARED_UNITS } from "../../plan/code-layout.js";
 import { formResultSitesOf } from "../../plan/form-result.js";
-import { awaitsNothing, foldedEventNames, writeAnswersNothing } from "../../plan/index.js";
+import { awaitedAnswer, foldedEventNames, writeAnswersNothing } from "../../plan/index.js";
 import type {
-  AggregateIR,
   BoundedContextIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -48,6 +48,7 @@ import {
   walkWorkflowStmtsDeep,
 } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { typeText } from "./page-call-checks.js";
 import { walkExpr } from "./shared.js";
 import { checkVariantMatchShape } from "./variant-match-shape.js";
 // ---------------------------------------------------------------------------
@@ -781,7 +782,8 @@ export function validateExprIntegrity(loom: EnrichedLoomModel, diags: LoomDiagno
 //   * loom.match-unknown-variant    (ERROR)   — an arm names a type outside the
 //                                               subject's union variant set.
 //   * loom.match-duplicate-variant  (ERROR)   — same variant matched twice.
-//   * loom.match-non-exhaustive     (WARNING) — arms miss a variant and no else.
+//   * loom.match-non-exhaustive     (ERROR)   — arms miss a variant and no else;
+//                                               a WARNING on the statement form.
 // The AST validator owns the syntactic constraints (empty match,
 // subject-not-simple); these are the type-grounded ones.
 // ---------------------------------------------------------------------------
@@ -789,17 +791,22 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
   // An `onResult:` arm set over a write that answers nothing matches its
   // outcome, not a union: gated here as that, and skipped by the generic walk.
   const onResultOfNothing = new Set<ExprIR>();
+  // The arms of every other `onResult:` run effects, so it gives no value.
+  const onResultMatches = new Set<ExprIR>();
   for (const sys of loom.systems) {
     for (const ui of sys.uis) {
       for (const f of formResultSitesOf(ui)) {
         const match = f.onResult.kind === "lambda" ? f.onResult.body : undefined;
-        if (match?.kind !== "match" || !f.write) continue;
+        if (match?.kind !== "match") continue;
+        onResultMatches.add(match);
+        if (!f.write) continue;
         if (!writeAnswersNothing(sys, f.write.aggregate, f.write.verb)) continue;
         onResultOfNothing.add(match);
         checkVariantMatchShape(
           {
             arms: match.variantArms,
             hasElse: match.otherwise !== undefined,
+            isValue: false,
             answersNothing: true,
           },
           `${ui.name}/${f.site}`,
@@ -816,7 +823,12 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
       // gets exactly the same ones — see that module's header for the reach
       // gap this closes (audit finding F56).
       checkVariantMatchShape(
-        { subjectType: e.subjectType, arms: e.variantArms, hasElse: e.otherwise !== undefined },
+        {
+          subjectType: e.subjectType,
+          arms: e.variantArms,
+          hasElse: e.otherwise !== undefined,
+          isValue: !onResultMatches.has(e),
+        },
         source,
         diags,
       );
@@ -836,7 +848,12 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
         walkStmtsDeep(top, (s) => {
           if (s.kind !== "variant-match") return;
           checkVariantMatchShape(
-            { subjectType: s.subjectType, arms: s.arms, hasElse: s.elseBody !== undefined },
+            {
+              subjectType: s.subjectType,
+              arms: s.arms,
+              hasElse: s.elseBody !== undefined,
+              isValue: false,
+            },
             `${ctx.name}/${where}`,
             diags,
           );
@@ -848,7 +865,12 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
         walkWorkflowStmtsDeep(top, (s) => {
           if (s.kind !== "variant-match") return;
           checkVariantMatchShape(
-            { subjectType: s.subjectType, arms: s.arms, hasElse: s.elseBody !== undefined },
+            {
+              subjectType: s.subjectType,
+              arms: s.arms,
+              hasElse: s.elseBody !== undefined,
+              isValue: false,
+            },
             `${ctx.name}/${where}`,
             diags,
           );
@@ -873,14 +895,11 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
   }
 
   // The STATEMENT form in a page / component / store action (`match await
-  // <api>.<Agg>.<op>(…) { … }`) — the three `ActionIR` carriers are its
-  // frontend surface.  Its `subjectType` is now the
-  // awaited operation's declared return type (the single typing pass,
-  // M-T5.47 cutover 3b; gates wired by M-T5.43 V14), so the unknown / duplicate / non-exhaustive
-  // gates run on it exactly as on the expression form.  A NON-union subject is
-  // deliberately not reported here: every such statement subject is already
-  // refused by the shape gate `loom.async-effect-subject-unsupported`
-  // (store-checks.ts) or is an op returning a single type, and reporting
+  // <Api>.<operation>(…) { … }`).  Its variants are what the route answers per
+  // the api contract (`awaitedAnswer`), so the unknown / duplicate /
+  // non-exhaustive gates run on it as on the expression form.  A subject that
+  // is no routed write is the shape gate's
+  // (`loom.async-effect-subject-unsupported`, store-checks.ts), and naming
   // `loom.match-non-union-subject` too would name two blockers for one line.
   for (const sys of loom.systems) {
     for (const ui of sys.uis) {
@@ -895,15 +914,21 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
           for (const top of action.body) {
             walkStmtsDeep(top, (s) => {
               if (s.kind !== "variant-match") return;
-              const answersNothing = awaitsNothing(sys, s.subject);
+              const answer = awaitedAnswer(sys, s.subject);
+              const answersNothing = answer.kind === "none";
               const hasOk = s.arms.some((a) => a.ok);
-              if (!answersNothing && !hasOk && s.subjectType?.kind !== "union") return;
+              const subjectType = answer.kind === "value" ? variantsOf(answer.type) : s.subjectType;
+              if (!answersNothing && !hasOk && subjectType?.kind !== "union") return;
               checkVariantMatchShape(
                 {
-                  subjectType: s.subjectType,
+                  subjectType,
                   arms: s.arms,
                   hasElse: s.elseBody !== undefined,
+                  isValue: false,
                   answersNothing,
+                  ...(answer.kind === "value" && answer.type.kind !== "union"
+                    ? { answers: typeText(answer.type) }
+                    : {}),
                 },
                 source,
                 diags,
@@ -914,6 +939,14 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
       }
     }
   }
+}
+
+/** The variants of an awaited answer: its union's, `T` and `none` of a `T?`,
+ *  and a plain answer as the only variant. */
+function variantsOf(t: TypeIR): TypeIR {
+  if (t.kind === "union") return t;
+  const variants: TypeIR[] = t.kind === "optional" ? [t.inner, { kind: "none" }] : [t];
+  return { kind: "union", variants };
 }
 
 /** Flag every expression in a function body — the expression form walks the
@@ -1180,55 +1213,26 @@ export function validateCurrentUserScope(ctx: BoundedContextIR, diags: LoomDiagn
 }
 
 // ---------------------------------------------------------------------------
-// What a state-based canonical `create` / `destroy` BODY renders, and the
-// honest gap for the rest.
+// What a canonical `destroy` body renders: its `requires` gate, hoisted to
+// each backend's chokepoint (403), and nothing else, on any persistence shape.
+// A statement nothing renders would silently not run (a guard that never
+// checks, a side effect that never happens), so each is a named error instead.
 //
-// A `requires` is hoisted to each backend's chokepoint (403).  A `create` body
-// additionally renders its `precondition`s, `emit`s and `let`s
-// (`createBodyStatements`, `src/ir/util/op-gates.ts`) against the constructed
-// instance — the 422 / event an operation body produces.  Everything else is
-// NOT rendered: a destroy body beyond its gate, and in a create any
-// assignment the factory does not already reproduce, any `+=` / `-=`, call,
-// `if` or `match`.  A statement nothing renders would silently not run — a
-// guard that never checks, a side effect that never happens — so each is a
-// named error instead.
-//
-// EVENT-SOURCED creates are exempt: their body is the `_init` fold, a
-// different path that renders `emit` and the rest.
+// A `create` body runs whole (`createBodyStatements`, `src/ir/util/op-gates.ts`;
+// an event-sourced one is its `_init` fold).
 // ---------------------------------------------------------------------------
 
-/** What the author loses for each statement kind a lifecycle body can hold.
- *  An `assign` is judged separately below: `field := <same-named param>` is
- *  redundant with the field-derived input and therefore harmless, while any
- *  other RHS is a real drop.
- *
- *  EXHAUSTIVE by construction — a `switch` with no `default`, so a new
- *  `StmtIR` kind is a compile error here rather than a statement that silently
- *  falls through and reports nothing.  The previous shape was a
- *  `Partial<Record<…>>` plus an `assign` fallback, which quietly passed `add` /
- *  `remove` / `call` / `expression` / `variant-match`: a
- *  `create { files.put("x", name) }` was exactly as dropped as an `emit` and
- *  said nothing.  That is the same silence this whole check exists to end. */
-function droppedStmtReason(kind: StmtIR["kind"], label: "create" | "destroy"): string | null {
-  const subject = label === "create" ? "construction" : "deletion";
+/** What the author loses for each statement kind a `destroy` body can hold.
+ *  Exhaustive, with no `default`: a new `StmtIR` kind is a compile error here
+ *  rather than a statement that is dropped without a word. */
+function droppedStmtReason(kind: StmtIR["kind"]): string | null {
   switch (kind) {
-    // `requires` is RENDERED now (M-T3.16 step 5) — every backend evaluates a
-    // canonical create/destroy gate at its own chokepoint (Hono/FastAPI route,
-    // .NET command handler, Java service, Phoenix CONTEXT) and denies with 403,
-    // which `errorStatuses(<kind>, guarded)` declares.  What the guard may READ
-    // is enforced separately by `loom.lifecycle-guard-unreadable` below, and an
-    // EVENT-SOURCED lifecycle guard is refused by
-    // `loom.target-unsupported#lifecycle-guard-event-sourced` — so the only `requires` that
-    // reaches here is one an emitter actually renders.  Reporting it as dropped
-    // would make the emitted gate unreachable from any valid source.
     case "requires":
       return null;
-    // A create body renders these against the constructed instance
-    // (`RENDERED_CREATE_STMT_KINDS`); a destroy body does not.
     case "precondition":
-      return label === "create" ? null : `the guard never runs — ${subject} is left unchecked`;
+      return "the guard never runs — deletion is left unchecked";
     case "emit":
-      return label === "create" ? null : "the domain event is never published";
+      return "the domain event is never published";
     case "add":
     case "remove":
       return "the collection mutation never runs";
@@ -1241,73 +1245,13 @@ function droppedStmtReason(kind: StmtIR["kind"], label: "create" | "destroy"): s
     case "if":
       return "the branch never runs";
     case "assign":
-      return label === "create"
-        ? "the assignment never runs — the field takes its value from the create input, or its declared default, instead"
-        : "the assignment never runs";
+      return "the assignment never runs";
     // `let` binds a local that only the dropped statements could read, so it is
     // not observable on its own; `return` is not admissible in a lifecycle body.
     case "let":
     case "return":
       return null;
   }
-}
-
-/**
- * An `assign` whose effect the emitted create ALREADY reproduces, by one of the
- * two routes that exist:
- *
- *   1. `field := <same-named param>` — the field-derived input supplies it, so
- *      the statement is a no-op restatement of the wire contract.  This is the
- *      dominant idiom in the repo (29 of 30 create-body statements).
- *   2. `field := <literal>` where the FIELD declares that same literal as its
- *      default (`status: int = 0`) — the default reaches the wire schema
- *      (`z.coerce.number().int().default(0)`) and the factory, so the statement
- *      changes nothing.
- *
- * Both matter because flagging them would report a drop that alters no
- * behaviour — and a diagnostic that fires where nothing is lost trains readers
- * to ignore it, which is how the ORIGINAL silence got established.  Anything
- * else (a literal with no matching field default, a computed expression) really
- * is lost.
- */
-const NUMERIC_LITS = new Set(["int", "long", "decimal", "money"]);
-
-/** Structural equality over two lowered expressions, ignoring source spans.
- *
- *  Numeric literals compare by VALUE, not spelling — a field defaulted `0` and
- *  a body writing `0.0` (or `0.00` into a money slot) restate the same thing.
- *  Everything else compares by SHAPE, which is the part a literal-only compare
- *  got wrong: an enum default (`priority: Priority = Priority.low`) lowers to a
- *  member ref, not a literal, so restating it in the body reported a drop where
- *  nothing was lost — and that spelling is the one this check's own fixtures
- *  were rewritten into.  Same for a value-object default (`total: Money =
- *  Money { … }`). A diagnostic that fires where nothing is lost is what trains
- *  readers to ignore it. */
-function sameEffectValue(a: ExprIR, b: ExprIR): boolean {
-  if (a.kind === "literal" && b.kind === "literal") {
-    if (NUMERIC_LITS.has(a.lit) && NUMERIC_LITS.has(b.lit)) {
-      return Number(a.value) === Number(b.value);
-    }
-    return a.lit === b.lit && a.value === b.value;
-  }
-  const strip = (e: ExprIR): string =>
-    JSON.stringify(e, (k, v) => (k === "origin" ? undefined : v));
-  return strip(a) === strip(b);
-}
-
-function assignEffectReproduced(s: StmtIR, agg: AggregateIR): boolean {
-  if (s.kind !== "assign") return false;
-  const target = s.target.segments;
-  if (target.length !== 1) return false;
-  const name = target[0];
-  // `field := <same-named PARAM>`.  The `refKind` test is load-bearing: a `let`
-  // that shadows the field name reads identically here —
-  //     create(code: string, qty: int) { let total = qty * 2  total := total }
-  // — but is a real computed drop, and exempting by NAME alone silently passed
-  // exactly the case this check exists to catch.
-  if (s.value.kind === "ref" && s.value.name === name && s.value.refKind === "param") return true;
-  const dflt = agg.fields.find((f) => f.name === name)?.default;
-  return dflt !== undefined && sameEffectValue(dflt, s.value);
 }
 
 /**
@@ -1321,10 +1265,8 @@ function assignEffectReproduced(s: StmtIR, agg: AggregateIR): boolean {
  * symbol` on Java, CS1061 on .NET, `F821 Undefined name self` on Python).  A
  * contract nothing enforces is a comment.
  *
- *   create  — `currentUser` only.  There is no instance until the factory
- *             runs, and the emitted `POST /<aggs>` takes the FIELD-DERIVED
- *             create input rather than the declared parameter list, so a
- *             `param` ref has no wire slot to read either.
+ *   create  — `currentUser` and the params the request carries.  There is no
+ *             instance until the factory runs.
  *   destroy — `currentUser` plus `this`.  The caller already loads the row for
  *             its 404 probe, so the loaded aggregate is a legitimate receiver.
  *             `param` is still out: a DELETE carries no body.
@@ -1512,7 +1454,10 @@ export function validateLifecycleBodyDropped(
         const illegal = lifecycleGuardIllegalReads(
           s.expr,
           label,
-          new Set(buildCreateInput(agg).map((f) => f.field.name)),
+          new Set([
+            ...buildCreateInput(agg).map((f) => f.field.name),
+            ...inputOnlyCreateParams(agg).map((p) => p.name),
+          ]),
         );
         if (illegal.length === 0) continue;
         // Two literal `diagMessage` keys, and two pushes rather than one
@@ -1543,24 +1488,17 @@ export function validateLifecycleBodyDropped(
           });
         }
       }
-      // ── the DROPPED body ───────────────────────────────────────────────
-      // Event-sourced CREATES are rendered, so they are exempt HERE and only
-      // here.  (Their destroy is not rendered on any persistence shape, which is
-      // why the exemption scopes to the create arm.)
-      if (label === "create" && esCreateRendered) continue;
+      if (label === "create") continue;
       for (const s of action?.statements ?? []) {
-        if (assignEffectReproduced(s, agg)) continue;
-        const reason = droppedStmtReason(s.kind, label);
+        const reason = droppedStmtReason(s.kind);
         if (!reason) continue;
         diags.push({
           severity: "error",
           code: "loom.lifecycle-body-dropped",
           message: diagMessage("loom.lifecycle-body-dropped", {
             agg: agg.name,
-            label,
             kind: s.kind,
             reason,
-            plural: tableNameFor(agg.name),
           }),
           source: `${ctx.name}/aggregate ${agg.name}.${label}`,
           origin: agg.origin,

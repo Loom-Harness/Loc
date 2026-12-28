@@ -33,7 +33,7 @@ system ChangeThenRemove {
 
       criterion Named(n: string) of Account = this.name == n
 
-      projection Renames keyed by account {
+      projection Renames key: account {
         account: Account id
         last: string
         on(r: Renamed) { last := r.name }

@@ -110,6 +110,14 @@ export const LogEvents = {
   // leave a misconfigured `aud` / issuer with no trace in the log at all —
   // `debug`, because an expired token is routine traffic, not an incident.
   authTokenRejected: { event: "auth_token_rejected", level: "debug", fields: ["reason"] },
+  // A token carries a claim in another type than the model declares, or lacks a
+  // required one: that provider's callers get 401 until the mapping is fixed.
+  // Logged once per claim and arrived type, and never with the value.
+  authClaimMismatch: {
+    event: "auth_claim_mismatch",
+    level: "warn",
+    fields: ["claim", "declared", "arrived"],
+  },
   // A sign-in came back from the IdP and could not be finished: an unknown
   // state, a refusal by the IdP, a failed exchange, or a token no cookie holds.
   authSignInFailed: { event: "auth_sign_in_failed", level: "warn", fields: ["reason"] },
@@ -119,6 +127,13 @@ export const LogEvents = {
     event: "identity_provider_unavailable",
     level: "error",
     fields: ["host", "path", "reason"],
+  },
+  // `fetchOutside` did not fetch an address a user gave; `reason` is the refusal
+  // the adapter reads, `host` is absent when the address named none.
+  outsideFetchRefused: {
+    event: "outside_fetch_refused",
+    level: "warn",
+    fields: ["reason", "host"],
   },
   // Sign-out could not revoke the refresh token at the IdP (unreachable, slow or
   // refused).  The browser is signed out; the token lives until it expires.
@@ -316,6 +331,34 @@ export const LogEvents = {
     event: "delivery_dropped",
     level: "warn",
     fields: ["event_type", "tenant_context", "reason"],
+  },
+  /** A tenant event's envelope names no sending tenant (`sentfrom`): its
+   *  `causedby` is not taken on trust.  Logged once for each source; the metric
+   *  `domain_faults_total{kind}` counts every one. */
+  envelopeSenderUnknown: {
+    event: "envelope_sender_unknown",
+    level: "warn",
+    fields: ["tenant_context", "source", "type", "id"],
+  },
+  /** A delivery parked because its reaction was refused entry to a tenant
+   *  (closed, or no registry row).  A person's erasure owed there is one: the
+   *  operator reads this before answering them.  No payload is in it. */
+  deliveryTenantBlocked: {
+    event: "delivery_tenant_blocked",
+    level: "warn",
+    fields: ["tenant_context", "delivery_id", "event_type"],
+  },
+  /** The operator put a parked delivery with no tenant back for the relay. */
+  parkedDeliveryRetried: {
+    event: "parked_delivery_retried",
+    level: "warn",
+    fields: ["delivery_id", "database", "event_type", "listener"],
+  },
+  /** The operator discarded a parked delivery with no tenant, for good. */
+  parkedDeliveryDiscarded: {
+    event: "parked_delivery_discarded",
+    level: "warn",
+    fields: ["delivery_id", "database", "event_type", "listener"],
   },
   /** The tenant purge job ran without `--confirm`: what it would delete from one
    *  database.  Fields as on `tenantPurged`. */

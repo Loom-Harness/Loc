@@ -128,12 +128,12 @@
     {
       "seq": 9,
       "method": "POST",
-      "path": "/api/ship-from",
+      "path": "/api/workflows/shipping",
       "status": 500,
       "body": {
         "code": "problem.internal",
         "detail": "internal",
-        "instance": "/api/ship-from",
+        "instance": "/api/workflows/shipping",
         "params": {
           "requestId": "<volatile:key>"
         },

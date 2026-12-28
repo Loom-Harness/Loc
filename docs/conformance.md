@@ -130,7 +130,7 @@ FAIL P-2 Gates hold
 | `authn` | No token, a forged, an expired, a foreign-issuer and a malformed token are each refused with 401. |
 | `concurrency`, `merge-patch` | The by-id read sends an `ETag`; a stale `If-Match` answers 409 and a malformed one 400; an update naming one field keeps the others. |
 
-Every probe uses its own tenant claims and principal ids, so probes never see each other's rows and a run needs no reset. A rule the generator cannot turn into requests (a gate outside the predicates it evaluates, an aggregate no operation creates) is listed as **not probed** with the reason. `test/conformance/probe-census.test.ts` keeps the decisions complete: each entry kind, gate rung, mask point and row-scope route has a probe decision, and every rung an entry kind promises is probed or waived with a reason.
+Every probe uses its own tenant claims and principal ids, so probes never see each other's rows and a run needs no reset. A rule the generator cannot turn into requests (a gate outside the predicates it evaluates, an aggregate no operation creates) is listed as **not probed** with the reason. A field a rule holds to a length or a pattern (`name.length > 0`, `email.matches("^[^@]+@[^@]+$")`) is sent a text of the run's own that keeps it. An aggregate that is left with no probe of its tenant isolation, or with none but the sign-in probe, is named on a `NOT CHECKED` line of its own and again on the verdict's line, with what else looked at it: a pass does not cover it. `test/conformance/probe-census.test.ts` keeps the decisions complete: each entry kind, gate rung, mask point and row-scope route has a probe decision, and every rung an entry kind promises is probed or waived with a reason.
 
 ### Tiers
 
@@ -138,8 +138,8 @@ Every probe uses its own tenant claims and principal ids, so probes never see ea
 |---|---|---|
 | model | yes | the model's own rules: the probes above except the oracle ones |
 | oracle | yes | behaviour beyond the model the owner made binding: optimistic concurrency and merge-patch updates |
-| contract | yes | every answer the probes received against the reference OpenAPI document: a declared status, a body matching its schema (id formats, required fields) |
-| convention | no, reported | Loom conventions a foreign server need not follow: the rule's key in a 422 body, `application/problem+json` on every refusal |
+| contract | yes | every answer the probes received against the reference OpenAPI document: a declared status, a body matching its schema (id formats, required fields), no `writeOnly` member (a value object's `secret` field) |
+| convention | no, reported | Loom conventions a foreign server need not follow: the rule's key in a 422 body, `application/problem+json` on every refusal, an OpenAPI document of its own that describes every success answer as the reference does (a `served document:` note names each place it falls short) |
 
 ### Known failures
 
@@ -147,7 +147,7 @@ Every probe uses its own tenant claims and principal ids, so probes never see ea
 
 ### Proof
 
-`test/conformance/exit-proof.test.ts` is M2's exit check: on the exit model (`tenancy-gated` plus the additions `test/conformance/exit-model.ts` lists), the gate passes the generated node backend and fails each planted leak in `test/conformance/planted-leaks.ts` — a dropped tenant filter, a missing `requires`, a skipped invariant, a missing gate on delete, a dropped mask, a handler that answers the raw aggregate, a workflow that answers a masked field — naming the rule or the sweep finding each breaks. A second model (`test/conformance/member-model.ts`, a membership tenancy) does the same for gates that read the caller's membership row, which the gate reaches by founding each tenant and inviting its callers ([harness contract → Members of a tenant](harness-contract.md#members-of-a-tenant)).
+`test/conformance/exit-proof.test.ts` is M2's exit check: on the exit model (`tenancy-gated` plus the additions `test/conformance/exit-model.ts` lists), the gate passes the generated node backend and fails each planted leak in `test/conformance/planted-leaks.ts` — a dropped tenant filter, a missing `requires`, a skipped invariant, a missing gate on delete, a dropped mask, a handler that answers the raw aggregate, a workflow that answers a masked field, an unverified token, a reference to another tenant's row, an ignored `If-Match`, a field lost in an update — naming the rule or the sweep finding each breaks. A second model (`test/conformance/member-model.ts`, a membership tenancy) does the same for gates that read the caller's membership row, which the gate reaches by founding each tenant and inviting its callers ([harness contract → Members of a tenant](harness-contract.md#members-of-a-tenant)).
 
 ```bash
 LOOM_CONFORMANCE_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run test:conformance-gate
@@ -162,7 +162,7 @@ npm run test:conform-corpus                              # every model
 npm run test:conform-corpus -- field-mask path/to/model.ddd   # by name or file
 ```
 
-A generated server is taken to be correct, so each failure is a fault of the gate or a bug of the server. What is known to fail is in `test/behavioral/known-conform.json`: a server or contract bug with the issue that tracks it, or an opening the model declares with the reason. The list may only shrink: a failure outside it fails the run, and so does an entry that no longer fails. Findings the attack sweep already lists in `known-leaks.json` are not repeated there.
+A generated server is taken to be correct, so each failure is a fault of the gate or a bug of the server. A `served document:` note counts as a failure here, because the document of a generated server is the compiler's. What is known to fail is in `test/behavioral/known-conform.json`: a server or contract bug with the issue that tracks it, or an opening the model declares with the reason. The list may only shrink: a failure outside it fails the run, and so does an entry that no longer fails. Findings the attack sweep already lists in `known-leaks.json` are not repeated there.
 
 ### The attack sweep
 
@@ -207,11 +207,18 @@ That server has no database the gate may touch, so the run differs from the one 
 
 `test/behavioral/known-leaks.json` lists what the sweep already finds: a leak with the issue that tracks it, or an opening the model declares with the reason. The list may only shrink. A finding outside it fails the run, and so does an entry that no longer shows. `test/behavioral/leaks/` holds one small model per leak shape.
 
+A sweep that stops reaching the generated code finds nothing, which reads as a clean app. So a run over every model ends with the planted defects of `test/conformance/sweep-plants.ts`: one edit to a generated app per kind of finding (another tenant's row, a row no rule opens, a missing gate, a hidden field, an event that streams to every tenant, a request key that answers another caller, …), each of which the sweep must report. `node run-leaks.mjs --planted` runs them alone. `test/conformance/planted-leaks-apply.test.ts` checks in the fast suite that every edit still lands.
+
 Each app reports three counts, and fails when the last two together exceed the first:
 
 - **attacked**: routes some caller got a success from;
 - **not reached**: routes that refused every caller, with the closest answer they gave (`refused`, `no row`, `wrong state`, `input`, `failed`). `test/behavioral/not-reached/` lists each by name, one file per model, and is exact: a route that joins or leaves fails the run until the file says so (`LOOM_NOT_REACHED_UPDATE=1` rewrites it). A `policy { deny … }` or a gate nobody passes lands here by design;
 - **not probed**: declarations the sweep cannot judge, with the reason: a hidden field that carries no marker (a `bool`, an enum), a predicate outside the evaluator, tenancy on the parts of an aggregate a share opens, the write gates of an aggregate an event-driven body also writes.
+
+Where a handler enters the tenant a field of its request names (`with currentTenant = cmd.org { … }`), the sweep names each of its two tenants there. What the block writes belongs to the tenant entered, and that tenant's rules are asked of the caller as he is there: the same claims, and no role where a membership gives it. What a successful answer shows of that tenant is the model's own disclosure; a refusal may show nothing of it.
+
+A route the served document asks sign-in for never answers the anonymous caller, whatever the answer says. This holds a written path and a pattern it also fits (`/notices/private` beside an open `/notices/{id}`) each to its own rule (`test/behavioral/leaks/route-pairs.ddd`); where the open one is listed first it may be the one that answers.
+<!-- gate: `test/conformance/sweep.test.ts` -->
 
 A `File` field is attacked too. The sweep uploads a text file of its own for each such field and row, then asks for it as every caller: the text inside counts as a value of the field that names the file. It also has a caller who may not read a file (another tenant's, behind a read gate, on a row a rule closes to him, or masked for him) name it in a row of his own, which would open it to him wherever a download is scoped by the row. A file no row names belongs to nobody, and is not judged.
 
@@ -247,8 +254,8 @@ difference.
 
 Java's spec is springdoc-inferred from source metadata
 (`src/generator/java/emit/openapi-docs.ts`): `@ApiResponse` per method for
-the success status and RFC 7807 error responses, `@Operation` for the
-`Workflow` operationId suffix, `@RequestBody` naming a param-less command's
+the success status and RFC 7807 error responses, `@Operation` for a workflow
+start's operationId, `@RequestBody` naming a param-less command's
 empty request, `@Schema(requiredProperties)` on records,
 `@Schema(enumAsRef = true)` on enums, and schema-only types for the problem
 body and an operation-return union's split. Each diff dimension is

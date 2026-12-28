@@ -3,6 +3,7 @@
 import { OUTBOX_RELAY } from "../../../../generator/_channels/delivery-policy.js";
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
+import { LogEvents } from "../../../../generator/_obs/log-events.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../../generator/typescript/emit/mikroorm.js";
 import { authModule, barrel } from "../../../../generator/typescript/layout.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
@@ -17,6 +18,7 @@ import {
   type ListenerOrderKey,
   parkedCountSql,
   parkUndestinedSql,
+  tenantBoundDestinations,
 } from "../../../../ir/plan/delivery.js";
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
@@ -46,7 +48,10 @@ function reviveEventTs(event: string, json: string, contexts: readonly BoundedCo
     const read = reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, at, contexts);
     return `${f.name}: ${f.default ? `${at} === undefined ? ${renderModuleExpr(f.default)} : ${read}` : read}`;
   });
-  return `({ ...${needed.length > 0 ? stored : o}${fields.map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
+  // An event with no field names nothing the cast could overlap on, so its tag
+  // is written out (TS2352 otherwise).
+  const tag = declared.length === 0 ? [`type: ${JSON.stringify(event)}`] : [];
+  return `({ ...${needed.length > 0 ? stored : o}${[...tag, ...fields].map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
 }
 
 /** The checks a stored event passes before a listener sees it.  A row of an
@@ -287,7 +292,16 @@ export function emitOutboxMachinery(
   out.push(`}`);
   out.push(``);
   out.push(
-    ...emitDeliveryRelay(tables, carriesOrigin, relayIsolations(delivery, contexts, sys), settles),
+    ...emitDeliveryRelay(
+      tables,
+      carriesOrigin,
+      relayIsolations(delivery, contexts, sys),
+      settles,
+      carriesOrigin && !!sys?.tenancy,
+      // The delivery plan's rows name their listeners, so the plan says which of
+      // them a closed tenant may be handed.
+      tenantBoundDestinations(delivery, contexts),
+    ),
   );
   return out;
 }
@@ -423,6 +437,10 @@ function emitDeliveryRelay(
   carriesOrigin: boolean,
   isolations: ReadonlyMap<string, string>,
   settles: boolean,
+  /** Under a tenancy: a delivery can be refused entry to a tenant. */
+  entersTenants: boolean,
+  /** The destinations a closed tenant may be handed (`tenantBoundDestinations`). */
+  tenantBound: ReadonlyMap<string, string>,
 ): string[] {
   const out: string[] = [];
   out.push(`type OutboxClaim = {`);
@@ -448,6 +466,13 @@ function emitDeliveryRelay(
     for (const [dest, level] of pinned)
       out.push(`  ${JSON.stringify(dest)}: ${JSON.stringify(level)},`);
     out.push(`};`);
+  }
+  if (entersTenants && tenantBound.size > 0) {
+    out.push(
+      `/** The listeners whose whole reaction works in one tenant, by the event field`,
+      ` *  that names it. */`,
+      `const TENANT_BOUND: ReadonlyMap<string, string> = new ${jsGlobal("Map")}(${JSON.stringify([...tenantBound].sort())});`,
+    );
   }
   out.push(``);
   out.push(`export function startOutboxRelay(`);
@@ -501,13 +526,37 @@ function emitDeliveryRelay(
   out.push(`      const dead = attempts >= maxAttempts;`);
   out.push(`      const retryDelayMs = ${T.backoffMs}(intervalMs, attempts);`);
   out.push(`      const error = err instanceof Error ? err.message : String(err);`);
+  // A tenant-less delivery that is one closed tenant's alone parks as that
+  // tenant's dead letter; one that has a tenant keeps it.  Never for a tenant
+  // with no registry row, or a listener that does more than work in one tenant:
+  // the raiser of the event would choose who reads it.
+  const stamps = entersTenants && tenantBound.size > 0;
+  if (entersTenants) {
+    out.push(
+      `      const refused = err as { refusedTenant?: string; refusedState?: string } | null;`,
+      `      const named = refused?.refusedTenant === undefined ? error : ${T.sql}\`case when \${${T.schema}.${OUTBOX}.tenant} is null then \${error + " (tenant " + JSON.stringify(refused.refusedTenant) + ")"} else \${error} end\`;`,
+    );
+  }
+  if (stamps) {
+    out.push(
+      `      const bound = TENANT_BOUND.get(row.destination);`,
+      `      const own = bound !== undefined && refused?.refusedTenant === String(row.payload[bound]);`,
+      `      const parkedUnder = dead && own && refused?.refusedState === "closed" ? { tenant: ${T.sql}\`coalesce(\${${T.schema}.${OUTBOX}.tenant}, \${refused.refusedTenant})\` } : {};`,
+    );
+  }
   out.push(
-    `      await tx.update(${T.schema}.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: error }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
+    `      await tx.update(${T.schema}.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: ${entersTenants ? "named" : "error"}${stamps ? ", ...parkedUnder" : ""} }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
   );
   out.push(`      if (dead) {`);
   out.push(
     `        ${T.baseLogger}.warn({ event: "event_dead_lettered", id: row.id, type: row.type, destination: row.destination, attempts, error });`,
   );
+  if (entersTenants) {
+    const e = LogEvents.deliveryTenantBlocked;
+    out.push(
+      `        if (refused?.refusedTenant !== undefined) ${T.baseLogger}.${e.level}({ event: "${e.event}", tenant_context: refused.refusedTenant, delivery_id: row.id, event_type: row.type });`,
+    );
+  }
   out.push(`      }`);
   out.push(`    }`);
   out.push(`    return undefined;`);

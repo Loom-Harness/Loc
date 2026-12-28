@@ -1,10 +1,16 @@
 import { audienceUnsetReason } from "../../../generator/_auth/audience.js";
 import { bootRequiredAuthEnv } from "../../../generator/_auth/boot-required.js";
-import { claimShapes, UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
+import {
+  type ClaimShape,
+  claimShapes,
+  UUID_PATTERN,
+} from "../../../generator/_auth/claim-decode.js";
 import { ref } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
+import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
+import { TS_MONEY_GRAMMAR } from "../../../generator/typescript/codec-spelling.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
 import {
   authFile,
@@ -13,9 +19,10 @@ import {
   NODE_MODULES,
   obsModule,
 } from "../../../generator/typescript/layout.js";
+import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { readOnlyListType } from "../../../generator/typescript/render-expr.js";
 import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
-import { T } from "../../../generator/typescript/ts-symbols.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import {
@@ -75,6 +82,7 @@ import {
   RETURN_TO_URL_PATTERN,
   SIGN_IN_FAILED_PARAM,
 } from "../../../util/return-to.js";
+import { RUNTIME_HEADERS, SESSION_USER_PARAM } from "../../../util/runtime-wire-names.js";
 import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
@@ -125,8 +133,12 @@ export function emitAuthFiles(
   callers = false,
   /** A rule may refuse with `params` inside a block of another tenant or of a service principal. */
   refusesInBlocks = false,
+  /** `METHOD /path` of the anonymous routes that know a caller who presents a
+   *  token (`optionalSignInRoutes`). */
+  optionalSignIn: readonly string[] = [],
 ): void {
   if (!sys.user || !sys.auth) return;
+  const optional = optionalSignIn.length > 0;
   const membership = membershipRole(sys) !== undefined;
   const auth = sys.auth;
   // The tenancy claim field, when the system declares `tenancy using …`.
@@ -137,7 +149,7 @@ export function emitAuthFiles(
   // never consulted and the principal is exactly the declared claims.
   const plan = tenantContextPlan(sys, hostedContextNames, tenantSource);
   out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership));
-  out.set(authFile("verifier"), renderVerifier());
+  out.set(authFile("verifier"), renderVerifier(optional));
   out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
   // What admits a tenant other than the caller's own, and whether it is recorded.
   const admission = orgAdmission(sys, hostedContextNames, tenantSource);
@@ -167,6 +179,7 @@ export function emitAuthFiles(
       membershipFeed,
       refusesInBlocks,
       callers,
+      optionalSignIn,
     ),
   );
   if (callers)
@@ -193,7 +206,7 @@ export function emitAuthFiles(
   out.set(authFile("provider"), kitFile("node", authFile("provider")));
   // Its own module, so a host that boots this project without `index.ts` (the
   // behavioural harness boots `createApp`) registers the same verifier.
-  out.set(authFile("oidc"), renderOidcVerifier(sys.user, auth, usesTestClock(sys)));
+  out.set(authFile("oidc"), renderOidcVerifier(sys.user, auth, usesTestClock(sys), optional));
 }
 
 /** `auth/openapi-security.ts` — what the served OpenAPI document says about
@@ -446,7 +459,9 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
   );
 }
 
-function renderVerifier(): string {
+/** `optional`: some route answers with or without sign-in, so the middleware asks
+ *  whether a request presents a credential before it verifies one. */
+function renderVerifier(optional: boolean): string {
   return `// Auto-generated.
 import type { UserClaims } from "${authModule("user-types")}";
 
@@ -458,12 +473,38 @@ import type { UserClaims } from "${authModule("user-types")}";
 export type UserVerifier = (req: Request) => Promise<UserClaims | null> | UserClaims | null;
 
 let registered: UserVerifier | null = null;
+${
+  optional
+    ? `
+/** Does the request present a credential for the verifier to judge?  Asked on a
+ *  route that also answers without sign-in: with none the caller is nobody, and
+ *  one that does not verify is refused as everywhere else. */
+export type CredentialTest = (req: Request) => boolean;
 
+const tokenOrSession: CredentialTest = (req) =>
+  req.headers.has("authorization") || ${T.sessionToken}(req.headers.get("cookie")) !== null;
+
+let presents: CredentialTest = tokenOrSession;
+
+/** Register the verifier, and what counts as a credential when it reads one from
+ *  somewhere else.  Calling more than once overwrites. */
+export function registerUserVerifier(fn: UserVerifier, credential: CredentialTest = tokenOrSession): void {
+  registered = fn;
+  presents = credential;
+}
+
+/** See \`CredentialTest\`. */
+export function presentsCredential(req: Request): boolean {
+  return presents(req);
+}
+`
+    : `
 /** Register the verifier.  Calling more than once overwrites. */
 export function registerUserVerifier(fn: UserVerifier): void {
   registered = fn;
 }
-
+`
+}
 /** Internal — called by the middleware on every authenticated request. */
 export async function verifyUserOrThrow(req: Request): Promise<UserClaims> {
   if (!registered) {
@@ -526,7 +567,13 @@ function renderMiddleware(
   refusesInBlocks: boolean,
   /** `callers.ts` shares the role tables and helpers. */
   shared = false,
+  /** The anonymous routes that know a caller who presents a token. */
+  optionalSignIn: readonly string[] = [],
 ): string {
+  const optional = optionalSignIn.length > 0;
+  // On those a caller the token alone does not admit is nobody, not refused.
+  const orVisitor = (pad: string): string[] =>
+    optional ? [`${pad}if (open) return asVisitor(c, next);`] : [];
   const tenantContext = plan.gate;
   const host = admission !== undefined;
   const recordsAccess = admission?.recorded ?? false;
@@ -537,7 +584,8 @@ function renderMiddleware(
     closedOrgless === undefined
       ? []
       : [
-          `  if (!ORGLESS_ENTRY_ROUTES.has(route) && (await orgIsClosed(${org}))) {`,
+          `  if (${optional ? "(open || " : ""}!ORGLESS_ENTRY_ROUTES.has(route)${optional ? ")" : ""} && (await orgIsClosed(${org}))) {`,
+          ...orVisitor("    "),
           `    return orgClosedForbidden(c, ${org});`,
           "  }",
         ];
@@ -549,6 +597,33 @@ function renderMiddleware(
       : "";
   const idField = actorIdField(user);
   const stampActorId = idField ? `\n  if (ctx) ctx.actorId = String(user.${idField});` : "";
+  // Every tab of a browser shares the session cookie, so a page can outlive the
+  // session it was drawn for.  The page names that session's user, and a request
+  // under another one is refused before anything of the app runs.
+  const sessionUserKey = [...(idField ? [idField] : []), ...(tenantClaim ? [tenantClaim] : [])]
+    .map((f) => `claims.${f} ?? ""`)
+    .join(", ");
+  const guardsPage = idField !== null;
+  const sessionUserSeam = guardsPage
+    ? `
+/** The user a session is of${tenantClaim ? ", and their home tenant" : ""}, as a header carries it. */
+const sessionUser = (claims: UserClaims): string => encodeURIComponent([${sessionUserKey}].join(" "));
+`
+    : "";
+  const sessionUserCheck = guardsPage
+    ? `
+  // The page says whose session it was opened in: sign-ins in other tabs share
+  // the cookie.  A caller that is no page of the app sends no such header.
+  // An event stream carries no header, so its address names the user.
+  const openedBy =
+    c.req.header("${RUNTIME_HEADERS.sessionUser}") ??
+    (route?.endsWith("/realtime/events") ? c.req.query("${SESSION_USER_PARAM}") : undefined);
+  if (openedBy !== undefined && openedBy !== sessionUser(claims)) {
+    c.header("${RUNTIME_HEADERS.sessionUser}", sessionUser(claims));
+    return unauthorized(c, "another user is signed in than the one this page was opened by");
+  }
+  if (route === "GET ${AUTH_BASE_PATH}/me") c.header("${RUNTIME_HEADERS.sessionUser}", sessionUser(claims));`
+    : "";
   // The caller's home tenant: the tenancy claim value, "" when absent.  Read only
   // by the operating-scope switch gate.
   // A header or path source names the tenant and has no home tenant.
@@ -607,6 +682,7 @@ function linkTenant(c: Context): string | undefined {
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
         `  const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
+        ...(optional ? ["  if (operatingTenant === null && open) return asVisitor(c, next);"] : []),
         '  if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);',
         ...refuseClosed("operatingTenant"),
         ...(recordsAccess
@@ -622,6 +698,7 @@ function linkTenant(c: Context): string | undefined {
                     "    viaAccess = true;",
                   ]
                 : ["  if (operatingTenant !== homeTenant) {"]),
+              ...orVisitor("    "),
               `    const reason = (c.req.header("${ACCESS_REASON_HEADER}") ?? "").trim();`,
               '    if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);',
               `    await recordAccess(String(claims.${idField ?? "id"}), operatingTenant, reason);`,
@@ -864,7 +941,15 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
       if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
     }
-    if (role === null) {
+    if (role === null) {${
+      optional
+        ? `
+      if (answersWithoutSignIn(c)) {
+        c.set("currentUser", undefined as unknown as User);
+        return asVisitor(c, next);
+      }`
+        : ""
+    }
       const exempt = MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(answeringRoute(c) ?? "");
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
@@ -889,6 +974,42 @@ function membershipForbidden(c: Context) {
   );
 }
 `;
+  const optionalSignInSeam = `
+/** Those of them that know a caller who presents a token: without one the caller
+ *  is nobody, with one \`currentUser\` is bound, and one that does not verify is
+ *  refused as on any other route. */
+const OPTIONAL_SIGN_IN_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(optionalSignIn)});
+
+/** Does the route answer without sign-in?  Only its canonical spelling does. */
+function answersWithoutSignIn(c: Context): boolean {
+  return (
+    c.req.path === new URL(c.req.url).pathname &&
+    ANONYMOUS_ROUTES.has(answeringRoute(c) ?? "")
+  );
+}
+
+/** Go on as nobody: a caller whose token verifies but who does not belong where
+ *  the request would work (no membership, a closed tenant, a tenant they may not
+ *  enter) gets on such a route what they would get without the token. */
+async function asVisitor(c: Context, next: () => Promise<void>): Promise<void> {
+  const frame = requestContext();
+  if (frame) {
+    frame.currentUser = null;
+    frame.actorId = null;
+  }
+  await next();
+  markAnswerByCaller(c);
+}
+
+/** The answer of such a route depends on who asks: a cache keeps it per
+ *  credential, and does not keep a signed-in caller's at all. */
+function markAnswerByCaller(c: Context): void {
+  if (!(c.res.headers.get("vary") ?? "").includes("Authorization")) {
+    c.res.headers.append("vary", "Authorization, Cookie");
+  }
+  if (requestContext()?.currentUser != null) c.res.headers.set("cache-control", "private, no-store");
+}
+`;
   return `// Auto-generated.
 import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
@@ -899,13 +1020,13 @@ import { baseLogger } from "${obsModule("log")}";
 import { answerProblem } from "${NODE_MODULES.wire}";
 import { principalCopy } from "${authModule("principal-copy")}";
 import type { User, UserClaims } from "${authModule("user-types")}";
-import { verifyUserOrThrow } from "${authModule("verifier")}";
+import { ${optional ? "presentsCredential, " : ""}verifyUserOrThrow } from "${authModule("verifier")}";
 
 /** The routes the middleware lets through without sign-in, as \`METHOD /path\`
  *  in the OpenAPI spelling; the served OpenAPI document marks every other
  *  operation as protected (\`openapi-security.ts\`). */
 export const ANONYMOUS_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(anonymous)});
-
+${optional ? optionalSignInSeam : ""}
 ${linkSeam}/** The \`METHOD /path\` key of a router path (\`/api/orders/:id\`). */
 export function routeKey(method: string, path: string): string {
   return \`\${method.toUpperCase()} \${path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}\`;
@@ -928,8 +1049,7 @@ ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
  *  a client reading the OpenAPI document needs no token. */
 /** The 401 problem body.  \`WWW-Authenticate\` is required on every 401 (RFC 9110
  *  §15.5.2): it tells the client how to authenticate. */
-function unauthorized(c: Context) {
-  const detail = \`no valid credentials for \${c.req.method} \${c.req.path}\`;
+function unauthorized(c: Context, detail = \`no valid credentials for \${c.req.method} \${c.req.path}\`) {
   return answerProblem(
     c,
     401,
@@ -941,6 +1061,7 @@ function unauthorized(c: Context) {
     { "www-authenticate": 'Bearer realm="api", error="invalid_token"' },
   );
 }
+${sessionUserSeam}
 export const authMiddleware = createMiddleware<{
   Variables: { currentUser: User${accessVar} };
 }>(async (c, next) => {
@@ -952,11 +1073,24 @@ export const authMiddleware = createMiddleware<{
   // nothing serves falls through to the 404 handler, and a wrong verb to the 405
   // one, rather than being challenged.
   const route = answeringRoute(c);
-  if (c.req.path === new URL(c.req.url).pathname && ANONYMOUS_ROUTES.has(route ?? "")) {
+${
+  optional
+    ? `  const open = answersWithoutSignIn(c);
+  if (open) {
+    const knows = OPTIONAL_SIGN_IN_ROUTES.has(route ?? "");
+    if (!knows || !presentsCredential(c.req.raw)) {
+      await next();
+      if (knows) markAnswerByCaller(c);
+      return;
+    }
+  }
+`
+    : `  if (c.req.path === new URL(c.req.url).pathname && ANONYMOUS_ROUTES.has(route ?? "")) {
     await next();
     return;
   }
-  if (route === undefined) {
+`
+}  if (route === undefined) {
     await next();
     return;
   }
@@ -966,7 +1100,7 @@ export const authMiddleware = createMiddleware<{
   } catch (err) {
     if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);
     return unauthorized(c);
-  }
+  }${sessionUserCheck}
   ${granted(buildUser)}
   // Attach the principal to the ambient frame (read by non-HTTP code via
   // requireCurrentUser) and to the Hono context (read by route handlers
@@ -974,7 +1108,7 @@ export const authMiddleware = createMiddleware<{
   const ctx = requestContext();
   if (ctx) ctx.currentUser = user;${stampActorId}
   c.set("currentUser", user);
-  await next();
+  await next();${optional ? "\n  if (open) markAnswerByCaller(c);" : ""}
 });
 ${membership ? membershipMiddleware : ""}
 /** The verified principal for the current request, read from the ambient
@@ -1323,7 +1457,8 @@ function renderSystemPrincipal(
           "  const state = await tenantState(target, handle);",
           `  if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
           `  if (state === "unknown") ${renderHonoStoreLogCall("orgUnknownDenied", "tenant_context: target, status: 403", T.requestLog)}`,
-          `  if (state !== "open") throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered");`,
+          // The refusal names the tenant: the delivery relay parks under it.
+          `  if (state !== "open") throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered", target, state);`,
         ]
       : []),
     "  const ctx = requestContext();",
@@ -1426,7 +1561,14 @@ function callersPlan(
   return {
     tenantOf: tenantOfUser(claim, plan.gate),
     tenantMembers: [
-      ...(member ? [{ name: member, cast: ` as unknown as UserClaims["${member}"]` }] : []),
+      ...(member
+        ? [
+            {
+              name: member,
+              cast: ` as unknown as ${refType(tsNamed(authModule("user-types"), "UserClaims"))}["${member}"]`,
+            },
+          ]
+        : []),
       ...(plan.gate ? [{ name: "operatingTenant", cast: "" }] : []),
     ],
     idField: id === null ? null : id,
@@ -1464,11 +1606,13 @@ function systemValueFor(f: FieldIR): string {
   if (t.kind !== "primitive") return "null";
   switch (t.name) {
     case "int":
-    case "long":
       return "0";
+    case "long":
+      return "0n";
     case "decimal":
+      return "0";
     case "money":
-      return `"0"`;
+      return moneyIn("0");
     case "bool":
       return "false";
     case "datetime":
@@ -1490,7 +1634,68 @@ function systemValueFor(f: FieldIR): string {
 // auth runtime beyond "validate a token"; the IdP owns everything else.
 // ---------------------------------------------------------------------------
 
-function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): string {
+/** A money value that arrives as text or a number. */
+const moneyIn = (e: string): string => numericEncode(TS_NUMERIC, "money", "find-param", e);
+
+/** How node reads a claim of each shape: the value, or null when the token's
+ *  does not have that shape.  A number may arrive as a numeric string and a
+ *  `datetime` as epoch seconds; text is read only from text. */
+const CLAIM_READERS = {
+  uuid: () => `(v: unknown) => (typeof v === "string" && /${UUID_PATTERN}/.test(v) ? v : null)`,
+  string: () => `(v: unknown) => (typeof v === "string" ? v : null)`,
+  bool: () =>
+    `(v: unknown) => (v === true || v === "true" ? true : v === false || v === "false" ? false : null)`,
+  int: () => `(v: unknown) => {
+    const n = claimNumber(v);
+    return n !== null && (n | 0) === n ? n : null;
+  }`,
+  // From its digits or a JSON number.  A number past 2^53 has already lost its
+  // last digits, so it is refused too.
+  long: () => `(v: unknown) => {
+    const text = typeof v === "number" && Number.isSafeInteger(v) ? String(v) : v;
+    if (typeof text !== "string" || !/^-?[0-9]+$/.test(text)) return null;
+    const n = BigInt(text);
+    return BigInt.asIntN(64, n) === n ? n : null;
+  }`,
+  decimal: () => `(v: unknown) => claimNumber(v)`,
+  money: () =>
+    `(v: unknown) => (claimNumber(v) === null ? null : ${moneyIn("v as string | number")})`,
+  date: () => `(v: unknown) => claimDay(v)`,
+  datetime: () => `(v: unknown) => {
+    if (typeof v === "string") {
+      const at = /^(\\d{4}-\\d{2}-\\d{2})(T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})?)?$/.exec(v);
+      if (!at || claimDay(at[1]) === null) return null;
+      // A time that names no offset is UTC.
+      const date = new Date(at[2] && !at[5] ? \`\${v}Z\` : v);
+      return Number.isNaN(date.getTime()) ? null : date;
+    }
+    const date = new Date(Number.isInteger(v) ? (v as number) * 1000 : Number.NaN);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }`,
+} as const;
+type NodeClaimFormat = keyof typeof CLAIM_READERS;
+
+const NUMERIC_FORMATS: readonly NodeClaimFormat[] = ["int", "decimal", "money"];
+const DAY_FORMATS: readonly NodeClaimFormat[] = ["date", "datetime"];
+
+/** The shape node checks a claim, or each element of a list claim, against.
+ *  Null only for a type whose inside this file does not read: `json`, `File`,
+ *  and a value object. */
+function nodeClaimFormat(s: ClaimShape): NodeClaimFormat | null {
+  if (s.format !== null) return s.format;
+  const bare = s.field.type.kind === "optional" ? s.field.type.inner : s.field.type;
+  const element = bare.kind === "array" ? bare.element : bare;
+  if (element.kind === "enum") return "string";
+  if (element.kind !== "primitive") return null;
+  return element.name in CLAIM_READERS ? (element.name as NodeClaimFormat) : null;
+}
+
+function renderOidcVerifier(
+  user: UserIR,
+  auth: AuthIR,
+  testClock: boolean,
+  optional: boolean,
+): string {
   const bootRequired = [
     ...bootRequiredAuthEnv(auth).map((r) => [r.setting, r.vars]),
     // This backend also runs the sign-in, which needs two more: without them
@@ -1513,62 +1718,86 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): str
   // `claim()` answers `undefined` for a claim the token does not carry, and a
   // bare cast would let that `undefined` sit in a `T | null` slot that every
   // gate reads with `!== null` — so an absent optional claim folds onto `null`.
-  // An identifier claim (`guid`, `X id`) is also checked against its wire
-  // format (`claimShapes`): a malformed optional one is `null` too, and a list
-  // drops its malformed elements.  A REQUIRED scalar claim that is absent or
-  // malformed does not describe a principal the model declares, so the verifier
-  // rejects the token (→ 401).  A required ARRAY claim stays out of that check:
-  // an IdP omits an empty list routinely, and the middleware reads it as `[]`.
+  //
+  // Every claim is read in its declared type, since JavaScript answers for the
+  // wrong one: the string "false" is truthy, `"1" + 1 > 10` and
+  // `"flowRunAudit".includes("flowRun")` hold, and a list differs from every
+  // string, so each would let a caller through a gate.
   const shapes = claimShapes(user.fields, auth);
-  const formatted = shapes.some((s) => s.format !== null);
-  const toUserLines = shapes.map(({ field: f, path, optional, list, format }) => {
+  const formats = new Set(shapes.map(nodeClaimFormat).filter((x) => x !== null)).add("string");
+  const toUserLines = shapes.map((s) => {
+    const { field: f, path, optional, list } = s;
     const t = f.optional
       ? renderModuleType({ kind: "optional", inner: f.type })
       : renderModuleType(f.type);
     const raw = `claim(payload, ${JSON.stringify(path)})`;
-    if (format !== null && list) {
-      const read = `claimList(${raw}, ${JSON.stringify(format)})`;
+    const format = JSON.stringify(nodeClaimFormat(s));
+    if (list) {
+      const read = `claimList(payload, ${JSON.stringify(path)}, ${format})`;
       return optional
         ? `    ${f.name}: (${raw} == null ? null : ${read}) as ${t},`
         : `    ${f.name}: ${read} as ${t},`;
     }
-    const read = format !== null ? `claimAs(${raw}, ${JSON.stringify(format)})` : raw;
+    const read = format === "null" ? raw : `claimAs(${raw}, ${format})`;
     return optional
       ? `    ${f.name}: (${read} ?? null) as ${t},`
       : `    ${f.name}: ${read} as ${t},`;
   });
-  const requiredClaims = shapes
-    .filter((s) => !s.optional && !s.list)
-    .map(
-      (s) =>
-        `[${JSON.stringify(s.path)}, ${s.format === null ? "null" : JSON.stringify(s.format)}]`,
-    );
-  const formatHelpers = formatted
-    ? `
+  const claimRules = shapes.map((s) =>
+    [s.path, nodeClaimFormat(s), s.list ? "list" : s.optional ? "optional" : "required"]
+      .map((x) => JSON.stringify(x))
+      .join(", "),
+  );
+  const uses = (group: readonly NodeClaimFormat[]) => group.some((x) => formats.has(x));
+  const claimReaders = [
+    uses(NUMERIC_FORMATS)
+      ? `
+/** A number, from a JSON number or a plain numeric string; else null. */
+function claimNumber(v: unknown): number | null {
+  const n = typeof v === "string" && ${TS_MONEY_GRAMMAR}.test(v) ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+}
+`
+      : "",
+    uses(DAY_FORMATS)
+      ? `
+/** A calendar day (\`2026-01-31\`) that exists; else null. */
+function claimDay(v: unknown): string | null {
+  if (typeof v !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(v)) return null;
+  return new Date(v).toJSON()?.startsWith(v) ? v : null;
+}
+`
+      : "",
+    `
+/** How a claim of each declared type is read: the value, or null when the
+ *  token's is not of that type. */
 const CLAIM_FORMATS = {
-  uuid: /${UUID_PATTERN}/,
+${[...formats].map((x) => `  ${x}: ${CLAIM_READERS[x]()},`).join("\n")}
 } as const;
 type ClaimFormat = keyof typeof CLAIM_FORMATS;
 
-/** A claim value in its declared wire format (a UUID for a guid id), or null
- *  when it is absent or does not match. */
-function claimAs(value: unknown, format: ClaimFormat): string | null {
-  return typeof value === "string" && CLAIM_FORMATS[format].test(value) ? value : null;
+function claimAs(value: unknown, format: ClaimFormat): unknown {
+  return CLAIM_FORMATS[format](value);
 }
 
-/** A list claim with its malformed elements dropped; not a list → empty. */
-function claimList(value: unknown, format: ClaimFormat): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.map((v) => claimAs(v, format)).filter((v): v is string => v !== null);
+/** The elements of a list claim.  A provider may send a list of one as the bare
+ *  value, and \`scope\` (Entra: \`scp\`) holds its names in one string (RFC 9068).
+ *  No other claim is split: a role may hold a space. */
+function claimElements(payload: JWTPayload, path: string): unknown[] {
+  const value = claim(payload, path);
+  if (Array.isArray(value)) return value.filter((v) => v != null);
+  if (value == null || value === "") return [];
+  return typeof value === "string" && /(^|\\.)(scope|scp)$/.test(path)
+    ? value.split(" ").filter((v) => v !== "")
+    : [value];
 }
-`
-    : "";
-  const requiredType = formatted
-    ? "readonly (readonly [string, ClaimFormat | null])[]"
-    : "readonly (readonly [string, null])[]";
-  const requiredCheck = formatted
-    ? "(format === null ? claim(payload, path) : claimAs(claim(payload, path), format)) == null"
-    : "claim(payload, path) == null";
+
+function claimList(payload: JWTPayload, path: string, format: ClaimFormat | null): unknown[] {
+  const all = claimElements(payload, path);
+  return format === null ? all : all.map((v) => claimAs(v, format)).filter((v) => v !== null);
+}
+`,
+  ].join("");
   return `// Auto-generated.
 import { createRemoteJWKSet, errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";${
     testClock ? `\nimport { realNow } from "${NODE_MODULES.testClock}";` : ""
@@ -1667,18 +1896,64 @@ function claim(payload: JWTPayload, path: string): unknown {
   }, payload);
 }
 
-${formatHelpers}
-/** The claim path (and wire format, for an identifier claim) of every REQUIRED
- *  scalar field — a verified token where one is absent or malformed does not
- *  describe a principal, so it is rejected (→ 401). */
-const REQUIRED_CLAIMS: ${requiredType} = [${requiredClaims.join(", ")}];
+${claimReaders}
+/** Every claim the principal has: its path in the token, its declared type (null:
+ *  not checked) and whether the token must carry it.  A required list is a
+ *  "list" too: a provider leaves an empty one out. */
+const CLAIMS: readonly (readonly [
+  path: string,
+  format: ClaimFormat | null,
+  as: "required" | "optional" | "list",
+])[] = [
+${claimRules.map((rule) => `  [${rule}],`).join("\n")}
+];
 
-/** Project verified claims onto the typed claim shape, or null when a required
- *  claim is absent or malformed.  An absent OPTIONAL claim is \`null\`, never
+/** The type a claim arrived in, for the log: never its value. */
+function arrivedAs(value: unknown): string {
+  if (value == null) return "nothing";
+  return Array.isArray(value) ? "list" : typeof value;
+}
+
+const logged = new Set<string>();
+/** Logs a claim that is missing or of another type, once per kind: a provider
+ *  that sends one sends it with every token. */
+function logMismatch(path: string, declared: string, arrived: string): void {
+  const kind = [path, arrived].join(" ");
+  if (logged.has(kind)) return;
+  logged.add(kind);
+  ${renderHonoStoreLogCall("authClaimMismatch", "claim: path, declared, arrived", T.requestLog)}
+}
+
+/** Whether the token describes a principal.  One that lacks a required claim
+ *  does not, nor does one with a claim of another type than the declared: read
+ *  as absent, it would pass a gate that asks for \`null\`. */
+function describesPrincipal(payload: JWTPayload): boolean {
+  let whole = true;
+  for (const [path, format, as] of CLAIMS) {
+    const value = claim(payload, path);
+    if (as === "list") {
+      if (format === null) continue;
+      const bad = claimElements(payload, path).find((v) => claimAs(v, format) === null);
+      if (bad === undefined) continue;
+      logMismatch(path, \`list of \${format}\`, Array.isArray(value) ? \`list with \${arrivedAs(bad)}\` : arrivedAs(value));
+      whole = false;
+      continue;
+    }
+    // An empty text is how some providers send "no value".
+    const absent = value == null || (value === "" && format !== "string");
+    if (absent ? as === "optional" : format === null || claimAs(value, format) !== null) continue;
+    logMismatch(path, format ?? "json", absent ? "nothing" : arrivedAs(value));
+    whole = false;
+  }
+  return whole;
+}
+
+/** Project verified claims onto the typed claim shape, or null when the token
+ *  does not describe a principal.  An absent OPTIONAL claim is \`null\`, never
  *  \`undefined\`: gates compare with \`!== null\`, which \`undefined\` would
  *  pass.  The auth middleware derives the request principal from this. */
 function toUser(payload: JWTPayload): UserClaims | null {
-  if (REQUIRED_CLAIMS.some(([path, format]) => ${requiredCheck})) return null;
+  if (!describesPrincipal(payload)) return null;
   return {
 ${toUserLines.join("\n")}
   };
@@ -1720,7 +1995,7 @@ export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => 
  *  BEFORE \`serve(...)\`.  Override by registering your own afterwards. */
 export function registerOidcVerifier(): void {
   assertAuthEnv();
-  registerUserVerifier(oidcVerifier);
+  registerUserVerifier(oidcVerifier${optional ? ", (req) => bearer(req) !== null" : ""});
 }
 `;
 }
@@ -2074,7 +2349,11 @@ export function authRoutes(): Hono {
   // Bypassed by the auth middleware — the caller has no valid access token yet.
   app.post("/refresh", async (c) => {
     const refresh = getCookie(c, "refresh");
-    if (!refresh) return answerAuthError(c, { error: "no_refresh_token" }, 401);
+    if (!refresh) {
+      // Nothing can renew the session this browser still names.
+      if (${T.sessionToken}(c.req.header("cookie"))) ${T.clearSessionCookie}(c);
+      return answerAuthError(c, { error: "no_refresh_token" }, 401);
+    }
     let exchange = refreshing.get(refresh);
     if (!exchange) {
       exchange = redeem(refresh).finally(() => refreshing.delete(refresh));
@@ -2311,26 +2590,32 @@ function renderCauseRecheck(
 function renderCrossOrgEmit(closable: boolean): string[] {
   return [
     "",
-    "/** The partner read, bound to the database by `createApp`: true when the",
-    " *  operating tenant holds a partner row naming `from`, read through `handle`",
-    " *  (the emitting body's transaction) when one is given. */",
-    "let partnerLookup: ((from: string, handle?: unknown) => Promise<boolean>) | null = null;",
-    "export function bindPartnerLookup(f: (from: string, handle?: unknown) => Promise<boolean>): void {",
-    "  partnerLookup = f;",
+    "/** The partner rows, bound to their database by `createApp`. */",
+    "export interface PartnerRows {",
+    "  /** The operating tenant holds a partner row naming `from`. */",
+    "  names(from: string, handle: unknown): Promise<boolean>;",
+    "  /** Runs `read` with what `work` has open on the database of the rows, which need",
+    "   *  not be the one it writes. */",
+    `  reading(work: ${TT.Work}<unknown>, read: (handle: unknown) => Promise<boolean>): Promise<boolean>;`,
+    "}",
+    "let partnerRows: PartnerRows | null = null;",
+    "export function bindPartnerRows(rows: PartnerRows): void {",
+    "  partnerRows = rows;",
     "}",
     "",
     "/** May an event of type `eventType` be raised in the operating tenant on",
     " *  behalf of the tenant the frame was entered from?  Yes when the two are the",
     " *  same tenant, when the frame was entered from no tenant, or while the operating",
     " *  org holds a partner row naming the sending org, as the rows stand inside",
-    " *  the emitting transaction (`handle`).  An admitted emit between two orgs",
+    " *  the transaction of `work`.  An admitted emit between two orgs",
     " *  writes a `cross_org_emit` audit line. */",
-    "export async function crossOrgAllowed(handle: unknown, eventType: string): Promise<boolean> {",
+    `export async function crossOrgAllowed(work: ${TT.Work}<unknown>, eventType: string): Promise<boolean> {`,
     "  const user = requestContext()?.currentUser;",
     "  const from = user == null ? null : (sendingOrg.get(user as object) ?? null);",
     "  const to = currentEventOrigin()?.tenant ?? null;",
     '  if (from === null || from === "" || to === null || to === from) return true;',
-    "  const allowed = partnerLookup !== null && (await partnerLookup(from, handle));",
+    "  const rows = partnerRows;",
+    "  const allowed = rows !== null && (await rows.reading(work, (handle) => rows.names(from, handle)));",
     "  if (allowed) auditCrossOrgEmit(eventType, from, to);",
     "  return allowed;",
     "}",
@@ -2364,17 +2649,21 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     "/** May `event` be raised where `raiseInOrg` tagged it?  Yes for an untagged",
     " *  event, when the two orgs are the same, when it was sent from no tenant, or",
     " *  while the tenant it is raised in holds a partner row naming the sending org,",
-    " *  read in that tenant through the saving transaction (`handle`).  An admitted",
+    " *  read in that tenant through the transaction of `work`.  An admitted",
     " *  event between two orgs writes a `cross_org_emit` audit line. */",
-    "export async function crossOrgRaiseAllowed(event: object, handle?: unknown): Promise<boolean> {",
+    `export async function crossOrgRaiseAllowed(event: object, work: ${TT.Work}<unknown>): Promise<boolean> {`,
     "  if (!sentFrom.has(event)) return true;",
     "  const from = sentFrom.get(event) ?? null;",
     "  const origin = raisedIn.get(event) ?? null;",
     "  const to = origin?.tenant ?? null;",
     '  if (from === null || from === "" || to === null || to === from) return true;',
-    ...(closable ? ["  if (await orgIsClosed(to, handle)) return false;"] : []),
-    "  const lookup = partnerLookup;",
-    "  const allowed = lookup !== null && (await runAsEventOrigin(origin, () => lookup(from, handle)));",
+    "  const rows = partnerRows;",
+    "  const allowed =",
+    "    rows !== null &&",
+    "    (await rows.reading(work, async (handle) => {",
+    ...(closable ? ["      if (await orgIsClosed(to, handle)) return false;"] : []),
+    "      return runAsEventOrigin(origin, () => rows.names(from, handle));",
+    "    }));",
     '  if (allowed) auditCrossOrgEmit((event as { type?: string }).type ?? "", from, to);',
     "  return allowed;",
     "}",

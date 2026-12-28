@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. On top: audited is read through commandAudited: the member left OperationIR, each read is a one-for-one swap",
-  "reviewUntil": "2027-01-23",
-  "hash": "6222f0c26c952307448187f03d46b738762223a20456191b8a2b313d227e70ad"
+  "why": "A workflow start's operationId is read from the shared command-bus plan (workflowStartOperation), as the reference contract does; only the name changes. On top, comments name the header settings by their new spelling.",
+  "reviewUntil": "2027-01-26",
+  "hash": "4ae91319f06ff149581c4d65234312ef67742660426cee8a975982573c7fc305"
 }

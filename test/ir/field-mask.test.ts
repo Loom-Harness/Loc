@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { loweredProjectionQuery } from "../../src/ir/types/lowered.js";
 import { fieldMask, wireMask } from "../../src/ir/util/mask-of.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
@@ -126,7 +127,9 @@ describe("field mask — IR gates", () => {
     const { query } = enrichLoomModel(
       lowerModel(model),
     ).systems[0]!.subdomains[0]!.contexts[0]!.projections.find((p) => p.name === "R")!;
-    expect(query!.rowMasks !== undefined || query!.requires !== undefined).toBe(true);
+    expect(
+      query!.rowMasks !== undefined || loweredProjectionQuery(query!).requires !== undefined,
+    ).toBe(true);
   });
 
   it("refuses a masked source answered whole (no select), naming the field", async () => {
@@ -170,7 +173,7 @@ describe("field mask — IR gates", () => {
         customerId: ${opts.sibling ? "Crm.Customer" : "Customer"} id
         total: int
       }
-      projection OrderLeak keyed by orderId {
+      projection OrderLeak key: orderId {
         orderId: Order id
         who: string
         leaked: string
@@ -267,7 +270,7 @@ describe("field mask — IR gates", () => {
           emit Raised { ${emitFields} }
         }
       }
-      projection SalaryBoard keyed by who {
+      projection SalaryBoard key: who {
         who: P id
         newSalary: money
         on(e: Raised) by e.who {
@@ -388,7 +391,7 @@ describe("field mask — projection and workflow state", () => {
   resource st { for: C, kind: state, use: db }
   deployable api { platform: ${platformSource(plat)} contexts: [C] dataSources: [st] port: 8080 auth: required serves: none }
 }`;
-  const column = (mask: string) => `projection Seen keyed by p {
+  const column = (mask: string) => `projection Seen key: p {
         p: P id
         n: int ${mask}
         on(w: Went) { n := n + 1 }

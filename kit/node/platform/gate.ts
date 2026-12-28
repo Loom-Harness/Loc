@@ -338,9 +338,10 @@ export function assertPassed(
     );
   if (record.entry !== entry) throw elsewhere(`a store does not take this ${aggregate}`);
   ownRow(work, record, `a store does not take this ${aggregate}`);
+  if (again) return false;
   noteStored(work);
   record.takenOn = work;
-  return !again;
+  return true;
 }
 
 /** `repository` for a hand-written body: the finds in `widened` answer the rows of every

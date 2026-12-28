@@ -1,6 +1,7 @@
 loom.absent-receiver-invalid
 loom.abstract-aggregate-contains
 loom.access-record-builtin
+loom.action-sign-in
 loom.action-sign-out
 loom.adapter-port-not-hosted
 loom.adapter-setting-type
@@ -74,6 +75,7 @@ loom.create-call-missing-field
 loom.create-call-not-constructible
 loom.create-form-no-create
 loom.create-param-not-a-field
+loom.create-param-overwritten
 loom.create-param-required-omitted
 loom.create-record-form
 loom.criterion-retrieval-name-clash
@@ -83,6 +85,7 @@ loom.cross-tenant-event-ui
 loom.cross-tenant-rung-ungated
 loom.cross-tenant-write
 loom.crud-hard-delete
+loom.current-user-may-be-absent
 loom.current-user-needs-auth-ui
 loom.datagrid-paged-read
 loom.datasource-context-unlisted
@@ -179,7 +182,6 @@ loom.frame-subframe-ui
 loom.frame-subframe-value
 loom.frame-subframe-with-frame
 loom.frame-value
-loom.frontend-contexts-ignored
 loom.frontend-prop-type-unsupported
 loom.frontend-targets-invalid
 loom.frontend-targets-missing
@@ -303,6 +305,7 @@ loom.operator-non-bool-operands
 loom.operator-operand-mismatch
 loom.page-form-locals-unsupported
 loom.page-gate-not-client-evaluable
+loom.page-missing-body
 loom.page-primitive-extra-children
 loom.page-primitive-unknown-arg
 loom.page-primitive-unknown-arg-value
@@ -391,8 +394,8 @@ loom.removed-string-permission
 loom.removed-string-role
 loom.removed-table-key-expr
 loom.removed-tenancy-by
-loom.removed-ui-api-param
 loom.removed-timer-clause
+loom.removed-ui-api-param
 loom.removed-ui-channel
 loom.removed-union-bar
 loom.removed-valueobject
@@ -481,6 +484,7 @@ loom.serves-on-frontend
 loom.serves-required
 loom.serves-route-duplicate
 loom.serves-unknown-api
+loom.service-gate-unsatisfiable
 loom.settle-fail-send-unknown
 loom.settle-park-subject
 loom.settle-placement

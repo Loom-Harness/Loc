@@ -41,6 +41,7 @@ const mod = (path: string): string => `~/${path.replace(/\.ts$/, "")}`;
 /** Files of the shared units and the project root. */
 export const NODE_FILES = {
   hostIndex: "host/index.ts",
+  fetchOutside: "platform/fetch-outside.ts",
   hostBoot: "host/boot.ts",
   hostApp: "host/app.ts",
   testClock: "platform/test-clock.ts",
@@ -66,6 +67,7 @@ export const NODE_FILES = {
   realtimeWire: "host/realtime.wire.ts",
   purgeTenant: "host/purge-tenant.ts",
   purgeAudit: "host/purge-audit.ts",
+  deadLettersJob: "host/dead-letters.ts",
   closedOrgDelivery: "host/closed-orgs.ts",
   seed: "host/seed.ts",
   filesStore: "host/files.store.ts",
@@ -87,6 +89,7 @@ export const NODE_FILES = {
   jsonValue: "platform/json-value.ts",
   reply: "platform/reply.ts",
   route: "platform/route.ts",
+  knownInput: "platform/known-input.ts",
   probeWires: "platform/probes.wire.ts",
   store: "platform/store.ts",
   settledWrites: "platform/settled-writes.ts",
@@ -108,6 +111,7 @@ export const NODE_FILES = {
   partnerStore: "platform/partners.store.ts",
   purgeStore: "platform/purge.store.ts",
   jobDatabases: "platform/job-databases.ts",
+  parkedStore: "platform/parked.store.ts",
   db: "platform/db.ts",
   databases: "platform/databases.ts",
   migrate: "platform/migrate.ts",
@@ -129,6 +133,7 @@ export const NODE_FILES = {
   historyActors: "platform/audit/actors.store.ts",
   byIdCache: "platform/cache/by-id-cache.ts",
   libSchemas: "platform/lib/schemas.ts",
+  long: "platform/lib/long.ts",
   decimalSetup: "platform/lib/decimal-setup.ts",
   errors: "kernel/errors.ts",
   storedNumbers: "kernel/stored-numbers.ts",
@@ -570,4 +575,34 @@ export function nodeModuleResolver(
     if (top === "kernel" && KERNEL_BARRELS.has(kind as ModelBarrel)) return mod(`kernel/${file}`);
     return mod(`host/${file}`);
   };
+}
+
+/** What {@link entityModule} reads of a context. */
+interface TypeOwner {
+  readonly name: string;
+  readonly aggregates: readonly {
+    readonly name: string;
+    readonly parts: readonly { readonly name: string }[];
+    readonly operations: readonly { readonly extern?: boolean }[];
+  }[];
+  readonly events: readonly { readonly name: string }[];
+  readonly payloads: readonly { readonly name: string }[];
+  readonly projections: readonly { readonly name: string }[];
+}
+
+/** The module that declares the entity-shaped model type `name`: an aggregate, a part,
+ *  an event, or a record of the context, which has no domain class on this backend. */
+export function entityModule(name: string, ctx: TypeOwner): string {
+  if (ctx.aggregates.some((a) => a.name === name)) return aggregateModule(name);
+  const root = ctx.aggregates.find((a) => a.parts.some((p) => p.name === name));
+  // A part is declared in its root's module: the generated base of an `extern` root.
+  if (root) {
+    return root.operations.some((o) => o.extern)
+      ? aggregateBaseModule(root.name)
+      : aggregateModule(root.name);
+  }
+  if (ctx.events.some((e) => e.name === name)) return barrel("events");
+  if ([...ctx.payloads, ...ctx.projections].some((r) => r.name === name))
+    return contextModules(ctx.name).recordTypes;
+  throw new Error(`no module of context '${ctx.name}' declares the type '${name}'`);
 }

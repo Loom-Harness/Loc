@@ -36,6 +36,7 @@
 // requirement is FAILING in the Definition-of-Done rollup.
 
 import { actionProbe } from "./action-ui.mjs";
+import { stateNowProbe } from "./state-now-ui.mjs";
 import { applyFrontend } from "./frontend-fixture.mjs";
 import { build } from "esbuild";
 import { execFileSync, spawn } from "node:child_process";
@@ -46,7 +47,12 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromiumLaunchOptions, playwrightFallbackArgs } from "./browser-fallback.mjs";
 import { copyLocales, localesBeside } from "./case-source.mjs";
+import { pagePerPathProbe } from "./page-per-path-ui.mjs";
+import { createRowsProbe } from "./create-rows-ui.mjs";
+import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
+import { unchangedSaveProbe } from "./unchanged-save-ui.mjs";
 import { uploadTimeProbe } from "./upload-time-ui.mjs";
+import { writeDraftProbe } from "./write-draft-ui.mjs";
 import {
   driveAddRider,
   driveAddVehicle,
@@ -85,6 +91,7 @@ import { stateTypesProbe } from "./state-types-ui.mjs";
 import { orgSwitchProbe } from "./org-switch-ui.mjs";
 import { scaffoldFrameProbe } from "./scaffold-frame-ui.mjs";
 import { plainPageProbe } from "./plain-page-ui.mjs";
+import { publicPagesProbe } from "./public-pages-ui.mjs";
 import { signOutProbe } from "./sign-out-ui.mjs";
 import { visitorProbe } from "./visitor-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
@@ -242,6 +249,19 @@ const STATIC_TEXT_PROBES = {
     route: STRING_UNITS_ROUTE,
     done: /list-len=\d/,
     judge: judgeStringUnits,
+  },
+};
+
+/** The probe of a case that declares `"textAfter"`, read once the emitted suite has
+ *  stored its rows.  `long-route`: the page reads a `long` off its address, shows it and
+ *  hands it to a read, which answers the one row past it. */
+const TEXT_PROBES_AFTER = {
+  "long-route": {
+    name: "long route probe: a page keeps the digits of the long in its address",
+    route: "/seen/9007199254740993",
+    done: /Longer/,
+    judge: (text) =>
+      ["from 9007199254740993", "Longer"].filter((t) => !text.includes(t)).map((t) => `missing ${t}`),
   },
 };
 
@@ -421,6 +441,20 @@ async function signOutUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+async function createRowsUiProbe(origin) {
+  const name = "create-rows probe: the rows left in a create form are the lines of the new record";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await createRowsProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 /** `textProbe: "action"` — `match await` arms and a repeated click on the
  *  built app (`action-ui.mjs`). */
 async function actionUiProbe(origin) {
@@ -441,6 +475,26 @@ async function actionUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "state-now"` — what an action reads after a state changed, on
+ *  the built app (`state-now-ui.mjs`). */
+async function stateNowUiProbe(origin) {
+  const name = "state probe: an action reads the value a state has at that moment";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await (await browser.newContext()).newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await stateNowProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 /** `textProbe: "plain-page"` — how a page written without layout looks and
  *  whether it can be operated (`plain-page-ui.mjs`). */
 async function plainPageUiProbe(origin) {
@@ -451,6 +505,22 @@ async function plainPageUiProbe(origin) {
   let why;
   try {
     why = await plainPageProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "public-pages"` — the pages of an `auth: ui` app that show without
+ *  sign-in, behind the emulated provider's login (`public-pages-ui.mjs`). */
+async function publicPagesUiProbe(origin) {
+  const name = "public-pages probe: public pages show to a visitor, closed ones ask for sign-in";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await publicPagesProbe(browser, origin);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -483,6 +553,73 @@ async function visitorUiProbe(origin) {
   let why;
   try {
     why = await visitorProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "unchanged-save"` — the update form of `unchanged-save-ui.ddd`,
+ *  opened on records of every field type and saved as it is. */
+async function unchangedSaveUiProbe(origin) {
+  const name = "unchanged-save probe: a form saved as it opened leaves the record as it was";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await unchangedSaveProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "reopened-dialog"` — the operation dialogs of
+ *  `reopened-dialog-ui.ddd`, opened more than once on one page. */
+async function reopenedDialogUiProbe(origin) {
+  const name = "reopened-dialog probe: a dialog opens on the record as it is now";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
+    cwd: HERE,
+    stdio: "pipe",
+  });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await reopenedDialogProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "page-per-path"`: one route opened on two records, on the pages
+ *  of `page-per-path-ui.ddd`. */
+async function pagePerPathUiProbe(origin) {
+  const name = "page-per-path probe: what was typed for one record stays with it";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await pagePerPathProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "write-draft"`: lost, late and repeated writes on the pages of
+ *  `write-draft-ui.ddd`. */
+async function writeDraftUiProbe(origin) {
+  const name = "write-draft probe: a write reaches the server once, whatever became of its answer";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await writeDraftProbe(browser, origin);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -683,11 +820,13 @@ async function runCase(c) {
     if (c.textProbe === "upload-time") process.env.UPLOADS_DIR = join(workDir, "uploads");
     if (c.textProbe === "react-compile") process.env.TASK_FILES_DIR = join(workDir, "uploads");
     if (c.oidcLogin) {
-      issuer = await startLoginIssuer();
+      issuer = await startLoginIssuer({ roles: c.loginAs });
       port = await freePort();
       Object.assign(process.env, issuer.env, {
         OIDC_REDIRECT_URI: `http://127.0.0.1:${port}/api/auth/callback`,
         OIDC_POST_LOGIN_REDIRECT: `http://127.0.0.1:${port}/`,
+        // The app names the page to come back to by its full address.
+        OIDC_RETURN_ORIGINS: `http://127.0.0.1:${port}`,
         // Plain-http origin: the session cookies must not be `Secure`.
         SECURE_TRANSPORT: "off",
       });
@@ -771,6 +910,16 @@ async function runCase(c) {
           })),
         );
       }
+      if (c.textProbe === "create-rows") {
+        results.push(
+          await createRowsUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "create-rows probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
       if (c.textProbe === "plain-page") {
         results.push(
           await plainPageUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
@@ -786,6 +935,46 @@ async function runCase(c) {
           await uploadTimeUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "upload-time probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "page-per-path") {
+        results.push(
+          await pagePerPathUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "page-per-path probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "write-draft") {
+        results.push(
+          await writeDraftUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "write-draft probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "unchanged-save") {
+        results.push(
+          await unchangedSaveUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "unchanged-save probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "reopened-dialog") {
+        results.push(
+          await reopenedDialogUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "reopened-dialog probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
@@ -811,6 +1000,16 @@ async function runCase(c) {
           })),
         );
       }
+      if (c.textProbe === "state-now") {
+        results.push(
+          await stateNowUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "state probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
       if (c.textProbe === "visitor") {
         results.push(
           await visitorUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
@@ -826,6 +1025,16 @@ async function runCase(c) {
           await signOutUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "sign-out probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "public-pages") {
+        results.push(
+          await publicPagesUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "public-pages probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
@@ -883,6 +1092,17 @@ async function runCase(c) {
         await listRowsProbe(`http://127.0.0.1:${server.port}`, c.listRows).catch((err) => ({
           tier: "ui-probe",
           name: "list rows probe",
+          status: "fail",
+          error: String(err?.message ?? err),
+        })),
+      );
+    }
+    const after = TEXT_PROBES_AFTER[c.textAfter];
+    if (after) {
+      results.push(
+        await staticTextProbe(`http://127.0.0.1:${server.port}`, after).catch((err) => ({
+          tier: "ui-probe",
+          name: after.name,
           status: "fail",
           error: String(err?.message ?? err),
         })),

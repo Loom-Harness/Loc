@@ -150,6 +150,7 @@ export function renderByIdCacheModule(
     reads.some((r) => r.storage === s.storage),
   );
   const usesRedis = stores.some((s) => s.storageType === "redis");
+  const randomUUID = ref(tsNamed("node:crypto", "randomUUID"));
   const warn = (op: string) =>
     renderHonoStoreLogCall(
       "cacheUnavailable",
@@ -171,7 +172,6 @@ export function renderByIdCacheModule(
     "//",
     "// The by-id read cache: a `GET /{id}` answer per caller scope, evicted by",
     "// every write of the aggregate.",
-    ...(usesRedis ? ['import { randomUUID } from "node:crypto";'] : []),
     `import { requestLog } from "${obsModule("als")}";`,
     `import { onceSettled } from "${NODE_MODULES.gate}";`,
     `import { type HandedWork, hasOpened } from "${NODE_MODULES.work}";`,
@@ -212,14 +212,14 @@ export function renderByIdCacheModule(
           "    const mark = await this.client.get(key.mark);",
           `    if (mark !== null) return mark === "${CACHE_MARK.closed}" ? undefined : mark;`,
           "    // Never written, expired, or dropped by the server: no answer may count.",
-          "    const fresh = randomUUID();",
+          `    const fresh = ${randomUUID}();`,
           `    return (await this.client.set(key.mark, fresh, "EX", ttlSeconds * ${CACHE_MARK.ttlFactor}, "NX")) === "OK" ? fresh : undefined;`,
           "  }",
           "  async close(key: RowKeys, ttlSeconds: number): Promise<void> {",
           `    await this.drop(key, "${CACHE_MARK.closed}", ttlSeconds);`,
           "  }",
           "  async renew(key: RowKeys, ttlSeconds: number): Promise<void> {",
-          "    await this.drop(key, randomUUID(), ttlSeconds);",
+          `    await this.drop(key, ${randomUUID}(), ttlSeconds);`,
           "  }",
           "  private async drop(key: RowKeys, mark: string, ttlSeconds: number): Promise<void> {",
           `    const marked = this.client.set(key.mark, mark, "EX", ttlSeconds * ${CACHE_MARK.ttlFactor});`,

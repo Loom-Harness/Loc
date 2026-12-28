@@ -61,7 +61,7 @@ system FileAccess {
         apply(e: Swapped) { second := e.other }
       }
       // The second row takes a key the first one holds in the same transaction.
-      workflow holdTwice transactional {
+      workflow holdTwice transactional: default {
         create(f: File) {
           send CreateEmb { title: "first", body: f }
           send CreateEmb { title: "second", body: f }
@@ -75,12 +75,12 @@ system FileAccess {
       commandHandler KeepIt(cmd: KeepIt) { emit Kept { rel: cmd.rel, file: cmd.file } }
       command KeepByHand { rel: Rel id  file: File }
       commandHandler KeepByHand(cmd: KeepByHand) extern;
-      projection KeptFile keyed by rel {
+      projection KeptFile key: rel {
         rel: Rel id
         file: File?
         on(e: Kept) { file := e.file }
       }
-      projection LedProof keyed by led {
+      projection LedProof key: led {
         led: Led id
         proof: File?
         on(e: Opened) { proof := e.proof }

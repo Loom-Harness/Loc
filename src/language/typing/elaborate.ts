@@ -202,10 +202,12 @@ import {
   type PayloadDecl,
   type SendRhs,
 } from "../generated/ast.js";
+import { isLongLiteral } from "../int-literal.js";
 import { originOf } from "../macro-origin.js";
 import { resolvePageLink } from "../page-link.js";
 import { sendAnswer } from "../send-result.js";
 import { stdFunction } from "../stdlib.js";
+import { headsApiMember } from "../ui-apis.js";
 import type { DeclIndex } from "./decl-index.js";
 import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.js";
 import { primitiveFieldType } from "./primitive-fields.js";
@@ -241,7 +243,7 @@ function isPageArg(lit: AstNode, names: readonly string[]): boolean {
 // ---------------------------------------------------------------------------
 
 /** The effect calls a ui body may make in value position. */
-const UI_EFFECTS: ReadonlySet<string> = new Set(["toast", "navigate", "signOut"]);
+const UI_EFFECTS: ReadonlySet<string> = new Set(["toast", "navigate", "signOut", "signIn"]);
 export type BindingKind =
   | "param"
   | "let"
@@ -529,7 +531,8 @@ export class Elaborator {
       this.synth(node.subject, inner);
       for (const arm of node.varArms) {
         const armScope = inner.child();
-        armScope.bind(arm.binding, this.resolveAtom(arm.varType, inner), arm, "match");
+        if (arm.varType)
+          armScope.bind(arm.binding, this.resolveAtom(arm.varType, inner), arm, "match");
         this.visitBlock(arm.body, armScope);
       }
       this.visitBlock(node.elseBody, inner.child());
@@ -941,7 +944,7 @@ export class Elaborator {
       for (const h of e.holes) this.synth(h.value, scope);
       return Ty.prim("string");
     }
-    if (isIntLit(e)) return Ty.prim("int");
+    if (isIntLit(e)) return Ty.prim(isLongLiteral(e) ? "long" : "int");
     if (isDecLit(e)) return Ty.prim("decimal");
     if (isBoolLit(e)) return Ty.prim("bool");
     if (isNullLit(e)) return Ty.opt(Ty.never);
@@ -987,7 +990,8 @@ export class Elaborator {
       }
       for (const arm of e.varArms) {
         const armScope = scope.child();
-        armScope.bind(arm.binding, this.resolveAtom(arm.varType, scope), arm, "match");
+        if (arm.varType)
+          armScope.bind(arm.binding, this.resolveAtom(arm.varType, scope), arm, "match");
         fold(this.synth(arm.value, armScope));
       }
       if (e.elseExpr) fold(this.synth(e.elseExpr, scope));
@@ -1100,7 +1104,7 @@ export class Elaborator {
       return Ty.prim("bool");
     }
     if (f.selectAggregates && name === "count") return Ty.prim("int");
-    if (f.ctx || f.ui || f.e2e) {
+    if ((f.ctx || f.ui || f.e2e) && !(f.ui && headsApiMember(name, node))) {
       const enums = this.index.enumsDeclaringValue(name, node);
       const e = enums[0];
       if (e)
@@ -1463,7 +1467,17 @@ export class Elaborator {
     const first = e.suffixes[0];
     if (!isNameRef(e.head) || !first || !isMemberSuffix(first)) return undefined;
     const api = this.uiApiNamed(e.head.name, e);
-    return api ? this.apiOperationType(api, String(first.member), scope) : undefined;
+    if (!api) return undefined;
+    const opId = String(first.member);
+    // A page awaits what the route answers: a create, the new record's id.
+    for (const ctx of this.apiContexts(api))
+      for (const m of ctx.members) {
+        if (isAggregate(m) && opId === camelId(opCreate(m.name, restCreateOpName(m))))
+          return { kind: "id", target: m, name: m.name };
+        if (isCommandHandler(m) && m.returnType && opId === camelId(opHandler(m.name)))
+          return this.resolveType(m.returnType, scope);
+      }
+    return this.apiOperationType(api, opId, scope);
   }
 
   /** Whether the segment after an api's name is a declaration a page reads

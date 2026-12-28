@@ -7,8 +7,9 @@ import type {
   StmtIR,
   TypeIR,
 } from "../ir/types/loom-ir.js";
-import { hasAnyProvSite, stmtHasProv } from "../ir/util/prov-id.js";
+import { aggregateProvWrites, hasAnyProvSite } from "../ir/util/prov-id.js";
 import { emissionSink } from "../util/emission-sink.js";
+import type { RuleUse } from "../util/rule-use.js";
 
 // ---------------------------------------------------------------------------
 // Provenance rule-snapshot capture — the `ddd snapshot` prebuild step.
@@ -41,7 +42,13 @@ export interface LoomSnapDoc {
 export interface SnapshotEntry {
   kind: "write-site";
   target: { type: string; field: string; valueType: string };
+  /** `:=`, or `+=` / `-=` on a collection. */
+  op: ProvSite["op"];
   expression: { text: string; ast: unknown };
+  /** The formulas the expression reaches by name, each with its source: a `let`,
+   *  a `function`, a `derived` field, … (`ruleClosure`).  Formulas only, never a value
+   *  of a row.  Absent when it reaches none. */
+  uses?: readonly RuleUse[];
   source: { path: string; span: { start: number; end: number } };
 }
 
@@ -65,11 +72,7 @@ export function buildLoomSnap(
 
 function collectContext(ctx: BoundedContextIR, doc: LoomSnapDoc): void {
   for (const agg of ctx.aggregates) {
-    for (const op of agg.operations) {
-      for (const s of op.statements) {
-        if (stmtHasProv(s)) addEntry(doc, agg, s.prov, s);
-      }
-    }
+    for (const s of aggregateProvWrites(agg)) addEntry(doc, agg, s.prov, s);
   }
 }
 
@@ -87,7 +90,9 @@ function addEntry(
       field: prov.target.field,
       valueType: field ? typeName(field.type) : "unknown",
     },
+    op: prov.op,
     expression: { text: prov.exprText, ast: stmt.value },
+    ...(prov.uses.length > 0 ? { uses: prov.uses } : {}),
     source: prov.source,
   };
 }

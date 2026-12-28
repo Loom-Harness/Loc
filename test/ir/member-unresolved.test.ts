@@ -10,8 +10,8 @@ import { validate } from "../_helpers/versioned.js";
 // language layer (a `let` bound from a list literal / a collection-op result),
 // so the AST member check stood down.  Since the single typing pass (M-T5.47)
 // the language layer types those receivers too, so the AST check refuses them
-// first; the backstop still fires behind it, and stays the net for whatever
-// the pass leaves `unknown`.
+// and the backstop, which speaks only for a model nothing else refuses, stays
+// silent: one mistake is one error.
 
 const wrap = (ops: string): string =>
   bindUiApis(`
@@ -48,10 +48,8 @@ describe("loom.member-unresolved", () => {
           title := xs.first().nope
         }`),
     );
-    expect(errs.map((e) => e.code)).toEqual(["loom.unknown-member", "loom.member-unresolved"]);
-    const backstop = errs.find((e) => e.code === "loom.member-unresolved");
-    expect(backstop?.message).toContain("'nope' is not a member of 'Addr'");
-    expect(backstop?.message).toContain("street");
+    expect(errs.map((e) => e.code)).toEqual(["loom.unknown-member"]);
+    expect(errs[0]?.message).toContain("'nope' is not a member of 'Addr'");
   });
 
   it("refuses an invented member read through a second let", async () => {
@@ -63,7 +61,7 @@ describe("loom.member-unresolved", () => {
           title := a.nope
         }`),
     );
-    expect(errs.map((e) => e.code)).toEqual(["loom.unknown-member", "loom.member-unresolved"]);
+    expect(errs.map((e) => e.code)).toEqual(["loom.unknown-member"]);
   });
 
   it("accepts the declared member through the same receivers", async () => {
@@ -82,21 +80,14 @@ describe("loom.member-unresolved", () => {
   });
 
   it("does not double-report what the AST validator already refuses", async () => {
-    // `this.addr.nope` types fine in the language layer, so the AST check
-    // owns it. The IR backstop fires too, which is fine, but the AST message
-    // must still be there.
     const errs = await codes(
       wrap(`
         derived d: string = this.addr.nope`),
     );
-    expect(
-      errs.map((e) => e.message).some((m) => m.includes("'nope' is not a member of 'Addr'")),
-    ).toBe(true);
+    expect(errs.map((e) => e.code)).toEqual(["loom.unknown-member"]);
   });
 
   it("refuses a typo'd page-body field read off a QueryView row", async () => {
-    // `data: o => … o.totl` in a QueryView over `Order`: AST-clean (the lambda
-    // param is untyped in the language layer), refused here.
     const src = `
 system X {
   subdomain S { context C has handlers {
@@ -119,7 +110,7 @@ system X {
 }
 `;
     const errs = await codes(src);
-    expect(errs.map((e) => e.code)).toContain("loom.member-unresolved");
-    expect(errs.find((e) => e.code === "loom.member-unresolved")?.message).toContain("'totl'");
+    const typo = errs.filter((e) => e.message.includes("'totl'"));
+    expect(typo.map((e) => e.code)).toEqual(["loom.unknown-member"]);
   });
 });

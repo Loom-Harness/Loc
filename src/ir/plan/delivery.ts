@@ -13,7 +13,7 @@
 // decided once here and each backend only renders them:
 //
 //   deliveryRows        the rows one raised event writes, per destination
-//   listenerOrderKey    the per-key ordering of a listener (`by` / `keyed by`)
+//   listenerOrderKey    the per-key ordering of a listener (`by` / `key:`)
 //   listenerDestination the destination (consumer key) of a listener row
 //   deliveryPickSql     the claim: the next deliverable row, per-key ordered
 //   DELIVERY_COLUMNS    the delivery columns of `_outbox`, all additive
@@ -71,8 +71,8 @@ export function workflowOrderKey(
 }
 
 /** The order key of one projection fold handler: its `by`, else the
- *  projection's `keyed by` field read off the handler's param.  A singleton
- *  projection (no `keyed by`) is keyless. */
+ *  projection's `key:` field read off the handler's param.  A singleton
+ *  projection (no `key:`) is keyless. */
 export function projectionOrderKey(
   p: Pick<ProjectionIR, "correlationField">,
   h: { correlation?: ExprIR; param: string },
@@ -338,6 +338,7 @@ export const DELIVERY_ENVELOPE = {
     "scopeid",
     "tenantid", // the event's tenant: the consumer runs as the system principal of it
     "causedby", // the originating user id — audit and logs only
+    "sentfrom", // the tenant the event was sent from; the tenant itself within one
   ],
   /** The extension attributes beyond the core set, by role. */
   attr: {
@@ -345,6 +346,7 @@ export const DELIVERY_ENVELOPE = {
     partitionKey: "partitionkey",
     causedBy: "causedby",
     tenant: "tenantid",
+    sentFrom: "sentfrom",
   },
   /** The key a delivered event carries its message id under on its way to a
    *  handler, so the inbox claim and the delivery row share one id. */
@@ -391,4 +393,38 @@ export function brokerStartPosition(
  *  Each adapter renders the claim in its own spelling. */
 export function claimsReadRows(agg: { name: string; builtin?: true }): boolean {
   return !!agg.builtin && runtimeTableStore(agg.name) !== undefined;
+}
+
+/** The listener destinations whose delivery is one tenant's alone: the whole
+ *  reaction is one `with currentTenant = <field of the event> { … }` block.
+ *  Maps the destination to that field: a delivery may park under a closed
+ *  tenant only when the tenant refused is the one the field names, which
+ *  would have been handed exactly this had it been open.  A refusal from a
+ *  block inside, or from a command the block sends, names another. */
+export function tenantBoundDestinations(
+  rows: ReadonlyMap<string, readonly DeliveryRow[]>,
+  contexts: readonly BoundedContextIR[],
+): ReadonlyMap<string, string> {
+  const bound = new Map<string, string>();
+  for (const list of rows.values()) {
+    for (const row of list) {
+      const sub = row.subscription;
+      if (row.kind !== "listener" || !sub || sub.projection) continue;
+      const wf = contexts.flatMap((c) => c.workflows).find((w) => w.name === sub.workflow);
+      if (!wf) continue;
+      // A starter runs the workflow's `on` reactors of its event too.
+      const reactors = (wf.subscriptions ?? []).filter((o) => o.event === sub.event);
+      if (sub.trigger === "create" && reactors.length > 0) continue;
+      // Two handlers for one event are two listeners: neither is read here.
+      if (sub.trigger === "on" && reactors.length > 1) continue;
+      const statements = subscriptionHandler(wf, sub)?.statements;
+      const only = statements?.length === 1 ? statements[0] : undefined;
+      if (only?.kind !== "with-tenant") continue;
+      const org = only.org;
+      if (org.kind !== "member" || org.receiver.kind !== "ref" || org.receiver.name !== sub.param)
+        continue;
+      bound.set(row.destination, org.member);
+    }
+  }
+  return bound;
 }

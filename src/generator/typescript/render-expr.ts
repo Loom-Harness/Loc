@@ -19,16 +19,19 @@ import type { MoneyOp } from "../../util/money-algebra.js";
 import { escapeTsIdent, lowerFirst, workflowFnCamel } from "../../util/naming.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../util/target-identifiers.js";
 import { DURATION_UNIT_MS } from "../../util/temporal.js";
-import {
-  checkedBinaryKind,
-  checkedUnaryKind,
-  type IntegralKind,
-  NODE_INT_RANGE,
-} from "../_expr/checked-int.js";
+import { checkedBinaryKind, checkedUnaryKind, type IntegralKind } from "../_expr/checked-int.js";
 import { nullishOperand } from "../_expr/coalesce.js";
 import { tsCodePointLength } from "../_expr/code-point.js";
 import { collectionReceiver, jsCollectionRenderers } from "../_expr/js-collection-ops.js";
 import { jsIntrinsicRenderers } from "../_expr/js-intrinsics.js";
+import {
+  JS_LONG_INTRINSICS,
+  jsCheckedInt,
+  jsLongConvert,
+  jsLongLiteral,
+  jsLongOperands,
+  withLongSums,
+} from "../_expr/js-long.js";
 import { asRegexLiteral } from "../_expr/regex-literal.js";
 import {
   type LiveExprTarget,
@@ -45,8 +48,15 @@ import { tsNamed } from "../_imports/ts.js";
 import { tsBackingSlot, tsBinding, tsRepoHandle } from "../_symbols/plan.js";
 import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
 import { renderChangesCall } from "./emit/snapshot.js";
-import { obsModule, repositoryModule } from "./layout.js";
+import {
+  barrel,
+  obsModule,
+  repositoryModule,
+  resourceClientModule,
+  resourceModule,
+} from "./layout.js";
 import { openOnWork, openRepository } from "./open-repository.js";
+import { domainTypeRef, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
@@ -58,7 +68,7 @@ import { T, TT } from "./ts-symbols.js";
 // only deals with TypeScript-specific syntax.
 //
 // The 17-arm dispatch + recursion live in `../_expr/target.ts`; this file is
-// the TS leaf table (`TS_TARGET`) plus the thin `renderTsExpr` entry point.
+// the TS leaf table (`TS_TARGET`) plus the thin `renderModuleExpr` entry point.
 //
 // Render context lets callers swap the implicit `this` for an external
 // row variable (e.g. `r` for projection reads).  When the context's
@@ -127,24 +137,21 @@ export interface TsRenderContext {
    *  column rather than the domain value (a projection fold's read-model row,
    *  whose money and decimal columns are strings). */
   propExpr?: (name: string) => string | undefined;
-  /** Text a domain service's namespace renders as.  A test file spells it as a
-   *  derived-import symbol; unset, the bare name the file already imports. */
-  serviceName?: (service: string) => string;
   /** Rendering an event-sourced root's applier or function: a part built
    *  while an event is folded takes its id from where the fold builds it
    *  (`_foldPartId`), so every fold of the stream gives it the same one. */
   foldPartIds?: boolean;
-  /** Text the class of a value object, or the object of an enum, renders as.  A
-   *  module whose imports are derived spells it as a symbol (`domainTypeRef`);
-   *  unset, the bare name the file imports by hand. */
+  /** Text the class of a value object, or the object of an enum, renders as: a reference
+   *  into the barrel of the importing file's context, unless the module takes its types
+   *  from elsewhere. */
   typeName?: (type: string) => string;
+  /** Text the class of an aggregate or a part renders as, `undefined` for a name that is
+   *  neither.  Unset in the module that declares them. */
+  className?: (name: string) => string | undefined;
   /** The test that the caller may write the row a permission query asks about, or
    *  undefined where every row it reads is one it may write.  Set in the bodies
    *  that hold repositories, which are asynchronous. */
   mayWrite?: (row: { aggName: string; row?: string }) => string | undefined;
-  /** Text a resource client's helper renders as, `resource` absent for a typed
-   *  call of another deployable's api (one client module holds them all). */
-  clientHelper?: (helper: string, resource: string | undefined) => string;
   /** The aggregates whose rows the code holds read-only (`ReadOnlyRow`).  A list of
    *  such a row, as one of a value object or a part anywhere, is copied where it is read
    *  as a value: whoever takes it is typed for a list of its own, and would otherwise
@@ -270,7 +277,18 @@ function uncopied(text: string, e: ExprIR, ctx: TsRenderContext): string {
   return list.slice(0, held === "list" ? -1 : -2);
 }
 
-const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(type) ?? type;
+/** A reference to a resource client's helper, `resource` absent for a typed call of
+ *  another deployable's api (one client module holds them all). */
+const clientHelperRef = (helper: string, resource?: string): string =>
+  importRef(
+    tsNamed(
+      resource === undefined ? resourceModule("api-clients") : resourceClientModule(resource),
+      helper,
+    ),
+  );
+
+const typeName = (ctx: TsRenderContext, type: string): string =>
+  ctx.typeName?.(type) ?? domainTypeRef(type);
 
 const DEFAULT: TsRenderContext = { thisName: "this" };
 
@@ -278,7 +296,9 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   // `can o.op()`: the operation's gates, then the write scope its load applies.
   intercept: (e, ctx) => {
     const probe = e.kind === "paren" && e.can ? ctx.mayWrite?.(e.can) : undefined;
-    return e.kind === "paren" && probe ? `(${renderTsExpr(e.inner, ctx)} && ${probe})` : undefined;
+    return e.kind === "paren" && probe
+      ? `(${renderModuleExpr(e.inner, ctx)} && ${probe})`
+      : undefined;
   },
   // TS double-quoted string literals don't interpolate — JSON's escaping
   // (`"`, `\`, control chars) is already correct TS syntax (_expr/target.ts).
@@ -312,7 +332,9 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   object: (fields, e) =>
     `({ ${[
       ...fields.map((f) => `${f.name}: ${f.value}`),
-      ...(e.absent ?? []).map((f) => `${f.name}: undefined as ${renderTsType(f.type)} | undefined`),
+      ...(e.absent ?? []).map(
+        (f) => `${f.name}: undefined as ${renderModuleType(f.type)} | undefined`,
+      ),
     ].join(", ")} })`,
   unary: (op, operand, e) =>
     // `money` is a decimal.js `Decimal` here — `-d` coerces through
@@ -332,7 +354,7 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   ternary: (cond, then, otherwise) => `${cond} ? ${then} : ${otherwise}`,
   // JS `??` evaluates the left once and narrows it for tsc.
   coalesce: (left, fallback) => `(${nullishOperand(left)} ?? ${nullishOperand(fallback)})`,
-  convert: (value, e) => renderTsConvert(e.target, e.from, value),
+  convert: (value, e) => jsLongConvert(value, e) ?? renderTsConvert(e.target, e.from, value),
   // Transparent i18n wrapper (M-T1.11) — drop the format, emit the operand.
   i18nFormat: (inner) => inner,
   // A5 temporal: a Loom duration value is plain MILLISECONDS (a `number`) on
@@ -416,11 +438,13 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   },
 };
 
-export function renderTsExpr(e: ExprIR, ctx: TsRenderContext = DEFAULT): string {
+/** `e` as TypeScript.  Every name another module declares is a reference, so the import
+ *  follows from its use. */
+export function renderModuleExpr(e: ExprIR, ctx: TsRenderContext = DEFAULT): string {
   return renderExprWith(e, TS_TARGET, ctx);
 }
 
-/** Marks-carrying sibling of `renderTsExpr` (span-tracking-emission.md, M15
+/** Marks-carrying sibling of `renderModuleExpr` (span-tracking-emission.md, M15
  *  phase 7) — same TS leaf table, composed through the level-wise
  *  anchoring dispatcher instead of the plain one.  Only called from a
  *  recording path (the aggregate op-body loop, when a `SourceMapRecorder`
@@ -430,12 +454,12 @@ export function renderTsExprWithMarks(e: ExprIR, ctx: TsRenderContext = DEFAULT)
 }
 
 /**
- * Render an explicit conversion expression (`string(age)`,
+ * Render a conversion that neither reads nor makes a `long`
+ * (`jsLongConvert`) (`string(age)`,
  * `money(decimalField)`, etc.) for the TS backend.  Per-(from,
  * target) pair so each emit matches the host idiom:
  *   string(x: number|bool)    → `String(x)`
  *   string(x: Decimal)        → `x.toString()`
- *   long(x: number)           → `x`                 (no distinction)
  *   decimal(x: number)        → `x`                 (no distinction)
  *   decimal(x: Decimal)       → `x.toNumber()`     (lossy, explicit)
  *   money(x: number)          → `new Decimal(x)`
@@ -455,8 +479,8 @@ function renderTsConvert(target: string, from: string | undefined, v: string): s
     if (from === "datetime") return `${v}.toISOString()`;
     return `String(${v})`;
   }
-  if (target === "long" || target === "decimal") {
-    // TS uses `number` for both int/long/decimal — conversion is a
+  if (target === "decimal") {
+    // TS uses `number` for both int and decimal — conversion is a
     // no-op unless the source is `Decimal` (money), in which case we
     // narrow with `.toNumber()` (lossy, intentional — only fires
     // when the user wrote `decimal(moneyValue)` explicitly).
@@ -475,6 +499,7 @@ function renderLiteral(lit: LiteralKind, value: string): string {
   if (lit === "now") return "new Date()";
   if (lit === "null") return "null";
   if (lit === "money") return toDecimal(JSON.stringify(value));
+  if (lit === "long") return jsLongLiteral(value);
   // int, decimal, bool — value stored as source-compatible string
   return value;
 }
@@ -540,7 +565,7 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       // `src/ir/lower/lower-expr.ts:606-608`).  Workflow-position
       // unknowns ARE bugs and the IR validator catches those at
       // `src/ir/validate/validate.ts:1098`.
-      return e.name;
+      return ctx.className?.(e.name) ?? e.name;
   }
 }
 
@@ -591,7 +616,10 @@ function renderMember(recv: string, e: MemberExpr): string {
 // so the module finalizer imports it (and aliases it beside a model type
 // `Decimal`).  Exported so the intrinsic completeness test can pin that every
 // catalogue row has a TS arm.
-export const TS_INTRINSIC_RENDERERS = jsIntrinsicRenderers(T.Decimal);
+export const TS_INTRINSIC_RENDERERS = {
+  ...jsIntrinsicRenderers(T.Decimal),
+  ...JS_LONG_INTRINSICS,
+};
 
 function renderMethodCall(
   recv: string,
@@ -645,7 +673,7 @@ function renderMethodCall(
 // `orders.where(λ).count` means one thing in an aggregate `derived` and in a
 // page body — including the money / value-object equality special-cases the
 // arms carry.  `Decimal` is spelled through this backend's import symbol.
-const JS_COLLECTIONS = jsCollectionRenderers(T.Decimal);
+const JS_COLLECTIONS = withLongSums(jsCollectionRenderers(T.Decimal));
 export const TS_COLLECTION_RENDERERS: typeof JS_COLLECTIONS = {
   ...JS_COLLECTIONS,
   // TypeScript types a literal list as the union of the members written, and
@@ -757,7 +785,7 @@ function renderCall(
       // any expression position, exactly like `resource-op`.
       const op = e.remoteApiOp!;
       const helper = `${op.resourceName}$${op.operationId}`;
-      return `(await ${ctx.clientHelper?.(helper, undefined) ?? helper}(${argList}))`;
+      return `(await ${clientHelperRef(helper)}(${argList}))`;
     }
     case "resource-op": {
       // A verb call on an ambient resource handle.  The
@@ -766,7 +794,7 @@ function renderCall(
       // awaited inline so it composes in any expression position.
       const op = e.resourceOp!;
       const helper = `${op.resourceName}$${op.verb}`;
-      return `(await ${ctx.clientHelper?.(helper, op.resourceName) ?? helper}(${argList}))`;
+      return `(await ${clientHelperRef(helper, op.resourceName)}(${argList}))`;
     }
     case "domain-service": {
       // `Pricing.quote(cart, customer)` — generated TS service namespace.  A
@@ -780,7 +808,7 @@ function renderCall(
       const ref = e.serviceRef!;
       const ports = ctx.readRepoArgs?.(ref.service, ref.op) ?? [];
       const all = [...ports, ...args].join(", ");
-      const call = `${ctx.serviceName?.(ref.service) ?? ref.service}.${lowerFirst(ref.op)}(${all})`;
+      const call = `${importRef(tsNamed(barrel("services"), ref.service))}.${lowerFirst(ref.op)}(${all})`;
       return ports.length > 0 ? `(await ${call})` : call;
     }
     case "repo-read": {
@@ -856,7 +884,7 @@ function renderNew(
     ...(e.nested ? [] : [`parentId: ${parentRef}`]),
     ...fields.map((f) => `${f.name}: ${f.value}`),
   ];
-  return `${e.partName}._create({ ${inits.join(", ")} })`;
+  return `${ctx.className?.(e.partName) ?? e.partName}._create({ ${inits.join(", ")} })`;
 }
 
 /** A read of an optional field of a `command` record: `undefined` when the
@@ -893,6 +921,8 @@ function renderBinary(
   const list = listEqualityPlan(e);
   if (list) return renderListEquality(left, right, e.op, list);
   const plan = numericOpPlan(e);
+  if (plan.kind === "native" || plan.kind === "decimal-comparison")
+    [left, right] = jsLongOperands(left, right, e);
   switch (plan.kind) {
     case "null-test":
     case "native":
@@ -1015,16 +1045,11 @@ function renderMoneyOp(left: string, right: string, op: MoneyOp, ctx: TsRenderCo
   }
 }
 
-/** Range-check an integer `+ - *` result (RS-48).  `int` is bounded at int32;
- *  `long` at the declared safe-integer ceiling, past which a JS `number` has
- *  already lost precision — so an overflowing product is caught, never rounded.
- *  Self-contained (an inline arrow) so no file needs a helper import; it
- *  throws the `DomainError` every generated router already catches, carrying
- *  the arithmetic-overflow class code its answer names. */
+/** Range-check an integer `+ - *` result (RS-48).  It throws the `DomainError`
+ *  every generated router already catches, carrying the arithmetic-overflow
+ *  class code its answer names. */
 function tsCheckedInt(expr: string, kind: IntegralKind | null): string {
-  if (kind === null) return expr;
-  const { min, max } = NODE_INT_RANGE[kind];
-  return `((__v: number): number => { if (__v < ${min} || __v > ${max}) throw ${T.DomainError}.arithmeticOverflow(); return __v; })(${expr})`;
+  return kind === null ? expr : jsCheckedInt(expr, kind, `${T.DomainError}.arithmeticOverflow()`);
 }
 
 /** `datetime ==/!= datetime` by instant (B-13), or null to fall through.
@@ -1099,10 +1124,12 @@ const FLIPPED_ORDERING: Record<string, BinOp | undefined> = {
 
 const ORDERINGS: ReadonlySet<BinOp> = new Set(["<", "<=", ">", ">="]);
 
-/** A `string?` / `datetime?` / `date?` operand: no `numericOpPlan` arm covers
- *  its absent side. */
+/** A `string?` / `datetime?` / `date?` / `guid?` / enum `?` operand: no
+ *  `numericOpPlan` arm covers its absent side. */
 function isAbsentOrdered(t: TypeIR | undefined): boolean {
-  if (t?.kind !== "optional" || t.inner.kind !== "primitive") return false;
+  if (t?.kind !== "optional") return false;
+  if (t.inner.kind === "enum") return true;
+  if (t.inner.kind !== "primitive") return false;
   return ["string", "datetime", "date", "guid"].includes(t.inner.name);
 }
 
@@ -1264,14 +1291,15 @@ function renderMoneyBinary(op: BinOp, left: string, right: string): string {
 // Type printing leaf table — the TS arm of the shared `TypeTarget` dispatch
 // (`../_type/target.ts`).  The 12-arm `TypeIR.kind` switch + recursion live
 // there; this supplies only the TS-divergent leaves.
-const TS_TYPE_TARGET: LiveTypeTarget = {
+const TS_TYPE_TARGET: Omit<LiveTypeTarget, "union"> = {
   bytes: () => "Uint8Array",
   primitive(name) {
     switch (name) {
       case "int":
-      case "long":
       case "decimal":
         return "number";
+      case "long":
+        return "bigint";
       case "money":
         // Precise decimal — decimal.js's `Decimal` class, through its import
         // symbol (the module finalizer imports it, under an alias beside a
@@ -1318,26 +1346,25 @@ const TS_TYPE_TARGET: LiveTypeTarget = {
   // variants (entity / value object) intersect their domain type, scalars
   // wrap a `value`, and `none` is the bare unit.  The wire DTO emitters
   // (Hono routes / React api) produce the matching `z.discriminatedUnion`.
-  union: (t) => renderUnionTs(t),
   none: () => `{ type: "none" }`,
 };
 
 /** Writes a value object's, enum's or entity's name in a type position. */
 export type TsNamedType = NonNullable<LiveTypeTarget["named"]>;
 
-export function renderTsType(t: TypeIR, named?: TsNamedType): string {
-  if (!named) return renderTypeWith(t, TS_TYPE_TARGET);
+/** `t` as TypeScript, each name of the model written by `named`. */
+export function renderTsType(t: TypeIR, named: TsNamedType): string {
   return renderTypeWith(t, { ...TS_TYPE_TARGET, named, union: (u) => renderUnionTs(u, named) });
 }
 
-function renderUnionTs(t: Extract<TypeIR, { kind: "union" }>, named?: TsNamedType): string {
+function renderUnionTs(t: Extract<TypeIR, { kind: "union" }>, named: TsNamedType): string {
   return `(${t.variants.map((v) => renderUnionVariantTs(v, named)).join(" | ")})`;
 }
 
 /** One TS member of a tagged union: `{ type: "Tag" } & Domain` for a record-ish
  *  variant, `{ type: "Tag"; value: T }` for a scalar, `{ type: "none" }` for
  *  the unit.  Mirrors the `unionMembers` wire shape on the domain side. */
-function renderUnionVariantTs(v: TypeIR, named?: TsNamedType): string {
+function renderUnionVariantTs(v: TypeIR, named: TsNamedType): string {
   const tag = variantTag(v);
   if (v.kind === "none") return `{ type: "none" }`;
   if (v.kind === "entity" || v.kind === "valueobject") {

@@ -223,7 +223,7 @@ describe("at-most-once listeners", () => {
     orderId: Order id
     on(paid: Paid) by paid.order { let x = paid.amount }
   }`;
-  const fold = `projection Totals keyed by order {
+  const fold = `projection Totals key: order {
     order: Order id
     amount: int
     on(e: Paid) { amount := e.amount }

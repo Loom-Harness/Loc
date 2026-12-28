@@ -18,6 +18,7 @@ import { tsCodePointLength as codePointLength } from "./_expr/code-point.js";
 import { groupedOperand, groupedOperands } from "./_expr/grouping.js";
 import { FRONTEND_DECIMAL } from "./_expr/js-decimal.js";
 import { JS_INTRINSIC_RENDERERS, jsIntrinsicRenderers } from "./_expr/js-intrinsics.js";
+import { isLongSum, JS_LONG_INTRINSICS, jsLongLiteral, jsLongOperands } from "./_expr/js-long.js";
 import { asRegexLiteral } from "./_expr/regex-literal.js";
 import { ruleCode, ruleText } from "./_i18n/rule-text.js";
 import { TS_RUNTIME } from "./_symbols/plan.js";
@@ -565,6 +566,7 @@ function renderLiteral(lit: Lit["lit"], value: string): string {
   if (lit === "string") return JSON.stringify(value);
   if (lit === "now") return "new Date()";
   if (lit === "null") return "null";
+  if (lit === "long") return jsLongLiteral(value);
   return value; // int, decimal, bool — already a JS-compatible literal
 }
 
@@ -628,7 +630,23 @@ function renderMethodCall(e: Extract<ExprIR, { kind: "method-call" }>, decimal: 
     return `${recvDec}.toDecimalPlaces(${args[0] ?? "0"}, ${decimal}.ROUND_HALF_EVEN)${DECIMAL_NARROW}`;
   }
   if (e.isCollectionOp) {
-    return renderCollectionOp(`(${recv})`, e.member, args);
+    if (e.member === "sum" && isLongSum(e)) {
+      // The predicate reads an untyped body, so the callback names its types.
+      const item = args.length === 1 ? `(${args[0]})(x)` : "x";
+      return `(${recv}).reduce((acc: bigint, x: any) => acc + ${item}, 0n)`;
+    }
+    // The refine reads `data: any`, so a callback handed to one of its array
+    // methods gets no contextual type: its parameter is annotated (TS7006).
+    const typed =
+      e.member === "all" || e.member === "any" || e.member === "where"
+        ? args.map((text, i) => {
+            const arg = e.args[i];
+            if (arg?.kind !== "lambda") return text;
+            const param = `(${escapeTsIdent(arg.param)})`;
+            return `(${escapeTsIdent(arg.param)}: any)${text.slice(param.length)}`;
+          })
+        : args;
+    return renderCollectionOp(`(${recv})`, e.member, typed);
   }
   // `string.matches(literal)` — when it falls through to a
   // `.refine` predicate (e.g. cross-field), render as the same JS
@@ -652,7 +670,8 @@ function renderMethodCall(e: Extract<ExprIR, { kind: "method-call" }>, decimal: 
   // `substring(start, len)` → `.slice(start, start + len)`), so pasting
   // `.${member}(...)` verbatim was either a TS2339 or silently wrong.
   if (e.receiverType.kind === "primitive") {
-    const intrinsic = jsIntrinsicRenderers(decimal)[intrinsicKey(e.receiverType.name, e.member)];
+    const key = intrinsicKey(e.receiverType.name, e.member);
+    const intrinsic = JS_LONG_INTRINSICS[key] ?? jsIntrinsicRenderers(decimal)[key];
     if (intrinsic) return intrinsic(recv, args);
   }
   return unrenderable(`the scalar method \`${e.member}\``);
@@ -664,8 +683,8 @@ function renderCollectionOp(recv: string, name: string, args: string[]): string 
       return `${recv}.length`;
     case "sum":
       return args.length === 1
-        ? `${recv}.reduce((acc, x) => acc + (${args[0]})(x), 0)`
-        : `${recv}.reduce((acc, x) => acc + x, 0)`;
+        ? `${recv}.reduce((acc: number, x: any) => acc + (${args[0]})(x), 0)`
+        : `${recv}.reduce((acc: number, x: any) => acc + x, 0)`;
     case "all":
       return `${recv}.every(${args[0] ?? "() => true"})`;
     case "any":
@@ -734,6 +753,6 @@ function renderBinary(e: Extract<ExprIR, { kind: "binary" }>, decimal: string): 
   // body (`body.x == null ? null : body.x`).
   const looseNull = (op === "==" || op === "!=") && (isNullLiteral(left) || isNullLiteral(right));
   const opPrint = looseNull ? op : op === "==" ? "===" : op === "!=" ? "!==" : op;
-  const [l, r] = groupedOperands(e, (x) => renderRefineExpr(x, decimal));
+  const [l, r] = jsLongOperands(...groupedOperands(e, (x) => renderRefineExpr(x, decimal)), e);
   return `${l} ${opPrint} ${r}`;
 }

@@ -70,7 +70,7 @@ system ReadAuditSys {
         }
       }
 
-      projection Admissions keyed by visit {
+      projection Admissions key: visit {
         visit: Visit id
         patient: Patient id?
         reason: string sensitive(phi) of patient mask unless currentUser.role == medic
@@ -163,7 +163,7 @@ system ReadAuditSys {
       criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
       query Trail { row: string }
       queryHandler Trail(q: Trail): AuditEntryResponse paged {
-        let r = AuditEntries.all(ReadsOf(q.row))
+        let r = AuditEntry.all(ReadsOf(q.row))
         return r
       }
     }

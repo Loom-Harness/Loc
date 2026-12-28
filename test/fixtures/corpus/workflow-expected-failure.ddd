@@ -56,7 +56,7 @@ system WorkflowExpectedFailure {
 
       aggregate Note is optimisticallyConcurrent, has crud { text: string }
 
-      workflow Pay transactional {
+      workflow Pay transactional: default {
         create(account: Account id, amt: int): Receipt or PaymentDeclined {
           emit Attempted { account: account, amt: amt }
           let r = send WithdrawAccount { id: account, amt: amt }
@@ -77,7 +77,7 @@ system WorkflowExpectedFailure {
         }
       }
 
-      workflow Hold transactional {
+      workflow Hold transactional: default {
         holdOf: Account id
         amount: int
         create(account: Account id, amt: int): Hold or PaymentDeclined {

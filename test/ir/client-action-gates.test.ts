@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { OperationIR } from "../../src/ir/types/loom-ir.js";
-import { clientActionGates } from "../../src/ir/util/op-gates.js";
+import { clientActionGates, maskedWrites } from "../../src/ir/util/op-gates.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -46,5 +46,51 @@ describe("clientActionGates", () => {
 
   it("does not ship a gate that reads currentUser.isSystem", async () => {
     expect(clientActionGates((await ops()).get("sweep")!)).toBeUndefined();
+  });
+});
+
+describe("maskedWrites", () => {
+  const MASKED = `
+system S {
+  roles { hr }
+  user { id: string  role: string }
+  subdomain People {
+    context Staff {
+      aggregate Employee is optimisticallyConcurrent has crud {
+        name: string
+        salary: int mask unless currentUser.role == hr
+        bonus: int? mask unless currentUser.role == hr
+        operation promote(to: int) { salary := to }
+        operation reward(by: int) { bonus := by }
+        operation reset() { salary := 0 }
+        operation rename(to: string) { name := to }
+      }
+    }
+  }
+}
+`;
+  const names = async (name: string) => {
+    const { model, errors } = await parseString(MASKED, { validate: true });
+    expect(errors).toEqual([]);
+    const ir = toLoomModel(model);
+    const agg = ir.systems[0]!.subdomains[0]!.contexts[0]!.aggregates[0]!;
+    return maskedWrites(agg, agg.operations.find((o) => o.name === name)!);
+  };
+
+  it("names a required masked field the operation always writes from its caller", async () => {
+    expect(await names("promote")).toEqual(["salary"]);
+  });
+
+  it("names no optional field, whose null says nothing about the caller", async () => {
+    expect(await names("reward")).toEqual([]);
+  });
+
+  it("names none for a write of no value of the caller, or of no masked field", async () => {
+    expect(await names("reset")).toEqual([]);
+    expect(await names("rename")).toEqual([]);
+  });
+
+  it("names none for the generic update, which may leave the field as stored", async () => {
+    expect(await names("update")).toEqual([]);
   });
 });

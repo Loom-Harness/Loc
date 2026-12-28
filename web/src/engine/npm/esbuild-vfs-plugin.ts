@@ -104,12 +104,12 @@ const NODE_BUILTINS = new Set([
 ]);
 
 // The infrastructure client packages a generated Node backend imports for its
-// broker transports and durable `cron:` timers.  None of them can run in the
+// broker transports.  None of them can run in the
 // browser — they open TCP connections — and their module bodies subclass
 // Node's EventEmitter at evaluation, which kills the whole bundle import in a
 // worker.  The preview never constructs them: the worker boots with
 // `bootApp(db, { infra: "in-process" })`, which puts every channel binding on
-// an in-memory transport and runs `cron:` timers in-process.  So each is
+// an in-memory transport.  So each is
 // swapped at bundle time for a module with the same exports whose
 // constructors throw, naming the package — loud if anything ever reaches one.
 // An emulated broker replaces these stubs with facades over the same exports.
@@ -209,11 +209,6 @@ export const BROWSER_STUBBED_PACKAGES: Record<string, string> = {
     unavailable("amqplib"),
     "export function connect() { return unavailable('connect()'); }",
     "export default { connect };",
-  ].join("\n"),
-  "pg-boss": [
-    unavailable("pg-boss"),
-    "export class PgBoss { constructor() { unavailable('new PgBoss()'); } }",
-    "export default PgBoss;",
   ].join("\n"),
 };
 const STUBBED = "vfs-stubbed-package";

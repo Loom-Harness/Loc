@@ -96,6 +96,7 @@ import {
   NOT_BLANK_SHAPE,
 } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
+import { DEFAULT_TENANT_CLAIM } from "../util/tenant-names.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type {
   MacroDefinition,
@@ -216,6 +217,13 @@ function recordDiagnostic(doc: LangiumDocument, d: ExpansionDiagnostic): void {
 // Service registration
 // ---------------------------------------------------------------------------
 
+/** The document roots macro expansion has already written into.  Langium
+ *  announces a phase again for every document resting at it, so a build
+ *  cancelled between this phase and the next leaves its documents to be
+ *  announced a second time by the next build — with the AST that already holds
+ *  the synthesised members.  An edit parses a new root, which expands afresh. */
+const _expandedRoots = new WeakSet<AstNode>();
+
 export function registerMacroExpander(shared: LangiumSharedServices): void {
   // Ensure stdlib is registered before the first document is built.
   shared.workspace.DocumentBuilder.onBuildPhase(DocumentState.IndexedContent, async (docs) => {
@@ -224,7 +232,8 @@ export function registerMacroExpander(shared: LangiumSharedServices): void {
       const root = doc.parseResult.value as Model | undefined;
       // Macros name handlers and routes through `plural()`, so each sweep runs
       // in the dictionary of the document's own project.
-      if (!root) continue;
+      if (!root || _expandedRoots.has(root)) continue;
+      _expandedRoots.add(root);
       const finish = inLanguageOf(projectLanguage(root), () => expandModel(root, doc, shared));
       late.push(() => inLanguageOf(projectLanguage(root), finish));
     }
@@ -1354,7 +1363,7 @@ function resolveTenancyAnchor(root: AstNode, claim: string | undefined, tenancy:
         first &&
         isMemberSuffix(first) &&
         node.head.name === "currentUser" &&
-        first.member === "tenantId"
+        first.member === DEFAULT_TENANT_CLAIM
       ) {
         first.member = claim;
       }
@@ -1367,7 +1376,7 @@ function resolveTenancyAnchor(root: AstNode, claim: string | undefined, tenancy:
     const container = node.$container;
     const prop = node.$containerProperty;
     if (!container || !prop) continue;
-    const repl = memberAccess(nameRef("currentUser"), "tenantId");
+    const repl = memberAccess(nameRef("currentUser"), DEFAULT_TENANT_CLAIM);
     Reflect.set(repl, "$container", container);
     Reflect.set(repl, "$containerProperty", prop);
     const idx = node.$containerIndex;

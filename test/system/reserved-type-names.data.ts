@@ -23,7 +23,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "AggregateNotFoundError",
     "Changed",
     "CreateInput",
-    "CronBoss",
     "DomainError",
     "HandedWork",
     "JsonValue",
@@ -42,12 +41,21 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Logger",
     "ProblemParams",
     "RequestContext",
+    // Skeleton form C's shell (`src/http.ts`): it declares no domain type, only
+    // the contract's records.
+    "Refused",
+    // The operator's job over parked deliveries (`ops-jobs-builder.ts`) binds no model name.
+    "Parked",
+    // The partner rows (`platform/auth/middleware.ts`): the module binds no model name.
+    "PartnerRows",
     // Where a `work` sends its events (`platform/delivery.ts`): binds no model name.
     "Dispatcher",
     // The kit's refusal of a late store call (`platform/work.ts`) binds none either.
     "LateStoreCall",
     // Nor does its record of a row (`platform/gate.ts`), which names the `work` it is for.
     "HandedWork",
+    // Nor does its route registration (`platform/route.ts`).
+    "KnownBeside",
     // The kit's reply writer (`platform/reply.ts`) binds no model name.
     "AnswerContext",
     "Wire",
@@ -90,6 +98,11 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // beside a domain type of the same name.
     "UpstreamFailed",
     "PortCallsOf",
+    // The guarded fetch (`platform/fetch-outside.ts`) binds no model name.
+    "AsyncIterable",
+    "HeadersInit",
+    "IncomingMessage",
+    "TextDecoder",
     // The `rateLimited` counter's refusal (`platform/rate-limit.store.ts`) binds
     // no model name; the error ladder imports it under an alias beside a domain
     // type of the same name.
@@ -251,7 +264,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Partial",
     "Performance",
     "Permissions",
-    "PgBoss",
     "Pick",
     "PluralRules",
     "Pool",

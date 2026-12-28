@@ -177,7 +177,7 @@ const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
     routes: 'route GET "/r/{h}" send C.R',
   }),
   foldedProjection: (t) => ({
-    body: `event E { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } } projection Pj keyed by h { h: H id f: ${t} on(e: E) { f := e.f } }`,
+    body: `event E { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } } projection Pj key: h { h: H id f: ${t} on(e: E) { f := e.f } }`,
   }),
   queryProjection: (t) => ({
     body: `aggregate H is optimisticallyConcurrent { f: ${t} } projection Pq { f: ${t} from H as x select f = x.f }`,
@@ -284,11 +284,11 @@ const RETURN_ENTRIES: Readonly<Record<string, (type: string, value: string) => P
     routes: 'route GET "/r/{h}" send C.R',
   }),
   workflow: (type, value) => ({
-    body: `workflow W transactional { create(h: H id): ${type} { let o = H.get(h) return ${value} } }`,
+    body: `workflow W transactional: default { create(h: H id): ${type} { let o = H.get(h) return ${value} } }`,
   }),
   /** The same workflow, started by a route that sends its record. */
   startedWorkflow: (type, value) => ({
-    body: `command Go { h: H id } workflow W transactional { create(c: Go): ${type} { let o = H.get(c.h) return ${value} } }`,
+    body: `command Go { h: H id } workflow W transactional: default { create(c: Go): ${type} { let o = H.get(c.h) return ${value} } }`,
     routes: 'route POST "/go" send C.Go',
   }),
 };
@@ -309,7 +309,7 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
   }).map(([kind, [type, read, answer]]) => [
     kind,
     {
-      body: `event E { h: H id n: int } aggregate H is changeAudited, optimisticallyConcurrent { name: string n: int operation go() { emit E { h: id, n: n } } operation tag(v: string) { name := v } } criterion Named(v: string) of H = name == v projection Overview keyed by h { h: H id n: int on(e: E) { n := e.n } } projection Rows { name: string c: int from H as x group by x.name select name = x.name, c = count() } workflow Saga { h: H id n: int create(e: E) by e.h { n := e.n } } query R { h: H id }  queryHandler R(q: R): ${type} { let r = ${read} return ${answer ?? "r"} }`,
+      body: `event E { h: H id n: int } aggregate H is changeAudited, optimisticallyConcurrent { name: string n: int operation go() { emit E { h: id, n: n } } operation tag(v: string) { name := v } } criterion Named(v: string) of H = name == v projection Overview key: h { h: H id n: int on(e: E) { n := e.n } } projection Rows { name: string c: int from H as x group by x.name select name = x.name, c = count() } workflow Saga { h: H id n: int create(e: E) by e.h { n := e.n } } query R { h: H id }  queryHandler R(q: R): ${type} { let r = ${read} return ${answer ?? "r"} }`,
       routes: 'route GET "/r/{h}" send C.R',
       cached: kind === "byIdCached",
     },
@@ -335,7 +335,7 @@ const TWO_CONTEXTS: Readonly<Record<string, (field: string) => Point["body"]>> =
   projection: (f) =>
     `aggregate @ is optimisticallyConcurrent { n: int } projection Same { ${f} from @ as x select ${f.split(":")[0]} = x.n }`,
   foldedProjection: (f) =>
-    `event E@ { h: @ id n: int } aggregate @ is optimisticallyConcurrent { n: int operation go() { emit E@ { h: id, n: n } } } projection Same keyed by h { h: @ id ${f} on(e: E@) { ${f.split(":")[0]} := e.n } }`,
+    `event E@ { h: @ id n: int } aggregate @ is optimisticallyConcurrent { n: int operation go() { emit E@ { h: id, n: n } } } projection Same key: h { h: @ id ${f} on(e: E@) { ${f.split(":")[0]} := e.n } }`,
   handler: (f) =>
     `aggregate @ is optimisticallyConcurrent { n: int } payload P@ { ${f} } query Same { }  queryHandler Same(q: Same): P@ { return P@ { ${f.split(":")[0]}: 1 } }`,
   workflow: (f) =>
@@ -513,6 +513,27 @@ export function pageCells(): Cell[] {
       );
     }),
   );
+  // A body that is a value or a list, with no layout around it, on a page and in a component.
+  const bodies = Object.entries({
+    list: "For { each: xs, x => Text { x } }",
+    text: '"plain"',
+    template: "`n {n}`",
+    number: "n",
+    sum: "n + 1",
+    flag: "lit",
+    absent: "s",
+    choice: 'lit ? "x" : "y"',
+    count: "xs.count",
+    money: 'money("1.5")',
+    clock: "now()",
+    nothing: "null",
+  }).map(([k, body]) => {
+    const state = "state { xs: string[] = []  n: int = 1  lit: bool = true  s: string? }";
+    return cell(
+      `body.${k}`,
+      `component Bare() { ${state} body: ${body} } ${at(`${state} body: ${body}`)} page Q { route: "/q" body: Stack { Bare() } }`,
+    );
+  });
   // The setter of `state { n }` stands aside for a page's or a component's own `setN`.
   const setters = cell(
     "names.setter",
@@ -526,7 +547,7 @@ export function pageCells(): Cell[] {
        body: Stack { NumberField { "N", bind: n }, Field { "S", bind: s }, Toggle { "On", bind: lit }, PasswordField { "Pw", bind: pw }, MultilineField { "M", bind: memo }, Button { "a", onClick: setLit }, Button { "b", onClick: all }, Pick { setM: 3 }, Modal { open: open, title: "x", Text { "in" } } }`)}`,
   );
   // What a page holds for a slot of a route's URL, a page's own parameter included.
-  const routed = ["int", "decimal", "money", "bool", "string", "guid", "date"].map((type) =>
+  const routed = ["int", "long", "decimal", "money", "bool", "string", "guid", "date"].map((type) =>
     cell(
       `route.${type}`,
       `page Own(k: ${type}) { route: "/own/:k" body: QueryView { of: A.byPath(k: k), data: n => Text { \`{n}\` } } }
@@ -554,7 +575,20 @@ export function pageCells(): Cell[] {
       pages: `page P { route: "/p" state { n: int = 1 } body: Stack { ${[table("listCAuditEntries", "action"), table("listC2AuditEntries", "action"), table("listCDeadLetters", "type"), table("listC2DeadLetters", "type")].join(", ")} } }`,
     }),
   };
-  return [...slots, ...actions, ...props, setters, ...routed, held];
+  // `loom.api-call-argument` sends a call that takes a row's value into a component of its own: a
+  // read and a probe there, for a loaded record and for each row of a list.
+  const rowCalls = cell(
+    "rowCalls",
+    `component Quote(h: H id, k: string) { body: Stack { QueryView { of: A.byPath(k: k), data: n => Text { \`{n}\` } }, match { can A.shipH(id: h, c: k) => Text { "yes" } else => Text { "no" } } } }
+     ${at("body: QueryView { of: A.getHById(id: id), data: r => Quote { h: r.id, k: r.f } }")}
+     page L { route: "/l" body: QueryView { of: A.listHs(), data: rows => Stack { For { each: rows, r => Quote { h: r.id, k: r.f } } } } }`,
+    'f: string operation ship(c: string) when f != "z" { f := c }',
+    {
+      body: "query ByPath { k: string } queryHandler ByPath(q: ByPath): int { return 1 }",
+      routes: 'route GET "/by-path/{k}" send C.ByPath',
+    },
+  );
+  return [...slots, ...actions, ...props, setters, ...routed, held, rowCalls, ...bodies];
 }
 
 export const storageCells = (): Cell[] => typed("storage", STORAGE);

@@ -15,6 +15,7 @@ import {
   partTableName,
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
+import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
 import { DELIVERY_COLUMNS } from "../../../ir/plan/delivery.js";
 import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
@@ -31,6 +32,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
+import { columnNamed, columnOf, ownerKeyColumn } from "../../../ir/util/column-name.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import {
@@ -43,6 +45,7 @@ import {
 } from "../../../ir/util/inheritance.js";
 import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
+import { tenantField, tenantFieldName } from "../../../ir/util/tenant-field.js";
 import { isValueCollectionType, valueCollectionsFor } from "../../../ir/util/value-collections.js";
 import {
   type BuiltinField,
@@ -51,9 +54,11 @@ import {
   servedPerContext,
 } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
-import { nestedKey, snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
+import { nestedKey, upperFirst, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { tsImportSlot } from "../../_imports/ts.js";
+import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
+import { ref } from "../../_imports/symbol.js";
+import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
 import { authModule, NODE_MODULES } from "../layout.js";
@@ -74,9 +79,12 @@ import {
   ROWS_FILTER_NAME,
   tphConcreteAggregates,
 } from "./mikroorm-schema-filters.js";
-import { usesRawFragment } from "./mikroorm-shared.js";
 import { camelizeSnake } from "./schema.js";
 import { storedEventReader } from "./stored-event.js";
+
+/** A class of the ORM's core package. */
+const mikroCore = (name: string): string => ref(tsNamed("@mikro-orm/core", name));
+const mikroCoreType = (name: string): string => refType(tsNamed("@mikro-orm/core", name));
 
 /** Row-entity class name for an aggregate (the MikroORM persistence model). */
 
@@ -340,7 +348,7 @@ function elementJsonSql(t: TypeIR, prefix: string, ctx: EnrichedBoundedContextIR
         .join(" AND ");
       return `'${vf.name}', CASE WHEN ${absent} THEN NULL ELSE ${nested} END`;
     }
-    const col = `__c."${snake(name)}"`;
+    const col = `__c."${columnOf({ name, type: vf.type })}"`;
     const money = inner.kind === "primitive" && inner.name === "money";
     return `'${vf.name}', ${money ? `${col}::text` : col}`;
   });
@@ -386,7 +394,7 @@ function renderValueCollectionRowEntities(
         ...cols.map(classFieldLine),
         `}`,
         "",
-        `export const ${schemaName} = new EntitySchema<${cls}>({`,
+        `export const ${schemaName} = new ${mikroCore("EntitySchema")}<${cls}>({`,
         `  class: ${cls},`,
         `  tableName: "${vc.childTable}",`,
         `  properties: {`,
@@ -505,7 +513,7 @@ function renderJoinRowEntity(assoc: AssociationIR): { block: string; schemaName:
       `  ${targetProp}!: string;`,
       `}`,
       "",
-      `export const ${schemaName} = new EntitySchema<${cls}>({`,
+      `export const ${schemaName} = new ${mikroCore("EntitySchema")}<${cls}>({`,
       `  class: ${cls},`,
       `  tableName: "${assoc.joinTable}",`,
       `  properties: {`,
@@ -541,16 +549,18 @@ function mikroPropertyLine(c: MikroColumn): string {
     return `    ${c.prop}: { type: "${c.mikroType}", formula: (cols) => \`${c.formula}\`${c.nullable ? ", nullable: true" : ""} },`;
   }
   if (c.jsonArray) {
-    const write = `override convertToDatabaseValue(v: ${c.tsType} | null, platform: Platform): string | null { return v === null ? null : platform.marshallArray(v.map((x) => JSON.stringify(x))); }`;
-    return `    ${c.prop}: { type: new (class extends Type<${c.tsType} | null, string | null> { override getColumnType(): string { return "jsonb[]"; } ${write} })()${c.nullable ? ", nullable: true" : ""} },`;
+    const write = `override convertToDatabaseValue(v: ${c.tsType} | null, platform: ${mikroCoreType("Platform")}): string | null { return v === null ? null : platform.marshallArray(v.map((x) => JSON.stringify(x))); }`;
+    return `    ${c.prop}: { type: new (class extends ${mikroCore("Type")}<${c.tsType} | null, string | null> { override getColumnType(): string { return "jsonb[]"; } ${write} })()${c.nullable ? ", nullable: true" : ""} },`;
   }
   if (c.readAs !== undefined) {
     const column = `override getColumnType(): string { return "${c.mikroType}"; }`;
     const read = `override convertToJSValue: (v: unknown) => unknown = ${c.readAs};`;
-    return `    ${c.prop}: { type: new (class extends Type<unknown, unknown> { ${column} ${read} })(), fieldName: "${c.fieldName}"${c.nullable ? ", nullable: true" : ""} },`;
+    return `    ${c.prop}: { type: new (class extends ${mikroCore("Type")}<unknown, unknown> { ${column} ${read} })(), fieldName: "${c.fieldName}"${c.nullable ? ", nullable: true" : ""} },`;
   }
   const parts = [
-    c.array ? `type: new ArrayType(${mikroArrayToJs(c.mikroType)})` : `type: "${c.mikroType}"`,
+    c.array
+      ? `type: new ${mikroCore("ArrayType")}(${mikroArrayToJs(c.mikroType)})`
+      : `type: "${c.mikroType}"`,
   ];
   if (c.primary) parts.push("primary: true");
   if (c.array) {
@@ -565,9 +575,8 @@ function mikroPropertyLine(c: MikroColumn): string {
     // native element column.
     parts.push(`columnType: "${c.columnType ?? mikroArrayColumnType(c.mikroType)}"`);
   } else if (c.columnType) parts.push(`columnType: "${c.columnType}"`);
-  // A `long` is a JS number on the wire and in the domain; MikroORM's
-  // `bigint` type hydrates a JS `BigInt` unless the property's runtime type
-  // says otherwise, and a `BigInt` reaches `JSON.stringify` and throws.
+  // A counter the runtime keeps reads as a number; MikroORM's `bigint` type
+  // hydrates a JS `BigInt` unless the property's runtime type says otherwise.
   if (!c.array && c.mikroType === "bigint" && c.tsType === "number") {
     parts.push(`runtimeType: "number"`);
   }
@@ -598,13 +607,13 @@ function mikroArrayColumnType(elementMikroType: string): string {
 }
 
 /** The per-element JS conversion `ArrayType` applies on read — the SAME value
- *  the element's scalar mikro type would hydrate (`long` is a JS number, as
- *  its scalar twin). An empty string is `ArrayType`'s identity default. */
+ *  the element's scalar mikro type would hydrate. An empty string is `ArrayType`'s identity default. */
 function mikroArrayToJs(elementMikroType: string): string {
   switch (elementMikroType) {
     case "integer":
-    case "bigint":
       return "(i) => +i";
+    case "bigint":
+      return "(i) => BigInt(i)";
     case "boolean":
       return '(i: string | boolean) => i === true || i === "t" || i === "true"';
     case "datetime":
@@ -632,7 +641,7 @@ function renderPartRowEntity(
       tsType: "string",
       nullable: false,
       primary: false,
-      fieldName: `${snake(parentName)}_id`,
+      fieldName: ownerKeyColumn(parentName),
     },
     ...part.fields.flatMap((f) =>
       isValueCollectionType(f.type)
@@ -649,7 +658,7 @@ function renderPartRowEntity(
       ...classFields,
       `}`,
       "",
-      `export const ${schemaName} = new EntitySchema<${cls}>({`,
+      `export const ${schemaName} = new ${mikroCore("EntitySchema")}<${cls}>({`,
       `  class: ${cls},`,
       `  tableName: "${partTableName(part)}",`,
       `  properties: {`,
@@ -754,7 +763,7 @@ function renderRecordRowEntity(
       ...classFields,
       `}`,
       "",
-      `export const ${schemaName} = new EntitySchema<${cls}>({`,
+      `export const ${schemaName} = new ${mikroCore("EntitySchema")}<${cls}>({`,
       `  class: ${cls},`,
       ...(pgSchema !== undefined ? [`  schema: ${JSON.stringify(pgSchema)},`] : []),
       `  tableName: "${tableName}",`,
@@ -933,8 +942,8 @@ function builtinRowEntity(
     tables.name[store.table],
     [
       TEXT("id", { primary: true }),
-      ...(agg.fields.some((f) => f.name === "tenantId")
-        ? [{ ...TEXT("tenantId"), fieldName: store.tenantColumn }]
+      ...(tenantField(agg)
+        ? [{ ...TEXT(tenantFieldName(agg)), fieldName: store.tenantColumn }]
         : []),
       ...fields,
       ...effectColumns,
@@ -996,7 +1005,7 @@ function provenanceRecordEntity(pgSchema: string | undefined): {
       TEXT("scopeId", { nullable: true }),
       TEXT("actorId", { nullable: true }),
       TEXT("parentId", { nullable: true }),
-      TEXT("tenantId", { nullable: true }),
+      TEXT(RUNTIME_ROW_TENANT, { nullable: true }),
     ],
     pgSchema,
   );
@@ -1038,7 +1047,7 @@ function workflowStateColumns(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): Mi
       : stateFieldColumns(f, ctx),
   );
   // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
-  if (wf.instanceTenancy) cols.unshift({ ...TEXT("tenantId"), primary: true });
+  if (wf.instanceTenancy) cols.unshift({ ...TEXT(RUNTIME_ROW_TENANT), primary: true });
   return cols;
 }
 
@@ -1083,7 +1092,7 @@ function mikroUniquesLines(agg: EnrichedAggregateIR, pool: AggPool): string[] {
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
   const entries = keys.map((uk) => {
     const fields = uniqueKeyFields(agg, uk);
-    const cols = fields.map((c) => snake(c));
+    const cols = fields.map((c) => columnNamed(agg.fields, c));
     const name = `${table}_${cols.join("_")}_uq`;
     if (softDeletable) {
       const ddl = `create unique index "${name}" on "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) where is_deleted = false`;
@@ -1093,7 +1102,7 @@ function mikroUniquesLines(agg: EnrichedAggregateIR, pool: AggPool): string[] {
     return `    { name: "${name}", properties: [${props}] },`;
   });
   if (member) {
-    const cols = member.fields.map((c) => snake(c));
+    const cols = member.fields.map((c) => columnNamed(agg.fields, c));
     const name = `${table}_${cols.join("_")}_uq`;
     const where = softDeletable ? `is_deleted = false and ${member.where}` : member.where;
     const ddl = `create unique index "${name}" on "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) where ${where}`;
@@ -1268,7 +1277,7 @@ export function renderMikroEntities(
     blocks.push(
       lines(
         ...(tph ? [] : [`export class ${cls} {`, ...classFields, `}`, ""]),
-        `export const ${schemaName} = new EntitySchema<${cls}>({`,
+        `export const ${schemaName} = new ${mikroCore("EntitySchema")}<${cls}>({`,
         `  class: ${cls},`,
         `  tableName: "${aggregateTableName(agg, ctx.aggregates)}",`,
         ...stiLines,
@@ -1288,7 +1297,7 @@ export function renderMikroEntities(
       schemaNames.push(cschema);
       blocks.push(
         lines(
-          `export const ${cschema} = new EntitySchema<${c.cls}, ${cls}>({`,
+          `export const ${cschema} = new ${mikroCore("EntitySchema")}<${c.cls}, ${cls}>({`,
           `  class: ${c.cls},`,
           `  extends: ${cls},`,
           `  properties: {`,
@@ -1362,10 +1371,10 @@ export function renderMikroEntities(
         "  type!: string;",
         "  data!: unknown;",
         "  occurredAt!: Date;",
-        ...(tenant ? ["  tenantId?: string | null;"] : []),
+        ...(tenant ? eventLogTenantMetadata(ctx).map((m) => `  ${m.field}?: string | null;`) : []),
         "}",
         "",
-        `export const ${schemaName} = new EntitySchema<${cls}>({`,
+        `export const ${schemaName} = new ${mikroCore("EntitySchema")}<${cls}>({`,
         `  class: ${cls},`,
         `  tableName: "${eventLogTable(owner)}",`,
         "  properties: {",
@@ -1382,7 +1391,11 @@ export function renderMikroEntities(
         '    type: { type: "string" },',
         '    data: { type: "json", columnType: "jsonb" },',
         '    occurredAt: { type: "Date", columnType: "timestamptz" },',
-        ...(tenant ? ['    tenantId: { type: "string", nullable: true },'] : []),
+        ...(tenant
+          ? eventLogTenantMetadata(ctx).map(
+              (m) => `    ${m.field}: { type: "string", nullable: true },`,
+            )
+          : []),
         "  },",
         "});",
         "",
@@ -1461,19 +1474,9 @@ export function renderMikroEntities(
       "// MikroORM persistence model — Row entities mapped to the relational",
       "// tables.  Kept separate from the rich domain aggregates; the per-",
       "// aggregate repository maps between them.",
-      `import { ${[
-        blocks.some((b) => b.includes("new ArrayType(")) && "ArrayType",
-        "EntitySchema",
-        blocks.some((b) => b.includes("extends Type<")) && "Type",
-        blocks.some((b) => b.includes("platform: Platform")) && "type Platform",
-        blocks.some(usesRawFragment) && "raw",
-      ]
-        .filter(Boolean)
-        .join(", ")} } from "@mikro-orm/core";`,
-      // The filters read the request principal when a query RUNS.
-      blocks.some((b) => b.includes(FILTER_USER)) && tsImportSlot(NODE_MODULES.callerFilters),
-      blocks.some((b) => b.includes(FILTER_USER) || /\brequireCurrentUser\(/.test(b)) &&
-        `import { requireCurrentUser } from "${authModule("middleware")}";`,
+      tsImportSlot("@mikro-orm/core"),
+      tsImportSlot(NODE_MODULES.callerFilters),
+      tsImportSlot(authModule("middleware")),
       "",
       ...(blocks.some((b) => b.includes(FILTER_USER)) ? FILTER_USER_FN : []),
       ...blocks,

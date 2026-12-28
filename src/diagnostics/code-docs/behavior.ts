@@ -11,10 +11,6 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/_shared.ts (M-T9.56 drain) -----------------
   "loom.bare-aggregate-in-type": "04-type-system.md#x-id--cross-aggregate-references",
 
-  // --- src/language/validators/match.ts (M-T9.56 drain) --------------------
-  "loom.match-empty": "05-expressions.md#ternary--match",
-  "loom.match-no-else": "05-expressions.md#ternary--match",
-
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.when-not-bool":
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
@@ -71,8 +67,6 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.throw-kind-outside-tothrow": "18-testing.md#tothrow--the-throw-assertion",
   "loom.throw-kind-integration-unsupported": "18-testing.md#tothrow--the-throw-assertion",
-  "loom.extern-component-has-body": "21-externs.md#extern-component",
-  "loom.extern-function-shadows-stdlib": "21-externs.md#extern-function",
   "loom.domain-service-no-principal":
     "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
   "loom.domain-service-no-emit":

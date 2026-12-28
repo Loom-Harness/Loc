@@ -1,7 +1,7 @@
 // Phase ⑥ fold-tenancy fact — which folded projections are tenant-scoped, and
 // how a scoped fold row carries, keys and reads its tenant.
 //
-// A folded projection (`projection P keyed by k { on(e: Ev) { … } }`) writes
+// A folded projection (`projection P key: k { on(e: Ev) { … } }`) writes
 // rows no tenant command owns: the fold runs when an event is dispatched.  Under
 // a tenancy, an event raised by a `tenantOwned` aggregate (state or
 // event-sourced) carries its tenant as METADATA — the dispatching frame's event

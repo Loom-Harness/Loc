@@ -1,13 +1,18 @@
-function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if recordVar}}, record{{/if}}{{#if gated}}, disabled, disabledReason{{/if}} }: { mutation: ReturnType<typeof use{{opPascal}}{{aggregateName}}>{{#if recordVar}}; record: {{recordType}}{{/if}}{{#if gated}}; disabled: boolean; disabledReason: string{{/if}} }) {
-  const [open, setOpen] = useState(false);
+function {{opPascal}}{{aggregateName}}Dialog({ mutation, id{{#if recordVar}}, record{{/if}}{{#if gated}}, disabled, disabledReason{{/if}} }: { mutation: ReturnType<typeof use{{opPascal}}{{aggregateName}}>; id: string{{#if recordVar}}; record: {{recordType}}{{/if}}{{#if gated}}; disabled: boolean; disabledReason: string{{/if}} }) {
+  // What the open dialog sends; there is none while it is closed.
+  const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
 {{#each idTargets}}  const {{this.hookVar}} = use{{this.name}}Options();
 {{/each}}  const form = useForm<{{{formGenerics}}}>({
     resolver: zodResolver({{opPascal}}{{aggregateName}}Request),
     defaultValues: {{{defaultValuesTs}}},
   });{{#each fieldArrays}}
   const { fields: {{this.name}}Fields, append: append{{this.pascal}}, remove: remove{{this.pascal}} } = useFieldArray({ control: form.control, name: "{{this.name}}" });{{/each}}
+  const setOpen = (opening: boolean) => {
+    if (opening) form.reset({{{defaultValuesTs}}});
+    setDraft(opening ? mutation.begin({ id{{#if versioned}}, rowVersion: record.rowVersion{{/if}} }) : undefined);
+  };
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={draft !== undefined} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="{{#if triggerPrimary}}default{{else}}secondary{{/if}}" {{#if gated}}disabled={disabled} title={disabled ? disabledReason : undefined} {{/if}}data-testid="{{slug}}-op-{{opName}}">{{{triggerLabel}}}</Button>
       </DialogTrigger>
@@ -18,8 +23,9 @@ function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if recordVar}}, record
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(async (values) => {
+              if (!draft) throw new Error("a closed dialog has nothing to send");
               try {
-                {{#if onResultReadsResponse}}const result = {{/if}}await mutation.mutateAsync(values);
+                {{#if onResultReadsResponse}}const result = {{/if}}await draft.send(values);
                 {{#if onResultSuccessJs}}{{{onResultSuccessJs}}}{{else}}sonnerToast.success({{{successMessage}}});
                 setOpen(false);{{/if}}
               } catch (e) {
@@ -34,7 +40,7 @@ function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if recordVar}}, record
               {{/if}}<FormFailure error={form.formState.errors.root?.submit} testid="{{errorTestid}}" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{{{cancelLabel}}}</Button>
-                <Button type="submit" disabled={mutation.isPending} data-testid="{{slug}}-op-{{opName}}-submit">{{{humanOp}}}</Button>
+                <Button type="submit" disabled={mutation.isPending || form.formState.isSubmitting} data-testid="{{slug}}-op-{{opName}}-submit">{{{humanOp}}}</Button>
               </div>
             </div>
           </form>

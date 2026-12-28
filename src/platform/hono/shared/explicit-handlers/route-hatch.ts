@@ -32,10 +32,10 @@ import { maskBind } from "./responses.js";
 import { type AnsweredBody, exitLines, type RouteAnswers } from "./route-answers.js";
 import type { RequestLocals } from "./route-registration.js";
 import {
-  CURRENT_USER_BIND,
   externImplRef,
   type Handler,
   handlerKebab,
+  handlerUserBind,
   hasDispatchEntry,
 } from "./shared.js";
 
@@ -124,7 +124,7 @@ export function hatchBody(at: {
     }
     return { lines: out, dispatch };
   }
-  if (hatch.ctx.principal && !principalAtDoor) out.push(CURRENT_USER_BIND);
+  if (hatch.ctx.principal && !principalAtDoor) out.push(handlerUserBind(h, false));
   out.push(...wrapper);
   return { lines: out };
 }

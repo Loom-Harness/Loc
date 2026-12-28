@@ -42,7 +42,7 @@ system RealtimeAuth {
       issuer: env("OIDC_ISSUER")
       clientId: env("OIDC_CLIENT_ID")
     }
-    claims: { role: "realm_access.roles" }
+    claims: { role: "access.role" }
   }
   subdomain Shipping {
   context Fulfillment has handlers {
@@ -116,8 +116,11 @@ describe("realtime SSE stream carries the api client's credential (M-T4.12)", ()
 
       // THE assertion this test exists for.  A bare `new EventSource(url)` here
       // is the 401 — the cross-origin stream carries no session cookie.
+      // The reference frontend also names the page's user in the address.
+      const user =
+        framework === "react" ? '?sessionUser=${encodeURIComponent(pageUser() ?? "")}' : "";
       expect(client).toContain(
-        "new EventSource(`${API_BASE_URL}/realtime/events`, { withCredentials: true })",
+        `new EventSource(\`\${API_BASE_URL}/realtime/events${user}\`, { withCredentials: true })`,
       );
 
       // …and it is the SAME credential the ordinary api client uses, which is

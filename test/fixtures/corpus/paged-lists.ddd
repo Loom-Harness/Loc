@@ -51,7 +51,7 @@ system PagedLists {
         apply(s: Seen) { seen := seen + s.total }
       }
 
-      projection Placements keyed by order requires currentUser.role == agent {
+      projection Placements key: order requires currentUser.role == agent {
         order: Order id
         worth: int = 0
         on(p: OrderPlaced) { worth := worth + p.total }
@@ -82,8 +82,8 @@ system PagedLists {
         select code = o.code, sold = count
       }
 
-      // Declared `keyed by` and computed from a query: rows, read with `all()`.
-      projection OrderBoard keyed by order requires currentUser.role == agent {
+      // Declared `key:` and computed from a query: rows, read with `all()`.
+      projection OrderBoard key: order requires currentUser.role == agent {
         order: Order id
         code: string
         from Order as o

@@ -1,3 +1,4 @@
+import type { RuleUse } from "../../util/rule-use.js";
 import type { ExprIR, VariantArmBinding, VariantSubject } from "./expr.js";
 import type { MessageIR } from "./members.js";
 import type { Sourced, TypeIR } from "./types.js";
@@ -72,6 +73,9 @@ export type StmtIR = (
        *  store the `<Store>.<action>(…)` call dispatches to.  `name` is the
        *  action; backends bind the store action without re-resolving. */
       store?: string;
+      /** That store action awaits (`awaitingStoreActions`), so a client binds its
+       *  own hook.  Set in the frontend contract. */
+      awaits?: true;
       /** Populated when `target === "private-operation"` — the resolved privacy
        *  of the target sibling operation (see the ExprIR `call` node's
        *  `targetPrivate`).  Absent (⇒ public) for `function` and the rest. */
@@ -129,6 +133,9 @@ export type StmtIR = (
    */
   | ({
       kind: "if";
+      /** One arm of a `match` over an enum value; only the frozen-target check
+       *  reads it. */
+      overEnum?: true;
       cond: ExprIR;
       thenBody: StmtIR[];
     } & ElseBranch<StmtIR>)
@@ -216,11 +223,16 @@ export interface PathIR {
  * and points back at `snapshotId`.
  */
 export interface ProvSite {
-  /** Stable hash of source path + target + span (commit-independent). */
+  /** Hash of the target, the operator and the canonical rule (`snapshotIdFor`). */
   snapshotId: string;
   /** Resolved aggregate type + field name this write targets. */
   target: { type: string; field: string };
+  /** How the expression is written to the field. */
+  op: ":=" | "+=" | "-=";
   /** Source text of the RHS expression (structure, no runtime values). */
   exprText: string;
+  /** The formulas the expression reaches by name (`ruleClosure`,
+   *  `src/language/rule-closure.ts`); empty when it reaches none. */
+  uses: readonly RuleUse[];
   source: { path: string; span: { start: number; end: number } };
 }

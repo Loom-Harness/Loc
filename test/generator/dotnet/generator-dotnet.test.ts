@@ -919,9 +919,9 @@ describe(".NET generator", () => {
     expect(ctrl).toMatch(/\[Route\("api\/workflows"\)\]/);
     expect(ctrl).toMatch(/\[HttpPost\("place_order"\)\]/);
     // Action method name = PascalCase of the shared operationId
-    // `placeOrderWorkflow` (Request/Command DTO names keep `PlaceOrder…`).
+    // `startPlaceOrder` (Request/Command DTO names keep `PlaceOrder…`).
     expect(ctrl).toMatch(
-      /public async Task<IActionResult> PlaceOrderWorkflow\(\[FromBody\] PlaceOrderRequest request\)/,
+      /public async Task<IActionResult> StartPlaceOrder\(\[FromBody\] PlaceOrderRequest request\)/,
     );
     expect(ctrl).toMatch(/new PlaceOrderCommand\(\s*new CustomerId\(request\.CustomerId\)/);
   });
@@ -1003,7 +1003,7 @@ describe(".NET generator", () => {
     );
   });
 
-  it("emits explicit IsolationLevel for transactional(level) workflows", async () => {
+  it("emits explicit IsolationLevel for transactional: <level> workflows", async () => {
     const files = await generateBackendFiles(
       withPlurals(`
       context T {
@@ -1016,27 +1016,27 @@ describe(".NET generator", () => {
             creditLimit := creditLimit + amount
           }
         }
-        workflow ser transactional(serializable) {
+        workflow ser transactional: serializable {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
     }
-        workflow rr transactional(repeatableRead) {
+        workflow rr transactional: repeatableRead {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
     }
-        workflow ru transactional(readUncommitted) {
+        workflow ru transactional: readUncommitted {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
     }
-        workflow rc transactional(readCommitted) {
+        workflow rc transactional: readCommitted {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
     }
-        workflow plain transactional {
+        workflow plain transactional: default {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
@@ -1176,7 +1176,7 @@ describe(".NET generator", () => {
         auth {
           provider: keycloak
           oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
-          claims: { role: "realm_access.roles" }
+          claims: { role: "access.role" }
         }
         subdomain Sales {
           context Orders has handlers {

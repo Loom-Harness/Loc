@@ -99,6 +99,18 @@ describe("x-rules on the exit fixture", () => {
     expect(del?.invariants).toBeUndefined();
   });
 
+  it("states a `can` route's read gate apart from the gates its answer folds", async () => {
+    const [doc] = await documents("policy-read-before-write");
+    const can = op(doc!, "get", "/api/tasks/{id}/can_bump");
+    expect(can["x-rules"]).toMatchObject({
+      requires: [{ rule: 'read Task requires currentUser.role == "agent"', rung: "beforeLoad" }],
+      allowedWhen: [
+        'currentUser.role == "agent" || currentUser.role == "clerk" || currentUser.isSystem',
+      ],
+    });
+    expect(Object.keys(can.responses)).toContain("403");
+  });
+
   it("does not declare the operating-scope switch: only the tenancy floor reads it", async () => {
     const [doc] = await documents("tenancy-gated");
     for (const item of Object.values(doc!.paths)) {
@@ -124,7 +136,9 @@ const GATE_WAIVERS: Record<string, string> = {
   "inheritance-read-gates: GET /api/crews": "#6864",
   "inheritance-read-gates: GET /api/vehicles": "#6864",
   "inheritance-read-gates: GET /api/vehicles/{id}": "#6864",
-  "read-gates: GET /api/orders/{id}/can_reopen": "#6863",
+  // The gate is judged for the service principal the handler's block runs as, so it is
+  // no rule of the caller's; a refusal in the block would still answer 403.
+  "service-principal: POST /api/orders/sweep-as-janitor": "with currentUser = Janitor",
 };
 
 describe("403 in every corpus document", () => {

@@ -123,19 +123,14 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every other expression kind (enumerated explicitly) is rejected by toastMessageProblem, which mirrors renderMessageExpr arm for arm.",
   },
 
-  "src/generator/_frontend/routes-module.ts#buildRoutesApiModule": {
+  "src/generator/_frontend/routes-module.ts#use": {
     invariant:
-      "Every schema a route's return type spells is an `<Entity>Response`, a value-object or enum `<Name>Schema` or the audit-entry schema, each exported by the api module of the aggregate that owns it, and the route read's handler return type is a declared record, value object or scalar of a served context.",
+      "Every schema a route's answer spells is an `<Entity>Response`, a value-object or enum `<Name>Schema` or the audit-entry schema.  Each is exported by the api module of the aggregate that owns it, or declared from the contract's enums, value objects and records (`routesModuleScope`): a handler's return type is a declared record, value object or scalar of a served context.",
   },
   "src/generator/_frontend/shell-chrome.ts#entry": {
     invariant:
       "Chrome names are hard-coded string literals at every call site, all present in APP_SHELL_CHROME. (src/generator/svelte/index.ts:436-454; src/generator/elixir/vanilla/shell-emit.ts:233)",
   },
-  "src/generator/_frontend/workflows-module.ts#contextOf": {
-    invariant:
-      "A workflows module is handed only `clientWorkflows(contract, contexts)` — the contract's workflows whose owning context is one of the served `contexts` the scope was built from — so every name it resolves is in the scope.",
-  },
-
   "src/generator/_frontend/workflows-module.ts#typeScope": {
     invariant:
       "A workflows module is handed only `clientWorkflows(contract, contexts)` — the contract's workflows whose owning context is one of the served `contexts` the scope's homes were built from — so every context it resolves has a home.",
@@ -455,11 +450,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_walker/walker-core.ts#emitExpr$7": {
     guardedBy: ["loom.exists-outside-query"],
   },
-  "src/generator/_walker/walker-core.ts#emitStmt": {
+  "src/generator/_walker/walker-core.ts#renderTextContent": {
     invariant:
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
   },
-  "src/generator/_walker/walker-core.ts#renderTextContent": {
+  "src/generator/_walker/walker-core.ts#stmtText": {
     invariant:
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
   },
@@ -633,7 +628,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/generator/dotnet/emit/dapper.ts#renderDapperRepository": {
     invariant:
-      "writeScopeFilter is only synthesized by enrichment as a scope/deny authz-filter sentinel or `this.tenantId == currentUser.<claim>`, all of which whereToSql renders. (src/ir/enrich/enrichments.ts:680-684,759 + src/ir/util/tenant-stance.ts:369-455 (writeScopeFilter is only ever buildDeepScopeFilter / buildTenantFloorFilter / buildDenyFilter))",
+      "writeScopeFilter is only synthesized by enrichment as a scope/deny authz-filter sentinel or `this.tenantId == currentUser.<claim>`, all of which whereToSql renders. (src/ir/enrich/enrichments.ts:680-684,759 + src/ir/util/tenant-stance.ts:369-455 (writeScopeFilter is only ever buildDeepScopeFilter / buildDenyFilter))",
   },
   "src/generator/dotnet/emit/dapper.ts#scalarColumn": {
     invariant:
@@ -1264,11 +1259,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
 
   "src/generator/java/emit/projection-reads.ts#corrValueType": {
     guardedBy: ["loom.projection-key-not-id"],
-    note: "Whenever the id-source wire row exists it is the `keyed by` field, which validateKey requires to be type kind 'id' (enrichments.ts:1268-1279 builds the row from that field).",
+    note: "Whenever the id-source wire row exists it is the `key:` field, which validateKey requires to be type kind 'id' (enrichments.ts:1268-1279 builds the row from that field).",
   },
   "src/generator/java/emit/projection-reads.ts#corrWire": {
     guardedBy: ["loom.projection-event-unkeyed"],
-    note: "A folded projection with no `keyed by` is refused for every handler, with or without an explicit `by` (loom.projection-event-unkeyed#singleton), so every folded projection reaching the read emitter has an id-source wire field.",
+    note: "A folded projection with no `key:` is refused for every handler, with or without an explicit `by` (loom.projection-event-unkeyed#singleton), so every folded projection reaching the read emitter has an id-source wire field.",
   },
   "src/generator/java/emit/projection-reads.ts#guardProjectionField": {
     invariant:
@@ -1539,6 +1534,14 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`withTenantHeaders` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
   },
+  "src/generator/react/page-user.ts#both": {
+    invariant:
+      "`withPageUser` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
+  },
+  "src/generator/react/page-user.ts#withPageUser": {
+    invariant:
+      "`withPageUser` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
+  },
   "src/generator/sql-pg-expr.ts#renderSqlScalarExpr": {
     invariant:
       "Backfill rendering is wrapped in try/catch (and reported by loom.migration-expr-invalid), and the column-default path is gated by sqlLiteralColumnDefault, which admits no this-prop ref. (src/system/migrations-builder.ts:2266-2270, :3291-3295)",
@@ -1693,6 +1696,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "A unit-test statement outside let/expression/call/expect/expect-throws — refused since #3133 (the test-tier statement vocabulary).",
   },
 
+  "src/generator/typescript/layout.ts#entityModule": {
+    invariant:
+      "The name comes from a type lowering resolved in this context, and an entity-shaped type is an aggregate, a part, an event, a record or a projection of its own context; a reference across contexts is an id or a declared value object, which the caller names from another module.",
+  },
   "src/generator/typescript/layout.ts#held": {
     invariant:
       "Emitters name `~@aggregate/<Name>` / `~@repository/<Name>` / `~@routes/<Name>` only for aggregates and parts of the contexts the deployable hosts, which the resolver is built from. (src/platform/hono/shared/emit.ts TsOutputMap)",

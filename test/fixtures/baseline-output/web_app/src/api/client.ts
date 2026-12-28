@@ -2,6 +2,7 @@
 // hard-delete) come from `client.params.ts`.
 import { API_BASE_URL } from "./config";
 import { getLogger } from "../logger";
+import { ATTEMPT_KEY, attemptKey } from "../platform/attempt-key";
 import { HAS_AUTH_UI, localeHeader } from "./client.params";
 
 const log = getLogger("api");
@@ -230,19 +231,13 @@ export const ifMatch = (
 ): Record<string, string> | undefined =>
   version === undefined ? undefined : { "If-Match": `"${version}"` };
 
-// Names one submit attempt, so the server can tell a repeat of it apart.
-const attemptKey = (): string =>
-  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-
 export const api = {
   get: (path: string) => request(path, { method: "GET" }),
   post: (path: string, body: unknown, headers?: Record<string, string>) =>
     request(path, {
       method: "POST",
       body: JSON.stringify(body ?? {}),
-      headers: { "idempotency-key": attemptKey(), ...headers },
+      headers: { [ATTEMPT_KEY]: attemptKey(), ...headers },
     }),
   upload: (path: string, form: FormData) => rawUpload(path, form),
   // Convenience for the FileUpload primitive: wraps a single File in a
@@ -255,5 +250,6 @@ export const api = {
     form.append("file", file);
     return rawUpload("/files", form) as Promise<FileRef>;
   },
-  delete: (path: string) => request(path, { method: "DELETE", headers: { "idempotency-key": attemptKey() } }),
+  delete: (path: string, headers?: Record<string, string>) =>
+    request(path, { method: "DELETE", headers: { [ATTEMPT_KEY]: attemptKey(), ...headers } }),
 };

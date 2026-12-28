@@ -58,6 +58,7 @@ import type {
   FieldIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { columnOf, valueColumn } from "./column-name.js";
 
 /** A resolved physical column, as the chain of DECLARED field names from the
  *  source row down to the leaf.  Length 1 for a plain stored field
@@ -90,7 +91,9 @@ export function flatColumnKey(col: ProjectionColumn): string {
  *  snake-casing each hop before joining.  Matches `flattenValueObject` in
  *  src/system/migrations-builder.ts, which is what actually wrote the DDL. */
 export function sqlColumnName(col: ProjectionColumn): string {
-  return col.path.map(snake).join("_");
+  return col.path
+    .map((name, i) => (col.fields[i] ? columnOf(col.fields[i]) : valueColumn(name)))
+    .join("_");
 }
 
 /** True when the path descends INTO a value object — the case where the

@@ -43,7 +43,7 @@ system Helpdesk {
     context Tickets has handlers {
       policy Staff(): bool = currentUser.id != ""
       aggregate Ticket has crud(requires: Staff) { open: bool  derived display: string = "t" }
-      policy { read Ticket requires true }
+      policy { read Ticket requires currentUser.id != "" }
     }
   }
   storage primary { type: postgres }
@@ -323,7 +323,7 @@ system FieldOps {
   deployable api { platform: node contexts: [Work] dataSources: [r] serves: OpsApi auth: required port: 3000 }
 }`);
     const verifier = files.get("api/platform/auth/oidc.ts")!;
-    const read = /technicianId: claim\(payload, "([^"]+)"\)/.exec(verifier);
+    const read = /technicianId: claimAs\(claim\(payload, "([^"]+)"\)/.exec(verifier);
     expect(read, `verifier does not read the claim:\n${verifier}`).not.toBeNull();
 
     const realm = JSON.parse(files.get("keycloak/realm.json")!) as {

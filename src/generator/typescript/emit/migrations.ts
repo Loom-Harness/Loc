@@ -3,6 +3,7 @@ import { type ChainPass, chainPasses, passHistories } from "../../../ir/plan/mig
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { MigrationStep, MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
+import { columnNamed } from "../../../ir/util/column-name.js";
 import { splitTransactionalSteps } from "../../../ir/util/migration-steps.js";
 import { refusesAlways } from "../../../ir/util/save-preconditions.js";
 import { builtinDescriptor } from "../../../util/builtin-aggregates.js";
@@ -226,7 +227,7 @@ function renderRuntimeGrants(
           schema: table.schema ?? "public",
           table: table.name,
           revoke,
-          ...(moved ? { columns: moved.map(snake) } : {}),
+          ...(moved ? { columns: moved.map((f) => columnNamed(agg.fields, f)) } : {}),
         });
       }
     }
@@ -480,16 +481,6 @@ async function runtimeRole(
 ): Promise<string | undefined> {
   const role = process.env.RUNTIME_DB_ROLE || (runtime && (await signedInAs(runtime)));
   return role && role !== (await signedInAs(owner)) ? role : undefined;
-}
-
-/** The same for a schema another library fills as the owner (pg-boss). */
-export async function grantRuntimeSchema(
-  owner: NodePgDatabase<any>,
-  schema: string,
-  runtime: NodePgDatabase<any>,
-): Promise<void> {
-  const role = await runtimeRole(owner, runtime);
-  if (role !== undefined) await grantSchema(owner, schema, role);
 }
 
 async function grantRuntimeRole(

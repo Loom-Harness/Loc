@@ -1,10 +1,10 @@
-import type { Bypassing, CriterionReified, Filtered, ReadGated } from "./context.js";
+import type { Bypassing, CriterionReified, Filtered } from "./context.js";
 import type { ExprIR } from "./expr.js";
 import type { FieldIR, WireField } from "./members.js";
 import type { Sourced, TypeIR } from "./types.js";
 import type { Correlating } from "./workflow.js";
 
-/** A `projection <Name> keyed by <field> { … }` read model (projection.md) —
+/** A `projection <Name> key: <field> { … }` read model (projection.md) —
  *  the passive read-half of an event-sourced workflow.  Declared state fields
  *  (the read-model schema + wire shape) plus pure `on(e: Event)` folds over
  *  FOREIGN events, keyed by an explicit correlation column.  No command side:
@@ -51,7 +51,7 @@ export interface ProjectionIR extends Sourced, Correlating {
  *  (read-path-architecture.md rev.13).  Every expression inside is Loom's one
  *  candidate-rooted language (the same `criterion` / `find … where` dialect);
  *  the LINQ shape is purely structural. */
-export interface ProjectionQueryIR extends Bypassing, ReadGated, Filtered, CriterionReified {
+export interface ProjectionQueryIR extends Bypassing, Filtered, CriterionReified {
   /** `from <Source> [as <alias>]` — the query source aggregate / workflow, by
    *  name.  Undefined for the folded+`join` hybrid (no `from`; `join`s resolve
    *  stored id columns instead). */
@@ -168,7 +168,7 @@ export function isMaterializedProjection(p: ProjectionIR): boolean {
 }
 
 /** True when the projection is a SINGLETON (exactly one row).  Derived: no
- *  `keyed by` clause ⇒ no correlation field. */
+ *  `key:` clause ⇒ no correlation field. */
 export function isSingletonProjection(p: ProjectionIR): boolean {
   return p.correlationField === undefined;
 }

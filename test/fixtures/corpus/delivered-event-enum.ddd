@@ -16,7 +16,7 @@ system DeliveredEventEnumSys {
       }
       event OrderPlaced { order: Order id, customer: string, speed: Speed, offered: Speed[] }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
-      projection Placements keyed by order {
+      projection Placements key: order {
         order: Order id
         customer: string
         speed: Speed?

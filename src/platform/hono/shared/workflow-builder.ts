@@ -170,7 +170,7 @@ export function buildWorkflowsFile(
    *  `runAsEventOrigin`).  Auth-less output is unchanged. */
   carriesOrigin = false,
   /** The isolation level a `transactional` workflow opens its transaction
-   *  with: its own `transactional(<level>)`, else its OWNING context's state
+   *  with: its own `transactional: <level>`, else its OWNING context's state
    *  dataSource `isolationLevel` (`bodyIsolation`).  The caller
    *  resolves it because a merged multi-context deployable's `ctx` is not the
    *  workflow's owning context.  Absent → the workflow's own level only. */

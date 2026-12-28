@@ -58,6 +58,7 @@ import type {
   ObjectLit,
   ObserveDecl,
   ObserveEvent,
+  OnDecl,
   Operation,
   Parameter,
   ParenExpr,
@@ -103,6 +104,7 @@ import {
   isSubdomain,
 } from "../../language/generated/ast.js";
 import { macroCreateNarrows, PRINCIPAL_REF_MARK } from "../../util/principal.js";
+import { repoOpVerb } from "../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import {
   mkApiStatus,
@@ -520,6 +522,25 @@ export function nameRef(name: string): NameRef {
   return tag(mkNameRef({ $type: "NameRef", name }), origin);
 }
 
+/** The receiver of a read of `aggregate`'s rows: a reference to its repository,
+ *  printed as the aggregate's own name, which is how a read is written. */
+export function rowsOf(aggregate: string, repository: string): NameRef {
+  return writtenAs(nameRef(repository), aggregate);
+}
+
+/** `<aggregate>.remove(<local>)`. */
+export function removeRow(aggregate: string, repository: string, local: string): AssignOrCallStmt {
+  const stmt = callStmt([repository, repoOpVerb("remove")], [nameRef(local)]);
+  writtenAs(stmt.target, aggregate);
+  return stmt;
+}
+
+/** `node`, printed with its head spelled `name`. */
+function writtenAs<T extends NameRef | LValue>(node: T, name: string): T {
+  (node as { $sourceName?: string }).$sourceName = name;
+  return node;
+}
+
 /** A dotted member-access expression: `receiver.member`.  Used by
  * crud to build `input.subject` from `input` + "subject".  `args`
  * is the empty array (no call) for property access; pass `call: true`
@@ -802,6 +823,7 @@ export function matchStmt(
       mkVariantStmtArm({
         $type: "VariantStmtArm",
         varType,
+        absent: false,
         body: a.body,
         ...(a.binding !== undefined ? { binding: a.binding } : {}),
       }),
@@ -1702,6 +1724,7 @@ function writableCreateFieldsOf(target: Aggregate, fields: readonly Property[]):
   // A field another macro added is bookkeeping; one spliced with the
   // aggregate itself (a macro-synthesized aggregate) is its own declaration.
   const own = (target as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP];
+  const parts = entityPartNames(target);
   // A macro that emits the host's `create` owns the fields it spliced beside
   // it: they are the create's own input, as the IR's create-input contract
   // counts them.
@@ -1714,6 +1737,9 @@ function writableCreateFieldsOf(target: Aggregate, fields: readonly Property[]):
     const origin = (f as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP];
     if (origin !== undefined && origin !== own && !createOrigins.has(origin)) return false;
     if (stamped.has(f.name)) return false;
+    // A field holding the aggregate's parts is a containment: no request
+    // carries one, whichever way it is spelled.
+    if (isInferredContainmentByName(f, parts)) return false;
     const access = (f as { access?: FieldAccess }).access;
     if (access === "managed" || access === "token" || access === "internal") {
       return false;
@@ -2342,7 +2368,7 @@ export function criterionDecl(
  *  ({@link field}) and starters ({@link workflowCreate}). */
 export function workflowDecl(
   name: string,
-  members: (Property | WorkflowCreateDecl)[],
+  members: (Property | WorkflowCreateDecl | OnDecl)[],
   /** The header `requires`, which gates the instance reads. */
   gate?: Expression,
 ): Workflow & ContextMember {
@@ -2352,7 +2378,6 @@ export function workflowDecl(
       $type: "Workflow",
       name,
       eventSourced: false,
-      transactional: false,
       members,
       ...(gate ? { gate } : {}),
     }),
@@ -2393,6 +2418,31 @@ export function workflowCreate(
   if (opts.correlation) setContainer(opts.correlation, node, "correlation");
   attachGates(node, split.gates);
   body.forEach((s, i) => {
+    setContainer(s, node, "body", i);
+  });
+  return node;
+}
+
+/** A workflow reactor `on(<name>: <event>) { <body> }`.  Stateless when its
+ *  workflow declares no field: the body runs once for each event. */
+export function workflowOn(name: string, event: string, rawBody: Statement[]): OnDecl {
+  const origin = currentOrigin();
+  const split = headerGates(rawBody);
+  const node: OnDecl = tag(
+    mkAst<OnDecl>({
+      $type: "OnDecl",
+      param: name,
+      event: linkableRef<EventDecl>(event) as never,
+      gates: split.gates,
+      limits: [],
+      body: split.body,
+      private: false,
+      extern: false,
+    }),
+    origin,
+  );
+  attachGates(node, split.gates);
+  split.body.forEach((s, i) => {
     setContainer(s, node, "body", i);
   });
   return node;

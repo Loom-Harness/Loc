@@ -13,7 +13,7 @@ import type { ComponentIR, DerivedIR, ExprIR, PageIR, StateFieldIR } from "../..
 // `elixir/heex-walker-core.ts`), so an action body calling one is legitimate —
 // the unresolved-action-ref check must NOT flag them.
 
-export const VIEW_EFFECT_BUILTINS = new Set<string>(["navigate", "toast", "signOut"]);
+export const VIEW_EFFECT_BUILTINS = new Set<string>(["navigate", "toast", "signOut", "signIn"]);
 
 /** Every expression surface of a page / component that the frontend WALKER
  *  renders.  `requires` is deliberately absent — it is a gate expression,
@@ -43,3 +43,9 @@ export function namedArg(
   }
   return undefined;
 }
+
+/** The named-arg slots that bind a page/component action handler — a bare
+ *  reference here is an `action-ref` when it resolves, or an unresolved ref
+ *  when it names nothing (`src/generator/_walker/shared/args.ts:actionRefArg`,
+ *  enumerated from the primitives' `actionRefArg(call, …)` slots). */
+export const ACTION_HANDLER_SLOTS = ["onClick", "onRowClick", "onSubmit"] as const;

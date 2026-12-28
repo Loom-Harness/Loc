@@ -11,6 +11,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { hasEmptyEnumElse } from "../enum-match.js";
 import {
   type CommandHandler,
   type DomainServiceOperation,
@@ -87,7 +88,7 @@ export function definitelyReturns(stmts: readonly Statement[]): boolean {
     if (isMatchStmt(s)) {
       if (s.varArms.length === 0) return false;
       if (!s.varArms.every((a) => definitelyReturns(a.body))) return false;
-      return s.elseBody.length === 0 || definitelyReturns(s.elseBody);
+      return (s.elseBody.length === 0 && !hasEmptyEnumElse(s)) || definitelyReturns(s.elseBody);
     }
     return false;
   });

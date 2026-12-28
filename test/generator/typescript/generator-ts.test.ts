@@ -964,7 +964,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
             creditLimit := creditLimit + amount
           }
         }
-        workflow topUp transactional {
+        workflow topUp transactional: default {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
           send AddCredit { id: customerId, amount: amount }
@@ -1016,7 +1016,7 @@ language Domain { term Customer { plural: Customers } }
             balance := Cost { amount: balance.amount - amount.amount, currency: balance.currency }
           }
         }
-        workflow transferFunds transactional {
+        workflow transferFunds transactional: default {
       create(
           fromAccount: Account id,
           toAccount: Account id,
@@ -1050,7 +1050,7 @@ language Domain { term Account { plural: Accounts } }
     }
   });
 
-  it("emits explicit isolationLevel for transactional(level) workflows", async () => {
+  it("emits explicit isolationLevel for transactional: <level> workflows", async () => {
     const src = `
       context T {
         aggregate Customer {
@@ -1062,27 +1062,27 @@ language Domain { term Account { plural: Accounts } }
             creditLimit := creditLimit + amount
           }
         }
-        workflow ser transactional(serializable) {
+        workflow ser transactional: serializable {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
     }
-        workflow rr transactional(repeatableRead) {
+        workflow rr transactional: repeatableRead {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
     }
-        workflow ru transactional(readUncommitted) {
+        workflow ru transactional: readUncommitted {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
     }
-        workflow rc transactional(readCommitted) {
+        workflow rc transactional: readCommitted {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
     }
-        workflow plain transactional {
+        workflow plain transactional: default {
       create(customerId: Customer id, amount: decimal) {
           send AddCredit { id: customerId, amount: amount }
         }
@@ -1100,7 +1100,7 @@ language Domain { term Customer { plural: Customers } }
     // four occurrences across the file (one per leveled workflow).
     expect(wf.match(/\}, "(serializable|re[^"]*)"\);/g)?.length).toBe(4);
     // The `plain` route still has the transaction wrapper, just without the option.
-    expect(wf).toMatch(/operationId: "plainWorkflow"/);
+    expect(wf).toMatch(/operationId: "startPlain"/);
     expect(wf).toMatch(/await work\.join\(async \(work\) =>/);
   });
 

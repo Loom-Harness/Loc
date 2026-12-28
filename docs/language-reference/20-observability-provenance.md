@@ -81,11 +81,11 @@ aggregate Order is optimisticallyConcurrent, has crud {
   operation reprice(qty: int, price: int) {
     quantity := qty
     unitPrice := price
-    total := qty * price - discount    // write-site → snapshot 13d60464
+    total := qty * price - discount    // write-site → snapshot b6e6e6ff
   }
   operation applyDiscount(amount: int) {
     discount := amount
-    total := quantity * unitPrice - amount   // a second write-site → 1cfe25c0
+    total := quantity * unitPrice - amount   // a second write-site → 2dbee100
   }
   derived display: string = reference
 }
@@ -107,7 +107,7 @@ this._quantity = qty;
 this._unitPrice = price;
 const ruleInputs = [{ path: "qty", value: qty }, { path: "price", value: price }, { path: "discount", value: this._discount }];
 this._total = qty * price - this._discount;
-const lineage: ProvLineage = { snapshotId: "13d60464", target: {"type":"Order","field":"total"}, inputs: ruleInputs, computedValue: this._total };
+const lineage: ProvLineage = { snapshotId: "b6e6e6ff", target: {"type":"Order","field":"total"}, inputs: ruleInputs, computedValue: this._total };
 this._total_provenance = lineage;   // current lineage, persisted on the row
 this._provTraces.push(lineage);     // history buffer, drained at save
 ```
@@ -129,7 +129,7 @@ Quantity = qty;
 UnitPrice = price;
 var __prov_4 = new List<ProvInput> { new ProvInput("qty", qty), new ProvInput("price", price), new ProvInput("discount", this.Discount) };
 Total = qty * price - this.Discount;
-var __lin_4 = new ProvLineage("13d60464", new ProvTarget("Order", "total"), __prov_4, Total);
+var __lin_4 = new ProvLineage("b6e6e6ff", new ProvTarget("Order", "total"), __prov_4, Total);
 this.TotalProvenance = __lin_4;
 this._provTraces.Add(__lin_4);
 ```
@@ -161,7 +161,7 @@ this.quantity = qty;
 this.unitPrice = price;
 var ruleInputs = java.util.List.<ProvInput>of(new ProvInput("qty", qty), new ProvInput("price", price), new ProvInput("discount", this.discount));
 this.total = qty * price - this.discount;
-var lineage = new ProvLineage("13d60464", new ProvTarget("Order", "total"), ruleInputs, this.total);
+var lineage = new ProvLineage("b6e6e6ff", new ProvTarget("Order", "total"), ruleInputs, this.total);
 this.totalProvenance = lineage;
 this.lineages.add(lineage);
 ```
@@ -185,7 +185,7 @@ self._quantity = qty
 self._unit_price = price
 __prov_0 = [ProvInput(path="qty", value=qty), ProvInput(path="price", value=price), ProvInput(path="discount", value=self._discount)]
 self._total = qty * price - self._discount
-__lin_0 = ProvLineage(snapshot_id="13d60464", target=ProvTarget(type="Order", field="total"), inputs=__prov_0, computed_value=self._total)
+__lin_0 = ProvLineage(snapshot_id="b6e6e6ff", target=ProvTarget(type="Order", field="total"), inputs=__prov_0, computed_value=self._total)
 self._total_provenance = __lin_0
 record(__lin_0)          # app/kernel/provenance.py — the per-request trace buffer
 self._assert_invariants()
@@ -198,7 +198,7 @@ order = %{order | quantity: qty}
 order = %{order | unit_price: price}
 rule_inputs = [%{path: "qty", value: qty}, %{path: "price", value: price}, %{path: "discount", value: order.discount}]
 order = %{order | total: qty * price - order.discount}
-lineage = %{snapshotId: "13d60464", target: %{type: "Order", field: "total"}, inputs: rule_inputs, computedValue: order.total}
+lineage = %{snapshotId: "b6e6e6ff", target: %{type: "Order", field: "total"}, inputs: rule_inputs, computedValue: order.total}
 order = %{order | total_provenance: lineage}
 _ = DElixir.Provenance.record(lineage)
 # …then the changeset is persisted and DElixir.Provenance.flush(DElixir.Repo) runs inside one Repo.transaction.
@@ -222,7 +222,7 @@ ddd snapshot examples/provenance.ddd -o out
 
 Each capture is one immutable, timestamped + GUID-suffixed file holding every `provenanced` write-site's snapshot, so multiple captures coexist; the runtime uses the latest. `--dry-run` lists what would be captured without writing.
 
-A snapshot is content-addressed: identical RHS expressions at different sites collapse to one `snapshotId`. Each entry records the source text, the **lowered IR** (names already bound, member types annotated, every node carrying its `origin` source span — not raw AST), and where the write lives.
+A snapshot is content-addressed: the id is a hash of the target field, the operator, the RHS and every formula the RHS reaches by name (a `let`, a `function`, a `derived` field, a `criterion`, …), so a rule that changes anywhere gets a new id, and identical rules at different sites share one ([what a rule covers](../provenance.md#rule-snapshots)). Each entry records the source text, those formulas (`uses`, when there are any), the **lowered IR** (names already bound, member types annotated, every node carrying its `origin` source span — not raw AST), and where the write lives.
 
 ```json
 // provenance/20260903T084824Z-4ec487e7-….json (origin spans elided)
@@ -232,9 +232,10 @@ A snapshot is content-addressed: identical RHS expressions at different sites co
   "commitHash": "651388da9cde542e51f945e811a2ab0f1582d738",
   "capturedAt": "2026-09-03T08:48:24.960Z",
   "snapshots": {
-    "13d60464": {
+    "b6e6e6ff": {
       "kind": "write-site",
       "target": { "type": "Order", "field": "total", "valueType": "int" },
+      "op": ":=",
       "expression": {
         "text": "qty * price - discount",
         "ast": {
@@ -251,12 +252,12 @@ A snapshot is content-addressed: identical RHS expressions at different sites co
       },
       "source": { "path": "…/examples/provenance.ddd", "span": { "start": 1522, "end": 1544 } }
     },
-    "1cfe25c0": { /* applyDiscount's `quantity * unitPrice - amount` */ },
-    "3a1011f0": { /* the crud-synthesised `update` op's `total := total` */ }
+    "2dbee100": { /* applyDiscount's `quantity * unitPrice - amount` */ },
+    "cf660c54": { /* the crud-synthesised `update` op's `total := total` */ }
   }
 }
 ```
 
-The `snapshotId` (`13d60464`) is exactly the value the runtime stamps on every trace row for that write — the join key between a persisted `provenance_records` row and the rule that produced it. The IR captured here is the *resolved* form: `qty`/`price` carry `refKind: "param"`, `discount` carries `refKind: "this-prop"`, every node carries its resolved `type`. Two writes with the same RHS in different operations share one entry; that content-addressing is why snapshots are a map, not a list.
+The `snapshotId` (`b6e6e6ff`) is exactly the value the runtime stamps on every trace row for that write — the join key between a persisted `provenance_records` row and the rule that produced it. The IR captured here is the *resolved* form: `qty`/`price` carry `refKind: "param"`, `discount` carries `refKind: "this-prop"`, every node carries its resolved `type`. Two writes with the same RHS and the same formulas behind it share one entry; that content-addressing is why snapshots are a map, not a list.
 
 See [`../provenance.md`](../provenance.md) for the full runtime walkthrough and [`../tools.md`](../tools.md) for the `ddd snapshot` CLI surface.

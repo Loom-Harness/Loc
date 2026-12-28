@@ -34,7 +34,9 @@ export const messages = {
   "loom.block-key-missing": (p: { block: unknown; key: unknown }) =>
     `This ${p.block} has no '${p.key}:' clause.  Its clauses may come in any order, but '${p.key}:' is required.`,
   "loom.block-key-duplicate": (p: { block: unknown; key: unknown }) =>
-    `This ${p.block} sets '${p.key}:' more than once.  Keep one.`,
+    `This ${p.block} sets '${p.key}' more than once.  Keep one.`,
+  "loom.block-key-duplicate#one-of": (p: { block: unknown; key: unknown; other: unknown }) =>
+    `This ${p.block} says both '${p.other}' and '${p.key}', and only one of them can hold.  Keep one.`,
   "loom.block-comma-mixed": (p: { block: unknown }) =>
     `This '${p.block}' block puts a comma after some members and not after others.  The comma between members is optional; use it after every member or after none.`,
 
@@ -96,6 +98,9 @@ export const messages = {
     `'${p.name}' is a field, and a test runs outside any instance. Read it from the value you built: 'x.${p.name}'.`,
   "loom.unknown-name#not-a-value": (p: { name: unknown; what: unknown }) =>
     `'${p.name}' names ${p.what}, which is not a value. Read a row of it, or name the value you mean.`,
+  "loom.unknown-name#date-call":
+    "`date(…)` is no function: a date is not written out in an expression. Take it as a parameter " +
+    "or a field, or reckon from `today()` (`today().addDays(30)`).",
   "loom.unknown-name#not-callable": (p: { name: unknown; what: unknown }) =>
     `'${p.name}' names ${p.what}, not a function. Write it without the parentheses, or call a function.`,
   "loom.duplicate-declaration": (p: { ctx: unknown; kind: unknown; name: unknown }) =>
@@ -204,6 +209,9 @@ export const messages = {
     `Loom resolves a bare value from the SITE's type (a field or parameter default, a ':=' target, ` +
     `either side of a comparison); nothing here supplies one, and guessing would compile to a ` +
     `comparison between two different enums.`,
+  "loom.ambiguous-value-object": (p: { name: unknown; contexts: unknown; spellings: unknown }) =>
+    `'${p.name}' is a value object of several contexts (${p.contexts}). ` +
+    `Name the context: ${p.spellings}.`,
   "loom.scaffold-unexpanded": (p: { name: unknown }) =>
     `un-expanded scaffold primitive '${p.name}' — the scaffold macro could not resolve its ` +
     `target aggregate or workflow; check that the referenced symbol exists in the ` +
@@ -326,13 +334,10 @@ export const messages = {
   "loom.unknown-page-element#page-body": (p: { page: unknown }) =>
     `the body of page \`${p.page}\` is not a page element, so the page is not generated.  ` +
     `Put the value in one, \`Text { … }\`.`,
-  "loom.unresolved-page-ref": (p: { where: unknown; name: unknown }) =>
-    `\`${p.name}\` in a rendered slot names no route parameter, \`state\` field, ` +
-    `\`derived\` binding, enclosing lambda parameter, or store field, so the frontend has ` +
-    `nothing to read — the walker emits a COMMENT in its place and the content is silently ` +
-    `DROPPED on every frontend (\`{/* ref: ${p.name} */}\` on React/Vue/Svelte/Angular, ` +
-    `\`Html.none\` on Feliz, \`SizedBox.shrink()\` on Flutter).  Check the spelling, or declare ` +
-    `\`${p.name}\` as page state / a route parameter.`,
+  "loom.unresolved-page-ref": (p: { name: unknown }) =>
+    `\`${p.name}\` names nothing that can be read here: no route parameter, \`state\` field, ` +
+    `\`derived\` binding, enclosing lambda parameter, \`let\`, store field or enum value. ` +
+    `Check the spelling, or declare \`${p.name}\`.`,
   "loom.unresolved-action-ref#call-references-no-sibling": (p: { where: unknown; name: unknown }) =>
     `call \`${p.name}(…)\` references no sibling action and resolves to no ` +
     `function — declare an \`action ${p.name}(…)\` on this page/component, or fix the name.`,

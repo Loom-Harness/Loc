@@ -7,12 +7,4 @@
 
 import type { KnownFailure } from "./register.js";
 
-export const KNOWN_FAILURES: readonly KnownFailure[] = [
-  // ── Node: a type name the modules it lands in already hold ──────────────
-  {
-    issue: "#8065",
-    what: "an author's type named like one the workflows module also holds",
-    error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
-    cells: ["landing/event.NoopDomainEventDispatcher"],
-  },
-];
+export const KNOWN_FAILURES: readonly KnownFailure[] = [];

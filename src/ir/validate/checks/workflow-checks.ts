@@ -32,6 +32,7 @@ import {
   isWorkflowSelfType,
   refsRead,
 } from "../../plan/index.js";
+import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import { pagedReturn } from "../../stdlib/generics.js";
@@ -48,6 +49,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { loweredWorkflow } from "../../types/lowered.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects } from "../../util/effects.js";
@@ -666,16 +668,21 @@ export function validateHandlerStatements(ctx: BoundedContextIR, diags: LoomDiag
   });
 }
 
-/** What `Agg.create(…)` takes: the create-input fields, or, on an event-sourced
+/** What `Agg.create(…)` takes: the create-input fields and the params only the
+ *  create body reads, or, on an event-sourced
  *  aggregate, the create action's params (its factory runs that action). */
 function createCallInput(agg: AggregateIR): {
   inputFields: string[];
   omittable: ReadonlySet<string>;
 } {
   if (agg.persistedAs !== "eventLog") {
+    const bodyOnly = inputOnlyCreateParams(agg);
     return {
-      inputFields: createInputFields(agg).map((f) => f.name),
-      omittable: omittableCreateInputs(agg),
+      inputFields: [...createInputFields(agg), ...bodyOnly].map((f) => f.name),
+      omittable: new Set([
+        ...omittableCreateInputs(agg),
+        ...bodyOnly.filter((p) => p.type.kind === "optional").map((p) => p.name),
+      ]),
     };
   }
   const params = agg.creates?.[0]?.params ?? [];
@@ -934,7 +941,7 @@ function validateInlineRepoReads(
 // WHOLE expression was such a bare ref, so the common shape — an unresolved
 // RECEIVER, deep inside a `let` — went through.  Claims eval D3:
 //
-//     projection Seen keyed by p { … }
+//     projection Seen key: p { … }
 //     workflow W { create(p: P id) { let s = Seen.byKey(p)  precondition s.at < now() + days(1) } }
 //
 // validated with zero diagnostics and emitted an undefined receiver on all five
@@ -1314,7 +1321,7 @@ function validateWorkflowCorrelation(
         }),
       });
     }
-    if (wf.instanceReadGate) {
+    if (loweredWorkflow(wf).instanceReadGate) {
       diags.push({
         ...base,
         code: "loom.workflow-gate-not-current-user",
@@ -1809,23 +1816,6 @@ function validateWorkflowBody(
       severity: "warning",
       code: "loom.transactional-no-effect",
       message: diagMessage("loom.transactional-no-effect", { name: wf.name }),
-      source: `${ctx.name}/${wf.name}`,
-      origin: wf.origin,
-    });
-  }
-
-  // Defence-in-depth: the grammar already gates the isolation level
-  // behind the `transactional` keyword, but if a future grammar
-  // change drops the gating we'd silently accept a meaningless
-  // setting.  Surface it as an error here too.
-  if (wf.isolation && !wf.transactional) {
-    diags.push({
-      severity: "error",
-      code: "loom.isolation-requires-transactional",
-      message: diagMessage("loom.isolation-requires-transactional", {
-        name: wf.name,
-        isolation: wf.isolation,
-      }),
       source: `${ctx.name}/${wf.name}`,
       origin: wf.origin,
     });

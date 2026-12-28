@@ -99,7 +99,7 @@ system Probe {
           note := events + sagaStateRepository
         }
       }
-      projection Overview keyed by order {
+      projection Overview key: order {
         order: Order id
         total: int
         on(e: OrderBumped) {

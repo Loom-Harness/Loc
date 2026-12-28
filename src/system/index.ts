@@ -2061,6 +2061,10 @@ function renderDeployableService(d: DeployableIR, sys: DeclaredSystemIR): string
         lines.push(`    ${st.env}: \${${st.env}${st.optional ? ":-" : ""}}`);
       }
     }
+    if (portBinding(sys, d).length > 0) {
+      const allow = RUNTIME_ENV.outsideFetchAllow;
+      lines.push(`    ${allow}: \${${allow}:-}`);
+    }
   }
   if (s3Bindings.length > 0) {
     // The sidecar's dev credentials, under the names every S3 SDK reads.
@@ -2258,6 +2262,8 @@ function demoClaimValue(f: FieldIR, sys: DeclaredSystemIR): string {
             return "false";
           case "datetime":
             return DEMO_CLAIM_INSTANT;
+          case "date":
+            return DEMO_CLAIM_INSTANT.slice(0, 10);
           default:
             return synthetic;
         }

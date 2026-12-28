@@ -5,6 +5,8 @@
 //   host/purge-tenant.ts  delete one closed tenant's rows and files
 //   host/purge-audit.ts   delete audit entries and access records past the
 //                         retention period
+//   host/dead-letters.ts  list, retry or discard the parked deliveries that have
+//                         no tenant
 //
 // They are not routes: the runtime role may not delete from an append-only table,
 // so a job connects as the role that owns the tables (MIGRATOR_DATABASE_URL, the
@@ -23,7 +25,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../generator/_obs/log-events.js";
 import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
-import { FILE_KEY_DIGEST_TS } from "../../../generator/typescript/file-keys.js";
+import { fileKeyDigest } from "../../../generator/typescript/file-keys.js";
 import { NODE_FILES, NODE_MODULES, resourceModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type {
@@ -73,6 +75,9 @@ export interface OpsJobs {
     readonly notCovered: readonly string[];
   };
   readonly aged: readonly InDatabases<AgedTable>[];
+  /** The outbox table (quoted), under a tenancy: a delivery parked there with no
+   *  tenant is listed to nobody in the app. */
+  readonly parkedIn?: string;
 }
 
 /** `const <name>`: per database, its rows of `tables` as `row` spells them. */
@@ -126,7 +131,6 @@ export function renderPurgeStore(jobs: OpsJobs): string {
   return lines(
     `// What the operator jobs read and delete.  A purge is one statement: it deletes`,
     `// from every table or from none, and answers how many rows went from each.`,
-    ...(tenant?.files ? [`import { createHash } from "node:crypto";`] : []),
     ``,
     `interface TableRows {`,
     `  table: string;`,
@@ -229,7 +233,7 @@ export function renderPurgeStore(jobs: OpsJobs): string {
                 `const keysIn = (r: Rows): string =>`,
                 `  \`SELECT m[1] AS key FROM \${r.table} AS r, regexp_matches(r::text, '(\${FILE_KEY})', 'g') AS m WHERE \${r.where}\`;`,
                 ``,
-                ...FILE_KEY_DIGEST_TS,
+                ...fileKeyDigest(ref(tsNamed("node:crypto", "createHash"))),
                 ``,
                 `/** The keys of the tenant's files that \`rows\` hold. */`,
                 `async function filesIn(conn: Conn, rows: readonly Rows[], tenant: string): Promise<string[]> {`,
@@ -333,27 +337,21 @@ export function renderJobDatabases(jobs: OpsJobs): string {
   });
   const config = several
     ? `${ref(tsNamed(NODE_MODULES.mikroConfig, "mikroConfigFor"))}(url, name)`
-    : "{ ...mikroConfig, clientUrl: url }";
+    : `{ ...${T.mikroConfig}, clientUrl: url }`;
   const open = mikro
     ? [
-        `      const orm = await MikroORM.init(${config});`,
+        `      const orm = await ${T.MikroORM}.init(${config});`,
         `      closers.push(() => orm.close());`,
         `      databases.set(name, orm.em);`,
       ]
     : [
-        `      const pool = new pg.Pool({ connectionString: url });`,
+        `      const pool = new ${T.pg}.Pool({ connectionString: url });`,
         `      closers.push(() => pool.end());`,
-        `      databases.set(name, drizzle(pool));`,
+        `      databases.set(name, ${T.drizzle}(pool));`,
       ];
   return lines(
     `// The databases an operator job works on, each opened as the role that owns its`,
     `// tables: the runtime role may not delete from an append-only table.`,
-    ...(mikro
-      ? [
-          `import { MikroORM } from "@mikro-orm/postgresql";`,
-          ...(several ? [] : [`import mikroConfig from "${NODE_MODULES.mikroConfig}";`]),
-        ]
-      : [`import { drizzle } from "drizzle-orm/node-postgres";`, `import pg from "pg";`]),
     ``,
     `const DATABASES = [`,
     ...rows,
@@ -494,6 +492,97 @@ export function renderPurgeAuditJob(): string {
   );
 }
 
+/** `platform/parked.store.ts`: the parked deliveries no tenant owns.  Every
+ *  statement narrows to `tenant IS NULL`, so a tenant's own dead letters are
+ *  never touched here. */
+export function renderParkedStore(outbox: string): string {
+  const sql = T.sql;
+  const table = `${sql}.raw(${JSON.stringify(outbox)})`;
+  const db = refType(tsNamed(NODE_MODULES.store, "Db"));
+  const on = `${ref(tsNamed(NODE_MODULES.store, "sqlOf"))}<${TT.NodePgDatabase}>(conn)`;
+  return lines(
+    `// What the parked-delivery job reads and changes: the deliveries that have no`,
+    `// tenant.  A payload is never read.`,
+    ``,
+    `export interface Parked {`,
+    `  id: string;`,
+    `  event: string;`,
+    `  listener: string | null;`,
+    `  attempts: number;`,
+    `  occurred_at: string;`,
+    `  reason: string | null;`,
+    `}`,
+    ``,
+    `const UNOWNED = "tenant IS NULL AND dead_at IS NOT NULL";`,
+    ``,
+    `export async function listParked(conn: ${db}): Promise<Parked[]> {`,
+    `  const found = await ${on}.execute(${sql}\`select id::text as id, type as event, destination as listener, attempts, occurred_at, last_error as reason from \${${table}} where \${${sql}.raw(UNOWNED)} order by occurred_at, id\`);`,
+    `  return found.rows as unknown as Parked[];`,
+    `}`,
+    ``,
+    `/** Put one back for the relay; it answers the row, or nothing when there is none. */`,
+    `export async function retryParked(conn: ${db}, id: string): Promise<Parked | undefined> {`,
+    `  const changed = await ${on}.execute(${sql}\`update \${${table}} set dead_at = null, next_attempt_at = null, attempts = 0 where id::text = \${id} and \${${sql}.raw(UNOWNED)} returning id::text as id, type as event, destination as listener, attempts, occurred_at, last_error as reason\`);`,
+    `  return (changed.rows as unknown as Parked[])[0];`,
+    `}`,
+    ``,
+    `export async function discardParked(conn: ${db}, id: string): Promise<Parked | undefined> {`,
+    `  const gone = await ${on}.execute(${sql}\`delete from \${${table}} where id::text = \${id} and \${${sql}.raw(UNOWNED)} returning id::text as id, type as event, destination as listener, attempts, occurred_at, last_error as reason\`);`,
+    `  return (gone.rows as unknown as Parked[])[0];`,
+    `}`,
+    ``,
+  );
+}
+
+/** `host/dead-letters.ts`. */
+export function renderParkedJob(): string {
+  const withDbs = ref(tsNamed(NODE_MODULES.jobDatabases, "withOwnerDatabases"));
+  const list = ref(tsNamed(NODE_MODULES.parkedStore, "listParked"));
+  const retry = ref(tsNamed(NODE_MODULES.parkedStore, "retryParked"));
+  const discard = ref(tsNamed(NODE_MODULES.parkedStore, "discardParked"));
+  const log = (event: { event: string; level: string }): string =>
+    `${T.baseLogger}.${event.level}({ event: ${JSON.stringify(event.event)}, delivery_id: row.id, database, event_type: row.event, listener: row.listener });`;
+  return lines(
+    `// Operator job: the parked deliveries that have no tenant, which no tenant's`,
+    `// dead-letter list shows.  The list carries no payload.  retry and discard take`,
+    `// one id and --confirm; discard cannot be undone.`,
+    `//`,
+    `//   node dist/dead-letters.js list`,
+    `//   node dist/dead-letters.js retry <id> --confirm`,
+    `//   node dist/dead-letters.js discard <id> --confirm`,
+    ``,
+    `const USAGE = "usage: dead-letters list | retry <id> --confirm | discard <id> --confirm";`,
+    ``,
+    `async function main(): Promise<void> {`,
+    `  const args = process.argv.slice(2);`,
+    `  const confirmed = args.includes("--confirm");`,
+    `  const [verb, id, ...rest] = args.filter((a) => a !== "--confirm");`,
+    `  if (rest.length > 0 || !(verb === "list" ? id === undefined : (verb === "retry" || verb === "discard") && id)) throw new Error(USAGE);`,
+    `  if (verb !== "list" && !confirmed) throw new Error("Nothing was changed.  Run it again with --confirm.");`,
+    `  await ${withDbs}(async (databases) => {`,
+    `    let found = false;`,
+    `    for (const [database, db] of databases) {`,
+    `      if (verb === "list") {`,
+    `        for (const row of await ${list}(db)) {`,
+    `          const age_seconds = Math.round((Date.now() - new Date(row.occurred_at).getTime()) / 1000);`,
+    `          console.log(JSON.stringify({ id: row.id, database, tenant: null, event: row.event, listener: row.listener, attempts: row.attempts, age_seconds, reason: row.reason }));`,
+    `        }`,
+    `        continue;`,
+    `      }`,
+    `      const row = await (verb === "retry" ? ${retry} : ${discard})(db, id!);`,
+    `      if (!row) continue;`,
+    `      found = true;`,
+    `      if (verb === "retry") ${log(LogEvents.parkedDeliveryRetried)}`,
+    `      else ${log(LogEvents.parkedDeliveryDiscarded)}`,
+    `    }`,
+    '    if (verb !== "list" && !found) throw new Error(`no parked delivery without a tenant has the id ${id}`);',
+    `  });`,
+    `}`,
+    ``,
+    ...runJob,
+  );
+}
+
 /** The job entry points `jobs` has, as the npm script that runs each from source
  *  and its file. */
 export function jobEntries(jobs: OpsJobs | undefined): { script: string; file: string }[] {
@@ -502,5 +591,6 @@ export function jobEntries(jobs: OpsJobs | undefined): { script: string; file: s
     ...(jobs && jobs.aged.length > 0
       ? [{ script: "purge:audit", file: NODE_FILES.purgeAudit }]
       : []),
+    ...(jobs?.parkedIn ? [{ script: "dead-letters", file: NODE_FILES.deadLettersJob }] : []),
   ];
 }

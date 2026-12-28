@@ -56,6 +56,7 @@ import {
   responseWireFor,
   type WireMaskPlan,
 } from "../../ir/util/response-wire.js";
+import { tenantField } from "../../ir/util/tenant-field.js";
 import { walkStmtsDeep } from "../../ir/util/walk.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { lines } from "../../util/code-builder.js";
@@ -614,7 +615,7 @@ export function renderReadRecorder(
   // Under a tenancy an entry belongs to the tenant whose row it is about.  A row that
   // names none is one of the reader's own.
   const owner = ctx.aggregates.some(
-    (a) => a.name === AUDIT_ENTRY_AGGREGATE && a.fields.some((f) => f.name === "tenantId"),
+    (a) => a.name === AUDIT_ENTRY_AGGREGATE && tenantField(a) !== undefined,
   )
     ? `row.tenant ?? work.caller.tenant ?? ""`
     : undefined;

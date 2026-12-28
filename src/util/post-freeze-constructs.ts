@@ -49,19 +49,25 @@ const SORTED = [
    *  the quantified aggregate's repository (`guardedOpCalls`,
    *  `src/ir/validate/checks/exists-checks.ts`). */
   "call:guardedOp@body",
-  /** `isolation(<level>)` on a command handler: the handler's transaction pins
+  /** `isolationLevel: <level>` on a command handler: the handler's transaction pins
    *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
   "clause:isolation@commandHandler",
   /** A `port` declared in a context (target-language.md §10): its adapter
    *  binding, the calls on it and their effect key render on the live
    *  targets only (`src/ir/plan/ports.ts`). */
   "decl:port@context",
+  /** A value object as the initial value of a store field
+   *  (`place: Place = Place { … }`, `src/ir/util/store-init.ts`). */
+  "default:storeValueObject@ui",
   /** A default on a stored event's field: a logged payload lacking the field
    *  reads it on replay (`src/ir/plan/stored-events.ts`). */
   "default:storedEvent@replay",
+  /** The `signIn()` effect in a page or component `action` body: it starts the
+   *  sign-in and returns to the page (`src/ir/util/session-effects.ts`). */
+  "effect:signIn@action",
   /** The `signOut()` effect in a page or component `action` body: it ends the
    *  session of a ui behind `auth: ui` through the generated session module
-   *  (`src/ir/util/sign-out-effect.ts`). */
+   *  (`src/ir/util/session-effects.ts`). */
   "effect:signOut@action",
   /** `exists <Agg>` over an aggregate of another context on the same database:
    *  the subquery and the in-app gate read that context's rows inside its read
@@ -135,13 +141,20 @@ const SORTED = [
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
   "mask:projectionRow@projection",
+  /** A `match` on an enum value (`match status { Draft => … }`): it lowers to
+   *  the `==` tests it stands for (`overEnum`, `src/ir/lower/lower-enum-match.ts`). */
+  "match:enumValue@body",
   /** A `match` on a value typed by a named union (`payload Change = Add or
    *  Drop`): a frozen backend names the matched variants after the inline union
    *  (`matchedType`, `src/ir/lower/lower-types.ts`). */
   "match:namedUnion@body",
   /** An `Ok => …` match arm in a page: the success arm of an operation that
-   *  answers nothing (`awaitsNothing`, `src/ir/plan/awaited-result.ts`). */
+   *  answers nothing (`awaitedAnswer`, `src/ir/plan/awaited-result.ts`). */
   "match:okArm@ui",
+  /** `match await` on a routed write that is no aggregate operation: a create,
+   *  a destroy, a `commandHandler` or a workflow start (`awaitedWrite`,
+   *  `src/ir/plan/awaited-result.ts`). */
+  "match:routedWrite@ui",
   /** An `internal` or `secret` field of an event, a folded projection or a
    *  workflow's state (`isNeverRead`, `src/ir/util/wire-access.ts`): the reads
    *  of the reference leave it out. */
@@ -162,6 +175,9 @@ const SORTED = [
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live
    *  targets are checked to spell them. */
   "name:keyword@member",
+  /** A page that shows without sign-in, `requires true` on a ui with `auth: ui`
+   *  (`src/ir/plan/public-pages.ts`). */
+  "page:public@ui",
   /** A create param naming no field that the create's body reads: input only,
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
@@ -178,6 +194,11 @@ const SORTED = [
    *  its `when` admits reach every tenant's registry row, an arm of the row scope
    *  that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
   "policy:registryRung@context",
+  /** A hand-written (`extern`) handler in a context where a rule decides who
+   *  may write a row (`write X requires …`, `allow write …`, `deny write …`, a
+   *  share): its body changes a row through the repositories it is handed
+   *  (`handlerHatch(…).ctx`, `src/ir/plan/handler-hatch.ts`). */
+  "policy:writeRule@externHandler",
   /** `InstanceView { of: … }`: the state fields of the workflow instance a
    *  routed read answers (`src/ir/plan/instance-view.ts`). */
   "primitive:InstanceView@body",
@@ -223,6 +244,10 @@ const SORTED = [
    *  membership the token role's grants join the token's
    *  (`src/ir/plan/effective-permissions.ts`). */
   "read:roleGrants@principal",
+  /** A handler that tests `currentUser` before it reads it (`handlesVisitors`,
+   *  `src/ir/util/principal-presence.ts`): on a `requires true` route it knows a
+   *  signed-in caller. */
+  "read:visitorPrincipal@handler",
   /** A broadcast event of a row-ruled source: a browser receives only its
    *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
   "realtime:rowRuledNotice@channel",
@@ -314,6 +339,10 @@ const SORTED = [
    *  (`aggregateCrossOrgEmits`, `src/ir/plan/cross-tenant-emit.ts`). */
   "stmt:withTenant@operation",
   "stmt:withTenant@workflow",
+  /** A statement in a state-based `create` body that changes the new row (an
+   *  assignment, `+=`, a branch, a call): the body runs on the row before its
+   *  invariants are judged (`createBodyWrites`, `src/ir/util/op-gates.ts`). */
+  "stmt:write@createBody",
   /** A deployable that keeps state in more than one Postgres database
    *  (`databasesOf`, `src/ir/util/databases.ts`): one connection per
    *  database, each context's code on its own. */
@@ -328,6 +357,10 @@ const SORTED = [
   /** A `bytes(max: N)` field on a request record: the request door reads it
    *  as a raw body or a base64 JSON string and refuses one over its maximum. */
   "type:bytes@record",
+  /** A `long` that crosses the wire (`longUsesOf`, `src/ir/plan/long-surface.ts`):
+   *  a decimal string over the int64 range.  A frozen target holds and writes a
+   *  JSON number, which is a different contract. */
+  "type:long@wire",
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */

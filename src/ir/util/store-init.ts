@@ -12,10 +12,11 @@
 //
 // Admitted, recursively: literals (but not `now`, which is a runtime read),
 // lists, parentheses, unary and binary operators, ternaries, enum values, and
-// a conversion to `string`.
+// a conversion to `string`, and a value object built from those.
 // ---------------------------------------------------------------------------
 
 import type { ExprIR } from "../types/loom-ir.js";
+import { walkExprDeep } from "./walk.js";
 
 /** The first sub-expression of a store-field initializer that is not a
  *  renderable constant, or `undefined` when the whole tree is one. */
@@ -46,12 +47,30 @@ export function storeInitNonConstant(e: ExprIR): ExprIR | undefined {
       return e.refKind === "enum-value" ? undefined : e;
     case "convert":
       return e.target === "string" ? first(e.value) : e;
+    case "call": {
+      if (e.callKind !== "value-object-ctor") return e;
+      // Each argument is named; an amount is a literal, since money has no
+      // arithmetic outside a money field.
+      const bad = first(...e.args);
+      if (bad) return bad;
+      if (e.args.some((_, i) => !e.argNames?.[i])) return e;
+      let sum: ExprIR | undefined;
+      for (const a of e.args)
+        walkExprDeep(a, (x) => {
+          if (
+            x.kind === "binary" &&
+            x.leftType?.kind === "primitive" &&
+            x.leftType.name === "money"
+          )
+            sum ??= x;
+        });
+      return sum;
+    }
     case "exists":
     case "this":
     case "id":
     case "member":
     case "method-call":
-    case "call":
     case "lambda":
     case "new":
     case "object":

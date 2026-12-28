@@ -82,6 +82,9 @@ const PLANNED_TYPE_NAMES: ReadonlySet<string> = new Set([
   "markdown",
   "geo",
   "Recurrence",
+  "Weekday",
+  "TimeOfDay",
+  "TimeZone",
 ]);
 
 /** Planned macros named with a common domain noun.  A macro of the name is

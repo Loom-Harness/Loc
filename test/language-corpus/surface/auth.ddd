@@ -17,7 +17,6 @@ system Desk {
 
   auth {
     provider: keycloak
-    sessions: cookie
     enforcement: denyByDefault
     oidc {
       issuer: env("OIDC_ISSUER")
@@ -78,13 +77,13 @@ system Desk {
       }
 
       policy {
-        read Order requires currentUser.role == clerk || currentUser.role == manager
+        read Order requires currentUser.role == clerk || currentUser.role == manager || currentUser.role == janitor
         allow local on Order
         allow write own on Order when currentUser.role == manager
         allow share on Order when currentUser.role == manager
         deny on Secret
         read AuditEntry requires currentUser.role == manager
-        write Order requires currentUser.role == manager
+        write Order requires currentUser.role == manager || currentUser.role == janitor
         write Note requires currentUser.role == manager
         write Secret requires currentUser.role == manager
         read Note requires currentUser.role == manager

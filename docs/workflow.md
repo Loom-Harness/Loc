@@ -52,7 +52,7 @@ context Sales has handlers {
   }
 
   // Transactional: one transaction held from the first read.
-  workflow transferCredit transactional {
+  workflow transferCredit transactional: default {
     create(src: Customer id, dst: Customer id, amount: decimal) {
       precondition amount > 0
       send DeductCredit { id: src, amount: amount }
@@ -164,7 +164,7 @@ A fragment, deliberately REJECTED — `Technician` is declared in `context
 Directory`, while the workflow is in `context Dispatch`:
 
 ```ddd
-workflow scheduleWorkOrder transactional {
+workflow scheduleWorkOrder transactional: default {
   create(workOrderId: WorkOrder id, assignTo: Technician id) {
     let tech = Technician.get(assignTo)   // ERROR — `Technician` is Directory's
     let wo   = WorkOrder.get(workOrderId) // fine — Dispatch's own
@@ -408,7 +408,7 @@ workflow openAccount {
   }
 }
 
-workflow transfer transactional {
+workflow transfer transactional: default {
   create(fromAccount: Account id, toAccount: Account id, amount: int): int {
     send WithdrawAccount { id: fromAccount, amount: amount }
     send DepositAccount { id: toAccount, amount: amount }
@@ -502,7 +502,7 @@ or from the `return` / `fail` ending each arm of its terminal `match`; a
 `fail` anywhere else stops the body there:
 
 ```ddd
-workflow Pay transactional {
+workflow Pay transactional: default {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
     let r = send WithdrawAccount { id: account, amt: amt }
     match r {
@@ -708,7 +708,7 @@ The forms differ in when the transaction opens:
 | plain `workflow W { … }` with state | one, held from loading the instance, at the connection's default level; every send joins it | what the sent handlers wrote |
 | plain `workflow W { … }` without state that sends a command | none while the body reads; it opens at the first statement that sends one, and the rest of the body runs in it | what the sent handlers wrote |
 | plain `workflow W { … }` without state that sends none | none while the body runs; at its end one short transaction writes the outbox rows, and commits | committed rows |
-| `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send joins it | what the sent handlers wrote |
+| `workflow W transactional: <level> { … }` | one, held from the first read, at the declared level; every send joins it | what the sent handlers wrote |
 
 On node the row that holds no transaction while it reads joins the request's one
 ([One transaction per request](#one-transaction-per-request)), unless the body calls
@@ -799,15 +799,15 @@ answers the first charge again.
 A plain body without state holds no transaction while it reads.  `transactional` holds it from
 the first read, for a body whose reads must hold until its writes commit
 (check-then-act across rows), and takes the isolation level that needs:
-`transactional(serializable)`.  Each `on(...)` handler is always its own
+`transactional: serializable`.  Each `on(...)` handler is always its own
 transaction, so a `transactional` workflow may have `on` handlers; they run at
 its level too.
 
 A command handler is one transaction as well, and states its level with
-`isolation(<level>)`; without it the data source's `isolationLevel:` applies:
+`isolationLevel: <level>`; without it the data source's `isolationLevel:` applies:
 
 ```ddd
-commandHandler Reserve(cmd: Reserve): int isolation(serializable) { … }
+commandHandler Reserve(cmd: Reserve): int isolationLevel: serializable { … }
 ```
 
 ```ts
@@ -822,7 +822,7 @@ deadlock, answers 409 `problem.concurrent-write` on node, and is not repeated
 A sent handler runs in the block's open transaction, whose level is already
 fixed.  A handler that names another one is refused there
 (`loom.workflow-send-isolation`): declare the workflow
-`transactional(serializable)`.  One that has its level from the data source runs at
+`transactional: serializable`.  One that has its level from the data source runs at
 the block's, and the compiler warns: that level holds where the handler commits alone.
 
 A binding is a copy: it does not follow a later send.  Read the row again to see
@@ -960,16 +960,16 @@ effect
 
 ### Isolation levels
 
-`transactional` accepts an optional SQL-92 isolation level:
+`transactional:` takes a SQL-92 isolation level, or `default`:
 
 ```ddd
-workflow TransferCredit transactional(serializable) { … }
+workflow TransferCredit transactional: serializable { … }
 ```
 
 | DSL token | Postgres meaning | When to reach for it |
 | --- | --- | --- |
-| (omitted, bare `transactional`) | connection default (Postgres = `read committed`) | Default; fine for most use cases. |
-| `readCommitted` | Same as omitted, but explicit. | Document the choice in source. |
+| `default` | the state resource's `isolationLevel:`, else the connection default (Postgres = `read committed`) | Default; fine for most use cases. |
+| `readCommitted` | Postgres's own default, but explicit. | Document the choice in source. |
 | `repeatableRead` | Snapshot taken at first read; subsequent reads see the same snapshot. | Avoid non-repeatable reads when the workflow loads the same row twice. |
 | `serializable` | True serializable; commits may fail with `40001` and need retry. | Multi-aggregate balance / invariant updates where read-write skew would corrupt state. |
 | `readUncommitted` | Postgres treats as `read committed` (no dirty reads); SQL Server allows dirty reads. | Rare; usually a foot-gun. |

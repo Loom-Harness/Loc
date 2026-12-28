@@ -21,7 +21,7 @@
 
 import type { SaveWrite } from "../../ir/plan/save-preconditions.js";
 import type { AggregateIR, FieldIR, SavePreconditionIR, TypeIR } from "../../ir/types/loom-ir.js";
-import { snake } from "../../util/naming.js";
+import { columnOf } from "../../ir/util/column-name.js";
 import {
   type SavePreconditionHost,
   type SavePreconditionLeaves,
@@ -39,6 +39,8 @@ export {
   savePreconditionErrors,
   savePreconditionWriterFields,
 } from "../_persistence/save-precondition-sql.js";
+
+import { T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -61,7 +63,7 @@ const LEAVES: SavePreconditionLeaves = {
 /** The `snake_case` column of a root scalar field (relational and embedded
  *  saving shapes). */
 export function storedColumn(field: FieldIR): string {
-  return qIdent(snake(field.name));
+  return qIdent(columnOf(field));
 }
 
 /** The JSON read of a field of a document-shaped aggregate's `data` column,
@@ -108,7 +110,7 @@ function templateText(text: string): string {
 /** The Drizzle spelling: a `sql` template, each bound value interpolated. */
 export function drizzlePrecondition(g: SavePreconditionSql): string {
   const body = spellBindsWithText(g, (i) => `\${${g.binds[i]}}`, templateText);
-  return `sql\`${body}\``;
+  return `${T.sql}\`${body}\``;
 }
 
 /** The MikroORM spelling: a `raw()` FilterQuery key with `?` placeholders. */
@@ -118,5 +120,5 @@ export function mikroPrecondition(g: SavePreconditionSql): string {
     order.push(g.binds[i]!);
     return "?";
   });
-  return `[raw(${JSON.stringify(text)}, [${order.join(", ")}])]: []`;
+  return `[${T.raw}(${JSON.stringify(text)}, [${order.join(", ")}])]: []`;
 }

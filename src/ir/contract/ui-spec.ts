@@ -19,6 +19,7 @@ import type {
   FrameIR,
   MenuMetaIR,
   MessageIR,
+  PageApiSent,
   PageIR,
   PageMetadataIR,
   ParamIR,
@@ -103,6 +104,22 @@ type ResourceOp = Extract<ExprCase<"call">, { callKind: "resource-op" }>["resour
 type PageApiOp = Extract<ExprCase<"call">, { callKind: "page-api-op" }>["pageApiOp"];
 type StoreAction = Extract<ExprCase<"call">, { callKind: "store-action" }>["storeAction"];
 
+/** An awaited write's request and answer. */
+export const pageApiSentRule: Rule = record<PageApiSent>("PageApiSent", {
+  params: list(
+    record<PageApiOp["params"][number]>("PageApiSentParam", {
+      name: keep,
+      location: keep,
+      type: typeRule,
+      wire: keep,
+    }),
+  ),
+  context: keep,
+  answer: typeRule,
+  idObject: keep,
+  ifMatch: keep,
+});
+
 export const exprRule: Rule = union<ExprIR>("ExprIR", {
   literal: { lit: keep, value: keep, origin: drop },
   this: { origin: drop },
@@ -180,6 +197,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       ),
       errorStatuses: keep,
       tenantLink: keep,
+      sent: pageApiSentRule,
       kind: keep,
       aggregate: keep,
       verb: keep,
@@ -191,7 +209,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     serviceRef: deny("a domain-service call never ships to a frontend"),
     portRef: deny("a port call never ships to a frontend"),
     repoRead: deny(DOMAIN_READ),
-    storeAction: record<StoreAction>("StoreAction", { store: keep, action: keep }),
+    storeAction: record<StoreAction>("StoreAction", { store: keep, action: keep, awaits: keep }),
     origin: drop,
   },
   "action-ref": {
@@ -199,6 +217,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     paramType: typeRule,
     callArgs: exprs,
     storeName: keep,
+    awaits: keep,
     origin: drop,
   },
   lambda: { param: keep, body: expr, block: stmts, origin: drop },
@@ -226,7 +245,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     origin: drop,
   },
   coalesce: { left: expr, fallback: expr, leftType: typeRule, origin: drop },
-  convert: { target: keep, from: keep, value: expr, origin: drop },
+  convert: { target: keep, from: keep, value: expr, optional: keep, origin: drop },
   duration: { unit: keep, amount: expr, origin: drop },
   i18nFormat: { inner: expr, format: keep, origin: drop },
   modelText: {
@@ -238,6 +257,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
   match: {
     arms: list(record<MatchArm>("MatchArm", { cond: expr, value: expr })),
     otherwise: expr,
+    overEnum: drop,
     subject: expr,
     subjectType: typeRule,
     subjectShape: keep,
@@ -302,6 +322,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
     name: keep,
     args: exprs,
     store: keep,
+    awaits: keep,
     targetPrivate: (v, at) => {
       if (v === true)
         throw new FrontendContractError(at, "a private operation never ships to a frontend");
@@ -327,7 +348,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
     elseBody: stmts,
     origin: drop,
   },
-  if: { cond: expr, thenBody: stmts, elseBody: stmts, origin: drop },
+  if: { overEnum: drop, cond: expr, thenBody: stmts, elseBody: stmts, origin: drop },
   return: {
     value: expr,
     variantTag: keep,

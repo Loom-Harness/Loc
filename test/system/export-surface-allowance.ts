@@ -79,7 +79,6 @@ export const MODULE_LOCAL_ALLOWANCE: Readonly<Record<string, number>> = {
   "src/generator/python/repository-builder.ts": 1,
   "src/generator/python/resource-clients.ts": 1,
   "src/generator/svelte/routes-emitter.ts": 1,
-  "src/generator/typescript/drizzle-imports.ts": 2,
   "src/generator/typescript/emit/mikroorm-entities.ts": 1,
   "src/ir/lower/id-follow.ts": 1,
   "src/ir/lower/lower-members.ts": 2,
@@ -110,7 +109,7 @@ export const MODULE_LOCAL_ALLOWANCE: Readonly<Record<string, number>> = {
   "src/system/loomsnap.ts": 1,
   "src/system/migrations-builder.ts": 2,
   "src/system/traceability.ts": 1,
-  "src/util/color.ts": 2,
+  "src/util/color.ts": 1,
   "src/util/repository-contract.ts": 1,
   "src/util/test-reset.ts": 1,
 };

@@ -9,7 +9,7 @@
 //   required, absent or malformed → token rejected (401)
 //   list                          → malformed elements dropped
 //
-// node's projection is executed in `typescript/auth-oidc-codegen.test.ts`.
+// node refuses the token in every malformed case; its projection is executed in `typescript/auth-oidc-codegen.test.ts`.
 // python's is executed here under `python3` — the emitted helpers and the
 // emitted required-claim loop, not a re-implementation.  elixir has no
 // toolchain in this tier, so its emitted shape is pinned.
@@ -35,7 +35,7 @@ system Helpdesk {
       issuer: env("OIDC_ISSUER")
       clientId: env("OIDC_CLIENT_ID")
     }
-    claims: { role: "realm_access.roles" }
+    claims: { role: "access.role" }
   }
   subdomain Support {
     context Tickets has handlers {
@@ -66,16 +66,14 @@ function file(files: Map<string, string>, pattern: RegExp): string {
 }
 
 describe("an identifier claim reaches the principal only in its wire format", () => {
-  it("a shape with no identifier claim emits no decoder (string-only output unchanged)", async () => {
+  it("python and elixir emit no decoder for a shape with no identifier claim", async () => {
     const plain = (p: string) =>
       src(p).replace(
         / {4}owner: Ticket id\n {4}watched: Ticket id\[\]\n {4}customerId: Ticket id\?\n/,
         "    customerId: string?\n",
       );
-    const node = file(await generateSystemFiles(plain("node")), /auth\/oidc\.ts$/);
     const py = file(await generateSystemFiles(plain("python")), /auth\/oidc\.py$/);
     const ex = file(await generateSystemFiles(plain("elixir")), /_web\/platform\/auth\.ex$/);
-    expect(node).not.toContain("claimAs");
     // `import re` stays: the handshake's `returnTo` rule compiles a pattern.
     expect(py).not.toContain("_claim_as");
     expect(ex).not.toContain("claim_as");

@@ -42,8 +42,7 @@ system Storefront {
       issuer: env("OIDC_ISSUER")
       clientId: env("OIDC_CLIENT_ID")
     }
-    sessions: cookie
-    claims: { role: "realm_access.roles", customerId: "customer_id" }
+    claims: { role: "access.role", customerId: "customer_id" }
   }
   subdomain Sales {
     context Shopping has handlers {

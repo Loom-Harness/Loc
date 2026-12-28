@@ -1,0 +1,4 @@
+d: concurrency on DELETE /api/tickets/{id} :: no values found that keep Ticket's invariants
+d: concurrency on GET /api/tickets/{id} :: no values found that keep Ticket's invariants
+d: concurrency on POST /api/tickets/{id}/update :: no values found that keep Ticket's invariants
+d: merge-patch on POST /api/tickets/{id}/update :: no values found that keep Ticket's invariants

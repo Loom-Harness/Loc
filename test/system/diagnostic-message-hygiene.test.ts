@@ -114,12 +114,7 @@ const DEAD_PARAM_DEBT: { why: string; params: string[] }[] = [
       "loom.unknown-page-element :: where",
       "loom.unresolved-action-ref#call-references-no-sibling :: where",
       "loom.unresolved-action-ref#references-which-is-not :: where",
-      "loom.unresolved-page-ref :: where",
     ],
-  },
-  {
-    why: "the plural suffix folded into `reason` when the sentence was reworded; `plural` is now inert",
-    params: ["loom.lifecycle-body-dropped :: plural"],
   },
   {
     why: "the page name is already carried by the diagnostic's `source`; the wording names the FORM (`of:`/`op:`) instead",
@@ -175,7 +170,6 @@ const PROSE_SAYS_UNDEFINED = [
   // That divergence IS the refusal's reason, so the word is the message's
   // content, not an interpolation reaching one hop too far.
   "loom.frontend-collection-op-unsupported",
-  "loom.match-non-exhaustive",
   // Names the literal the page emitter used to ship for an unbound `of:` read
   // (`/* unresolved: X */ undefined`).  The word IS the symptom the author will
   // grep for in the generated page, so it is content, not an interpolation.
@@ -184,7 +178,6 @@ const PROSE_SAYS_UNDEFINED = [
   // a `match` with no `else` genuinely EVALUATES to `undefined` when no arm
   // matches, which is the whole reason the warning exists.  The word is the
   // message's content, not a template reaching one hop too far.
-  "loom.match-no-else",
 ];
 
 /** HAND-OFF (b).  Every variable-arg key interpolates at least one param

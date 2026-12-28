@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { gatheredRead } from "../../src/ir/plan/gathered-read.js";
+import { loweredProjectionQuery } from "../../src/ir/types/lowered.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -32,7 +33,7 @@ const model = (projection: string, members: string) => `system S {
         ${members}
       }
       event Hired { who: Emp id  start: int ${MASK} }
-      projection Overview keyed by who {
+      projection Overview key: who {
         who: Emp id
         start: int ${MASK}
         on(h: Hired) { start := h.start }
@@ -76,7 +77,7 @@ async function row(projection: string): Promise<{ nulled: string[]; gated: boole
   const r = loom.systems[0]!.subdomains[0]!.contexts[0]!.projections.find((p) => p.name === "R")!;
   return {
     nulled: (r.query?.rowMasks ?? []).map((m) => m.field),
-    gated: r.query?.requires !== undefined,
+    gated: r.query !== undefined && loweredProjectionQuery(r.query).requires !== undefined,
   };
 }
 

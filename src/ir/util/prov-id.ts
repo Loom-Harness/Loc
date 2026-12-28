@@ -9,7 +9,8 @@
 // ---------------------------------------------------------------------------
 
 import type { DeclaredSystemIR, ProvSite, StmtIR } from "../types/loom-ir.js";
-import { branchesContain } from "./if-normal-form.js";
+import { walkBranchStmts } from "./if-normal-form.js";
+import { type CreateBodyHost, createBodyStatements } from "./op-gates.js";
 
 /** FNV-1a 32-bit, rendered as 8 lowercase hex chars.  Deterministic and
  *  pure — adequate for content-addressing source spans, not for crypto. */
@@ -23,14 +24,18 @@ function fnv1a(input: string): string {
 }
 
 /** Content-addressed id for one write-site rule snapshot: a hash of the
- *  target field + the RHS expression structure.  A rule that changes gets
- *  a new id; an unchanged rule keeps its id across builds and captures, so
- *  different code versions reference different snapshots only where the
- *  rule actually changed.  (Easiest scheme; can later be swapped for a
- *  capture-versioned or AST-canonical id without touching call sites.) */
-export function snapshotIdFor(args: { type: string; field: string; exprText: string }): string {
-  const key = `${args.type}.${args.field}::${args.exprText}`;
-  return fnv1a(key);
+ *  target field, the operator and the canonical form of the rule: the assigned
+ *  expression and every formula it reaches by name (`ruleClosure`,
+ *  `src/language/rule-closure.ts`).  A rule that changes gets a new id; one that
+ *  is only written differently keeps it, across builds and captures.  Rows store
+ *  the id, so how it is computed may not change. */
+export function snapshotIdFor(args: {
+  type: string;
+  field: string;
+  op: ProvSite["op"];
+  canonical: string;
+}): string {
+  return fnv1a(`${args.type}.${args.field} ${args.op} ${args.canonical}`);
 }
 
 /** An instrumented write-site: an assign/add/remove statement carrying a
@@ -44,25 +49,52 @@ export function stmtHasProv(s: StmtIR): s is ProvStmt {
   return (s.kind === "assign" || s.kind === "add" || s.kind === "remove") && s.prov !== undefined;
 }
 
-/** An operation carries provenance iff any of its statements — a write in an
- *  `if` branch or a `match` arm included — is an instrumented write-site.
- *  Drives the per-aggregate "needs a save + provenance-flush transaction"
- *  decision in the routes layer: a write that runs only on some paths still
- *  captures lineage on those paths, which the flush must drain. */
-export function opHasProvSite(op: { statements: readonly StmtIR[] }): boolean {
-  return op.statements.some((s) => branchesContain(s, stmtHasProv));
+/** The instrumented write-sites of an operation, a write in an `if` branch or a
+ *  `match` arm included: a write that runs only on some paths captures its
+ *  lineage on those paths.  The save's flush and the captured snapshot both read
+ *  this list, so no write stamps an id the capture does not hold. */
+function opProvWrites(op: { statements: readonly StmtIR[] }): ProvStmt[] {
+  const writes: ProvStmt[] = [];
+  for (const s of op.statements)
+    walkBranchStmts(s, (n) => {
+      if (stmtHasProv(n)) writes.push(n);
+    });
+  return writes;
 }
 
-/** True iff any aggregate operation in the system contains an
+/** Whether an operation carries provenance.  Drives the per-aggregate "needs a
+ *  save + provenance-flush transaction" decision in the routes layer. */
+export function opHasProvSite(op: { statements: readonly StmtIR[] }): boolean {
+  return opProvWrites(op).length > 0;
+}
+
+/** The canonical create carries provenance iff its body writes a provenanced
+ *  field; a field the factory fills from the input has no lineage. */
+export function createHasProvSite(agg: CreateBodyHost): boolean {
+  return opHasProvSite({ statements: createBodyStatements(agg) });
+}
+
+/** The instrumented write-sites of an aggregate: its operations' and its create
+ *  body's. */
+export function aggregateProvWrites(
+  agg: CreateBodyHost & { readonly operations: readonly { statements: readonly StmtIR[] }[] },
+): ProvStmt[] {
+  return [...agg.operations, { statements: createBodyStatements(agg) }].flatMap(opProvWrites);
+}
+
+/** Whether an aggregate has lineage to drain. */
+export function aggregateHasProvSite(agg: Parameters<typeof aggregateProvWrites>[0]): boolean {
+  return aggregateProvWrites(agg).length > 0;
+}
+
+/** True iff any aggregate in the system contains an
  *  instrumented provenanced write-site.  Drives emission of the runtime
  *  SDK + the `provenance/*.json` snapshot. */
 export function hasAnyProvSite(sys: DeclaredSystemIR): boolean {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
       for (const agg of ctx.aggregates) {
-        for (const op of agg.operations) {
-          if (opHasProvSite(op)) return true;
-        }
+        if (aggregateHasProvSite(agg)) return true;
       }
     }
   }

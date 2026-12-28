@@ -1,4 +1,8 @@
-import { DEFAULT_BODY_LIMIT, DEFAULT_UPLOAD_LIMIT } from "../../../ir/plan/body-limit.js";
+import {
+  DEFAULT_BODY_LIMIT,
+  DEFAULT_UPLOAD_LIMIT,
+  LARGEST_UPLOAD_LIMIT,
+} from "../../../ir/plan/body-limit.js";
 import type { PartnerLinkPlan } from "../../../ir/plan/cross-org-emit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
 import {
@@ -11,7 +15,6 @@ import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import {
-  aggregatesHaveSavePreconditions,
   aggregatesHaveUniqueKeys,
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
@@ -28,7 +31,7 @@ import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-bas
 import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
-import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
+import { RUNTIME_ENV, RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
@@ -52,7 +55,7 @@ import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
-import { baseRoutesImport, baseRoutesMount } from "../base-reader-builder.js";
+import { baseRoutesMount } from "../base-reader-builder.js";
 import { databaseArmLines } from "../database-arms.js";
 import { indexRowTooLargeArm } from "../index-row-arm.js";
 import {
@@ -68,6 +71,7 @@ import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
+import { connectionOf, partnerRowsOn, readingBeside } from "./database-handle.js";
 import { MIGRATIONS_DIR } from "./migrations.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
@@ -81,6 +85,9 @@ export interface ExplicitRouterMount {
   fn: string;
   module: string;
   mountPath: string;
+  /** 0 is mounted ahead of the derived routers, any other after them, in order
+   *  (`mountRounds`). */
+  round: number;
 }
 
 /** The token check every test hook opens with. */
@@ -177,13 +184,12 @@ function renderTestMemberRoute(
   /** The membership's database, on a deployable with several. */
   database: string | undefined,
 ): string[] {
-  const on = database === undefined ? "db" : `${T.databaseHandle}(${JSON.stringify(database)})`;
   const seat = ref(tsNamed(NODE_MODULES.membershipStore, "seatMember"));
   return [
     `    app.post(${JSON.stringify(TEST_MEMBER_PATH)}, async (c) => {`,
     ...testHookGuard(),
     "      const member = (await c.req.json()) as { user: string; tenant: string; role: string; email: string | null };",
-    `      await ${seat}(${on}, ${T.systemScope}("test member"), member.user, member.tenant, member.role, member.email);`,
+    `      await ${seat}(${connectionOf(database)}, ${T.systemScope}("test member"), member.user, member.tenant, member.role, member.email);`,
     `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
     "    });",
   ];
@@ -195,11 +201,11 @@ function renderTestMemberRoute(
  *  registers neither, so it has no way to move time. */
 function renderTestClockRoute(
   usingMikro: boolean,
-  timerTables: readonly string[],
+  timerResets: readonly string[],
   noMigrator: boolean,
 ): string[] {
-  const clear = timerTables.map((t) => {
-    const statement = JSON.stringify(`delete from ${t}`);
+  const clear = timerResets.map((sql) => {
+    const statement = JSON.stringify(sql);
     return usingMikro
       ? `        await db.getConnection().execute(${statement});`
       : noMigrator
@@ -284,7 +290,7 @@ function renderTestResetRoute(
   /** The project ships no migrator module (it owns no migrations): the reset
    *  runs on the handle it was given. */
   noMigrator = false,
-  testClock?: { timerTables: readonly string[] },
+  testClock?: { timerResets: readonly string[] },
   testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
   testMembers?: { database: string | undefined },
 ): string[] {
@@ -380,7 +386,7 @@ function renderTestResetRoute(
         : ["      return targets;", noMigrator ? "      })();" : "      });"]),
     `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "resetWire"))}(targets.length), 200);`,
     "    });",
-    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables, noMigrator) : []),
+    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerResets, noMigrator) : []),
     ...(testDelivery?.settle
       ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
       : []),
@@ -398,16 +404,12 @@ function renderMembershipRoleLookup(
   database: string | undefined,
 ): string {
   const store = (name: string): string => ref(tsNamed(NODE_MODULES.membershipStore, name));
-  const on =
-    database === undefined
-      ? "(handle ?? db) as typeof db"
-      : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
   return [
     "{",
     usingMikro
-      ? `    roleOf: (userId, org) => ${store("activeRole")}(db, userId, org),`
-      : `    roleOf: (userId, org, handle) => ${store("activeRole")}(${on}, userId, org),`,
-    `    bind: (userId, email, name) => ${store("openMemberships")}(db, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
+      ? `    roleOf: (userId, org) => ${store("activeRole")}(${connectionOf(database)}, userId, org),`
+      : `    roleOf: (userId, org, handle) => ${store("activeRole")}(${readingBeside(database)}, userId, org),`,
+    `    bind: (userId, email, name) => ${store("openMemberships")}(${connectionOf(database)}, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
     "  }",
   ].join("\n");
 }
@@ -427,7 +429,7 @@ export function renderHttpIndex(
     opensWork?: boolean;
     /** The model's tests move time (`advance`): the test-clock hook is
      *  registered beside the reset, under the same opt-in. */
-    testClock?: { timerTables: readonly string[] };
+    testClock?: { timerResets: readonly string[] };
     /** The model's tests settle or fail a send: those hooks, under the reset's
      *  opt-in.  \`outbox\` is false on a deployable with no durable delivery. */
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
@@ -489,6 +491,8 @@ export function renderHttpIndex(
     /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
+    /** The partner rows' database, on a deployable with several. */
+    partnerDatabase?: string;
     /** The statement binding the middleware's registry read to this deployable's
      *  db, where a tenant can be closed or a body enters one. */
     bindTenantStates?: string;
@@ -522,7 +526,6 @@ export function renderHttpIndex(
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
   // persistence adapter.
   const routedBases = ctx.aggregates.filter((a) => a.isAbstract && !!routedPolymorphicRead(a, ctx));
-  const baseImports = routedBases.map(baseRoutesImport);
   const baseRoutes = routedBases.map(baseRoutesMount);
   const aggregateRoutes = aggregates.map(
     (a) =>
@@ -618,9 +621,10 @@ export function renderHttpIndex(
   // Explicit-route routers (unfoldable-api-derivation.md, A2) — one per served
   // api with resolvable `route` bindings.  Byte-identical when none.
   const explicitRouterImports = explicitRouters.map((r) => tsImportSlot(r.module));
-  const explicitRouterMounts = explicitRouters.map(
-    (r) => `  app.route("${r.mountPath}", ${ref(tsNamed(r.module, r.fn))}());`,
-  );
+  const explicitRouterMounts = [...explicitRouters]
+    .sort((a, b) => a.round - b.round)
+    .map((r) => `  app.route("${r.mountPath}", ${ref(tsNamed(r.module, r.fn))}());`);
+  const aheadOfDerived = explicitRouters.filter((r) => r.round === 0).length;
   // Auth wiring — when the deployable opts in via `auth: required`,
   // we import the middleware + verifier registry and mount the middleware
   // after CORS but before any business route.  Whether a verifier is
@@ -644,7 +648,11 @@ export function renderHttpIndex(
   const isPartner = ref(tsNamed(NODE_MODULES.partnerStore, "isPartner"));
   const partnerMount =
     authRequired && options.partnerLink
-      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${usingMikro ? `(from) => ${isPartner}(db, from)` : `(from, handle) => ${isPartner}((handle ?? db) as typeof db, from)`});`
+      ? [
+          `  ${ref(tsNamed(authModule("middleware"), "bindPartnerRows"))}({`,
+          ...partnerRowsOn(options.partnerDatabase, isPartner, usingMikro).map((m) => `    ${m},`),
+          "  });",
+        ].join("\n")
       : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only
@@ -742,15 +750,6 @@ export function renderHttpIndex(
   if (rootNeedsConcurrency) rootProblemStatuses.add(rootConcurrencyStatus);
   if (fileUpload) rootProblemStatuses.add(UPSTREAM_FAILED.status);
   const rootProblemUnion = [...rootProblemStatuses].sort((a, b) => a - b).join(" | ");
-  const rootLadderErrorClasses = [
-    "AggregateNotFoundError",
-    ...(rootNeedsConcurrency ? ["ConcurrencyError"] : []),
-    ...(aggregatesHaveSavePreconditions(ctx.aggregates) ? ["SavePreconditionError"] : []),
-    "DisallowedError",
-    "DomainError",
-    "ExternHandlerError",
-    "ForbiddenError",
-  ];
   const rootDomainLadder = [
     // The request middleware mounts on THIS app (`app.use("*", …)`), so a fault
     // from a mounted sub-app has a request id to correlate on — same read, same
@@ -833,10 +832,9 @@ export function renderHttpIndex(
       // fault answered by a sub-router, or the fault counters under-report by
       // whichever router forgot its ladder.
       `import { recordDomainFault, registry } from "${obsModule("metrics")}";`,
-      `import { ${rootLadderErrorClasses.join(", ")} } from "${NODE_MODULES.errors}";`,
+      tsImportSlot(NODE_MODULES.errors),
       baseLoggerImport,
       ...authImport,
-      ...baseImports,
       tsImportSlot(NODE_MODULES.workflows),
       tsImportSlot(NODE_MODULES.realtime),
       tsImportSlot(NODE_MODULES.projections),
@@ -912,6 +910,9 @@ export function renderHttpIndex(
       '            ? origin || "*"',
       "            : null,",
       "      credentials: true,",
+      ...(authRequired && options.cookieSession
+        ? [`      exposeHeaders: ["${RUNTIME_HEADERS.sessionUser}"],`]
+        : []),
       "    }),",
       "  );",
       `  // No request body over ${RUNTIME_ENV.maxBodyBytes} is read${fileUpload ? `, nor an upload over ${RUNTIME_ENV.maxUploadBytes}` : ""}.`,
@@ -919,6 +920,10 @@ export function renderHttpIndex(
       ...(fileUpload
         ? [
             `  const maxUpload = Number(process.env.${RUNTIME_ENV.maxUploadBytes} ?? ${DEFAULT_UPLOAD_LIMIT});`,
+            // `!(… <= …)` also refuses text that is no number, which would lift the limit.
+            `  if (!(maxUpload <= ${LARGEST_UPLOAD_LIMIT})) {`,
+            `    throw new Error(\`${RUNTIME_ENV.maxUploadBytes} must be a number of bytes up to ${LARGEST_UPLOAD_LIMIT}: a file's size is a 32-bit integer. Got "\${process.env.${RUNTIME_ENV.maxUploadBytes}}".\`);`,
+            "  }",
             '  app.use("*", limitBody((path) => (path === "/files" || path === "/api/files" ? maxUpload : maxBody)));',
           ]
         : ['  app.use("*", limitBody(() => maxBody));']),
@@ -1097,7 +1102,8 @@ export function renderHttpIndex(
       // take `GET /api/orders/order_by_code` (`id = "order_by_code"`, a 422)
       // before the routed handler declared for that exact path.  The routers
       // of every other backend rank the literal segment first on their own.
-      ...explicitRouterMounts,
+      // A route that waits for a closer one of theirs is mounted after them.
+      ...explicitRouterMounts.slice(0, aheadOfDerived),
       ...aggregateRoutes,
       ...baseRoutes,
       workflowMount,
@@ -1105,6 +1111,7 @@ export function renderHttpIndex(
       projectionMount,
       queryProjectionMount,
       fileRoutes,
+      ...explicitRouterMounts.slice(aheadOfDerived),
       // ── framework-originated faults ──────────────────────────────────
       // Every sub-router carries its own `app.onError` mapping DOMAIN errors
       // to RFC 7807.  A request that never reaches one — an unmatched path, a

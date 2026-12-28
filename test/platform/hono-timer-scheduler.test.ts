@@ -2,12 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 // timerSource → Hono scheduler emission (scheduling.md, M-T4.1 + Phase 2 durable).
 //
-// Pins the durable-driver shape at the lowest catching altitude: pure in-memory
-// `generateSystems` (no docker, no LOOM_* env). Asserts that `cron:` timers run
-// on pg-boss (durable, retried, single-fire + the coalesce-once catch-up over the
-// `_timer_runs` watermark), `every:` timers stay in-process (a setInterval
-// poll + the `_timer` period claim), the async boot wiring, the pg-boss/cron-parser deps
-// (node-cron is gone) — and that a timer-free deployable is byte-identical.
+// Wiring a booted tier cannot observe: which dependencies ship, which kit
+// files, and which dispatcher boot hands the scheduler.  What a tick does is
+// proved by `test/behavioral/cron-tick.mjs`.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
@@ -54,74 +51,37 @@ const kit = (name: string): string =>
   );
 
 describe("timerSource → Hono durable scheduler", () => {
-  it("runs cron: on pg-boss (durable + retry + catch-up) and every: in-process", async () => {
+  it("claims a cron: time in the store and polls every: in process", async () => {
     const files = await generateSystemFiles(WITH_TIMERS);
     const get = (suffix: string): string =>
       [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
 
     const scheduler = get("d/host/scheduler.ts");
-    expect(scheduler).not.toBe("");
-
-    // cron: → pg-boss (v12 named export), durable + single-fire + retry.
-    expect(scheduler).toContain('import { PgBoss } from "pg-boss"');
-    expect(scheduler).toContain('import { CronExpressionParser } from "cron-parser"');
-    expect(scheduler).toContain(
-      'await boss.schedule(queue, "*/5 * * * *", {}, { retryLimit: 3, retryBackoff: true })',
-    );
-    expect(scheduler).toContain("await boss.work(queue");
-    // Coalesce-once catch-up over the self-owned watermark, which the store keeps.
-    expect(scheduler).toContain('event: "timer_catchup"');
-    expect(scheduler).toContain("await boss.send(queue, {}, { singletonKey: prev.toISOString() })");
-    // First boot must not retro-fire — a missing watermark only sets a baseline.
-    expect(scheduler).toContain("if (!last) {\n        await rows.baseline(queue);");
-
-    // every: → in-process poll at half the period + the period claim.  Wiring
-    // only; one fire per period is proved by the booted two-replica leg
-    // (`test/e2e/timer-single-fire-e2e.test.ts`).
+    expect(scheduler).toContain('return rows.tick("timer_sweep", at,');
+    expect(scheduler).toContain("at: at }");
     expect(scheduler).toContain("setInterval(() => void tick(), 7500)");
-    // Absence: the advisory lock the claim replaced only stopped CONCURRENT fires,
-    // and the scheduler itself writes no statement.
-    expect(get("d/platform/timers.store.ts")).not.toContain("pg_try_advisory_xact_lock");
+    // Absence: the scheduler writes no statement, and no job-queue library
+    // schedules or retries a tick.
     expect(scheduler).not.toMatch(/INSERT INTO|SELECT |\.execute\(/);
-
-    // The tick struct: mint an id per tick, stamp the fire time.
-    expect(scheduler).toContain("at: new Date()");
-
-    // node-cron is gone entirely.
-    expect(scheduler).not.toContain("node-cron");
+    expect(scheduler).not.toMatch(/pg-boss|PgBoss|retryLimit/);
+    expect(get("d/platform/timers.store.ts")).not.toContain("pg_try_advisory_xact_lock");
   });
 
-  it("wires the durable scheduler at boot (async) and swaps node-cron for pg-boss deps", async () => {
-    const files = await generateSystemFiles(WITH_TIMERS);
+  it("records a durable tick in the outbox, and ships only cron-parser", async () => {
+    const files = await generateSystemFiles(
+      WITH_TIMERS.replace("retention: ephemeral", "retention: log"),
+    );
     const get = (suffix: string): string =>
       [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
 
-    const boot = get("d/host/boot.ts");
-    expect(boot).toContain('import { startTimerScheduler } from "./scheduler"');
-    // Async start + async disposer (pg-boss boot/stop are async).  The host's
-    // `infra` choice rides through: the playground runs cron in-process.
-    expect(boot).toContain(
-      "const stopTimers = await startTimerScheduler(db, inProcessEvents, { infra: opts.infra });",
+    expect(get("d/host/boot.ts")).toContain(
+      "const stopTimers = await startTimerScheduler(db, createOutboxDispatcher(db, inProcessEvents));",
     );
-    expect(boot).toContain("await stopTimers();");
-    expect(get("d/host/index.ts")).not.toContain("scheduler");
-
-    // `infra: "in-process"` (the browser playground, whose PGlite pg-boss
-    // cannot connect to) swaps pg-boss for the in-memory cron stand-in; every:
-    // ticks claim their period there too (absence of a bypass branch).
-    const scheduler = get("d/host/scheduler.ts");
-    expect(scheduler).toContain(
-      'opts.infra === "in-process"\n      ? createInProcessCronBoss()\n      : new PgBoss(',
-    );
-    // The stand-in itself ships as kit source (tested in test/kit/node-scheduler.test.ts).
-    expect(get("d/platform/scheduler/cron-boss.ts")).toBe(kit("cron-boss"));
+    expect(get("d/platform/scheduler/cron-tick.ts")).toBe(kit("cron-tick"));
     expect(get("d/platform/scheduler/interval-tick.ts")).toBe(kit("interval-tick"));
-    expect(scheduler).not.toMatch(/if \(opts\.infra === "in-process"\) \{/);
-
     const pkg = get("d/package.json");
-    expect(pkg).toContain("pg-boss");
     expect(pkg).toContain("cron-parser");
-    expect(pkg).not.toContain("node-cron");
+    expect(pkg).not.toContain("pg-boss");
   });
 
   it("is byte-identical for a timer-free deployable (no scheduler artifacts)", async () => {
@@ -172,7 +132,7 @@ system T {
     const files = await generateSystemFiles(src);
     const boot = files.get("up/host/boot.ts") ?? "";
     expect(boot).toContain(
-      "const stopTimers = await startTimerScheduler(db, channelPublishTee(channelTransports, inProcessEvents), { infra: opts.infra });",
+      "const stopTimers = await startTimerScheduler(db, channelPublishTee(channelTransports, inProcessEvents));",
     );
     // `up` hosts no reactor, so `host/workflows.ts` exports no in-process
     // dispatcher: boot must not import one, it takes the Noop.

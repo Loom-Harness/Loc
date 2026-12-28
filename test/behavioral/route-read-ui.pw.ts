@@ -72,6 +72,72 @@ test("each submit attempt names itself with its own Idempotency-Key", async ({ p
   expect(keys[0]).not.toBe(keys[1]);
 });
 
+test("pressing Create again after a lost answer saves the record once", async ({ page }) => {
+  const title = `Lost ${Date.now()}`;
+  let lost = 0;
+  await page.route("**/api/tickets", async (route) => {
+    if (route.request().method() !== "POST" || lost > 0) return route.continue();
+    // The server saves it, and the connection breaks before the answer arrives.
+    lost = (await route.fetch()).status();
+    await route.abort("connectionreset");
+  });
+  await page.goto("/tickets/new");
+  await page.getByTestId("tickets-new-input-title").fill(title);
+  await page.getByTestId("tickets-new-submit").click();
+  await expect(page.getByTestId("tickets-new-error")).toBeVisible();
+  expect(lost).toBe(201);
+  await page.getByTestId("tickets-new-submit").click();
+  await expect(page).not.toHaveURL(/\/tickets\/new$/);
+  const { items } = await (await page.request.get("/api/tickets?pageSize=100")).json();
+  expect(items.filter((t: { title: string }) => t.title === title)).toHaveLength(1);
+});
+
+test("the same write asked for on another visit is a new one", async ({ page }) => {
+  const title = `Again ${Date.now()}`;
+  let lost = 0;
+  await page.route("**/api/tickets", async (route) => {
+    if (route.request().method() !== "POST" || lost > 0) return route.continue();
+    lost = (await route.fetch()).status();
+    await route.abort("connectionreset");
+  });
+  await page.goto("/tickets");
+  const create = async () => {
+    await page.getByTestId("tickets-list-create").click();
+    await page.getByTestId("tickets-new-input-title").fill(title);
+    await page.getByTestId("tickets-new-submit").click();
+  };
+  await create();
+  await expect(page.getByTestId("tickets-new-error")).toBeVisible();
+  await page.goBack();
+  await create();
+  await expect(page).not.toHaveURL(/\/tickets\/new$/);
+  const { items } = await (await page.request.get("/api/tickets?pageSize=100")).json();
+  expect(items.filter((t: { title: string }) => t.title === title)).toHaveLength(2);
+});
+
+test("a slow save leaves the user on the page they moved on to", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/tickets", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await page.goto("/tickets/new");
+  await page.getByTestId("tickets-new-input-title").fill("Slow");
+  await page.getByTestId("tickets-new-submit").click();
+  // Away and back to a fresh form while the first one saves.
+  await page.getByRole("link", { name: "Tickets", exact: true }).first().click();
+  await page.getByTestId("tickets-list-create").click();
+  await page.getByTestId("tickets-new-input-title").fill("Half typed");
+  answer();
+  await expect(page.getByText("Ticket created")).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/tickets\/new$/);
+  await expect(page.getByTestId("tickets-new-input-title")).toHaveValue("Half typed");
+});
+
 test("an unwritten hand-written component renders a placeholder listing its props", async ({
   page,
 }) => {
@@ -140,4 +206,80 @@ test("a read written straight into rows shows its rows, a match in a cell its el
   await expect(cells("seat-grid", "Loge-front")).toHaveText(["Loge-front", "front", "1"]);
   await expect(cells("seat-grid", "Loge-far")).toHaveText(["Loge-far", "back", "6"]);
   await expect(page.getByTestId("seat-list")).toContainText("Loge-far");
+});
+
+test("a page shows what an api read answers, through a handle or straight from the call", async ({
+  page,
+}) => {
+  const id = await seat(page, "Stalls-one", 41);
+  await seat(page, "Stalls-two", 41);
+  await seat(page, "Circle", 42);
+  // The server's answer is held back, so the page is first drawn without it.
+  let release = () => {};
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route(`**/api/seats/${id}`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/seat-facts/${id}`);
+  await expect(page.getByTestId("facts-waited")).toHaveText("loading");
+  await expect(page.getByTestId("facts-count")).toHaveText("2");
+  // The same read with another argument shows its own answer.
+  await expect(page.getByTestId("facts-other-count")).toHaveText("1");
+  await expect(page.getByTestId("facts-both")).toHaveText("1 of 2");
+  await expect(page.getByTestId("facts-name")).toHaveCount(0);
+  release();
+  await expect(page.getByTestId("facts-name")).toHaveText("Stalls-one");
+  await expect(page.getByTestId("facts-waited")).toHaveText("Stalls-one");
+  await expect(page.getByTestId("facts-place")).toHaveText("back");
+  await page.getByTestId("facts-pick").click();
+  await expect(page.getByTestId("facts-picked")).toHaveText("Stalls-one");
+});
+
+test("a failed read behind a handle shows its message in the page's place", async ({ page }) => {
+  await page.route("**/api/seats/*", (route) =>
+    route.fulfill({ status: 404, json: { title: "Not Found", status: 404 } }),
+  );
+  await page.goto("/seat-facts/00000000-0000-4000-8000-000000000001");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByTestId("facts-count")).toHaveCount(0);
+});
+
+test("a list read through a handle shows its rows, its total and its empty text", async ({
+  page,
+}) => {
+  await seat(page, "Gallery", 9);
+  const total = (await (await page.request.get("/api/seats")).json()).total as number;
+  await page.goto("/seat-handle");
+  await expect(page.getByTestId("handle-list")).toContainText("Gallery");
+  await expect(page.getByTestId("handle-total")).toHaveText(`${total} seats`);
+  await expect(
+    page.getByTestId("handle-table").locator("tbody tr").filter({ hasText: "Gallery" }),
+  ).toHaveCount(1);
+
+  await page.route("**/api/seats?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 50, total: 0, totalPages: 0 } }),
+  );
+  await page.goto("/seat-handle");
+  await expect(page.getByTestId("handle-list")).toHaveText("no seats");
+  await expect(page.getByTestId("handle-table").locator("th").first()).toHaveText("Name");
+});
+
+test("a page reads the response record a route answers: one, a list, a page and a hand-written one", async ({
+  page,
+}) => {
+  const id = await seat(page, "Balcony", 12);
+  await page.goto(`/seat-records/${id}`);
+  await expect(page.getByTestId("record-one")).toHaveText("Balcony");
+  await expect(page.getByTestId("record-list")).toHaveText("Balcony");
+  await expect(page.getByTestId("record-page")).toContainText("Balcony");
+  await expect(page.getByTestId("note-label")).toHaveText("Balcony");
+  // Each value element carries the test id the page gives it, an empty one too.
+  await expect(page.getByTestId("note-price")).toHaveText(/12\.50/);
+  await expect(page.getByTestId("note-at")).toContainText(String(new Date().getFullYear()));
+  await expect(page.getByTestId("note-until")).toHaveText("—");
+  await expect(page.getByTestId("note-block")).toHaveText("B");
+  await expect(page.getByTestId("note-side")).toHaveText("left");
 });

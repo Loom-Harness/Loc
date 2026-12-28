@@ -24,10 +24,10 @@ import type {
   StoredTypeShape,
   TableShape,
 } from "../ir/types/migrations-ir.js";
-import { snake } from "../util/naming.js";
+import { columnOf, valueColumn } from "../ir/util/column-name.js";
 
 /** A field's constant default as the JSON the document writer stores: numbers
- *  and booleans as themselves, `money` / `decimal` and everything else as text.
+ *  and booleans as themselves, `money` / `decimal` / `long` and everything else as text.
  *  Undefined when it has none, or not a constant one. */
 function defaultJson(f: FieldIR): string | undefined {
   const type = f.type.kind === "optional" ? f.type.inner : f.type;
@@ -39,7 +39,7 @@ function defaultJson(f: FieldIR): string | undefined {
   if (literal.kind !== "literal") return undefined;
   const text = `${e.kind === "unary" ? e.op : ""}${literal.value}`;
   const name = type.kind === "primitive" ? type.name : undefined;
-  return name === "int" || name === "long" || name === "bool" ? text : JSON.stringify(text);
+  return name === "int" || name === "bool" ? text : JSON.stringify(text);
 }
 
 /** The shape of an aggregate's (or part's) JSON object. */
@@ -103,15 +103,15 @@ export function storedJsonOf(
     const type = storedTypeShape(f.type, ctx);
     const leaf = type.kind === "array" ? type.element : type;
     if (leaf.kind !== "record") return [];
-    const stored = table.columns.find((c) => c.name === snake(f.name));
+    const stored = table.columns.find((c) => c.name === columnOf(f));
     if (!stored) return [];
     const sqlArray = stored.type.kind === "array" ? { sqlArray: true as const } : {};
-    return [{ ...at, column: snake(f.name), type, ...sqlArray }];
+    return [{ ...at, column: columnOf(f), type, ...sqlArray }];
   });
   const parts = agg.contains.map(
     (c): StoredJsonShape => ({
       ...at,
-      column: snake(c.name),
+      column: valueColumn(c.name),
       type: containmentShape(c, agg, ctx),
     }),
   );

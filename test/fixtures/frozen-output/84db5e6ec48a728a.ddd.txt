@@ -52,7 +52,7 @@ system ProjectionImplicitSub {
 
       // NO `channel` declaration anywhere in this system — that is the fixture.
 
-      projection OrderBoard keyed by orderRef {
+      projection OrderBoard key: orderRef {
         orderRef: Order id
         status: BoardStatus?
         at: datetime?

@@ -1,6 +1,10 @@
-import { unionMembers } from "../../../generator/_payload/union-wire.js";
+import { type UnionMemberField, unionMembers } from "../../../generator/_payload/union-wire.js";
 import type { SourceMapSubRegion } from "../../../generator/_trace/sourcemap.js";
-import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
+import {
+  isTenantScopedStream,
+  type StreamTenantMetadataField,
+  streamTenantMetadata,
+} from "../../../ir/enrich/stream-tenancy.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import {
   createInputFields,
@@ -8,6 +12,8 @@ import {
   hasCreate,
   isRequiredCreateInput,
 } from "../../../ir/enrich/wire-projection.js";
+import { type CheckedStamp, checkedStamps } from "../../../ir/plan/checked-stamps.js";
+import { createBodyCallsOperation } from "../../../ir/plan/create-body.js";
 import { aggregateImportedFields } from "../../../ir/plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { invariantBreakIsDefect } from "../../../ir/plan/invariant-answer.js";
@@ -39,15 +45,17 @@ import {
   createBodyParams,
   createBodyStatements,
   createBodyUsesCurrentUser,
+  createBodyWrites,
   operationBody,
   operationBodyUsesCurrentUser,
 } from "../../../ir/util/op-gates.js";
-import { stmtHasProv } from "../../../ir/util/prov-id.js";
+import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { isLong } from "../../_expr/js-long.js";
 import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
 import { domainFloorCode, nodeRulePointer } from "../../_i18n/domain-floor.js";
@@ -58,6 +66,7 @@ import { numericEncode } from "../../_numeric/target.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES, tsBackingSlot } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
+import { tsLineageValue } from "../codec-spelling.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { TS_NUMERIC } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
@@ -66,10 +75,9 @@ import {
   ownValue,
   ownValueOf,
   readOnlyListType,
-  renderTsType,
   type TsRenderContext,
 } from "../render-expr.js";
-import { MODULE_BODY, renderModuleExpr, renderModuleType } from "../render-module-expr.js";
+import { renderModuleExpr, renderModuleType } from "../render-module-expr.js";
 import {
   declarationSubRegion,
   renderTsStatementChunks,
@@ -140,12 +148,19 @@ interface EntityShape {
    *  input beside `createInputs`, never stored. */
   inputOnlyParams: ParamIR[];
   createBody: StmtIR[];
+  /** True when the create body changes the row (`createBodyWrites`). */
+  createBodyWrites: boolean;
+  /** True when the create body calls an operation of the aggregate. */
+  createBodyCalls: boolean;
   /** True when the create body reads `currentUser`: the factory and the
    *  private body method then take a trailing `currentUser` argument, as an
    *  operation method does. */
   createUsesUser: boolean;
   /** Principal-valued `onCreate` stamps, for the factory to seed. */
   principalSeeds?: PrincipalSeed[];
+  /** The `onCreate` stamps an invariant reads: the factory evaluates them
+   *  before it asserts. */
+  checkedStamps?: CheckedStamp[];
   /** Stamped fields some `create … ignoring X` supplies itself: the factory
    *  takes them under `_imported`, and the insert keeps them. */
   importable?: string[];
@@ -161,10 +176,10 @@ interface EntityShape {
   /** True when the aggregate is `persistedAs: eventLog` — gates the
    *  fold/rehydrate emission and flips `emit` to push-and-apply. */
   eventSourced?: boolean;
-  /** True when the event-sourced stream carries tenant metadata
+  /** The tenant metadata the event-sourced stream carries
    *  (`stream-tenancy.ts`) — the repository adopts it onto the folded
    *  instance's `tenantOwned` fields. */
-  streamTenant?: boolean;
+  streamTenant?: readonly StreamTenantMetadataField[];
   /** Explicit `create` lifecycle actions (root only).  On an event-sourced
    *  aggregate the (single) create's emit-only body drives an event-sourced
    *  `create(...)` factory — construct an empty shell, run the body so it
@@ -190,8 +205,19 @@ export function renderAggregate(
 ): string {
   // Entity parts never carry operations (see `partShape`), so they never
   // contribute op fragments — only the root render call gets `opFragments`.
+  // A lineage of this aggregate may record a part.
+  const recordsParts = emitProvenance && agg.fields.some((f) => f.provenanced);
   const partsRendered = agg.parts.map((p) =>
-    renderEntity(partShape(p, agg), ctx, emitProvenance, emitTrace),
+    renderEntity(
+      partShape(p, agg),
+      ctx,
+      emitProvenance,
+      emitTrace,
+      undefined,
+      undefined,
+      new Set(),
+      recordsParts,
+    ),
   );
   const rootRendered = renderEntity(
     rootShape(agg, ctx),
@@ -253,6 +279,8 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     createParams: createBodyParams(a),
     inputOnlyParams: inputOnlyCreateParams(a),
     createBody: createBodyStatements(a),
+    createBodyWrites: createBodyWrites(a).length > 0,
+    createBodyCalls: createBodyCallsOperation(a),
     createUsesUser: createBodyUsesCurrentUser(a),
     contains: a.contains,
     // A field, containment or callable called `inspect` takes the name: the synthesized
@@ -267,7 +295,7 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     operations: a.operations,
     appliers: a.appliers,
     eventSourced: a.persistedAs === "eventLog",
-    streamTenant: isTenantScopedStream(a),
+    streamTenant: isTenantScopedStream(a) ? streamTenantMetadata(a) : undefined,
     creates: a.creates,
     versionField: rowVersionGuarded(a)
       ? a.fields.find((f) => f.name === ROW_VERSION_FIELD)?.name
@@ -279,6 +307,7 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     ],
     importable: aggregateImportedFields(ctx, a),
     principalSeeds: principalSeeds(a),
+    checkedStamps: checkedStamps(a),
   };
 }
 
@@ -294,6 +323,8 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     createParams: [],
     inputOnlyParams: [],
     createBody: [],
+    createBodyWrites: false,
+    createBodyCalls: false,
     createUsesUser: false,
     contains: p.contains,
     derived: p.derived,
@@ -355,7 +386,7 @@ function foldStartExpr(f: FieldIR): string | undefined {
     case "null":
       return "null";
     case "zero":
-      return FOLD_ZERO[start.zero]();
+      return isLong(f.type) ? "0n" : FOLD_ZERO[start.zero]();
   }
 }
 
@@ -376,18 +407,28 @@ function isGuid(t: TypeIR): boolean {
 export function renderOperationReturnType(
   returnType: TypeIR,
   ctx: BoundedContextIR,
-  typeText: (t: TypeIR) => string = renderTsType,
+  typeText: (t: TypeIR) => string,
 ): string {
   if (returnType.kind !== "union") return typeText(returnType);
   const members = unionMembers(returnType.variants, ctx).map((m) => {
     if (m.shape === "none") return `{ type: "none" }`;
     if (m.shape === "scalar") return `{ type: "${m.tag}"; value: ${typeText(m.type)} }`;
     const body = m.fields
-      .map((f) => `${f.name}: ${f.isId ? "string" : typeText(f.type)}`)
+      .map((f) => `${f.name}: ${f.isId ? "string" : unionFieldType(f, typeText)}`)
       .join("; ");
     return `{ type: "${m.tag}"${body ? `; ${body}` : ""} }`;
   });
   return `(${members.join(" | ")})`;
+}
+
+/** The type of one field of a union arm.  A contained part is typed as the
+ *  aggregate's getter answers it: a list is read-only, a single part that may be
+ *  absent is null. */
+function unionFieldType(f: UnionMemberField, typeText: (t: TypeIR) => string): string {
+  const part = (t: TypeIR): boolean => t.kind === "entity" && t.declKind === "part";
+  const text = typeText(f.type);
+  if (f.type.kind === "array" && part(f.type.element)) return `readonly ${text}`;
+  return part(f.type) && f.optional ? `${text} | null` : text;
 }
 
 function renderEntity(
@@ -398,6 +439,7 @@ function renderEntity(
   opFragments?: OpFragment[],
   snapshotMethod?: string[],
   crossOrg: ReadonlySet<StmtIR> = new Set(),
+  recordedInLineage = false,
 ): string {
   const assertName = invariantHelperName(e);
   // The check after `op`'s body.  A break there is the model's bug, except
@@ -454,7 +496,7 @@ function renderEntity(
   // emitted only where domain logic actually writes a provenanced field.
   const provFields = emitProvenance ? e.fields.filter((f) => f.provenanced) : [];
   const hasOwnProvWrite =
-    emitProvenance && e.operations.some((op) => op.statements.some(stmtHasProv));
+    emitProvenance && [...e.operations, { statements: e.createBody }].some(opHasProvSite);
 
   // A NESTED part (contained by a sibling, not the root) has no parent id at
   // construction — its FK is stamped from tree position on save — so `parentId`
@@ -621,6 +663,25 @@ function renderEntity(
   // owns the name: a model's own `toJSON` member is spelled around it.
   const refusal = JSON.stringify(`${e.name} is answered through its serializer`);
   getters.push(`  toJSON(): never { throw new Error(${refusal}); }`);
+  if (recordedInLineage) {
+    const members = [
+      "id: this.id",
+      ...e.fields.map((f) => {
+        const name = DOMAIN_NAMES.ts.field(f.name);
+        return `${name}: ${tsLineageValue(`this.${name}`, f.type)}`;
+      }),
+      ...e.contains.map((c) => {
+        const name = DOMAIN_NAMES.ts.field(c.name);
+        const part: TypeIR = { kind: "entity", name: c.partName, declKind: "part" };
+        const type: TypeIR = c.collection ? { kind: "array", element: part } : part;
+        return `${name}: ${tsLineageValue(`this.${name}`, type)}`;
+      }),
+    ];
+    getters.push(
+      `  /** The part as a provenance lineage records it. */`,
+      `  __lineage(): Record<string, unknown> { return { ${members.join(", ")} }; }`,
+    );
+  }
   // Host-language debug-string hooks delegate to the `inspect` getter
   // emitted by the loop above.  Two slots: `toString()` for
   // `String(x)` / `${x}` interpolation, and `util.inspect.custom` for
@@ -634,8 +695,10 @@ function renderEntity(
 
   // An event-sourced root's applier may build a part through a `function`, so
   // both render their part mints fold-aware.
-  const foldCtx: TsRenderContext =
-    e.isRoot && e.eventSourced ? { ...MODULE_BODY, foldPartIds: true } : MODULE_BODY;
+  const foldCtx: TsRenderContext = {
+    thisName: "this",
+    ...(e.isRoot && e.eventSourced ? { foldPartIds: true } : {}),
+  };
   const fns = e.functions.flatMap((fn) => {
     const params = fn.params
       .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderModuleType(p.type)}`)
@@ -741,7 +804,7 @@ function renderEntity(
       ops.push(`  ${checkName}(${params}): void {`);
       const checkBody = renderTsStatements(
         opBody,
-        emitProvenance,
+        emitProvenance && e.functions,
         {
           emitTrace,
           aggregate: e.name,
@@ -751,7 +814,7 @@ function renderEntity(
           domainFloorCodes: ctx,
           owner: e,
         },
-        MODULE_BODY,
+        undefined,
       );
       if (checkBody.length > 0) ops.push(checkBody);
       ops.push("  }");
@@ -841,7 +904,7 @@ function renderEntity(
           }
         : {}),
     };
-    const chunks = renderTsStatementChunks(opBody, emitProvenance, bodyCtx, MODULE_BODY).map(
+    const chunks = renderTsStatementChunks(opBody, emitProvenance && e.functions, bodyCtx).map(
       (chunk, i) => {
         const s = opBody[i]!;
         const field = s.kind === "assign" ? s.target.segments[0] : undefined;
@@ -986,17 +1049,45 @@ function renderEntity(
   // A principal-valued `onCreate` stamp is known before the create body runs,
   // and the body (and the events it emits) reads the field, so the factory
   // seeds it from the request principal.  Persist-time stamping writes the
-  // same value.  Without a create body the seed only matters for a field with
-  // no type-correct placeholder of its own (a non-optional `X id`).
+  // same value.  Without a create body the seed only matters for a field an
+  // invariant reads, or one with no type-correct placeholder of its own (a
+  // non-optional `X id`).
+  const stampsToCheck = e.isRoot && e.hasCreate && !e.eventSourced ? (e.checkedStamps ?? []) : [];
+  const checkedFields = new Set(stampsToCheck.map((s) => s.field));
   const principalInit = new Map<string, string>();
   if (e.isRoot && e.hasCreate && !e.eventSourced) {
     for (const s of e.principalSeeds ?? []) {
       const f = e.fields.find((x) => x.name === s.field);
       if (!f || createInputNames.has(f.name)) continue;
       const placeholder = f.optional ? "null" : serverInitSeedExpr(f.type);
-      if (e.createBody.length === 0 && !(placeholder === "null" && !f.optional)) continue;
+      const needed = checkedFields.has(f.name) || (placeholder === "null" && !f.optional);
+      if (e.createBody.length === 0 && !needed) continue;
       principalInit.set(f.name, principalValue(f, s.actorId, s.expr));
     }
+  }
+  // The other stamps an invariant reads: one of the clock or of constants is a
+  // field's first value too; one that reads the aggregate is assigned on the
+  // constructed instance, and the invariants are asserted after it.
+  const stampInit = new Map<string, string>();
+  const stampAssigns: string[] = [];
+  for (const s of stampsToCheck) {
+    if (createInputNames.has(s.field) || principalInit.has(s.field)) continue;
+    if (!s.readsInstance) {
+      stampInit.set(s.field, renderModuleExpr(s.value));
+      continue;
+    }
+    const conditions: string[] = [];
+    if (exprUsesCurrentUser(s.value)) {
+      principalUsesUser = true;
+      conditions.push("currentUser");
+    }
+    if (e.importable?.includes(s.field)) {
+      conditions.push(`input._imported?.${s.field} === undefined`);
+    }
+    const guard = conditions.length > 0 ? `if (${conditions.join(" && ")}) ` : "";
+    stampAssigns.push(
+      `    ${guard}inst.${tsBackingSlot(s.field)} = ${renderModuleExpr(s.value, { thisName: "inst" })};`,
+    );
   }
   const importable = new Set(e.importable ?? []);
   const fieldInit = (f: FieldIR): string =>
@@ -1004,6 +1095,8 @@ function renderEntity(
   const ownInit = (f: FieldIR): string => {
     const principal = principalInit.get(f.name);
     if (principal !== undefined) return principal;
+    const stamp = stampInit.get(f.name);
+    if (stamp !== undefined) return stamp;
     if (createInputNames.has(f.name)) {
       const dflt = factoryDefault(f);
       // `??`, not `||`: a caller passing an explicit `0`/`""`/`false` must keep
@@ -1025,8 +1118,7 @@ function renderEntity(
     // `null` against a non-nullable `Date`/`number` is the bug.  The .NET
     // backend sidesteps this by leaving such fields at their property
     // default; Hono's state object has to name every field, so it seeds one.
-    if (f.optional) return "null";
-    return serverInitSeedExpr(f.type);
+    return placeholderInit(f);
   };
   // The create body sees each param as the value its field was seeded with,
   // so an omitted optional input is `null` (or its default) there too, never
@@ -1114,7 +1206,7 @@ function renderEntity(
             .join(", ")}): void {`,
           renderTsStatements(
             esCreate.statements,
-            emitProvenance,
+            emitProvenance && e.functions,
             {
               emitTrace,
               aggregate: e.name,
@@ -1122,7 +1214,7 @@ function renderEntity(
               op: esCreate.name,
               eventSourced: true,
             },
-            MODULE_BODY,
+            undefined,
           ),
           `  }`,
         ]
@@ -1132,15 +1224,24 @@ function renderEntity(
   // non-constructible aggregate exposes no factory; it is reconstructed
   // only via `_create` (repository hydration).  Suppressed for event-sourced
   // aggregates, which use the event-sourced factory above.
-  // The private method the factory runs the create body through — named clear
-  // of every `_<field>` backing slot, like the invariant helper.
-  const createBodyName = (() => {
-    if (e.createBody.length === 0) return undefined;
+  /** `base`, clear of every `_<field>` backing slot, like the invariant helper. */
+  const clearOfFields = (base: string): string => {
     const taken = new Set(e.fields.map((f) => tsBackingSlot(f.name)));
-    let name = "_createBody";
+    let name = base;
     while (taken.has(name)) name += "_";
     return name;
+  };
+  // The private method the factory runs the create body through.
+  const createBodyName = (() => {
+    if (e.createBody.length === 0) return undefined;
+    return clearOfFields("_createBody");
   })();
+  // An operation the create body calls judges the invariants at its own end,
+  // before the row is whole; this slot holds that check back until the body is
+  // done.  Only a body that calls one needs it.
+  const buildingSlot =
+    e.invariants.length > 0 && e.createBodyCalls ? clearOfFields("_building") : undefined;
+  if (buildingSlot) fieldDecls.push(`  private ${buildingSlot} = false;`);
   const importedInputType =
     importable.size === 0
       ? []
@@ -1156,7 +1257,8 @@ function renderEntity(
     importable.size === 0
       ? []
       : [`    inst.${suppliedStampsSlot(e.fields)} = Object.keys(input._imported ?? {});`];
-  const bindInstance = createBodyName !== undefined || keepImported.length > 0;
+  const bindInstance =
+    createBodyName !== undefined || keepImported.length > 0 || stampAssigns.length > 0;
   // Rendered ahead of the factory: a default that reads the principal decides
   // whether the factory binds one.
   const initLines = e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`);
@@ -1196,11 +1298,18 @@ function renderEntity(
           ...initLines,
           ...provFields.map((f) => `      ${tsProvSibling(f.name)}: null,`),
           ...e.contains.map((c) => `      ${c.name}: ${c.collection ? "[]" : "null"},`),
-          "    });",
+          // Invariants are judged once, on the whole row: after the stamps
+          // that wait for the instance and after a body that changes it.
+          stampAssigns.length > 0 || e.createBodyWrites ? "    }, true);" : "    });",
+          ...stampAssigns,
+          ...(stampAssigns.length > 0 && !e.createBodyWrites
+            ? [`    inst.${assertName}(${emitTrace ? '"<init>"' : ""});`]
+            : []),
           ...keepImported,
           // The create body (`createBodyStatements`) runs against the
           // constructed instance, exactly like an operation body: params as
           // locals, unlisted fields already at their declared defaults.
+          ...(buildingSlot ? [`    inst.${buildingSlot} = true;`] : []),
           ...(createBodyName
             ? [
                 `    inst.${createBodyName}(${[
@@ -1208,6 +1317,10 @@ function renderEntity(
                   ...(e.createUsesUser ? ["currentUser"] : []),
                 ].join(", ")});`,
               ]
+            : []),
+          ...(buildingSlot ? [`    inst.${buildingSlot} = false;`] : []),
+          ...(e.createBodyWrites
+            ? [`    inst.${assertName}(${emitTrace ? '"create"' : ""});`]
             : []),
           ...(bindInstance ? ["    return inst;"] : []),
           "  }",
@@ -1222,7 +1335,7 @@ function renderEntity(
                 ].join(", ")}): void {`,
                 renderTsStatements(
                   e.createBody,
-                  emitProvenance,
+                  emitProvenance && e.functions,
                   {
                     emitTrace,
                     aggregate: e.name,
@@ -1232,7 +1345,7 @@ function renderEntity(
                     domainFloorCodes: ctx,
                     owner: e,
                   },
-                  MODULE_BODY,
+                  undefined,
                 ),
                 "  }",
               ]
@@ -1308,8 +1421,8 @@ function renderEntity(
           ...(e.streamTenant
             ? [
                 "  /** @internal Adopt the stream's tenant metadata (stored-event metadata, never an event payload). */",
-                `  _adoptStreamTenant(meta: { ${STREAM_TENANT_METADATA.map((m) => `${m.field}: string | null`).join("; ")} }): void {`,
-                ...STREAM_TENANT_METADATA.map(
+                `  _adoptStreamTenant(meta: { ${e.streamTenant.map((m) => `${m.field}: string | null`).join("; ")} }): void {`,
+                ...e.streamTenant.map(
                   (m) => `    this.${tsBackingSlot(m.field)} = meta.${m.field} as string;`,
                 ),
                 "  }",
@@ -1343,7 +1456,7 @@ function renderEntity(
     ap,
     body: renderTsStatements(
       ap.statements,
-      emitProvenance,
+      emitProvenance && e.functions,
       { emitTrace, aggregate: e.name, unprinted, op: `apply(${ap.event})`, eventSourced: true },
       foldCtx,
     ),
@@ -1446,6 +1559,7 @@ function renderEntity(
     emitTrace
       ? `  private ${assertName}(__op: string): void {`
       : `  private ${assertName}(): void {`,
+    ...(buildingSlot ? [`    if (this.${buildingSlot}) return;`] : []),
     ...invariants,
     "  }",
     "",

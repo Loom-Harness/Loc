@@ -25,6 +25,7 @@
 
 import { backendsSupporting } from "../../util/target-capabilities.js";
 import {
+  type AggregateIR,
   type ExprIR,
   exprUsesCurrentUser,
   type OperationIR,
@@ -154,19 +155,9 @@ export function operationBody(op: OperationIR): StmtIR[] {
  *  403" sitting next to each other is the two-truths problem this module
  *  exists to remove.
  *
- *  EVERY `requires` in the body, not the leading run.  An operation's trailing
- *  `requires` sits after statements that may have mutated the aggregate, so
- *  hoisting it would change WHEN it evaluates — hence `splitLeadingGates`.  A
- *  canonical lifecycle body has no such statements to sit after: everything
- *  that is not a gate is either an exempt no-op (`field := <same-named param>`,
- *  a restated field default) or a `loom.lifecycle-body-dropped` error, so
- *  ordering carries no meaning and collecting only the leading run would
- *  silently drop the gate in
- *
- *      create(name: string) { name := name  requires currentUser.role == admin }
- *
- *  — an open route with a `requires` in the source, which is the exact bug
- *  class this gate closes.
+ *  Every `requires`, not the leading run: a lifecycle gate is written in the
+ *  header (`loom.requires-in-body`), so none stands after a statement that
+ *  could have changed the row.
  *
  *  `null` / `undefined` (no such lifecycle action) yields an empty list, so
  *  every call site can use this unconditionally. */
@@ -338,40 +329,73 @@ export function esCreateGateUnsupportedOn(backendPlatforms: Iterable<string>): s
   return [...backendPlatforms].filter((p) => !ES_CREATE_GATE_BACKENDS.has(p)).sort();
 }
 
-/** The statement kinds a state-based canonical `create` body RENDERS on every
- *  backend — beside its `requires` gate, which the caller hoists (above).
- *
- *  Each backend runs them against the freshly constructed instance, so they
- *  read exactly what an operation body reads: the create params as locals and
- *  the instance's own fields (every field the params do not supply already
- *  holds its declared default).  A `precondition` throws the domain-floor 422
- *  an operation's does; an `emit` records the event on the instance, and the
- *  create's save dispatches it like any other.  A `let` binds a value either
- *  may read.
- *
- *  Assignments are NOT here: the create input already supplies every listed
- *  field, and the factory seeds the rest from their declarations, so an
- *  assignment either restates that (`name := name`, admitted) or is a
- *  construction rule the body does not render (`loom.lifecycle-body-dropped`). */
-export const RENDERED_CREATE_STMT_KINDS: ReadonlySet<StmtIR["kind"]> = new Set([
-  "precondition",
-  "emit",
-  "let",
-]);
+const NUMERIC_LITS: ReadonlySet<string> = new Set(["int", "long", "decimal", "money"]);
 
-/** The statements of a state-based canonical `create` body every backend
- *  renders after construction — see {@link RENDERED_CREATE_STMT_KINDS}.  Empty
- *  for an event-sourced aggregate (its create body is the `_init` fold) and
- *  for an aggregate with no canonical create, so a call site can use this
- *  unconditionally and stay byte-identical when it is empty. */
-export function createBodyStatements(agg: {
+/** Structural equality over two lowered expressions, ignoring source spans.
+ *  Numeric literals compare by value (`0` and `0.00`), everything else by
+ *  shape, so an enum or value-object default equals its restatement. */
+function sameValue(a: ExprIR, b: ExprIR): boolean {
+  if (a.kind === "literal" && b.kind === "literal") {
+    if (NUMERIC_LITS.has(a.lit) && NUMERIC_LITS.has(b.lit)) {
+      return Number(a.value) === Number(b.value);
+    }
+    return a.lit === b.lit && a.value === b.value;
+  }
+  const strip = (e: ExprIR): string =>
+    JSON.stringify(e, (k, v) => (k === "origin" ? undefined : v));
+  return strip(a) === strip(b);
+}
+
+/** The aggregate facts a create body is judged with. */
+export interface CreateBodyHost {
+  readonly fields: AggregateIR["fields"];
   readonly creates?: readonly OperationIR[];
   readonly persistedAs?: string;
-}): StmtIR[] {
+}
+
+/** True for an assignment that stores what the factory has already stored:
+ *  `field := <same-named param>`, or `field := <default>` on a field the
+ *  request does not carry (an empty parameter list takes every field from it).
+ *  `refKind` tells the param from a `let` of its name. */
+function restatesConstruction(s: StmtIR, create: OperationIR, host: CreateBodyHost): boolean {
+  if (s.kind !== "assign" || s.target.segments.length !== 1) return false;
+  const name = s.target.segments[0];
+  if (s.value.kind === "ref" && s.value.refKind === "param" && s.value.name === name) return true;
+  if (create.params.length === 0 || create.params.some((p) => p.name === name)) return false;
+  const dflt = host.fields.find((f) => f.name === name)?.default;
+  return dflt !== undefined && sameValue(dflt, s.value);
+}
+
+/** The statements of a state-based canonical `create` body, run on the
+ *  constructed instance like an operation's: the create params are locals, and
+ *  every field already holds its input, its default or its placeholder.  The
+ *  `requires` gates are the caller's ({@link lifecycleGates}).  An assignment
+ *  that restates what the factory stored is left out, unless an earlier
+ *  statement may have changed the field since.  Empty for an event-sourced
+ *  aggregate (its create body is the `_init` fold) and for an aggregate with no
+ *  canonical create. */
+export function createBodyStatements(agg: CreateBodyHost): StmtIR[] {
   if (agg.persistedAs === "eventLog") return [];
-  return (canonicalCreate(agg)?.statements ?? []).filter((s) =>
-    RENDERED_CREATE_STMT_KINDS.has(s.kind),
-  );
+  const create = canonicalCreate(agg);
+  if (!create) return [];
+  const out: StmtIR[] = [];
+  let changed = false;
+  for (const s of create.statements) {
+    if (s.kind === "requires") continue;
+    if (!changed && restatesConstruction(s, create, agg)) continue;
+    if (!CHECKING_STMT_KINDS.has(s.kind)) changed = true;
+    out.push(s);
+  }
+  return out;
+}
+
+/** The statements that check, bind or announce, and store nothing. */
+const CHECKING_STMT_KINDS: ReadonlySet<StmtIR["kind"]> = new Set(["precondition", "emit", "let"]);
+
+/** The create body's statements that may change the new row.  Where there is
+ *  one, the row's invariants hold at the end of the body and not before it. */
+export function createBodyWrites(agg: CreateBodyHost): StmtIR[] {
+  return createBodyStatements(agg).filter((s) => !CHECKING_STMT_KINDS.has(s.kind));
 }
 
 /** The canonical create's params its rendered body READS, in declaration
@@ -379,10 +403,7 @@ export function createBodyStatements(agg: {
  *  function) each backend runs {@link createBodyStatements} through.  Only the
  *  read ones, so no backend emits an unused parameter or binding (`tsc`
  *  `noUnusedParameters`, `mix compile --warnings-as-errors`). */
-export function createBodyParams(agg: {
-  readonly creates?: readonly OperationIR[];
-  readonly persistedAs?: string;
-}): ParamIR[] {
+export function createBodyParams(agg: CreateBodyHost): ParamIR[] {
   const read = new Set<string>();
   for (const s of createBodyStatements(agg)) {
     walkStmtExprsDeep(s, (e) => {
@@ -399,10 +420,7 @@ export function createBodyParams(agg: {
  *  operation's body and a create's body read the principal the same way, so
  *  they are threaded the same way.  The gates are the caller's
  *  ({@link lifecycleGatesUseCurrentUser}). */
-export function createBodyUsesCurrentUser(agg: {
-  readonly creates?: readonly OperationIR[];
-  readonly persistedAs?: string;
-}): boolean {
+export function createBodyUsesCurrentUser(agg: CreateBodyHost): boolean {
   return createBodyStatements(agg).some(stmtUsesCurrentUser);
 }
 
@@ -414,11 +432,7 @@ export function createBodyUsesCurrentUser(agg: {
 export function bodyCreatesNeedCurrentUser(
   statements: readonly WorkflowStmtIR[],
   ctx: {
-    aggregates: readonly {
-      name: string;
-      creates?: readonly OperationIR[];
-      persistedAs?: string;
-    }[];
+    aggregates: readonly ({ name: string } & CreateBodyHost)[];
   },
 ): boolean {
   let found = false;
@@ -441,8 +455,8 @@ export const fromMask = (s: { maskWriteOf?: string; maskLookup?: true }): boolea
 /** The `requires` predicates that decide whether a caller may issue `op` AT
  *  ALL — what a frontend mirrors to hide an action trigger.  A mask WRITE gate
  *  (`maskWriteOf`, `src/ir/enrich/mask-gates.ts`) decides only whether this
- *  caller may change one masked field, which a caller who leaves it as stored
- *  always may, so it never hides the trigger. */
+ *  caller may change one masked field; a frontend learns that from the record it
+ *  loaded (`maskedWrites`). */
 export function operationActionGates(op: OperationIR): ExprIR[] {
   return op.statements
     .filter((s): s is RequiresStmtIR => s.kind === "requires" && s.maskWriteOf === undefined)
@@ -486,6 +500,20 @@ export function clientActionGates(
  *  param name, which on a merge-patch update is the field's name. */
 export function maskWritePresenceParam(op: OperationIR, g: RequiresStmtIR): string | undefined {
   return g.maskWriteOf !== undefined && isMergePatchUpdate(op) ? g.maskWriteOf : undefined;
+}
+
+/** The masked fields of `agg` that `op` writes on every call and that hold a value
+ *  on every row.  The server answers such a field `null` only to a caller who may
+ *  not read it, and refuses that caller the write (403) whatever it sends.  So a
+ *  loaded record tells a frontend that the caller can never run `op`, and the
+ *  mask itself stays on the server.  A merge-patch update writes the field only
+ *  when the body carries it, so it names none. */
+export function maskedWrites(agg: Pick<AggregateIR, "fields">, op: OperationIR): string[] {
+  return operationGates(op).flatMap((g) => {
+    if (g.maskWriteOf === undefined || maskWritePresenceParam(op, g) !== undefined) return [];
+    const f = agg.fields.find((x) => x.name === g.maskWriteOf);
+    return f && !f.optional && f.type.kind !== "optional" ? [f.name] : [];
+  });
 }
 
 /** The params of `op` a caller may leave out because a mask write gate guards

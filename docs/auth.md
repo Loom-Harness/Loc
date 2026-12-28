@@ -82,8 +82,8 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   event-sourced create route *in place* means hoisting the gate out of `_init`
   to each backend's own chokepoint.
 - **`projection`s — both kinds** — the same optional `requires` gate, declared
-  on the projection HEADER (`projection X keyed by k requires <expr> { … }`,
-  after `keyed by`, like every other gate in the language), evaluated against
+  on the projection HEADER (`projection X key: k requires <expr> { … }`,
+  after `key:`, like every other gate in the language), evaluated against
   `currentUser` before the read; failure → 403.  It is the projection twin of
   the policy read gate, currentUser-only (a source-row reference is rejected by
   `loom.projection-gate-not-current-user`), and it enforces on all five
@@ -464,6 +464,8 @@ await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (curr
   // … the archive operation, its gate reading the janitor role's grants
 });
 ```
+
+A gate in the block is judged for the block's principal. It does not close the route that runs the block, so a public handler (`requires true`) can do gated work as a service principal; a gate the principal can never pass is `loom.service-gate-unsatisfiable`.
 
 A `with` block, of `currentUser` or `currentTenant`, saves the rows it changes at its own end, and a row the body changed ahead of it is saved just before it. Each change is recorded, stamped and written as the principal and in the tenant that made it.
 
@@ -1020,10 +1022,12 @@ Two details worth knowing:
 - Under `denyByDefault` the absence of a gate is an **error on `elixir`** (the
   gate is both required and accepted there) and a **warning** on a host that
   cannot enforce one (`loom.default-deny-es-create-ungateable` — see the
-  exception list above).  The rule is recourse, not persistence shape.  Beside its gate, a state-based canonical `create`
-body renders its `precondition`s (the domain-floor 422) and `emit`s; the rest —
-a computed `assign`, a destroy's `precondition` / `emit` — is a
-`loom.lifecycle-body-dropped` error, not a silent drop.
+  exception list above).  The rule is recourse, not persistence shape.
+
+Beside its gate, a state-based `create` runs its whole body on the new row
+([`06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md)).
+A `destroy` renders its gate and nothing else: any other statement in its body is
+`loom.lifecycle-body-dropped`, not a silent drop.
 
 ### Named policy functions
 
@@ -1540,17 +1544,18 @@ in phase ⑦:
 | a `derived` that reads a masked field (directly, through another derived, or through a `function` it calls) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
 | the `params` of a broken invariant or `precondition` that reads a masked field or derived | on node, the key is left out for a caller the mask refuses (and when there is no caller), whatever the value; the refusal itself is unchanged.  A refusal raised inside `with currentTenant = x { … }` or inside a block that runs as a service principal (`with currentUser = Janitor { … }`) carries no `params` at all, masked or not and whoever asks: the block may read what its caller may not.  A `fail` with a declared error answers the fields the model gives it there too, so a field filled from such a row is the author's disclosure |
 | a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls or answers with, or an `exists` over the masked aggregate in any of these (from another aggregate or another context) | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
-| a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or accept the one answer with `exposed(…)`.  The value is followed through `let`, functions, domain services and called operations |
+| a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or accept the one answer with `exposed(…)`.  The value is followed through `let`, functions, domain services and called operations.  What a query answers this caller is redacted already; what one answers inside `with currentUser = …` was redacted for that principal, so it is refused here |
 | an argument computed from a masked field, passed to an operation, or to the constructor of a value object, whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them), or anything it chose on such a value | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key.  The value is followed through `let`, functions, another field written first, private operations and the events an event-sourced operation raises, and into the parts the body builds: a part put in the place of another (`main := Line { … }`, a part inside it, a whole list) writes its masked fields, the first time too.  A stored part the caller chose to put there (`main := x > 0 ? spare : main`) writes all of its masked fields.  A part added to a list, or left where it is stored, writes over nothing and is not gated, nor is a constant, which is the author's own write |
 | a predicate that picks the rows of every read: a capability `filter`, and a policy rule's `when` and `where`, an `exists` in one included (`allow local on Memo as m where m.desk == currentUser.desk`) | refused (`loom.mask-flow`), on every target, unless the field is read through `exposed(…)`: `where exposed(m.desk) == currentUser.desk`.  The rows a caller gets tell the value, also when they are compared with the caller's own claim, and a gate would refuse the callers the rule is for.  A rule that holds only for callers the mask admits (`when currentUser.role == hr`, or that test before the field in the `where`) needs none.  A field the compiler picks rows by, the tenant field or the `createdBy` of `allow own`, cannot carry a mask |
 | the `requires` or `when` of an operation, `create` or `destroy` that looks a row up by a masked field: `requires exists Badge as b where b.code == guess` | inherits the mask as a leading `requires` (403): the mask runs first, before the lookup, so a right guess and a wrong one get the same answer.  `exposed(…)` around the lookup, or around the comparison in it, accepts it.  It applies to the whole gate, also where another arm of an "or" would admit the caller.  A rule on the row itself (`requires this.code == guess`) is a refusal, which [may depend on the value](#accepting-that-a-masked-value-leaves--exposed) |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
-| a value written where somebody else reads it later: an assignment, a `create`, a new part, a stamp, an `observe` body, workflow state, a folded projection's column, an event field, and what a `migration` block copies into a new field or a folded projection | refused (`loom.mask-flow`) unless the field that takes it carries at least the same masks.  The caller's own `requires` does not help: it judges this caller, not the next reader |
+| a value written where somebody else reads it later: an assignment, a `create`, a new part, a stamp, an `observe` body, workflow state, a folded projection's column, an event field, and what a `migration` block copies into a new field or a folded projection | refused (`loom.mask-flow`) unless the field that takes it carries at least the same masks.  The caller's own `requires` does not help: it judges this caller, not the next reader.  A value read off an event or a row of another context keeps its mask, and so does what a sent query or command answers (`let p = send Catalog.Info { … }  note := p.cost`): a row, a `<X>Response` record, or a value or record its handler computed, whatever gate that handler has |
 | a value that leaves the model: a mailer or another `resource`, a port, a call to another deployable's api, a `send` | refused (`loom.mask-flow`): nothing there can carry a mask |
 | a hand-written `inspect` that reads a masked field | refused (`loom.mask-flow`): every log line and exception prints it |
-| a masked state field of an event-sourced aggregate, filled from an event field without the mask | refused (`loom.mask-flow`): the event stream answers the event as declared |
+| a masked or `secret` state or part field of an event-sourced aggregate that a fold fills from an event field that does not carry every mask of the field (the stream answers whoever the event's mask admits): copied, computed, passed through a `let`, a function, another field (in the same fold or another one), a value object or a part built there, or chosen by a branch on it (`if e.pay > 3 { pay := 1 }` too) | refused (`loom.mask-flow`): the event stream answers the event as declared.  `exposed(…)` around the read accepts it |
+| a masked or `secret` column of a folded projection, filled in any of those ways from such an event field, where a route answers the event: an event-sourced aggregate's stream (the events it folds), the browser stream (a `delivery: broadcast` channel; it leaves a masked event field out) or the dead letters (a `log` or `work` channel, once a `policy` line opens `read DeadLetter`) | refused (`loom.mask-flow`), for the same reason |
 | an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  It is accepted when every `emit` of the event writes the field as `exposed(…)`; an event raised only by hand-written `extern` code has no `emit` to mark and stays refused.  Delivery inside one deployable is unaffected |
 | a predicate or a `sort:` over a dead letter's `payload`, when an event of the context has a hidden field | refused (`loom.mask-flow`): the field is `null` in the answer, and the database compares the event as stored.  `payload` is no `?sort=` key either |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
@@ -1727,6 +1732,27 @@ is what it is for.
 - *what a call did.*  `if cost > 100 { emit Review { … } }` or
   `if cost > 100 { price := 100 }` shows in the event or in the new price, and
   a rule of the row may refuse what the branch wrote;
+- *which declared error a handler took*, once the sender stores it.  Recording
+  "rejected" after a limit check is an ordinary thing to do, and a refusal has no
+  `exposed(…)` to mark it with.  The same fact computed as a value has one, and so is
+  refused without it (`p.cost < 5 ? 0 : 1`):
+
+  ```ddd
+  match r {
+    Low l => { send MakeMemo { text: "cheap" } }      // accepted: tells that cost is low
+    int n => { send MakeMemo { text: "dear" } }
+  }
+  ```
+
+- *what a read found by it*.  The read is gated for the present caller; which rows it
+  found, or how many, is not followed into what the body does with them:
+
+  ```ddd
+  criterion Dear(n: int) of Product = this.cost > n
+  let found = Product.all(Dear(100))                  // 403 for a caller the mask refuses
+  let m = Memo.create(count: found.count)             // accepted: the count is stored in clear
+  ```
+
 - *hand-written code*: an `extern` operation, a port or a hatch that reads the
   row can answer or refuse as it likes;
 - *a rule tightened after rows were stored*: a stored row that breaks the new
@@ -1924,6 +1950,72 @@ The validator surfaces a friendly diagnostic for any disallowed use.
 > the OIDC authorization-code handshake when an `auth { oidc { … } }` block
 > is present.
 
+## Public pages
+
+A page with `requires true` on a ui with `auth: ui` shows without sign-in. Every
+other page needs it: one with another gate, one with no gate, and an address no
+page has. React with the `shadcn` pack renders public pages; a frozen target
+refuses them (`loom.target-frozen-unsupported`).
+
+```ddd
+ui Site {
+  frame: Frame { banner: { end: Account {} } }
+  component Account() {
+    action enter() { signIn() }
+    action leave() { signOut() }
+    body: currentUser == null ? Button { "Sign in", onClick: enter }
+                              : Button { "Sign out", onClick: leave }
+  }
+  page Home { route: "/" requires true body: Stack {
+    currentUser != null ? Text { currentUser.name } : Text { "Guest" },
+    QueryView { of: BoardApi.listNotices(),                     // read Notice requires true
+                data: rows => For { rows, n => Text { n.title } } }
+  } }
+  page Desk { route: "/desk" body: Text { "desk" } }            // needs sign-in
+}
+deployable web { platform: web  design: shadcn  targets: api  ui: Site  port: 3001  auth: ui }
+```
+
+```tsx
+// src/pages/home.tsx — nobody may be signed in
+const currentUser = (useOptionalSession()?.user ?? null) as Record<string, any> | null;
+…
+{(currentUser !== null) ? (<p>{currentUser.name}</p>) : (<p>{t("…", "Guest")}</p>)}
+
+// src/auth/AuthGate.tsx — sign-in stands before the closed pages only
+if (state.kind === "anon" && !isOpen(pathname)) { return ( … Sign in … ); }
+```
+
+**`currentUser` may be null** on a public page, and in every component it renders
+and every frame or sub-frame around it, also where a page behind sign-in uses them
+too. A read that nothing tested is a compile error that names the public page
+(`loom.current-user-may-be-absent`). The test and the read stand in one expression:
+`currentUser != null ? … : …`, `currentUser != null && …`, or a `match` arm. A menu
+link and an operation's button that a gate hides are hidden from a visitor.
+
+**A closed page asks for sign-in on its own address**, in place of the page and its
+frame, and signing in comes back to it. A visitor who follows a link from a public
+page to a closed one gets the same.
+
+**When the server cannot say who is signed in** (it is down, or answers 5xx), a public
+page shows as for a visitor. A closed one says what went wrong and offers to ask again.
+
+**When the session ends** under a public page, the page stays. `currentUser` becomes
+null, the data read for the user is dropped, and what is on screen is read again as
+a visitor. A write the ended session refused is not sent again: it was meant as the
+signed-in user, so the page shows the error.
+
+**A scaffolded list can be public.** The scaffold copies the gate of
+`policy { read Notice requires true }` onto the aggregate's list page, so that page
+shows without sign-in, as its read does. The new, edit and detail pages have no gate
+and need it. To keep the list behind sign-in, declare the page yourself without
+`requires`.
+
+The data is the api's to protect: a public page that reads a route behind sign-in
+gets a 401 there and shows the read's `error:` arm to a visitor. A `requires true`
+route may not reach tenant-owned rows
+([Routes answered without sign-in](#routes-answered-without-sign-in)).
+
 ## Row rules leaving the aggregate
 
 An aggregate with an `own` rule, or a `local` rule narrowed by `when` or
@@ -2104,22 +2196,33 @@ operation take() requires currentUser.agentId != null { }
 
 ```ts
 // node — auth/oidc.ts
-const REQUIRED_CLAIMS: readonly (readonly [string, null])[] = [["sub", null], ["realm_access.roles", null]];
+const CLAIMS = [
+  ["sub", "string", "required"],
+  ["role", "string", "required"],
+  ["permissions", "string", "list"],
+  ["agentId", "string", "optional"],
+];
 function toUser(payload: JWTPayload): UserClaims | null {
-  if (REQUIRED_CLAIMS.some(([path, format]) => claim(payload, path) == null)) return null; // → 401
+  if (!describesPrincipal(payload)) return null; // → 401: a required claim is absent, or one has another type
   return {
-    id: claim(payload, "sub") as string,
+    id: claimAs(claim(payload, "sub"), "string") as string,
     // …
-    agentId: (claim(payload, "agentId") ?? null) as string | null, // absent → null → 403
+    agentId: (claimAs(claim(payload, "agentId"), "string") ?? null) as string | null, // absent → null → 403
   };
 }
 ```
 
 - **Optional claim, absent** → `null` / `None` / `nil`. A
   `!= null` gate denies (403). The token still verifies.
-- **Identifier claim, malformed** → treated as absent. A `guid` or `X id` claim
-  that is present but not a UUID (`"demo-agent"`) would otherwise be non-null
-  and pass a `!= null` gate. A list claim drops its malformed elements.
+- **Identifier claim, malformed, on a frozen backend** → treated as absent. A
+  `guid` or `X id` claim that is present but not a UUID (`"demo-agent"`) would
+  otherwise be non-null and pass a `!= null` gate. A list claim drops its
+  malformed elements.
+- **A claim of another type than the declared, node** → the token is rejected
+  (401), whether or not the claim is optional and also for one element of a list.
+  This includes an identifier that is no UUID. Read as absent, it would pass a gate such as
+  `currentUser.suspendedUntil == null`. An empty text counts as absent for a claim
+  that is not a `string`.
 - **Required scalar claim, absent or malformed** → the token is rejected (401)
   on node, Python and Elixir, and for typed claims on .NET and Java. A required
   **string** claim that is absent still maps to `""` on .NET and Java.
@@ -2134,12 +2237,12 @@ operation assign() requires currentUser.assignee != null { }
 ```
 
 ```ts
-// node — auth/oidc.ts: `assignee: "not-a-uuid"` → null → 403
+// node — auth/oidc.ts: `assignee: "not-a-uuid"` → the token is rejected (401), absent → null → 403
 assignee: (claimAs(claim(payload, "assignee"), "uuid") ?? null) as Ids.TicketId | null,
 ```
 
 ```python
-# python — app/platform/auth/oidc.py
+# python — app/platform/auth/oidc.py: `"not-a-uuid"` → None → 403
 assignee=cast(TicketId | None, _claim_as(_claim(payload, "assignee"), "uuid")),
 ```
 
@@ -2297,11 +2400,30 @@ model: a caller without permissions is `as { permissions: [] }`
 them — reach `currentUser`. .NET and Java decode each into the
 declared type (an `X id` claim is built through the generated `XId` type; a
 number may arrive as a JSON number or a numeric string; a `datetime` as
-ISO-8601 or epoch seconds). Node, Python and Elixir carry the JSON value, except
-that an identifier claim (`guid`, or an `X id`) must be a UUID. An optional
-claim that is absent or can't be decoded is `null`. A **required** one rejects
-the token with 401. Value-object, enum, `money` and `json` claims are not decoded on
-.NET/Java; they keep the type default.
+ISO-8601 or epoch seconds). Node does the same for every type, `money`, `date` and
+enum claims included, and leaves only `json` and value-object claims as the token
+sent them. A `bool` may arrive as `"true"` or `"false"`, a list sent as one bare
+value is a list of one, and `scope` and `scp` are split on their spaces. On node a
+`string` claim is read only from text: map a claim that holds a list, such as
+`realm_access.roles`, onto a `string[]` field (a field of a single value is refused
+there, `loom.auth-claim-is-list`). Python and Elixir carry the JSON
+value, except that an identifier claim (`guid`, or an `X id`) must be a UUID. An optional
+claim that is absent is `null`, and a **required** one rejects the token with 401. One
+that can't be decoded rejects the token on node; .NET and Java count it as absent.
+Value-object, enum, `money` and `json` claims are not decoded on .NET/Java; they keep
+the type default.
+
+Node logs `auth_claim_mismatch` at `warn` the first time a claim arrives in another type,
+or a required one is missing. It names the claim, the declared type and the type that
+arrived, never the value:
+
+```json
+{ "event": "auth_claim_mismatch", "claim": "department", "declared": "string", "arrived": "list" }
+```
+
+If callers get 401 although they can sign in, look for this event, then declare the
+field as the type the provider sends (here `department: string[]`, tested with
+`currentUser.department.contains("sales")`) or map it to another claim.
 
 ## Playground: the in-browser identity provider
 
@@ -2706,6 +2828,28 @@ after a sign-out in another tab; a tab notices at its next request. With the
 app says that it could not reach the server and offers to try again. A tenant
 chosen in the [tenant switcher](language-reference/15-ui-pages-structure.md#the-tenant-switcher)
 is dropped when a different user signs in on the tab.
+
+Every tab of a browser shares the session cookie, so each page says whose it is.
+A node backend with an `auth { oidc }` block names the session's user, and their
+home tenant, on `/auth/me`; the React app sends that back with every request, and
+the backend refuses one whose session is now another user's:
+
+```http
+POST /api/customers                      # the page was opened by Ann,
+X-Session-User: ann                      # Bob has signed in in another tab
+401 Unauthorized
+X-Session-User: bob
+```
+
+The page then starts over as the user who is signed in. It also asks when another
+tab signs in, when it gets the focus and when the back button restores it. The
+same user signing in again changes nothing. The header grants nothing, and a
+caller that sends none is judged by its token alone.
+
+A live event stream names the user in its address (`?sessionUser=`), so it is
+refused when it reconnects under another session. A stream that is already open
+runs until the page starts over. A link the browser follows itself, such as a
+file download, carries no such name and answers as the user who is signed in.
 <!-- gate: `test/harness/fake-oidc.test.ts` -->
 
 ### Requests from another origin's page
@@ -2839,13 +2983,59 @@ exactly when it reaches one of the routes the entry surface marks anonymous
 - `/metrics`, `/openapi.json` and `/info`, which check the scrape token instead
   (`SCRAPE_TOKEN`, [observability](observability.md));
 - the dev-only test reset, and the OIDC sign-in handshake under `auth { oidc }`;
-- every route whose only gate is `requires true` (an anonymous caller has no
+- every route whose only gate is `requires true`, not counting the gates inside a
+  `with currentUser = <service principal>` block, which are judged for that principal
+  ([how to write one](language-reference/17-auth.md#work-a-visitor-may-not-do-themselves);
+  an anonymous caller has no
   tenant, so such a route reaches no tenant-owned rows and starts no workflow
   that keeps an instance: `loom.anonymous-route-tenant-data`).
 
-The match is on the route the router dispatched (method and path pattern), in
+The match is on the route that answers the request (method and path pattern), in
 the path's canonical spelling, and the served OpenAPI document marks no
-security on those operations.  The frozen backends keep their fixed list of
+security on those operations. Another route whose pattern also fits the path does
+not count.
+
+**A `requires true` route knows a signed-in caller.** The infrastructure routes in
+the list above never look at a token; on a `requires true` route the request decides:
+
+| The request | The caller |
+| --- | --- |
+| no token and no session cookie | nobody |
+| a valid token | bound, as on any other route |
+| a valid token of someone who is no member of the tenant they name, or whose tenant is closed | nobody: no role, no tenant, no access record |
+| a token that is expired, forged or for another audience | 401 |
+| a token, while the identity provider cannot be reached | 503 |
+
+So a handler there may read `currentUser` once it has tested it. A read nothing
+tested is refused, and so is any read in a row filter, an operation body, an
+`observe` block or a server default (`loom.currentuser-not-in-request-scope`).
+The key of `rateLimited(…, by: …)` is read ahead of the body, so it needs a test of
+its own (`by: currentUser != null ? currentUser.id : q.name`); what nobody sends
+is counted apart from the members:
+
+```ddd
+queryHandler SayHello(q: Hello): HelloAnswer requires true {
+  return HelloAnswer { text: currentUser != null ? currentUser.name : q.greeting }
+}
+```
+
+```ts
+// board/dispatch.ts
+const currentUser = (__work.caller.user ?? null) as User | null;
+return helloAnswerWire({ text: currentUser !== null ? currentUser.name : q.greeting });
+```
+
+A `mask unless` field is redacted for nobody and judged for a known caller, a stamp
+records them, and an event they raise belongs to their tenant. For nobody the
+event belongs to none. The answer varies by credential (`Vary: Authorization,
+Cookie`), and a known caller's is `Cache-Control: private, no-store`.
+
+A `send` route that binds the raw body (a webhook) judges its sender itself, so no
+token is read there and `currentUser` is refused. A verifier of your own names
+what it reads a credential from as the second argument of `registerUserVerifier`; without
+it, that is the `Authorization` header or the session cookie.
+
+The frozen backends keep their fixed list of
 infrastructure paths (`/health`, `/ready`, `/openapi.json`, `/swagger`) and
 sign the caller in on a `requires true` route too: a known difference that
 fails closed (an anonymous caller gets 401 there).

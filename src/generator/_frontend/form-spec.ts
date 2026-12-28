@@ -150,6 +150,8 @@ export interface FormFieldSpec {
    *  `scalarArray` whose element is not a scalar, enum or reference (a `File`, a
    *  record).  A target that refuses to fake such a field as text reads this. */
   opaque?: true;
+  /** A `json` cell: a `string` input whose value is the JSON its text spells. */
+  json?: true;
 }
 
 export type FormSpecKind = "update" | "operation";
@@ -381,6 +383,7 @@ export function formFieldSpec(
     prefill,
     ...(f.default ? { default: f.default } : {}),
     ...(isOpaque(kind, inner) ? { opaque: true as const } : {}),
+    ...(inner.kind === "primitive" && inner.name === "json" ? { json: true as const } : {}),
   };
   switch (kind) {
     case "enum":
@@ -453,7 +456,7 @@ function zeroOf(f: FormFieldSpec): FormZero {
   switch (f.kind) {
     case "int":
     case "decimal":
-      return 0;
+      return f.text === "long" ? "0" : 0;
     case "money":
       return "0";
     case "bool":

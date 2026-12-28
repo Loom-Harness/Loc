@@ -70,6 +70,7 @@ import {
   isWithExpr,
   type TemplateStr,
 } from "../../language/generated/ast.js";
+import { intLiteralValue, isLongLiteral } from "../../language/int-literal.js";
 import { literalSlot } from "../../language/literal-slot.js";
 import {
   contextsReadBy,
@@ -88,9 +89,12 @@ import {
 } from "../../language/page-link.js";
 import { isPatchOperation } from "../../language/patch-stmt.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
+import { ruleClosure } from "../../language/rule-closure.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
 import { changeableDecl } from "../../language/typing/ty.js";
+import { headsApiMember } from "../../language/ui-apis.js";
+import { contextValueObjects } from "../../language/ui-value-object.js";
 import { AUDIT_FIELD_CHANGE_TYPE } from "../../util/audit-names.js";
 import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
 import {
@@ -151,6 +155,7 @@ import { snapshotIdFor } from "../util/prov-id.js";
 import type { RouteOperation } from "../util/route-operations.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../util/unresolved-lambda-param.js";
 import { mapExprChildren } from "../util/walk.js";
+import { enumArms } from "./lower-enum-match.js";
 import {
   catalogueString,
   permissionByRuntime,
@@ -175,7 +180,7 @@ import {
   inAggregate,
   inheritedFunction,
   isOkArm,
-  lowerAtom,
+  lowerArmType,
   lowerCandidate,
   lowerType,
   markUnchecked,
@@ -1849,7 +1854,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (isTemplateStr(expr)) return lowerTemplateString(expr, env);
   const declared = declaredNumber(expr);
   if (declared) return declared;
-  if (isIntLit(expr)) return lit("int", String(expr.value));
+  if (isIntLit(expr))
+    return lit(isLongLiteral(expr) ? "long" : "int", String(intLiteralValue(expr)));
   if (isDecLit(expr)) return lit("decimal", expr.value);
   if (isPrimitiveConversion(expr)) {
     // `money("10.50")` — the string-arg LITERAL form.  One grammar rule now
@@ -2012,6 +2018,27 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
         subject.kind === "ref" ? subject.type : passType(expr.subject, env),
         env,
       );
+      const overEnum = enumArms(
+        () => lowerExpr(expr.subject!, env),
+        subjectType,
+        cstText(expr.subject),
+        expr.varArms,
+        expr.elseExpr !== undefined,
+      );
+      if (overEnum) {
+        const last = overEnum.find((a) => a.cond === undefined);
+        return {
+          kind: "match",
+          overEnum: true,
+          arms: overEnum.flatMap(({ arm, cond }) =>
+            cond ? [{ cond, value: lowerExpr(arm.value, env) }] : [],
+          ),
+          variantArms: [],
+          otherwise: last
+            ? lowerExpr(last.arm.value, env)
+            : expr.elseExpr && lowerExpr(expr.elseExpr, env),
+        };
+      }
       // A subject bound to a repository union find carries the absence
       // runtime shape (bare aggregate-or-absent), not the tagged wire —
       // stamp it so backends render a presence check instead of a
@@ -2030,7 +2057,7 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
         arms: [],
         variantArms: expr.varArms.map((arm) => {
           const ok = isOkArm(arm.varType);
-          const varType: TypeIR = ok ? { kind: "none" } : lowerAtom(arm.varType, env);
+          const varType: TypeIR = ok ? { kind: "none" } : lowerArmType(arm.varType, env);
           // Absence subject: the binding is an alias of the subject itself,
           // narrowed to the matched variant — lower references to it as a
           // subject ref typed at `varType` (Env.refAliases), so backends see
@@ -2114,10 +2141,17 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
  *      primitives, user components, unknown names.  The walker
  *      dispatches by name on the resulting CallIR. */
 function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
-  const name = expr.type;
+  // `Orders.Place { … }` in a ui names one context's value object; the IR knows
+  // it by its own name, as it does in a type.
+  const inContexts = env.ui ? contextValueObjects(expr) : [];
+  const name = inContexts.length === 1 ? inContexts[0]!.name : expr.type;
   // Inside a `ui` body the walker stdlib owns the name (see `Env.ui`): a
   // domain `valueObject Money` must not capture the `Money` page primitive.
-  const vo = env.ui && isWalkerPrimitive(name) ? undefined : findValueObjectByName(env, name);
+  const vo =
+    env.ui && isWalkerPrimitive(expr.type)
+      ? undefined
+      : (findValueObjectByName(env, expr.type) ??
+        (inContexts.length === 1 ? inContexts[0] : undefined));
   if (vo) {
     // Carry the value object's declared field order so backends that need
     // named construction (Phoenix `%Mod.VO{field: …}` structs) always have
@@ -3649,7 +3683,8 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // declares one (a store's own state inits lower before `actions` binds).
   if (
     !env.ctx &&
-    (env.actions !== undefined || env.stores !== undefined || env.wireValues === true)
+    (env.actions !== undefined || env.stores !== undefined || env.wireValues === true) &&
+    !headsApiMember(name, node)
   ) {
     const ref = enumValueRef(name, enumCandidatesFor(name, env, node));
     if (ref) return ref;
@@ -3936,14 +3971,14 @@ function tryPromoteNumericLit(expr: Expression, target: PrimitiveName): ExprIR |
     return inner?.kind === "literal" ? { ...inner, value: `-${inner.value}` } : null;
   }
   if (target === "money") {
-    if (isIntLit(expr)) return lit("money", String(expr.value));
+    if (isIntLit(expr)) return lit("money", String(intLiteralValue(expr)));
     if (isDecLit(expr)) return lit("money", expr.value);
   }
   if (target === "long") {
-    if (isIntLit(expr)) return lit("long", String(expr.value));
+    if (isIntLit(expr)) return lit("long", String(intLiteralValue(expr)));
   }
   if (target === "decimal") {
-    if (isIntLit(expr)) return lit("decimal", String(expr.value));
+    if (isIntLit(expr)) return lit("decimal", String(intLiteralValue(expr)));
   }
   return null;
 }
@@ -4224,6 +4259,9 @@ export function provSiteFor(
   valueNode: Expression | undefined,
   stmt: AstNode,
   env: Env,
+  op: ProvSite["op"] = ":=",
+  /** The write is `n += v`, whose rule is the whole sum `n + v`: `text` spells it. */
+  sum?: { op: "+" | "-"; text: string },
 ): ProvSite | undefined {
   const hit = resolveProvenancedProperty(path, env);
   if (!hit) return undefined;
@@ -4231,11 +4269,15 @@ export function provSiteFor(
   const start = cst?.offset ?? 0;
   const span = { start, end: start + (cst?.length ?? 0) };
   const docPath = AstUtils.getDocument(stmt).uri.path;
-  const exprText = cstText(valueNode);
+  const { uses, canonical } = valueNode
+    ? ruleClosure(valueNode, sum && { op: sum.op, field: hit.prop })
+    : { uses: [], canonical: "" };
   return {
-    snapshotId: snapshotIdFor({ type: hit.type, field: hit.prop.name, exprText }),
+    snapshotId: snapshotIdFor({ type: hit.type, field: hit.prop.name, op, canonical }),
     target: { type: hit.type, field: hit.prop.name },
-    exprText,
+    op,
+    exprText: sum?.text ?? cstText(valueNode),
+    uses,
     source: { path: docPath, span },
   };
 }
@@ -4290,6 +4332,18 @@ function routeOpCall(
       ...(route.responseType ? { responseType: route.responseType } : {}),
     },
   };
+}
+
+/** `<Api>.<handler>(args)` for an explicit route of `api`; undefined when it
+ *  routes no handler of that name. */
+export function pageRouteCall(
+  api: string,
+  handler: string,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): ExprIR | undefined {
+  const route = findApiRouteOperation(api, handler);
+  return route && routeOpCall(api, route, args, argNames);
 }
 
 /** `<Api>.<operationId>(args)` from a page or component body, resolved against

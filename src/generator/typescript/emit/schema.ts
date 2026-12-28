@@ -4,7 +4,11 @@ import {
   partTableName,
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
-import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
+import {
+  eventLogTenantMetadata,
+  isTenantScopedStream,
+  type StreamTenantMetadataField,
+} from "../../../ir/enrich/stream-tenancy.js";
 import {
   DELIVERY_COLUMNS,
   DELIVERY_KEY_INDEX,
@@ -14,7 +18,7 @@ import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, hasStateRow } from "../../../ir/plan/index.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
-import { tableReadsByTenant } from "../../../ir/plan/tenant-index.js";
+import { tableTenantReadField } from "../../../ir/plan/tenant-index.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import type {
   AggregateIR,
@@ -30,6 +34,13 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import type { ColumnType } from "../../../ir/types/migrations-ir.js";
+import {
+  columnNamed,
+  columnOf,
+  ownerKeyColumn,
+  referenceColumn,
+  valueColumn,
+} from "../../../ir/util/column-name.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { fkIndexedFields } from "../../../ir/util/fk-index-fields.js";
 import { onStoringEntities } from "../../../ir/util/index-column.js";
@@ -45,7 +56,7 @@ import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-typ
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ResolvedDataSource } from "../../../ir/util/resolve-datasource.js";
 import { effectiveSavingShape } from "../../../ir/util/resolve-datasource.js";
-import { TENANT_OWNED_TENANT_ID_FIELD } from "../../../ir/util/tenant-stance.js";
+import { tenantField } from "../../../ir/util/tenant-field.js";
 import {
   isValueCollectionType,
   type ValueCollectionIR,
@@ -62,6 +73,7 @@ import { OUTBOX_PENDING_PREDICATE } from "../../../util/channels.js";
 import { lines as joinLines } from "../../../util/code-builder.js";
 import { lowerFirst, nestedKey, snake, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import {
@@ -314,17 +326,19 @@ export function renderSchema(
   // table shared by every `persistedAs: eventLog` aggregate and every
   // `eventSourced` workflow of the context, discriminated by `stream_type`.
   // An aggregate's binding fixes the schema, else the workflow schema resolver.
-  let eventLog: { schema?: string; prefix?: string; tenant?: boolean } | undefined;
+  let eventLog:
+    | { schema?: string; prefix?: string; tenant?: readonly StreamTenantMetadataField[] }
+    | undefined;
   for (const agg of ctx.aggregates) {
     if (agg.persistedAs !== "eventLog") continue;
     eventLog ??= { schema: schemaFor(agg), prefix: prefixFor(agg) };
     // A tenant-scoped stream puts the tenant metadata columns on its log.
-    if (isTenantScopedStream(agg)) eventLog.tenant = true;
+    if (isTenantScopedStream(agg)) eventLog.tenant = eventLogTenantMetadata(ctx);
   }
   for (const wf of ctx.workflows) {
     if (!wf.eventSourced) continue;
     eventLog ??= { schema: registerSchema(opts.resolveWorkflowSchema?.(wf)) };
-    if (wf.instanceTenancy) eventLog.tenant = true;
+    if (wf.instanceTenancy) eventLog.tenant = eventLogTenantMetadata(ctx);
   }
   if (eventLog) tables.push(emitEventLogTable(ctx.name, eventLog));
   // Persisted workflow-correlation state (workflow-and-applier.md A2-S2):
@@ -452,7 +466,7 @@ export function renderRuntimeSchema(opts: {
 }
 
 /** Drizzle read-model table for a projection (projection.md) — mirrors
- *  `emitWorkflowStateTable`: the `keyed by` correlation column is the PK, the
+ *  `emitWorkflowStateTable`: the `key:` correlation column is the PK, the
  *  remaining state fields are columns.  No idempotent marker in v1. */
 function emitProjectionTable(
   proj: ProjectionIR,
@@ -472,11 +486,11 @@ function emitProjectionTable(
   for (const f of proj.stateFields) {
     if (f.name === proj.correlationField) {
       const pk = tenancy ? ".notNull()" : ".primaryKey()";
-      lines.push(`  ${f.name}: ${drizzleIdColumn(snake(f.name))}${pk},`);
+      lines.push(`  ${f.name}: ${drizzleIdColumn(columnOf(f))}${pk},`);
     } else if (isRefCollectionType(f.type)) {
       // A reference collection on a state row is one jsonb id-array column
       // (the shared migration's `JSONB NULL`) — there is no join table.
-      lines.push(`  ${f.name}: ${T.jsonb}("${snake(f.name)}").$type<string[]>(),`);
+      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}").$type<string[]>(),`);
     } else {
       // Non-key columns NULLABLE — a fold upserts only the fields its event
       // carries, so a row is partial until every contributing event arrives.
@@ -599,9 +613,10 @@ function emitBuiltinTable(
     datetime: "datetime",
     json: "json",
   };
-  const tenant = agg.fields.some((f) => f.name === "tenantId")
+  const held = tenantField(agg);
+  const tenant = held
     ? // Typed non-null: the tenant floor reads only rows of the caller's tenant.
-      [`  tenantId: ${column("text", b.tenantColumn, true)},`]
+      [`  ${held.name}: ${column("text", b.tenantColumn, true)},`]
     : [];
   return [
     `export const ${tsHeldTableConst(agg, ctx)} = ${factory}("${systemTables.name[b.table]}", {`,
@@ -648,7 +663,7 @@ function provenanceTable(name: string, tableFactory: string): string {
   scopeId: ${T.text}("scope_id"),
   actorId: ${T.text}("actor_id"),
   parentId: ${T.text}("parent_id"),
-  tenantId: ${T.text}("tenant_id"),
+  ${RUNTIME_ROW_TENANT}: ${T.text}("tenant_id"),
 }, (t) => [
   ${T.index}("provenance_records_target_idx").on(t.targetType, t.field),
   ${T.index}("provenance_records_correlation_idx").on(t.correlationId),
@@ -704,6 +719,15 @@ function idColumnKeys(fields: readonly FieldIR[], ctx: BoundedContextIR): Set<st
   return out;
 }
 
+/** The table `agg` owns with the tenant field its reads compare, if they do. */
+function tenantReadsOf(
+  agg: AggregateIR,
+  ctx: Pick<BoundedContextIR, "aggregates">,
+): { of: AggregateIR; field: string } | undefined {
+  const field = tableTenantReadField(agg, ctx.aggregates);
+  return field === undefined ? undefined : { of: agg, field };
+}
+
 /** The index entries the migration creates beyond the FK covering ones: the
  *  tenant read index and the binding's manual `resource index:` entries for this table's entity.  Names follow
  *  the migration (`<table>_<cols>_idx`) and an entry whose name the table
@@ -713,14 +737,15 @@ function extraIndexEntries(args: {
   tableName: string;
   declared: Set<string>;
   manual: readonly ManualIndexIR[] | undefined;
-  /** The aggregate whose table this is, when its reads compare the tenant
-   *  column (`tableReadsByTenant`): it carries the tenant read index. */
-  tenantReadsOf?: AggregateIR;
-  /** Whether a manual index's column names a column of this table: a
+  /** The aggregate whose table this is and the tenant field its reads compare
+   *  (`tableTenantReadField`): a table with one carries the tenant read index. */
+  tenantReads?: { of: AggregateIR; field: string };
+  /** The fields stored as columns of this table, which a manual index names: a
    *  relational reference collection lives in a join table, not a column. */
-  isColumn: (name: string) => boolean;
+  fields: readonly FieldIR[];
 }): string[] {
-  const { entity, tableName, declared, manual, tenantReadsOf, isColumn } = args;
+  const { entity, tableName, declared, manual, tenantReads, fields } = args;
+  const isColumn = (name: string) => name === "id" || fields.some((f) => f.name === name);
   const out: string[] = [];
   const push = (cols: readonly string[], keys: readonly string[]): void => {
     const name = `${tableName}_${cols.join("_")}_idx`;
@@ -731,15 +756,14 @@ function extraIndexEntries(args: {
   };
   // A unique `(tenant_id)` admits one row per tenant, so a page needs no
   // ordered index.
-  const oneRowPerTenant = tenantReadsOf?.uniqueKeys?.some(
-    (uk) => uniqueKeyFields(tenantReadsOf, uk).join() === TENANT_OWNED_TENANT_ID_FIELD,
+  const oneRowPerTenant = tenantReads?.of.uniqueKeys?.some(
+    (uk) => uniqueKeyFields(tenantReads.of, uk).join() === tenantReads.field,
   );
-  if (tenantReadsOf && !oneRowPerTenant)
-    push(["tenant_id", "id"], [TENANT_OWNED_TENANT_ID_FIELD, "id"]);
+  if (tenantReads && !oneRowPerTenant) push(["tenant_id", "id"], [tenantReads.field, "id"]);
   for (const m of manual ?? []) {
     if (m.entity !== entity || !m.columns.every(isColumn)) continue;
     push(
-      m.columns.map((c) => snake(c)),
+      m.columns.map((c) => columnNamed(fields, c)),
       m.columns,
     );
   }
@@ -772,12 +796,12 @@ function emitEmbeddedTable(
   for (const f of agg.fields) {
     if (isValueCollectionType(f.type)) {
       const not = f.optional ? "" : ".notNull()";
-      lines.push(`  ${f.name}: ${T.jsonb}("${snake(f.name)}").array()${not},`);
+      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}").array()${not},`);
       continue;
     }
     if (isRefCollectionType(f.type)) {
       const not = f.optional ? "" : ".notNull()";
-      lines.push(`  ${f.name}: ${T.jsonb}("${snake(f.name)}")${not},`);
+      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}")${not},`);
       continue;
     }
     lines.push(...drizzleColumnLines(f, ctx, enums).map((s) => `  ${s}`));
@@ -788,20 +812,20 @@ function emitEmbeddedTable(
     // may be unset at runtime → the jsonb cell is NULL, so its column must be
     // nullable, matching the shared migration DDL (`JSONB NULL`).
     const not = c.optional && !c.collection ? "" : ".notNull()";
-    lines.push(`  ${c.name}: ${T.jsonb}("${snake(c.name)}")${not},`);
+    lines.push(`  ${c.name}: ${T.jsonb}("${valueColumn(c.name)}")${not},`);
   }
   const indexEntries = [...indexedColumns].map(
     (col) =>
-      `    ${lowerFirst(agg.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${snake(col)}_idx").on(table.${col}),`,
+      `    ${lowerFirst(agg.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${referenceColumn(col)}_idx").on(table.${col}),`,
   );
   indexEntries.push(
     ...extraIndexEntries({
       entity: agg.name,
       tableName,
-      declared: new Set([...indexedColumns].map((c) => `${tableName}_${snake(c)}_idx`)),
+      declared: new Set([...indexedColumns].map((c) => `${tableName}_${referenceColumn(c)}_idx`)),
       manual: options.manual,
-      tenantReadsOf: tableReadsByTenant(agg, ctx.aggregates) ? agg : undefined,
-      isColumn: (c) => c === "id" || agg.fields.some((f) => f.name === c),
+      tenantReads: tenantReadsOf(agg, ctx),
+      fields: agg.fields,
     }),
   );
   if (indexEntries.length === 0) {
@@ -834,12 +858,12 @@ function emitWorkflowStateTable(
   for (const f of wf.stateFields ?? []) {
     if (f.name === wf.correlationField) {
       const key = scope ? ".notNull()" : ".primaryKey()";
-      lines.push(`  ${f.name}: ${drizzleIdColumn(snake(f.name))}${key},`);
+      lines.push(`  ${f.name}: ${drizzleIdColumn(columnOf(f))}${key},`);
     } else if (isRefCollectionType(f.type)) {
       // A reference collection on a saga row is one jsonb id-array column
       // (the shared migration's `JSONB`) — there is no join table.
       const not = f.optional ? "" : ".notNull()";
-      lines.push(`  ${f.name}: ${T.jsonb}("${snake(f.name)}").$type<string[]>()${not},`);
+      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}").$type<string[]>()${not},`);
     } else {
       lines.push(...drizzleColumnLines(f, ctx, enums).map((s) => `  ${s}`));
     }
@@ -870,7 +894,7 @@ function emitWorkflowStateTable(
  *  the MVP — `(stream_id, version)` ordering is all fold-from-zero needs. */
 function emitEventLogTable(
   name: string,
-  options: { schema?: string; prefix?: string; tenant?: boolean } = {},
+  options: { schema?: string; prefix?: string; tenant?: readonly StreamTenantMetadataField[] } = {},
 ): string {
   const baseTable = eventLogTable(name);
   const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
@@ -893,9 +917,7 @@ function emitEventLogTable(
     // `tenantOwned` stream shares this log; null on every other stream's rows.
     // Property names match the aggregate's `tenantOwned` fields, so the
     // tenancy read restriction lowers over this table unchanged.
-    ...(options.tenant
-      ? STREAM_TENANT_METADATA.map((m) => `  ${m.field}: ${T.text}("${m.column}"),`)
-      : []),
+    ...(options.tenant ?? []).map((m) => `  ${m.field}: ${T.text}("${m.column}"),`),
     `}, (table) => ({`,
     `  ${constName}Pk: ${T.primaryKey}({ columns: [table.streamType, table.streamId, table.version] }),`,
     // The replay cursor's index, as the migration creates it.
@@ -966,17 +988,17 @@ function emitTphTable(
   const idColumns = [...idColumnKeys(shared, ctx)];
   const entries = idColumns.map(
     (col) =>
-      `    ${lowerFirst(base.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${snake(col)}_idx").on(table.${col}),`,
+      `    ${lowerFirst(base.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${referenceColumn(col)}_idx").on(table.${col}),`,
   );
   entries.push(...uniqueIndexEntries(base, tableName));
   entries.push(
     ...extraIndexEntries({
       entity: base.name,
       tableName,
-      declared: new Set(idColumns.map((c) => `${tableName}_${snake(c)}_idx`)),
+      declared: new Set(idColumns.map((c) => `${tableName}_${referenceColumn(c)}_idx`)),
       manual: options.manual,
-      tenantReadsOf: tableReadsByTenant(base, ctx.aggregates) ? base : undefined,
-      isColumn: (c) => c === "id" || seen.has(c),
+      tenantReads: tenantReadsOf(base, ctx),
+      fields: shared,
     }),
   );
   if (entries.length === 0) {
@@ -1074,7 +1096,7 @@ function emitTable(
     // the DDL Loom emits.
     const parentTableConst = tsTableConst(parentName);
     lines.push(
-      `  parentId: ${drizzleIdColumn(`${snake(parentName)}_id`)}.notNull().references(() => ${parentTableConst}.id, { onDelete: "cascade" }),`,
+      `  parentId: ${drizzleIdColumn(ownerKeyColumn(parentName))}.notNull().references(() => ${parentTableConst}.id, { onDelete: "cascade" }),`,
     );
   }
   for (const f of fields) {
@@ -1086,7 +1108,7 @@ function emitTable(
   for (const f of fields) {
     if (!f.provenanced) continue;
     lines.push(
-      `  ${tsProvSibling(f.name)}: ${T.jsonb}("${snake(f.name)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
+      `  ${tsProvSibling(f.name)}: ${T.jsonb}("${valueColumn(f.name)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
     );
   }
   // Index callback — Drizzle's pgTable accepts a second arg
@@ -1098,16 +1120,16 @@ function emitTable(
   if (parentName) {
     // Index name keys off the real FK column (`<parent>_id`), matching the
     // migration's `CREATE INDEX <table>_<parent>_id_idx`.
-    const parentSnake = snake(parentName);
-    declared.add(`${tableName}_${parentSnake}_id_idx`);
+    const parentKey = ownerKeyColumn(parentName);
+    declared.add(`${tableName}_${parentKey}_idx`);
     indexEntries.push(
-      `    ${lowerFirst(name)}${pascalize(parentSnake)}IdIdx: ${T.index}("${tableName}_${parentSnake}_id_idx").on(table.parentId),`,
+      `    ${lowerFirst(name)}${pascalize(snake(parentName))}IdIdx: ${T.index}("${tableName}_${parentKey}_idx").on(table.parentId),`,
     );
   }
   for (const col of indexedColumns) {
-    declared.add(`${tableName}_${snake(col)}_idx`);
+    declared.add(`${tableName}_${referenceColumn(col)}_idx`);
     indexEntries.push(
-      `    ${lowerFirst(name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${snake(col)}_idx").on(table.${col}),`,
+      `    ${lowerFirst(name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${referenceColumn(col)}_idx").on(table.${col}),`,
     );
   }
   if (options.uniqueOf) indexEntries.push(...uniqueIndexEntries(options.uniqueOf, tableName));
@@ -1117,12 +1139,8 @@ function emitTable(
       tableName,
       declared,
       manual: options.manual,
-      tenantReadsOf:
-        options.uniqueOf && tableReadsByTenant(options.uniqueOf, ctx.aggregates)
-          ? options.uniqueOf
-          : undefined,
-      isColumn: (c) =>
-        c === "id" || fields.some((f) => f.name === c && !isRefCollectionType(f.type)),
+      tenantReads: options.uniqueOf && tenantReadsOf(options.uniqueOf, ctx),
+      fields: fields.filter((f) => !isRefCollectionType(f.type)),
     }),
   );
   if (indexEntries.length === 0) {
@@ -1150,7 +1168,7 @@ function pascalize(s: string): string {
 function uniqueIndexEntries(agg: AggregateIR, tableName: string): string[] {
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
   const entry = (fields: readonly string[], predicate: string | undefined): string => {
-    const cols = fields.map((c) => snake(c));
+    const cols = fields.map((c) => columnNamed(agg.fields, c));
     const key = `${lowerFirst(agg.name)}${fields.map(pascalize).join("")}Uq`;
     const on = fields.map((c) => `table.${c}`).join(", ");
     const where = predicate ? `.where(${T.sql}\`${predicate}\`)` : "";
@@ -1201,7 +1219,7 @@ function drizzleColumnLinesForName(
   ctx: BoundedContextIR,
   enums: EnumValues,
 ): string[] {
-  const colName = snake(fieldName);
+  const colName = columnOf({ name: fieldName, type: t });
   const inner = t.kind === "optional" ? t.inner : t;
   const opt = optional || t.kind === "optional";
   const not = opt ? "" : ".notNull()";

@@ -48,7 +48,7 @@ export function savePreconditionGuardedWrite(
   },
 ): string[] {
   const { tableName, indent: i, shape = "columns", db = "tx" } = opts;
-  const t = `schema.${tableName}`;
+  const t = `${T.schema}.${tableName}`;
   const host = hostFor(shape, "aggregate");
   const guard = writeGuard(agg, "update", host);
   const stored = drizzleStoredRow(agg, ctx, t, "aggregate", shape);
@@ -69,7 +69,7 @@ export function savePreconditionGuardedWrite(
     // (`renderRuntimeGrants`).
     `${i}  const existingRow = await ${db}.select({ id: ${t}.id }).from(${t}).where(${allOf(stored)})${refusesAlways(agg, "update") ? "" : `.for("update")`};`,
     rowGone(`${i}  `, "existingRow.length === 0", agg.name),
-    `${i}  const updated = await ${db}.update(${t}).set(${opts.updateSet}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
+    `${i}  const updated = await ${db}.update(${t}).set(${opts.updateSet}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
     `${i}  if (updated.length === 0) {`,
     ...failureLines(
       agg,
@@ -78,7 +78,7 @@ export function savePreconditionGuardedWrite(
       `${i}    `,
       host,
       (g) =>
-        `(await ${db}.select({ id: ${t}.id }).from(${t}).where(and(eq(${t}.id, aggregate.id), ${drizzlePrecondition(g)})).limit(1)).length > 0`,
+        `(await ${db}.select({ id: ${t}.id }).from(${t}).where(${T.and}(${T.eq}(${t}.id, aggregate.id), ${drizzlePrecondition(g)})).limit(1)).length > 0`,
     ),
     `${i}  }`,
     `${i}}`,
@@ -102,7 +102,7 @@ export function savePreconditionDeleteMethod(
   },
 ): string[] {
   const { tableName, shape = "columns", observe } = opts;
-  const t = `schema.${tableName}`;
+  const t = `${T.schema}.${tableName}`;
   const reads = deleteReadsWriter(agg);
   const host = hostFor(shape, "writer");
   const guard = writeGuard(agg, "delete", host);
@@ -124,7 +124,7 @@ export function savePreconditionDeleteMethod(
       : []),
     ...(observe?.before ?? []),
     ...onHandle(observe, [
-      `    const deleted = await tx.delete(${t}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
+      `    const deleted = await tx.delete(${t}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
       `    if (deleted.length === 0) {`,
       ...failureLines(
         agg,
@@ -133,7 +133,7 @@ export function savePreconditionDeleteMethod(
         "      ",
         host,
         (g) =>
-          `(await tx.select({ id: ${t}.id }).from(${t}).where(and(eq(${t}.id, id), ${drizzlePrecondition(g)})).limit(1)).length > 0`,
+          `(await tx.select({ id: ${t}.id }).from(${t}).where(${T.and}(${T.eq}(${t}.id, id), ${drizzlePrecondition(g)})).limit(1)).length > 0`,
       ),
       `    }`,
     ]),
@@ -186,17 +186,17 @@ export function rowVersionDeleteMethod(
   },
 ): string[] {
   const { tableName, observe } = opts;
-  const t = `schema.${tableName}`;
+  const t = `${T.schema}.${tableName}`;
   const conjuncts = [
     ...drizzleStoredRow(agg, ctx, t, "delete", opts.shape),
-    `expectedVersion === undefined ? undefined : eq(${t}.rowVersion, expectedVersion)`,
+    `expectedVersion === undefined ? undefined : ${T.eq}(${t}.rowVersion, expectedVersion)`,
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
   return [
     `  async #delete(id: ${opts.idType}${tenantOfDelete(agg, ctx).param}, expectedVersion?: number): Promise<void> {`,
     ...(observe?.before ?? []),
     ...onHandle(observe, [
-      `    const deleted = await tx.delete(${t}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
+      `    const deleted = await tx.delete(${t}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
       `    if (expectedVersion !== undefined && deleted.length === 0) {`,
       `      throw new ${T.ConcurrencyError}("${agg.name}", id as string);`,
       `    }`,

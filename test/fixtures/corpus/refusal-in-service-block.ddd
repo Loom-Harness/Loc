@@ -4,7 +4,7 @@
 // block that decides, not the caller, so an agent who may read the order gets none
 // either.
 //
-//   - `relay` is open to everybody (`requires true`) and sends `Close` as `Booker`;
+//   - `relaying` is open to everybody (`requires true`) and sends `Close` as `Booker`;
 //   - `CloseAs` calls the operation in the block, `CapAs` breaks a value object's rule
 //     there and `FewAs` one of the handler itself;
 //   - `CloseAround` breaks the rule before the block, or after it, as the caller, where
@@ -38,7 +38,7 @@ system RefusalInServiceBlock {
         return 1
       }
       command Relay { id: Order id, limit: int }
-      workflow relay transactional {
+      workflow relaying transactional: default {
         create(cmd: Relay): int requires true {
           with currentUser = Booker { send Close { id: cmd.id, limit: cmd.limit } }
           return 1
@@ -101,7 +101,7 @@ system RefusalInServiceBlock {
   test e2e "a refusal inside the block answers no value its rule read, whoever asks" against d {
     as { id: "ann", role: "agent" }
     let order = ShopApi.createOrder(total: 901)
-    expect(ShopApi.relay(id: order.id, limit: 5)).toThrow(422)
+    expect(ShopApi.relaying(id: order.id, limit: 5)).toThrow(422)
     expect(ShopApi.closeAsBooker(id: order.id, limit: 5)).toThrow(422)
     expect(ShopApi.capAsBooker(id: order.id)).toThrow(422)
     expect(ShopApi.fewAsBooker(id: order.id)).toThrow(422)
@@ -110,7 +110,7 @@ system RefusalInServiceBlock {
     as { id: "gus", role: "guest" }
     expect(ShopApi.getOrderById(id: order.id)).toThrow(403)
     expect(ShopApi.relay(id: order.id, limit: 5)).toThrow(422)
-    expect(ShopApi.relay(id: order.id, limit: 902)).toBe(1)
+    expect(ShopApi.relaying(id: order.id, limit: 902)).toBe(1)
   }
 
   test e2e "outside the block it answers them as before" against d {
@@ -127,5 +127,5 @@ system RefusalInServiceBlock {
 
 language Domain {
   term Order { plural: Orders }
-  term relay { plural: relays }
+  term relaying { plural: relayings }
 }

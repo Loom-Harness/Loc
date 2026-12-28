@@ -1,6 +1,7 @@
 import type {
   BoundedContextIR,
   ExprIR,
+  FunctionIR,
   MessageIR,
   PathIR,
   ProvSite,
@@ -24,10 +25,10 @@ import {
   datesOf,
   holdsDates,
   ownValueOf,
-  renderTsExpr,
   renderTsExprWithMarks,
   type TsRenderContext,
 } from "./render-expr.js";
+import { renderModuleExpr } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 
@@ -99,6 +100,10 @@ export interface TraceCtx {
 
 const NO_TRACE: TraceCtx = { emitTrace: false, aggregate: "", op: "" };
 
+/** Whether write sites record their lineage: the functions of the entity that
+ *  writes, whose reads of the row the inputs list, or `false`. */
+export type Lineage = false | readonly FunctionIR[];
+
 /** When `emitProvenance` is true, instrumented write-sites (statements
  *  carrying a `prov` snapshot) build a `ProvLineage` and route it to the
  *  co-located backing field + the `_provTraces` history buffer.  When
@@ -107,7 +112,7 @@ const NO_TRACE: TraceCtx = { emitTrace: false, aggregate: "", op: "" };
  *  before every precondition's throw. */
 export function renderTsStatements(
   stmts: StmtIR[],
-  emitProvenance = false,
+  emitProvenance: Lineage = false,
   traceCtx: TraceCtx = NO_TRACE,
   exprCtx?: TsRenderContext,
   /** Under a tenancy, the tenant an appended `AuditEntry` belongs to, as the
@@ -126,7 +131,7 @@ export function renderTsStatements(
  *  `statementSubRegions` below. */
 export function renderTsStatementChunks(
   stmts: StmtIR[],
-  emitProvenance = false,
+  emitProvenance: Lineage = false,
   traceCtx: TraceCtx = NO_TRACE,
   exprCtx?: TsRenderContext,
 ): string[] {
@@ -234,12 +239,12 @@ export function statementExprMarks(s: StmtIR, chunk: string): ChunkMark[] {
  *  under — absent everywhere except a body whose bare names resolve through a
  *  scope of its own (a domain-service operation's sibling calls). */
 function tsStmtTarget(
-  emitProvenance: boolean,
+  emitProvenance: Lineage,
   traceCtx: TraceCtx,
   exprCtx?: TsRenderContext,
   auditOwner?: string,
 ): LiveStmtTarget {
-  const rx = (e: ExprIR): string => renderTsExpr(e, exprCtx);
+  const rx = (e: ExprIR): string => renderModuleExpr(e, exprCtx);
   return {
     backendName: "TS",
     // PRESERVED INCONSISTENCY (audit C1): node numbers statement temps by
@@ -525,13 +530,15 @@ function withTrace(
   prov: ProvSite | undefined,
   target: PathIR,
   value: ExprIR,
-  emitProvenance: boolean,
+  emitProvenance: Lineage,
   index: number,
   targetType?: TypeIR,
 ): string {
   if (!emitProvenance || !prov) return base;
   const targetLit = JSON.stringify(prov.target);
-  const inputs = collectLeaves(value, renderTsExpr)
+  const inputs = collectLeaves(value, renderLineageInput, [], (name) =>
+    emitProvenance.find((f) => f.name === name),
+  )
     .map((l) => `{ path: ${JSON.stringify(l.path)}, value: ${tsLineageValue(l.value, l.type)} }`)
     .join(", ");
   const { tmp, lin } = provTempNames(index);
@@ -546,6 +553,27 @@ function withTrace(
     colocated: `${INDENT}this.${tsBackingSlot(tsProvSibling(field))} = ${lin};`,
     sink: `${INDENT}this._provTraces.push(${lin});`,
   });
+}
+
+/** An input as the record reads it.  It is read before the write, outside any
+ *  null guard the rule puts around it, so a path through an absent value is
+ *  null.  A member's type does not say whether its field is optional, so every
+ *  value object or part the path goes through is guarded. */
+function renderLineageInput(e: ExprIR): string {
+  const absent: string[] = [];
+  const through = (x: ExprIR): void => {
+    if (x.kind !== "member") return;
+    through(x.receiver);
+    const r = x.receiver;
+    const type = r.kind === "ref" ? r.type : r.kind === "member" ? r.memberType : undefined;
+    const held = type?.kind === "optional" ? type.inner : type;
+    if (held?.kind === "valueobject" || held?.kind === "entity") {
+      absent.push(`${renderModuleExpr(r)} == null`);
+    }
+  };
+  through(e);
+  const read = renderModuleExpr(e);
+  return absent.length === 0 ? read : `(${absent.join(" || ")} ? null : ${read})`;
 }
 
 function renderPath(p: PathIR): string {

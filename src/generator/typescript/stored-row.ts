@@ -44,7 +44,7 @@ export function tenantOfDelete(
   };
 }
 
-/** The conjuncts of Drizzle's `and(…)` that name the stored row: that of `aggregate`, or
+/** The conjuncts of Drizzle's `${T.and}(…)` that name the stored row: that of `aggregate`, or
  *  of `id` inside `#delete`. */
 export function drizzleStoredRow(
   agg: EnrichedAggregateIR,
@@ -53,7 +53,7 @@ export function drizzleStoredRow(
   of: "aggregate" | "delete",
   shape: Shape = "columns",
 ): string[] {
-  const byId = `eq(${table}.id, ${of === "aggregate" ? "aggregate.id" : "id"})`;
+  const byId = `${T.eq}(${table}.id, ${of === "aggregate" ? "aggregate.id" : "id"})`;
   const field = tenantField(agg, ctx);
   if (field === undefined) return [byId];
   const tenant = of === "aggregate" ? LOADED : "tenant";
@@ -65,13 +65,13 @@ export function drizzleStoredRow(
     byId,
     field.optional
       ? `${T.sql}\`\${${column}} is not distinct from \${${tenant}}\``
-      : `eq(${column}, ${tenant})`,
+      : `${T.eq}(${column}, ${tenant})`,
   ];
 }
 
 /** Drizzle's `where` argument for `conjuncts`. */
 export const allOf = (conjuncts: readonly string[]): string =>
-  conjuncts.length === 1 ? conjuncts[0]! : `and(${conjuncts.join(", ")})`;
+  conjuncts.length === 1 ? conjuncts[0]! : `${T.and}(${conjuncts.join(", ")})`;
 
 /** The properties of a MikroORM `where` that name the stored row. */
 export function mikroStoredRow(

@@ -2,7 +2,7 @@
 
 The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, page-grouping `area`s, and the `has pages(of: …)` macro that synthesises CRUD pages from the apis the ui calls. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
 
-> **Grammar:** `Ui`, `UiMember`, `UiNotification`, `UiFunction`, `Page`, `PageProp`, `Component`, `ComponentDecl`, `Store`, `StoreDecl`, `StateBlock`, `StateField`, `DerivedProp`, `ActionDecl`, `Area`, `FrameClause`, `SubframeClause` · **Validators:** `loom.web-deployable-missing-ui` (+ `feliz`/`flutter` siblings) · `loom.ui-framework-unhostable` · `loom.ui-binding-unmountable-platform` · `loom.ui-page-path-collision` · `loom.ui-page-slot-collision` · `loom.unresolved-page-ref` · `loom.component-missing-body` · `loom.slot-out-of-position` · `loom.slot-outside-component` · `loom.component-prop-type` · `loom.user-component-deferred-target` · `loom.ui-duplicate-area` · `loom.store-lifetime-invalid` · `loom.store-url-field-invalid` · `loom.store-state-inline-write` · `loom.missing-effect-marker` · `loom.effect-in-lambda` · `loom.instance-effect-needs-route-id` · `loom.op-form-needs-route-id` · **Docs:** [`../page-metamodel.md`](../page-metamodel.md), [`../actions.md`](../actions.md), [`../scaffold-macros.md`](../scaffold-macros.md)
+> **Grammar:** `Ui`, `UiMember`, `UiNotification`, `UiFunction`, `Page`, `PageProp`, `Component`, `ComponentDecl`, `Store`, `StoreDecl`, `StateBlock`, `StateField`, `DerivedProp`, `ActionDecl`, `Area`, `FrameClause`, `SubframeClause` · **Validators:** `loom.web-deployable-missing-ui` (+ `feliz`/`flutter` siblings) · `loom.ui-framework-unhostable` · `loom.ui-binding-unmountable-platform` · `loom.ui-page-path-collision` · `loom.ui-page-slot-collision` · `loom.unresolved-page-ref` · `loom.page-navigate-unknown` · `loom.api-answer-out-of-place` · `loom.component-missing-body` · `loom.slot-out-of-position` · `loom.slot-outside-component` · `loom.component-prop-type` · `loom.user-component-deferred-target` · `loom.ui-duplicate-area` · `loom.store-lifetime-invalid` · `loom.store-url-field-invalid` · `loom.store-state-inline-write` · `loom.missing-effect-marker` · `loom.effect-in-lambda` · `loom.instance-effect-needs-route-id` · `loom.op-form-needs-route-id` · **Docs:** [`../page-metamodel.md`](../page-metamodel.md), [`../actions.md`](../actions.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
 The page metamodel is **framework-neutral**: one `ui { … }` source lowers onto **six** frontends — React (`react`), Vue 3 (`vue`), SvelteKit (`svelte`), Angular (`angular`), Feliz F#/Fable/Elmish (`feliz`) and Flutter/Dart+Riverpod (`flutter`) — plus the server-rendered `phoenixLiveView` framework hosted by a `platform: elixir` deployable. You switch target by the bound deployable's `platform:` (or the ui's `framework:`). Every `frontend` tab below is **real generated output** from the same `.ddd` — only the host framework's idiom differs.
 
@@ -61,7 +61,7 @@ The `framework:` key on the ui block sets its framework independently of the hos
 
 ## `page` — route, title, body
 
-A page is a route + optional typed parameters + a single-expression `body:`. The body is one walker expression — a layout primitive, a component invocation, a `QueryView`, or a `match`.
+A page is a route + optional typed parameters + a single-expression `body:`. The body is one walker expression — a layout primitive, a component invocation, a `QueryView`, a `For`, a `match`, or a plain value (`body: count`). A page without a `body:` is `loom.page-missing-body`.
 
 ```ddd
 page Home {
@@ -97,12 +97,12 @@ export default function Home() {
 
 (User-visible strings route through the `t()` catalog — see [the i18n translator workflow](../tools.md#i18n-translator-workflow-ddd-i18n).)
 
-Other `PageProp`s: `title:` (an expression, so it may interpolate), `requires <expr>` (auth gate — renders a client-side `<Forbidden/>` guard on `auth: ui` frontends; see [`../auth.md`](../auth.md)), `state { … }` / `derived` / `action` (below), and the SEO props `description:` / `ogImage:` / `canonical:` (plain string literals, projected into `index.html`).
+Other `PageProp`s: `title:` (an expression, so it may interpolate), `requires <expr>` (auth gate — renders a client-side `<Forbidden/>` guard on `auth: ui` frontends, and `requires true` shows the page without sign-in; see [`../auth.md`](../auth.md#public-pages)), `state { … }` / `derived` / `action` (below), and the SEO props `description:` / `ogImage:` / `canonical:` (plain string literals).  The app is one `index.html`, so these three belong to its landing page, the one at `/` or else the first page; on another page they are `loom.page-metadata-misplaced`.
 
 **Route parameters.** `route:` takes a `STRING` that starts with `/` and writes a parameter as a whole part, `/:id` (`loom.page-route-invalid`). Every declared parameter is in the route, and where a page calls its api (React with `shadcn`) every part of the route is declared (`loom.page-route-params`); declared parameters (`page OrderConsole(customerId: string)`) type the framework's route-param hook, and every declared name the body references is destructured from it. `id` is magic: a `/…/:id` route binds `id` (and instance-op effects and `OperationForm` resolve against it) even when the page declares no parameter list.
 
 
-Two pages that resolve to the same emit path are rejected by `loom.ui-page-path-collision` (a page's identity is its area path plus its name), and two pages claiming the same scaffold archetype slot by `loom.ui-page-slot-collision` — only one of them would be reachable from the router. A name in a rendered slot that resolves to no route param, `state` field, `derived` binding, lambda parameter or store field raises `loom.unresolved-page-ref` (the walker would otherwise emit a comment and silently drop the content).
+Two pages that resolve to the same emit path are rejected by `loom.ui-page-path-collision` (a page's identity is its area path plus its name), and two pages claiming the same scaffold archetype slot by `loom.ui-page-slot-collision` — only one of them would be reachable from the router. A bare name anywhere in a page, component, frame or store (a table cell, a `match` arm, a `derived`, an action body) that resolves to no route param, `state` field, `derived` binding, lambda parameter, `let`, store field or enum value raises `loom.unresolved-page-ref` (the walker would otherwise emit a comment and silently drop the content). `navigate(<Page>)` with a name that is no page is `loom.page-navigate-unknown`, unless the path of that name (`/order_rows` for `OrderRows`) is a page's.
 
 ## `component` — reusable region tree
 
@@ -264,6 +264,8 @@ A component with no `body:` (and no `extern from "…"`) is rejected by `loom.co
 
 A `state { … }` block declares reactive local fields (`name: Type = init`); `derived name: Type = Expr` is a computed read; writes use `:=`. Each lowers to the framework's native reactivity primitive — and that mapping **is** the cross-framework divergence.
 
+A page's state belongs to its path. When a parameter of the path changes (`/orders/1` to `/orders/2`), React with the `shadcn` pack opens the page anew: `state` is back at its initial values, forms are empty and dialogs are closed, so nothing typed for one record is saved on another. A changed query string keeps the state, and a [`store`](#store--shared-client-state-with-a-lifetime) outlives both. A `component` starts anew the same way when it is given another record: another value of an `X id` parameter, or an aggregate with another id. No other argument restarts it, since a text argument can change with every keystroke, where a path cannot. So a component told its record by a text key (`code: string`) keeps what was typed when that key changes: pass it the id.
+
 ```ddd
 page Counter {
   route: "/counter"
@@ -311,7 +313,7 @@ export default function Counter() {
 
 `action name(params) { stmts }` names a handler so it can be referenced by identity instead of an inline lambda — positionally distinct from the `action(T)` param type and the `Action {}` render primitive (`loom.action-out-of-position` guards the slot). `+=` / `-=` are **type-driven**: arithmetic on a scalar target, append/remove on a collection target (`tags += newTag` → `[...tags, newTag]`). Nested writes (`draft.zip := v`) rebuild immutably on React, mutate in place on Vue/Svelte.
 
-`signOut()` is a view effect like `navigate()` and `toast()`. Only a page or component `action` body may call it (`loom.action-sign-out`), and the deployable mounting the ui declares `auth: ui`.
+`signOut()` is a view effect like `navigate()` and `toast()`. Only a page or component `action` body may call it (`loom.action-sign-out`), and the deployable mounting the ui declares `auth: ui`. `signIn()` is its counterpart on a public page, under the same rules (`loom.action-sign-in`).
 
 **What a ui body may hold.** A page, component or store body is checked against one vocabulary before any frontend sees it:
 
@@ -328,7 +330,7 @@ A few shapes render on some frontends only; `loom.ui-body-feature-unsupported` r
 
 ### Effect markers and `match await`
 
-A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <Api>.<operation>(…) { … }`, discriminating the operation's result union. On React with the shadcn pack the call names the api's operation; the other frontends spell it `<Api>.<Agg>.<op>(…)`.
+A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <Api>.<operation>(…) { … }`, whose arms name what comes back. It sends any write an api routes: a create (`Order id o => …`), an operation, a `commandHandler`, a workflow start, or a write that answers nothing (`Ok => …`); [Actions](../actions.md#match-await--awaiting-a-remote-command) lists what each success arm binds. On React with the shadcn pack the call names the api's operation; the other frontends spell it `<Api>.<Agg>.<op>(…)`.
 
 ```ddd
 page OrderDetail(id: Order id) {
@@ -370,10 +372,13 @@ The gates around this shape:
 | Code | Rejects |
 |---|---|
 | `loom.missing-effect-marker` | a remote mutating command called with no `match await` |
+| `loom.variant-match-placement` | a statement `match` on an enum value (`match stage { New => { … } … }`): an action branches by value, so assign the value form, `label := match stage { New => "new", else => "open" }` |
+| `loom.async-effect-subject-unsupported` | `match await` on a read, a plain value or an unknown name: there is nothing to send |
+| `loom.match-unknown-variant` | an arm that names something the route does not answer |
 | `loom.effect-in-lambda` | an effect (`#effect`) or remote mutation (`#remote-mutation`) inside a render-tree lambda |
 | `loom.match-await-arg-mismatch` / `loom.match-await-arg-type` | awaited call whose arguments don't match the operation signature |
 | `loom.instance-effect-needs-route-id` | an instance-op `match await` on a page whose route declares no `:id` |
-| `loom.op-form-needs-route-id` | `OperationForm { of:, op: }` (no bound record) on a page whose route declares no `:id` |
+| `loom.op-form-needs-route-id` | `OperationForm { of:, op: }` (no bound record) on a page whose route declares no `:id`; on React with `shadcn`, a component that reads `id`, or holds an `OperationForm` or `DestroyForm` that names only an api write, without a parameter `id` |
 | `loom.feliz-async-effect-unsupported` / `loom.flutter-async-effect-unsupported` | an async-effect shape those two frontends don't render |
 
 ## `store` — shared client state with a lifetime
@@ -424,6 +429,8 @@ class CartNotifier extends Notifier<CartState> {
 ```
 ::: end
 
+On React with `auth: ui`, a `persist: local` or `persist: session` store belongs to the signed-in user: the storage key ends in that user, so the next one to sign in on the browser starts from the declared defaults. The kept copy stays in the browser's storage, where whoever sits at it can read it with the browser's own tools, so keep nothing confidential there.
+
 A page consuming it subscribes per field, and a bare `onClick: Cart.clear` resolves to the store action:
 
 ```tsx
@@ -437,11 +444,13 @@ The store gates:
 | Code | Rejects |
 |---|---|
 | `loom.store-lifetime-invalid` | a `persist:` value outside `memory \| local \| session \| url` |
-| `loom.store-init-not-constant` | a store field default that is not a constant (React/Vue/Svelte/Angular): it may use literals, lists, operators, `? :`, enum values and `string(…)` — it is evaluated when the store is created |
+| `loom.store-init-not-constant` | a store field default that is not a constant (React/Vue/Svelte/Angular): it may use literals, lists, operators, `? :`, enum values, `string(…)` and value objects of those — it is evaluated when the store is created |
 | `loom.store-url-field-invalid` | a non-scalar field in a `persist: url` store (only string/number/bool/enum/id round-trip through the query string) |
 | `loom.store-state-inline-write` | a page/component action writing store state directly (`Cart.count := …`) — mutate through a store action |
+| `loom.store-current-user-unbound` | a store action reads `currentUser` on a react, vue, svelte, angular or flutter frontend — a store holds no session; the page passes the value as a parameter |
 | `loom.store-action-view-effect` | a view-scoped effect (`navigate`, `signOut`, …) inside a store action — a store has no router |
 | `loom.store-action-cycle` | store actions that call each other cyclically |
+| `loom.ui-body-feature-unsupported` / `loom.target-frozen-unsupported` | `match await` in a store action on a frozen frontend; React with the shadcn pack runs it |
 | `loom.store-lifetime-liveview-invalid` | any `persist:` tier but `memory` on `phoenixLiveView` (a server-side per-process struct has no browser storage) |
 | `loom.store-cross-store-on-liveview-invalid` | a LiveView store action calling a *different* store's action |
 | `loom.store-lifetime-target-unsupported` | a persisted field whose type the Feliz (`#field`) or Flutter (`#flutter-field`) codec cannot round-trip |
@@ -515,6 +524,8 @@ On the React, Vue and Svelte targets reads are cached with TanStack Query: a res
 
 A ui listens to published events directly and renders them as they arrive; it declares no channel, and the wire (SSE) is derived. The event is `published` (`loom.ui-listener-internal-event`) and carried by a `delivery: broadcast` channel (`loom.ui-listener-uncarried`), which puts it on the browser stream. A handler body supports `toast(<expr>)` and `refetch(<Aggregate>[, …])` — anything else is `loom.ui-handler-statement-unknown`, and an unknown refetch target is `loom.ui-handler-refetch-target`. An event with a `sensitive(…)` field cannot be listened to (`loom.ui-listener-tagged-field`): a push is no audited read, so leave the field out of the event and `refetch` the row.
 
+**Without sign-in.** On a backend that requires sign-in, a visitor's stream carries only what is public: an event or completion notice whose every source reads under `requires true` (`policy { read X requires true }`), holds no tenant's rows and has no row rule. It arrives as a notice, the event's name and the ids of those sources, never its payload, so a handler that a visitor runs can `refetch` but a `toast` reads no field (`loom.ui-listener-visitor-field`). A signed-in caller's stream is unchanged.
+
 `on <Name>.updated(k)` listens to a folded projection or a workflow with state instead: it runs when a row has finished folding, or an instance has moved, with `k` bound to its key ([channels.md](../channels.md) → "Completion notices"). The target finishes a key: a folded projection or a workflow with state (`loom.ui-listener-not-read-model`).
 
 ```ddd
@@ -576,7 +587,7 @@ ui WebApp {
 
 | Code | When |
 |---|---|
-| `loom.link-unknown-page` | `Admin.Nope()` — the area exists, the page does not |
+| `loom.link-unknown-page` | `Admin.Nope()` — the area exists, the page does not; or a link to a primitive or component name that no page has |
 | `loom.link-args` | the link does not pass exactly the page's declared parameters, unnamed and in order |
 | `loom.link-arg-type` | an argument does not fit the parameter's declared type |
 | `loom.link-params-undeclared` | the page's route has placeholders but the page declares no parameters |
@@ -584,7 +595,7 @@ ui WebApp {
 | `loom.link-path-string` | a `to:` written as a path of the app (`"/orders"`) in a ui on the reference pair; an in-page `#anchor` or an absolute URL is allowed |
 | `loom.link-position` | a page link written anywhere but a link target |
 
-A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store, api or channel parameter over an area of the same name.
+A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store, api or channel parameter over an area of the same name. Where a link target is written a primitive or component cannot be meant, so `navigate(Button())` and `to: Card()` name the pages `Button` and `Card` (and are `loom.link-unknown-page` when no such page exists).
 
 ## Frames
 
@@ -673,9 +684,9 @@ export interface FrameProps { children: ReactNode; session: null; locale: string
 export default function BottomTabs({ children, path }: FrameProps) { … }
 ```
 
-`session` is `null` when the ui has no sign-in; with `auth: ui` it is `FrameSession | null` (`{ user, signOut }`). `locale` is the active locale tag (the source locale when the ui has no catalog).
+`session` is `null` when the ui has no sign-in; with `auth: ui` it is `FrameSession | null` (`{ user, signOut }`), null for a visitor on a [public page](../auth.md#public-pages). `locale` is the active locale tag (the source locale when the ui has no catalog).
 
-A `NavLink` to a page that declares `requires` renders only while the signed-in user passes that gate, so a menu does not advertise a page the user is refused. It applies under `auth: ui`, where the page's own guard runs, and the link reads the same `currentUser`; until the session is known nothing of the frame renders, so a gated link never flashes.
+A `NavLink` to a page that declares `requires` renders only while the signed-in user passes that gate, so a menu does not advertise a page the user is refused. It applies under `auth: ui`, where the page's own guard runs, and the link reads the same `currentUser`; until the session is known nothing of the frame renders, so a gated link never flashes. A visitor on a public page passes no gate that reads `currentUser`.
 
 ```ddd
 page Console { route: "/console" title: "Console" requires currentUser.role == admin body: Text { "…" } }
@@ -794,7 +805,7 @@ answers a raw body or a redirect) carries the tab's tenant as the `tenant`
 query parameter, and the node backend reads it on those routes in place of
 `x-tenant-context`. Membership still decides entry; a tenant entered without one
 needs a reason, which a link cannot send, so the request answers 400. Every
-other route ignores the parameter. A route may not bind its own `tenant` query
+other route refuses the parameter with a 422. A route may not bind its own `tenant` query
 parameter (`loom.route-tenant-param-reserved`), and a frozen backend refuses the
 link.
 

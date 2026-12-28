@@ -17,6 +17,7 @@ import { clientSortTieBreak, orderingCollatesByCodePoint } from "../../ir/plan/i
 import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
   hasIgnoring,
+  ignoringDrops,
   type ReadBypass,
   type ReadRestriction,
   type ReadScope,
@@ -48,16 +49,17 @@ import { runtimeTableStore, servedPerContext } from "../../util/builtin-aggregat
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
 import { nestedKey } from "../../util/naming.js";
 import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
+import { jsLongLiteral } from "../_expr/js-long.js";
 import { pgRoundHalfEven } from "../_expr/pg-intrinsics.js";
 import { renderPrincipalMembership, renderPrincipalTest } from "../_expr/principal-term.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
-import { ref, spellMarkers } from "../_imports/symbol.js";
+import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES, tsHeldTableConst, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { columnTypeOf, filterListOperand, filterOperand, mayBeNull } from "./filter-operand.js";
 import { barrel } from "./layout.js";
-import { spelledForCaller, WORK_USER } from "./open-repository.js";
+import { WORK_USER } from "./open-repository.js";
 import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
@@ -170,8 +172,6 @@ export const GUID_CLAIM_RE_LITERAL =
 export interface DrizzleLowering {
   /** The TypeScript source for the whole expression. */
   expr: string;
-  /** Operators referenced; caller adds them to the file's import line. */
-  ops: Set<string>;
 }
 
 /** Declared `QueryEmissionMode` (§F2, Wave 2 packet 2.4): `"drizzle-predicate"`.
@@ -245,21 +245,16 @@ export function hostedAggregatesWith(name: string): readonly EnrichedAggregateIR
   return undefined;
 }
 
-/** {@link lowerToDrizzle} for a module whose imports are derived from use: each
- *  drizzle operator and the `schema` namespace is a symbol. */
-export function lowerToDrizzleSymbols(
+/** A `where` expression as a drizzle predicate; `null` for a shape it cannot lower. */
+export function lowerToDrizzle(
   expr: ExprIR,
   tableName: string,
   ctx: EnrichedBoundedContextIR,
   opts?: DrizzleLoweringOptions,
 ): DrizzleLowering | null {
   const principal = opts?.principalAccessor ?? "currentUser";
-  const ops = new Set<string>();
   /** A drizzle operator, as a symbol. */
-  const op = (name: string): string => {
-    ops.add(name);
-    return drizzleOp(name);
-  };
+  const op = drizzleOp;
   /** The table each in-scope `exists … as <row>` binding reads. */
   const rows = new Map<string, string>();
   // The match-everything filter (`criterion All of T = true`): a whole `where`
@@ -267,12 +262,11 @@ export function lowerToDrizzleSymbols(
   // validator admits it nowhere else.
   const whole = expr.kind === "paren" ? expr.inner : expr;
   if (whole.kind === "literal" && whole.lit === "bool" && whole.value === "true") {
-    ops.add("sql");
-    return { expr: `${T.sql}\`true\``, ops };
+    return { expr: `${T.sql}\`true\`` };
   }
   const text = lowerExpr(expr);
   if (text === null) return null;
-  return { expr: text, ops };
+  return { expr: text };
 
   /** The term no row satisfies: a column that is both NULL and not. */
   function noRow(col: string): string {
@@ -329,8 +323,7 @@ export function lowerToDrizzleSymbols(
     if (held) {
       const test = renderPrincipalMembership(held, principal, renderValue);
       if (test === null) return null;
-      ops.add("sql");
-      return `(${test} ? sql\`true\` : sql\`false\`)`;
+      return `(${test} ? ${T.sql}\`true\` : ${T.sql}\`false\`)`;
     }
     if (e.kind === "binary") {
       if (e.op === "&&" || e.op === "||") {
@@ -348,7 +341,6 @@ export function lowerToDrizzleSymbols(
           const col = renderColumnRef(orgCmp.column);
           const org = renderValue(orgCmp.org);
           if (col === null || org === null) return null;
-          ops.add("sql");
           return `${T.sql}\`\${${col}}::text ${orgCmp.negated ? "<>" : "="} \${${org}}\``;
         }
       }
@@ -360,7 +352,6 @@ export function lowerToDrizzleSymbols(
           const col = renderColumnRef(tenantCmp.column);
           const tenant = renderColumnRef(tenantCmp.tenant);
           if (col === null || tenant === null) return null;
-          ops.add("sql");
           return `${T.sql}\`\${${col}}::text ${tenantCmp.negated ? "<>" : "="} \${${tenant}}\``;
         }
       }
@@ -379,7 +370,6 @@ export function lowerToDrizzleSymbols(
             ne: (l, r) => `${l} !== ${r}`,
           });
           if (test === null) return null;
-          ops.add("sql");
           return `(${test} ? ${T.sql}\`true\` : ${T.sql}\`false\`)`;
         }
       }
@@ -440,7 +430,6 @@ export function lowerToDrizzleSymbols(
       if (colExpr === null || valueExpr === null) return null;
       // Text orders by code point, as a sort does; equality needs no collation.
       const collates = orderingCollatesByCodePoint(e);
-      if (collates) ops.add("sql");
       const compared = collates ? `${T.sql}\`\${${colExpr}} collate "C"\`` : colExpr;
       // A NULLABLE value operand — `this.techId == currentUser.techId` with the
       // claim declared `Technician id?`, or an optional find param.  Drizzle
@@ -514,7 +503,6 @@ export function lowerToDrizzleSymbols(
       const joinConst = joinTableConstName(assoc);
       const ownerCol = joinColumnName(assoc.ownerFk);
       const targetCol = joinColumnName(assoc.targetFk);
-      ops.add("sql");
       // A `sql` subquery, not `db.select(…)`: the predicate is also rendered
       // where no repository handle is in scope (a reified criterion function,
       // the `db/read-scopes` helpers).
@@ -562,13 +550,14 @@ export function lowerToDrizzleSymbols(
     if (shadowed === undefined) rows.delete(e.binding);
     else rows.set(e.binding, shadowed);
     if (pred === null) return null;
-    const scope = scopeConjuncts(inner, innerCtx, opts?.scopeUser ?? `${T.requireCurrentUser}()`);
-    const dropped = new Set(e.ignoring ?? []);
-    const filters = scope.filters.filter(
-      (f) => f.capability === undefined || !dropped.has(f.capability),
+    const scope = drizzleScopeConjuncts(
+      inner,
+      innerCtx,
+      opts?.scopeUser ?? `${T.requireCurrentUser}()`,
     );
+    const ignoring = { bypassCaps: e.ignoring };
+    const filters = scope.filters.filter((f) => !ignoringDrops(f.capability, ignoring));
     const terms = [pred, ...(scope.kind ? [scope.kind] : []), ...filters.map((f) => f.expr)];
-    ops.add("sql");
     const where = terms.length === 1 ? pred : `${op("and")}(${terms.join(", ")})`;
     return `${T.sql}\`exists (select 1 from \${${T.schema}.${innerTable}} where \${${where}})\``;
   }
@@ -616,7 +605,6 @@ export function lowerToDrizzleSymbols(
     const side = column ?? renderValue(other);
     const amount = renderValue(dur.amount) ?? renderColumnRef(dur.amount);
     if (side === null || amount === null) return null;
-    ops.add("sql");
     // A BOUND datetime on the value side needs its type spelled out: the
     // driver sends it as an untyped `$n`, and Postgres cannot resolve
     // `unknown + interval` (`could not determine data type of parameter`),
@@ -644,7 +632,6 @@ export function lowerToDrizzleSymbols(
         // both render fine inside the sql tag.
         const args = e.args.map((a) => renderValue(a) ?? renderColumnRef(a));
         if (col === null || args.some((a) => a === null)) return null;
-        ops.add("sql");
         return sqlSnippet(col, args as string[]);
       }
       return null;
@@ -729,9 +716,10 @@ export function lowerToDrizzleSymbols(
         case "string":
           return JSON.stringify(e.value);
         case "int":
-        case "long":
         case "decimal":
           return e.value;
+        case "long":
+          return jsLongLiteral(e.value);
         case "money":
           // Drizzle's `numeric()` column accepts a string parameter
           // without precision loss — pass the literal's source value
@@ -803,7 +791,6 @@ export function lowerToDrizzleSymbols(
         if (sqlSnippet) {
           const mixedArgs = e.args.map((a) => renderValue(a) ?? renderColumnRef(a));
           if (mixedArgs.some((a) => a === null)) return null;
-          ops.add("sql");
           return sqlSnippet(recv, mixedArgs as string[]);
         }
         return null;
@@ -812,19 +799,6 @@ export function lowerToDrizzleSymbols(
     void ctx;
     return null;
   }
-}
-
-/** An expression as a drizzle predicate in plain text, for a module that keeps
- *  its own import lines.  Null for a shape drizzle cannot express. */
-export function lowerToDrizzle(
-  expr: ExprIR,
-  tableName: string,
-  ctx: EnrichedBoundedContextIR,
-  opts?: DrizzleLoweringOptions,
-): DrizzleLowering | null {
-  const lowered = lowerToDrizzleSymbols(expr, tableName, ctx, opts);
-  if (!lowered) return null;
-  return { ...lowered, expr: spelledForCaller(lowered.expr) };
 }
 
 // ---------------------------------------------------------------------------
@@ -911,6 +885,10 @@ export function drizzleScopeFnName(agg: { name: string }): string {
   return `${N.stem(agg.name)}Scope`;
 }
 
+/** A reference to it. */
+export const drizzleScopeFn = (agg: { name: string }): string =>
+  ref(tsNamed(READ_SCOPES_MODULE, drizzleScopeFnName(agg)));
+
 /** The user a scope helper's body compares with (`read-scopes-builder.ts`). */
 export const SCOPE_USER = "whose(use)";
 
@@ -940,7 +918,7 @@ export function drizzleScopeCall(
       ? readDiscriminator(scope) !== undefined
       : scope.restrictions.length > 0 || scope.subtypeRestrictions.length > 0);
   if (!applies) return null;
-  const fn = drizzleScopeFnName(agg);
+  const fn = drizzleScopeFn(agg);
   if (use.write) return `${fn}({ write: true })`;
   const asksCaller = [
     ...scope.restrictions.map((r) => r.predicate),
@@ -951,33 +929,6 @@ export function drizzleScopeCall(
     ...(use.by !== undefined && asksCaller ? [`by: ${use.by}`] : []),
   ];
   return args.length > 0 ? `${fn}({ ${args.join(", ")} })` : `${fn}()`;
-}
-
-/** {@link drizzleScopeCall} with the helper as a symbol, for a module whose
- *  imports are derived from use. */
-export function drizzleScopeCallSymbol(
-  agg: EnrichedAggregateIR,
-  ctx: BoundedContextIR,
-  use: DrizzleScopeUse = {},
-): string | null {
-  const fn = drizzleScopeFnName(agg);
-  const call = drizzleScopeCall(agg, ctx, use);
-  return call && ref(tsNamed(READ_SCOPES_MODULE, fn)) + call.slice(fn.length);
-}
-
-/** The import of `agg`'s scope helper into a repository file, derived from the
- *  rendered body (`bodyScan`: string contents blanked): present exactly when the
- *  body calls it, so an import and its use cannot drift. */
-export function scopeImportLine(
-  aggs: { name: string } | readonly { name: string }[],
-  bodyScan: string,
-): string | false {
-  const list = Array.isArray(aggs) ? aggs : [aggs as { name: string }];
-  const fns = [...new Set(list.map(drizzleScopeFnName))].filter((fn) =>
-    new RegExp(`\\b${fn}\\(`).test(bodyScan),
-  );
-  const line = `import { ${fns.join(", ")} } from "${READ_SCOPES_MODULE}";`;
-  return fns.length > 0 ? line : false;
 }
 
 /** True when `agg` has a scope helper: some restriction applies to a plain read of it. */
@@ -1016,23 +967,6 @@ export interface DrizzleScopeConjuncts {
 export function drizzleScopeConjuncts(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
-): DrizzleScopeConjuncts {
-  const { kind, filters, guarded } = scopeConjuncts(agg, ctx);
-  const spelled = (c: DrizzleScopeConjunct): DrizzleScopeConjunct => ({
-    ...c,
-    expr: spellMarkers(c.expr),
-  });
-  return {
-    kind: kind === null ? null : spellMarkers(kind),
-    filters: filters.map(spelled),
-    guarded: guarded.map(spelled),
-  };
-}
-
-/** The same conjuncts, each imported name a symbol. */
-function scopeConjuncts(
-  agg: EnrichedAggregateIR,
-  ctx: EnrichedBoundedContextIR,
   user = SCOPE_USER,
 ): DrizzleScopeConjuncts {
   const tableName = repoTableName(agg, ctx);
@@ -1041,7 +975,7 @@ function scopeConjuncts(
   const runtimeStore = agg.builtin ? runtimeTableStore(agg.name) : undefined;
   const lower = (predicate: ExprIR, on: string): string =>
     (
-      lowerToDrizzleSymbols(predicate, tableName, ctx, {
+      lowerToDrizzle(predicate, tableName, ctx, {
         principalAccessor: user,
         scopeUser: user,
       }) ??
@@ -1226,8 +1160,8 @@ export function drizzleClientSortColumns(
   const collated = fields.filter((f) => codePoint.has(f));
   const entries = fields
     .map((f) => {
-      const col = `schema.${tableName}.${f}`;
-      return `${JSON.stringify(f)}: ${codePoint.has(f) ? `sql\`\${${col}} collate "C"\`` : col}`;
+      const col = `${T.schema}.${tableName}.${f}`;
+      return `${JSON.stringify(f)}: ${codePoint.has(f) ? `${T.sql}\`\${${col}} collate "C"\`` : col}`;
     })
     .join(", ");
   // drizzle's `SQL` by name, not `ReturnType<typeof sql>`: the TS global
@@ -1245,8 +1179,8 @@ export function drizzleOrderTerms(
 ): string {
   return terms
     .map((t) => {
-      const col = `schema.${tableName}.${t.field}`;
-      return `${t.direction}(${codePoint.has(t.field) ? `sql\`\${${col}} collate "C"\`` : col})`;
+      const col = `${T.schema}.${tableName}.${t.field}`;
+      return `${drizzleOp(t.direction)}(${codePoint.has(t.field) ? `${T.sql}\`\${${col}} collate "C"\`` : col})`;
     })
     .join(", ");
 }
@@ -1326,12 +1260,11 @@ export function contextFilterPredicate(
  *  WRITE-ladder guard) to a single Drizzle predicate string, or null when the
  *  aggregate has no write-scope narrowing.  Throws a `QueryEmissionRefusal`
  *  when a declared scope is not lowerable.  Renders `currentUser.<field>`
- *  against the caller of the repository's `work`.  Adds the Drizzle ops it uses to `ops`. */
+ *  against the caller of the repository's `work`. */
 export function writeScopePredicate(
   agg: EnrichedAggregateIR,
   tableName: string,
   ctx: EnrichedBoundedContextIR,
-  ops: Set<string>,
 ): string | null {
   const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
@@ -1342,7 +1275,6 @@ export function writeScopePredicate(
   // A declared write scope that cannot be lowered is a coded refusal: returning
   // null would drop the guard and leave every mutation unscoped (fail-open).
   if (!l) refuseOutOfVocabulary("drizzle-predicate", `write restriction on '${agg.name}'`);
-  for (const op of l.ops) ops.add(op);
   return l.expr;
 }
 
@@ -1359,14 +1291,11 @@ export function writeScopeGuardLines(
   agg: EnrichedAggregateIR,
   tableName: string,
   ctx: EnrichedBoundedContextIR,
-  ops: Set<string>,
 ): string[] {
-  const pred = writeScopePredicate(agg, tableName, ctx, ops);
+  const pred = writeScopePredicate(agg, tableName, ctx);
   if (!pred) return [];
-  ops.add("and");
-  ops.add("eq");
   return [
-    `    const inScope = await this.#work.run(async (handle) => ${T.sqlOf}<${DB}>(handle).select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(and(eq(schema.${tableName}.id, id), ${pred})).limit(1));`,
+    `    const inScope = await this.#work.run(async (handle) => ${T.sqlOf}<${DB}>(handle).select({ id: ${T.schema}.${tableName}.id }).from(${T.schema}.${tableName}).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, id), ${pred})).limit(1));`,
     `    if (inScope.length === 0) ${tsNotFoundThrow(agg.name, "id")}`,
   ];
 }
@@ -1374,11 +1303,8 @@ export function writeScopeGuardLines(
 /** Combine a capability-filter predicate with an existing read predicate.
  *  `existing` is a raw Drizzle predicate expression (the argument that
  *  would go inside `.where(...)`), e.g. `eq(schema.docs.id, id)`.  When a
- *  capability filter is present both are wrapped in `and(...)`.  `and` is
- *  always in the repository's default Drizzle-op set, and the filter
- *  predicate's own ops were collected when it was lowered, so no ops set
- *  is threaded here — the import narrower keys off the emitted body. */
+ *  capability filter is present both are wrapped in `and(...)`. */
 export function combinePredicate(existing: string, filterPred: string | null): string {
   if (!filterPred) return existing;
-  return `and(${existing}, ${filterPred})`;
+  return `${T.and}(${existing}, ${filterPred})`;
 }

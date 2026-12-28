@@ -54,7 +54,7 @@ system AcronymNames {
         retention: ephemeral
       }
 
-      projection StockPerSKU keyed by sku {
+      projection StockPerSKU key: sku {
         sku: ProductSKU id
         qty: int
         on(e: StockedSKU) { qty := e.qty }

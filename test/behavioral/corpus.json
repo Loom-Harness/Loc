@@ -146,8 +146,25 @@
       "api": false,
       "unit": false,
       "ui": true,
+      "loginAs": ["clerk"],
       "textProbe": "sign-out",
       "oidcLogin": true
+    },
+    {
+      "name": "create-rows-ui",
+      "ddd": "test/behavioral/create-rows-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "create-rows"
+    },
+    {
+      "name": "long-ui",
+      "ddd": "test/behavioral/long-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textAfter": "long-route"
     },
     {
       "name": "action-ui",
@@ -158,12 +175,68 @@
       "textProbe": "action"
     },
     {
+      "name": "public-pages-ui",
+      "ddd": "test/behavioral/public-pages-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "public-pages",
+      "oidcLogin": true
+    },
+    {
+      "name": "state-now-ui",
+      "ddd": "test/behavioral/state-now-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "state-now"
+    },
+    {
       "name": "upload-time-ui",
       "ddd": "test/behavioral/upload-time-ui.ddd",
       "api": false,
       "unit": false,
       "ui": true,
       "textProbe": "upload-time"
+    },
+    {
+      "name": "page-per-path-ui",
+      "ddd": "test/behavioral/page-per-path-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "page-per-path"
+    },
+    {
+      "name": "write-draft-ui",
+      "ddd": "test/behavioral/write-draft-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "write-draft"
+    },
+    {
+      "name": "unchanged-save-ui",
+      "ddd": "test/behavioral/unchanged-save-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "unchanged-save"
+    },
+    {
+      "name": "reopened-dialog-ui",
+      "ddd": "test/behavioral/reopened-dialog-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "reopened-dialog"
+    },
+    {
+      "name": "optional-create-ui",
+      "ddd": "test/behavioral/optional-create-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true
     },
     {
       "name": "frame-ui",
@@ -207,6 +280,13 @@
       "unit": false,
       "ui": true,
       "textProbe": "instance-view"
+    },
+    {
+      "name": "workflow-landing-ui",
+      "ddd": "test/behavioral/workflow-landing-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true
     },
     {
       "name": "plain-page-ui",

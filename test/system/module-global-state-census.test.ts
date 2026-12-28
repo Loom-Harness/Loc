@@ -67,6 +67,11 @@ interface Pin {
 
 // key = "<file>:<identifier>"
 const PINNED: Record<string, Pin> = {
+  "src/macros/expander.ts:_expandedRoots": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakSet of the AST root nodes the expander has written into; a re-parse produces a fresh root, which expands afresh.",
+  },
   "src/ir/contract/allowlist.ts:DENIED": {
     discipline: "build-once-cache",
     reason:
@@ -97,10 +102,20 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by the enriched system (or a tenancy's view of it), which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
   },
+  "src/ir/plan/long-widening.ts:views": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by the system it rewrites, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
+  },
   "src/ir/plan/disclosures.ts:tagScopes": {
     discipline: "keyed-cache",
     reason:
       "WeakMap keyed by the enriched context the label flow was read from, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
+  },
+  "src/ir/util/stand-in.ts:standsFor": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by the ref a renderer made for one element of one page; the ref lives in that rendering only, and its entry dies with it.",
   },
   "src/generator/typescript/emit/tests.ts:recording": {
     discipline: "scoped-restore",

@@ -48,11 +48,11 @@ export const messages = {
     `'${p.target}' (workflow state cannot carry one), or accept this one write with \`exposed(…)\`.`,
   "loom.mask-flow#lineage": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' writes the provenanced field '${p.target}' from '${p.via}', which is \`internal\` or \`secret\`. ` +
-    `A read serves '${p.target}' with its lineage, which lists every value it was computed from, so each caller would read '${p.via}' there. ` +
+    `A read serves '${p.target}' with its lineage, which lists every value it was computed from, the fields a called function reads among them, so each caller would read '${p.via}' there. ` +
     `Mark '${p.target}' \`internal\` or \`secret\` too, or compute it from served values.`,
   "loom.mask-flow#lineage-masked": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' writes the provenanced field '${p.target}', and a read serves that field with its lineage, which lists ` +
-    `each value the assigned expression names. Among them is the \`mask unless\` field '${p.via}', so every caller would ` +
+    `each value the assigned expression names and each field a function it calls reads. Among them is the \`mask unless\` field '${p.via}', so every caller would ` +
     `read it there. \`exposed(…)\` accepts only the computed value. Compute the value into a \`let\` first and assign ` +
     `that, use a field that is not \`provenanced\`, or mark '${p.target}' \`internal\` or \`secret\`.`,
   "loom.mask-flow#sent": (p: { unit: unknown; via: unknown; target: unknown }) =>
@@ -65,9 +65,20 @@ export const messages = {
     eventField: unknown;
   }) =>
     `'${p.aggregate}.${p.field}' is \`mask unless\`, but it is filled from '${p.event}.${p.eventField}', ` +
-    `which carries no mask: the event stream of '${p.aggregate}' answers the value in clear. Put the ` +
-    `same \`mask unless\` on the event field, or accept it with ` +
+    `which does not carry that mask: the event stream of '${p.aggregate}' answers the value to readers ` +
+    `the field hides it from. Put the same \`mask unless\` on the event field, or accept it with ` +
     `\`${p.field} := exposed(…)\` in the applier.`,
+  "loom.mask-flow#logged-projection": (p: {
+    projection: unknown;
+    field: unknown;
+    event: unknown;
+    eventField: unknown;
+    hidden: unknown;
+  }) =>
+    `'${p.projection}.${p.field}' is \`${p.hidden}\`, but it is filled from '${p.event}.${p.eventField}', ` +
+    `and a route answers the fields of '${p.event}' (an event stream, the browser stream or the dead ` +
+    `letters) to readers the column hides the value from. Put the same mask on the event field, or ` +
+    `accept it with \`${p.field} := exposed(…)\` in the fold.`,
   "loom.mask-flow#secret-result": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' answers a value computed from the \`secret\` field '${p.via}', which is never ` +
     `disclosed; no \`requires\` changes that. A comparison counts: it tells a caller whether a guess ` +

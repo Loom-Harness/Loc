@@ -59,11 +59,14 @@ function exprCases(): Record<ExprIR["kind"], () => ExprCase> {
       exprChildren: [],
       stmtChildren: [],
     }),
-    "action-ref": () => ({
-      node: { kind: "action-ref", actionName: "a" },
-      exprChildren: [],
-      stmtChildren: [],
-    }),
+    "action-ref": () => {
+      const [a, b] = [sent(), sent()];
+      return {
+        node: { kind: "action-ref", actionName: "a", callArgs: [a, b] },
+        exprChildren: [a, b],
+        stmtChildren: [],
+      };
+    },
     member: () => {
       const r = sent();
       return {

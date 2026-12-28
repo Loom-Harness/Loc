@@ -36,15 +36,29 @@ it("a value object in a page's and a component's state", async () => {
     [...files.entries()]
       .find(([p]) => p.endsWith(path))![1]
       .split("\n")
-      .filter((l) => /useState<|const north|<Pin/.test(l))
+      .filter((l) => /use(State|Cell)<|const north|<Pin/.test(l))
       .map((l) => l.trim());
-  const cell = "{ lat: number; lng: number } | null | undefined";
+  const cell = "{ lat: number; lng: number }";
   expect(lines("src/pages/p.tsx")).toEqual([
-    `const [at, setAt] = useState<${cell}>(({ lat: 1, lng: 2 }));`,
-    "const north = () => { setAt(((copied) => ({ lat: 90, lng: copied.lng }))((((at?.lat! > 5) ? at : ({ lat: 0, lng: 9 })))!)); };",
+    `const [at, setAt, atNow] = useCell<${cell}>(({ lat: 1, lng: 2 }));`,
+    "const north = () => { setAt(((copied) => ({ lat: 90, lng: copied.lng }))((((atNow.current?.lat! > 5) ? atNow.current : ({ lat: 0, lng: 9 })))!)); };",
     "<Pin at={({ lat: at?.lat!, lng: 8 })} />",
   ]);
   expect(lines("src/components/Pin.tsx")).toEqual([
     `const [start, setStart] = useState<${cell}>(({ lat: 3, lng: 4 }));`,
   ]);
+});
+
+// Wiring no booted fixture observes: each has an amount on the wire, which brings the dependency too.
+it.each([
+  ["an amount", "cash: money = 1", "cash += 1"],
+  ["a value object with an amount", 'fare: Fare = Fare { row: "A", price: 1 }', "fare.price += 1"],
+])("a store with %s brings decimal.js", async (_what, state, act) => {
+  const model = `valueObject Fare { row: string  price: money }${MODEL.replace(
+    "component Pin",
+    `store Desk { state { ${state} } action go() { ${act} } }
+    component Pin`,
+  )}`;
+  const pkg = [...(await generateSystemFiles(model))].find(([p]) => p === "w/package.json")![1];
+  expect(JSON.parse(pkg).dependencies).toHaveProperty("decimal.js");
 });

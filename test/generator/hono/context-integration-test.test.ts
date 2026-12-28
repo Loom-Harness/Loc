@@ -41,10 +41,27 @@ describe("Hono: context integration test emission (Phase 3a)", () => {
     expect(f).toContain('?? "postgres://postgres:postgres@localhost:5432/api" });');
     expect(files.get("db-init/00-create-databases.sql")).toContain('CREATE DATABASE "api"');
     expect(f).toContain(
-      'await migrate(drizzle(pool, { schema }), { migrationsFolder: "./migrations" });',
+      'await migrate(drizzle(pool, { schema: schema }), { migrationsFolder: "./migrations" });',
     );
     expect(f).toContain("repos = { order: new OrderRepository(work) };");
     expect(f).toContain('describe("Ordering (integration)"');
+  });
+
+  // What the MikroORM test does is run by `scripts/context-integration-e2e.sh`;
+  // this holds that it names nothing a MikroORM project does not have.
+  it("connects through the project's own adapter under `persistence: mikroorm`", async () => {
+    const files = await generateSystemFiles(
+      SRC.replace("platform: node ", "platform: node { persistence: mikroorm } "),
+    );
+    const f = get(files, "test/ordering.integration.test.ts")!;
+    expect(f).not.toMatch(/drizzle|host\/schema|from "pg"/);
+    const deps = JSON.parse(get(files, "api/package.json")!).dependencies;
+    const packages = [...f.matchAll(/from "([^."][^"]*)"/g)].map((m) => m[1]!);
+    expect(packages.filter((p) => p !== "vitest")).toEqual(["@mikro-orm/postgresql"]);
+    expect(deps).toHaveProperty("@mikro-orm/postgresql");
+    const local = [...f.matchAll(/(?:from |import\()"\.\.\/([^"]+)"/g)].map((m) => m[1]!);
+    expect(local).toContain("mikro-orm.config");
+    expect(local.filter((m) => !files.has(`api/${m}.ts`))).toEqual([]);
   });
 
   it("emits nothing for a context with no integration test", async () => {
@@ -172,8 +189,7 @@ describe("Hono: context integration test imports the value objects / enums its b
       ) ?? "";
     expect(f).toContain("new Berth(s.id, 3)");
     expect(f).toContain("Size.Large");
-    expect(f).toContain('import { Berth } from "../host/value-objects";');
-    expect(f).toContain('import { Size } from "../host/value-objects";');
+    expect(f).toMatch(/import \{\s*Berth,\s*Size,?\s*\} from "\.\.\/host\/value-objects";/);
   });
 
   it("imports neither when the body names neither", async () => {

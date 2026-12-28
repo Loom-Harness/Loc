@@ -16,6 +16,7 @@ import type {
   EnrichedBoundedContextIR,
   ExprIR,
 } from "../../../ir/types/loom-ir.js";
+import { columnOf } from "../../../ir/util/column-name.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
 import {
   idColumnVsOperatingTenant,
@@ -28,6 +29,7 @@ import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
 import { nestedKey, snake } from "../../../util/naming.js";
+import { jsLongLiteral } from "../../_expr/js-long.js";
 import { MAKE_INTERVAL_ARG, temporalInterval } from "../../_expr/pg-interval.js";
 import { pgRoundHalfEven } from "../../_expr/pg-intrinsics.js";
 import { renderPrincipalMembership, renderPrincipalTest } from "../../_expr/principal-term.js";
@@ -42,7 +44,6 @@ import {
   mayBeNull,
 } from "../filter-operand.js";
 import { markAdmitted, storedRowType } from "../marked-rows.js";
-import { spelledForCaller } from "../open-repository.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import {
@@ -79,7 +80,7 @@ const N = DOMAIN_NAMES.ts;
  * GENERATED project, invisible to the toolchain's own `tsc`).
  */
 
-export const AMBIENT_PRINCIPAL = "requireCurrentUser()";
+export const AMBIENT_PRINCIPAL = `${T.requireCurrentUser}()`;
 
 const FILTER_OP: Record<string, string> = {
   "<": "$lt",
@@ -102,6 +103,13 @@ function thisFieldColumn(e: ExprIR): string | null {
   if (e.kind === "member" && e.receiver.kind === "member" && e.receiver.receiver.kind === "this")
     return nestedKey(e.receiver.member, e.member);
   return null;
+}
+
+/** The SQL column of what {@link thisFieldColumn} names, for a raw fragment. */
+function thisColumnSql(e: ExprIR): string | null {
+  const name = thisFieldColumn(e);
+  const type = e.kind === "member" ? e.memberType : e.kind === "ref" ? e.type : undefined;
+  return name !== null && type ? mikroIdent(columnOf({ name, type })) : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -186,8 +194,8 @@ interface MikroRawFragment {
 
 function mikroColumnSql(e: ExprIR, params: string[], acc: string): string | null {
   const inner = e.kind === "paren" ? e.inner : e;
-  const col = thisFieldColumn(inner);
-  if (col !== null) return mikroIdent(snake(col));
+  const col = thisColumnSql(inner);
+  if (col !== null) return col;
   if (inner.kind === "method-call" && inner.receiverType.kind === "primitive") {
     const sig = intrinsicFor(inner.receiverType.name, inner.member);
     const render = MIKRO_INTRINSIC_SQL[intrinsicKey(inner.receiverType.name, inner.member)];
@@ -439,10 +447,11 @@ function filterValue(e: ExprIR, acc: string): string {
         case "bool":
           return e.value;
         case "int":
-        case "long":
         case "decimal":
         case "money":
           return e.value;
+        case "long":
+          return jsLongLiteral(e.value);
         // `{ col: null }` / `{ col: { $ne: null } }` — MikroORM renders a null
         // operand as `IS NULL` / `IS NOT NULL`, the same SQL the drizzle and
         // EF Core lowerings emit for `== null` / `!= null`.
@@ -550,7 +559,7 @@ function predicateEntry(
   if (inner.kind === "unary" && inner.op === "!") {
     const negCol = booleanColumnName(inner.operand);
     if (negCol) return `${negCol}: false`;
-    return `$not: ${mikroFilterSymbols(inner.operand, acc, assocs, aggs)}`;
+    return `$not: ${whereToMikroFilter(inner.operand, acc, assocs, aggs)}`;
   }
   // `this.<refColl>.contains(x)` — membership over an `X id[]` reference
   // collection, which persists as a join TABLE rather than a column, so it is
@@ -592,7 +601,7 @@ function predicateEntry(
   }
   const held = principalMembership(inner);
   if (held)
-    return `[raw(${renderPrincipalMembership(held, acc, (v) => filterValue(v, acc))} ? "1 = 1" : "1 = 0")]: []`;
+    return `[${T.raw}(${renderPrincipalMembership(held, acc, (v) => filterValue(v, acc))} ? "1 = 1" : "1 = 0")]: []`;
   if (inner.kind === "binary" && (inner.op === "==" || FILTER_OP[inner.op] !== undefined)) {
     return comparisonEntry(inner, acc);
   }
@@ -710,7 +719,7 @@ function isBooleanCombination(e: ExprIR): boolean {
 }
 
 /** `e` as a FilterQuery literal, each imported name a symbol. */
-export function mikroFilterSymbols(
+export function whereToMikroFilter(
   e: ExprIR,
   acc: string = `${T.requireCurrentUser}()`,
   /** The owning aggregate's reference-collection associations — needed only to
@@ -733,25 +742,14 @@ export function mikroFilterSymbols(
       : conjuncts.map((c) => predicateEntry(c, acc, assocs, aggs));
     if (entries && new Set(entries.map(entryKey)).size === entries.length)
       return `{ ${entries.join(", ")} }`;
-    return `{ $and: [${conjuncts.map((c) => mikroFilterSymbols(c, acc, assocs, aggs)).join(", ")}] }`;
+    return `{ $and: [${conjuncts.map((c) => whereToMikroFilter(c, acc, assocs, aggs)).join(", ")}] }`;
   }
   if (inner.kind === "binary" && inner.op === "||") {
     return `{ $or: [${orBranches(inner)
-      .map((b) => mikroFilterSymbols(b, acc, assocs, aggs))
+      .map((b) => whereToMikroFilter(b, acc, assocs, aggs))
       .join(", ")}] }`;
   }
   return `{ ${predicateEntry(inner, acc, assocs, aggs)} }`;
-}
-
-/** {@link mikroFilterSymbols} in plain text, for a module that keeps its own
- *  import lines. */
-export function whereToMikroFilter(
-  e: ExprIR,
-  acc: string = AMBIENT_PRINCIPAL,
-  assocs: readonly AssociationIR[] = [],
-  aggs: readonly EnrichedAggregateIR[] = [],
-): string {
-  return spelledForCaller(mikroFilterSymbols(e, acc, assocs, aggs));
 }
 
 // ---------------------------------------------------------------------------
@@ -853,11 +851,13 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
  *  row, `<row>.<col>` / `<row>.<vo>.<sub>` on a quantified one. */
 function rawColumnSql(e: ExprIR, sc: ExistsSqlScope): string | null {
   const x = e.kind === "paren" ? e.inner : e;
-  const outerCol = thisFieldColumn(x);
-  if (outerCol !== null) return `${sc.outer}.${mikroIdent(snake(outerCol))}`;
+  const outerCol = thisColumnSql(x);
+  if (outerCol !== null) return `${sc.outer}.${outerCol}`;
   if (x.kind === "member" && x.receiver.kind === "ref" && x.receiver.refKind === "row") {
     const alias = sc.rows.get(x.receiver.name);
-    return alias ? `${alias}.${mikroIdent(snake(x.member))}` : null;
+    return alias
+      ? `${alias}.${mikroIdent(columnOf({ name: x.member, type: x.memberType }))}`
+      : null;
   }
   if (
     x.kind === "member" &&
@@ -866,7 +866,9 @@ function rawColumnSql(e: ExprIR, sc: ExistsSqlScope): string | null {
     x.receiver.receiver.refKind === "row"
   ) {
     const alias = sc.rows.get(x.receiver.receiver.name);
-    return alias ? `${alias}.${mikroIdent(snake(`${x.receiver.member}_${x.member}`))}` : null;
+    return alias
+      ? `${alias}.${mikroIdent(columnOf({ name: `${x.receiver.member}_${x.member}`, type: x.memberType }))}`
+      : null;
   }
   return null;
 }

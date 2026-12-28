@@ -28,7 +28,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            workflow bumpCredit transactional {
+            workflow bumpCredit transactional: default {
       create(customerId: Customer id, amount: decimal) {
               send AddCredit { id: customerId, amount: amount }
             }
@@ -67,7 +67,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            workflow bumpCredit transactional(readCommitted) {
+            workflow bumpCredit transactional: readCommitted {
       create(customerId: Customer id, amount: decimal) {
               send AddCredit { id: customerId, amount: amount }
             }
@@ -143,7 +143,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            workflow bumpCredit transactional {
+            workflow bumpCredit transactional: default {
       create(customerId: Customer id, amount: decimal) {
               send AddCredit { id: customerId, amount: amount }
             }
@@ -191,7 +191,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            workflow bumpCredit transactional {
+            workflow bumpCredit transactional: default {
       create(customerId: Customer id, amount: decimal) {
               send AddCredit { id: customerId, amount: amount }
             }
@@ -222,7 +222,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
 
   // node: the drizzle and MikroORM adapters spell the level differently, but
   // both must resolve it the same way the other backends do — the workflow's
-  // own `transactional(<level>)`, else its context's state dataSource default.
+  // own `transactional: <level>`, else its context's state dataSource default.
   // String tier: the isolation option is wiring no booted leg observes.
   const nodeModel = (platform: string, workflowHeader: string, dsIsolation = "serializable") =>
     bindUiApis(`
@@ -258,19 +258,19 @@ describe("resource isolationLevel — end-to-end emit", () => {
   };
 
   it("node (drizzle) transactional workflow picks up the dataSource's isolationLevel", async () => {
-    const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional"));
+    const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional: default"));
     expect(body).toMatch(/work\.transaction\(async \(work\) => \{[\s\S]*\}, "serializable"\)/);
   });
 
   it("node (mikroorm) transactional workflow picks up the dataSource's isolationLevel", async () => {
     const body = await nodeWorkflows(
-      nodeModel("node { persistence: mikroorm }", "bumpCredit transactional"),
+      nodeModel("node { persistence: mikroorm }", "bumpCredit transactional: default"),
     );
     expect(body).toMatch(/\}, "serializable"\)/);
   });
 
   it("node workflow's explicit isolation overrides the dataSource default", async () => {
-    const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional(repeatableRead)"));
+    const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional: repeatableRead"));
     expect(body).toMatch(/\}, "repeatable read"\)/);
     expect(body).not.toMatch(/"serializable"/);
   });
@@ -297,7 +297,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
   ];
   for (const [platform, pinned] of cases) {
     it(`${platform}: only a transactional workflow pins the dataSource isolationLevel`, async () => {
-      const tx = await allFiles(platform, "bumpCredit transactional");
+      const tx = await allFiles(platform, "bumpCredit transactional: default");
       expect(tx.some(([, body]) => pinned.test(body))).toBe(true);
       const plain = await allFiles(platform, "bumpCredit");
       expect(plain.filter(([, body]) => pinned.test(body)).map(([k]) => k)).toEqual([]);

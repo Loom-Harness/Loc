@@ -7,7 +7,7 @@
 //      carry the raw Guid/UUID), so the probe answered
 //      `{"agentId": {"value": "…"}}`.
 //   2. A REQUIRED `string` claim absent from the token.  node rejects the
-//      token (`REQUIRED_CLAIMS`); .NET (`?? string.Empty`) and java
+//      token (`CLAIMS`); .NET (`?? string.Empty`) and java
 //      (`claimStringOrEmpty`) substituted "", and python / elixir checked no
 //      user claim at all — a principal whose required `team` is ""/None.
 //      Every backend now rejects (→ 401) over the same required set: the
@@ -66,20 +66,17 @@ function file(files: Map<string, string>, pattern: RegExp): string {
 
 const REQUIRED = ["sub", "role", "team", "homeAgent"];
 
-/** The claim paths named by a generated required-claims list (each entry is a
- *  bare path or a `(path, format)` pair — the format is another gate's concern). */
-function requiredPaths(source: string, decl: RegExp): string[] {
-  const body = decl.exec(source)?.[1];
-  if (body === undefined) throw new Error(`no required-claims list matched ${decl}`);
-  return [...body.matchAll(/"([A-Za-z.]+)"/g)]
-    .map((m) => m[1] as string)
-    .filter((s) => s !== "uuid");
+/** The claim paths the generated verifier's `CLAIMS` table marks required. */
+function requiredPaths(source: string): string[] {
+  const table = /^const CLAIMS: [\s\S]*?\)\[\] = \[([\s\S]*?)\n\];/m.exec(source)?.[1];
+  if (table === undefined) throw new Error("no CLAIMS table in the verifier");
+  return [...table.matchAll(/\["([^"]+)", [^,\]]+, "required"\]/g)].map((m) => m[1] as string);
 }
 
 describe("auth parity: /auth/me id claims are bare; a required string claim is required", () => {
-  it("node: REQUIRED_CLAIMS names every required scalar claim", async () => {
+  it("node: the claims table requires every required scalar claim", async () => {
     const v = file(await generateSystemFiles(src("node")), /auth\/oidc\.ts$/);
-    expect(requiredPaths(v, /const REQUIRED_CLAIMS[^\n]*= \[(.*)\];/)).toEqual(REQUIRED);
+    expect(requiredPaths(v)).toEqual(REQUIRED);
   });
 
   it("the bundled realm seeds every required non-sub claim on the demo user", async () => {

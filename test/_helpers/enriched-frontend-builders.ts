@@ -20,24 +20,32 @@ import type {
   FrontendRecord,
 } from "../../src/generator/_frontend/aggregate-model.js";
 import type { ClientFind } from "../../src/generator/_frontend/contract.js";
+import { workflowLanding } from "../../src/generator/_frontend/workflow-landing.js";
 import type { WorkflowPageObjectResolver } from "../../src/generator/_frontend/workflow-page-object.js";
-import { collectUsedTypes } from "../../src/generator/_frontend/zod-schemas.js";
 import { createRequestFields } from "../../src/ir/plan/create-request.js";
 import { unionReturn } from "../../src/ir/stdlib/unions.js";
 import {
   type AggregateIR,
   aggregateUsesMoneyDeep,
   type BoundedContextIR,
+  type EnumIR,
   type ExprIR,
   isPayloadDeclKind,
   type TypeIR,
+  type ValueObjectIR,
 } from "../../src/ir/types/loom-ir.js";
 import { emitsRestCreate } from "../../src/ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../src/ir/util/containment-parent.js";
 import { isPermissionQueryOp, operationFormParams } from "../../src/ir/util/op-gates.js";
 import type { PageNameCtx } from "../../src/ir/util/page-kind.js";
-import { collectReachableTypes, valueObjectPool } from "../../src/ir/util/reachable-types.js";
+import {
+  collectReachableTypes,
+  enumPool,
+  orderValueObjectsByDependency,
+  valueObjectPool,
+} from "../../src/ir/util/reachable-types.js";
 import { requestNamesForContexts } from "../../src/ir/util/request-names.js";
+import { workflowResultSegment } from "../../src/ir/util/workflow-command-route.js";
 import { snake, upperFirst } from "../../src/util/naming.js";
 
 const field = (f: {
@@ -92,6 +100,31 @@ function unionSurface(
   return { records: [...records.values()], types };
 }
 
+/** Every value object and enum `agg`'s own surface reaches, a value object after
+ *  those its fields name. */
+function collectUsedTypes(
+  agg: AggregateIR,
+  repo: { readonly finds: readonly { readonly params: readonly { type: TypeIR }[] }[] } | undefined,
+  ctx: BoundedContextIR,
+): { valueObjects: ValueObjectIR[]; enums: EnumIR[] } {
+  const seeds = function* (): Generator<TypeIR> {
+    for (const f of agg.fields) yield f.type;
+    for (const d of agg.derived) yield d.type;
+    for (const op of agg.operations) for (const p of op.params) yield p.type;
+    for (const f of repo?.finds ?? []) for (const p of f.params) yield p.type;
+    for (const part of agg.parts) {
+      for (const f of part.fields) yield f.type;
+      for (const d of part.derived) yield d.type;
+    }
+  };
+  const pool = valueObjectPool(ctx);
+  const { valueObjects, enums } = collectReachableTypes(seeds(), pool);
+  return {
+    valueObjects: orderValueObjectsByDependency(pool.filter((v) => valueObjects.has(v.name))),
+    enums: enumPool(ctx).filter((e) => enums.has(e.name)),
+  };
+}
+
 /** The model of `agg` built from its enriched node and declaring context. */
 export function frontendAggregateOf(
   agg: AggregateIR,
@@ -99,9 +132,12 @@ export function frontendAggregateOf(
   finds: readonly ClientFind[] = [],
 ): FrontendAggregate {
   const union = unionSurface(agg, ctx);
+  const createFields = createRequestFields(ctx.payloads, agg).map(field);
+  // A create parameter that sets no field is on the request too.
+  const named = [...union.types, ...createFields.map((f) => f.type)];
   const used = collectUsedTypes(
     agg,
-    { finds: [...finds, { params: union.types.map((type) => ({ type })) }] },
+    { finds: [...finds, { params: named.map((type) => ({ type })) }] },
     ctx,
   );
   const pool = valueObjectPool(ctx);
@@ -118,7 +154,7 @@ export function frontendAggregateOf(
     name: agg.name,
     scope: ctx,
     restCreate: emitsRestCreate(agg),
-    createFields: createRequestFields(ctx.payloads, agg).map(field),
+    createFields,
     createChoices: wordChoices(createWireInvariants(ctx.payloads, agg)),
     operations: agg.operations
       .filter((o) => o.visibility === "public")
@@ -127,7 +163,7 @@ export function frontendAggregateOf(
         return {
           name: o.name,
           baseName: `${upperFirst(o.name)}${agg.name}`,
-          segment: snake(o.routeSlug ?? o.name),
+          segment: snake(o.name),
           gated: isPermissionQueryOp(o),
           ...(u ? { union: u.variants } : {}),
           paramCount: o.params.length,
@@ -184,6 +220,16 @@ export function workflowPageObjectsOf(
       }
     }
     if (!bc || !wf) return undefined;
-    return { name: wf.name, params: wf.params, scope: bc, requestBase: names.workflow(wf.name) };
+    const resultSegment = workflowResultSegment(wf);
+    return {
+      landing: workflowLanding(
+        { name: wf.name, ...(resultSegment ? { resultSegment } : {}) },
+        undefined,
+      ),
+      name: wf.name,
+      params: wf.params,
+      scope: bc,
+      requestBase: names.workflow(wf.name),
+    };
   };
 }

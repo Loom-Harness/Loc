@@ -42,8 +42,9 @@ function reading(
   if (type.kind !== "primitive") return undefined;
   switch (type.name) {
     case "int":
-    case "long":
       return via("intParam", "0");
+    case "long":
+      return via("longParam", "0n");
     case "decimal":
       return via("decimalParam", "0");
     case "money":
@@ -82,9 +83,8 @@ export function routeParamPlan(
       decls.push(`  const ${read} = ${r.call};`, `  const ${p.name} = ${r.bind(read)};`);
       unread.push(`${read} === undefined`);
       imports.add(r.reader);
-    } else if (p.name !== "id") {
-      // Text is its own value; a matched route always carries it.  The `id`
-      // of a record page goes to the read hooks as it arrives.
+    } else {
+      // Text is its own value; a matched route always carries it.
       entries.set(p.name, `${p.name} = ""`);
     }
   }
@@ -106,6 +106,13 @@ ${i18nEnabled ? 'import { t } from "../i18n";\n' : ""}
 export function intParam(raw: string | undefined): number | undefined {
   const value = Number(raw);
   return /^-?\\d+$/.test(raw ?? "") && Number.isSafeInteger(value) ? value : undefined;
+}
+
+/** A 64-bit integer: a \`bigint\`, which keeps every digit. */
+export function longParam(raw: string | undefined): bigint | undefined {
+  if (!/^-?\\d+$/.test(raw ?? "")) return undefined;
+  const value = BigInt(raw ?? "");
+  return BigInt.asIntN(64, value) === value ? value : undefined;
 }
 
 export function amountParam(raw: string | undefined): string | undefined {

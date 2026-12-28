@@ -73,6 +73,7 @@ const MINIMAL: Case = {
         page Home {
           route: "/"
           title: "Home"
+          body: Heading { "Home" }
         }
       }
       storage primary { type: postgres }

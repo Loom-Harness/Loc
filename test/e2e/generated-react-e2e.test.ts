@@ -10,6 +10,7 @@ import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
 import { REFUSED_CELL } from "./react-build-cases.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { installPlaywrightChromium } from "./support/playwright-install.js";
+import { startSessionStandIn } from "./support/session-stand-in.js";
 
 // ---------------------------------------------------------------------------
 // Runtime e2e for the React frontend (test-parity audit, finding F3).
@@ -27,8 +28,9 @@ import { installPlaywrightChromium } from "./support/playwright-install.js";
 // the bundle, serve it with `vite preview`, and run the SPA's own emitted
 // Playwright smoke spec (every param-less page navigates and loads)
 // against it.  Pure client-side: the smoke checks routing + the SPA shell,
-// no backend needed (API calls may 404 against no server; the smoke only
-// asserts navigation + a visible body).
+// no backend needed.  `console_web` signs its users in, so a stand-in behind the
+// preview server's `/api` proxy answers the session probe with one, and every
+// other call with 404; the suite's own IdP login is off (E2E_SIGN_IN).
 //
 // Opt-in — heavy (npm installs + a Playwright browser download).  Run with
 // `LOOM_REACT_E2E=1 npx vitest run test/e2e/generated-react-e2e.test.ts`
@@ -128,11 +130,17 @@ describe.skipIf(!ENABLED)("generated react project runs (vite preview + Playwrig
     expect(fs.existsSync(path.join(project, "dist", "index.html")), "vite build output").toBe(true);
 
     // Serve the built static bundle with `vite preview` on a free port.
+    const session = startSessionStandIn(await freePort());
     const port = await freePort();
     const preview = spawn(
       "npx",
       ["vite", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
-      { cwd: project, stdio: "pipe", detached: true },
+      {
+        cwd: project,
+        stdio: "pipe",
+        detached: true,
+        env: { ...process.env, ...session.env },
+      },
     );
     try {
       const baseUrl = `http://127.0.0.1:${port}`;
@@ -145,8 +153,9 @@ describe.skipIf(!ENABLED)("generated react project runs (vite preview + Playwrig
       expect(fs.existsSync(path.join(e2e, "smoke.spec.ts")), "smoke spec emitted").toBe(true);
       installGeneratedProject(e2e, { timeout: 900_000 });
       installPlaywrightChromium(e2e);
-      run(`E2E_BASE_URL=${baseUrl} npx playwright test smoke.spec.ts`, e2e);
+      run(`E2E_SIGN_IN=off E2E_BASE_URL=${baseUrl} npx playwright test smoke.spec.ts`, e2e);
     } finally {
+      session.stop();
       // Kill the preview process group (detached → negative pid).
       if (preview.pid !== undefined) {
         try {

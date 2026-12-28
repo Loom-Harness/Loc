@@ -28,6 +28,7 @@ import {
   renderJsIntrinsic,
   usesDecimalBinding,
 } from "../../../src/generator/_expr/js-intrinsics.js";
+import { JS_LONG_INTRINSICS } from "../../../src/generator/_expr/js-long.js";
 import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import { TS_INTRINSIC_RENDERERS } from "../../../src/generator/typescript/render-expr.js";
 import { INTRINSIC_SIGNATURES, intrinsicKey } from "../../../src/util/intrinsics.js";
@@ -162,14 +163,16 @@ describe("cross-surface agreement — page body vs aggregate derived", () => {
   it("every catalogue intrinsic the frontend renders matches the backend snippet", async () => {
     // Structural, not per-generation: both tables come from one factory and
     // differ only in how they spell decimal.js's `Decimal` (the node table
-    // through its import symbol), so once that is spelled they agree exactly.
+    // through its import symbol), so once that is spelled they agree exactly,
+    // but for the `long` rows both live targets lay over the shared table.
     expect(Object.keys(JS_INTRINSIC_RENDERERS)).toEqual(Object.keys(TS_INTRINSIC_RENDERERS));
     for (const sig of INTRINSIC_SIGNATURES) {
       const key = intrinsicKey(sig.receiver, sig.name);
       const js = JS_INTRINSIC_RENDERERS[key];
       expect(js, `no JS snippet for '${key}'`).toBeTypeOf("function");
       const args = ['"yyyy"', '"x"'];
-      expect(spellMarkers(TS_INTRINSIC_RENDERERS[key]!("r", args)), key).toBe(js!("r", args));
+      const live = JS_LONG_INTRINSICS[key] ?? js!;
+      expect(spellMarkers(TS_INTRINSIC_RENDERERS[key]!("r", args)), key).toBe(live("r", args));
     }
   });
 });

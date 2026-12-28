@@ -21,11 +21,13 @@ import type {
   SystemIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { loweredWorkflow } from "../types/lowered.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { walkStmtsDeep, workflowEmits } from "../util/walk.js";
 import { observersOf } from "./observers.js";
 
-function readIsRowRuled(ctx: BoundedContextIR, agg: AggregateIR): boolean {
+/** Some signed-in callers of the tenant may not read every row of `agg`. */
+export function readIsRowRuled(ctx: BoundedContextIR, agg: AggregateIR): boolean {
   return (ctx.policyReadLevels ?? []).some(
     (l) =>
       l.aggregate === agg.name &&
@@ -80,10 +82,9 @@ export function gatedRaiser(
 ): PolicyReadGateIR | undefined {
   let gate: PolicyReadGateIR | undefined;
   for (const ctx of contexts) {
-    const bodies = [...ctx.commandHandlers.map((h) => h.statements)];
     if (
       ctx.workflows.some((w) => raisedByWorkflow(w).has(event)) ||
-      bodies.some((b) => workflowEmits(b).some((e) => e.eventName === event))
+      raisedByHandlers(ctx).has(event)
     )
       return undefined;
     for (const agg of ctx.aggregates) {
@@ -96,8 +97,16 @@ export function gatedRaiser(
   return gate;
 }
 
+/** The events the command handlers of `ctx` raise themselves.  No row stands behind
+ *  such an event, so no read gate says who may hear of it. */
+export function raisedByHandlers(ctx: BoundedContextIR): Set<string> {
+  return new Set(
+    ctx.commandHandlers.flatMap((h) => workflowEmits(h.statements).map((e) => e.eventName)),
+  );
+}
+
 /** The events a workflow raises, from any of its bodies. */
-function raisedByWorkflow(wf: WorkflowIR): Set<string> {
+export function raisedByWorkflow(wf: WorkflowIR): Set<string> {
   const bodies = [
     ...wf.creates.map((c) => c.statements),
     ...wf.subscriptions.map((s) => s.statements),
@@ -122,8 +131,9 @@ export function eventReadGates(ctx: BoundedContextIR): Map<string, readonly Expr
     for (const name of raisedBy(agg)) add(name, gate);
   }
   for (const wf of ctx.workflows) {
-    if (!wf.instanceReadGate) continue;
-    for (const name of raisedByWorkflow(wf)) add(name, wf.instanceReadGate);
+    const { instanceReadGate } = loweredWorkflow(wf);
+    if (!instanceReadGate) continue;
+    for (const name of raisedByWorkflow(wf)) add(name, instanceReadGate);
   }
   return out;
 }

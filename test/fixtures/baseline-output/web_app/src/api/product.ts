@@ -1,8 +1,9 @@
 // Auto-generated.  Do not edit by hand.
 import { z } from "zod";
 import { moneyText } from "../lib/schemas";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, ifMatch, pathSegment } from "./client";
+import { useQuery } from "@tanstack/react-query";
+import { useWrite } from "../lib/write";
+import { api, pathSegment } from "./client";
 
 export const CurrencySchema = z.enum(["AED", "AFN", "ALL", "AMD", "ANG", "AOA", "ARS", "AUD", "AWG", "AZN", "BAM", "BBD", "BDT", "BGN", "BHD", "BIF", "BMD", "BND", "BOB", "BRL", "BSD", "BTN", "BWP", "BYN", "BZD", "CAD", "CDF", "CHF", "CLP", "CNY", "COP", "CRC", "CUP", "CVE", "CZK", "DJF", "DKK", "DOP", "DZD", "EGP", "ERN", "ETB", "EUR", "FJD", "FKP", "GBP", "GEL", "GHS", "GIP", "GMD", "GNF", "GTQ", "GYD", "HKD", "HNL", "HTG", "HUF", "IDR", "ILS", "INR", "IQD", "IRR", "ISK", "JMD", "JOD", "JPY", "KES", "KGS", "KHR", "KMF", "KPW", "KRW", "KWD", "KYD", "KZT", "LAK", "LBP", "LKR", "LRD", "LSL", "LYD", "MAD", "MDL", "MGA", "MKD", "MMK", "MNT", "MOP", "MRU", "MUR", "MVR", "MWK", "MXN", "MYR", "MZN", "NAD", "NGN", "NIO", "NOK", "NPR", "NZD", "OMR", "PAB", "PEN", "PGK", "PHP", "PKR", "PLN", "PYG", "QAR", "RON", "RSD", "RUB", "RWF", "SAR", "SBD", "SCR", "SDG", "SEK", "SGD", "SHP", "SLE", "SOS", "SRD", "SSP", "STN", "SVC", "SYP", "SZL", "THB", "TJS", "TMT", "TND", "TOP", "TRY", "TTD", "TWD", "TZS", "UAH", "UGX", "USD", "UYU", "UZS", "VES", "VND", "VUV", "WST", "XAF", "XCD", "XCG", "XOF", "XPF", "YER", "ZAR", "ZMW", "ZWG"]);
 export const MoneySchema = z.object({
@@ -90,36 +91,20 @@ export function useProductById(id: string | undefined) {
 }
 
 export function useCreateProduct() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: CreateProductRequest) => {
-      const response = await api.post(`/products`, input);
-      return z.object({ id: z.string() }).parse(response);
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["products"] }),
+  return useWrite(async (_to, input: CreateProductRequest, headers) => {
+    const response = await api.post(`/products`, input, headers);
+    return z.object({ id: z.string() }).parse(response);
   });
 }
 
 export function useDeleteProduct() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      await api.delete(`/products/${pathSegment(id)}`);
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["products"] }),
+  return useWrite(async (to, _input: void, headers) => {
+    await api.delete(`/products/${pathSegment(to.id)}`, headers);
   });
 }
 
-export function useUpdateProduct(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: UpdateProductRequest) => {
-      const loaded = queryClient.getQueryData<ProductResponse>(["products", id]);
-      await api.post(`/products/${pathSegment(id)}/update`, input, ifMatch(loaded?.rowVersion));
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["products", id] });
-      queryClient.invalidateQueries({ queryKey: ["products"] });
-    },
-  });
+export function useUpdateProduct() {
+  return useWrite(async (to, input: UpdateProductRequest, headers) => {
+    await api.post(`/products/${pathSegment(to.id)}/update`, input, headers);
+  }, (to) => ["products", to.id]);
 }

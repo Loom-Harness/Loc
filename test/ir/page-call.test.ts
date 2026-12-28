@@ -347,6 +347,14 @@ language Domain { term Order { plural: Orders } }
     expect(found.join("\n")).toMatch(/loom\.api-call-argument: .*neither/);
   });
 
+  it("warns, and does not refuse, when no arm answers the error variant", async () => {
+    const src = form('SalesApi.shipOrder, onResult: r => match r { Order o => toast("Shipped") }');
+    const found = validateLoomModel(await lowered(src)).filter(
+      (d) => d.code === "loom.match-non-exhaustive",
+    );
+    expect(found.map((d) => d.severity)).toEqual(["warning"]);
+  });
+
   it("refuses a form over a T-or-E write that leaves the result unmatched", async () => {
     const found = await problems("SalesApi.shipOrder");
     expect(found).toHaveLength(1);
