@@ -43,6 +43,8 @@ const ALLOWED: Record<string, string> = {
   "src/language/type-system.ts:suffixType": "`typingFor(suffix).synthAt(suffix)`",
   "src/language/lsp/member-refs.ts:receiverTypeForSuffix":
     "the head's `typeOf` or the previous suffix's `suffixType` — both the pass's",
+  "src/ir/lower/lower-expr.ts:tenantType":
+    "the type of `currentTenant`: the id of the registry the node's tenancy names",
   "src/language/literal-slot.ts:literalSlot":
     "the declared type of the slot a literal stands in; a `match` around it reads `typingFor(whole).typeAt(whole)`",
   "src/language/literal-slot.ts:builtinArgumentType":

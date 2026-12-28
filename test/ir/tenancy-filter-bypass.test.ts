@@ -42,7 +42,7 @@ function sys(opts: {
   return `
 system S {
   roles { admin }
-  user { id: guid  orgId: string  role: string }
+  user { id: guid  orgId: Org id  role: string }
   auth { enforcement: ${opts.enforcement ?? "opt"}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain Ops { tenancy using Org context Work has handlers {
     aggregate Org is optimisticallyConcurrent, has crud { name: string }
@@ -122,7 +122,7 @@ describe("loom.tenancy-filter-bypass — the tenancy escape hatch is loud", () =
     const { errors, bypass } = await diagnose(`
 system S {
   roles { admin }
-  user { id: guid  orgId: string }
+  user { id: guid  orgId: Org id }
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain Ops { tenancy using Org context Work has handlers {
     aggregate Org is optimisticallyConcurrent, has crud { name: string }

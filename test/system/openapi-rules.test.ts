@@ -92,7 +92,6 @@ describe("x-rules on the exit fixture", () => {
     });
     expect(op(doc!, "get", "/api/organizations/{id}")["x-rules"]).toMatchObject({
       tenancy: "registry",
-      selfScope: "guid-from-string",
     });
     // A delete checks no invariant and admits no reference.
     const del = op(doc!, "delete", "/api/invoices/{id}")["x-rules"];

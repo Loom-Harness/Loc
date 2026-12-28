@@ -106,10 +106,10 @@
         "items": [
           {
             "doc": "<uuid>",
-            "granteeKind": "Org",
+            "granteeKind": "Partner",
             "id": "<volatile:key>",
             "revoked": false,
-            "tenant": "<uuid>",
+            "partner": "<uuid>",
             "user": null,
             "write": false
           }

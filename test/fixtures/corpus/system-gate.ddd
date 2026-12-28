@@ -7,7 +7,7 @@
 // refuses it.  A request principal reads the same gates as written.  The
 // deployable platform is substituted per leg.
 system SystemGate {
-  user { id: string  tenantId: string  permissions: string[] }
+  user { id: string  tenantId: Org id  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -85,7 +85,7 @@ system SystemGate {
   }
 
   test e2e "a gate admits the system principal only through isSystem" against d {
-    as { id: "alice", tenantId: "acme", permissions: [] }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
     let c = DeskApi.createCard(title: "one")
     DeskApi.fileCard(id: c.id)
 
@@ -105,7 +105,7 @@ system SystemGate {
     // The request principal passes the same gate as written.
     DeskApi.markCard(id: c.id)
     expect(DeskApi.getCardById(id: c.id).state).toBe("marked")
-    as { id: "bob", tenantId: "acme", permissions: ["core.blocked"] }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.blocked"] }
     expect(DeskApi.markCard(id: c.id)).toThrow(403)
   }
 }

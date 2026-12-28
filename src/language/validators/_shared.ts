@@ -19,10 +19,12 @@ import { type AstNode, AstUtils } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { aggregateServesHistory } from "../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
+import { isIdText } from "../../util/uuid-wire.js";
 import {
   type Aggregate,
   type DerivedProp,
   type EntityPart,
+  type Expression,
   type FunctionDecl,
   type Invariant,
   isBoundedContext,
@@ -39,6 +41,7 @@ import {
   isProperty,
   isQueryHandler,
   isRetrieval,
+  isStringLit,
   isUnaryExpr,
   type LValue,
   type Subdomain,
@@ -146,6 +149,17 @@ export function canPromoteLiteralTo(
   if (!expr) return false;
   if (target.kind !== "primitive") return false;
   return canPromoteAstLitTo(expr, target.name);
+}
+
+/** A string literal that is a well-formed id, compared with an `X id`: the one
+ *  text an id compares with. */
+export function isIdLiteralFor(expr: Expression | undefined, target: Ty): boolean {
+  return isStringLit(expr) && isIdText(expr.value) && isIdTy(target);
+}
+
+/** `X id` or `X id?`. */
+export function isIdTy(t: Ty): boolean {
+  return (t.kind === "optional" ? t.inner : t).kind === "id";
 }
 
 /** Inner gate used by both `canPromoteLiteralTo` (top-level checks)

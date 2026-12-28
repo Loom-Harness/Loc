@@ -16,7 +16,7 @@ const model = (
   bindUiApis(`
 system Shop {
   roles { customer }
-  user { id: string  tenantId: string  role: string  customerId: string }
+  user { id: string  tenantId: Org id  role: string  customerId: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org

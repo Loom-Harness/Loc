@@ -20,11 +20,11 @@ import { contextReadsTenantContext, registryContextName } from "../../util/curre
 import { lifecycleGates } from "../../util/op-gates.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import {
+  claimNamesRegistry,
   classifyTenantStance,
   hasTenantOwned,
   hasTenantRegistry,
   TENANT_OWNED_CAPABILITY,
-  tenancyClaimBinding,
 } from "../../util/tenant-stance.js";
 import { constructibleAggregates } from "./aggregate-constructible-checks.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -714,59 +714,24 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
   // re-check needed (an unresolved ref lowers with its `$refText`, and the
   // lookups below simply find no aggregate and skip).
   if (tenancy) {
-    // The derived registry self-scope filter compares
-    // `<Registry>.id == currentUser.<claim>` — the `tenantId ≡
-    // <Registry>.id` identity — so the claim's declared type must bind
-    // against the registry's guid id: a `guid` claim always works, and a
-    // `string` claim binds as a guid at each backend's accessor site
-    // (`tenancyClaimBinding`).  Anything else can't compare on any backend —
-    // reject with the fix spelled out rather than emitting a filter that
-    // never matches (or doesn't compile).
+    // The claim names a row of the registry, so it is declared `<Registry> id`:
+    // the tenant stamp and the tenant filters copy and compare it as that id.
     const registry = sys.subdomains
       .flatMap((mod) => mod.contexts)
       .flatMap((ctx) => ctx.aggregates)
       .find((a) => a.name === tenancy.registryName);
     const claimType = sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type;
-    if (registry && claimType && tenancyClaimBinding(claimType) === "mismatch") {
+    if (registry && claimType && !claimNamesRegistry(claimType, registry.name)) {
       diags.push({
         severity: "error",
         code: "loom.tenancy-claim-type-mismatch",
         message: diagMessage("loom.tenancy-claim-type-mismatch", {
-          name: sys.name,
           claimField: tenancy.claimField,
           claimType: typeName(claimType),
           registryName: registry.name,
         }),
         source: `${sys.name}/tenancy`,
       });
-    }
-
-    // tenantOwned claim-type gate (1b-tail): the capability's provided field
-    // is `tenantId: string`, and its stamp/filter compare that field to the
-    // claim — a non-string claim (`tenantId: guid`) makes `string == Guid`
-    // comparisons that mis-compile the typed backends (.NET/Java).  The
-    // registry's own comparison handles guid claims (same-typed against
-    // the registry's guid id), so this only fires when a `tenantOwned` aggregate exists.
-    // The proper fix — claim-typed capability fields — is future work; until
-    // then, string claims carry guid VALUES fine (the tenant id round-trips as
-    // text), so the suggested fix costs nothing.
-    const claimIsString = claimType?.kind === "primitive" && claimType.name === "string";
-    if (claimType && !claimIsString) {
-      const anyOwned = sys.subdomains.some((mod) =>
-        mod.contexts.some((ctx) => ctx.aggregates.some((a) => hasTenantOwned(a))),
-      );
-      if (anyOwned) {
-        diags.push({
-          severity: "error",
-          code: "loom.tenant-owned-claim-type",
-          message: diagMessage("loom.tenant-owned-claim-type", {
-            name: sys.name,
-            claimField: tenancy.claimField,
-            claimType: typeName(claimType),
-          }),
-          source: `${sys.name}/tenancy`,
-        });
-      }
     }
   }
 

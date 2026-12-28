@@ -10,7 +10,7 @@ import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
 const system = (policy: string): string => `
 system Mem {
   roles { admin grants [membersManage] }
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org { membership using Member(manage: membersManage) }
@@ -19,7 +19,7 @@ system Mem {
     context People has handlers {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned { }
-      policy { write Org requires currentUser.tenantId == "root"  ${policy} }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000a1"  ${policy} }
     }
   }
   api MemApi has routes(of: Core)
@@ -42,7 +42,11 @@ describe("the membership erasure request's reads", () => {
   });
 
   it("are the author's to open", async () => {
-    expect(await listGate('read MemberErasure requires currentUser.tenantId == "root"')).toEqual({
+    expect(
+      await listGate(
+        'read MemberErasure requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000a1"',
+      ),
+    ).toEqual({
       closed: false,
       gated: true,
     });

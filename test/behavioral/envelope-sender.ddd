@@ -2,7 +2,7 @@
 // event onto the row it writes, so what a consumer takes from an envelope shows.
 system EnvelopeSender {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

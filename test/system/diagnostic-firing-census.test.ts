@@ -621,13 +621,13 @@ const tenantSourceSys = (opts: {
 }): string =>
   `
 system T {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D { ${opts.tenancy === false ? "" : "tenancy using Org "}context C has handlers {
     aggregate Org has crud { name: string }
     aggregate Note is tenantOwned has crud { text: string }
     seed default raw { Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" } }
-    policy { write Org requires currentUser.tenantId == "root" }
+    policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000a1" }
 ${opts.ctxTest ?? ""}
   } }
 ${opts.extra ?? ""}
@@ -665,7 +665,7 @@ const FIRING_FIXTURES: Record<string, string> = {
   "loom.access-record-builtin": `
 system S {
   roles { support }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Org id  role: string }
   subdomain M { tenancy using Org context C has handlers {
     aggregate Org has crud { name: string }
     aggregate Record is tenantOwned, accessRecord { }
@@ -756,7 +756,7 @@ system EnumAmbiguity {
   // caller credential to forward.
   "loom.anonymous-route-tenant-data": `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain M { tenancy using Org context C has handlers {
     aggregate Org has crud { name: string }
@@ -1070,7 +1070,7 @@ system S {
   // resource leaves the aggregate's by-id read to the database.
   "loom.cache-read-uncached": `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D { tenancy using Org context C has handlers {
     aggregate Org has crud { name: string }
@@ -1190,7 +1190,7 @@ system S {
   "loom.can-write-scope": `
 system S {
   roles { admin auditor }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain D {
     tenancy using Org
     context Orders has handlers, multitenancy {
@@ -1456,7 +1456,7 @@ system WFN {
   "loom.cross-tenant-event-raised": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -1481,7 +1481,7 @@ system S {
   // A ui listens to a shared event (one with no tenant).
   "loom.cross-tenant-event-ui": `
 system RtShop {
-  user { email: string  tenantId: string }
+  user { email: string  tenantId: Org id }
   subdomain Shipping {
     tenancy using Org
     context Fulfillment has handlers {
@@ -1512,7 +1512,7 @@ system RtShop {
   "loom.cross-tenant-rung-ungated": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -1526,7 +1526,7 @@ system S {
   // A row read across tenants and written outside a tenant block.
   "loom.cross-tenant-write": `
 system R {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   subdomain S {
     tenancy using Org
     context C has handlers {
@@ -3547,7 +3547,7 @@ system S {
   // `partnership` applied by hand instead of through the tenancy block.
   "loom.partnership-not-bound": `
 system S {
-  user { id: string  tenantId: string  permissions: string[] }
+  user { id: string  tenantId: Org id  permissions: string[] }
   subdomain M {
     tenancy using Org
     permissions { manage }
@@ -3561,7 +3561,7 @@ system S {
   // The bound aggregate is not tenant-owned: a partnership is a row in each tenant.
   "loom.partnership-not-tenant-owned": `
 system S {
-  user { id: string  tenantId: string  permissions: string[] }
+  user { id: string  tenantId: Org id  permissions: string[] }
   subdomain M {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
@@ -3629,7 +3629,7 @@ system S {
   "loom.policy-cross-tenant-unanchored": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -3668,7 +3668,7 @@ system S {
   "loom.policy-own-no-creator": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -3695,7 +3695,7 @@ system S {
   "loom.policy-row-cycle": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -3714,7 +3714,7 @@ system S {
   "loom.policy-row-not-queryable": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -3729,7 +3729,7 @@ system S {
   "loom.policy-rung-not-registry": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -3744,7 +3744,7 @@ system S {
   "loom.policy-scope-inheritance-unsupported": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -3762,7 +3762,7 @@ system S {
   "loom.policy-share-not-shareable": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -3788,7 +3788,7 @@ system S {
   "loom.policy-when-not-caller-only": `
 system S {
   roles { a admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -4103,7 +4103,7 @@ system S {
   "loom.projection-row-ruled-source": `
 system S {
   roles { customer }
-  user { id: string  tenantId: string  role: string  customerId: string }
+  user { id: string  tenantId: Org id  role: string  customerId: string }
   subdomain D {
     tenancy using Org
     context Orgs has handlers { aggregate Org has crud { name: string } }
@@ -4232,7 +4232,7 @@ system S {
   // `as tenant` is the removed spelling of the `with` block.
   "loom.removed-as-tenant": `
 system S {
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -4952,7 +4952,7 @@ system SeedGate {
     seed wired raw { Account { id: "11111111-1111-1111-1111-111111111111", owner: "seeded-alice" } }`),
   "loom.seed-tenant-owned-needs-raw": `
 system S {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   subdomain Sub { tenancy using Org context C has handlers {
     aggregate Invoice is tenantOwned has crud { label: string }
     aggregate Org has crud { name: string }
@@ -5071,7 +5071,7 @@ system S {
   "loom.share-create-ungated": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -5079,7 +5079,7 @@ system S {
       aggregate Doc is tenantOwned has crud { title: string }
       aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string }
       policy {
-        allow write on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
+        allow write on Doc as d where exists DocShare as s where s.doc == d.id && s.tenant == d.tenant && s.grantee == currentUser.tenantId
       }
       policy { write Org requires currentUser.role == admin }
     }
@@ -5089,7 +5089,7 @@ system S {
   "loom.share-host-bypass": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
@@ -5116,7 +5116,7 @@ system S {
   // `sharing(partners: P)` naming an aggregate no `partnership using` binds.
   "loom.share-partners-not-partnership": `
 system S {
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -5135,7 +5135,7 @@ context C has handlers {
   "loom.shareable-not-tenant-owned": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -5393,7 +5393,7 @@ system GridOnFlutter {
   // Two `tenancy using` blocks in one subdomain.
   "loom.tenancy-block-duplicate": `
 system S {
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: Org id  email: string? }
   subdomain Core {
     tenancy using Org { membership using Member(profileReaders: Readers) }\n    tenancy using Org
     context People has handlers {
@@ -5405,7 +5405,7 @@ system S {
 }`, // The block sits in another subdomain than the registry's.
   "loom.tenancy-block-registry-elsewhere": `
 system S {
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: Org id  email: string? }
   subdomain Core {
     
     context People has handlers {
@@ -5423,7 +5423,7 @@ system S {
   }),
   "loom.tenancy-entry-duplicate": `
 system S {
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: Org id  email: string? }
   subdomain Core {
     tenancy using Org { membership using Member(profileReaders: Readers)  membership using Member(profileReaders: Readers) }
     context People has handlers {
@@ -5435,7 +5435,7 @@ system S {
 }`, // An entry kind that is no tenancy binding.
   "loom.tenancy-entry-kind": `
 system S {
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: Org id  email: string? }
   subdomain Core {
     tenancy using Org { friendship using Member() }
     context People has handlers {
@@ -5447,7 +5447,7 @@ system S {
 }`, // An entry binding no declared aggregate.
   "loom.tenancy-entry-unknown-aggregate": `
 system S {
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: Org id  email: string? }
   subdomain Core {
     tenancy using Org { membership using Nobody() }
     context People has handlers {
@@ -5482,12 +5482,12 @@ system S {
 }`,
 
   "loom.tenancy-join-unknown":
-    "system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab), handlers { aggregate T { name: string } } } }",
+    "system S { user { id: string  tenantId: Org id } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab), handlers { aggregate T { name: string } } } }",
   // A query-time projection over a tenant-scoped fold: the raw-table query
   // path carries no fold read scope.
   "loom.tenancy-projection-over-scoped-fold": `
 system S {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D { tenancy using Org context C has handlers {
     event Paid is tenantOwned { acct: Acct id, amount: int }
@@ -5517,7 +5517,7 @@ system S {
   "loom.tenancy-projection-over-scoped-workflow": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
@@ -5548,7 +5548,7 @@ system S {
   // A tenantOwned row referencing a tenantOwned aggregate of another context.
   "loom.tenancy-ref-unresolvable": `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   subdomain M {
     tenancy using Org
     context A has handlers {
@@ -5563,11 +5563,11 @@ system S {
 }`,
   "loom.tenancy-registry-remote-unsupported": `
 system T {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain R { tenancy using Org context Reg has handlers {
     aggregate Org has crud { name: string }
-    policy { write Org requires currentUser.tenantId == "root" }
+    policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
   } }
   subdomain D { context C has handlers {
     aggregate Note is tenantOwned has crud { text: string }
@@ -5581,7 +5581,7 @@ system T {
 }`,
   "loom.tenancy-root-create-ungated": `
 system S {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Ops { tenancy using Org context Work has handlers {
     aggregate Org has crud { name: string }
@@ -5619,7 +5619,7 @@ system S {
   "loom.tenancy-workflow-mixed-hosts": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
@@ -5647,7 +5647,7 @@ language D { term Org { plural: Orgs }  term P { plural: Ps }  term W { plural: 
   // A read gate that refuses the system principal stops the erase job.
   "loom.tenant-membership-erase-gate": `
 system S {
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   roles { admin grants [membersManage] }
   subdomain M {
@@ -5658,7 +5658,7 @@ system S {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned { }
       policy {
-        write Org requires currentUser.tenantId == "root"
+        write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
         read Member requires currentUser.role == admin
       }
     }
@@ -5669,26 +5669,26 @@ system S {
 }`,
   "loom.tenant-membership-invite-ttl": `
 system S {
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: Org id  email: string? }
   subdomain M {
     tenancy using Org { membership using Member(inviteTtl: 0) }
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned { }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
 }`,
   // `tenantMembership` without the permission that gates managing members.
   "loom.tenant-membership-no-manage": `
 system S {
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain M {
     tenancy using Org { membership using Member() }
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned { }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
 }`,
@@ -5700,27 +5700,27 @@ context C has handlers {
   // `tenantMembership` applied by hand, not through the tenancy block.
   "loom.tenant-membership-not-bound": `
 system S {
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: Org id  email: string? }
   subdomain M {
     tenancy using Org
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned has tenantMembership { }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
 }`,
   // `membership using` an aggregate every caller already reads.
   "loom.tenant-membership-not-tenant-owned": `
 system S {
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: Org id  email: string? }
   subdomain M {
     tenancy using Org { membership using Member(profileReaders: Readers) }
     context C has handlers {
       aggregate Org has crud { name: string }
       policy Readers(): bool = currentUser.email != null
       aggregate Member { }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
 }`,
@@ -5728,28 +5728,28 @@ system S {
   "loom.tenant-membership-user-fields": `
 system S {
   roles { admin grants [manage] }
-  user { id: string  tenantId: string  permissions: string[] }
+  user { id: string  tenantId: Org id  permissions: string[] }
   subdomain M {
     tenancy using Org { membership using Member(manage: manage) }
     permissions { manage }
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned { }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
 }`,
   // `is tenantRegistry` written by hand: the `tenancy using` block writes the marker.
   "loom.tenant-registry-authored": `
 system S {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   subdomain M { tenancy using Org context C has handlers {
     aggregate Org is tenantRegistry { name: string }
   } }
 }`,
   "loom.tenant-registry-not-constructible": `
 system Billder {
-  user { id: guid  email: string  tenantId: string }
+  user { id: guid  email: string  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Billing {
     tenancy using Organization
@@ -5766,7 +5766,7 @@ system Billder {
   "loom.tenantless-tenant-work": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -5926,7 +5926,7 @@ system S {
   // reactor must say `ignoring tenantOwned`.
   "loom.timer-tenant-read": `
 system TimerTenant {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   subdomain Ops {
     tenancy using Organization
     context Jobs has handlers {
@@ -6238,7 +6238,7 @@ system S {
   "loom.ui-listener-row-ruled-field": `
 system S {
   roles { customer }
-  user { id: string  tenantId: string  role: string  customerId: string }
+  user { id: string  tenantId: Org id  role: string  customerId: string }
   subdomain D {
     tenancy using Org
     context Orgs has handlers { aggregate Org has crud { name: string } }
@@ -6687,7 +6687,7 @@ system VanillaActor {
   // An operation's `with currentTenant` block holds only emits.
   "loom.with-operation": `
 system S {
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -6704,7 +6704,7 @@ system S {
   // tenant block around its emits).
   "loom.with-placement": `
 system S {
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -6720,7 +6720,7 @@ system S {
   // `with` over a provider that does not exist.
   "loom.with-provider": `
 system S {
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {

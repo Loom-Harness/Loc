@@ -14,7 +14,7 @@ system SupportPermission {
     admin grants [membersManage, ordersArchive]
     clerk grants [ordersRead]
   }
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
@@ -57,7 +57,7 @@ system SupportPermission {
       }
 
       seed default raw {
-        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "cleo", role: "clerk", name: "Cleo", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenant: "00000000-0000-4000-8000-0000000000a1", user: "cleo", role: "clerk", name: "Cleo", status: "active" }
       }
     }
   }
@@ -78,7 +78,7 @@ system SupportPermission {
   }
 
   test e2e "the permission admits a caller who is no member, with a reason" against d {
-    as { id: "sam", tenantId: "none", permissions: ["shop.support", "shop.ordersArchive"] }
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-00000000014b", permissions: ["shop.support", "shop.ordersArchive"] }
     in { tenant: acme, reason: "ticket 42" }
     let o = ShopApi.createOrder(title: "Desk")
     expect(ShopApi.getOrderById(id: o.id).title).toBe("Desk")
@@ -90,7 +90,7 @@ system SupportPermission {
   }
 
   test e2e "without the permission the same caller is refused" against d {
-    as { id: "pat", tenantId: "none", permissions: ["shop.ordersArchive"] }
+    as { id: "pat", tenantId: "00000000-0000-4000-8000-00000000014b", permissions: ["shop.ordersArchive"] }
     in { tenant: acme, reason: "ticket 42" }
     expect(ShopApi.listOrders()).toThrow(403)
     expect(ShopApi.listOrgs()).toThrow(403)
@@ -106,7 +106,7 @@ system SupportPermission {
   }
 
   test e2e "the write rule reads the permission too" against d {
-    as { id: "sam", tenantId: "none", permissions: ["shop.support"] }
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-00000000014b", permissions: ["shop.support"] }
     in { tenant: globex, reason: "ticket 44" }
     ShopApi.updateOrg(id: "00000000-0000-4000-8000-0000000000a1", name: "Acme Ltd")
     expect(ShopApi.getOrgById(id: "00000000-0000-4000-8000-0000000000a1").name).toBe("Acme Ltd")

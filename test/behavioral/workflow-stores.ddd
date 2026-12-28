@@ -9,7 +9,7 @@
 //     stream;
 //   - `Charged` rides a durable channel, so the deployable maps the outbox.
 system WorkflowStores {
-  user { id: string  tenantId: string  permissions: string[] }
+  user { id: string  tenantId: Org id  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -58,7 +58,7 @@ system WorkflowStores {
         create(p: Published) by p.rule { emit Listed { ruleId: p.rule } }
         apply(l: Listed) { listed := listed + 1 }
       }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
   api BillingApi has routes(of: Core)

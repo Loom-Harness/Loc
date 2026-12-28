@@ -7,13 +7,13 @@
 
 import { describe, expect, it } from "vitest";
 import { loweredEvent } from "../../src/ir/types/lowered.js";
-import { schemaFromModule } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { schemaFromModule } from "../_helpers/live-schema.js";
 import { theSystem } from "../_helpers/system-view.js";
 
 const TENANCY_SOURCE = `
 system Billder {
-  user { id: guid  email: string  tenantId: string }
+  user { id: guid  email: string  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Billing {
     tenancy using Organization
@@ -66,7 +66,7 @@ describe("event capabilities — EventIR lowering", () => {
   it("lowers `is tenantOwned` on an event and the context's `has multitenancy`", async () => {
     const ir = await buildLoomModel(`
       system S {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Org id }
         subdomain D {
           tenancy using Org
           context Directory { aggregate Org is optimisticallyConcurrent { name: string } }
@@ -95,12 +95,12 @@ language Domain { term Org { plural: Orgs } term Invoice { plural: Invoices } te
 });
 
 describe("tenantOwned — wire / migration sanity", () => {
-  it("a `is tenantOwned` aggregate carries an internal tenantId member and its table gains the tenant_id column", async () => {
+  it("a `is tenantOwned` aggregate carries an internal tenant member and its table gains the tenant_id column", async () => {
     const ir = await buildLoomModel(TENANCY_SOURCE);
     const module = ir.systems[0]!.subdomains[0]!;
     const invoice = module.contexts[0]!.aggregates.find((a) => a.name === "Invoice")!;
-    // `tenantId` is `internal`: a domain member and a column, never an API-read row.
-    expect(invoice.fields.map((f) => f.name)).toContain("tenantId");
+    // `tenant` is `internal`: a domain member and a column, never an API-read row.
+    expect(invoice.fields.map((f) => f.name)).toContain("tenant");
     // Capability fields flow into migrations automatically (phase ⑨):
     const invoices = schemaFromModule(module).tables.find((t) => t.name === "invoices")!;
     expect(invoices.columns.map((c) => c.name)).toContain("tenant_id");

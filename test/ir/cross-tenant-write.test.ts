@@ -13,7 +13,7 @@ import { buildLoomModelUnchecked } from "../_helpers/ir.js";
 const model = (body: string, read = "Job.all(ByCode(cmd.c)) ignoring tenantOwned") => `
 language Domain { term Job { plural: Jobs } term Org { plural: Orgs } }
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   subdomain Sub {
     tenancy using Org
     context C has handlers {

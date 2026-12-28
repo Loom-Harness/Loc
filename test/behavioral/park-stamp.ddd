@@ -2,7 +2,7 @@
 // handed.  `deliver` works in the one tenant its event names; `spread` also
 // works in another; `nest` enters a second tenant inside the first.
 system ParkStamp {
-  user { id: string  tenantId: string  permissions: string[] }
+  user { id: string  tenantId: Org id  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

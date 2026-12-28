@@ -53,6 +53,7 @@ import type {
   AuthValueIR,
   FieldIR,
   SystemIR,
+  TenancyIR,
   TenantSourceIR,
   TypeIR,
   UserIR,
@@ -144,7 +145,7 @@ export function emitAuthFiles(
   // the operating scope (a `tenantOwned` floor does).  Otherwise the header is
   // never consulted and the principal is exactly the declared claims.
   const plan = tenantContextPlan(sys, hostedContextNames, tenantSource);
-  out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership));
+  out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership, sys.tenancy));
   out.set(authFile("verifier"), renderVerifier());
   out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
   // What admits a tenant other than the caller's own, and whether it is recorded.
@@ -368,8 +369,13 @@ function envOverridableExpr(envVar: string, v: AuthValueIR | undefined): string 
   return `process.env.${envVar} ?? ${authValueExpr(v)}`;
 }
 
-function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: boolean): string {
-  const tenantContext = plan.gate;
+function renderUserTypes(
+  user: UserIR,
+  plan: TenantContextPlan,
+  membership: boolean,
+  tenancy: TenancyIR | undefined,
+): string {
+  const tenantContext = plan.gate && tenancy !== undefined;
   // User shape lives in its own module so any per-aggregate file (or
   // workflow route) can `import type { User }` without
   // pulling the verifier registry alongside.
@@ -421,8 +427,9 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
           "  /** The request's OPERATING org (`currentTenant`) — the",
           `   *  caller's home tenant (the tenancy claim), or the tenant a \`${CURRENT_TENANT_HEADER}\``,
           "   *  header names when the caller can read that registry row.  Set once,",
-          "   *  by the auth middleware's fail-closed switch gate; never read off the token. */",
-          "  readonly operatingTenant: string;",
+          "   *  by the auth middleware's fail-closed switch gate; never read off the token.",
+          "   *  Null in a frame that works for no tenant, where it equals no row's tenant. */",
+          `  readonly operatingTenant: ${renderModuleType({ kind: "id", targetName: tenancy.registryName })};`,
         ]
       : []),
     ...(membership && !user.fields.some((f) => f.name === "role")
@@ -589,6 +596,11 @@ const sessionUser = (claims: UserClaims): string => encodeURIComponent([${sessio
   // A header or path source names the tenant and has no home tenant.
   const named = plan.named;
   const homeTenantExpr = !named && tenantClaim ? `String(claims.${tenantClaim} ?? "")` : `""`;
+  // The gate compares texts, "" being none; the principal carries an id or null.
+  const asOperating = (text: string): string =>
+    text === `""`
+      ? 'null as unknown as User["operatingTenant"]'
+      : `(${text} || null) as unknown as User["operatingTenant"]`;
   // A link-only route names its tenant in the query when no header did.
   const links = tenantContext ? linkPaths : [];
   const requestedHeader = `c.req.header(${JSON.stringify(
@@ -638,7 +650,7 @@ function linkTenant(c: Context): string | undefined {
     ? [
         `const homeTenant = ${homeTenantExpr};`,
         `  const requestedTenantContext = ${requestedExpr};`,
-        `  const homeUser: User = { ${claimsSpread}, operatingTenant: homeTenant };`,
+        `  const homeUser: User = { ${claimsSpread}, operatingTenant: ${asOperating("homeTenant")} };`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
         `  const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
@@ -663,7 +675,7 @@ function linkTenant(c: Context): string | undefined {
               "  }",
             ]
           : []),
-        "  const user: User = { ...homeUser, operatingTenant };",
+        `  const user: User = { ...homeUser, operatingTenant: ${asOperating("operatingTenant")} };`,
         ...(recordsAccess && admitsMember ? ['  if (viaAccess) c.set("accessEntry", true);'] : []),
       ].join("\n")
     : [
@@ -681,7 +693,7 @@ function linkTenant(c: Context): string | undefined {
   // The same derivation for a principal built OUTSIDE a request (a context
   // integration test): no header, so the operating tenant is the home tenant.
   const buildPrincipal = tenantContext
-    ? `const user: User = { ${claimsSpread}, operatingTenant: ${homeTenantExpr} };`
+    ? `const user: User = { ${claimsSpread}, operatingTenant: ${asOperating(homeTenantExpr)} };`
     : arrayClaimDefaults.length > 0
       ? `const user: User = { ${claimsSpread} };`
       : `const user: User = { ...claims };`;
@@ -836,7 +848,7 @@ function tenantContextForbidden(c: Context, requested: string, homeTenant: strin
     ? `user.${bindPlan.nameClaim} == null ? null : String(user.${bindPlan.nameClaim})`
     : "null";
   const membershipOrgExpr = tenantContext
-    ? "user.operatingTenant"
+    ? '(user.operatingTenant ?? "")'
     : tenantClaim
       ? `String(user.${tenantClaim} ?? "")`
       : `""`;
@@ -1163,7 +1175,7 @@ ${fn} withRole(user: User, role: string | null): User {
  *  inside it), and `causedBy` is
  *  that request's user id (or its own `causedBy` when the dispatcher is itself
  *  a reactor).  With no dispatching principal (a timer tick) the tenant is
- *  empty, which matches no tenant-owned row. */
+ *  null, which matches no tenant-owned row. */
 function renderSystemPrincipal(
   user: UserIR,
   tenantClaim: string | undefined,
@@ -1182,11 +1194,15 @@ function renderSystemPrincipal(
   const entries = user.fields.map((f) => {
     const v =
       f.name === tenantClaim
-        ? `(origin?.tenant ?? "") as unknown as UserClaims["${f.name}"]`
+        ? `(origin?.tenant ?? null) as unknown as UserClaims["${f.name}"]`
         : systemValueFor(f);
     return `    ${f.name}: ${v},`;
   });
-  const tenantSlots = [...(tenantContext ? ['    operatingTenant: origin?.tenant ?? "",'] : [])];
+  const tenantSlots = [
+    ...(tenantContext
+      ? ['    operatingTenant: (origin?.tenant ?? null) as unknown as User["operatingTenant"],']
+      : []),
+  ];
   // The event's tenant is the OPERATING tenant of the raising request: a reactor
   // runs in the tenant the triggering write happened in, switched or not.
   const tenantOf = tenantOfUser(tenantClaim, tenantContext);
@@ -1372,7 +1388,7 @@ function renderSystemPrincipal(
       ? `    next = systemPrincipalFor({ tenant: target, ...${copyFn("enteringCause")}(before, before?.tenant ?? null, target) });`
       : "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
     "  } else {",
-    `    next = { ...user${tenantClaim ? `, ${tenantClaim}: target as unknown as UserClaims["${tenantClaim}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
+    `    next = { ...user${tenantClaim ? `, ${tenantClaim}: target as unknown as UserClaims["${tenantClaim}"]` : ""}${tenantContext ? ', operatingTenant: target as unknown as User["operatingTenant"]' : ""} };`,
     ...(idField
       ? [
           principals.list.length > 0
@@ -1442,10 +1458,8 @@ function renderSystemPrincipal(
 /** The tenant the principal `user` works in, as an expression over it; null when it
  *  has none. */
 function tenantOfUser(tenantClaim: string | undefined, operating: boolean): string {
-  if (operating) return `user.operatingTenant === "" ? null : user.operatingTenant`;
-  return tenantClaim
-    ? `user.${tenantClaim} == null || String(user.${tenantClaim}) === "" ? null : String(user.${tenantClaim})`
-    : "null";
+  if (operating) return "user.operatingTenant ?? null";
+  return tenantClaim ? `user.${tenantClaim} == null ? null : String(user.${tenantClaim})` : "null";
 }
 
 function callersPlan(
@@ -1470,7 +1484,14 @@ function callersPlan(
             },
           ]
         : []),
-      ...(plan.gate ? [{ name: "operatingTenant", cast: "" }] : []),
+      ...(plan.gate
+        ? [
+            {
+              name: "operatingTenant",
+              cast: ` as unknown as ${refType(tsNamed(authModule("user-types"), "User"))}["operatingTenant"]`,
+            },
+          ]
+        : []),
     ],
     idField: id === null ? null : id,
     membership: membershipRole(sys) !== undefined,
@@ -1496,10 +1517,9 @@ function systemValueFor(f: FieldIR): string {
   if (f.optional) return "null";
   const t = f.type;
   if (t.kind === "primitive" && t.name === "string") return `""`;
-  // An id claim is a branded string: the empty id, cast to the claim's own
-  // type — `middleware.ts` has no `Ids` import, and any real-looking id would
-  // not say "no claim".
-  if (t.kind === "id") return `"" as UserClaims["${f.name}"]`;
+  // No id says "no claim", so an id claim is null, cast to the claim's own type: a
+  // comparison with it is false, in a query as in a body.
+  if (t.kind === "id") return `null as unknown as UserClaims["${f.name}"]`;
   // The declared enum has no null member, so the null is cast; a gate comparing
   // the claim to a member never matches it.
   if (t.kind === "enum") return `null as unknown as UserClaims["${f.name}"]`;
@@ -2453,7 +2473,7 @@ function renderCauseRecheck(
           ...slot(registry.tenantClaim, "homeTenant"),
           ...slot(PRINCIPAL_ROLE, "copy.role ?? null"),
           ...slot("permissions", "Array.isArray(copy.permissions) ? [...copy.permissions] : []"),
-          "  (home as { operatingTenant?: string }).operatingTenant = homeTenant;",
+          '  (home as { operatingTenant: string | null }).operatingTenant = homeTenant === "" ? null : homeTenant;',
           "  const frame = requestContext();",
           "  const registryRead = orgRegistry;",
           "  const admitted = frame",

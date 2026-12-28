@@ -173,7 +173,7 @@ export async function run() {
         const his = Row.create({ title: "t" });
         await forBo.insert(pass(his, "new"));
 
-        check("stamp: a new row", his.tenantId === GLOBEX && his.createdBy === "bo", { tenant: his.tenantId, by: his.createdBy });
+        check("stamp: a new row", his.tenant === GLOBEX && his.createdBy === "bo", { tenant: his.tenant, by: his.createdBy });
         const byId = [await forBo.findById(his.id), await forBo.findById(hers.id)].map((r) => r?.id ?? null);
         check("read: by id", byId[0] === his.id && byId[1] === null, byId);
         const many = (await forBo.findManyByIds([his.id, hers.id])).map((r) => r.id);
@@ -212,7 +212,7 @@ export async function run() {
         await forBo.insert(pass(his, "new"));
         const ids = async (read) => (await read).map((r) => r?.id ?? null).join();
         const seen = {
-          tenant: his.tenantId === GLOBEX && hers.tenantId === ACME,
+          tenant: his.tenant === GLOBEX && hers.tenant === ACME,
           byId: (await ids(Promise.all([forBo.findById(his.id), forBo.findById(hers.id)]))) === his.id + ",",
           byIds: (await ids(forBo.findManyByIds([his.id, hers.id]))) === his.id,
           list: (await ids(forBo.findAll())) === his.id && (await ids(ambient.findAll())) === hers.id,

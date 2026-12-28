@@ -22,7 +22,7 @@ import { theSystem } from "../../_helpers/system-view.js";
 const SRC = `
 system S {
   roles { ops manager admin }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Organization id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Customers has handlers {

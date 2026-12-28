@@ -45,11 +45,11 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 
-const ann = { id: "ann", tenantId: "acme", role: "hr", cleared: true };
+const ann = { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr", cleared: true };
 const annStaff = { ...ann, role: "staff", cleared: false };
-const bo = { id: "bo", tenantId: "acme", role: "hr", cleared: true };
+const bo = { id: "bo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr", cleared: true };
 const annUncleared = { ...ann, cleared: false };
-const gus = { id: "gus", tenantId: "globex", role: "hr", cleared: true };
+const gus = { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "hr", cleared: true };
 
 /** The header naming `user` to the development sign-in. */
 const claims = (user) => ({ authorization: bearer(user) });

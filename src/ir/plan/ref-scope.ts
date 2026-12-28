@@ -64,6 +64,7 @@ import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { isTphConcrete } from "../util/inheritance.js";
 import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
+import { tenantField } from "../util/tenant-field.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
 import { findLadder, ladderPredicates } from "./gate-ladder.js";
 import { sharesStorage } from "./gathered-read.js";
@@ -126,7 +127,9 @@ export interface ContainStep {
 }
 
 /** Every persisted `X id` column of `agg` (its own fields, then each
- *  contained part's, depth first), with the scope it resolves in.  `hosted` is
+ *  contained part's, depth first), with the scope it resolves in.  The field
+ *  `tenantOwned` declares is none: no caller names it, and no save looks the
+ *  tenant up.  `hosted` is
  *  the aggregates whose tables live beside `agg`'s (its context's);
  *  `elsewhere` resolves any other target (the rest of the system), so a
  *  tenant-scoped target there reads as `unresolvable` rather than `global`. */
@@ -176,7 +179,11 @@ export function scopedReferences(
       descend(part.contains, path, new Set([...seen, part.name]));
     }
   };
-  visit(agg.fields, []);
+  const tenant = tenantField(agg);
+  visit(
+    agg.fields.filter((f) => f !== tenant),
+    [],
+  );
   descend(agg.contains, [], new Set());
   return out;
 }

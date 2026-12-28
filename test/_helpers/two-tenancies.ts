@@ -139,9 +139,12 @@ export function twoTenancies(
     durable && names.length === 1
       ? `\n    tenant: user.${names[0] === "Clinic" ? "clinicId" : "labId"}`
       : "";
+  const claims = names
+    .map((n) => (n === "Clinic" ? "  clinicId: Clinic id" : "  labId: Lab id"))
+    .join("");
   const src = bindUiApis(`
 system Health {
-  user { id: string  email: string  emailVerified: bool  permissions: string[]  clinicId: string  labId: string }
+  user { id: string  email: string  emailVerified: bool  permissions: string[]${claims} }
   auth { provider: keycloak  enforcement: opt }
   roles { owner }
 ${all("subdomain")}

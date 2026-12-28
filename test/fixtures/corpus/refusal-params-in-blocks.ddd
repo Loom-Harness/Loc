@@ -6,7 +6,7 @@
 // What differs is in the response bodies, so the wire golden holds it.
 system RefusalParamsInBlocks {
   roles { hr clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   user Payroll { role: hr }
 

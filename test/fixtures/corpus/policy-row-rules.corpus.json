@@ -38,9 +38,7 @@
     "explicitHandler DELETE /api/category_shares/{id}": "oneSeededId",
     "explicitHandler DELETE /api/products/{id}": "oneSeededId",
     "explicitHandler GET /api/categories": "sharedTenancyIdentity",
-    "explicitHandler GET /api/categories/about/{text}": "sharedTenancyIdentity",
-    "explicitHandler GET /api/category_shares/to/{grantee}": "sharedTenancyIdentity",
-    "explicitHandler GET /api/notes/of_tenant/{tenant}": "sharedTenancyIdentity"
+    "explicitHandler GET /api/category_shares/to/{grantee}": "sharedTenancyIdentity"
   },
   "authzLadder": {
     "//": "Row rules, `when` and `own` (D-SHARING) compose onto the tenant floor in the floor's own slot, so a foreign tenant with no share must still be refused on every read and write seam of a composed aggregate.  The shares, the role split and `own` are the fixture's own `test e2e` — they need principals this ladder does not have.  On Note, a caller whose role no `when` admits (the ladder's `visitor`) reaches nothing, so its arms are 404 too.",
@@ -166,6 +164,13 @@
       "anonymous": 401,
       "unauthorized": 200,
       "authorized": 200
+    }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 3,
+      "why": "the seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
     }
   }
 }

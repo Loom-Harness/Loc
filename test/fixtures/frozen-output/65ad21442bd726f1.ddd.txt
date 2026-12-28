@@ -16,7 +16,7 @@
 // platform is substituted per leg (node/python/java/dotnet/elixir).
 system Sharing {
   roles { manager admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

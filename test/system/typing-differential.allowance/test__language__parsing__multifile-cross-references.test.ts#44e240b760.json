@@ -1,0 +1,5 @@
+{
+  "test/language/parsing/multifile-cross-references.test.ts#44e240b760 :: ir-differs": {"n": 1, "why": "a bare `null` literal compared with an id: the pass types it never?, the IR's untyped null literal carries the string placeholder", "issue": "#8478"},
+  "test/language/parsing/multifile-cross-references.test.ts#44e240b760 :: nobody-knows": {"n": 1, "why": "one file of a split project, harvested alone: its names are declared in the sibling files"},
+  "test/language/parsing/multifile-cross-references.test.ts#44e240b760 :: unknown{unresolved-member}": {"n": 1, "why": "one file of a split project, harvested alone: its names are declared in the sibling files"}
+}

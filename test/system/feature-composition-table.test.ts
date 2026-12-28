@@ -136,7 +136,7 @@ function tupleWitness(tuple: FeatureTuple, platform: Platform): string {
     tuple.includes("capability:tenantOwned") || tuple.includes("capability:shareable");
   return `
 system W {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     ${tenancy ? "tenancy using Org" : ""}

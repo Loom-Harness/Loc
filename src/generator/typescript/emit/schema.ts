@@ -34,6 +34,13 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import type { ColumnType } from "../../../ir/types/migrations-ir.js";
+import {
+  columnNamed,
+  columnOf,
+  ownerKeyColumn,
+  referenceColumn,
+  valueColumn,
+} from "../../../ir/util/column-name.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { fkIndexedFields } from "../../../ir/util/fk-index-fields.js";
 import { onStoringEntities } from "../../../ir/util/index-column.js";
@@ -88,7 +95,7 @@ import {
 } from "./history-tables.js";
 import { storedEventReader } from "./stored-event.js";
 /** Per-aggregate dataSource lookup the orchestrator passes in.  Lets
- *  the schema emitter ask "what schema / tablePrefix does THIS
+ *  the schema emitter ask "what schema does THIS
  *  aggregate's storage binding say?" without coupling to the
  *  resolver internals.  Returns `undefined` when the system has no
  *  matching dataSource — the table emits as a plain `pgTable(...)`
@@ -115,8 +122,7 @@ export function renderSchema(
     systemTables: SystemTables;
     /** Per-aggregate dataSource lookup — when present, the schema
      *  emitter routes each table through `pgSchema(...)` (when
-     *  `schema` is set) and prepends `tablePrefix` to the table
-     *  name.  Absent / returns undefined → byte-identical with the
+     *  `schema` is set).  Absent / returns undefined → byte-identical with the
      *  pre-dataSource single-`pgTable(...)` shape.  Join tables and
      *  the audit / provenance tables inherit the schema of the
      *  aggregate they belong to (or stay schemaless when there's no
@@ -164,7 +170,6 @@ export function renderSchema(
     return name;
   };
   const schemaFor = (agg: AggregateIR): string | undefined => registerSchema(lookup?.(agg)?.schema);
-  const prefixFor = (agg: AggregateIR): string | undefined => lookup?.(agg)?.tablePrefix;
   const manualOf = (agg: AggregateIR): ManualIndexIR[] => [
     ...onStoringEntities(lookup?.(agg)?.manualIndexes ?? [], ctx.aggregates),
     ...builtinIndexesOf(agg),
@@ -188,7 +193,6 @@ export function renderSchema(
       continue;
     }
     const schema = schemaFor(agg);
-    const prefix = prefixFor(agg);
     // An abstract base that is NOT a TPH base owns no table.  A TPC
     // (`ownTable`) base is kept in the generation view only so the base-reader
     // pass can emit its polymorphic `find all <Base>` reader — it must not emit
@@ -217,7 +221,7 @@ export function renderSchema(
             ctx,
             enumValues,
             idColumnKeys(part.fields, ctx),
-            { table: partTableName(part), schema, prefix, manual: manualOf(agg) },
+            { table: partTableName(part), schema, manual: manualOf(agg) },
           ),
         );
       }
@@ -225,17 +229,17 @@ export function renderSchema(
       // the shared base table like the parts (the migration builder's TPH
       // branch derives the same tables).
       for (const vc of valueCollectionsFor(agg)) {
-        tables.push(emitValueCollectionTable(vc, owner, ctx, enumValues, { schema, prefix }));
+        tables.push(emitValueCollectionTable(vc, owner, ctx, enumValues, { schema }));
       }
       for (const part of agg.parts) {
         for (const vc of valueCollectionsFor(part)) {
-          tables.push(emitValueCollectionTable(vc, part.name, ctx, enumValues, { schema, prefix }));
+          tables.push(emitValueCollectionTable(vc, part.name, ctx, enumValues, { schema }));
         }
       }
       continue;
     }
     if (isTphBase(agg, ctx.aggregates)) {
-      tables.push(emitTphTable(agg, ctx, enumValues, { schema, prefix, manual: manualOf(agg) }));
+      tables.push(emitTphTable(agg, ctx, enumValues, { schema, manual: manualOf(agg) }));
       continue;
     }
     // Event-sourced (`persistedAs: eventLog`): the aggregate's truth is its
@@ -254,7 +258,6 @@ export function renderSchema(
         emitDocumentTable(agg.name, {
           table: aggregateTableName(agg, ctx.aggregates),
           schema,
-          prefix,
         }),
       );
       continue;
@@ -265,7 +268,6 @@ export function renderSchema(
       tables.push(
         emitEmbeddedTable(agg, ctx, enumValues, indexedColumnsFor(agg, false, ctx), {
           schema,
-          prefix,
           manual: manualOf(agg),
         }),
       );
@@ -277,7 +279,6 @@ export function renderSchema(
         table: aggregateTableName(agg, ctx.aggregates),
         constant: tsHeldTableConst(agg, ctx),
         schema,
-        prefix,
         uniqueOf: agg,
         manual: manualOf(agg),
       }),
@@ -291,7 +292,7 @@ export function renderSchema(
           ctx,
           enumValues,
           idColumnKeys(part.fields, ctx),
-          { table: partTableName(part), schema, prefix, manual: manualOf(agg) },
+          { table: partTableName(part), schema, manual: manualOf(agg) },
         ),
       );
     }
@@ -299,19 +300,19 @@ export function renderSchema(
     // Live in the same schema as the owning aggregate so cross-table
     // FKs stay valid.
     for (const assoc of agg.associations) {
-      tables.push(emitJoinTable(assoc, { schema, prefix }));
+      tables.push(emitJoinTable(assoc, { schema }));
     }
     // Id-less child tables for `<VO>[]` value-object collections — one
     // row per element keyed by (parent_id, ordinal), columns flattened
     // from the value object.  Plain relational shape (portable).
     for (const vc of valueCollectionsFor(agg)) {
-      tables.push(emitValueCollectionTable(vc, agg.name, ctx, enumValues, { schema, prefix }));
+      tables.push(emitValueCollectionTable(vc, agg.name, ctx, enumValues, { schema }));
     }
     for (const part of agg.parts) {
       for (const vc of valueCollectionsFor(part)) {
         // Owner is the PART, not the aggregate — the child table's FK points at
         // the part row (`valueCollectionTableShape(..., partName)` agrees).
-        tables.push(emitValueCollectionTable(vc, part.name, ctx, enumValues, { schema, prefix }));
+        tables.push(emitValueCollectionTable(vc, part.name, ctx, enumValues, { schema }));
       }
     }
   }
@@ -319,12 +320,10 @@ export function renderSchema(
   // table shared by every `persistedAs: eventLog` aggregate and every
   // `eventSourced` workflow of the context, discriminated by `stream_type`.
   // An aggregate's binding fixes the schema, else the workflow schema resolver.
-  let eventLog:
-    | { schema?: string; prefix?: string; tenant?: readonly StreamTenantMetadataField[] }
-    | undefined;
+  let eventLog: { schema?: string; tenant?: readonly StreamTenantMetadataField[] } | undefined;
   for (const agg of ctx.aggregates) {
     if (agg.persistedAs !== "eventLog") continue;
-    eventLog ??= { schema: schemaFor(agg), prefix: prefixFor(agg) };
+    eventLog ??= { schema: schemaFor(agg) };
     // A tenant-scoped stream puts the tenant metadata columns on its log.
     if (isTenantScopedStream(agg)) eventLog.tenant = eventLogTenantMetadata(ctx);
   }
@@ -479,11 +478,11 @@ function emitProjectionTable(
   for (const f of proj.stateFields) {
     if (f.name === proj.correlationField) {
       const pk = tenancy ? ".notNull()" : ".primaryKey()";
-      lines.push(`  ${f.name}: ${drizzleIdColumn(snake(f.name))}${pk},`);
+      lines.push(`  ${f.name}: ${drizzleIdColumn(columnOf(f))}${pk},`);
     } else if (isRefCollectionType(f.type)) {
       // A reference collection on a state row is one jsonb id-array column
       // (the shared migration's `JSONB NULL`) — there is no join table.
-      lines.push(`  ${f.name}: ${T.jsonb}("${snake(f.name)}").$type<string[]>(),`);
+      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}").$type<string[]>(),`);
     } else {
       // Non-key columns NULLABLE — a fold upserts only the fields its event
       // carries, so a row is partial until every contributing event arrives.
@@ -511,16 +510,12 @@ function emitProjectionTable(
  * only, no order) — and an index on the target FK for the reverse
  * membership query.  No `ordinal` column: deterministic read-back order is
  * a read-time projection (ORDER BY the target FK id), not stored state. */
-function emitJoinTable(
-  assoc: AssociationIR,
-  options: { schema?: string; prefix?: string } = {},
-): string {
+function emitJoinTable(assoc: AssociationIR, options: { schema?: string } = {}): string {
   const tableConst = joinTableConstName(assoc);
   const ownerKey = joinColumnName(assoc.ownerFk);
   const targetKey = joinColumnName(assoc.targetFk);
   const lines: string[] = [];
-  const baseTable = assoc.joinTable;
-  const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
+  const tableName = assoc.joinTable;
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   lines.push(`export const ${tableConst} = ${tableFactory}("${tableName}", {`);
   lines.push(`  ${ownerKey}: ${drizzleIdColumn(assoc.ownerFk)}.notNull(),`);
@@ -733,11 +728,12 @@ function extraIndexEntries(args: {
   /** The aggregate whose table this is and the tenant field its reads compare
    *  (`tableTenantReadField`): a table with one carries the tenant read index. */
   tenantReads?: { of: AggregateIR; field: string };
-  /** Whether a manual index's column names a column of this table: a
+  /** The fields stored as columns of this table, which a manual index names: a
    *  relational reference collection lives in a join table, not a column. */
-  isColumn: (name: string) => boolean;
+  fields: readonly FieldIR[];
 }): string[] {
-  const { entity, tableName, declared, manual, tenantReads, isColumn } = args;
+  const { entity, tableName, declared, manual, tenantReads, fields } = args;
+  const isColumn = (name: string) => name === "id" || fields.some((f) => f.name === name);
   const out: string[] = [];
   const push = (cols: readonly string[], keys: readonly string[]): void => {
     const name = `${tableName}_${cols.join("_")}_idx`;
@@ -755,7 +751,7 @@ function extraIndexEntries(args: {
   for (const m of manual ?? []) {
     if (m.entity !== entity || !m.columns.every(isColumn)) continue;
     push(
-      m.columns.map((c) => snake(c)),
+      m.columns.map((c) => columnNamed(fields, c)),
       m.columns,
     );
   }
@@ -775,12 +771,10 @@ function emitEmbeddedTable(
   indexedColumns: Set<string>,
   options: {
     schema?: string;
-    prefix?: string;
     manual?: readonly ManualIndexIR[];
   } = {},
 ): string {
-  const baseTable = aggregateTableName(agg, ctx.aggregates);
-  const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
+  const tableName = aggregateTableName(agg, ctx.aggregates);
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   const lines: string[] = [];
   lines.push(`export const ${tsTableConst(agg.name)} = ${tableFactory}("${tableName}", {`);
@@ -788,12 +782,12 @@ function emitEmbeddedTable(
   for (const f of agg.fields) {
     if (isValueCollectionType(f.type)) {
       const not = f.optional ? "" : ".notNull()";
-      lines.push(`  ${f.name}: ${T.jsonb}("${snake(f.name)}").array()${not},`);
+      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}").array()${not},`);
       continue;
     }
     if (isRefCollectionType(f.type)) {
       const not = f.optional ? "" : ".notNull()";
-      lines.push(`  ${f.name}: ${T.jsonb}("${snake(f.name)}")${not},`);
+      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}")${not},`);
       continue;
     }
     lines.push(...drizzleColumnLines(f, ctx, enums).map((s) => `  ${s}`));
@@ -804,20 +798,20 @@ function emitEmbeddedTable(
     // may be unset at runtime → the jsonb cell is NULL, so its column must be
     // nullable, matching the shared migration DDL (`JSONB NULL`).
     const not = c.optional && !c.collection ? "" : ".notNull()";
-    lines.push(`  ${c.name}: ${T.jsonb}("${snake(c.name)}")${not},`);
+    lines.push(`  ${c.name}: ${T.jsonb}("${valueColumn(c.name)}")${not},`);
   }
   const indexEntries = [...indexedColumns].map(
     (col) =>
-      `    ${lowerFirst(agg.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${snake(col)}_idx").on(table.${col}),`,
+      `    ${lowerFirst(agg.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${referenceColumn(col)}_idx").on(table.${col}),`,
   );
   indexEntries.push(
     ...extraIndexEntries({
       entity: agg.name,
       tableName,
-      declared: new Set([...indexedColumns].map((c) => `${tableName}_${snake(c)}_idx`)),
+      declared: new Set([...indexedColumns].map((c) => `${tableName}_${referenceColumn(c)}_idx`)),
       manual: options.manual,
       tenantReads: tenantReadsOf(agg, ctx),
-      isColumn: (c) => c === "id" || agg.fields.some((f) => f.name === c),
+      fields: agg.fields,
     }),
   );
   if (indexEntries.length === 0) {
@@ -850,12 +844,12 @@ function emitWorkflowStateTable(
   for (const f of wf.stateFields ?? []) {
     if (f.name === wf.correlationField) {
       const key = scope ? ".notNull()" : ".primaryKey()";
-      lines.push(`  ${f.name}: ${drizzleIdColumn(snake(f.name))}${key},`);
+      lines.push(`  ${f.name}: ${drizzleIdColumn(columnOf(f))}${key},`);
     } else if (isRefCollectionType(f.type)) {
       // A reference collection on a saga row is one jsonb id-array column
       // (the shared migration's `JSONB`) — there is no join table.
       const not = f.optional ? "" : ".notNull()";
-      lines.push(`  ${f.name}: ${T.jsonb}("${snake(f.name)}").$type<string[]>()${not},`);
+      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}").$type<string[]>()${not},`);
     } else {
       lines.push(...drizzleColumnLines(f, ctx, enums).map((s) => `  ${s}`));
     }
@@ -886,10 +880,9 @@ function emitWorkflowStateTable(
  *  the MVP — `(stream_id, version)` ordering is all fold-from-zero needs. */
 function emitEventLogTable(
   name: string,
-  options: { schema?: string; prefix?: string; tenant?: readonly StreamTenantMetadataField[] } = {},
+  options: { schema?: string; tenant?: readonly StreamTenantMetadataField[] } = {},
 ): string {
-  const baseTable = eventLogTable(name);
-  const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
+  const tableName = eventLogTable(name);
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   const constName = `${lowerFirst(name)}Events`;
   return [
@@ -921,10 +914,9 @@ function emitEventLogTable(
 function emitDocumentTable(
   name: string,
   /** `table` is the aggregate's table (`aggregateTableName`). */
-  options: { table: string; schema?: string; prefix?: string },
+  options: { table: string; schema?: string },
 ): string {
-  const baseTable = options.table;
-  const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
+  const tableName = options.table;
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   return [
     `export const ${tsTableConst(name)} = ${tableFactory}("${tableName}", {`,
@@ -948,10 +940,9 @@ function emitTphTable(
   base: AggregateIR,
   ctx: BoundedContextIR,
   enums: EnumValues,
-  options: { schema?: string; prefix?: string; manual?: readonly ManualIndexIR[] } = {},
+  options: { schema?: string; manual?: readonly ManualIndexIR[] } = {},
 ): string {
-  const baseTable = aggregateTableName(base, ctx.aggregates);
-  const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
+  const tableName = aggregateTableName(base, ctx.aggregates);
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   const lines: string[] = [];
   lines.push(`export const ${tsTableConst(base.name)} = ${tableFactory}("${tableName}", {`);
@@ -980,17 +971,17 @@ function emitTphTable(
   const idColumns = [...idColumnKeys(shared, ctx)];
   const entries = idColumns.map(
     (col) =>
-      `    ${lowerFirst(base.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${snake(col)}_idx").on(table.${col}),`,
+      `    ${lowerFirst(base.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${referenceColumn(col)}_idx").on(table.${col}),`,
   );
   entries.push(...uniqueIndexEntries(base, tableName));
   entries.push(
     ...extraIndexEntries({
       entity: base.name,
       tableName,
-      declared: new Set(idColumns.map((c) => `${tableName}_${snake(c)}_idx`)),
+      declared: new Set(idColumns.map((c) => `${tableName}_${referenceColumn(c)}_idx`)),
       manual: options.manual,
       tenantReads: tenantReadsOf(base, ctx),
-      isColumn: (c) => c === "id" || seen.has(c),
+      fields: shared,
     }),
   );
   if (entries.length === 0) {
@@ -1018,10 +1009,10 @@ function emitValueCollectionTable(
   ownerName: string,
   ctx: BoundedContextIR,
   enums: EnumValues,
-  options: { schema?: string; prefix?: string } = {},
+  options: { schema?: string } = {},
 ): string {
   const vo = findValueObjectInScope(ctx, vc.voName);
-  const tableName = options.prefix ? `${options.prefix}${vc.childTable}` : vc.childTable;
+  const tableName = vc.childTable;
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   const ownerTableConst = tsTableConst(ownerName);
   const lines: string[] = [];
@@ -1064,13 +1055,11 @@ function emitTable(
     table: string;
     constant?: string;
     schema?: string;
-    prefix?: string;
     uniqueOf?: AggregateIR;
     manual?: readonly ManualIndexIR[];
   },
 ): string {
-  const baseTable = options.table;
-  const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
+  const tableName = options.table;
   const lines: string[] = [];
   // dataSource-driven schema routing: when the owning aggregate's
   // dataSource declares `schema: "tenant_a"`, the table goes through
@@ -1088,7 +1077,7 @@ function emitTable(
     // the DDL Loom emits.
     const parentTableConst = tsTableConst(parentName);
     lines.push(
-      `  parentId: ${drizzleIdColumn(`${snake(parentName)}_id`)}.notNull().references(() => ${parentTableConst}.id, { onDelete: "cascade" }),`,
+      `  parentId: ${drizzleIdColumn(ownerKeyColumn(parentName))}.notNull().references(() => ${parentTableConst}.id, { onDelete: "cascade" }),`,
     );
   }
   for (const f of fields) {
@@ -1100,7 +1089,7 @@ function emitTable(
   for (const f of fields) {
     if (!f.provenanced) continue;
     lines.push(
-      `  ${tsProvSibling(f.name)}: ${T.jsonb}("${snake(f.name)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
+      `  ${tsProvSibling(f.name)}: ${T.jsonb}("${valueColumn(f.name)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
     );
   }
   // Index callback — Drizzle's pgTable accepts a second arg
@@ -1112,16 +1101,16 @@ function emitTable(
   if (parentName) {
     // Index name keys off the real FK column (`<parent>_id`), matching the
     // migration's `CREATE INDEX <table>_<parent>_id_idx`.
-    const parentSnake = snake(parentName);
-    declared.add(`${tableName}_${parentSnake}_id_idx`);
+    const parentKey = ownerKeyColumn(parentName);
+    declared.add(`${tableName}_${parentKey}_idx`);
     indexEntries.push(
-      `    ${lowerFirst(name)}${pascalize(parentSnake)}IdIdx: ${T.index}("${tableName}_${parentSnake}_id_idx").on(table.parentId),`,
+      `    ${lowerFirst(name)}${pascalize(snake(parentName))}IdIdx: ${T.index}("${tableName}_${parentKey}_idx").on(table.parentId),`,
     );
   }
   for (const col of indexedColumns) {
-    declared.add(`${tableName}_${snake(col)}_idx`);
+    declared.add(`${tableName}_${referenceColumn(col)}_idx`);
     indexEntries.push(
-      `    ${lowerFirst(name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${snake(col)}_idx").on(table.${col}),`,
+      `    ${lowerFirst(name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${referenceColumn(col)}_idx").on(table.${col}),`,
     );
   }
   if (options.uniqueOf) indexEntries.push(...uniqueIndexEntries(options.uniqueOf, tableName));
@@ -1132,8 +1121,7 @@ function emitTable(
       declared,
       manual: options.manual,
       tenantReads: options.uniqueOf && tenantReadsOf(options.uniqueOf, ctx),
-      isColumn: (c) =>
-        c === "id" || fields.some((f) => f.name === c && !isRefCollectionType(f.type)),
+      fields: fields.filter((f) => !isRefCollectionType(f.type)),
     }),
   );
   if (indexEntries.length === 0) {
@@ -1161,7 +1149,7 @@ function pascalize(s: string): string {
 function uniqueIndexEntries(agg: AggregateIR, tableName: string): string[] {
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
   const entry = (fields: readonly string[], predicate: string | undefined): string => {
-    const cols = fields.map((c) => snake(c));
+    const cols = fields.map((c) => columnNamed(agg.fields, c));
     const key = `${lowerFirst(agg.name)}${fields.map(pascalize).join("")}Uq`;
     const on = fields.map((c) => `table.${c}`).join(", ");
     const where = predicate ? `.where(${T.sql}\`${predicate}\`)` : "";
@@ -1212,7 +1200,7 @@ function drizzleColumnLinesForName(
   ctx: BoundedContextIR,
   enums: EnumValues,
 ): string[] {
-  const colName = snake(fieldName);
+  const colName = columnOf({ name: fieldName, type: t });
   const inner = t.kind === "optional" ? t.inner : t;
   const opt = optional || t.kind === "optional";
   const not = opt ? "" : ".notNull()";

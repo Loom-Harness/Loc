@@ -16,7 +16,7 @@
 // as uniform silence.
 system DotnetDocTenancy {
   roles { admin }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

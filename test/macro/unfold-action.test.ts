@@ -231,13 +231,13 @@ language Domain { term Order { plural: Orders } }
     expect(result).toMatch(/is softDeletable/);
   });
 
-  it("unfolds `is tenantOwned` into the tenantId field + stamp + filter source", async () => {
+  it("unfolds `is tenantOwned` into the tenant field + stamp + filter source", async () => {
     // Capability unfold (the anti-magic story): `is tenantOwned`
     // materializes exactly what it attaches.
     const source = `
 system D {
   roles { manager }
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   subdomain M {
     tenancy using Org
     context Sales {
@@ -254,12 +254,12 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
     const unfolded = await unfold(source, "tenantOwned", "Unfold capability");
     // The clause is gone; the members materialized as source:
     expect(unfolded).not.toMatch(/is tenantOwned/);
-    expect(unfolded).toMatch(/tenantId: string internal/);
+    expect(unfolded).toMatch(/tenant: Org id unchecked internal/);
     expect(unfolded).toMatch(/stamp onCreate \{/);
-    expect(unfolded).toMatch(/tenantId := currentTenant/);
-    // Absence: rows carry `tenantId` only.
+    expect(unfolded).toMatch(/tenant := currentTenant/);
+    // Absence: rows carry `tenant` only.
     expect(unfolded).not.toMatch(/dataKey/);
-    expect(unfolded).toMatch(/filter this\.tenantId == currentTenant/);
+    expect(unfolded).toMatch(/filter this\.tenant == currentTenant/);
     // And the unfolded source re-parses cleanly:
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);

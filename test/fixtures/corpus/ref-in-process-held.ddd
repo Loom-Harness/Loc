@@ -5,7 +5,7 @@
 // `Loc` a document behind a row rule in the order's own.
 system RefInProcessHeld {
   roles { manager clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     tenancy using Org

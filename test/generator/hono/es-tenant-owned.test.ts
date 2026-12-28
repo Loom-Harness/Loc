@@ -32,7 +32,7 @@ function file(files: Map<string, string>, suffix: string): string {
 }
 
 const CROSS_TENANT = `system X {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain S {
     tenancy using Org
@@ -70,14 +70,14 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
     // Absence check: tenancy is flat, the log carries no hierarchy-path column.
     expect(log).not.toContain("data_key");
     const schema = file(files, "db/schema.ts");
-    expect(schema).toContain(`tenantId: text("tenant_id"),`);
+    expect(schema).toContain(`tenant: text("tenant_id"),`);
     expect(schema).not.toContain("data_key");
   });
 
   it("the stream scope helper renders the tenancy restriction over the metadata column", () => {
     expect(scopes).toContain("export function ledgerStreamScope(");
     expect(scopes).toContain(
-      `drops(use, "tenantOwned") ? undefined : eq(schema.mainEvents.tenantId, whose(use).operatingTenant)`,
+      `drops(use, "tenantOwned") ? undefined : eq(schema.mainEvents.tenant, whose(use).operatingTenant)`,
     );
     expect(scopes).toContain("export function bookStreamScope(");
   });
@@ -88,7 +88,7 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
     );
     // getById — the command (append) load — rides findById.
     expect(ledgerRepo).toMatch(/async getById[\s\S]*?this\.findById\(id\)/);
-    expect(ledgerRepo).toContain("inst._adoptStreamTenant({ tenantId: rows[0].tenantId });");
+    expect(ledgerRepo).toContain("inst._adoptStreamTenant({ tenant: rows[0].tenant });");
   });
 
   it("the list load is scoped, and adopts each stream's tenant", () => {
@@ -110,9 +110,9 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
   it("a new stream is stamped from the principal; an append carries the stream's tenant", () => {
     expect(ledgerRepo).toContain("const meta = ledger._streamVersion === 0");
     expect(ledgerRepo).toContain(
-      "? ledger._applyInsertStamps(stampInsertLedger({ tenantId: ledger.tenantId }, stampedBy(this.#work.caller)))",
+      "? ledger._applyInsertStamps(stampInsertLedger({ tenant: ledger.tenant }, stampedBy(this.#work.caller)))",
     );
-    expect(ledgerRepo).toContain(": { tenantId: ledger.tenantId };");
+    expect(ledgerRepo).toContain(": { tenant: ledger.tenant };");
     expect(ledgerRepo).toMatch(/data: eventToData\(event\),\s*\.\.\.meta,/);
     expect(ledgerRepo).toContain(`import { stampInsertLedger } from "../platform/audit-stamp";`);
   });
@@ -121,13 +121,13 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
     // Another tenant's stream is a delivery between tenants: `raisedBy` leaves the user
     // behind (`test/platform/hono-callers.test.ts`).
     expect(ledgerRepo).toContain(
-      'await work.raise(raisedBy(work.caller, pending, ledger.tenantId, { aggregate: "Ledger", id: ledger.id as string }));',
+      'await work.raise(raisedBy(work.caller, pending, ledger.tenant, { aggregate: "Ledger", id: ledger.id as string }));',
     );
   });
 
   it("the domain class adopts the metadata onto its tenantOwned fields", () => {
     const domain = file(files, "domain/ledger.ts");
-    expect(domain).toContain("_adoptStreamTenant(meta: { tenantId: string | null }): void {");
+    expect(domain).toContain("_adoptStreamTenant(meta: { tenant: string | null }): void {");
   });
 });
 

@@ -19,7 +19,7 @@ import { nearestName } from "../../../util/edit-distance.js";
 import { lowerFirst, plural, snake } from "../../../util/naming.js";
 import { controlForWireKey } from "../../../util/paging-controls.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { UUID_WIRE_PATTERN } from "../../../util/uuid-wire.js";
+import { isIdText } from "../../../util/uuid-wire.js";
 import { cachedHandlerRead } from "../../plan/cache.js";
 import {
   E2E_IF_MATCH,
@@ -46,8 +46,6 @@ import { responseWireFor } from "../../util/response-wire.js";
 import { testView } from "../../util/tenancy-view.js";
 import { walkTestStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-
-const UUID = new RegExp(UUID_WIRE_PATTERN);
 
 /** One test body with everything its calls are judged against. */
 interface Tested {
@@ -595,7 +593,7 @@ function checkThrowStatus(stmt: TestStmtIR, status: number, t: Tested): void {
     for (const p of op?.params ?? []) {
       if (p.source !== "path" || p.type.kind !== "id") continue;
       const id = call.args[call.argNames.indexOf(p.name)];
-      if (id?.kind !== "literal" || id.lit !== "string" || UUID.test(id.value)) continue;
+      if (id?.kind !== "literal" || id.lit !== "string" || isIdText(id.value)) continue;
       diags.push({
         severity: "error",
         code: "loom.e2e-impossible-status",

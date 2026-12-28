@@ -15,7 +15,7 @@ const model = (
   extra = "",
 ) => `
 system Folds {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain S {
     tenancy using Org

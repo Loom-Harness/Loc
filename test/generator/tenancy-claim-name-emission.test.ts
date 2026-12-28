@@ -12,7 +12,7 @@
 // dynamic one a per-request 500 — neither is in the corpus).
 //
 // Both halves matter, so both are asserted:
-//   - the ROW column stays `tenantId` (the capability owns it), and
+//   - the ROW column stays `tenant_id` (the capability owns it), and
 //   - the PRINCIPAL side is the operating tenant, homed on the declaration (`orgId`).
 
 import { readFileSync } from "node:fs";
@@ -36,17 +36,15 @@ async function emitted(platform: string, match: RegExp): Promise<string> {
 describe("tenancy claim name — emitted principal reads follow the declaration", () => {
   it("node: the floor and stamp read the operating tenant, homed on the DECLARED claim", async () => {
     const repo = await emitted("node", /invoice\.repository\.ts$/);
-    expect(repo).toContain(
-      "eq(schema.invoices.tenantId, userOf(this.#work.caller).operatingTenant)",
-    );
+    expect(repo).toContain("eq(schema.invoices.tenant, userOf(this.#work.caller).operatingTenant)");
     expect(repo).not.toContain(").tenantId)");
     const stamp = await emitted("node", /audit-stamp\.ts$/);
-    expect(stamp).toContain("tenantId: currentUser.operatingTenant");
+    expect(stamp).toContain("tenant: currentUser.operatingTenant");
     const gate = await emitted("node", /auth\/middleware\.ts$/);
     expect(gate).toContain('const homeTenant = String(claims.orgId ?? "");');
   });
 
-  it("every backend keeps the ROW column named `tenantId` (the capability owns it)", async () => {
+  it("every backend keeps the ROW column named `tenant_id` (the capability owns it)", async () => {
     // The declaration renames the CLAIM, never the column — a backend that
     // followed the claim on both sides would emit a schema that disagrees with
     // the shared MigrationsIR.  Emitted DDL is snake_case on every backend.

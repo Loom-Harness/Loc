@@ -622,7 +622,7 @@ lists, in order: the TPH `kind` discriminator, then every filter — inherited
 first, then the aggregate's own. Each filter is tagged with its kind
 (`tenancy` / `capability` / `deny` / bare `filter`), the capability that
 contributed it, whether `ignoring` can drop it, where it is declared, and, for
-`tenancy`, its stance (`tenant` — the flat `tenantId ==` floor — or `self`, the registry's own-row scope). For a TPH root, the
+`tenancy`, its stance (`tenant` — the flat `tenant ==` floor — or `self`, the registry's own-row scope). For a TPH root, the
 fact also gives each concrete's own filters in root-hosted form, guarded by the
 discriminator (`kind <> 'Car' OR <pred>`). A read that declares no order is ordered
 by `id` (`readOrderFor`). Today the node/drizzle read paths take their

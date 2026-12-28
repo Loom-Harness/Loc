@@ -1657,11 +1657,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "A `this.<refColl>.contains(x)` the queryable oracle admits names an aggregate root's own non-optional `X id[]` (loom.collection-field-unpersisted refuses the other positions), which always has an AssociationIR, and every whereToMikroFilter caller \u2014 context filters and the write-scope guard included \u2014 passes agg.associations, so containsMembershipFragment resolves it; every other shape is measured by test/system/predicate-position-census.test.ts.",
   },
-  "src/generator/typescript/emit/mikroorm-filter.ts#rawPredicateEntry": {
-    guardedBy: ["loom.policy-row-not-queryable", "loom.criterion-not-selectable"],
-    note: "reached only for `currentTenant.ancestors.contains(<column>)`, which the predicate gate admits only with a row column — exactly what `lineageSql` renders",
-  },
-
   "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName": {
     invariant:
       "`duration` is not a writable PrimitiveType in the grammar (only an inferred expression type), and every drizzle column comes from a declared Property TypeRef (aggregate/part/VO/workflow/folded-projection fields). (src/language/ddd.langium:2161-2162)",

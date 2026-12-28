@@ -2,7 +2,7 @@
 // auth-oidc-compose-e2e.test.ts registers a user through the realm's own form
 // and reads the claims of their token.
 system DevRealm {
-  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user { id: string  tenantId: Org id  role: string  permissions: string[] }
   auth {
     enforcement: opt
     provider: keycloak

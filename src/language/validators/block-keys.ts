@@ -48,7 +48,6 @@ const BLOCKS: Readonly<Record<string, BlockKeys>> = {
       kind: "kind",
       use: "use",
       schema: "schema",
-      tablePrefix: "tablePrefix",
       keyPrefix: "keyPrefix",
       ttl: "ttl",
       isolationLevel: "isolationLevel",

@@ -513,7 +513,6 @@ Resource:
           | ('kind' ':' kind=DataSourceKind ','?)
           | ('use'  ':' use=[ResourceTarget:LooseName] ','?)
           | ('schema'         ':' schema=STRING ','?)
-          | ('tablePrefix'    ':' tablePrefix=STRING ','?)
           | ('keyPrefix'      ':' keyPrefix=STRING ','?)
           | ('ttl'            ':' ttl=DURATION ','?)
           | ('isolationLevel' ':' isolationLevel=IsolationLevel ','?)
@@ -2456,7 +2455,7 @@ SoftKeywordsExceptSort returns string:
       | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'sessions' | 'share'
       | 'shape'   | 'slot' 
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
-      | 'subdomain'  | 'tablePrefix' | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
+      | 'subdomain'  | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'updated' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
  | 'valueObject' | 'verifies'   | 'workflow' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'aggregate' | 'web'

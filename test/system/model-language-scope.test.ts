@@ -174,6 +174,7 @@ const UNSCOPED: Record<string, string> = {
   "src/system/chain-order.ts refuseUnorderedChains":
     "reads recorded steps, whose names are settled",
   "src/system/deployable-view.ts systemForSchema": "copies the system and marks audited members",
+  "src/system/deployable-view.ts tenancyViewFor": "renames one field, which spells no plural",
   "src/system/deployable-view.ts viewForEmission":
     "rewrites authorization predicates, which spell no plural",
   "src/system/give-up-report.ts unrenderedIn": "reads page paths lowering already wrote",

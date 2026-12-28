@@ -16,16 +16,12 @@ import type {
   EnrichedBoundedContextIR,
   ExprIR,
 } from "../../../ir/types/loom-ir.js";
+import { columnOf } from "../../../ir/util/column-name.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
-import {
-  idColumnVsOperatingTenant,
-  idColumnVsTenantColumn,
-} from "../../../ir/util/current-tenant.js";
 import { type ListMembership, listMembership } from "../../../ir/util/list-membership.js";
 import { isParamTerm } from "../../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
-import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
 import { nestedKey, snake } from "../../../util/naming.js";
 import { MAKE_INTERVAL_ARG, temporalInterval } from "../../_expr/pg-interval.js";
@@ -44,11 +40,7 @@ import {
 import { markAdmitted, storedRowType } from "../marked-rows.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
-import {
-  GUID_CLAIM_RE_LITERAL,
-  hostedAggregatesWith,
-  renderParamTerm,
-} from "../repository-find-predicate.js";
+import { hostedAggregatesWith, renderParamTerm } from "../repository-find-predicate.js";
 import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
 import { WORK_USER } from "./mikroorm-work.js";
@@ -101,6 +93,13 @@ function thisFieldColumn(e: ExprIR): string | null {
   if (e.kind === "member" && e.receiver.kind === "member" && e.receiver.receiver.kind === "this")
     return nestedKey(e.receiver.member, e.member);
   return null;
+}
+
+/** The SQL column of what {@link thisFieldColumn} names, for a raw fragment. */
+function thisColumnSql(e: ExprIR): string | null {
+  const name = thisFieldColumn(e);
+  const type = e.kind === "member" ? e.memberType : e.kind === "ref" ? e.type : undefined;
+  return name !== null && type ? mikroIdent(columnOf({ name, type })) : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -185,8 +184,8 @@ interface MikroRawFragment {
 
 function mikroColumnSql(e: ExprIR, params: string[], acc: string): string | null {
   const inner = e.kind === "paren" ? e.inner : e;
-  const col = thisFieldColumn(inner);
-  if (col !== null) return mikroIdent(snake(col));
+  const col = thisColumnSql(inner);
+  if (col !== null) return col;
   if (inner.kind === "method-call" && inner.receiverType.kind === "primitive") {
     const sig = intrinsicFor(inner.receiverType.name, inner.member);
     const render = MIKRO_INTRINSIC_SQL[intrinsicKey(inner.receiverType.name, inner.member)];
@@ -523,12 +522,6 @@ function predicateEntry(
   aggs: readonly EnrichedAggregateIR[] = [],
 ): string {
   const inner = e.kind === "paren" ? e.inner : e;
-  // Registry self-scope against a `string` tenancy claim (M-T3.7(c)) — the
-  // MikroORM twin of the drizzle guard.  Binding the raw claim to a `uuid`
-  // column makes Postgres reject the statement (`invalid input syntax for type
-  // uuid`), so a malformed claim answers an ordinary bad token with a 500.
-  // `{ id: null }` is MikroORM's `id IS NULL`, which no NOT NULL primary key
-  // matches — the same empty read a foreign-but-well-formed claim gives.
   // Authorization/tenancy filter sentinels (M-T9.9).  A DISCRIMINATED node, so
   // a missing arm here is a `tsc` error rather than a fall-through to the
   // `unsupported find predicate` throw at the bottom of this function — which
@@ -536,14 +529,6 @@ function predicateEntry(
   // the whole point of giving the sentinel its own `ExprIR.kind`.
   if (inner.kind === "authz-filter") return authzFilterEntry(inner);
   if (inner.kind === "exists") return existsEntry(inner, acc, aggs, assocs);
-  if (idColumnVsOperatingTenant(inner) || idColumnVsTenantColumn(inner)) {
-    return rawPredicateEntry(inner, acc, aggs);
-  }
-  const selfScope = guidFromStringSelfScope(inner);
-  if (selfScope) {
-    const claim = `${acc}.${selfScope.claim}`;
-    return `id: ${GUID_CLAIM_RE_LITERAL}.test(${claim}) ? ${claim} : null`;
-  }
   const boolCol = booleanColumnName(inner);
   if (boolCol) return `${boolCol}: true`;
   if (inner.kind === "unary" && inner.op === "!") {
@@ -786,23 +771,6 @@ function existsEntry(
   return `[${T.raw}((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
 }
 
-/** A predicate with no FilterQuery spelling, as one raw fragment over the
- *  root alias (see `existsEntry`). */
-function rawPredicateEntry(e: ExprIR, acc: string, aggs: readonly EnrichedAggregateIR[]): string {
-  const scope: ExistsSqlScope = {
-    outer: "${a}",
-    rows: new Map(),
-    acc,
-    aggs,
-    assocs: [],
-    params: [],
-  };
-  const sql = rawPredicateSql(e, scope);
-  if (sql === null) throw new Error(`mikroorm: unsupported '${e.kind}' predicate`);
-  const body = sql.replace(/`/g, "\\`");
-  return `[${T.raw}((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
-}
-
 function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): string | null {
   // The enclosing context's aggregate, else another hosted context's: MikroORM
   // maps every context's tables into one schema, so the table name is enough.
@@ -841,11 +809,13 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
  *  row, `<row>.<col>` / `<row>.<vo>.<sub>` on a quantified one. */
 function rawColumnSql(e: ExprIR, sc: ExistsSqlScope): string | null {
   const x = e.kind === "paren" ? e.inner : e;
-  const outerCol = thisFieldColumn(x);
-  if (outerCol !== null) return `${sc.outer}.${mikroIdent(snake(outerCol))}`;
+  const outerCol = thisColumnSql(x);
+  if (outerCol !== null) return `${sc.outer}.${outerCol}`;
   if (x.kind === "member" && x.receiver.kind === "ref" && x.receiver.refKind === "row") {
     const alias = sc.rows.get(x.receiver.name);
-    return alias ? `${alias}.${mikroIdent(snake(x.member))}` : null;
+    return alias
+      ? `${alias}.${mikroIdent(columnOf({ name: x.member, type: x.memberType }))}`
+      : null;
   }
   if (
     x.kind === "member" &&
@@ -854,7 +824,9 @@ function rawColumnSql(e: ExprIR, sc: ExistsSqlScope): string | null {
     x.receiver.receiver.refKind === "row"
   ) {
     const alias = sc.rows.get(x.receiver.receiver.name);
-    return alias ? `${alias}.${mikroIdent(snake(`${x.receiver.member}_${x.member}`))}` : null;
+    return alias
+      ? `${alias}.${mikroIdent(columnOf({ name: `${x.receiver.member}_${x.member}`, type: x.memberType }))}`
+      : null;
   }
   return null;
 }
@@ -909,24 +881,6 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
           ne: (l, r) => `${l} !== ${r}`,
         });
         return test === null ? null : `\${(${test}) ? "1 = 1" : "1 = 0"}`;
-      }
-      // An id column against the operating tenant compares as text (see
-      // `idColumnVsOperatingTenant`).
-      const orgCmp = idColumnVsOperatingTenant(e);
-      if (orgCmp) {
-        const col = rawColumnSql(orgCmp.column, sc);
-        if (col === null) return null;
-        sc.params.push(filterValue(orgCmp.org, sc.acc));
-        return `cast(${col} as text) ${orgCmp.negated ? "<>" : "="} ?`;
-      }
-      // An id column against a row's `tenantId` compares as text too (see
-      // `idColumnVsTenantColumn`).
-      const tenantCmp = idColumnVsTenantColumn(e);
-      if (tenantCmp) {
-        const col = rawColumnSql(tenantCmp.column, sc);
-        const tenant = rawColumnSql(tenantCmp.tenant, sc);
-        if (col === null || tenant === null) return null;
-        return `cast(${col} as text) ${tenantCmp.negated ? "<>" : "="} ${tenant}`;
       }
       const op = RAW_COMPARE_OP[e.op];
       if (!op) return null;

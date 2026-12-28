@@ -1024,7 +1024,7 @@ The fill is one row per source row, copied once, in the migration that creates
 the projection's table:
 
 ```sql
-INSERT INTO "sales"."order_boards" ("order", "total")
+INSERT INTO "sales"."order_boards" ("order_id", "total")
   SELECT "id", "total" FROM "sales"."orders" WHERE ("total" > 0)
 ```
 
@@ -1058,7 +1058,7 @@ migration "add-board" {
 ```sql
 ALTER TABLE "sales"."order_board" ADD COLUMN "doubled" INTEGER NULL;
 UPDATE "sales"."order_board" SET "doubled" = (SELECT ("total" * 2) FROM "sales"."order" AS "__src"
-  WHERE ("id") = "sales"."order_board"."order" LIMIT 1) WHERE EXISTS (…);
+  WHERE ("id") = "sales"."order_board"."order_id" LIMIT 1) WHERE EXISTS (…);
 UPDATE "sales"."order_board" SET "doubled" = 0 WHERE "doubled" IS NULL;
 ```
 
@@ -1383,6 +1383,9 @@ carries the backend-neutral `steps` **and** its chain's schema after them, so
 `migrations/` alone. The output tree holds no migration state, can be deleted,
 and regenerates byte-identically anywhere: CI, a fresh clone, a second
 environment.
+
+A chain starts at `version 1`: a database created by an earlier compiler is not
+migrated, it is created anew.
 
 The chains are the plan fact `migrationChains`
 ([`src/ir/plan/migration-chains.ts`](../src/ir/plan/migration-chains.ts)):
@@ -1894,6 +1897,26 @@ event continues it. An event that would have continued it is dropped, or starts
 a new instance, and logs `workflow_instance_unresumed`. Drain the sagas that
 matter before upgrading.
 
+## A field that becomes a reference, or stops being one
+
+A reference is stored in `<name>_id`, any other field in its own name
+([Column names](language-reference/14-apis-storage-resources-channels.md#column-names)),
+so changing `cust: string` to `cust: Cust id` moves the field to another column.
+Its values stay. `ddd migrate add` renames the column and then changes its type
+in place, and the other way round. No `migration` block is needed, also for a
+field of a value object or a part:
+
+```sql
+ALTER TABLE "c"."orders" RENAME COLUMN "cust" TO "cust_id";
+ALTER TABLE "c"."orders" ALTER COLUMN "cust_id" TYPE UUID USING "cust_id"::UUID;
+```
+
+A text that is no id stops the type change, as any cast does. A field that also
+changes its name declares that rename (`Order.cust -> buyer`).
+
+A context that changes to or from a frozen backend renames its references the
+same way: a frozen backend stores one under the field's name alone.
+
 ## Renamed fields of the stored caller copy
 
 The [copy of the caller](auth.md#the-copy-of-the-caller--principalcopy) is
@@ -2091,8 +2114,7 @@ applies, step for step
   (`snake(<context>)` by default). The repositories keep naming tables
   unqualified; the Npgsql data source sets `SearchPath = public,<schemas>`.
   `public` first, so `_migrations`, `_seed` and `_outbox` stay
-  where an unqualified `CREATE` puts them. A `schema:` is therefore honoured; a
-  `tablePrefix:` is refused (`loom.dapper-unsupported#schema-ignored`).
+  where an unqualified `CREATE` puts them. A `schema:` is therefore honoured.
 - **Runner.** `DbSchema.EnsureAsync` takes a session advisory lock (so
   concurrent replicas or restarts serialise), reads each chain's applied set
   from its `"<schema>"._migrations` (the table python keeps too, reset-preserved

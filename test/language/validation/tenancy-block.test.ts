@@ -22,7 +22,7 @@ import { theSystem } from "../../_helpers/system-view.js";
 const model = (block: string, opts: { memberWith?: string; extra?: string } = {}) => `
   system S {
     roles { admin grants [membersManage] }
-    user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+    user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
     subdomain Core {
       permissions { membersManage }
       ${block}

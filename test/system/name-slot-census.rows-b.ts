@@ -36,17 +36,17 @@ const rowRule = (rule: string): string =>
   bindUiApis(`
 system S {
   roles { manager }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain Core {
     tenancy using Org
     context Catalog {
       aggregate Org has crud { name: string }
       aggregate Category is tenantOwned has crud { name: string }
-      aggregate CategoryShare is tenantOwned has crud { category: Category id  grantee: string }
+      aggregate CategoryShare is tenantOwned has crud { category: Category id  grantee: Org id }
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy {
         ${rule}
-        allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
+        allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentUser.tenantId
       }
       policy { write Org requires currentUser.role == manager }
     }
@@ -75,7 +75,6 @@ export const ROWS_B: Record<string, SlotRow> = {
   "Resource.schema": {
     free: "the database schema name a resource lives in, a literal for the driver",
   },
-  "Resource.tablePrefix": { free: "a table-name prefix string a resource prepends to its tables" },
 
   "OnDecl.param": { binds: "the reactor's event parameter, a local name for the body" },
   "ProjectionOn.param": { binds: "the fold's event parameter, a local name for the body" },
@@ -90,7 +89,7 @@ export const ROWS_B: Record<string, SlotRow> = {
   "MacroCall.registry": {
     resolves: "loom.tenancy-join-unknown",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org is optimisticallyConcurrent { name: string } } context C has multitenancy(Missing), handlers { aggregate T is optimisticallyConcurrent { name: string } } } }`,
+      `system S { user { id: string  tenantId: Org id } subdomain D { tenancy using Org context R { aggregate Org is optimisticallyConcurrent { name: string } } context C has multitenancy(Missing), handlers { aggregate T is optimisticallyConcurrent { name: string } } } }`,
       "Missing",
     ),
   },

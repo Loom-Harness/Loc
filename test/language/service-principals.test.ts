@@ -8,7 +8,7 @@ import { validate } from "../_helpers/versioned.js";
 function model(principals: string, withValue = "Janitor"): string {
   return `system S {
   roles { clerk grants [ordersRead]  janitor grants [ordersRead] }
-  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user { id: string  tenantId: Org id  role: string  permissions: string[] }
   ${principals}
   subdomain Shop {
     tenancy using Org

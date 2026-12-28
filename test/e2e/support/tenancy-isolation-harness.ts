@@ -202,7 +202,11 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   const smuggle = await fetch(`${base}/api/invoices`, {
     method: "POST",
     headers: claims("org-b"),
-    body: JSON.stringify({ number: "INV-2", amountDue: 1, tenantId: "org-a" }),
+    body: JSON.stringify({
+      number: "INV-2",
+      amountDue: 1,
+      tenantId: "00000000-0000-4000-8000-00000000015c",
+    }),
   });
   if (smuggle.status === 201) {
     const { id: id2 } = (await smuggle.json()) as { id: string };

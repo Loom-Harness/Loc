@@ -1,5 +1,5 @@
 system S {
-  user { id: string  clinicId: string  labId: string  permissions: string[] }
+  user { id: string  clinicId: Clinic id  labId: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain Clinics {
     permissions { manage }

@@ -11,7 +11,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 const tenancySystem = (aggregates: string) => `
   system Shop {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Organization id }
     auth { provider: keycloak  enforcement: opt }
     subdomain Sales {
       tenancy using Organization
@@ -69,6 +69,26 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     expect(sql).not.toMatch(/plans_tenant_id/);
   });
 
+  it("derives nothing from a tenant field an author wrote by hand", async () => {
+    const files = await generateSystemFiles(
+      withPlurals(
+        tenancySystem(
+          `aggregate Invoice {
+            number: string
+            tenant: Organization id
+            filter this.tenant == currentTenant
+            unique (number)
+          }`,
+        ),
+      ),
+    );
+    const sql = sqlOf(files);
+    expect(sql).toMatch(/"invoices"[^;]*"tenant_id" UUID NOT NULL/);
+    expect(sql).not.toMatch(/invoices_tenant_id_id_idx/);
+    // The key is the author's: unique across tenants.
+    expect(sql).toMatch(/CREATE UNIQUE INDEX "?invoices_number_uq"? ON \S+ \("?number"?\)/);
+  });
+
   it("rides MigrationsIR into the Ecto migration on the elixir backend", async () => {
     const files = await generateSystemFiles(
       withPlurals(
@@ -85,7 +105,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     expect(exs).toMatch(/create index\(:invoices, \[:tenant_id, :id\]/);
   });
 
-  // Absence: rows carry `tenantId` only, so no materialized-path index exists.
+  // Absence: rows carry `tenant` only, so no materialized-path index exists.
   it("derives no `data_key` index on any table", async () => {
     const files = await generateSystemFiles(
       withPlurals(
@@ -98,10 +118,10 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     expect(sqlOf(files)).not.toMatch(/data_key/);
   });
 
-  it("does not duplicate a hand-declared single-column unique (tenantId) index", async () => {
+  it("does not duplicate a hand-declared single-column unique (tenant) index", async () => {
     const files = await generateSystemFiles(
       withPlurals(
-        tenancySystem(`aggregate Invoice is tenantOwned { number: string  unique (tenantId) }`),
+        tenancySystem(`aggregate Invoice is tenantOwned { number: string  unique (tenant) }`),
       ),
     );
     const sql = sqlOf(files);

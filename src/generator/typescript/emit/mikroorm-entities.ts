@@ -32,6 +32,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
+import { columnNamed, columnOf, ownerKeyColumn } from "../../../ir/util/column-name.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import {
@@ -53,7 +54,7 @@ import {
   servedPerContext,
 } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
-import { nestedKey, snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
+import { nestedKey, upperFirst, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
@@ -203,7 +204,16 @@ function columnsForType(
       return [{ prop, mikroType: "string", tsType, nullable, primary: false }];
     }
     case "id":
-      return [{ prop, mikroType: "string", tsType: "string", nullable, primary: false }];
+      return [
+        {
+          prop,
+          mikroType: "string",
+          tsType: "string",
+          nullable,
+          primary: false,
+          fieldName: columnOf({ name: prop, type }),
+        },
+      ];
     case "valueobject": {
       const vo = findValueObjectInScope(ctx, type.name);
       if (!vo) return [{ prop, mikroType: "string", tsType: "string", nullable, primary: false }];
@@ -347,7 +357,7 @@ function elementJsonSql(t: TypeIR, prefix: string, ctx: EnrichedBoundedContextIR
         .join(" AND ");
       return `'${vf.name}', CASE WHEN ${absent} THEN NULL ELSE ${nested} END`;
     }
-    const col = `__c."${snake(name)}"`;
+    const col = `__c."${columnOf({ name, type: vf.type })}"`;
     const money = inner.kind === "primitive" && inner.name === "money";
     return `'${vf.name}', ${money ? `${col}::text` : col}`;
   });
@@ -641,7 +651,7 @@ function renderPartRowEntity(
       tsType: "string",
       nullable: false,
       primary: false,
-      fieldName: `${snake(parentName)}_id`,
+      fieldName: ownerKeyColumn(parentName),
     },
     ...part.fields.flatMap((f) =>
       isValueCollectionType(f.type)
@@ -1043,7 +1053,16 @@ function workflowStateColumns(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): Mi
   const corr = wf.correlationField;
   const cols: MikroColumn[] = (wf.stateFields ?? []).flatMap((f) =>
     f.name === corr
-      ? [{ prop: f.name, mikroType: "string", tsType: "string", nullable: false, primary: true }]
+      ? [
+          {
+            prop: f.name,
+            mikroType: "string",
+            tsType: "string",
+            nullable: false,
+            primary: true,
+            fieldName: columnOf(f),
+          },
+        ]
       : stateFieldColumns(f, ctx),
   );
   // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
@@ -1068,7 +1087,16 @@ function projectionStateColumns(proj: ProjectionIR, ctx: EnrichedBoundedContextI
   const corr = proj.correlationField;
   const cols = proj.stateFields.flatMap((f): MikroColumn[] =>
     f.name === corr
-      ? [{ prop: f.name, mikroType: "string", tsType: "string", nullable: false, primary: true }]
+      ? [
+          {
+            prop: f.name,
+            mikroType: "string",
+            tsType: "string",
+            nullable: false,
+            primary: true,
+            fieldName: columnOf(f),
+          },
+        ]
       : stateFieldColumns(f, ctx).map((c) => ({ ...c, nullable: true })),
   );
   // A tenant-scoped fold (`fold-tenancy.ts`): the row carries the tenant
@@ -1092,7 +1120,7 @@ function mikroUniquesLines(agg: EnrichedAggregateIR, pool: AggPool): string[] {
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
   const entries = keys.map((uk) => {
     const fields = uniqueKeyFields(agg, uk);
-    const cols = fields.map((c) => snake(c));
+    const cols = fields.map((c) => columnNamed(agg.fields, c));
     const name = `${table}_${cols.join("_")}_uq`;
     if (softDeletable) {
       const ddl = `create unique index "${name}" on "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) where is_deleted = false`;
@@ -1102,7 +1130,7 @@ function mikroUniquesLines(agg: EnrichedAggregateIR, pool: AggPool): string[] {
     return `    { name: "${name}", properties: [${props}] },`;
   });
   if (member) {
-    const cols = member.fields.map((c) => snake(c));
+    const cols = member.fields.map((c) => columnNamed(agg.fields, c));
     const name = `${table}_${cols.join("_")}_uq`;
     const where = softDeletable ? `is_deleted = false and ${member.where}` : member.where;
     const ddl = `create unique index "${name}" on "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) where ${where}`;

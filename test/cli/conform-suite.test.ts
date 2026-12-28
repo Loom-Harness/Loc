@@ -14,7 +14,7 @@ import { theSystem } from "../_helpers/system-view.js";
 
 const SRC = `
 system H {
-  user { id: guid  role: string  roles: string[]  tenantId: string }
+  user { id: guid  role: string  roles: string[]  tenantId: Org id }
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com/realms/x"  clientId: "web" } }
   subdomain S {
     tenancy using Org
@@ -55,7 +55,7 @@ describe("conform --suite: principals", () => {
     );
     const loom = await buildLoomModel(source.replaceAll("__PLATFORM__", "node"));
     const keys = [...e2ePrincipals(theSystem(loom)).keys()];
-    expect(keys).toContain(`{"id":"cleo","tenantId":"acme"}`);
+    expect(keys).toContain(`{"id":"cleo","tenantId":"00000000-0000-4000-8000-0000000000a1"}`);
     expect(keys.filter((k) => k.includes("role"))).toEqual([]);
   });
 

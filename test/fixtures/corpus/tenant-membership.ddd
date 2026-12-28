@@ -34,7 +34,7 @@ system Mem {
     owner
     viewer
   }
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -53,7 +53,7 @@ system Mem {
       }
 
       policy {
-        write Org requires currentUser.tenantId == "root"
+        write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
       }
     }
     context People has handlers, multitenancy {
@@ -85,13 +85,10 @@ system Mem {
       }
 
       seed default raw {
-        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000004", tenantId: "00000000-0000-4000-8000-0000000000c3", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "anon", role: "viewer", name: "Anon", status: "active" }
-        // The ladder's callers work in `acme`, which the registry does not hold.
-        Member { id: "00000000-0000-4000-8000-000000000005", tenantId: "acme", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000006", tenantId: "acme", user: "anon", role: "viewer", name: "Anon", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenant: "00000000-0000-4000-8000-0000000000a1", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenant: "00000000-0000-4000-8000-0000000000b2", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000004", tenant: "00000000-0000-4000-8000-0000000000c3", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenant: "00000000-0000-4000-8000-0000000000a1", user: "anon", role: "viewer", name: "Anon", status: "active" }
       }
 
       policy {

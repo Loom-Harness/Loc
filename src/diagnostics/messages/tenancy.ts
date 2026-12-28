@@ -21,6 +21,9 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.tenant-field-collision": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is tenant data, so 'tenantOwned' gives it a field 'tenant': the tenant a row belongs to. ` +
+    `Rename this member, or delete it if it means the row's own tenant.`,
   "loom.tenancy-test-tenant-key-unknown": (p: { key: unknown }) =>
     `an \`in { … }\` line takes \`tenant: <seeded tenant label>\` and \`reason: "…"\`, each once; \`${p.key}\` is not one of them.`,
   "loom.tenancy-test-tenant-context-placement": (p: { test: unknown }) =>
@@ -108,12 +111,12 @@ export const messages = {
   "loom.cross-tenant-write": (p: { where: unknown; what: unknown; row: unknown }) =>
     `'${p.what}' in ${p.where} writes '${p.row}', which was read with \`ignoring tenantOwned\` and may ` +
     `belong to any tenant.  The clause widens the read only.  Write it inside that row's tenant: ` +
-    `\`with currentTenant = ${p.row}.tenantId { … }\`.`,
+    `\`with currentTenant = ${p.row}.tenant { … }\`.`,
   "loom.cross-tenant-write#unnamed": (p: { where: unknown; what: unknown }) =>
     `'${p.what}' in ${p.where} removes a row that was read with \`ignoring tenantOwned\` and may ` +
     `belong to any tenant.  The row is an expression, so its tenant cannot be checked.  Give it a ` +
     `name with \`if let\` or \`for … in …\`, and remove it inside its tenant: ` +
-    `\`with currentTenant = <row>.tenantId { … }\`.`,
+    `\`with currentTenant = <row>.tenant { … }\`.`,
   "loom.cross-tenant-write#bound-outside": (p: { where: unknown; what: unknown }) =>
     `'${p.what}' in ${p.where} removes, inside a tenant block, a row bound outside it, which may ` +
     `belong to another tenant than the block.  The row is an expression, so its tenant cannot be ` +
@@ -124,18 +127,18 @@ export const messages = {
   "loom.tenantless-tenant-work#create": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and creates a '${p.what}' ` +
     `outside a tenant scope: the row has no tenant to belong to.  Wrap the work in ` +
-    `\`with currentTenant = o.tenantId { … }\` over the row whose tenant it is for.`,
+    `\`with currentTenant = o.tenant { … }\` over the row whose tenant it is for.`,
   "loom.tenantless-tenant-work#emit": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and raises the tenant event ` +
     `'${p.what}' outside a tenant scope, where it would carry no tenant.  Raise it inside ` +
-    `\`with currentTenant = o.tenantId { … }\`, or make it a shared event (drop its \`is tenantOwned\`).`,
+    `\`with currentTenant = o.tenant { … }\`, or make it a shared event (drop its \`is tenantOwned\`).`,
   "loom.tenantless-tenant-work#send": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and sends '${p.what}' outside ` +
-    `a tenant scope.  Send it inside \`with currentTenant = o.tenantId { … }\`.`,
+    `a tenant scope.  Send it inside \`with currentTenant = o.tenant { … }\`.`,
   "loom.tenantless-tenant-work#read": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to the shared event '${p.event}' and reads '${p.what}' outside a ` +
     `tenant scope: with no tenant the read matches nothing.  Read it under \`ignoring tenantOwned\` ` +
-    `(every tenant's rows), or inside \`with currentTenant = o.tenantId { … }\`.`,
+    `(every tenant's rows), or inside \`with currentTenant = o.tenant { … }\`.`,
   "loom.tenant-loop-placement": (p: { owner: unknown; var: unknown; registry: unknown }) =>
     `${p.owner}: 'for ${p.var} in ${p.registry}.all()' lists every tenant, so it runs only in a reaction ` +
     `that has no tenant: to a timer tick, or to a shared event.  This body runs in one caller's tenant.`,
@@ -386,9 +389,9 @@ export const messages = {
     firstTenancy: unknown;
   }) =>
     `deployables '${p.first}' (tenancy '${p.firstTenancy}') and '${p.deployable}' (tenancy '${p.tenancy}') both ` +
-    `read their tenant from \`user.${p.claim}\`, so one token claim is read as the id of two registries.  A ` +
-    `tenancy with a \`membership using …\` entry refuses a caller of the other (403); one without lets them in as ` +
-    `an empty tenant.  Give each tenancy a claim of its own to keep them apart.`,
+    `read their tenant from \`user.${p.claim}\`, and one claim cannot be the id of two registries.  Give each ` +
+    `tenancy a claim of its own, \`<claim>: ${p.tenancy} id?\`, and name it in '${p.deployable}': ` +
+    `\`tenant: user.<claim>\`.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/tenancy.ts
@@ -534,17 +537,12 @@ export const messages = {
     `two tenancies name a registry '${p.registry}' (subdomains ${p.subdomains}).  A context joins a tenancy by ` +
     `its registry's name (\`has multitenancy(${p.registry})\`), so each registry needs a name of its own: rename one.`,
   "loom.tenancy-claim-type-mismatch": (p: {
-    name: unknown;
     claimField: unknown;
     claimType: unknown;
     registryName: unknown;
   }) =>
-    `system '${p.name}': tenancy claim 'user.${p.claimField}' is typed '${p.claimType}' but registry '${p.registryName}' has a guid id. The derived registry self-scope filter compares ${p.registryName}.id to the claim, so declare the claim as '${p.claimField}: string' (it is bound as a guid at the accessor site).`,
-  "loom.tenant-owned-claim-type": (p: { name: unknown; claimField: unknown; claimType: unknown }) =>
-    `system '${p.name}': tenancy claim 'user.${p.claimField}' is typed ` +
-    `'${p.claimType}' but 'tenantOwned' provides 'tenantId: string' — the ` +
-    `stamp/filter comparison mis-compiles typed backends.  Declare the claim as ` +
-    `'${p.claimField}: string' (guid values round-trip as text).`,
+    `the claim 'user.${p.claimField}' names the tenant, a row of '${p.registryName}', but it is typed ` +
+    `'${p.claimType}'.  Declare it as '${p.claimField}: ${p.registryName} id'.`,
   "loom.tenant-owned-without-tenancy": (p: { name: unknown; sysName: unknown }) =>
     `aggregate '${p.name}' implements 'tenantOwned' but system '${p.sysName}' ` +
     `declares no 'tenancy using <Registry>' block.  Add the tenancy ` +

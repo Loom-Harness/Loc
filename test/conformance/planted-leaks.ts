@@ -39,7 +39,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/read-scopes.ts",
-        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.invoices.tenantId, whose(use).operatingTenant)',
+        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.invoices.tenant, whose(use).operatingTenant)',
         replace: "undefined",
       },
     ],

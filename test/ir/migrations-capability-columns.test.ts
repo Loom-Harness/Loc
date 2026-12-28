@@ -20,7 +20,7 @@ import { theSystem } from "../_helpers/system-view.js";
 //     concrete's `kind`.
 
 const signIn = "auth { provider: keycloak  enforcement: opt }";
-const tenancyHead = `user { id: guid  tenantId: string }
+const tenancyHead = `user { id: guid  tenantId: Org id }
   ${signIn}`;
 
 function src(accountWith: string, opts: { tenancy?: boolean; auth?: boolean } = {}): string {

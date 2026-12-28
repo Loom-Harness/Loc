@@ -33,7 +33,7 @@ system TenantGate {
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
-        Note { id: "00000000-0000-4000-8000-000000000011", tenantId: "00000000-0000-4000-8000-0000000000b2", text: "globex only" }
+        Note { id: "00000000-0000-4000-8000-000000000011", tenant: "00000000-0000-4000-8000-0000000000b2", text: "globex only" }
       }
 
       policy {

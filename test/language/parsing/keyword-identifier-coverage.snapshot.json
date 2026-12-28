@@ -2660,20 +2660,6 @@
     "paramName",
     "stateField"
   ],
-  "tablePrefix": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "targets": [
     "callArg",
     "enumValue",
