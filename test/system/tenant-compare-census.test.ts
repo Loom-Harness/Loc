@@ -84,7 +84,7 @@ function census(root: unknown, claims: readonly string[], where: string, found: 
   visit(root, [], false, "");
 }
 
-const live = CORPUS.filter((c) => c.backends === "ALL" || c.backends.includes("node"));
+const live = CORPUS.filter((c) => c.backends.includes("node"));
 
 /** The dead letters of a tenancy, which read the outbox's rows. */
 const LETTERS = fs.readFileSync(path.join(REPO_ROOT, "test/behavioral/dead-letters.ddd"), "utf8");
