@@ -733,7 +733,7 @@ contact: { city: root.contact.city }
 | The lineage of a served `provenanced` field | refused | refused |
 | `inspect`, and so log lines and exception text | shown | `<redacted>` |
 
-`internal` says "not under its own name". `secret` says "never disclosed", so a comparison counts as well: `hash == guess` answers a guess. A rule may still compare one. Whether a call is refused, and with which declared error, may depend on a secret; the `params` of the refusal leave the value out.
+`internal` says "not under its own name". `secret` says "never disclosed", so a comparison counts as well: `hash == guess` answers a guess, and so does comparing two value objects whole when one of their fields is `secret`. A rule may still compare one. Whether a call is refused, and with which declared error, may depend on a secret; the `params` of the refusal leave the value out.
 
 ```ddd
 aggregate Invite is optimisticallyConcurrent, has crud {

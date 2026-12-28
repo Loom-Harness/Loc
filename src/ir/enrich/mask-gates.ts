@@ -828,10 +828,16 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
     const rows = rowsOf(contexts, ctx);
     const repositories = withFindGates(ctx.repositories, rows, gates, lookups);
     const scope = readScope({ ...ctx, repositories }, rows, gates);
-    const names: WriteNames = {
-      ...writeNames(ctx),
+    const names = writeNames(ctx);
+    const commandHandlers = withHandlerGates(ctx.commandHandlers, scope, "returned").map((h) =>
+      h.extern ? h : withRequestGates(h, undefined, ctx, names),
+    );
+    // What a workflow sends runs in its request, behind the gates of its own handler.
+    const sent = { ...ctx, commandHandlers };
+    const starting: WriteNames = {
+      ...names,
       handlerOf: (context, record) =>
-        context === ctx.name ? caughtRecord(ctx, record) : undefined,
+        context === ctx.name ? caughtRecord(sent, record) : undefined,
     };
     const projected = ctx.projections.map((p) => ({
       p,
@@ -850,10 +856,10 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
       repositories,
       projections: projected.map(({ p, masks }) => withReadMasks(p, masks)),
       queryHandlers: withHandlerGates(readers, scope, "all"),
-      commandHandlers: withHandlerGates(ctx.commandHandlers, scope, "returned").map((h) =>
-        h.extern ? h : withRequestGates(h, undefined, ctx, names),
+      commandHandlers,
+      workflows: withWorkflowGates(ctx.workflows, scope).map((w) =>
+        withStartGates(w, ctx, starting),
       ),
-      workflows: withWorkflowGates(ctx.workflows, scope).map((w) => withStartGates(w, ctx, names)),
     };
   });
 }

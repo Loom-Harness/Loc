@@ -8,6 +8,9 @@ import { createFastHost } from "../../src/cli/fast/host.js";
 import { generateSystemResult } from "../_helpers/generate.js";
 import { bodyGroup, KINDS } from "../support/rule-flow/bodies.mjs";
 import { chainGroup } from "../support/rule-flow/chains.mjs";
+import { REQUESTS } from "../support/rule-flow/request-run.mjs";
+import { anyRequest, requestShapes } from "../support/rule-flow/request-shapes.mjs";
+import { REQUEST_KINDS, requestGroup } from "../support/rule-flow/requests.mjs";
 import { runBodies } from "../support/rule-flow/run.mjs";
 import { shapeGroups } from "../support/rule-flow/shapes.mjs";
 
@@ -36,6 +39,29 @@ describe("field rules on a running app", () => {
     expect(ran.counts.accepted).toBeGreaterThan(50);
     expect(Object.values(ran.invalid).reduce((a, b) => a + b, 0)).toBeLessThan(5);
   }, 240_000);
+
+  it("no request tells or changes a field its caller has no rule for", async () => {
+    const random = Array.from({ length: 12 }, (_, k) => anyRequest(100 + k, 9_000 + k));
+    const ran = await runBodies(kit, {
+      of: REQUESTS,
+      groups: [...requestShapes(), ...random],
+      trials: 6,
+    });
+    expect(ran.found).toEqual([]);
+    expect(ran.invalid).toEqual({});
+    expect(ran.run).toBeGreaterThan(20);
+    expect(ran.refused).toBeGreaterThan(20);
+    expect(ran.counts.accepted).toBeGreaterThan(50);
+    // The live stream was read, and said something.
+    expect(ran.counts.live).toBeGreaterThan(5);
+  }, 240_000);
+
+  it("the request generator writes every kind it names, and the same requests for the same seed", () => {
+    const groups = Array.from({ length: 300 }, (_, k) => requestGroup(k, k));
+    const written = new Set(groups.flatMap((g) => g.kinds));
+    expect(REQUEST_KINDS.filter((k) => !written.has(k))).toEqual([]);
+    expect(requestGroup(7, 42)).toEqual(requestGroup(7, 42));
+  });
 
   it("the generator writes every kind it names, and the same bodies for the same seed", () => {
     const groups = Array.from({ length: 300 }, (_, k) => bodyGroup(k, k));

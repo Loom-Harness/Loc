@@ -2,17 +2,23 @@
 //
 //   npm run test:rule-flow                        3000 bodies from seed 1
 //   node scripts/rule-flow.mjs --seed 7 --count 500 --jobs 3
+//   node scripts/rule-flow.mjs --requests         whole requests (`requests.mjs`), not one body
+//   node scripts/rule-flow.mjs --mikroorm         on MikroORM, over the Postgres at DATABASE_URL
 //
 // Exits 1 when a body breaks a rule, and prints the smallest one with what was seen.
 
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { onMikroOrm } from "../test/support/rule-flow/mikro.mjs";
+import { REQUESTS } from "../test/support/rule-flow/request-run.mjs";
 import { runBodies } from "../test/support/rule-flow/run.mjs";
 
 const arg = (name, fallback) => {
   const at = process.argv.indexOf(`--${name}`);
   return at < 0 ? fallback : Number(process.argv[at + 1]);
 };
+const flags = ["--requests", "--mikroorm"].filter((f) => process.argv.includes(f));
+const [requests, mikroorm] = ["--requests", "--mikroorm"].map((f) => flags.includes(f));
 const [seed, count, jobs, from] = [
   arg("seed", 1),
   arg("count", 3000),
@@ -28,10 +34,15 @@ async function one() {
   const out = process.env.LOOM_RULE_FLOW_OUT ?? new URL("../out/", import.meta.url).href;
   const { loadMigratableSource } = await import(`${out}api/evolve.js`);
   const { generateSystemsFromLoom } = await import(`${out}system/index.js`);
-  const { createFastHost } = await import(`${out}cli/fast/host.js`);
+  const { createFastHost, migrationStatements } = await import(`${out}cli/fast/host.js`);
   const emit = (_, loom) => generateSystemsFromLoom(loom, { unrecordedChanges: "render-chain" });
   const kit = { loadMigratableSource, emit, createFastHost };
-  return runBodies(kit, { seed, count, from });
+  return runBodies(mikroorm ? onMikroOrm({ ...kit, migrationStatements }) : kit, {
+    ...(requests ? { of: REQUESTS } : {}),
+    seed,
+    count,
+    from,
+  });
 }
 
 if (process.argv.includes("--part")) {
@@ -50,7 +61,7 @@ if (process.argv.includes("--part")) {
       ];
       const child = spawn(
         process.execPath,
-        [fileURLToPath(import.meta.url), "--part", ...mine.map(String)],
+        [fileURLToPath(import.meta.url), "--part", ...flags, ...mine.map(String)],
         {
           stdio: ["ignore", "pipe", "inherit"],
         },
