@@ -325,9 +325,9 @@ The leaf differences here: TS rewrites `==`→`===`, Python/Elixir spell `&&`→
 An `X id` compares with an `X id`, and with a text literal that is a well-formed id. Any other text is `loom.compare-type-mismatch`: no id equals it, so the comparison would have one answer. Test for a missing id with `null`:
 
 ```ddd
-currentTenant == "00000000-0000-4000-8000-0000000000a1"   // ok
-currentTenant != null                                     // ok
-currentTenant != ""                                       // error: "" is not an id
+precondition currentTenant == "00000000-0000-4000-8000-0000000000a1"   // ok
+precondition currentTenant != null                                     // ok
+precondition currentTenant != ""                                       // error: "" is not an id
 ```
 
 ```ts

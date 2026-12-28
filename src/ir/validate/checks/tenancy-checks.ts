@@ -726,7 +726,6 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
         severity: "error",
         code: "loom.tenancy-claim-type-mismatch",
         message: diagMessage("loom.tenancy-claim-type-mismatch", {
-          name: sys.name,
           claimField: tenancy.claimField,
           claimType: typeName(claimType),
           registryName: registry.name,

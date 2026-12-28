@@ -537,7 +537,6 @@ export const messages = {
     `two tenancies name a registry '${p.registry}' (subdomains ${p.subdomains}).  A context joins a tenancy by ` +
     `its registry's name (\`has multitenancy(${p.registry})\`), so each registry needs a name of its own: rename one.`,
   "loom.tenancy-claim-type-mismatch": (p: {
-    name: unknown;
     claimField: unknown;
     claimType: unknown;
     registryName: unknown;
