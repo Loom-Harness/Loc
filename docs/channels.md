@@ -468,7 +468,7 @@ get distinct groups.
 | topology | `PUBLISH`/`PSUBSCRIBE` on the address (pub/sub) | durable fanout exchange per address; one durable queue per consuming deployable (replicas compete) | topic per address, admin-created idempotently by the first subscriber (3 partitions, rf 1) |
 | ordering | none (ephemeral) | per-queue FIFO | per-partition; partition key = `partitionkey` ?? envelope id |
 | ack | fire-and-forget | manual ack; bounded `x-delivery-attempts` retry | consumption always on the deployable's group; offsets commit after the handler resolves |
-| dead-letter | — | DLX `<namespace>.dlx` → `<namespace>.dlq.<address>` queue | v1 = log + park onto `<address>.dlq` (the partition keeps moving, never a hot loop) |
+| dead-letter | — | DLX `<namespace>.dlx.<deployable>` → `<namespace>.dlq.<deployable>.<address>` queue, one of each per consuming deployable | v1 = log + park onto `<address>.dlq` (the partition keeps moving, never a hot loop) |
 
 Kafka's per-deployable groups realise broadcast ACROSS deployables and
 competition WITHIN one — the same two knobs, one mechanism.
@@ -497,7 +497,8 @@ var — production overrides the URL, drivers need no second credential channel
 - **redis** — `requirepass` on the sidecar, single credential v1
   (`redis://:<pass>@bus:6379`).
 - **rabbitmq** — one vhost named after the system (`<namespace>`), one user per deployable with
-  configure/write/read scoped to its compiler-known exchanges/queues, loaded
+  configure/write/read scoped to its compiler-known exchanges/queues (its channels'
+  exchanges, its own queues, its own dead-letter exchange and queues), loaded
   from a generated `broker-init/<slug>-definitions.json` (`load_definitions`
   also suppresses the image's default open `guest` account).
 - **kafka** — SASL/PLAIN on the client listener, one JAAS user per wired
@@ -509,8 +510,19 @@ driver on the plain pre-auth contract. The envelope's `tenantid` names the tenan
 the consumer runs the listener in, as the system principal of that tenant: the
 listener's gates, tenant filters and stamps are the consuming deployable's own,
 evaluated against that principal, so an envelope reaches no tenant but its own.
-Only a deployable holding the channel's broker credential can publish it.
+Only a deployable holding the channel's broker credential can publish it, and a
+node consumer runs an event only off a channel that `carries` its type: an
+envelope of another type is discarded and logged as `channel_consume_failed`, on
+every broker.
 `causedby` is audit and logs only and never authorizes. `sentfrom` is the tenant the event was sent from: the event's own tenant for a delivery within one, another tenant for a delivery between two, where no `causedby` crosses. A node consumer that finds a `tenantid` with no `sentfrom` does not guess it: it takes no `causedby` from that envelope and logs `envelope_sender_unknown`. The frozen backends send no `sentfrom`, so what they publish is treated that way. What a listener raises in turn goes out with no `sentfrom` either, so the next consumer does not take it for its own tenant's. The line is logged once for each source in a process; `domain_faults_total{kind="envelope_sender_unknown"}` counts every such envelope.
+
+**Upgrading a RabbitMQ broker that keeps its data.** A queue keeps the dead-letter
+exchange it was declared with. A broker set up when all services shared
+`<namespace>.dlx` therefore needs the regenerated `definitions.json` loaded once (it
+replaces each user's permissions). A node consumer goes on with the queue that is
+there, and what it parks stays in the old `<namespace>.dlq.<address>`. A frozen
+backend declares its queue at every start, and the broker refuses the changed
+argument: let its queue run empty and delete it before the new version starts.
 
 ## Kubernetes
 

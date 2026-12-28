@@ -17,8 +17,13 @@
 //      answers NOAUTH, rabbitmq's default `guest` account is gone
 //      (definitions suppress it), kafka's client listener rejects a
 //      SASL-less client.
+//   3. CARRIES — on every broker an event runs only off the channel that
+//      carries its type; on another one it is refused and logged.
+//   4. RIGHTS — a service may write to no other service's dead-letter
+//      exchange, and so into no other service's queue.
 //
-// Opt-in: LOOM_CHANNELS_E2E_AUTH=1 (npm run test:channels-auth).  Docker
+// Opt-in: LOOM_CHANNELS_E2E_AUTH=1 (npm run test:channels-auth, and
+// test:channels-auth-mikroorm).  Docker
 // required (the negative probes drive the containers' own CLIs).
 
 import { type ChildProcess, execSync, spawn } from "node:child_process";
@@ -28,10 +33,14 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withPlurals } from "../_helpers/plurals.js";
 import { asRoot } from "../_helpers/versioned.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
 
 const ENABLED = process.env.LOOM_CHANNELS_E2E_AUTH === "1";
+// Forces a `persistence:` clause onto both deployables, as channels-e2e-rabbit does.
+const PERSISTENCE = process.env.LOOM_CHANNELS_PERSISTENCE;
+const PLATFORM = PERSISTENCE ? `node { persistence: ${PERSISTENCE} }` : "node";
 
 const FIXTURE = `
 system Acme {
@@ -114,11 +123,14 @@ system Acme {
   channelSource handoffBus { for: Handoff, use: busRabbit }
   channelSource archiveBus { for: Archive, use: busKafka }
   api SalesApi has routes(of: Sales)
-  deployable salesApi { platform: node contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3000 }
+  deployable salesApi { platform: ${platformSource(PLATFORM)} contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3000 }
   api FulfilmentApi has routes(of: Fulfilment)
-  deployable shipApi  { platform: node contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3001 }
+  deployable shipApi  { platform: ${platformSource(PLATFORM)} contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3001 }
 }
 `;
+
+// A variant leg's containers have names of their own, so both can run at once.
+const NAME = `loom-channels-auth${PERSISTENCE ? `-${PERSISTENCE}` : ""}`;
 
 const SALES_PORT = await freePort();
 const SHIP_PORT = await freePort();
@@ -155,10 +167,20 @@ function composeEnv(compose: string, key: string): string[] {
     .map((l) => JSON.parse(l.slice(key.length + 1).trim()) as string);
 }
 
+type BusUrl = "CHANNEL_LIFECYCLE_BUS_URL" | "CHANNEL_HANDOFF_BUS_URL" | "CHANNEL_ARCHIVE_BUS_URL";
+
 describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 slice 5a)", () => {
   let dir: string;
+  let urlFor: (app: string, env: BusUrl) => string;
   const apps: ChildProcess[] = [];
   const dockerNames: string[] = [];
+
+  /** Run `body` as a script beside the producer's own broker clients. */
+  const asClient = (name: string, body: string): string => {
+    const file = join(dir, "out", "sales_api", `${name}.mjs`);
+    writeFileSync(file, body);
+    return sh(`node ${file}`);
+  };
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "loom-channels-auth-"));
@@ -168,13 +190,13 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
 
     // --- postgres ---
     sh(
-      `docker run -d --rm --name loom-channels-auth-pg -e POSTGRES_PASSWORD=postgres -p ${PG_PORT}:5432 postgres:18-alpine`,
+      `docker run -d --rm --name ${NAME}-pg -e POSTGRES_PASSWORD=postgres -p ${PG_PORT}:5432 postgres:18-alpine`,
     );
-    dockerNames.push("loom-channels-auth-pg");
+    dockerNames.push(`${NAME}-pg`);
     await waitFor(
       async () => {
         sh(
-          `docker exec loom-channels-auth-pg psql -U postgres -c "CREATE DATABASE sales_api;" -c "CREATE DATABASE ship_api;"`,
+          `docker exec ${NAME}-pg psql -U postgres -c "CREATE DATABASE sales_api;" -c "CREATE DATABASE ship_api;"`,
         );
         return true;
       },
@@ -186,23 +208,23 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
     const requirepass = /"--requirepass", "([^"]+)"/.exec(compose)?.[1];
     expect(requirepass, "compose carries the valkey requirepass").toBeTruthy();
     sh(
-      `docker run -d --rm --name loom-channels-auth-valkey -p ${REDIS_PORT}:6379 valkey/valkey:8-alpine valkey-server --requirepass ${requirepass}`,
+      `docker run -d --rm --name ${NAME}-valkey -p ${REDIS_PORT}:6379 valkey/valkey:8-alpine valkey-server --requirepass ${requirepass}`,
     );
-    dockerNames.push("loom-channels-auth-valkey");
+    dockerNames.push(`${NAME}-valkey`);
 
     // --- rabbitmq, provisioned by the GENERATED definitions file ---
     // (cookie pre-seed: see channels-e2e-rabbit.test.ts)
     sh(
-      `docker run -d --name loom-channels-auth-mq -p ${AMQP_PORT}:5672 ` +
+      `docker run -d --name ${NAME}-mq -p ${AMQP_PORT}:5672 ` +
         `-v ${join(dir, "out", "broker-init", "bus_rabbit.conf")}:/etc/rabbitmq/conf.d/10-definitions.conf:ro ` +
         `-v ${join(dir, "out", "broker-init", "bus_rabbit-definitions.json")}:/etc/rabbitmq/definitions.json:ro ` +
         `--entrypoint sh rabbitmq:4-management-alpine ` +
         `-c 'mkdir -p /var/lib/rabbitmq && echo loomcookie > /var/lib/rabbitmq/.erlang.cookie && chown -R rabbitmq:rabbitmq /var/lib/rabbitmq && chmod 600 /var/lib/rabbitmq/.erlang.cookie && exec docker-entrypoint.sh rabbitmq-server'`,
     );
-    dockerNames.push("loom-channels-auth-mq");
+    dockerNames.push(`${NAME}-mq`);
     await waitFor(
       async () => {
-        sh(`docker exec loom-channels-auth-mq rabbitmq-diagnostics -q ping`);
+        sh(`docker exec ${NAME}-mq rabbitmq-diagnostics -q ping`);
         return true;
       },
       120_000,
@@ -215,7 +237,7 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
     const jaas = composeEnv(compose, "KAFKA_LISTENER_NAME_CLIENT_PLAIN_SASL_JAAS_CONFIG")[0];
     expect(jaas, "compose carries the kafka JAAS config").toBeTruthy();
     sh(
-      `docker run -d --name loom-channels-auth-kafka -p ${KAFKA_PORT}:19092 ` +
+      `docker run -d --name ${NAME}-kafka -p ${KAFKA_PORT}:19092 ` +
         `-e KAFKA_NODE_ID=1 -e KAFKA_PROCESS_ROLES=broker,controller ` +
         `-e KAFKA_LISTENERS=HOST://:19092,PLAINTEXT://:9094,CONTROLLER://:9093 ` +
         `-e KAFKA_ADVERTISED_LISTENERS=HOST://localhost:${KAFKA_PORT},PLAINTEXT://localhost:9094 ` +
@@ -232,11 +254,11 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
         `-e KAFKA_NUM_PARTITIONS=3 ` +
         `apache/kafka:4.1.0`,
     );
-    dockerNames.push("loom-channels-auth-kafka");
+    dockerNames.push(`${NAME}-kafka`);
     await waitFor(
       async () => {
         sh(
-          `docker exec loom-channels-auth-kafka /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9094`,
+          `docker exec ${NAME}-kafka /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9094`,
         );
         return true;
       },
@@ -248,25 +270,28 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
     for (const app of ["sales_api", "ship_api"] as const) {
       installGeneratedProject(join(dir, "out", app), { flags: [], timeout: 420_000 });
     }
+    // Compose injects per-service URLs; host-rewrite the broker address
+    // to the published ports, keeping the generated credentials intact.
+    urlFor = (app, env) => {
+      const port = {
+        CHANNEL_LIFECYCLE_BUS_URL: REDIS_PORT,
+        CHANNEL_HANDOFF_BUS_URL: AMQP_PORT,
+        CHANNEL_ARCHIVE_BUS_URL: KAFKA_PORT,
+      }[env];
+      const urls = composeEnv(compose, env);
+      const own = urls[app === "sales_api" ? 0 : 1] ?? urls[0];
+      return own.replace(/@[^:@]+:\d+/, `@localhost:${port}`);
+    };
     const boot = (app: string, port: number, db: string): void => {
-      // Compose injects per-service URLs; host-rewrite the broker address
-      // to the published ports, keeping the generated credentials intact.
-      const svcBlock = compose.split(`${app.replace("_api", "_api")}:`)[1] ?? compose;
-      const urlFor = (env: string, host: string, hostPort: number): string => {
-        const urls = composeEnv(compose, env);
-        const own = urls[app === "sales_api" ? 0 : 1] ?? urls[0];
-        return own.replace(/@[^:@]+:\d+/, `@${host}:${hostPort}`);
-      };
-      void svcBlock;
       const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["host/index.ts"], {
         cwd: join(dir, "out", app),
         detached: true,
         env: {
           ...process.env,
           DATABASE_URL: `postgres://postgres:postgres@localhost:${PG_PORT}/${db}`,
-          CHANNEL_LIFECYCLE_BUS_URL: urlFor("CHANNEL_LIFECYCLE_BUS_URL", "localhost", REDIS_PORT),
-          CHANNEL_HANDOFF_BUS_URL: urlFor("CHANNEL_HANDOFF_BUS_URL", "localhost", AMQP_PORT),
-          CHANNEL_ARCHIVE_BUS_URL: urlFor("CHANNEL_ARCHIVE_BUS_URL", "localhost", KAFKA_PORT),
+          CHANNEL_LIFECYCLE_BUS_URL: urlFor(app, "CHANNEL_LIFECYCLE_BUS_URL"),
+          CHANNEL_HANDOFF_BUS_URL: urlFor(app, "CHANNEL_HANDOFF_BUS_URL"),
+          CHANNEL_ARCHIVE_BUS_URL: urlFor(app, "CHANNEL_ARCHIVE_BUS_URL"),
           PORT: String(port),
         },
         stdio: ["ignore", "pipe", "pipe"],
@@ -289,15 +314,15 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
     // fires.  The loopback control surfaces need no credentials.
     await waitFor(
       async () =>
-        sh(
-          `docker exec loom-channels-auth-valkey valkey-cli -a ${requirepass} pubsub channels`,
-        ).includes("acme.Orders.Lifecycle"),
+        sh(`docker exec ${NAME}-valkey valkey-cli -a ${requirepass} pubsub channels`).includes(
+          "acme.Orders.Lifecycle",
+        ),
       60_000,
       "redis subscriber attached",
     );
     await waitFor(
       async () =>
-        sh(`docker exec loom-channels-auth-mq rabbitmqctl list_consumers -p acme --quiet`).includes(
+        sh(`docker exec ${NAME}-mq rabbitmqctl list_consumers -p acme --quiet`).includes(
           "acme.Orders.Handoff.shipApi",
         ),
       60_000,
@@ -306,7 +331,7 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
     await waitFor(
       async () =>
         sh(
-          `docker exec loom-channels-auth-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9094 --describe --group acme.Orders.Archive.shipApi --members`,
+          `docker exec ${NAME}-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9094 --describe --group acme.Orders.Archive.shipApi --members`,
         ).includes("app-channels"),
       60_000,
       "kafka group member joined",
@@ -380,24 +405,100 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
     for (const s of body.items) expect(s.orderRef).toBe(id);
   }, 120_000);
 
+  it("runs an event only off the channel that carries it", async () => {
+    const shipments = async (): Promise<number> =>
+      (
+        (await (await fetch(`http://localhost:${SHIP_PORT}/api/shipments?pageSize=50`)).json()) as {
+          total: number;
+        }
+      ).total;
+    const logged = (event: string): number =>
+      readFileSync(join(dir, "ship_api.log"), "utf8")
+        .split("\n")
+        .filter((l) => l.includes(event) && l.includes("stray-")).length;
+    const before = await shipments();
+    // Each broker gets, on its one channel, an event of another channel.
+    asClient(
+      "stray",
+      `
+import { randomUUID } from "node:crypto";
+import amqp from "amqplib";
+import { Redis } from "ioredis";
+import { Kafka, logLevel } from "kafkajs";
+const envelope = (n, type, address) => JSON.stringify({
+  specversion: "1.0", id: "stray-" + n, type, source: "/acme/Orders", time: new Date().toISOString(),
+  datacontenttype: "application/json", channeladdress: address,
+  data: { order: randomUUID(), at: new Date().toISOString() },
+});
+const redis = new Redis(${JSON.stringify(urlFor("sales_api", "CHANNEL_LIFECYCLE_BUS_URL"))});
+await redis.publish("acme.Orders.Lifecycle", envelope(1, "Orders.OrderShipped", "acme.Orders.Lifecycle"));
+await redis.quit();
+const conn = await amqp.connect(${JSON.stringify(urlFor("sales_api", "CHANNEL_HANDOFF_BUS_URL"))});
+const ch = await conn.createConfirmChannel();
+ch.publish("acme.Orders.Handoff", "", Buffer.from(envelope(2, "Orders.OrderPlaced", "acme.Orders.Handoff")));
+await ch.waitForConfirms();
+await conn.close();
+const at = new URL(${JSON.stringify(urlFor("sales_api", "CHANNEL_ARCHIVE_BUS_URL"))}.replace("kafka:", "http:"));
+const kafka = new Kafka({ clientId: "stray", brokers: [at.host], logLevel: logLevel.NOTHING,
+  sasl: { mechanism: "plain", username: at.username, password: at.password } });
+const producer = kafka.producer();
+await producer.connect();
+await producer.send({ topic: "acme.Orders.Archive", messages: [{ value: envelope(3, "Orders.OrderShipped", "acme.Orders.Archive") }] });
+await producer.disconnect();
+`,
+    );
+    await waitFor(
+      async () => logged("channel_consume_failed") + logged("channel_consumed") >= 3,
+      30_000,
+      "the consumer took all three",
+    );
+    expect({
+      refused: logged("channel_consume_failed"),
+      consumed: logged("channel_consumed"),
+      shipments: await shipments(),
+    }).toEqual({ refused: 3, consumed: 0, shipments: before });
+  }, 60_000);
+
+  it("lets a service write to no other service's dead-letter exchange", () => {
+    const exchanges = sh(`docker exec ${NAME}-mq rabbitmqctl list_exchanges -p acme name --quiet`);
+    const out = asClient(
+      "rights",
+      `
+import amqp from "amqplib";
+const code = async (exchange) => {
+  const conn = await amqp.connect(${JSON.stringify(urlFor("sales_api", "CHANNEL_HANDOFF_BUS_URL"))});
+  conn.on("error", () => {});
+  const ch = await conn.createConfirmChannel();
+  const closed = new Promise((resolve) => ch.on("error", (err) => resolve(err.code)));
+  ch.publish(exchange, "acme.retry.acme.Orders.Handoff.shipApi", Buffer.from("{}"));
+  const answer = await Promise.race([closed, ch.waitForConfirms().then(() => "taken", () => closed)]);
+  await conn.close().catch(() => {});
+  return answer;
+};
+const names = ${JSON.stringify(exchanges.split("\n").filter((n) => n.includes(".dlx")))};
+console.log(JSON.stringify(Object.fromEntries(await Promise.all(names.map(async (n) => [n, await code(n)])))));
+`,
+    );
+    // Its own it may: that is how it retries a delivery.
+    expect(JSON.parse(out)).toEqual({ "acme.dlx.salesApi": "taken", "acme.dlx.shipApi": 403 });
+  }, 60_000);
+
   it("refuses credential-less access on every broker", async () => {
     // valkey: unauthenticated PING answers NOAUTH.
-    const noauth = sh(`docker exec loom-channels-auth-valkey sh -c 'valkey-cli ping 2>&1 || true'`);
+    const noauth = sh(`docker exec ${NAME}-valkey sh -c 'valkey-cli ping 2>&1 || true'`);
     expect(noauth).toContain("NOAUTH");
     // rabbitmq: definitions suppressed the default open guest account, and
     // the per-deployable users exist in its place.
-    const users = sh(`docker exec loom-channels-auth-mq rabbitmqctl list_users --quiet`);
+    const users = sh(`docker exec ${NAME}-mq rabbitmqctl list_users --quiet`);
     expect(users).not.toContain("guest");
     expect(users).toContain("sales_api");
     expect(users).toContain("ship_api");
-    expect(() =>
-      sh(`docker exec loom-channels-auth-mq rabbitmqctl authenticate_user guest guest`),
-    ).toThrow();
+    expect(() => sh(`docker exec ${NAME}-mq rabbitmqctl authenticate_user guest guest`)).toThrow();
     // kafka: a SASL-less client is rejected by the SASL listener (the
     // loopback PLAINTEXT listener used by the healthcheck stays open).
     expect(() =>
       sh(
-        `docker exec loom-channels-auth-kafka /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 --command-config /dev/null`,
+        `docker exec ${NAME}-kafka /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 --command-config /dev/null`,
       ),
     ).toThrow();
   }, 90_000);

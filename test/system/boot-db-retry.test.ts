@@ -122,7 +122,7 @@ describe("generated stack survives a late database (#24)", async () => {
     expect(loop).toContain('event: "migration_failed"');
   });
 
-  it("node's migration_failed line carries the wrapped Postgres error's detail", () => {
+  it("node's migration_failed line names the wrapped Postgres error's key and constraint, and no value", () => {
     // drizzle wraps the driver error: its own message is only `Failed query:
     // <sql>`, and the reason a migration failed (which key collided, which
     // constraint) lives on the `cause`.  Run the emitted helper against that
@@ -148,7 +148,8 @@ describe("generated stack survives a late database (#24)", async () => {
     const line = renderError(wrapped);
     expect(line).toContain("Failed query: CREATE UNIQUE INDEX");
     expect(line).toContain("[23505]");
-    expect(line).toContain("detail: Key (number)=(T-1) is duplicated.");
+    expect(line).toContain("key: (number)");
+    expect(line).not.toContain("T-1");
     expect(line).toContain("constraint: tickets_number_key");
     expect(renderError("plain")).toBe("plain");
     const loop = index.slice(index.indexOf("for (let attempt = 1"));

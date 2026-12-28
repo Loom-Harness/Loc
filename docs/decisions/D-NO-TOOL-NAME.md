@@ -79,7 +79,7 @@ Steps refer to the rename lane: 2 tables, 3 wire names and deployment configurat
 | `/loom/<context>` (CloudEvents `source`) | channel envelope | `/<system>/<context>` | default; the owner may revise it in the train that renames it |
 | `/loom` (rabbitmq vhost) | compose, Helm, k8s, broker-init | `/<system>` | default; the owner may revise it in the train that renames it |
 | `loom.<Context>.<Channel>[.<deployable>]` | broker exchange / topic / durable group | `<system>.<Context>.<Channel>[.<deployable>]` | default; the owner may revise it in the train that renames it |
-| `loom.dlx`, `loom.dlq.<queue>`, `loom.retry.<queue>` | rabbitmq topology | `<system>.dlx`, `<system>.dlq.<queue>`, `<system>.retry.<queue>` | default; the owner may revise it in the train that renames it |
+| `loom.dlx`, `loom.dlq.<queue>`, `loom.retry.<queue>` | rabbitmq topology | `<system>.dlx.<deployable>`, `<system>.dlq.<deployable>.<address>`, `<system>.retry.<queue>` | default; the owner may revise it in the train that renames it |
 | `loom-kafka-<group>` | kafka client id | `<group>` | yes |
 | `loom.correlation_id`, `loom.scope_id`, `loom.actor_id` | log / trace attributes, every backend | `app.correlation_id`, `app.scope_id`, `app.actor_id` | default; the owner may revise it in the train that renames it — OpenTelemetry asks for a namespace on custom attributes |
 | `"loom"` (tracer / logger / .NET formatter name) | every backend | the deployable's service name; formatter `"json"` | yes |

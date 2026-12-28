@@ -12,7 +12,7 @@ import { brokerTopology, channelAddress } from "../../src/util/channels.js";
 
 describe("emulated broker dead-letter names follow the shared topology", () => {
   it("a rabbitmq subscription declares the topology's DLX and dead-letter queue", () => {
-    const topo = brokerTopology("shop_floor");
+    const topo = brokerTopology("shop_floor", "api");
     const address = channelAddress(topo, "Orders", "Lifecycle");
     const model = new BrokerModel({ send: () => {}, schedule: (fn) => fn() });
     model.subscribe("consumer", {

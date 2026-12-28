@@ -1,0 +1,71 @@
+// What a dead letter says of the failure that parked it
+// (docs/workflow.md → "Dead letters"): the database's own error, which names the
+// constraint, and no value of the row the statement was about.
+system DeadLetterError {
+  roles { operator }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Ops {
+    context Halls has handlers {
+      event Tagged { note: Note id, code: string secret }
+      channel Tagging { carries: Tagged  delivery: queue  retention: work }
+      aggregate Note has crud {
+        text: string
+        operation tag(code: string) { emit Tagged { note: id, code: code } }
+      }
+      aggregate Tag {
+        code: string secret
+        create(code: string) { code := code }
+        unique (code)
+      }
+      command ClaimTag { code: string }
+      commandHandler ClaimTagHandler(cmd: ClaimTag) { let t = Tag.create(code: cmd.code) }
+      workflow Tagger {
+        noteId: Note id
+        create(e: Tagged) by e.note { send ClaimTag { code: exposed(e.code) } }
+      }
+      policy {
+        read DeadLetter requires currentUser.role == operator
+      }
+      criterion LettersOf(type: string) of DeadLetter = this.type == type
+      query ErrorMentions { type: string  text: string }
+      response Mention { letters: int  mentioned: bool }
+      queryHandler ErrorMentions(q: ErrorMentions): Mention {
+        let found = DeadLetter.all(LettersOf(q.type))
+        return Mention { letters: found.count, mentioned: found.any(l => l.error != null && l.error.contains(q.text)) }
+      }
+    }
+  }
+  api HallsApi has routes(of: Ops) {
+    route GET "/error-mentions" send Halls.ErrorMentions { type: query "type", text: query "text" }
+  }
+  storage pg { type: postgres }
+  resource hallsState { for: Halls, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Halls]
+    dataSources: [hallsState]
+    serves: HallsApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a parked delivery names the constraint and no value of the row" against d {
+    as { id: "o", role: "operator" }
+    let first = HallsApi.createNote(text: "hall")
+    let second = HallsApi.createNote(text: "stairs")
+    HallsApi.tagNote(id: first.id, code: "t-5521")
+    settle
+    HallsApi.tagNote(id: second.id, code: "t-5521")
+    expect(settle).toPark()
+    let constraint = HallsApi.errorMentions(type: "Tagged", text: "duplicate key value")
+    expect(constraint.letters).toBe(1)
+    expect(constraint.mentioned).toBe(true)
+    expect(HallsApi.errorMentions(type: "Tagged", text: "t-5521").mentioned).toBe(false)
+  }
+}
+
+language Domain {
+  term Note { plural: Notes }
+  term Tag { plural: Tags }
+}

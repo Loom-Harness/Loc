@@ -279,7 +279,7 @@ describe("F-019 — broker consumer wire decode (node)", () => {
     // decoder that stopped at the wire form is a COMPILE error in the
     // generated project rather than a runtime drop at warn level.
     expect(mod).not.toContain("as unknown as DomainEvent");
-    expect(mod).toContain("const event = decodeChannelEvent(bare, envelope.data, envelope.id);");
+    expect(mod).toContain("const event = receivedEvent(b, envelope);");
   });
 });
 
