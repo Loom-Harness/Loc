@@ -796,9 +796,10 @@ interface ProblemResponse {
  *  \`...problems(404, 422)\` in its \`responses\`. */
 export function problems<Status extends keyof typeof REFUSALS>(...statuses: Status[]): Record<Status, ProblemResponse> {
   const content = { "application/problem+json": { schema: ProblemDetails } };
-  return Object.fromEntries(
-    statuses.map((status) => [status, { description: REFUSALS[status], content }]),
-  ) as Record<Status, ProblemResponse>;
+  const responses = statuses.map(
+    (status): [Status, ProblemResponse] => [status, { description: REFUSALS[status], content }],
+  );
+  return Object.fromEntries(responses) as Record<Status, ProblemResponse>;
 }
 
 /** RFC 6901 JSON pointer from a Zod issue path.  Empty path → empty
