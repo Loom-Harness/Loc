@@ -85,10 +85,19 @@ const PORT = Number(process.env.LOOM_BH_MIKRO_PORT ?? "8125");
 // instead of booting one (skips npm install + tsx boot). The obs-style external
 // hook — used to run the tier against a manually-booted server.
 // LOOM_BH_MIKRO_POOL caps the connections of each booted app.  With 1, a request that waits
-// for a second connection while it holds one hangs, and its case fails.
+// for a second connection while it holds one hangs, and its case fails.  Such an app starts
+// without the boot lock, which holds a connection of its own beside the start-up's.
 const POOL = Number(process.env.LOOM_BH_MIKRO_POOL ?? "0");
 const EXTERNAL_BASE = process.env.LOOM_BH_MIKRO_BASE;
 const BASE = EXTERNAL_BASE ?? `http://127.0.0.1:${PORT}`;
+
+/** Start the app without waiting for other replicas: it is the only one here. */
+function dropBootLock(deplDir) {
+  const door = "function underBootLock<T>(run: () => Promise<T>): Promise<T> {\n";
+  const file = walk(deplDir, (f) => f.endsWith(".ts") && readFileSync(f, "utf8").includes(door))[0];
+  if (!file) throw new Error("expected underBootLock in the generated boot entry");
+  writeFileSync(file, readFileSync(file, "utf8").replace(door, `${door}  return run();\n`));
+}
 
 /** Recursively collect files under `dir` matching `pred`. */
 function walk(dir, pred, out = []) {
@@ -362,6 +371,7 @@ async function runCase(c) {
       // Install the generated project's deps (incl. @mikro-orm/*) then boot it.
       installDeps(deplDir);
       if (POOL > 0) limitMikroPool(deplDir, POOL);
+      if (POOL === 1) dropBootLock(deplDir);
 
       // Clean DB per case (mikroorm schema.update is additive, so a stale table
       // from the previous case would otherwise linger), else the 2nd case sees
