@@ -15,7 +15,7 @@ import { walkExprChildren, walkStmtChildren } from "./walk.js";
  *  (`functionOf`) reads when `e` calls it, each once. */
 export function lineageInputs(
   e: ExprIR,
-  functionOf: (name: string) => FunctionIR | undefined = () => undefined,
+  functionOf: (name: string) => FunctionIR | undefined,
 ): ExprIR[] {
   const out: ExprIR[] = [];
   const called: FunctionIR[] = [];

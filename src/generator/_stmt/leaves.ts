@@ -59,7 +59,8 @@ export function collectLeaves(
   out: ProvLeaf[] = [],
   functionOf?: (name: string) => FunctionIR | undefined,
 ): ProvLeaf[] {
-  for (const x of lineageInputs(e, functionOf)) {
+  // Without a lookup the record lists what the rule names and follows no call.
+  for (const x of lineageInputs(e, functionOf ?? (() => undefined))) {
     const type = x.kind === "ref" ? x.type : x.kind === "member" ? x.memberType : undefined;
     out.push({ path: leafPath(x), value: render(x), type });
   }
