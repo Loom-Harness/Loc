@@ -294,8 +294,8 @@ A test that cannot run this way is listed with the reason, never as passed:
 - a ui test, which needs a browser;
 - a test against a backend that is not node;
 - a `test e2e` of a model with several node deployables, with state in several
-  databases, or with a resource outside the process (object store, mailer,
-  queue, remote api, redis cache). Its `test` blocks still run;
+  databases, on `persistence: mikroorm`, or with a resource outside the process
+  (object store, mailer, queue, remote api, redis cache). Its `test` blocks still run;
 - any test of a model with an extern implementation it cannot find. `-o <dir>`
   names the generated tree that holds yours.
 

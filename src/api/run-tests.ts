@@ -164,6 +164,9 @@ function apiRefusal(
   if (files.has(`${root}/platform/databases.ts`)) {
     return `${root} keeps its state in several databases; the fast run has one`;
   }
+  if (persistenceAt(loom, root) === "mikroorm") {
+    return `${root} stores through MikroORM, which opens a Postgres connection of its own; the fast run's database is in the process`;
+  }
   const outside = new Set<string>();
   for (const sys of loom.systems) {
     const deployable = sys.deployables.find((d) => serviceSlug(d.name) === root);
@@ -179,6 +182,10 @@ function apiRefusal(
   if (outside.size === 0) return undefined;
   return `${root} uses services outside the process: ${[...outside].sort().join(", ")}`;
 }
+
+/** The persistence of the deployable whose project is at `root`. */
+const persistenceAt = (loom: EnrichedLoomModel, root: string): string | undefined =>
+  loom.systems.flatMap((s) => s.deployables).find((d) => serviceSlug(d.name) === root)?.persistence;
 
 /** What the host knows about the run as a whole. */
 interface RunFacts {
