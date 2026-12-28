@@ -99,6 +99,16 @@ system PartWriteGates {
     expect(read.sal).toBe(7)
     expect(read.qty).toBe(9)
   }
+
+  test e2e "a team is renamed, listed and taken away" against d {
+    as { id: "h", role: "hr" }
+    let t = A.createTeam(name: "Cy")
+    let read = A.getTeamById(id: t.id)
+    A.updateTeam(id: t.id, name: "Di", ifMatch: read.rowVersion)
+    expect(A.listTeams().items.where(x => x.name == "Di").count).toBe(1)
+    A.destroyTeam(id: t.id)
+    expect(A.getTeamById(id: t.id)).toThrow(404)
+  }
 }
 
 language Domain {

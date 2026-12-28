@@ -9,5 +9,73 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "authzLadder": {
+    "//": [
+      "Neither harness principal is `hr`, so both arms are 403; the fixture's own `test e2e` drives the admitted side."
+    ],
+    "seed": [
+      {
+        "path": "/api/teams",
+        "body": {
+          "name": "ladder"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "naming a line in a pick is hr's",
+        "method": "POST",
+        "path": "/api/teams/{id}/choose",
+        "body": {
+          "line": "00000000-0000-4000-8000-000000000000"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "a value written into a masked field of a part the caller picked needs the mask",
+        "method": "POST",
+        "path": "/api/teams/{id}/set",
+        "body": {
+          "line": "00000000-0000-4000-8000-000000000000",
+          "sal": 1
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "so does a constant",
+        "method": "POST",
+        "path": "/api/teams/{id}/clear",
+        "body": {
+          "line": "00000000-0000-4000-8000-000000000000"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "following a masked id is hr's",
+        "method": "POST",
+        "path": "/api/teams/{id}/follow",
+        "body": {
+          "pick": "00000000-0000-4000-8000-000000000000"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ]
+  }
 }
