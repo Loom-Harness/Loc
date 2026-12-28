@@ -43,14 +43,14 @@ export default function ProductList() {
         ) }
         { products.data && products.data.items.length > 0 && (
           <div className="rounded-lg border bg-card p-4 shadow-sm">
-            <><Table>
+            <><Table sticky>
               <TableHeader>
                 <TableRow>
                   <TableHead aria-sort={ sortKey === "sku" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "sku") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("sku"); setSortDir("asc"); } }}>{t("Products.Product.field.sku", "Sku")}<span aria-hidden="true">{sortKey === "sku" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
                   <TableHead>{t("Products.Product.field.price", "Price")}</TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="[&>tr:nth-child(even):not(:hover)]:bg-muted/40">
                 { products.data.items.map((row) => (
                   <TableRow key={ row.id } data-testid={ ("products-row-" + row.id) }>
                     <TableCell><RouterLink to={("/products/" + String(row.id))} className="text-primary hover:underline">{row.display}</RouterLink>

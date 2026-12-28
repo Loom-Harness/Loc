@@ -42,7 +42,7 @@ export default function CustomerList() {
         ) }
         { customers.data && customers.data.items.length > 0 && (
           <div className="rounded-lg border bg-card p-4 shadow-sm">
-            <><Table>
+            <><Table sticky>
               <TableHeader>
                 <TableRow>
                   <TableHead aria-sort={ sortKey === "username" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "username") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("username"); setSortDir("asc"); } }}>{t("Customers.Customer.field.username", "Username")}<span aria-hidden="true">{sortKey === "username" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
@@ -50,7 +50,7 @@ export default function CustomerList() {
                   <TableHead aria-sort={ sortKey === "age" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "age") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("age"); setSortDir("asc"); } }}>{t("Customers.Customer.field.age", "Age")}<span aria-hidden="true">{sortKey === "age" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="[&>tr:nth-child(even):not(:hover)]:bg-muted/40">
                 { customers.data.items.map((row) => (
                   <TableRow key={ row.id } data-testid={ ("customers-row-" + row.id) }>
                     <TableCell><RouterLink to={("/customers/" + String(row.id))} className="text-primary hover:underline">{row.display}</RouterLink>

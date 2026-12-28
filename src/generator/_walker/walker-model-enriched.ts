@@ -198,6 +198,13 @@ function buildModel(opts: {
       // A root-level `error` belongs to whichever context returns it.
       !aggregates.has(name) &&
       contexts.some((c) => c.payloads.some((p) => p.name === name && p.kind === "error")),
+    errors: contexts.flatMap((c) =>
+      c.payloads
+        .filter((p) => p.kind === "error" && !p.builtin && !p.synthesized)
+        .map((p) => ({ context: c.name, name: p.name })),
+    ),
+    contextOfProjection: (name) =>
+      contexts.find((c) => c.projections.some((p) => p.name === name))?.name,
     modelTextOwner: (typeName, home) => modelTextContextOf(typeName, home && bcOf(home), contexts),
     formSpecEnv: (home) =>
       formSpecEnvOf(home, (name) => aggregates.get(name)?.agg.display === true, bcByAggregate),

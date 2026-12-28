@@ -519,3 +519,38 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
     expect(diags).not.toContain("loom.effect-in-lambda");
   });
 });
+
+// A lambda's body calls a page action; one that only names it does nothing.
+describe("a lambda over a page action", () => {
+  async function payloadDiags(onClick: string): Promise<string[]> {
+    const { model, errors } = await parseString(
+      withApi(
+        `state { n: string = "" }  action go() { n := "x" }  action pick(s: string) { n := s }`,
+        ``,
+        `body: Stack { Button { "Go", onClick: ${onClick} } }`,
+      ),
+    );
+    expect(errors, errors.join("\n")).toEqual([]);
+    return validateLoomModel(enrichLoomModel(lowerModel(model)))
+      .filter((d) => d.code === "loom.action-payload-mismatch")
+      .map((d) => d.message);
+  }
+
+  it.each([
+    "e => go()",
+    'e => pick("a")',
+    'e => n == "" ? go() : pick("b")',
+  ])("takes `%s`", async (lambda) => {
+    expect(await payloadDiags(lambda)).toEqual([]);
+  });
+
+  it.each([
+    "e => go",
+    'e => n == "" ? go : pick("b")',
+    'e => match { n == "" => go, else => pick("b") }',
+  ])("refuses `%s`: the action is never called", async (lambda) => {
+    const [message, ...more] = await payloadDiags(lambda);
+    expect(message).toContain("names action 'go' and never calls it");
+    expect(more).toEqual([]);
+  });
+});

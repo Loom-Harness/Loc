@@ -44,11 +44,11 @@
       "status": 422,
       "body": {
         "code": "Meetings.Proposal.create.rule.titleRequired",
-        "detail": "Title required",
+        "detail": "Not met: title required",
         "errors": [
           {
             "code": "Meetings.Proposal.create.rule.titleRequired",
-            "message": "Title required",
+            "message": "Not met: title required",
             "params": {
               "title": ""
             },

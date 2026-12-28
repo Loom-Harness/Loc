@@ -101,7 +101,7 @@ import { signInFrontDoors } from "./front-doors.js";
 import { healthPath, renderGatewayProject } from "./gateway.js";
 import { type GiveUpReport, unrenderedIn } from "./give-up-report.js";
 import { renderHelmChart } from "./helm.js";
-import { renderMessageCatalog } from "./i18n-catalog.js";
+import { renderMessageCatalog, withRuleTranslations } from "./i18n-catalog.js";
 import { renderKubernetesManifests } from "./kubernetes.js";
 import { renderVsCodeLaunchJson } from "./launch-config.js";
 import { renderC4Model } from "./likec4.js";
@@ -477,6 +477,7 @@ function emitSystem(
       sourcemap: options.sourcemap,
       sourceTexts: options.sourceTexts,
       translations: options.translations,
+      liveTranslations: withRuleTranslations(sys, options.translations),
     });
   }
   // A gateway's nginx routes to the system's other services, so its project
@@ -770,6 +771,8 @@ function emitDeployable(
     sourcemap?: SourceMapRecorder;
     sourceTexts?: ReadonlyMap<string, string>;
     translations?: ReadonlyMap<string, Record<string, string>>;
+    /** `translations` with a text for every rule, for a live target. */
+    liveTranslations?: ReadonlyMap<string, Record<string, string>>;
   } = {},
 ): void {
   const emitTrace = !!options.emitTrace;
@@ -812,7 +815,8 @@ function emitDeployable(
       sourceTexts: options.sourceTexts,
       // Locale catalogs from the translator tree; each frontend scopes them to
       // its own ui's keys.  Absent for every backend platform, which ignore it.
-      translations: options.translations,
+      // A rule without a message of its own reads in each language there, too.
+      translations: factsFor(d.platform)?.frozen ? options.translations : options.liveTranslations,
     });
   } catch (err) {
     throw err instanceof UndeclaredNameError ? err.under(sub) : err;

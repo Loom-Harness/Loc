@@ -294,6 +294,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           ];
     },
   },
+  "arg:chartLabel@ui": {
+    label: "`Chart`'s `label:`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && expr.name === "Chart" && expr.argNames?.includes("label"))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
   "arg:createFormThen@ui": {
     label: "`CreateForm`'s `then:`",
     ui: (ui) => {

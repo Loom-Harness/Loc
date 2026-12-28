@@ -162,6 +162,7 @@ export function checkBody(e: ExprIR | undefined, ctx: BodyCheckCtx, diags: LoomD
       // `action` body (walked via `checkActionBodies`, never through this arm),
       // so any effectful statement reached here is an inline handler.
       checkLambdaPurity(e, ctx, diags);
+      for (const value of answers(e.body)) checkLambdaAction(value, ctx, diags);
       descend(e, { ...ctx, scope: childScope }, diags);
       return;
     }
@@ -373,6 +374,31 @@ function checkLambdaPurity(
       arrow,
       aggName: mut.aggName,
       op: mut.op,
+    }),
+    source: ctx.where,
+  });
+}
+
+/** What an expression may answer: the arms of a condition or a `match`, else itself. */
+function answers(e: ExprIR | undefined): ExprIR[] {
+  if (e?.kind === "ternary") return [...answers(e.then), ...answers(e.otherwise)];
+  if (e?.kind === "match")
+    return [...e.arms, ...(e.variantArms ?? [])]
+      .flatMap((a) => answers(a.value))
+      .concat(answers(e.otherwise));
+  return e ? [e] : [];
+}
+
+/** `x => ship(x.id)` runs the action.  A lambda that only names one
+ *  (`x => ship`) answers it to nobody, so it does nothing. */
+function checkLambdaAction(value: ExprIR, ctx: BodyCheckCtx, diags: LoomDiagnostic[]): void {
+  if (value.kind !== "action-ref" || value.callArgs) return;
+  const name = value.actionName;
+  diags.push({
+    severity: "error",
+    code: "loom.action-payload-mismatch",
+    message: diagMessage("loom.action-payload-mismatch#call-arguments", {
+      reason: `the lambda names action '${name}' and never calls it: write \`${name}\` without the lambda, or \`${name}(…)\` in it`,
     }),
     source: ctx.where,
   });

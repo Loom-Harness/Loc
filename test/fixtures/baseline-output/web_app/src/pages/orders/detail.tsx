@@ -319,7 +319,7 @@ export default function OrderDetail() {
                       <TableHead>{t("Orders.OrderLine.field.quantity", "Quantity")}</TableHead>
                     </TableRow>
                   </TableHeader>
-                  <TableBody>
+                  <TableBody className="[&>tr:nth-child(even):not(:hover)]:bg-muted/40">
                     { order.data.lines.map((row) => (
                       <TableRow key={ row.id }>
                         <TableCell><RouterLink to={`/products/${ row.productId }`}><RefLabel path="/products/" id={ row.productId }><IdValue id={ row.productId } /></RefLabel></RouterLink></TableCell>

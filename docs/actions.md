@@ -88,6 +88,7 @@ an `action` body are unrestricted; the rule only governs lambdas in the view.
 | `o => Text { initials(o.code) }` — value-returning function call | ✅ | pure call |
 | `orders.where(o => o.active)` / `.map(...)` — collection op | ✅ | pure callback |
 | `onClick: bump` — **reference** a named action | ✅ | the effect goes here |
+| `onClick: e => bump()` — **calls** a named action | ✅ | the same; `e => bump`, which never calls it, is `loom.action-payload-mismatch` |
 | `e => { count := count + 1 }` — **writes** `state` | ❌ | `loom.effect-in-lambda` |
 | `e => navigate("/x")` — `navigate` / `toast` / `emit` | ❌ | `loom.effect-in-lambda` |
 

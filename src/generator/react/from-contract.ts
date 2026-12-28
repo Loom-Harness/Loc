@@ -83,6 +83,7 @@ import {
   buildWorkflowsApiModule,
   workflowsModuleScopeOfContract,
 } from "../_frontend/workflows-module.js";
+import { withLiveRuleTexts } from "../_i18n/rule-text.js";
 import { kitFile } from "../_kit/kit.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
@@ -217,6 +218,23 @@ export function generateReactFromContract(
   host: FrontendHost,
   options: GenerateReactOptions = {},
 ): Map<string, string> {
+  return withLiveRuleTexts(isLivePack(requireDesign(host)), () =>
+    reactProject(contract, host, options),
+  );
+}
+
+/** Whether `design` is a pack that still takes new rendering: a live built-in
+ *  one, or the author's own. */
+function isLivePack(design: string): boolean {
+  const family = parseBuiltinDesignRef(design)?.family;
+  return !(family && PACK_FAMILY_FACTS[family]?.frozen);
+}
+
+function reactProject(
+  contract: FrontendContract,
+  host: FrontendHost,
+  options: GenerateReactOptions,
+): Map<string, string> {
   const out = emissionSink("generator/react/from-contract");
   const contextNames = host.contexts;
   const contractUi = contractUiOf(contract);
@@ -247,8 +265,7 @@ export function generateReactFromContract(
   // pass (e.g. "mantine@v9") and is always declared.
   const design = requireDesign(host);
   const pack = loadPack(resolvePackDir(design, host.designBaseDir));
-  const packFamily = parseBuiltinDesignRef(design)?.family;
-  const livePack = !(packFamily && PACK_FAMILY_FACTS[packFamily]?.frozen);
+  const livePack = isLivePack(design);
 
   // Page metamodel routing.  Every deployable rendering a React ui declares a
   // `ui:` binding (validator rule `loom.web-deployable-missing-ui`
@@ -336,6 +353,7 @@ export function generateReactFromContract(
     crashPanel: pack.manifest.crashPanel === true,
     readFailures: livePack,
     liveProblems: true,
+    errorTexts: livePack,
     drafts: livePack,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
@@ -640,7 +658,10 @@ export function generateReactFromContract(
   const themeFonts = prepareThemeFonts(host.theme, pack.manifest.name);
   out.set(
     "src/main.tsx",
-    withFontImports(renderMain(pack, routerBasename, authUi, routeReads.length > 0), themeFonts),
+    withFontImports(
+      renderMain(pack, routerBasename, authUi, routeReads.length > 0, i18nEnabled),
+      themeFonts,
+    ),
   );
   // Explicit pages with non-conventional names need
   // to register their import + route in App.tsx so React Router

@@ -44,7 +44,7 @@ export default function OrderList() {
         ) }
         { orders.data && orders.data.items.length > 0 && (
           <div className="rounded-lg border bg-card p-4 shadow-sm">
-            <><Table>
+            <><Table sticky>
               <TableHeader>
                 <TableRow>
                   <TableHead aria-sort={ sortKey === "id" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "id") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("id"); setSortDir("asc"); } }}>{t("WebApp.page.List.columnHeader.o4495s", "ID")}<span aria-hidden="true">{sortKey === "id" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
@@ -53,7 +53,7 @@ export default function OrderList() {
                   <TableHead aria-sort={ sortKey === "placedAt" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "placedAt") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("placedAt"); setSortDir("asc"); } }}>{t("Orders.Order.field.placedAt", "Placed At")}<span aria-hidden="true">{sortKey === "placedAt" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="[&>tr:nth-child(even):not(:hover)]:bg-muted/40">
                 { orders.data.items.map((row) => (
                   <TableRow key={ row.id } data-testid={ ("orders-row-" + row.id) }>
                     <TableCell><RouterLink to={`/orders/${ row.id }`}><IdValue id={ row.id } /></RouterLink></TableCell>

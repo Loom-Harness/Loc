@@ -147,7 +147,7 @@ context Projects {
 }
 ```
 
-A named rule's user-facing text is keyed by **what it is**, not by its wording: `<Ctx>.<Owner>.rule.<name>`, or `<Ctx>.<Agg>.<action>.rule.<name>` for a `precondition` of an aggregate action (and of a workflow's named `create`). The key is the wire `errors[].code` on all five backends, the client validators' code, and the catalog key — so rewording the English never orphans a translation. The English default is the name as a sentence (`withinBudget` → "Within budget"); a translator tree overrides it in `locales/en/<Ctx>.json`:
+A named rule's user-facing text is keyed by **what it is**, not by its wording: `<Ctx>.<Owner>.rule.<name>`, or `<Ctx>.<Agg>.<action>.rule.<name>` for a `precondition` of an aggregate action (and of a workflow's named `create`). The key is the wire `errors[].code` on all five backends, the client validators' code, and the catalog key — so rewording the English never orphans a translation. A rule is named for what holds, so its name is no message: without one of its own, a rule on node and React answers `Not met: within budget`, one catalog text (`chrome.ruleNotMet`, "Not met: {rule}") around the name; the frozen targets answer the bare name ("Within budget"). **Give every rule a user can break its own message**, saying what is wrong, in `locales/en/<Ctx>.json`; `ddd i18n check` lists the rules that have none:
 
 ```json
 // locales/en/Projects.json
@@ -159,6 +159,8 @@ A named rule's user-facing text is keyed by **what it is**, not by its wording: 
 .refine((data: any) => data.total <= 100000, { path: ["total"], message: "A project cannot exceed its budget", params: { code: "Projects.Project.rule.withinBudget", reads: ["total"], pointed: true } })
 if (!(this._total <= 100000)) throw new DomainError("A project cannot exceed its budget", "invariant", "Projects.Project.rule.withinBudget", "/total", { "total": this._total });
 ```
+
+A rule with its own message never reads `chrome.ruleNotMet`. In another language, a rule nobody translated reads that language's `chrome.ruleNotMet` around the English name.
 
 The server never translates a response. Every refusal carries the RFC 7807 extension member `code` — the catalog key a client localizes it by — and `params`, the values its message's placeholders name; `title`, `detail` and `errors[].message` stay English. A named rule's code is its identity key and its params are the identifiers it reads; an unnamed rule answers `field.rule` (one field) or `problem.domain-floor`; a framework refusal answers `problem.<class>` / `field.<reason>` (`wireCode` / `fieldCode`, `src/ir/util/wire-policy.ts`; English in `src/generator/_walker/i18n-chrome.ts`):
 

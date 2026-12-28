@@ -977,7 +977,8 @@ const ship = async (id: string) => { const result = await orderShipAt.mutateAsyn
 
 `use<Op><Agg>At()` takes no id where it is hoisted; the call names the record. It is emitted for each
 write a page calls with an explicit `id:`. An argument count that differs from the action's parameters,
-or arguments in another slot, is `loom.action-payload-mismatch`.
+or arguments in another slot, is `loom.action-payload-mismatch`. So is a lambda that names an action and
+never calls it (`onClick: e => ship`); `onClick: e => ship(o.id)` runs it.
 
 A store's action follows the same rule, called or by name:
 

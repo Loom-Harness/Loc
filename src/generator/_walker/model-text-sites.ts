@@ -22,9 +22,11 @@
 
 import { instanceFieldKind } from "../../ir/plan/instance-view.js";
 import type { ExprIR, TypeIR, UiIR } from "../../ir/types/loom-ir.js";
+import { routedProjectionName } from "../../ir/util/projection-read.js";
 import { enumPool, findValueObjectInScope, type ScopeEnum } from "../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
 import {
+  type ModelTextEntry,
   modelTextDefaultOfKey,
   modelTextEntry,
   modelTextKey,
@@ -33,9 +35,12 @@ import {
 import { humanize } from "../../util/naming.js";
 import type { FormFieldVM } from "../_frontend/view-models.js";
 import { showsPicker } from "./form-fields-vm.js";
-import { localizedModelText } from "./i18n-emit.js";
+import { CHROME_MESSAGES, chromeKey } from "./i18n-chrome.js";
+import { localizedModelText, localizedModelTextNode } from "./i18n-emit.js";
 import type { MessageEntry } from "./i18n-extract.js";
+import { simpleAccessorField } from "./primitives/data-grid-shape.js";
 import { isReferencePair } from "./reference-pair.js";
+import { lambdaArg, namedArgValue, stringNamed } from "./shared/args.js";
 import type { WalkContext } from "./walker-core.js";
 import type { WalkerAggregate, WalkerHome, WalkerModel } from "./walker-model.js";
 
@@ -296,6 +301,59 @@ export function enumBadgeValueExpr(
   return valueExpr;
 }
 
+/** What a `Chart` plots, by name: the text entry of each axis's field, keyed as
+ *  `label(<Projection>.<field>)` is.  Undefined when the call names no
+ *  projection, or an axis no plain field. */
+export function chartAxisTexts(
+  call: ExprIR & { kind: "call" },
+  model: WalkerModel,
+): { readonly x: ModelTextEntry; readonly y: ModelTextEntry } | undefined {
+  const of = namedArgValue(call, "of");
+  const type = of?.kind === "member" ? of.member : routedProjectionName(of);
+  const ctx = type && model.contextOfProjection(type);
+  const x = simpleAccessorField(lambdaArg(call, "x"));
+  const y = simpleAccessorField(lambdaArg(call, "y"));
+  if (!type || !ctx || !x || !y) return undefined;
+  const text = (member: string): ModelTextEntry =>
+    modelTextEntry({ ctx, type, facet: "field", member });
+  return { x: text(x), y: text(y) };
+}
+
+/** The chrome sentence that names a chart without a `label:`. */
+export function chartChromeName(call: ExprIR & { kind: "call" }): "barChart" | "lineChart" {
+  return stringNamed(call, "kind") === "line" ? "lineChart" : "barChart";
+}
+
+/** The option words of a `SelectField` that `screen-texts.ts` found a catalog
+ *  entry for, by option value. */
+export const OPTION_LABELS_ARG = "optionLabels";
+
+/** The label of a `SelectField` option, `valueExpr` being its value: an enum
+ *  value's own label, the translated word of a written option, else the value. */
+export function selectOptionLabelExpr(
+  ctx: WalkContext,
+  call: ExprIR & { kind: "call" },
+  valueExpr: string,
+): string {
+  const options = namedArgValue(call, "options");
+  if (options?.kind !== "list") return valueExpr;
+  const enums = new Set(options.elements.map(enumOfValue));
+  const [only] = enums;
+  if (enums.size === 1 && only) return enumBadgeValueExpr(ctx, only, valueExpr);
+  const labels = namedArgValue(call, OPTION_LABELS_ARG);
+  if (labels?.kind !== "object") return valueExpr;
+  const entries = labels.fields.map(
+    (f) =>
+      `${JSON.stringify(f.name)}: ${f.value.kind === "modelText" ? localizedModelTextNode(ctx, f.value) : JSON.stringify(f.name)}`,
+  );
+  return `(({ ${entries.join(", ")} } as Record<string, string>)[${valueExpr}] ?? ${valueExpr})`;
+}
+
+/** The enum a written value belongs to (`Size.Small`). */
+function enumOfValue(e: ExprIR): string | undefined {
+  return e.kind === "ref" && e.refKind === "enum-value" ? e.enumName : undefined;
+}
+
 // ---------------------------------------------------------------------------
 // Catalog half
 // ---------------------------------------------------------------------------
@@ -460,7 +518,19 @@ export function implicitModelTextEntries(
           const shown = kind.kind === "money" ? { name: f.name, type: STRING } : f;
           fieldEntries(read.workflow, shown, read.home, model, out, undefined);
         }
-      } else if (e.name === "EnumBadge" || (e.name === "Chart" && opts.pickerLabels)) {
+      } else if (e.name === "EnumBadge") {
+        rendersBadge = true;
+      } else if (e.name === "Chart" && opts.pickerLabels) {
+        rendersBadge = true;
+        const axes = chartAxisTexts(e, model);
+        if (!axes) return;
+        // The tooltip names the series; the rest of the name gives way to a `label:`.
+        const named = (e.argNames ?? []).includes("label");
+        for (const t of named ? [axes.y] : [axes.x, axes.y])
+          out.push({ key: t.key, message: t.defaultText });
+        const key = chromeKey(chartChromeName(e));
+        if (!named) out.push({ key, message: CHROME_MESSAGES[key]! });
+      } else if (e.name === "SelectField" && opts.pickerLabels) {
         rendersBadge = true;
       }
     });

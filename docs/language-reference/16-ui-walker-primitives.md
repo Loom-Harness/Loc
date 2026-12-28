@@ -53,7 +53,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Display | `OrgSwitch` | 0 | `mine`, `others` | the tenant switcher over the two routes its arguments name (see [The tenant switcher](15-ui-pages-structure.md#the-tenant-switcher)); React with `shadcn` only, every other target refuses it |
 | Display | `Apps` | 0 | — | After version 1, with the gateway; refused until then (`loom.gateway-after-v1`): the apps the gateway in front of this ui serves: a `<nav>` of same-tab links, fetched at run time from the gateway's hand-written `apps { … }` list (`/_gateway/apps`), each label in the page's language, so no ui names another and changing the list regenerates only the gateway. Renders nothing outside a gateway or behind one that lists no apps. Every frontend renders it; on LiveView, which no gateway gathers, it renders nothing |
 | Formatters | `Money` | 1 — value | `value`, `currency`, `decimals` | verbatim digits, see below |
-| Formatters | `DateDisplay` | 1 — value | `value` | |
+| Formatters | `DateDisplay` | 1 — value | `value` | a `datetime` in the reader's time zone; on React with `shadcn` a `date` is its calendar day, without a time |
 | Formatters | `EnumBadge` | 1 — value | `value`, `color` | |
 | Formatters | `IdLink` | 1 — id | `of`, `id` | link to the aggregate's detail route |
 | Formatters | `FileLink` | 1 — value | `value` | `<a href download>` over a `File` value |
@@ -64,7 +64,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Data | `Table` | container (`Column` children) | `rows`, `key`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
 | Data | `DataGrid` | container (`Column` children) | `rows`, `multiSort`, `columnVisibility`, `pageSize`, `selection` | TanStack Table; not on HEEx / Flutter |
 | Data | `Column` (sub) | 2 — header, cell accessor | `field`, `sortable`, `filterable` | only inside `Table` / `DataGrid` |
-| Data | `Chart` | 0 | `of`, `kind`, `x`, `y` | grouped projection → `"line"` / `"bar"` |
+| Data | `Chart` | 0 | `of`, `kind`, `x`, `y`, `label` | grouped projection → `"line"` / `"bar"`; `label:` names it for screen readers |
 | Data | `For` | 2 — collection, item lambda | `each`, `empty`, `render` | |
 | Control | `Button` | 1 — label | `label`, `onClick`, `to`, `disabled`, `loading`, `variant`, `icon`, `iconSvg`, `iconPosition`, `emphasis`, `type` | |
 | Control | `Action` | 1 — the operation ref | `then` | one-button operation invocation |
@@ -599,6 +599,8 @@ Flutter follows the same verbatim contract (`Money.display` in the generated `li
 
 `IdLink { o.id, of: Product }` renders the short id as a link to the aggregate's detail route (`<RouterLink to={`/products/${row.id}`}><IdValue id={row.id} /></RouterLink>` on React, `shortId(row.id)` in a `router-link` on Vue, `[routerLink]='"/products/" + row.id'` on Angular).
 
+On React with `shadcn` an `Anchor` whose text is a reference (`Anchor { i.order, to: … }`) reads as the record's `display` too, while it links where `to:` says. A `Text` shows the id.
+
 When the linked aggregate ships a `display` (a `derived display` or a plain `display` field) and the id is a **reference** rather than the row's own `id`, the link text is that record's `display` instead of the short id. The label is read by a small per-cell child — `RefLabel` (`src/lib/ref-label.tsx` on React, `RefLabel.vue` / `.svelte`, the `app-ref-label` standalone component on Angular, a `RefLabel` module in `App.fs` on Feliz, `lib/ref_label.dart` on Flutter) — so the hook runs inside the child, never once per row in the page, and the framework's query cache issues **one** `GET /<plural>/{id}` per distinct id. The short id stays as the fallback while loading, on error, and when `display` is empty; the link target is unchanged.
 
 ```ddd
@@ -768,6 +770,8 @@ Feliz (`Html.orderedList … (productHistory |> List.map (fun (__e: AuditEntry) 
 
 Each is a **controlled** input bound to a `state` field through `bind:`; `error:` is any expression rendered in the pack's inline error slot (an empty string means no error), and because it is walked in page scope it can read `derived` values — the idiom for client-only validation ([page-metamodel.md §8.2](../page-metamodel.md)). `FileUpload` must bind a `File` state field (`loom.file-upload-not-file-field`); it uploads to the api's `/files` endpoint and writes the returned `FileRef` back.
 
+On React with `shadcn` a `SelectField` shows each option under a label and stores the option itself. An option written as text (`options: ["Small", "Large"]`) is its own label, translated through the catalog; enum values (`options: [Size.Small, Size.Large]`) show the enum's labels. Options read from data are shown as they are.
+
 ```ddd
 page Inputs {
   route: "/inputs"
@@ -866,6 +870,8 @@ Pack inventory: `ls designs/` — React `mantine` (v7/v9), `shadcn` (v3/v4), `mu
 ## `Chart` — grouped-projection series (every frontend)
 
 A `Chart` plots a **grouped** query-time projection (`group by`) as a line or bar series. `kind:` is `"line"` or `"bar"` (kind-discriminated — there is no `LineChart`; `loom.chart-kind-invalid` otherwise), `of:` names the projection through an api handle, `x:`/`y:` are plain accessor lambdas over the declared row (`loom.chart-accessor-not-field`); a singleton projection has one row and nothing to chart (`loom.chart-of-not-grouped`).
+
+On React with `shadcn` a chart's name for screen readers is `label:` (`Chart { …, label: "Revenue by region" }`), or "Bar chart, Revenue, Visibility", its kind and the labels of its two fields; the tooltip names the series by its field's label. All of them are catalog texts. A frozen target refuses `label:` (`loom.target-frozen-unsupported`) and keeps the name shown below.
 
 ```ddd
 projection SalesByVisibility {
@@ -1303,6 +1309,8 @@ QueryView {
 It renders on React with the `shadcn` pack; any other ui framework or design pack refuses it (`loom.target-frozen-unsupported`).
 
 ## `Table`, `Column` and `DataGrid`
+
+On React with `shadcn`, `striped: true` shades every other row, and `sticky: true` keeps the header in view: from tablet width up, a table taller than the window scrolls inside its own box, 80% of the window's height, which the keyboard scrolls too. A shorter table, a phone and a printed page show no box. A row always lights up under the pointer, with or without `highlight:`.
 
 `Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); a `Table { rows: rows, filter: q }` over a list read has no pager and is `loom.table-paged-read`.
 

@@ -107,7 +107,7 @@ export function emitIdLink(
 /** Whether the aggregate ships a `display` member on the wire — the
  *  `derived display` the scaffold and the id-select picker label by, or a
  *  plain field of that name. */
-function carriesDisplay(agg: WalkerAggregate): boolean {
+export function carriesDisplay(agg: WalkerAggregate): boolean {
   return agg.display || agg.fields.some((f) => f.name === "display");
 }
 

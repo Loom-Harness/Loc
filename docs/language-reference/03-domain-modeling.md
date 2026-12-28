@@ -259,7 +259,7 @@ An `entity` part is a child entity with its own identity that has no independent
 
 A part list has an order: it reads in the order its parts were added, on node and however the aggregate is stored, nested lists included. No position is stored: a part table is read by the parts' ids, and the app makes every one of them, as a UUIDv7 that increases within one process, also within a millisecond. Across several instances of an app the order follows their clocks.
 
-A body that writes a sorted list back is therefore refused (`loom.containment-order-lost`): `lines := lines.sortBy(l => l.sku)`, also with a filter around it. Sort the list where it is read. For an order the user picks, give the part a field such as `rank` and sort by that.
+A body that writes a sorted list back is therefore refused (`loom.containment-order-lost`): `lines := lines.sortBy(l => l.sku)`, also with a filter around it, and `lines := [b, a]`, where a part the list already holds stands behind another element. Not checked: new parts bound by `let` and listed in another order than they were made in, and an order that comes out of a function. Tables lose such an order, while the `embedded` and `document` shapes keep it. Sort the list where it is read. For an order the user picks, give the part a field such as `rank` and sort by that.
 
 A single containment without `?` holds a part from the moment the object exists, so every create of the aggregate, and every literal of a part, must set it. One that something sets later, such as `shipment` set by an operation `ship`, is written `Shipment?` (`loom.containment-required-unset`).
 
