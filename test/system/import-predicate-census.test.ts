@@ -35,13 +35,22 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 // each backend's compile/lint leg (ruff F401/F821, the TS binder gate in
 // emitted-symbol-binding.test.ts, `dotnet build`, `javac`).
 //
-// THE RULE.  There are none: an import that depends on the model is written
+// THE RULE.  Node has none, and React's count only falls: an import that depends on the model is written
 // through `ref(sym)` at its use, and a constant one stands in the module's header.
 // ---------------------------------------------------------------------------
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-const ROOTS = ["src/generator/typescript", "src/platform/hono"];
+/** The roots of each emitted surface.  React still has some: its live count, which
+ *  the PR that removes sites lowers. */
+const SURFACES = {
+  node: { roots: ["src/generator/typescript", "src/platform/hono"] },
+  react: {
+    roots: ["src/generator/react", "src/generator/_frontend", "src/generator/_walker"],
+    ceiling: 55,
+  },
+} as const;
+const ROOTS = Object.values(SURFACES).flatMap((s): readonly string[] => s.roots);
 
 const IMPORT_LITERAL = /["'`]import (type )?[{*\w]/;
 
@@ -51,9 +60,11 @@ const PREV_LINE = /(\?|&&|\|\||=>)\s*\[?\s*$/;
 const COLLECTED = /["'`]import (type )?[^"'`]*\$\{[^"'`]*\.(join|map|filter)\(/;
 const COMMENT_LINE = /^\s*(\/\/|\/\*|\*)/;
 
-function predicatedImportSites(): { file: string; line: number; text: string }[] {
+function predicatedImportSites(
+  roots: readonly string[],
+): { file: string; line: number; text: string }[] {
   const sites: { file: string; line: number; text: string }[] = [];
-  for (const root of ROOTS) {
+  for (const root of roots) {
     for (const file of liveSourceFiles(path.join(repoRoot, root))) {
       const src = fs.readFileSync(file, "utf8").split("\n");
       src.forEach((text, i) => {
@@ -71,15 +82,37 @@ function predicatedImportSites(): { file: string; line: number; text: string }[]
   return sites;
 }
 
+/** The calls that hand a React file the names its templates and walker
+ *  primitives spell as plain text, which its import slots carry as `plain`.
+ *  The last one to go takes the slot option with it. */
+const PLAIN_CEILING = 58;
+const PLAIN_NAME =
+  /(?<!function )\b(?:addImportToMap|addPageImport|addImport|addTypeImport|addMantineImport)\(/g;
+
+function plainNameSites(): string[] {
+  return SURFACES.react.roots.flatMap((root) =>
+    liveSourceFiles(path.join(repoRoot, root)).flatMap((file) =>
+      fs
+        .readFileSync(file, "utf8")
+        .split("\n")
+        .filter((line) => !COMMENT_LINE.test(line))
+        .flatMap((line) => [...line.matchAll(PLAIN_NAME)].map(() => path.relative(repoRoot, file))),
+    ),
+  );
+}
+
 /** Per-root file floors.  A root missing here fails (floor = Infinity).  A root that moved or emptied would scan
  *  nothing. */
 const ROOT_FLOOR: Record<string, number> = {
   "src/generator/typescript": 50,
   "src/platform/hono": 18,
+  "src/generator/react": 20,
+  "src/generator/_frontend": 40,
+  "src/generator/_walker": 20,
 };
 
 describe("hand-predicated import census (M-T9.84)", () => {
-  it("reaches both roots", () => {
+  it("reaches every root", () => {
     for (const root of ROOTS) {
       expectReach(
         `${root} .ts files`,
@@ -89,11 +122,32 @@ describe("hand-predicated import census (M-T9.84)", () => {
     }
   });
 
-  it("no import is decided beside the text that uses it", () => {
+  it("node: no import is decided beside the text that uses it", () => {
     expect(
-      predicatedImportSites().map((x) => `${x.file}:${x.line} ${x.text}`),
+      predicatedImportSites(SURFACES.node.roots).map((x) => `${x.file}:${x.line} ${x.text}`),
       "Write the usage through ref(sym), so the import is derived from it; a constant import stands in the module's header.",
     ).toEqual([]);
+  });
+
+  it("react: predicated import sites equal the ratcheted ceiling", () => {
+    const { roots, ceiling } = SURFACES.react;
+    const n = predicatedImportSites(roots).length;
+    expect(
+      n,
+      n > ceiling
+        ? `react grew a hand-predicated import (${n} > ${ceiling}). Write the usage through ref(sym) so the import is derived instead of adding a predicate.`
+        : `react dropped to ${n} predicated import sites — lower its ceiling to ${n} in this PR.`,
+    ).toBe(ceiling);
+  });
+
+  it("react: the names a template spells as plain text equal the ratcheted ceiling", () => {
+    const n = plainNameSites().length;
+    expect(
+      n,
+      n > PLAIN_CEILING
+        ? `react registers another plain name (${n} > ${PLAIN_CEILING}). Write the usage through ref(sym) instead.`
+        : `react dropped to ${n} plain-name sites — lower PLAIN_CEILING to ${n} in this PR.`,
+    ).toBe(PLAIN_CEILING);
   });
 
   it("the detector reaches its target shapes (vacuity guard)", () => {

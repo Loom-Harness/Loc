@@ -25,6 +25,7 @@
 
 import { polymorphicRowOf } from "../../../../generator/_api/polymorphic-row.js";
 import { OUTBOX_RELAY } from "../../../../generator/_channels/delivery-policy.js";
+import { S } from "../../../../generator/_frontend/ts-frontend-symbols.js";
 import { emitEnumSchema, zodForResponse } from "../../../../generator/_frontend/zod-schemas.js";
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
@@ -154,7 +155,10 @@ function calleeZod(t: TypeIR, optional: boolean): string {
     base = base.kind === "array" ? base.element : base.inner;
   }
   // This module reads with plain zod, which has no `.openapi`.
-  const zod = zodForResponse(t, optional).replace(/\.openapi\(\{ format: "[\w-]+" \}\)/g, "");
+  // Its money schema is the node runtime's.
+  const zod = zodForResponse(t, optional)
+    .replace(/\.openapi\(\{ format: "[\w-]+" \}\)/g, "")
+    .replaceAll(S.moneySchema, MONEY_SCHEMA);
   return base.kind === "primitive" && base.name === "datetime"
     ? zod.replace("z.string()", "z.coerce.date()")
     : zod;

@@ -89,10 +89,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "a shipped pack's field template binds its path or test id through a site the row binder does not rewrite; every shipped pack's dynamic rows render in the form-spec census and the walker suites, so only a new pack template shape reaches it",
   },
 
-  "src/generator/_frontend/form-text-runtime.ts#withFormTextImports": {
-    invariant:
-      'Every schema module it is applied to (the React/Vue/Svelte api and workflows modules) opens with the `import { z } from "zod";` line it inserts after; no .ddd input reaches the throw.',
-  },
   "src/generator/_frontend/gate-expr.ts#renderGateExpr": {
     guardedBy: ["loom.page-gate-not-client-evaluable"],
     note: "firstNonUiGateNode mirrors the renderer arm-for-arm and every renderGateExpr call site renders a page.requires, which validatePageGates checks for every page of every ui.",
@@ -123,7 +119,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every other expression kind (enumerated explicitly) is rejected by toastMessageProblem, which mirrors renderMessageExpr arm for arm.",
   },
 
-  "src/generator/_frontend/routes-module.ts#use": {
+  "src/generator/_frontend/routes-module.ts#place": {
     invariant:
       "Every schema a route's answer spells is an `<Entity>Response`, a value-object or enum `<Name>Schema` or the audit-entry schema.  Each is exported by the api module of the aggregate that owns it, or declared from the contract's enums, value objects and records (`routesModuleScope`): a handler's return type is a declared record, value object or scalar of a served context.",
   },
@@ -281,6 +277,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_imports/ts.ts#expandDeclSlots$2": {
     invariant:
       "A module offers every enum and value object its contexts can name, and `zodFor` spells a schema only through `wireSchemaRef`, so a local reference always has a declaration; an emitter that offers too little, or one name twice, is an authoring mistake the corpus diff and emitted-symbol-binding.test.ts reach.",
+  },
+  "src/generator/_imports/ts.ts#plainSymbol": {
+    invariant:
+      "The plain names of a slot are the import clauses a design pack or a walker primitive declares, never text from the model; every shipped pack's clauses are rendered by the corpus diff.",
   },
   "src/generator/_imports/ts.ts#render": {
     invariant:
