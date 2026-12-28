@@ -158,11 +158,11 @@
       "status": 422,
       "body": {
         "code": "Desk.Booking.spend.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Desk.Booking.spend.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "pointer": ""
           }
         ],
@@ -277,11 +277,11 @@
       "status": 422,
       "body": {
         "code": "Desk.Booking.spend.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Desk.Booking.spend.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "params": {
               "amount": 9,
               "limit": 1

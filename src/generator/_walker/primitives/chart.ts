@@ -36,7 +36,8 @@
 import { PAGED_MAX_PAGE_SIZE } from "../../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
 import { routedProjectionName } from "../../../ir/util/projection-read.js";
-import { enumBadgeValueExpr } from "../model-text-sites.js";
+import { localizedModelText, localizedNamedValue, localizedPageChromeValue } from "../i18n-emit.js";
+import { chartAxisTexts, chartChromeName, enumBadgeValueExpr } from "../model-text-sites.js";
 import { isPagedQuery } from "../paged-query.js";
 import { isReferencePair } from "../reference-pair.js";
 import { addImport } from "../render-primitive.js";
@@ -102,6 +103,25 @@ function wholePage(of: ExprIR, ctx: WalkContext): ExprIR {
   if (names.includes("pageSize")) return of;
   const size: ExprIR = { kind: "literal", lit: "int", value: String(PAGED_MAX_PAGE_SIZE) };
   return { ...of, args: [...of.args, size], argNames: [...names, "pageSize"] };
+}
+
+/** The chart's accessible name and its series' name in the tooltip, on the
+ *  reference pair: the author's `label:`, else its kind and the labels of the
+ *  two fields. */
+function chartNames(
+  call: ExprIR & { kind: "call" },
+  ctx: WalkContext,
+  fallback: string,
+): { ariaName: string; seriesName?: string } {
+  const axes = chartAxisTexts(call, ctx.model);
+  const own = localizedNamedValue(call, ctx, "chartLabel");
+  const literal = (text: string): string => ctx.target.exprLiteral("string", text);
+  if (!axes) return { ariaName: own ?? literal(fallback) };
+  const y = localizedModelText(ctx, axes.y.key, axes.y.defaultText);
+  const x = localizedModelText(ctx, axes.x.key, axes.x.defaultText);
+  const kind = localizedPageChromeValue(ctx, chartChromeName(call));
+  // The parts stand side by side: no sentence takes a translated noun.
+  return { ariaName: own ?? `[${kind}, ${y}, ${x}].join(", ")`, seriesName: y };
 }
 
 export function emitChart(
@@ -186,6 +206,7 @@ export function emitChart(
     dataKey,
     seriesField,
     ariaLabel,
+    ...(isReferencePair(ctx) ? chartNames(call, ctx, ariaLabel) : {}),
     // Integer ticks for an integral series — the cross-pack chart rule in
     // docs/design-packs.md.  A `count(…)` projection plotted 0.0 / 0.2 / 0.4
     // …  on every pack, because a charting library picks its tick step from

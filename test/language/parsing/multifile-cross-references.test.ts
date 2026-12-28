@@ -28,7 +28,7 @@ const events = {
   reactors: `
     subdomain B { context Pb has handlers {
       aggregate Yy has crud { n: int }
-      projection Count keyed by k { k: Pa.Xx id  n: int  on(e: Pa.Made) by e.y { n := n + 1 } }
+      projection Count key: k { k: Pa.Xx id  n: int  on(e: Pa.Made) by e.y { n := n + 1 } }
       workflow W { k: Pa.Xx id
         create(e: Pa.Made) by e.y { }
         on(e: Pa.Made) by e.y { } }
@@ -96,7 +96,7 @@ const pages = {
         error Declined { reason: string }
         published event InvoicePaid is tenantOwned { invoice: Invoice id }
         channel Payments { carries: InvoicePaid  delivery: broadcast  retention: ephemeral }
-        projection Paid keyed by invoice { invoice: Invoice id  n: int  on(e: InvoicePaid) { n := n + 1 } }
+        projection Paid key: invoice { invoice: Invoice id  n: int  on(e: InvoicePaid) { n := n + 1 } }
         policy { write Organization requires currentUser.tenantId != "" }
       }
     }`,
@@ -272,7 +272,7 @@ describe("a reference reaches its target in another file of the project", () => 
       published event Added { country: Country id } } }`,
     reactors: `subdomain Clinics { context Visits {
       aggregate Visit has crud { country: Geo.Country id unchecked }
-      projection Seen keyed by k { k: Geo.Country id  n: int  on(e: Geo.Added) by e.country { n := n + 1 } } } }`,
+      projection Seen key: k { k: Geo.Country id  n: int  on(e: Geo.Added) by e.country { n := n + 1 } } } }`,
     deploy: `storage pg { type: postgres }
       resource s1 { for: Visits, kind: state, use: pg }`,
   };

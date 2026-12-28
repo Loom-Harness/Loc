@@ -16,7 +16,7 @@ import { modelTextEntry } from "../../../util/model-text-key.js";
 import { snake } from "../../../util/naming.js";
 import { giveUp } from "../give-up.js";
 import { localizedChromeText, localizedModelText } from "../i18n-emit.js";
-import { renderPrimitive } from "../render-primitive.js";
+import { addImport, renderPrimitive } from "../render-primitive.js";
 import { namedArgValue, stringNamed } from "../shared/args.js";
 import type { WalkContext } from "../walker-core.js";
 import {
@@ -193,13 +193,10 @@ function fieldCell(
         return show("DateDisplay");
       case "file":
         return show("FileLink");
-      case "bool": {
-        const word = (v: string): ExprIR => ({ kind: "literal", lit: "string", value: v });
-        return show("Text", [
-          // biome-ignore lint/suspicious/noThenProperty: `then` is the ternary node's field name.
-          [undefined, { kind: "ternary", cond: value, then: word("Yes"), otherwise: word("No") }],
-        ]);
-      }
+      case "bool":
+        // The pack's helper, whose words are catalog entries.
+        addImport(ctx, "../lib/format", "BoolValue");
+        return `<BoolValue value={${emitExpr(value, ctx)}} />`;
       case "json":
         return ctx.target.renderInterpolation(`JSON.stringify(${emitExpr(value, ctx)})`, STRING);
       case "valueObject":

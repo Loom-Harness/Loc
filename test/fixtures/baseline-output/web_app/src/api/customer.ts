@@ -1,15 +1,16 @@
 // Auto-generated.  Do not edit by hand.
 import { z } from "zod";
 import { formNumber } from "../lib/form-text";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, ifMatch, pathSegment } from "./client";
+import { useQuery } from "@tanstack/react-query";
+import { useWrite } from "../lib/write";
+import { api, pathSegment } from "./client";
 
 
 export const CreateCustomerRequest = z.object({
   username: z.string(),
   email: z.string(),
   age: formNumber("int"),
-}).refine((data: any) => data.username !== data.email, { path: ["username"], message: "Username must differ from email", params: { code: "Customers.Customer.rule.usernameMustDifferFromEmail", reads: ["email","username"], pointed: true } }).refine((data: any) => [...data.username].length >= 3 && [...data.username].length <= 32, { path: ["username"], message: "Username must be three to thirty two characters", params: { code: "Customers.Customer.rule.usernameMustBeThreeToThirtyTwoCharacters", reads: ["username"], pointed: true } }).refine((data: any) => /^[^@]+@[^@]+\.[^@]+$/.test(data.email) && [...data.email].length <= 120, { path: ["email"], message: "Email must be valid", params: { code: "Customers.Customer.rule.emailMustBeValid", reads: ["email"], pointed: true } }).refine((data: any) => data.age >= 18 && data.age <= 150, { path: ["age"], message: "Customer must be an adult of realistic age", params: { code: "Customers.Customer.rule.customerMustBeAnAdultOfRealisticAge", reads: ["age"], pointed: true } });
+}).refine((data: any) => data.username !== data.email, { path: ["username"], message: "Not met: username must differ from email", params: { code: "Customers.Customer.rule.usernameMustDifferFromEmail", reads: ["email","username"], pointed: true } }).refine((data: any) => [...data.username].length >= 3 && [...data.username].length <= 32, { path: ["username"], message: "Not met: username must be three to thirty two characters", params: { code: "Customers.Customer.rule.usernameMustBeThreeToThirtyTwoCharacters", reads: ["username"], pointed: true } }).refine((data: any) => /^[^@]+@[^@]+\.[^@]+$/.test(data.email) && [...data.email].length <= 120, { path: ["email"], message: "Not met: email must be valid", params: { code: "Customers.Customer.rule.emailMustBeValid", reads: ["email"], pointed: true } }).refine((data: any) => data.age >= 18 && data.age <= 150, { path: ["age"], message: "Not met: customer must be an adult of realistic age", params: { code: "Customers.Customer.rule.customerMustBeAnAdultOfRealisticAge", reads: ["age"], pointed: true } });
 export type CreateCustomerRequest = z.infer<typeof CreateCustomerRequest>;
 /** Pre-parse form shape (z.input) — money fields are decimal strings. */
 export type CreateCustomerFormState = z.input<typeof CreateCustomerRequest>;
@@ -20,7 +21,7 @@ export const UpdateCustomerRequest = z.object({
   username: z.string(),
   email: z.string(),
   age: formNumber("int"),
-}).refine((data: any) => data.username !== data.email, { path: ["username"], message: "Username must differ from email", params: { code: "Customers.Customer.rule.usernameMustDifferFromEmail", reads: ["email","username"], pointed: true } }).refine((data: any) => [...data.username].length >= 3 && [...data.username].length <= 32, { path: ["username"], message: "Username must be three to thirty two characters", params: { code: "Customers.Customer.rule.usernameMustBeThreeToThirtyTwoCharacters", reads: ["username"], pointed: true } }).refine((data: any) => /^[^@]+@[^@]+\.[^@]+$/.test(data.email) && [...data.email].length <= 120, { path: ["email"], message: "Email must be valid", params: { code: "Customers.Customer.rule.emailMustBeValid", reads: ["email"], pointed: true } }).refine((data: any) => data.age >= 18 && data.age <= 150, { path: ["age"], message: "Customer must be an adult of realistic age", params: { code: "Customers.Customer.rule.customerMustBeAnAdultOfRealisticAge", reads: ["age"], pointed: true } });
+}).refine((data: any) => data.username !== data.email, { path: ["username"], message: "Not met: username must differ from email", params: { code: "Customers.Customer.rule.usernameMustDifferFromEmail", reads: ["email","username"], pointed: true } }).refine((data: any) => [...data.username].length >= 3 && [...data.username].length <= 32, { path: ["username"], message: "Not met: username must be three to thirty two characters", params: { code: "Customers.Customer.rule.usernameMustBeThreeToThirtyTwoCharacters", reads: ["username"], pointed: true } }).refine((data: any) => /^[^@]+@[^@]+\.[^@]+$/.test(data.email) && [...data.email].length <= 120, { path: ["email"], message: "Not met: email must be valid", params: { code: "Customers.Customer.rule.emailMustBeValid", reads: ["email"], pointed: true } }).refine((data: any) => data.age >= 18 && data.age <= 150, { path: ["age"], message: "Not met: customer must be an adult of realistic age", params: { code: "Customers.Customer.rule.customerMustBeAnAdultOfRealisticAge", reads: ["age"], pointed: true } });
 export type UpdateCustomerRequest = z.infer<typeof UpdateCustomerRequest>;
 /** Pre-parse form shape (z.input) — money fields are decimal strings. */
 export type UpdateCustomerFormState = z.input<typeof UpdateCustomerRequest>;
@@ -88,33 +89,20 @@ export function useCustomerById(id: string | undefined) {
 }
 
 export function useCreateCustomer() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: CreateCustomerRequest) => {
-      const response = await api.post(`/customers`, input);
-      return z.object({ id: z.string() }).parse(response);
-    },
-    onSuccess: () => void queryClient.invalidateQueries(),
+  return useWrite(async (_to, input: CreateCustomerRequest, headers) => {
+    const response = await api.post(`/customers`, input, headers);
+    return z.object({ id: z.string() }).parse(response);
   });
 }
 
 export function useDeleteCustomer() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      await api.delete(`/customers/${pathSegment(id)}`);
-    },
-    onSuccess: () => void queryClient.invalidateQueries(),
+  return useWrite(async (to, _input: void, headers) => {
+    await api.delete(`/customers/${pathSegment(to.id)}`, headers);
   });
 }
 
-export function useUpdateCustomer(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: UpdateCustomerRequest) => {
-      const loaded = queryClient.getQueryData<CustomerResponse>(["customers", id]);
-      await api.post(`/customers/${pathSegment(id)}/update`, input, ifMatch(loaded?.rowVersion));
-    },
-    onSuccess: () => void queryClient.invalidateQueries(),
-  });
+export function useUpdateCustomer() {
+  return useWrite(async (to, input: UpdateCustomerRequest, headers) => {
+    await api.post(`/customers/${pathSegment(to.id)}/update`, input, headers);
+  }, (to) => ["customers", to.id]);
 }

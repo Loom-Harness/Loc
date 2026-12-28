@@ -774,13 +774,17 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "a visitor `walkExprDeep` calls on every node: it reads the names four kinds bind or use and descends into nothing itself",
   },
+  "src/ir/plan/long-widening.ts#toSlot": {
+    standing:
+      "places one conversion: the kinds listed pass their slot on to their branches, and any other kind is converted whole, which is right for a new one too",
+  },
   "src/ir/plan/structural-crossings.ts#answers": {
     standing:
       "follows only the value positions of an answer (`paren`, the ternary branches, the value `match` arms); every other kind IS the answer, so nothing is traversed",
   },
   "src/platform/hono/shared/adapters/api-client.ts#visit": TYPE_IMPORT_COLLECTOR,
   "src/generator/_frontend/aggregate-model.ts#reachesMoney": TYPE_PREDICATE,
-  "src/generator/_frontend/api-module.ts#member": TYPE_POSITION,
+  "src/generator/_frontend/api-module.ts#unionMemberSchema": TYPE_POSITION,
   "src/generator/_frontend/api-module.ts#recordRefsToEntities": TYPE_PREDICATE,
   "src/generator/_frontend/api-module.ts#formStateDiffers": TYPE_PREDICATE,
   "src/generator/_frontend/form-helpers.ts#initialValueTs": TYPE_POSITION,

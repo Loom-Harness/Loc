@@ -21,15 +21,18 @@ import {
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
-import { requiresSignIn } from "../../../../ir/plan/entry-surface.js";
+import { type EntrySurface, requiresSignIn } from "../../../../ir/plan/entry-surface.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
+import { linkOnlyRoutes } from "../../../../ir/plan/link-tenant.js";
 import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
 import { outsideEffects } from "../../../../ir/plan/outside-effects.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
 import { entryLimits } from "../../../../ir/plan/rate-limit.js";
+import { readOnlyInputFields } from "../../../../ir/plan/read-only-input.js";
 import { readCall } from "../../../../ir/plan/read-signature.js";
+import { tenantSourceOf } from "../../../../ir/plan/tenant-source.js";
 import { commitsApart } from "../../../../ir/plan/workflow-sends.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import type {
@@ -38,6 +41,8 @@ import type {
   FindIR,
   RouteIR,
 } from "../../../../ir/types/loom-ir.js";
+import { tenantContextPlan } from "../../../../ir/util/current-tenant.js";
+import { bodyCreatesNeedCurrentUser } from "../../../../ir/util/op-gates.js";
 import {
   pagedRowRead,
   pagedRunArgs,
@@ -49,9 +54,10 @@ import {
   returnedListRead,
 } from "../../../../ir/util/paged-run.js";
 import { type RoutedParamSource, routedParamBindings } from "../../../../ir/util/routed-handler.js";
+import { LINK_TENANT_PARAM } from "../../../../util/principal.js";
 import { blankTsLiterals } from "../../../../util/ts-scan.js";
 import { gateActs } from "../body-acts.js";
-import { currentUserLine, WORK } from "../body-frame.js";
+import { WORK } from "../body-frame.js";
 import { commandMiddlewareLines } from "../command-entry.js";
 import { answeredPage, answerLines, answerSchema } from "../handler-answer.js";
 import { pagedListCall, pagedListSchema } from "../paged-list-route.js";
@@ -71,7 +77,7 @@ import { type AnsweredBody, planRouteAnswers } from "./route-answers.js";
 import { routeBody, startBody } from "./route-body.js";
 import { hatchBody } from "./route-hatch.js";
 import { bindRouteRequest, requestLocals, routeRegistration } from "./route-registration.js";
-import { type CacheHost, type Handler, handlerEntryKey } from "./shared.js";
+import { type CacheHost, callerLine, type Handler, handlerEntryKey } from "./shared.js";
 
 /** The paged read enrichment synthesized for `run`. */
 function pagedRunFind(
@@ -256,6 +262,7 @@ function emitPagedRunHandler(
       `);`,
     ],
     page: pageFunction(
+      h,
       ctx,
       record,
       {
@@ -312,8 +319,13 @@ function emitPagedRunHandler(
 }
 
 /** `body` with the caller and the `work` it names bound ahead of it. */
-function framed(body: readonly string[], database: string | undefined): string[] {
-  const lines = [...currentUserLine(body, "    "), ...body];
+function framed(
+  h: Handler,
+  passesOn: boolean,
+  body: readonly string[],
+  database: string | undefined,
+): string[] {
+  const lines = [...callerLine(h, passesOn, body, "    "), ...body];
   return [...bindsWork(lines, database), ...lines];
 }
 
@@ -355,6 +367,8 @@ export function emitRouteHandler(
   database?: string,
   /** The deployable's contexts, which a started workflow may send to. */
   contexts: readonly EnrichedBoundedContextIR[] = [ctx],
+  /** What the deployable answers, and to whom.  Absent for a dispatch entry. */
+  surface?: EntrySurface,
 ): string[] {
   // Whether the route's caller is resolved: a deployable with no sign-in emits
   // no principal module, so a body there is handed no principal.
@@ -372,7 +386,7 @@ export function emitRouteHandler(
   if (!h.extern && h.returnType && pagedReturn(h.returnType)) {
     const { head, body, page } = emitPagedRunHandler(api.name, route, h, ctx);
     dispatchSink.push(page);
-    return [...head, ...framed(body, undefined)];
+    return [...head, ...framed(h, true, body, undefined)];
   }
   const request = bindRouteRequest({ route, h, ctx });
   const { materialised } = request;
@@ -402,6 +416,7 @@ export function emitRouteHandler(
           answers,
         });
   if (body.dispatch) dispatchSink.push(body.dispatch);
+  const passesOn = !h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx);
   const written = [...locals.lines, ...body.lines];
   const effects = outsideEffects(h, {
     contexts,
@@ -419,8 +434,47 @@ export function emitRouteHandler(
       effects,
       counts: entryLimits(h, ctx).length > 0 || start?.dispatch.counted === true,
     }),
-    ...framed(written, database),
+    ...framed(h, passesOn, written, database),
     `  },`,
+    ...knownBeside(
+      readsLinkTenant(api.name, route, ctx, cacheHost) ? [LINK_TENANT_PARAM] : [],
+      surface && request.bodySlots.length > 0
+        ? readOnlyInputFields(
+            h,
+            ctx,
+            request.bodySlots.map((s) => s.wire),
+            api.name,
+            surface,
+          )
+        : [],
+    ),
     `);`,
   ];
+}
+
+/** The keys the route knows beside its declared ones (`KnownBeside`), as the last
+ *  argument of `serve()`; none, no argument. */
+function knownBeside(query: readonly string[], readOnly: readonly string[]): string[] {
+  const given = Object.entries({ query, readOnly }).filter(([, keys]) => keys.length > 0);
+  if (given.length === 0) return [];
+  return [`  { ${given.map(([k, keys]) => `${k}: ${JSON.stringify(keys)}`).join(", ")} },`];
+}
+
+/** Whether the runtime reads the tab's tenant from the query of `route`: a link a
+ *  browser follows, on a deployable that consults the operating tenant. */
+function readsLinkTenant(
+  apiName: string,
+  route: RouteIR,
+  ctx: EnrichedBoundedContextIR,
+  host: CacheHost | undefined,
+): boolean {
+  if (!host || route.method !== "GET") return false;
+  const { sys, deployable } = host;
+  const source = tenantSourceOf(sys, deployable);
+  if (source?.kind === "path" || !tenantContextPlan(sys, deployable.contextNames, source).gate)
+    return false;
+  const api = sys.apis.find((a) => a.name === apiName);
+  if (!api) return false;
+  const links = linkOnlyRoutes([{ ...api, routes: [route] }], [ctx], sys.subdomains);
+  return links.length > 0;
 }

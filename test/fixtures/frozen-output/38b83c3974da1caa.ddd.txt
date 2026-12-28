@@ -16,7 +16,7 @@ system DeliveredEventSys {
       }
       event OrderPlaced { order: Order id, customer: string }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
-      projection Placements keyed by order {
+      projection Placements key: order {
         order: Order id
         customer: string
         placed: int

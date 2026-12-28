@@ -4,6 +4,7 @@
 // helpers are private to this module.
 
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
+import { isLong } from "../../_expr/js-long.js";
 import {
   localizedChromeAttr,
   localizedPositionalAttr,
@@ -12,6 +13,7 @@ import {
   registerI18nImport,
 } from "../i18n-emit.js";
 import { stateSetter } from "../js-target-helpers.js";
+import { selectOptionLabelExpr } from "../model-text-sites.js";
 import { isReferencePair } from "../reference-pair.js";
 import { renderPrimitive } from "../render-primitive.js";
 import { namedArgValue, positionalArgs } from "../shared/args.js";
@@ -198,13 +200,16 @@ export function emitNumberField(
   // NumberField("Label", bind: <int|decimal state>) — controlled
   // number input.  Setter is wrapped with `typeof v === "number"
   // ? v : 0` so binding stays type-safe across the
-  // string-or-number onChange union.
+  // string-or-number onChange union.  A `long` cell holds a `bigint`, which a
+  // number input would round, so its pack writes a text input of digits.
   void depth;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
   const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
   const error = inputErrorExpr(call, ctx);
+  const cell = call.args[(call.argNames ?? []).indexOf("bind")];
   return renderPrimitive(ctx, "primitive-number-field", {
+    ...(bind !== undefined && cell?.kind === "ref" && isLong(cell.type) ? { holdsLong: true } : {}),
     ...inputChangeHandler(bind, "number", ctx),
     money:
       bind === undefined ? undefined : ctx.target.moneyInput?.(namedArgValue(call, "bind")!, ctx),
@@ -276,6 +281,7 @@ export function emitSelectField(
     hasError: error !== undefined,
     ...inputErrorId(bind, error, ctx),
     optionsExpr,
+    ...(isReferencePair(ctx) ? { optionLabel: selectOptionLabelExpr(ctx, call, "__v") } : {}),
     // The picker's empty-state text (M-T1.11).  Renders into the PAGE, so the
     // `t` it resolves against goes on the page's import map — unlike the
     // DataGrid chrome, whose markup lands in a hoisted child file.

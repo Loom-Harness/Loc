@@ -26,14 +26,14 @@ import { authGateMessage, chromeKey } from "../_walker/i18n-chrome.js";
 /** The `t(key, default)` call a session-view string reads under i18n.  The key
  *  and English default come from `SESSION_VIEW_CHROME`, so the emitted default
  *  equals the catalog entry. */
-function sessionT(name: string): string {
+export function sessionT(name: string): string {
   return `t(${JSON.stringify(chromeKey(name))}, ${JSON.stringify(authGateMessage(name))})`;
 }
 
 /** The session view's loading and sign-in strings in one framework's text
  *  syntax: `wrap` turns a `t(…)` call into that framework's binding; an app
  *  that ships no i18n runtime carries the literal English instead. */
-function sessionTexts(
+export function sessionTexts(
   i18n: boolean,
   wrap: (call: string) => string,
 ): { loading: string; signIn: string } {
@@ -55,7 +55,27 @@ export function forbiddenTexts(
     : { title: authGateMessage("forbiddenTitle"), body: authGateMessage("forbiddenBody") };
 }
 
-/** `src/auth/session.ts` — session probe + sign-in/out redirects. */
+/** `src/auth/session.ts` — session probe + sign-in/out redirects.  The claims
+ *  in `longClaims` arrive as decimal digits and are read into a `bigint`. */
+export function authSessionTs(longClaims: readonly string[]): string {
+  if (longClaims.length === 0) return AUTH_SESSION_TS;
+  return AUTH_SESSION_TS.replace(
+    "/** Probe the current session.",
+    `/** The claims a 64-bit integer travels in, as its decimal digits. */
+const LONG_CLAIMS: readonly string[] = ${JSON.stringify(longClaims)};
+
+function readLongs(me: SessionUser): SessionUser {
+  const read = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(read) : typeof v === "string" ? BigInt(v) : v;
+  return Object.fromEntries(
+    Object.entries(me).map(([k, v]) => [k, LONG_CLAIMS.includes(k) ? read(v) : v]),
+  );
+}
+
+/** Probe the current session.`,
+  ).replace("? (me as SessionUser) : null", "? readLongs(me as SessionUser) : null");
+}
+
 export const AUTH_SESSION_TS = `// Auto-generated.
 import { ApiError, api } from "../api/client";
 import { API_BASE_URL } from "../api/config";
@@ -87,18 +107,64 @@ export async function fetchSession(): Promise<SessionUser | null> {
 }
 `;
 
-/** `src/auth/AuthGate.tsx` — the route guard + session context.  With
- *  `readFailures` a probe the server did not answer says so and can be repeated
- *  (`lib/read-failure.tsx`); without it the gate falls back to the sign-in
- *  screen, as the frozen packs do. */
-export function authGateTsx(i18n = false, tenantSwitch = false, readFailures = false): string {
+/** The guard's effect that asks whose session it is when another tab changed it, or
+ *  when the tab comes back.  The api client starts the page over once the answer
+ *  names another user, and the api refuses a request that comes first. */
+export const FOLLOW_OTHER_TABS = `
+  // Every tab shares the session cookie, and one may have slept through a sign-in
+  // in another.  A tab tells the others when it knows who is signed in.
+  useEffect(() => {
+    if (state.kind === "loading") return;
+    const ask = () => {
+      fetchSession()
+        .then((user) => {
+          if (user !== null && state.kind === "anon") window.location.reload();
+        })
+        // The next request of the page finds out.
+        .catch(() => {});
+    };
+    const seen = () => {
+      if (document.visibilityState === "visible") ask();
+    };
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) ask();
+    };
+    const tabs = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("session");
+    if (tabs) {
+      tabs.onmessage = ask;
+      tabs.postMessage("settled");
+    }
+    document.addEventListener("visibilitychange", seen);
+    window.addEventListener("focus", ask);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      tabs?.close();
+      document.removeEventListener("visibilitychange", seen);
+      window.removeEventListener("focus", ask);
+      window.removeEventListener("pageshow", restored);
+    };
+  }, [state]);
+`;
+
+/** `src/auth/AuthGate.tsx` — the route guard + session context.  With `live` a
+ *  probe the server did not answer says so and can be repeated
+ *  (`lib/read-failure.tsx`), and a tab starts over once another tab of the
+ *  browser is signed in as someone else; without it the gate falls back to the
+ *  sign-in screen, as the frozen packs do. */
+export function authGateTsx(
+  i18n = false,
+  tenantSwitch = false,
+  live = false,
+  /** The app keeps stores in the browser: open the user's own copies of them. */
+  ownStores = false,
+): string {
   const text = sessionTexts(i18n, (call) => `{${call}}`);
   const failed = i18n ? `{${sessionT("signInFailed")}}` : authGateMessage("signInFailed");
   return `// Auto-generated.
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect, useState } from "react";
-import { onSessionEnd } from "../api/client";
+import { onSessionEnd${ownStores ? ", pageUser" : ""} } from "../api/client";
 import { type SessionUser, fetchSession, signIn, signOut } from "./session";
-${i18n ? 'import { t } from "../i18n";\n' : ""}${readFailures ? 'import { ReadFailure, isServerFailure } from "../lib/read-failure";\n' : ""}${tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}
+${i18n ? 'import { t } from "../i18n";\n' : ""}${live ? 'import { ReadFailure, isServerFailure } from "../lib/read-failure";\n' : ""}${tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}${ownStores ? 'import { openOwnStores } from "./own-stores";\n' : ""}
 interface Session {
   user: SessionUser;
   signOut: () => void;
@@ -116,7 +182,7 @@ export function useSession(): Session {
 type State =
   | { kind: "loading" }
   | { kind: "anon" }${
-    readFailures
+    live
       ? `
   | { kind: "failed"; error: unknown }`
       : ""
@@ -137,11 +203,11 @@ const signInFailed = takeSignInFailure();
 
 /** Gates the app on a verified session.  Probes /auth/me on mount: shows a
  *  spinner while loading, a Sign in screen (redirecting to the IdP) when
- *  unauthenticated or once the session is over,${readFailures ? " what went wrong when the\n *  server did not answer," : ""} and the app while
+ *  unauthenticated or once the session is over,${live ? " what went wrong when the\n *  server did not answer," : ""} and the app while
  *  authenticated. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ kind: "loading" });${
-    readFailures
+    live
       ? `
   const [probe, setProbe] = useState(0);`
       : ""
@@ -157,22 +223,27 @@ export function AuthGate({ children }: { children: ReactNode }) {
           ? `
         if (user) keepTenantFor(String(user.id ?? ""));`
           : ""
+      }${
+        ownStores
+          ? `
+        if (user) openOwnStores(pageUser() ?? String(user.id ?? ""));`
+          : ""
       }
         if (active) setState(user ? { kind: "authed", user } : { kind: "anon" });
       })
-      .catch((${readFailures ? "error: unknown" : ""}) => {
-        if (active) setState(${readFailures ? `isServerFailure(error) ? { kind: "failed", error } : ` : ""}{ kind: "anon" });
+      .catch((${live ? "error: unknown" : ""}) => {
+        if (active) setState(${live ? `isServerFailure(error) ? { kind: "failed", error } : ` : ""}{ kind: "anon" });
       });
     return () => {
       active = false;
     };
-  }, [${readFailures ? "probe" : ""}]);
-
+  }, [${live ? "probe" : ""}]);
+${live ? FOLLOW_OTHER_TABS : ""}
   if (state.kind === "loading") {
     return <div style={centered}>${text.loading}</div>;
   }
 ${
-  readFailures
+  live
     ? `  if (state.kind === "failed") {
     const askAgain = () => {
       setState({ kind: "loading" });

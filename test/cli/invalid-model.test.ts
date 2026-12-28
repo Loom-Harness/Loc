@@ -112,7 +112,7 @@ beforeAll(() => {
   fs.writeFileSync(
     path.join(ready, "harness.json"),
     JSON.stringify({
-      harnessContract: 5,
+      harnessContract: 6,
       deployable: "d",
       baseUrl: "http://127.0.0.1:1",
       issuer: { port: 45871 },

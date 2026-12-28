@@ -21,7 +21,7 @@ Every aggregate body lowers through one shared `lowerStatement`, so an `operatio
 
 ## `operation` — a mutating method
 
-`[private] operation name(params) [: ReturnType] [extern] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
+`[private] operation name(params) [: ReturnType] [extern] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out. The body's `{` ends a gate, so a ternary, `match`, lambda or `Name { … }` inside `requires` or `when` goes in parentheses.
 
 ```ddd
 context Orders has handlers {
@@ -466,7 +466,7 @@ operation addLines(n: int) {
 == node
 ```ts
 const fee = new Decimal("5");
-const count = n;
+const count = BigInt(n);
 ```
 == dotnet
 ```csharp
@@ -1078,9 +1078,10 @@ await db.transaction(async (tx) => {
 `match SUBJECT { Variant [b] => stmt | { stmts }, …, else => … }` (`MatchStmt` / `VariantStmtArm`) is the **statement** twin of the variant-match expression: its arms run statements rather than yield a value, and each arm may bind the narrowed variant. It lowers to the `variant-match` statement and is legal in two families of body:
 
 - **Backend bodies** — an aggregate `operation`, `create` or `destroy`, a domain-service operation, a workflow `create` / `on`, and a `commandHandler` / `queryHandler`. The subject is a value the body already holds — a union-typed `let` (an `or`-returning operation or domain-service call, a remote api call) or a `T?` (a param, a field, a `find…` read) — and must be a name or a member read, not a call (`loom.match-subject-not-simple`; bind the call with `let` first). A `T?` subject is a presence check: the `T` arm runs when there is a value (its binding *is* the narrowed value) and `else` when there is none.
-- **A page / component `action`** — `match await <Api>.<operation>(…)` over the remote operation's result (below).
+  Over an **enum value** (`match status { Draft => { … } Placed => { … } }`) each arm names a value of the enum, or `null` where the subject may be absent, and it runs as the `if` / `else if` chain it stands for. A case with no arm and no `else` is an error here too (`loom.match-non-exhaustive`).
+- **A page / component `action`** — `match await <Api>.<operation>(…)` over the remote operation's result (below). It has no statement that branches on a value, so a `match` on an enum value is refused there (`loom.variant-match-placement`): assign the value form, `label := match status { … }`.
 
-It is refused (`loom.variant-match-placement`, phase ④) in the **pure** bodies — an event-sourced `apply` fold, a projection `on` fold and a `function` — which have no statement form of it: a fold is a straight-line state transition and a function computes a value, so the value form `let x = match r { … }` is the one that fits there ([D-FOR-IN-DOMAIN](../decisions/D-FOR-IN-DOMAIN.md)). Every variant of an `or`-union must be covered or an `else` supplied (`loom.match-non-exhaustive`).
+It is refused (`loom.variant-match-placement`, phase ④) in the **pure** bodies — an event-sourced `apply` fold, a projection `on` fold and a `function` — which have no statement form of it: a fold is a straight-line state transition and a function computes a value, so the value form `let x = match r { … }` is the one that fits there ([D-FOR-IN-DOMAIN](../decisions/D-FOR-IN-DOMAIN.md)). A variant of the `or`-union that no arm covers, with no `else`, is a warning on the statement (nothing runs for it) and an error on the value form (`loom.match-non-exhaustive`).
 
 In a workflow or handler body an arm of a `match` other statements follow does not `return` (it may `fail`): the body answers once, after it has run (`loom.handler-return-not-last` / `loom.workflow-return-not-last` name the arm). Compute the answer with the value form and return it. An aggregate an arm binds and changes is saved at the end of that arm, the rule an `if let` branch follows.
 
@@ -1576,7 +1577,7 @@ system Shop {
         operation withTax(base: int): int { return base + base.divTrunc(5) }
       }
 
-      workflow checkout transactional {
+      workflow checkout transactional: default {
         orderId: Order id
         create(target: Order id) by target {
           send PlaceOrder { id: target }

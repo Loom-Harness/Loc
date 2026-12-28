@@ -96,7 +96,7 @@ const SRC = `
     }
 
     // (1) EXPRESSION slot — the call sits in a \`match\` arm.
-    workflow MatchArm transactional {
+    workflow MatchArm transactional: default {
       create(holder: string) {
         precondition match {
           holder == "" => false
@@ -107,7 +107,7 @@ const SRC = `
     }
 
     // (2) EXPRESSION slot — the call sits inside a \`list\` literal.
-    workflow ListLiteral transactional {
+    workflow ListLiteral transactional: default {
       create(holder: string) {
         precondition [Screening.hasQuota(holder)].all(b => b)
         send CreateAccount { holder: holder, archived: false }
@@ -115,7 +115,7 @@ const SRC = `
     }
 
     // (3) STATEMENT slot — the call is the value of an own-state \`assign\`.
-    workflow StateAssign transactional {
+    workflow StateAssign transactional: default {
       accountId: Account id
       screened: bool
       create(accountId: Account id, holder: string) {
@@ -129,7 +129,7 @@ const SRC = `
     // bodies), and it is kept as the control: it proves these assertions are
     // not vacuously failing on every workflow, and it pins the recursion the
     // migration onto walk.ts had to preserve.
-    workflow IfLetBranch transactional {
+    workflow IfLetBranch transactional: default {
       create(holder: string) {
         if let stale = Account.find(Archived) {
           precondition Screening.isReconciled(holder)

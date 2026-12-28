@@ -66,7 +66,7 @@ const system = (framework: string | null, ownedByAggregate: boolean) => `system 
   }
   ui WebApp {
     ${framework ? `framework: ${framework}` : ""}
-    page Home { route: "/"  title: "Home" }
+    page Home { route: "/"  title: "Home"  body: Stack { } }
   }
   storage pg { type: postgres }
   resource claimsState { for: Claims, kind: state, use: pg }

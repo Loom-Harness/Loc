@@ -1,5 +1,8 @@
 {
   "page.Invoice.text.d8ks9c": "Montant total : {amount, number, ::currency/EUR}",
+  "page.InvoiceDesk.chartLabel.7f0k5k": "Factures par étiquette",
+  "page.InvoiceDesk.option.k474fg": "Petit",
+  "page.InvoiceDesk.option.v0q9n8": "Grand",
   "page.Invoices.columnHeader.827q8t": "Libellé",
   "page.Plain.name.9zciyv": "Simple",
   "page.Price.title.e656gd": "Tarifs"

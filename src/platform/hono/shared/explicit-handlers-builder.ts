@@ -54,9 +54,8 @@ import {
   NODE_MODULES,
 } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
+import { entrySurface } from "../../../ir/plan/entry-surface.js";
 import type { HatchHost } from "../../../ir/plan/handler-hatch.js";
-import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
-import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
 import { resolveRoute } from "../../../ir/plan/route-handler.js";
 import { inMatchOrder } from "../../../ir/plan/route-order.js";
 import { routeSuccess } from "../../../ir/plan/route-success.js";
@@ -70,7 +69,7 @@ import { entryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { wholeRecord } from "../../../ir/util/request-record.js";
 import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
-import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
+import { errorLadderUse } from "./error-ladder.js";
 import { createdIdSchema, failureSchemas, pagedSchema } from "./explicit-handlers/responses.js";
 import { emitRouteHandler } from "./explicit-handlers/route.js";
 import type { CacheHost } from "./explicit-handlers/shared.js";
@@ -124,6 +123,7 @@ export function buildExplicitRoutesFile(
   roundOf: (route: RouteIR) => number = () => 0,
 ): { readonly content: string; readonly routers: readonly ExplicitRouter[] } | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
+  const surface = cacheHost && entrySurface({ ...cacheHost, contexts });
   const rounds = new Map<number, string[][]>();
   // The schemas the routes may name beside the model's own.  Each is written iff
   // a route reaches it, so a route offers every one its handler could need.
@@ -183,6 +183,7 @@ export function buildExplicitRoutesFile(
         sentRecords,
         databaseOf(ctx.name),
         contexts,
+        surface,
       ).map((l) => inContext(l, ctx.name)),
     );
   }
@@ -204,25 +205,8 @@ export function buildExplicitRoutesFile(
       body.push(...block.map((l) => `  ${l}`));
       body.push("");
     }
-    // The ladder every domain router shares (`error-ladder.ts`).  This file
-    // serves routes of possibly several contexts, and every context carries the
-    // same app-wide status fold, so the first is representative.  An unfilled
-    // extern handler stub, or an extern operation a handler calls, throws
-    // `NotImplementedError`: the implementation is absent (501), not a server
-    // fault.
-    const ladderAggregates = contexts.flatMap((c) => c.aggregates);
-    body.push(
-      ...errorLadderLines({
-        aggregates: ladderAggregates,
-        contexts,
-        externBody: raisesNotImplemented(
-          ladderAggregates,
-          contexts.flatMap((c) => [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])]),
-        ),
-        referencedDelete: handlersDeleteRows(contexts),
-        rateLimited: contexts.some((c) => rateLimitsOf(c).length > 0),
-      }),
-    );
+    // The ladder every domain router shares (`error-ladder.ts`).
+    body.push(errorLadderUse());
     body.push("");
     body.push(`  return app;`);
     body.push(`}`);

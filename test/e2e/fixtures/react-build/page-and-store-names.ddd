@@ -1,0 +1,122 @@
+// Shapes of a React app that must type-check, each once generated code that did
+// not:
+//
+//   * a store action calling its own store's action (one named `set`, as
+//     zustand's writer is), another store's action, and reading another store;
+//   * optional fields in a `persist: url` store;
+//   * an ordering of two optional enum values on a page;
+//   * an enum value spelled like the api the pages read;
+//   * a list rule checked by a form before it submits;
+//   * a page passing a `currentUser` claim to a store action;
+//   * an extern function whose module `ddd scaffold` writes.
+system PageAndStoreNames {
+  user { id: string  email: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain M {
+    context C has handlers {
+      enum Kind { A, B }
+
+      aggregate Item is optimisticallyConcurrent, has crud {
+        name: string
+        kind: Kind?
+        marks: int[]
+        invariant marksSum: marks.sum(m => m) != 7
+        invariant marksPositive: marks.all(m => m > 0)
+        invariant marksBounded: marks.where(m => m > 100).count < 2
+      }
+    }
+  }
+
+  api A has routes(of: M)
+
+  ui Web {
+    framework: react
+
+    function initials(name: string): string extern from "./helpers"
+
+    store Log {
+      state { last: int = 0 }
+      action note(n: int) { last := n }
+    }
+
+    store Desk {
+      state { word: string = "", got: int = 0 }
+      action set(w: string) { word := w }
+      action other() { Log.note(1) }
+      action own() { set("k") }
+      action both() {
+        let seen = Log.last
+        got += seen
+        own()
+        Log.note(got)
+      }
+    }
+
+    store Filter persist: url {
+      state {
+        made: Item id? = null
+        note: string? = null
+        page: int? = null
+        open: bool? = null
+        kind: Kind? = null
+        cap: money? = null
+        since: datetime? = null
+        sort: string? = "name"
+        size: int? = 25
+      }
+      action clear() {
+        made := null
+        note := null
+        page := null
+        sort := null
+        size := null
+      }
+    }
+
+    page Home {
+      route: "/"
+      action claim() { Desk.set(currentUser.email) }
+      body: QueryView {
+        of: A.listItem(),
+        data: rows => Stack {
+          Text { Desk.word },
+          Text { Log.last },
+          Text { initials("a b") },
+          Button { "other", onClick: Desk.other },
+          Button { "own", onClick: Desk.own },
+          Button { "both", onClick: Desk.both },
+          Button { "claim", onClick: claim },
+          Button { "clear", onClick: Filter.clear },
+          For { each: rows, r => Text { r.kind > r.kind ? "a" : "b" } }
+        }
+      }
+    }
+
+    page Add {
+      route: "/add"
+      body: CreateForm { A.createItem }
+    }
+  }
+
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+
+  deployable api {
+    platform: node
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    port: 3000
+    auth: required
+  }
+
+  deployable webApp {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: Web { A: api }
+    port: 3001
+    auth: ui
+  }
+}

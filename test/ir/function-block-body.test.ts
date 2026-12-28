@@ -81,6 +81,15 @@ describe("block-body function — purity gate (loom.function-block-impure)", () 
     expect(codes).not.toContain("loom.function-block-impure");
   });
 
+  it("allows a scalar intrinsic method call on a receiver in a block body", async () => {
+    const codes = await irCodes(
+      wrap(`
+        function t(p: string): string { let x = p.trim()  return x }
+      `),
+    );
+    expect(codes).not.toContain("loom.function-block-impure");
+  });
+
   // ---------------------------------------------------------------------
   // Impurity NESTED IN A BRANCH (wave C2, packet 2f).
   //

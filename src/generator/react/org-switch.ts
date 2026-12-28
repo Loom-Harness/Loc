@@ -130,7 +130,13 @@ export function withTenantHeaders(client: string): string {
   return `import { tenantHeaders } from "../lib/tenant";\n${out}`;
 }
 
-export function renderOrgSwitchModule(facts: OrgSwitchFacts, i18nEnabled: boolean): string {
+/** `visitors`: the ui has public pages, so the switcher can be on screen with
+ *  nobody signed in; it then renders nothing and reads nothing. */
+export function renderOrgSwitchModule(
+  facts: OrgSwitchFacts,
+  i18nEnabled: boolean,
+  visitors = false,
+): string {
   const text = (name: string, english: string): string =>
     i18nEnabled ? `{t("chrome.${name}", ${JSON.stringify(english)})}` : english;
   const attr = (name: string, english: string): string =>
@@ -143,14 +149,14 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 ${i18nEnabled ? 'import { t } from "../i18n";\n' : ""}import { ${[mine, others].sort().join(", ")} } from "../api/routes";
 import { chooseTenant, type TenantChoice, useTenantChoice } from "../lib/tenant";
-
+${visitors ? 'import { useOptionalSession } from "../auth/AuthGate";\n' : ""}
 const BUTTON = "block w-full rounded px-2 py-1 text-left hover:bg-accent";
 
-/** The tenant switcher.  "Your tenants" enters with no reason; "Support access"
+${visitors ? "/** Nobody signed in has no tenant to switch. */\nexport function OrgSwitch() {\n  return useOptionalSession() ? <SignedInOrgSwitch /> : null;\n}\n\n" : ""}/** The tenant switcher.  "Your tenants" enters with no reason; "Support access"
  *  lists tenants the caller can read but holds no membership in, asks why, and
  *  the reason is sent with every request until the tab leaves that tenant.
  *  Renders nothing for a caller with one tenant and no other to enter. */
-export function OrgSwitch() {
+${visitors ? "function SignedInOrgSwitch" : "export function OrgSwitch"}() {
   const choice = useTenantChoice();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);

@@ -145,7 +145,7 @@ describe("hono — extern commandHandler / queryHandler", () => {
 
   it("answers the unfilled stub 501 problem.not-implemented, not the generic 500", async () => {
     const m = await generateSystemFiles(EXTERN_SRC);
-    const router = fileEndingWith(m, "sales-api/routes.ts");
+    const router = fileEndingWith(m, "platform/error-answers.ts");
     expect(router).toContain("if (err instanceof NotImplementedError)");
     expect(router).toContain('"problem.not-implemented"');
     expect(router).toContain('"This operation is not implemented."');

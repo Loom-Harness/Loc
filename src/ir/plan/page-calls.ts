@@ -14,6 +14,7 @@ import type { ExprIR, StmtIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js
 import { FORM_OPERAND_KIND, formTarget } from "../util/api-forms.js";
 import { routeReplyPlan } from "../util/routed-handler.js";
 import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
+import { awaitedWriteOf } from "./awaited-result.js";
 import { createRequestFields } from "./create-request.js";
 import { isOrgSwitchCall } from "./org-switch.js";
 import { resolveRoute } from "./route-handler.js";
@@ -47,6 +48,9 @@ export interface PageApiCall {
   readonly matched?: true;
   /** The call is a whole statement, so its result is dropped. */
   readonly dropped?: true;
+  /** The arguments that read a name an enclosing lambda binds (`data: r => … Api.byPath(k: r.f)`),
+   *  each with that name. */
+  readonly rowArgs?: readonly { readonly arg: string; readonly row: string }[];
   /** The named `action` whose body holds the call. */
   readonly action?: string;
 }
@@ -144,6 +148,7 @@ function scanPageCalls(
           ...(e.pageApiOp.kind === "route" ? { linkOperand: linkOperands.has(e) } : {}),
           ...(matched.has(e) ? { matched: true as const } : {}),
           ...(dropped.has(e) ? { dropped: true as const } : {}),
+          ...rowArgsOf(e),
           ...(action ? { action } : {}),
         });
       } else if (e.kind === "ref" && e.refKind === "unknown" && e.name.startsWith("can ")) {
@@ -184,7 +189,24 @@ function scanPageCalls(
   };
   for (const p of ui.pages) scan(p.route ? `page ${p.name} (${p.route})` : `page ${p.name}`, p);
   for (const c of ui.components) scan(`component ${c.name}`, { ...c, title: undefined });
+  for (const s of ui.stores)
+    scan(`store ${s.name}`, { ...s, derived: [], body: undefined, title: undefined });
   return { calls: out, links };
+}
+
+function rowArgsOf(call: PageApiCallExpr): Pick<PageApiCall, "rowArgs"> {
+  const rowArgs = call.args.flatMap((a, i) => {
+    const own = new Set<string>();
+    walkExprDeep(a, (e) => {
+      if (e.kind === "lambda") own.add(e.param);
+    });
+    let row: string | undefined;
+    walkExprDeep(a, (e) => {
+      if (e.kind === "ref" && e.refKind === "lambda" && !own.has(e.name)) row ??= e.name;
+    });
+    return row ? [{ arg: call.argNames?.[i] ?? String(i + 1), row }] : [];
+  });
+  return rowArgs.length > 0 ? { rowArgs } : {};
 }
 
 /** One argument an operation call takes, named after the request field it
@@ -201,9 +223,12 @@ export interface CallParameter {
  *  that request's fields, one argument each. */
 export function callParameters(
   op: PageApiCallExpr["pageApiOp"],
-  sys: Pick<SystemIR, "subdomains">,
+  sys: Pick<SystemIR, "subdomains" | "apis">,
 ): readonly CallParameter[] {
   const out: CallParameter[] = [];
+  // A written route's slots are its request's, whatever record carries them.
+  const write = op.kind === "route" ? awaitedWriteOf(sys, op) : undefined;
+  if (write) return write.params;
   for (const p of op.params) {
     if (p.name === "body" && p.type.kind === "entity" && p.type.declKind === "aggregate") {
       for (const sd of sys.subdomains) {
@@ -233,6 +258,15 @@ export function routeReadRefusal(
 ): "method" | "raw-body" | "redirect" | undefined {
   if (op.kind !== "route") return undefined;
   if (op.method.toUpperCase() !== "GET") return "method";
+  return routeReplyRefusal(op, sys);
+}
+
+/** Why a page cannot take what the explicit route `op` names answers, or
+ *  undefined when it answers a JSON body or none. */
+export function routeReplyRefusal(
+  op: PageApiCallExpr["pageApiOp"],
+  sys: Pick<SystemIR, "apis" | "subdomains">,
+): "raw-body" | "redirect" | undefined {
   const api = sys.apis.find((a) => a.name === op.apiName);
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   for (const route of api?.routes ?? []) {

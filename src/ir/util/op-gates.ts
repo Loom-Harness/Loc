@@ -25,6 +25,7 @@
 
 import { backendsSupporting } from "../../util/target-capabilities.js";
 import {
+  type AggregateIR,
   type ExprIR,
   exprUsesCurrentUser,
   type OperationIR,
@@ -406,6 +407,32 @@ export function createBodyUsesCurrentUser(agg: {
   return createBodyStatements(agg).some(stmtUsesCurrentUser);
 }
 
+/** True when a workflow / handler body constructs (`let x = Agg.create(…)`) an
+ *  aggregate whose create body reads `currentUser`, at any depth — the body
+ *  must then bind a principal to pass the factory.  Complements
+ *  {@link workflowNeedsCurrentUser}, which answers for the operations a body
+ *  calls. */
+export function bodyCreatesNeedCurrentUser(
+  statements: readonly WorkflowStmtIR[],
+  ctx: {
+    aggregates: readonly {
+      name: string;
+      creates?: readonly OperationIR[];
+      persistedAs?: string;
+    }[];
+  },
+): boolean {
+  let found = false;
+  for (const top of statements) {
+    walkWorkflowStmtsDeep(top, (s) => {
+      if (found || s.kind !== "factory-let") return;
+      const agg = ctx.aggregates.find((a) => a.name === s.aggName);
+      if (agg && createBodyUsesCurrentUser(agg)) found = true;
+    });
+  }
+  return found;
+}
+
 /** True for a `requires` enrichment put on an operation because of a masked
  *  field (`src/ir/enrich/mask-gates.ts`): the write of one, or a lookup by one.
  *  It is no gate the author chose for the operation. */
@@ -415,8 +442,8 @@ export const fromMask = (s: { maskWriteOf?: string; maskLookup?: true }): boolea
 /** The `requires` predicates that decide whether a caller may issue `op` AT
  *  ALL — what a frontend mirrors to hide an action trigger.  A mask WRITE gate
  *  (`maskWriteOf`, `src/ir/enrich/mask-gates.ts`) decides only whether this
- *  caller may change one masked field, which a caller who leaves it as stored
- *  always may, so it never hides the trigger. */
+ *  caller may change one masked field; a frontend learns that from the record it
+ *  loaded (`maskedWrites`). */
 export function operationActionGates(op: OperationIR): ExprIR[] {
   return op.statements
     .filter((s): s is RequiresStmtIR => s.kind === "requires" && s.maskWriteOf === undefined)
@@ -460,6 +487,20 @@ export function clientActionGates(
  *  param name, which on a merge-patch update is the field's name. */
 export function maskWritePresenceParam(op: OperationIR, g: RequiresStmtIR): string | undefined {
   return g.maskWriteOf !== undefined && isMergePatchUpdate(op) ? g.maskWriteOf : undefined;
+}
+
+/** The masked fields of `agg` that `op` writes on every call and that hold a value
+ *  on every row.  The server answers such a field `null` only to a caller who may
+ *  not read it, and refuses that caller the write (403) whatever it sends.  So a
+ *  loaded record tells a frontend that the caller can never run `op`, and the
+ *  mask itself stays on the server.  A merge-patch update writes the field only
+ *  when the body carries it, so it names none. */
+export function maskedWrites(agg: Pick<AggregateIR, "fields">, op: OperationIR): string[] {
+  return operationGates(op).flatMap((g) => {
+    if (g.maskWriteOf === undefined || maskWritePresenceParam(op, g) !== undefined) return [];
+    const f = agg.fields.find((x) => x.name === g.maskWriteOf);
+    return f && !f.optional && f.type.kind !== "optional" ? [f.name] : [];
+  });
 }
 
 /** The params of `op` a caller may leave out because a mask write gate guards

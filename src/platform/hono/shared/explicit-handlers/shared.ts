@@ -4,7 +4,12 @@
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../../generator/_symbols/plan.js";
-import { contextFiles, handlerImplModule } from "../../../../generator/typescript/layout.js";
+import {
+  authModule,
+  contextFiles,
+  handlerImplModule,
+} from "../../../../generator/typescript/layout.js";
+import { admitsAnonymous } from "../../../../ir/plan/anonymous-gates.js";
 import type { CachedHandlerRead } from "../../../../ir/plan/cache.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import type { EntryKind } from "../../../../ir/plan/entry-surface.js";
@@ -18,9 +23,36 @@ import type {
   SystemIR,
 } from "../../../../ir/types/loom-ir.js";
 import { commandedOperation, handlerAction } from "../../../../ir/util/handler-action.js";
+import { handlesVisitors } from "../../../../ir/util/principal-presence.js";
 import { snake } from "../../../../util/naming.js";
+import { currentUserLine, names, WORK } from "../body-frame.js";
 
 export type Handler = CommandHandlerIR | QueryHandlerIR;
+
+/** The type a body's `currentUser` is bound as.  Wherever nobody may be signed in,
+ *  behind `requires true` or in a body that tests it (`handlesVisitors`), nobody
+ *  reads as null: `undefined` would pass the test `currentUser != null`.  A body
+ *  that hands it on as the writer of a row, or has no test, keeps the caller's
+ *  type. */
+export function boundUser(h: Handler, passesOn: boolean): { type: string; orNull: string } {
+  const user = `import("${authModule("user-types")}").User`;
+  const tests = handlesVisitors(h);
+  const open = h.statements.some((s) => s.kind === "requires" && admitsAnonymous([s.expr]));
+  if (!tests && !open) return { type: user, orNull: "" };
+  return { type: tests && !passesOn ? `${user} | null` : user, orNull: " ?? null" };
+}
+
+/** The user of `h`'s caller, bound where `body` names one (`boundUser`). */
+export function callerLine(
+  h: Handler,
+  passesOn: boolean,
+  body: readonly string[],
+  pad: string,
+): string[] {
+  const { type, orNull } = boundUser(h, passesOn);
+  if (orNull === "" || !names(body, "currentUser")) return currentUserLine(body, pad);
+  return [`${pad}const currentUser = (${WORK}.caller.user${orNull}) as ${type};`];
+}
 
 // --- Extern handler (bodyless) — scaffold-once user impl file --------------
 // An `extern` commandHandler / queryHandler has NO DSL body: the route

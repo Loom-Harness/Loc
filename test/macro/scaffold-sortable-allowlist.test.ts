@@ -50,7 +50,7 @@ describe("scaffold list sortable columns = server sort whitelist (F4)", () => {
       .map((s) => JSON.parse(s.trim()) as string)
       .filter((s) => s !== "");
     const list = files.get("web/src/pages/customers/list.tsx")!;
-    const headers = [...list.matchAll(/setSortKey\("(\w+)"\)/g)].map((m) => m[1]);
+    const headers = [...list.matchAll(/<SortHeader field="(\w+)"/g)].map((m) => m[1]);
     expect(accepted).toEqual(["id", "name", "tier", "joined", "active"]);
     // The `display` label links the row (no raw-id column) and sorts by the one
     // field it reads, `name`; every other sortable header is a whitelisted

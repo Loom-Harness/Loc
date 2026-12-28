@@ -30,6 +30,7 @@ import { httpSweepHost, mergedDocument, notSweepable } from "../../conformance/s
 import type { EnrichedLoomModel } from "../../ir/types/loom-ir.js";
 import { deployableView } from "../../ir/util/tenancy-view.js";
 import { viewForEmission } from "../../system/deployable-view.js";
+import { AUDIENCE_CLAIM, accessTokenShape } from "../../util/auth-providers.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS, RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
 import { loadValidProject } from "../project.js";
 import { type GateIssuer, startIssuer } from "./issuer.js";
@@ -82,6 +83,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
     ...(config.issuer?.port ? { port: config.issuer.port } : {}),
     clientId: config.issuer?.clientId ?? DEFAULT_CLIENT_ID,
     ...(config.issuer?.audience ? { audience: config.issuer.audience } : {}),
+    token: accessTokenShape(sys.auth?.oidc ?? { audienceClaim: AUDIENCE_CLAIM }),
   });
   log(`issuer: ${issuer.url}`);
   let server: ChildProcess | undefined;
@@ -97,9 +99,11 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
       );
       if (!res.ok) throw new GateSetupError(`the reset entry answered ${res.status}`);
     }
+    const served = await servedDocument(config);
     const probed = await runGate({
       set,
       openapi,
+      ...(served ? { served } : {}),
       expected: opts.expected ?? [],
       env: {
         baseUrl: config.baseUrl,
@@ -111,7 +115,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
     });
     log("attack sweep");
     const skipped = notSweepable(facts);
-    const merged = mergedDocument(openapi, await servedDocument(config));
+    const merged = mergedDocument(openapi, served);
     const host = httpSweepHost({
       baseUrl: config.baseUrl,
       openapi: merged.openapi,

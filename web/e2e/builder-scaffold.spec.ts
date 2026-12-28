@@ -60,7 +60,10 @@ test("Builder lists the Sales System's scaffolded pages; Unfold makes one real a
   // assertion at the end of this test would then fail for a reason that has
   // nothing to do with Unfold.  `readEditorSource` waits on the automation
   // seam, which only the real handle publishes.
-  await readEditorSource(page);
+  const before = await readEditorSource(page);
+  // The macro item the pages come from, as the shipped example spells it.
+  const macroItem = /^\s*ui WebApp has (.+?)\s*\{/m.exec(before)?.[1];
+  expect(macroItem, "the example's ui takes its pages from a macro").toBeTruthy();
 
   await page.getByTestId("doc-tab-builder").click();
   // The scaffolded list comes from an async build of the source.
@@ -83,7 +86,7 @@ test("Builder lists the Sales System's scaffolded pages; Unfold makes one real a
   await expect.poll(() => readEditorSource(page), { timeout: 15_000 }).toMatch(/area Orders \{[\s\S]*page List \{/);
   const source = await readEditorSource(page);
   // … while the macro call stays, so the siblings are still generated.
-  expect(source).toContain("has scaffold(subdomains: [Sales], api: [SalesApi])");
+  expect(source).toContain(`ui WebApp has ${macroItem}`);
 
   // … and the canvas mounts it, selected.
   await expect(page.getByTestId("c4builder-canvas")).toBeVisible({ timeout: 15_000 });

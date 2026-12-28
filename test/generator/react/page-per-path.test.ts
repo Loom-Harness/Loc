@@ -37,7 +37,7 @@ language Domain { term Item { plural: Items } }
 `;
 
 describe("a page is mounted once per path", () => {
-  it("wraps exactly the pages whose path takes a parameter, however they are framed", async () => {
+  it("wraps every page, however it is framed", async () => {
     const app = (await generateSystemFiles(SRC)).get("web/src/App.tsx")!;
     const routed = [...app.matchAll(/<Route path="([^"]+)" element=\{<(\w+) \/>\} \/>/g)].map(
       ([, path, page]) => ({ path: path!, page: page! }),
@@ -49,19 +49,18 @@ describe("a page is mounted once per path", () => {
       ]),
     );
     const pages = routed.filter((r) => lazy.has(r.page));
-    expect(
-      pages
-        .filter((r) => r.path.includes("/:"))
-        .map((r) => r.path)
-        .sort(),
-    ).toEqual([
+    expect(pages.map((r) => r.path).sort()).toEqual([
+      "/",
       "/desk/:code",
       "/desk/inner/:code",
+      "/fixed",
+      "/items",
       "/items/:id",
+      "/items/new",
       "/kiosk/:code",
       "/outlet/:code",
       "/plain/:code",
     ]);
-    for (const r of pages) expect(lazy.get(r.page), r.path).toBe(r.path.includes("/:"));
+    for (const r of pages) expect(lazy.get(r.page), r.path).toBe(true);
   });
 });

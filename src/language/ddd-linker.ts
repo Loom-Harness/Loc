@@ -151,12 +151,11 @@ const DURATION_NOT_A_TYPE =
   "in a fixed unit instead (`function slaHours(p: Priority): int`) and build the " +
   "duration where it is used (`openedAt + hours(slaHours(priority))`).";
 
-/** A `match subject { X => … }` arm names a TYPE: the variant form
- *  discriminates a union by the subject's runtime type.  An enum VALUE written
- *  there (`match p { Urgent => … }`) is the common mistake, and the bare
- *  "Unknown type 'Urgent'" sends the author hunting for a missing declaration.
- *  The first such arm of a match gets the explanation and the predicate-form
- *  rewrite; each later arm points back to it, so one mistake reads as one. */
+/** An enum VALUE written as an arm of a `match` whose subject is not of that
+ *  enum.  (Over an enum subject the arm is no type reference, and its name is
+ *  never reported here.)  The bare "Unknown type 'Urgent'" would send the author
+ *  hunting for a missing declaration.  The first such arm gets the explanation;
+ *  each later arm points back to it, so one mistake reads as one. */
 function enumValueArmMessage(name: string, container: AstNode): string | undefined {
   const arm = AstUtils.getContainerOfType(
     container,
@@ -174,16 +173,14 @@ function enumValueArmMessage(name: string, container: AstNode): string | undefin
   const arms =
     (arm.$container as { varArms?: readonly (VariantArm | VariantStmtArm)[] }).varArms ?? [];
   const firstEnumArm = arms.find((a) => {
-    const ref = (a.varType.base as { target?: { $refText?: string } }).target;
+    const ref = (a.varType?.base as { target?: { $refText?: string } } | undefined)?.target;
     return ref?.$refText !== undefined && enumOf.has(ref.$refText);
   });
   if (firstEnumArm && firstEnumArm !== arm) {
     return `'${name}' is a value of enum '${enumName}', not a type — see the first arm of this match.`;
   }
   return (
-    `'${name}' is a value of enum '${enumName}', not a type. \`match <subject> { X => … }\` ` +
-    `matches on the subject's TYPE (the variants of a union), so its arms must name types. ` +
-    `To branch on an enum value, use the predicate form: ` +
-    `\`match { <subject> == ${name} => …, … else => … }\`.`
+    `'${name}' is a value of enum '${enumName}', but this 'match' is not on a '${enumName}' ` +
+    `value. Match on one, or name the variants of the subject's union.`
   );
 }

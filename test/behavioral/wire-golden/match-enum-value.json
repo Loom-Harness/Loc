@@ -1,0 +1,599 @@
+{
+  "case": "match-enum-value",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "hours": 48,
+        "id": "<volatile:key>",
+        "label": "new",
+        "level": "High",
+        "note": "",
+        "rowVersion": 1,
+        "stage": "New",
+        "title": "a",
+        "urgency": "high"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "hours": 0,
+        "id": "<volatile:key>",
+        "label": "done",
+        "level": null,
+        "note": "",
+        "rowVersion": 1,
+        "stage": "Done",
+        "title": "b",
+        "urgency": "not set"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "hours": 48,
+        "id": "<volatile:key>",
+        "label": "with the user",
+        "level": "Low",
+        "note": "",
+        "rowVersion": 1,
+        "stage": "user",
+        "title": "c",
+        "urgency": "low"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/tickets/{id}/advance",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "hours": 48,
+        "id": "<volatile:key>",
+        "label": "with the user",
+        "level": "Low",
+        "note": "",
+        "rowVersion": 2,
+        "stage": "user",
+        "title": "a",
+        "urgency": "low"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/tickets/{id}/advance",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "hours": 0,
+        "id": "<volatile:key>",
+        "label": "done",
+        "level": "Low",
+        "note": "closed",
+        "rowVersion": 3,
+        "stage": "Done",
+        "title": "a",
+        "urgency": "low"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/tickets/{id}/advance",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "hours": 0,
+        "id": "<volatile:key>",
+        "label": "done",
+        "level": "Low",
+        "note": "was done already",
+        "rowVersion": 4,
+        "stage": "Done",
+        "title": "a",
+        "urgency": "low"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/tickets/{id}/reset",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "hours": 48,
+        "id": "<volatile:key>",
+        "label": "new",
+        "level": null,
+        "note": "was done already",
+        "rowVersion": 5,
+        "stage": "New",
+        "title": "a",
+        "urgency": "not set"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/tickets",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "hours": 48,
+            "id": "<volatile:key>",
+            "label": "new",
+            "level": "High",
+            "note": "",
+            "rowVersion": 1,
+            "stage": "New",
+            "title": "a",
+            "urgency": "high"
+          },
+          {
+            "hours": 0,
+            "id": "<volatile:key>",
+            "label": "done",
+            "level": null,
+            "note": "",
+            "rowVersion": 1,
+            "stage": "Done",
+            "title": "b",
+            "urgency": "not set"
+          },
+          {
+            "hours": 48,
+            "id": "<volatile:key>",
+            "label": "with the user",
+            "level": "Low",
+            "note": "",
+            "rowVersion": 1,
+            "stage": "user",
+            "title": "c",
+            "urgency": "low"
+          },
+          {
+            "hours": 48,
+            "id": "<volatile:key>",
+            "label": "new",
+            "level": null,
+            "note": "was done already",
+            "rowVersion": 5,
+            "stage": "New",
+            "title": "a",
+            "urgency": "not set"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/tickets/move-on",
+      "status": 200,
+      "body": {
+        "text": "started"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/tickets/move-on",
+      "status": 200,
+      "body": {
+        "text": "finished x"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/tickets/move-on",
+      "status": 200,
+      "body": {
+        "text": "nothing to do"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "hours": 0,
+        "id": "<volatile:key>",
+        "label": "done",
+        "level": null,
+        "note": "closed",
+        "rowVersion": 3,
+        "stage": "Done",
+        "title": "x",
+        "urgency": "not set"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/tickets/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/tickets/move-on",
+      "status": 200,
+      "body": {
+        "text": "started"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/tickets",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "hours": 48,
+            "id": "<volatile:key>",
+            "label": "new",
+            "level": "High",
+            "note": "",
+            "rowVersion": 1,
+            "stage": "New",
+            "title": "a",
+            "urgency": "high"
+          },
+          {
+            "hours": 0,
+            "id": "<volatile:key>",
+            "label": "done",
+            "level": null,
+            "note": "",
+            "rowVersion": 1,
+            "stage": "Done",
+            "title": "b",
+            "urgency": "not set"
+          },
+          {
+            "hours": 48,
+            "id": "<volatile:key>",
+            "label": "with the user",
+            "level": "Low",
+            "note": "",
+            "rowVersion": 1,
+            "stage": "user",
+            "title": "c",
+            "urgency": "low"
+          },
+          {
+            "hours": 48,
+            "id": "<volatile:key>",
+            "label": "new",
+            "level": null,
+            "note": "was done already",
+            "rowVersion": 5,
+            "stage": "New",
+            "title": "a",
+            "urgency": "not set"
+          },
+          {
+            "hours": 48,
+            "id": "<volatile:key>",
+            "label": "with the user",
+            "level": null,
+            "note": "",
+            "rowVersion": 5,
+            "stage": "user",
+            "title": "x",
+            "urgency": "not set"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 24,
+      "method": "DELETE",
+      "path": "/api/tickets/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/tickets",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "hours": 48,
+            "id": "<volatile:key>",
+            "label": "new",
+            "level": "High",
+            "note": "",
+            "rowVersion": 1,
+            "stage": "New",
+            "title": "a",
+            "urgency": "high"
+          },
+          {
+            "hours": 0,
+            "id": "<volatile:key>",
+            "label": "done",
+            "level": null,
+            "note": "",
+            "rowVersion": 1,
+            "stage": "Done",
+            "title": "b",
+            "urgency": "not set"
+          },
+          {
+            "hours": 48,
+            "id": "<volatile:key>",
+            "label": "with the user",
+            "level": "Low",
+            "note": "",
+            "rowVersion": 1,
+            "stage": "user",
+            "title": "c",
+            "urgency": "low"
+          },
+          {
+            "hours": 48,
+            "id": "<volatile:key>",
+            "label": "new",
+            "level": null,
+            "note": "was done already",
+            "rowVersion": 5,
+            "stage": "New",
+            "title": "a",
+            "urgency": "not set"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/tickets/finish",
+      "status": 200,
+      "body": {
+        "text": "urgent",
+        "type": "Finished"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/tickets/finish",
+      "status": 409,
+      "body": {
+        "code": "Desk.AlreadyDone.message",
+        "detail": "Already Done",
+        "instance": "/api/tickets/finish",
+        "params": {
+          "stage": "Done"
+        },
+        "stage": "Done",
+        "status": 409,
+        "title": "Already Done",
+        "type": "/errors/already-done"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/tickets/finish",
+      "status": 200,
+      "body": {
+        "text": "plain",
+        "type": "Finished"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "PATCH",
+      "path": "/api/tickets",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/tickets",
+        "instance": "/api/tickets",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/tickets",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/tickets/{id}/advance",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Ticket {id} not found",
+        "instance": "/api/tickets/{id}/advance",
+        "params": {
+          "type": "Desk.Ticket"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/tickets/{id}/advance",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Ticket {id} not found",
+        "instance": "/api/tickets/{id}/advance",
+        "params": {
+          "type": "Desk.Ticket"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/tickets/{id}/advance",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Ticket {id} not found",
+        "instance": "/api/tickets/{id}/advance",
+        "params": {
+          "type": "Desk.Ticket"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

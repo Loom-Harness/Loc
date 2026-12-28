@@ -1,5 +1,6 @@
-// A `DataGrid` over a paged handler's read: walked page by page where the route
-// takes the page controls, refused where it does not.  The walk itself is driven
+// A view that needs every row of a paged handler's read (a `DataGrid`, a count):
+// walked page by page where the route takes the page controls, refused where it
+// does not.  The walk itself is driven
 // in a browser (`test/behavioral/paged-ui.pw.ts`).
 
 import { describe, expect, it } from "vitest";
@@ -45,6 +46,13 @@ describe(CODE, () => {
     expect(found[0]!.message).toContain("paged `Table`");
   });
 
+  const counted = (read: string) => `QueryView { of: ${read}, data: rows => Text { rows.count } }`;
+
+  it("refuses a count of the rows the same way", async () => {
+    expect(await codes("/big/{page}", counted("Api.bigPage(min: 1)"))).toContain(CODE);
+    expect(await codes("/big", counted("Api.bigPage(min: 1)"))).toEqual([]);
+  });
+
   it("accepts it when the route takes both", async () => {
     expect(await codes("/big", view("Api.bigPage(min: 1)"))).toEqual([]);
   });
@@ -64,6 +72,22 @@ describe("the read a grid binds", () => {
     const { page, routes } = await files(view("Api.bigPage(min: 1)"));
     expect(page).toContain("useBigPageRows(1)");
     expect(routes).not.toContain("export function useBigPage(");
+  });
+
+  it.each([
+    ["counts them", "Text { rows.count }"],
+    ["filters them", 'Text { rows.where(r => r.name == "a").count }'],
+    ["repeats them", "For { each: rows, r => Text { r.name } }"],
+  ])("walks the pages for a body that %s", async (_name, body) => {
+    const { page } = await files(`QueryView { of: Api.bigPage(min: 1), data: rows => ${body} }`);
+    expect(page).toContain("useBigPageRows(1)");
+  });
+
+  it("keeps the one page of a body that reads the page itself", async () => {
+    const { page } = await files(
+      "QueryView { of: Api.bigPage(min: 1), data: rows => Text { rows.total } }",
+    );
+    expect(page).not.toContain("useBigPageRows");
   });
 
   it("keeps both hooks where another view reads one page", async () => {

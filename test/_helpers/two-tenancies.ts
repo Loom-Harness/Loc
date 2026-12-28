@@ -35,13 +35,13 @@ const PARTS: Readonly<
       }
       event VisitFinished { visit: Visit id }
       // A tenant fold: a row per clinic and visit.
-      projection VisitCounts keyed by visit {
+      projection VisitCounts key: visit {
         visit: Visit id
         count: int
         on(e: VisitFinished) { count := count + 1 }
       }
       // A fold over a shared event: one row, read by every clinic.
-      projection VisitCountries keyed by country {
+      projection VisitCountries key: country {
         country: Geo.Country id
         times: int
         on(e: Geo.CountryRenamed) { times := times + 1 }
@@ -85,7 +85,7 @@ const PARTS: Readonly<
         code: string
         country: Geo.Country id unchecked
       }
-      projection SampleCountries keyed by country {
+      projection SampleCountries key: country {
         country: Geo.Country id
         times: int
         on(e: Geo.CountryRenamed) { times := times + 1 }

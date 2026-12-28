@@ -101,7 +101,7 @@ system R {
         operation place() { emit OrderPlaced { orderRef: id, at: now() } }
       }
       event OrderPlaced { orderRef: Order id, at: datetime }
-      projection OrderBoard keyed by orderRef {
+      projection OrderBoard key: orderRef {
         orderRef: Order id
         at: datetime?
         seenAt: datetime?
@@ -219,7 +219,7 @@ system N {
         operation place() { emit OrderPlaced { orderRef: id, label: "x" } }
       }
       event OrderPlaced { orderRef: Order id, label: string }
-      projection Labels keyed by orderRef {
+      projection Labels key: orderRef {
         orderRef: Order id
         label: string
         on(e: OrderPlaced) { label := e.label }

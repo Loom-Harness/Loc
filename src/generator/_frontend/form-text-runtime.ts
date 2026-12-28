@@ -10,15 +10,21 @@
 // the wire value, a refused one is a field issue carrying the refusal's
 // catalog code, and nothing is sent.
 
-import { FORM_TEXT_KINDS, type FormTextRule, formTextRule } from "../../ir/plan/form-text.js";
+import {
+  FORM_TEXT_KINDS,
+  type FormTextRule,
+  formTextRule,
+  type LongText,
+} from "../../ir/plan/form-text.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
 
 function ruleLiteral(r: FormTextRule): string {
+  const bound = (v: number | bigint): string => (typeof v === "bigint" ? `${v}n` : String(v));
   const fields = [
     `grammar: /${r.grammar}/`,
     `wire: ${JSON.stringify(r.wire)}`,
     `blankZero: ${JSON.stringify(r.blankZero)}`,
-    r.range ? `range: { min: ${r.range.min}, max: ${r.range.max} }` : undefined,
+    r.range ? `range: { min: ${bound(r.range.min)}, max: ${bound(r.range.max)} }` : undefined,
     `refusal: ${JSON.stringify(r.refusal)}`,
     r.rangeRefusal ? `rangeRefusal: ${JSON.stringify(r.rangeRefusal)}` : undefined,
   ].filter((x): x is string => x !== undefined);
@@ -27,10 +33,22 @@ function ruleLiteral(r: FormTextRule): string {
 
 /** `src/lib/form-text.ts`.  `host` adds the form library's half: `zod` the
  *  request-schema builders the React, Vue and Svelte forms validate through,
- *  `angular` the reactive-forms validator and the submit-time parse. */
-export function formTextModuleTs(host: "zod" | "angular" | "none"): string {
+ *  `angular` the reactive-forms validator and the submit-time parse.  `long`
+ *  says what a `long` field sends; one that sends its digits is parsed by
+ *  `src/lib/long.ts`. */
+export function formTextModuleTs(
+  host: "zod" | "angular" | "none",
+  long: LongText = "number",
+  /** A decimal the record holds is the value itself: JavaScript spells a small
+   *  one `1e-7`, which is no text a user may type. */
+  keepsHeld = false,
+): string {
   const zod = host === "zod";
-  const rules = FORM_TEXT_KINDS.map((k) => ruleLiteral(formTextRule(k))).join("\n");
+  const digits = long === "digits";
+  const numberKinds = digits
+    ? `Exclude<FormTextKind, "money" | "long">`
+    : `Exclude<FormTextKind, "money">`;
+  const rules = FORM_TEXT_KINDS.map((k) => ruleLiteral(formTextRule(k, long))).join("\n");
   const out = [
     "// Auto-generated.  Do not edit by hand.",
     "//",
@@ -57,7 +75,9 @@ export function formTextModuleTs(host: "zod" | "angular" | "none"): string {
     "  grammar: RegExp;",
     `  wire: "number" | "string";`,
     "  blankZero: number | string;",
-    "  range?: { min: number; max: number };",
+    digits
+      ? "  range?: { min: number | bigint; max: number | bigint };"
+      : "  range?: { min: number; max: number };",
     "  refusal: FormTextRefusal;",
     "  rangeRefusal?: FormTextRefusal;",
     "}",
@@ -70,10 +90,25 @@ export function formTextModuleTs(host: "zod" | "angular" | "none"): string {
     " *  the text it spells. */",
     "export function parseFormText(kind: FormTextKind, input: unknown, optional: boolean): FormTextOutcome {",
     "  const rule = RULES[kind];",
+    ...(keepsHeld
+      ? [
+          "  // A decimal the record holds: its spelling may carry an exponent.",
+          `  if (kind === "decimal" && typeof input === "number" && Number.isFinite(input)) return { ok: true, value: input };`,
+        ]
+      : []),
     `  const text = input === null || input === undefined ? "" : String(input).trim();`,
     `  if (text === "") return { ok: true, value: optional ? null : rule.blankZero };`,
     "  if (!rule.grammar.test(text)) return refused(rule.refusal, text);",
-    `  if (rule.wire === "string") return { ok: true, value: text };`,
+    ...(digits
+      ? [
+          `  if (rule.wire === "string") {`,
+          "    if (rule.range && (BigInt(text) < rule.range.min || BigInt(text) > rule.range.max)) {",
+          "      return refused(rule.rangeRefusal ?? rule.refusal, text);",
+          "    }",
+          "    return { ok: true, value: text };",
+          "  }",
+        ]
+      : [`  if (rule.wire === "string") return { ok: true, value: text };`]),
     "  const number = Number(text);",
     "  if (rule.range && (number < rule.range.min || number > rule.range.max || !Number.isSafeInteger(number))) {",
     "    return refused(rule.rangeRefusal ?? rule.refusal, text);",
@@ -109,7 +144,7 @@ export function formTextModuleTs(host: "zod" | "angular" | "none"): string {
       "const held = z.union([z.string(), z.number()]);",
       "",
       "/** A required number field: its text, parsed by the rule. */",
-      `export function formNumber(kind: Exclude<FormTextKind, "money">): z.ZodType<number, string | number> {`,
+      `export function formNumber(kind: ${numberKinds}): z.ZodType<number, string | number> {`,
       "  return held.transform((v, ctx): number => {",
       "    const parsed = parseFormText(kind, v, false);",
       "    return parsed.ok ? (parsed.value as number) : refuseFormText(ctx, parsed.refusal);",
@@ -119,7 +154,7 @@ export function formTextModuleTs(host: "zod" | "angular" | "none"): string {
       "/** An optional number field: a blank is `null`, a key the form does not",
       " *  carry stays absent. */",
       "export function formNumberOpt(",
-      `  kind: Exclude<FormTextKind, "money">,`,
+      `  kind: ${numberKinds},`,
       "): z.ZodType<number | null | undefined, string | number | null | undefined> {",
       "  return z",
       "    .union([held, z.null()])",
@@ -133,7 +168,7 @@ export function formTextModuleTs(host: "zod" | "angular" | "none"): string {
       "/** A list of numbers typed as comma-separated text: each item parsed by the",
       " *  rule, and the list refused at its own field when one item does not parse. */",
       "export function formNumberList(",
-      `  kind: Exclude<FormTextKind, "money">,`,
+      `  kind: ${numberKinds},`,
       "): z.ZodType<number[], (string | number)[]> {",
       "  return z.array(held).transform((items, ctx): number[] => {",
       "    const parsedItems: number[] = [];",
@@ -209,33 +244,3 @@ const ANGULAR_HALF: readonly string[] = [
   "  return parsed;",
   "}",
 ];
-
-/** Add the imports a schema module's parsed-text fields need, after its zod
- *  import: `formNumber` / `formNumberOpt` from `formTextSpec`, `moneyText` /
- *  `moneyTextOpt` from `schemasSpec`.  Read off the module text, so a module
- *  imports exactly the builders its schemas call. */
-export function withFormTextImports(
-  src: string,
-  formTextSpec: string,
-  schemasSpec: string,
-): string {
-  const used = (name: string) => new RegExp(`\\b${name}\\b`).test(src);
-  const lines: string[] = [];
-  const numbers = ["formNumber", "formNumberOpt", "formNumberList"].filter((n) =>
-    new RegExp(`\\b${n}\\(`).test(src),
-  );
-  if (numbers.length > 0) lines.push(`import { ${numbers.join(", ")} } from "${formTextSpec}";`);
-  const money = ["moneyText", "moneyTextOpt"].filter(used);
-  if (money.length > 0) lines.push(`import { ${money.join(", ")} } from "${schemasSpec}";`);
-  // A module whose money fields all moved to the form builders no longer reads
-  // the read schema; its import goes with it.
-  const moneyImport = `import { moneySchema } from "${schemasSpec}";\n`;
-  if (src.includes(moneyImport) && (src.match(/\bmoneySchema\b/g) ?? []).length === 1) {
-    src = src.replace(moneyImport, "");
-  }
-  if (lines.length === 0) return src;
-  const zodImport = `import { z } from "zod";`;
-  if (!src.includes(zodImport))
-    throw new Error("withFormTextImports: the module has no zod import");
-  return src.replace(zodImport, `${zodImport}\n${lines.join("\n")}`);
-}

@@ -16,7 +16,8 @@ export const BEHAVIOURAL_PERSONAS = [
     username: "agent",
     claims: {
       sub: "00000000-0000-0000-0000-000000000000",
-      realm_access: { roles: "agent" },
+      realm_access: { roles: ["agent"] },
+      access: { role: "agent" },
       email: "agent@example.com",
       permissions: ["support.close"],
       // The optional claim `take()` is gated on (`auth-oidc.ddd`); `visitor`
@@ -31,7 +32,8 @@ export const BEHAVIOURAL_PERSONAS = [
     username: "visitor",
     claims: {
       sub: "00000000-0000-0000-0000-0000000000ff",
-      realm_access: { roles: "visitor" },
+      realm_access: { roles: ["visitor"] },
+      access: { role: "visitor" },
       email: "visitor@example.com",
       permissions: [],
     },
@@ -74,11 +76,11 @@ export async function startMockIssuer({ malformedId = false } = {}) {
 export const DEMO_PERSONA = {
   username: "demo",
   password: "demo",
-  claims: { sub: "00000000-0000-0000-0000-0000000000d1", realm_access: { roles: "user" } },
+  claims: { sub: "00000000-0000-0000-0000-0000000000d1", realm_access: { roles: ["user"] } },
 };
 
 /** A login principal holding `role`, named after it. */
-const rolePersona = (role) => ({ username: role, password: role, claims: { sub: randomUUID(), role } });
+const rolePersona = (role) => ({ username: role, password: role, claims: { sub: randomUUID(), role, realm_access: { roles: role } } });
 
 /** Start the issuer a signed-in UI suite logs in through: no auto-login, so the
  *  suite's own global setup has to fill the login page.  With `demoRole` the

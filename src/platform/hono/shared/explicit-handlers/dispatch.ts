@@ -31,12 +31,12 @@ import type {
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
 import type { EntryResult } from "../../../../ir/util/entry-result.js";
+import { bodyCreatesNeedCurrentUser } from "../../../../ir/util/op-gates.js";
 import { workflowEmits } from "../../../../ir/util/walk.js";
 import { repositoryName } from "../../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { bodyActs } from "../body-acts.js";
 import {
-  currentUserLine,
   inTransaction,
   onDatabaseLine,
   raiseCollected,
@@ -64,7 +64,7 @@ import {
 } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import { maskBind } from "./responses.js";
-import { answersPage, type Handler, handlerEntry } from "./shared.js";
+import { answersPage, callerLine, type Handler, handlerEntry } from "./shared.js";
 
 /** What a concurrency-aware route shares with its dispatch: the request's
  *  `If-Match` going in, the loaded row's version coming back for the `ETag`. */
@@ -195,7 +195,8 @@ export function dispatchFunction(
 ): DispatchBlock {
   const page = answersPage(h);
   const name = page ? pageName(record) : dispatchName(record);
-  return entryFunction(ctx, record, name, param, routeBody, page, [
+  const passesOn = bodyCreatesNeedCurrentUser(h.statements, ctx);
+  return entryFunction(h, passesOn, ctx, record, name, param, routeBody, page, [
     ...(isCounted(h, ctx) ? ["__entry = false"] : []),
     ...(handlerConcurrency(ctx, h) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ]);
@@ -204,6 +205,7 @@ export function dispatchFunction(
 /** `page<Record>` — the same for a paged query: its gates, the read of one page and the
  *  rows' serializer.  The route binds the record and the page. */
 export function pageFunction(
+  h: Handler,
   ctx: EnrichedBoundedContextIR,
   record: string,
   param: RecordParam,
@@ -212,7 +214,7 @@ export function pageFunction(
 ): DispatchBlock {
   const type = (c: string): string => (c === "page" || c === "pageSize" ? "number" : "string");
   const page = `${PAGE}: { ${controls.map((c) => `${c}: ${type(c)}`).join("; ")} }`;
-  return entryFunction(ctx, record, pageName(record), param, routeBody, true, [page]);
+  return entryFunction(h, true, ctx, record, pageName(record), param, routeBody, true, [page]);
 }
 
 interface RecordParam {
@@ -225,6 +227,9 @@ interface RecordParam {
 }
 
 function entryFunction(
+  h: Handler,
+  /** It hands its caller on as the writer or the reader of a row. */
+  passesOn: boolean,
   ctx: EnrichedBoundedContextIR,
   record: string,
   fn: string,
@@ -250,7 +255,7 @@ function entryFunction(
     return [
       `export async function ${fn}(${[given ? work!.replace(WORK, "__given") : work, ...rest].join(", ")}) {`,
       ...(given ? onDatabaseLine("__given", database, "  ") : []),
-      ...currentUserLine(body, "  "),
+      ...callerLine(h, passesOn, body, "  "),
       ...withoutUnread(body),
       `}`,
     ];

@@ -69,10 +69,12 @@ const SHELL_FUNCTIONS = [
   { name: "navigate", as: "goTo", from: undefined },
   { name: "toast", as: "showToast", from: /lib\/toast"$/ },
   { name: "signOut", as: "endSession", from: /auth\/session"$/ },
+  { name: "ariaSort", as: "ariaSortOf", from: /lib\/sort-header"$/ },
 ] as const;
 
 export interface ModelNames {
-  /** Parameters, state cells and derived values: never called. */
+  /** Parameters, state cells, derived values and the names bound inside the body
+   *  and the actions: never called. */
   readonly values: ReadonlySet<string>;
   /** Actions, which the file calls under their own names. */
   readonly actions: ReadonlySet<string>;
@@ -89,7 +91,15 @@ export function unshadowShell(source: string, moduleName: string, model: ModelNa
       `export default function ${moduleName}View(`,
     );
   }
-  for (const fn of SHELL_FUNCTIONS) {
+  // The enum label functions the page imports (`lib/enums.ts`).
+  const enumLabels = [...out.matchAll(/^import \{ (.*) \} from "[^"]*lib\/enums";$/gm)]
+    .flatMap(([, list]) => list!.split(", "))
+    .filter((name) => name.endsWith("Label"));
+  const shellNames = [
+    ...SHELL_FUNCTIONS,
+    ...enumLabels.map((name) => ({ name, as: `${name}Of`, from: /lib\/enums"$/ })),
+  ];
+  for (const fn of shellNames) {
     if (!model.values.has(fn.name) && !model.actions.has(fn.name)) continue;
     let next = fn.as as string;
     while (model.values.has(next) || model.actions.has(next)) next = `${next}_`;

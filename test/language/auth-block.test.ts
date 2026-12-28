@@ -52,8 +52,7 @@ describe("auth block — parsing & lowering", () => {
           issuer: env("OIDC_ISSUER")
           clientId: env("OIDC_CLIENT_ID")
         }
-        sessions: cookie
-        claims: { role: "realm_access.roles", email: "email" }
+        claims: { role: "access.role", email: "email" }
         enforcement: denyByDefault
       }`),
     );
@@ -64,10 +63,9 @@ describe("auth block — parsing & lowering", () => {
     expect(auth.provider).toBe("keycloak");
     expect(auth.oidc.issuer).toEqual({ kind: "env", env: "OIDC_ISSUER" });
     expect(auth.oidc.clientId).toEqual({ kind: "env", env: "OIDC_CLIENT_ID" });
-    expect(auth.sessions).toBe("cookie");
     expect(auth.enforcement).toBe("denyByDefault");
     expect(auth.claims).toEqual([
-      { field: "role", path: "realm_access.roles" },
+      { field: "role", path: "access.role" },
       { field: "email", path: "email" },
     ]);
     // keycloak preset carries default scopes.
@@ -81,7 +79,6 @@ describe("auth block — parsing & lowering", () => {
       const auth = lowerModel(model).systems[0]!.auth!;
       expect(auth.oidc.issuer, provider).toEqual(fromEnv("OIDC_ISSUER"));
       expect(auth.oidc.scopes, provider).toEqual(["openid", "email", "profile"]);
-      expect(auth.sessions).toBe("cookie");
       expect(auth.enforcement).toBe("denyByDefault");
     }
     const written = await parseModel(
@@ -97,13 +94,37 @@ describe("auth block — parsing & lowering", () => {
 
   // Their access tokens cannot pass the verifier, so every sign-in would be 401.
   it("refuses a provider whose access token no server can check", async () => {
-    for (const [provider, why] of [
-      ["google", "a Google access token is opaque"],
-      ["cognito", "carries no `aud` claim"],
-    ] as const) {
-      const { errors } = await parseModel(system(`auth { provider: ${provider} }`));
-      expect(errors, provider).toHaveLength(1);
-      expect(errors[0]).toContain(why);
+    const { errors } = await parseModel(system("auth { provider: google }"));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("a Google access token is opaque");
+  });
+
+  it("names the claim that carries the audience: `aud`, the provider's, or the one written", async () => {
+    const oidc = async (body: string) => {
+      const { model, errors } = await parseModel(system(`auth { ${body} }`));
+      expect(errors).toEqual([]);
+      return lowerModel(model).systems[0]!.auth!.oidc;
+    };
+    const standard = await oidc("provider: keycloak");
+    expect(standard.audienceClaim).toBe("aud");
+    expect(standard.tokenUse).toBeUndefined();
+    const cognito = await oidc("provider: cognito");
+    expect(cognito.audienceClaim).toBe("client_id");
+    expect(cognito.tokenUse).toBe("access");
+    // The value checked there is the same required one.
+    expect(cognito.audience).toEqual({ kind: "env", env: "OIDC_AUDIENCE" });
+    expect((await oidc('provider: custom oidc { audienceClaim: "cid" }')).audienceClaim).toBe(
+      "cid",
+    );
+  });
+
+  it("refuses an `audienceClaim` that names no claim", async () => {
+    for (const claim of ["", "client id"]) {
+      const { errors } = await parseModel(
+        system(`auth { provider: custom oidc { audienceClaim: "${claim}" } }`),
+      );
+      expect(errors, claim).toHaveLength(1);
+      expect(errors[0]).toContain("names no claim");
     }
   });
 
@@ -212,6 +233,34 @@ describe("auth block — validation", () => {
       }`),
     );
     expect(errors.some((e) => e.includes("unknown user field 'nope'"))).toBe(true);
+  });
+
+  // `user` and `claims` of one field, and what the claim it reads is told.
+  it.each([
+    ["role: string", 'role: "realm_access.roles"', "error"],
+    ["role: string?", 'role: "resource_access.my.app.roles"', "error"],
+    ["how: string", 'how: "amr"', "error"],
+    ["amr: string", "", "error"],
+    ["team: string", 'team: "groups"', "warning"],
+    ["team: string", 'team: "https://acme.example/roles"', "warning"],
+    ["groups: string", "", "warning"],
+    ["groups: string", 'groups: "team"', undefined],
+    ["roles: string[]", 'roles: "realm_access.roles"', undefined],
+    ["roles: string[]?", 'roles: "realm_access.roles"', undefined],
+    ["role: string", 'role: "app.role"', undefined],
+    ["role: string", "", undefined],
+  ])("a field `%s` reading `%s`: %s", async (field, claims, severity) => {
+    const { errors, warnings } = await parseModel(
+      bindUiApis(`system Acme {
+        user { id: string  ${field} }
+        auth { provider: keycloak  claims: { ${claims} } }
+      }`),
+    );
+    const said = (list: string[], text: string) => list.filter((m) => m.includes(text)).length;
+    expect(said(errors, "which is always a list")).toBe(severity === "error" ? 1 : 0);
+    expect(said(warnings, "which most providers send as a list")).toBe(
+      severity === "warning" ? 1 : 0,
+    );
   });
 
   it("rejects two auth blocks in one system", async () => {

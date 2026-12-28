@@ -185,7 +185,6 @@ ir/default-deny-list-ungated.test.ts
 ir/e2e-payload-contract.test.ts
 ir/e2e-route-contract.test.ts
 ir/effects.test.ts
-ir/lifecycle-url-style.test.ts
 ir/migration-table-steps.test.ts
 ir/migrations-backfill-resolution.test.ts
 ir/migrations-builder.test.ts

@@ -11,7 +11,6 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 /** The code first-segments this family owns. */
 export const segments = [
   "page",
-  "action",
   "modal",
   "toast",
   "datagrid",
@@ -27,6 +26,13 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.page-metadata-misplaced": (p: {
+    ui: unknown;
+    page: unknown;
+    keys: unknown;
+    landing: unknown;
+  }) =>
+    `ui '${p.ui}': ${p.page} sets ${p.keys}, but the app has one 'index.html', and it takes them from the landing page (${p.landing}). Write them there, or remove them.`,
   // src/ir/validate/checks/ui-unresolved-ref-checks.ts
   "loom.page-navigate-unknown": (p: { name: unknown; path: unknown; suggestion?: unknown }) =>
     `\`navigate(${p.name})\` names no page of this ui, and no page is served at \`${p.path}\`.` +
@@ -61,15 +67,9 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/deployable.ts
   // ----------------------------------------------------------------------
-  "loom.design-pack-ignored": (p: { design: unknown; name: unknown; platform: unknown }) =>
-    `Design pack '${p.design}' set on deployable '${p.name}' (platform '${p.platform}' has no UI mount) — value is ignored at generation.`,
-  // The bare entry above is for a deployable without a ui.  Flutter mounts one,
-  // and drops the value all the same.
-  "loom.design-pack-ignored#flutter": (p: { design: unknown; name: unknown }) =>
-    `Design '${p.design}' on Flutter deployable '${p.name}' has no effect. ` +
-    `Flutter has no design-pack menu — it renders Material 3 widgets ` +
-    `procedurally, so 'design:' is dropped at lowering and the generated ` +
-    `project is identical without it. Remove the 'design:' line.`,
+  "loom.design-pack-ignored": (p: { design: unknown; name: unknown }) =>
+    `Design '${p.design}' on Flutter deployable '${p.name}' has no effect: ` +
+    `Flutter renders Material 3 widgets and takes no design pack. Remove the 'design:' line.`,
   // The theme is QUOTED: a bare `design: light` is a parse error.
   "loom.design-theme-unknown": (p: {
     design: unknown;
@@ -158,11 +158,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
-  "loom.action-out-of-position": (p: { where: unknown }) =>
-    `'action' is only valid on a component's parameter list; found on ${p.where}.`,
-  "loom.action-nested-marker": (p: { argBase: unknown }) =>
-    `'action(${p.argBase})' is not allowed — the callback argument must be a data type (primitive, aggregate, value object, …), not another UI marker.`,
-
   // The `theme { … }` block: an unknown key, a repeated key, and the three
   // per-value menus (hex colour / radius / colorScheme).  Each menu is DERIVED
   // from the same set the check tests against, never re-typed here.
@@ -182,14 +177,6 @@ export const messages = {
     `theme 'colorScheme' must be one of ${p.known}; got '${p.value}'.`,
   "loom.page-property-duplicate": (p: { name: unknown; prop: unknown }) =>
     `Page '${p.name}' declares more than one '${p.prop}' property; keep just the first.`,
-  "loom.action-sign-out#args": (p: { where: unknown; count: unknown }) =>
-    `\`signOut()\` in ${p.where} takes no arguments (found ${p.count}) — it ends the signed-in session of the ui.`,
-  "loom.action-sign-out#position": (p: { where: unknown }) =>
-    `\`signOut()\` in ${p.where} is a view effect that only an \`action\` body can carry — ` +
-    `declare \`action leave() { signOut() }\` and wire it by name (\`onClick: leave\`).`,
-  "loom.action-sign-out#no-auth": (p: { where: unknown; uiName: unknown; dName: unknown }) =>
-    `\`signOut()\` in ${p.where} ends a session, but deployable '${p.dName}' mounting ui '${p.uiName}' ` +
-    `does not declare \`auth: ui\`, so there is no session to end — add \`auth: ui\` to the deployable or drop the call.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
@@ -368,6 +355,8 @@ export const messages = {
     (p.wanted
       ? `Write \`route: "${p.wanted}"\`.`
       : "A page route starts with `/` and writes a parameter as a whole part, `/:id`."),
+  "loom.page-missing-body": (p: { page: unknown }) =>
+    `Page '${p.page}' has no 'body:', so there is nothing to show and no page is generated. Write one: \`body: Heading { "${p.page}" }\`.`,
   "loom.page-route-params#unset": (p: { page: unknown; route: unknown; names: unknown }) =>
     `Page '${p.page}' takes ${p.names}, which its route "${p.route}" never sets. Put each in the route, written \`:name\`, or remove the parameter.`,
   "loom.page-route-params#undeclared": (
@@ -402,6 +391,19 @@ export const messages = {
     `\`${p.name}\`'s \`style:\` takes an OBJECT LITERAL of CSS declarations ` +
     `(\`style: { padding: "1rem" }\`).  Any other expression is dropped during lowering, so ` +
     `the styling silently never reaches the rendered element on any frontend.`,
+  "loom.op-form-needs-route-id#component": (p: {
+    name: string;
+    what: string;
+    agg: string;
+    /** The operand that names a record of the component. */
+    instead?: string;
+  }) =>
+    `Component '${p.name}' does not say which record \`${p.what}\` is for: a component has no route ` +
+    `of its own to take the \`id\` from.  ` +
+    (p.instead
+      ? `Take the record as a parameter and write \`OperationForm { ${p.instead} }\`, or take `
+      : `Take `) +
+    `its id: \`component ${p.name}(id: ${p.agg} id)\`.`,
   "loom.op-form-needs-route-id": (p: {
     name: unknown;
     route: unknown;
@@ -439,8 +441,8 @@ export const messages = {
     `binding — the record comes from the page's \`:id\` route param.)`,
   "loom.datagrid-paged-read": (p: { read: unknown }) =>
     `\`${p.read}\` answers one page of rows and its route takes no \`page\` and \`pageSize\` query ` +
-    `parameters, so this \`DataGrid\` could never load the rest: it would sort and filter the first ` +
-    `page as if it were all.  Let the route take both, or show the rows in a paged \`Table\` ` +
+    `parameters, so this page could never load the rest: it would sort, filter, count or list the ` +
+    `first page as if it were all.  Let the route take both, or show the rows in a paged \`Table\` ` +
     `(\`serverPaged: true\`, \`totalPages: rows.totalPages\`).`,
   "loom.datagrid-selection-not-state": (p: { where: unknown; where2: unknown; label: unknown }) =>
     `DataGrid 'selection:' must name a \`string[]\` field declared in this ` +
@@ -472,47 +474,6 @@ export const messages = {
   }) =>
     `Chart '${p.slot}: r => r.${p.field}' — '${p.field}' is not a declared row field ` +
     `of projection '${p.projName}' (declared: ${p.wireShape}).`,
-  "loom.action-op-has-params": (p: {
-    where: unknown;
-    name: unknown;
-    opName: unknown;
-    aggName: unknown;
-    length: unknown;
-    params: unknown;
-  }) =>
-    `\`Action(${p.name}.${p.opName})\` targets operation '${p.aggName}.${p.opName}', ` +
-    `which takes ${p.length} parameter(s) (${p.params}). ` +
-    `\`Action\` renders a one-shot button that submits no parameters, so they would be silently dropped. ` +
-    `Use \`OperationForm { of: ${p.aggName}, op: ${p.opName} }\` — it renders the parameter inputs.`,
-  "loom.action-payload-mismatch#call-arguments": (p: { reason: unknown }) => `${p.reason}.`,
-  "loom.action-payload-mismatch#supplies-a-payload-value": (p: {
-    where: unknown;
-    name: unknown;
-    handlerSlot: unknown;
-    actionName: unknown;
-  }) =>
-    `\`${p.name} { ${p.handlerSlot}: ${p.actionName} }\` supplies a payload value, ` +
-    `but action '${p.actionName}' is nullary — declare a single payload parameter to receive it.`,
-  "loom.action-payload-mismatch#into-binding-arity": (p: {
-    where: unknown;
-    name: unknown;
-    handlerSlot: unknown;
-    actionName: unknown;
-    arity: unknown;
-    params: unknown;
-  }) =>
-    `\`${p.name} { ${p.handlerSlot}: ${p.actionName} }\` supplies no payload ` +
-    `(two-way \`into:\` binding), but action '${p.actionName}' declares ${p.arity} parameter(s) ` +
-    `(${p.params}) — remove \`into:\`, which no form takes; the action then receives the form's payload as its one parameter.`,
-  "loom.action-payload-mismatch#action-referenced-by-declares": (p: {
-    where: unknown;
-    name: unknown;
-    callName: unknown;
-    handlerSlot: unknown;
-    arity: unknown;
-  }) =>
-    `action '${p.name}' referenced by \`${p.callName} { ${p.handlerSlot}: … }\` ` +
-    `declares ${p.arity} parameters; a handler action takes at most one payload parameter.`,
   "loom.toast-message-unsupported": (p: { where: unknown; kind: unknown; detail: unknown }) =>
     `the \`toast(…)\` message ${p.detail}.  Every realtime renderer implements the ` +
     `same message subset — a literal, the handler's event binding, a member access CHAIN of ` +

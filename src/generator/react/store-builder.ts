@@ -30,18 +30,48 @@
 // decoder + `history.replaceState` mirror + `popstate` re-decode.
 // ---------------------------------------------------------------------------
 
-import type { ActionIR, StateFieldIR, StoreIR, TypeIR } from "../../ir/types/loom-ir.js";
-import { walkStmtExprsDeep } from "../../ir/util/walk.js";
+import type {
+  ActionIR,
+  StateFieldIR,
+  StoreIR,
+  TypeIR,
+  UiApiParamIR,
+} from "../../ir/types/loom-ir.js";
+import { walkStmtExprsDeep, walkStmtsDeep } from "../../ir/util/walk.js";
 import { lines } from "../../util/code-builder.js";
-import { upperFirst } from "../../util/naming.js";
+import { kebabFile, snake, upperFirst } from "../../util/naming.js";
 import { storeStorageKey } from "../../util/system-namespace.js";
 import { storeFieldInitJs } from "../_frontend/store-field-init.js";
+import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
 import type { LoadedPack } from "../_packs/loader.js";
-import { defaultInitForJs, storeHookName } from "../_walker/js-target-helpers.js";
+import {
+  defaultInitForJs,
+  storeActionHookName,
+  storeHookName,
+  storeMemberLocal,
+} from "../_walker/js-target-helpers.js";
+import { innerNames } from "../_walker/shared/store-reads.js";
+import type { StateNow } from "../_walker/state-now.js";
 import type { LiveWalkerTarget, StateRef } from "../_walker/target.js";
-import { emitStmt, type WalkContext } from "../_walker/walker-core.js";
-import { emptyWalkerModel } from "../_walker/walker-model.js";
+import {
+  awaitingActions,
+  emitStmt,
+  renderActionHandlers,
+  stmtIsAwaited,
+  type WalkContext,
+} from "../_walker/walker-core.js";
+import { emptyWalkerModel, type WalkerModel, walkerAggregatesOf } from "../_walker/walker-model.js";
+import {
+  hookSlots,
+  oneHopRef,
+  plainSlots,
+  R,
+  storeHookRef,
+  zustandSlots,
+} from "./react-symbols.js";
 import { type StateTypes, stateType } from "./state-type.js";
+import { renderStoreWiring } from "./walker/page-shell.js";
+import { unshadowShell } from "./walker/shadowing.js";
 import { tsxTarget } from "./walker/tsx-target.js";
 
 export { storeHookName };
@@ -95,6 +125,72 @@ function zustandTarget(): LiveWalkerTarget {
   };
 }
 
+/** `store` with each bare call of its own action spelled `<Store>.<action>`, as
+ *  a call from outside is. */
+function withQualifiedCalls(store: StoreIR, awaiting: ReadonlySet<string>): StoreIR {
+  const copy = structuredClone(store);
+  for (const a of copy.actions)
+    for (const top of a.body)
+      walkStmtsDeep(top, (s) => {
+        if (s.kind !== "call" || s.target !== "action") return;
+        // An action that awaits is a local of its own hook.
+        if (s.name === a.name && awaiting.has(`${store.name}.${a.name}`)) return;
+        s.target = "store-action";
+        s.store = store.name;
+        if (awaiting.has(`${store.name}.${s.name}`)) s.awaits = true;
+      });
+  return copy;
+}
+
+/** The same on a live design pack.  A write reads the store's fields off the
+ *  draft its `set` callback is given; every other statement asks the store, so
+ *  both see what the statements before them wrote. */
+function liveStoreTarget(own: string, i18nPrefix: string | undefined) {
+  let drafts = false;
+  let reads = 0;
+  const read = (name: string): string => {
+    reads++;
+    return drafts ? `s.${name}` : `get().${name}`;
+  };
+  const write = (value: string): string => `set((${reads > 0 ? "s" : ""}) => (${value}))`;
+  const target: LiveWalkerTarget = {
+    ...tsxTarget,
+    renderStateRead: (ref) => read(ref.name),
+    renderStateWrite: (ref, value) => write(`{ ${ref.name}: ${value} }`),
+    renderStateUpdate: undefined,
+    renderNestedStateWrite: (segments, value) => {
+      let next = value;
+      for (let i = segments.length - 1; i >= 1; i--) {
+        next = `{ ...${read(segments.slice(0, i).join("."))}, ${segments[i]!}: ${next} }`;
+      }
+      return write(`{ ${segments[0]!}: ${next} }`);
+    },
+  };
+  return {
+    target,
+    render(action: ActionIR, ctx: WalkContext): string {
+      Object.assign(ctx, {
+        target,
+        stateNow: NO_CELLS,
+        storeCallNow: {
+          own,
+          render: (store: string, name: string) =>
+            store === own ? `get().${name}` : `${storeHookRef(store)}.getState().${name}`,
+        },
+        ...(i18nPrefix === undefined ? {} : { i18nPrefix }),
+      });
+      const stmts = action.body.map((s) => {
+        drafts = s.kind === "assign" || s.kind === "add" || s.kind === "remove";
+        reads = 0;
+        return emitStmt(s, ctx);
+      });
+      return storeActionProperty(action, stmts);
+    },
+  };
+}
+
+const NO_CELLS: StateNow = { cells: new Set(), derived: new Map() };
+
 /** Build the minimal `WalkContext` an action-body `emitStmt` needs, with the
  *  store's own fields registered as `stateNames` (so a bare `lines := …`
  *  resolves to a store-field write), the action's params bound so a body ref
@@ -103,6 +199,7 @@ function zustandTarget(): LiveWalkerTarget {
 function storeActionCtx(
   fieldNames: ReadonlySet<string>,
   paramNames: ReadonlySet<string>,
+  usedStores: Map<string, Set<string>> = new Map(),
 ): WalkContext {
   return {
     target: zustandTarget(),
@@ -134,23 +231,139 @@ function storeActionCtx(
     collectedTestids: new Set(),
     usesCodeBlock: false,
     usesFileUpload: false,
-    usedStores: new Map(),
+    usedStores,
+  };
+}
+
+/** What the hook of a store action that awaits is rendered with: the walk a page
+ *  action of the ui has. */
+export interface StoreHookScope {
+  readonly pack: LoadedPack;
+  readonly model: WalkerModel;
+  readonly apiParams: readonly UiApiParamIR[];
+  /** The store actions that await (`awaitingStoreActions`). */
+  readonly awaiting: ReadonlySet<string>;
+}
+
+/** The target of such a hook: a page action's, which reads and writes the
+ *  store's fields through the store itself, so a write after an answer sees the
+ *  fields as they are then. */
+function storeHookTarget(hook: string): LiveWalkerTarget {
+  return {
+    ...tsxTarget,
+    renderStateRead: (ref) => `${hook}.getState().${ref.name}`,
+    renderStateUpdate: undefined,
+    renderStateWrite: (ref, value) => `${hook}.setState({ ${ref.name}: ${value} })`,
+    renderNestedStateWrite: (segments, value) => {
+      let next = value;
+      for (let i = segments.length - 1; i >= 1; i--) {
+        next = `{ ...${hook}.getState().${segments.slice(0, i).join(".")}, ${segments[i]!}: ${next} }`;
+      }
+      return `${hook}.setState({ ${segments[0]!}: ${next} })`;
+    },
+  };
+}
+
+/** `use<Store><Action>()` for each action of `store` that awaits.  It runs from
+ *  a component, where the api hooks it sends through live; the page binds it in
+ *  place of the member an ordinary action is. */
+function storeHooks(
+  store: StoreIR,
+  scope: StoreHookScope,
+  cells: StateTypes,
+  i18nPrefix: string | undefined,
+  /** The stores the module names, by the members it needs of each. */
+  used: Map<string, Set<string>>,
+): { imports: string[]; hooks: string[] } {
+  const waiting = store.actions.filter((a) => scope.awaiting.has(`${store.name}.${a.name}`));
+  if (waiting.length === 0) return { imports: [], hooks: [] };
+  const fieldNames = new Set(store.state.map((f) => f.name));
+  const imports = new Map<string, Set<string>>();
+  const bound: { from: string; name: string }[] = [];
+  const storeSlots = new Set<string>();
+  const hooks: string[] = [];
+  for (const action of waiting) {
+    const reserved = new Set([action.name, ...action.params.map((p) => p.name)]);
+    const ctx: WalkContext = {
+      ...storeActionCtx(fieldNames, new Set()),
+      target: storeHookTarget(storeHookName(store.name)),
+      pack: scope.pack,
+      model: scope.model,
+      apiParamNames: new Map(scope.apiParams.map((p) => [p.name, p.apiName])),
+      aggregatesByName: walkerAggregatesOf(scope.model),
+      imports,
+      payloadType: (t) => cells.value(t),
+      storeReserved: reserved,
+      stateNow: NO_CELLS,
+      ...(i18nPrefix === undefined ? {} : { i18nPrefix }),
+    };
+    const handler = renderActionHandlers([action], new Set([action.name]), ctx);
+    const bindings = tsxTarget.renderDataBindings(
+      [...ctx.dataBindings.values()].map((b) => ({
+        apiHandle: "",
+        aggregateName: "",
+        operation: "",
+        kind: "query" as const,
+        args: [],
+        varName: b.varName,
+        hookName: oneHopRef(b.importFrom, b.hookName),
+        argsRendered: b.argsRendered,
+      })),
+    );
+    for (const b of ctx.dataBindings.values()) bound.push({ from: b.importFrom, name: b.hookName });
+    // The store's own hook stands in this module, so no import follows from it.
+    const stores = renderStoreWiring(ctx.usedStores, reserved);
+    for (const slot of stores.slots) storeSlots.add(slot);
+    for (const [name, members] of ctx.usedStores ?? []) {
+      used.set(name, new Set([...(used.get(name) ?? []), ...members]));
+    }
+    const runs = awaitingActions([action], (s, a) => storeMemberLocal(s, a, reserved))
+      .get(action.name)!
+      .filter((n) => n !== action.name);
+    // An action that only starts awaiting ones is busy while they are.
+    const answer = action.body.some(stmtIsAwaited)
+      ? action.name
+      : `Object.assign(${action.name}, { busy: ${runs.map((r) => `${r}.busy`).join(" || ")} })`;
+    hooks.push(
+      lines(
+        "",
+        `/** \`${store.name}.${action.name}\`: it awaits, so a component runs it. */`,
+        `export function ${storeActionHookName(store.name, action.name)}() {`,
+        ...bindings.map((l) => `  ${l}`),
+        stores.decls.trimEnd() || undefined,
+        ...handler.split("\n").map((l) => `  ${l}`),
+        `  return ${answer};`,
+        `}`,
+      ),
+    );
+  }
+  return {
+    imports: [
+      ...hookSlots([
+        ...[...imports].flatMap(([from, names]) =>
+          [...names].map((name) => ({ from, name, plain: true })),
+        ),
+        ...bound,
+      ]),
+      ...storeSlots,
+    ],
+    hooks,
   };
 }
 
 /** Render one store action as a Zustand action property:
  *  `add: (l) => set((s) => ({ lines: [...s.lines, l] }))`.  A single-statement
  *  body renders inline; a multi-statement body uses a block + `set` per write. */
-function renderStoreAction(
-  action: ActionIR,
-  fieldNames: ReadonlySet<string>,
-  i18nPrefix: string | undefined,
-): string {
-  const paramNames = new Set(action.params.map((p) => p.name));
-  const ctx = storeActionCtx(fieldNames, paramNames);
-  if (i18nPrefix !== undefined) ctx.i18nPrefix = i18nPrefix;
+function renderStoreAction(action: ActionIR, fieldNames: ReadonlySet<string>): string {
+  const ctx = storeActionCtx(fieldNames, new Set(action.params.map((p) => p.name)));
+  return storeActionProperty(
+    action,
+    action.body.map((s) => emitStmt(s, ctx)),
+  );
+}
+
+function storeActionProperty(action: ActionIR, stmts: readonly string[]): string {
   const param = action.params[0]?.name ?? "";
-  const stmts = action.body.map((s) => emitStmt(s, ctx));
   if (stmts.length === 1) {
     // Single write/call — drop the trailing `;` so it reads as an arrow value.
     const single = stmts[0]!.replace(/;\s*$/, "");
@@ -172,13 +385,18 @@ function storeHoldsText(store: StoreIR): boolean {
   return found;
 }
 
-/** The set of money-typed **top-level** field names — the keys a persisted or
- *  URL-synced store must revive back into `Decimal` (JSON/query strings carry
- *  them as plain strings).  Nested money (inside an array/entity) is a
- *  documented v1 limitation of the persisted/URL tiers. */
-function moneyFieldNames(store: StoreIR): string[] {
+/** The **top-level** fields of type `name` (`money`, `long`) — the keys a
+ *  persisted store must revive back into a `Decimal` or a `bigint` (its JSON
+ *  carries both as text).  One nested in an array or an entity is a documented
+ *  v1 limitation of the persisted and URL tiers. */
+function fieldNamesOf(store: StoreIR, name: "money" | "long"): string[] {
   return store.state
-    .filter((f) => f.type.kind === "primitive" && f.type.name === "money")
+    .filter((f) => {
+      const t = f.type.kind === "optional" ? f.type.inner : f.type;
+      return name === "money"
+        ? f.type.kind === "primitive" && f.type.name === "money"
+        : t.kind === "primitive" && t.name === "long";
+    })
     .map((f) => f.name);
 }
 
@@ -194,10 +412,12 @@ function decodeFieldFromParam(field: StateFieldIR): string {
   // it gains `persist: url`.
   const init = storeFieldInit(field);
   const zero = initIsTypeZero(field);
+  if (t.kind === "optional") return decodeOptionalFromParam(field, t.inner, key, init);
   if (t.kind === "primitive") {
     switch (t.name) {
-      case "int":
       case "long":
+        return `/^-?[0-9]+$/.test(p.get(${key}) ?? "") ? BigInt(p.get(${key})!) : ${init}`;
+      case "int":
       case "decimal":
         return `p.has(${key}) && Number.isFinite(Number(p.get(${key}))) ? Number(p.get(${key})) : ${init}`;
       case "money":
@@ -221,6 +441,55 @@ function decodeFieldFromParam(field: StateFieldIR): string {
   return init;
 }
 
+/** True when an optional field's declared default is a value, so "absent" has
+ *  to be written into the address (`?key=`) to differ from "not said". */
+function defaultsToValue(init: string): boolean {
+  return init !== "null" && init !== "undefined";
+}
+
+/** An optional field from its query param: an address without the key reads as
+ *  the declared default (absent unless the field declares a value). */
+function decodeOptionalFromParam(
+  field: StateFieldIR,
+  inner: TypeIR,
+  key: string,
+  init: string,
+): string {
+  const raw = `p.get(${key})`;
+  let read: string;
+  if (inner.kind === "primitive" && ["int", "long", "decimal"].includes(inner.name)) {
+    read = `${raw} && Number.isFinite(Number(${raw})) ? Number(${raw}) : ${init}`;
+  } else if (inner.kind === "primitive" && inner.name === "money") {
+    read = `${raw}?.match(/^-?\\d+(\\.\\d+)?$/) ? new Decimal(${raw}!) : ${init}`;
+  } else if (inner.kind === "primitive" && inner.name === "bool") {
+    read = `p.has(${key}) ? ${raw} === "true" : ${init}`;
+  } else if (
+    inner.kind === "id" ||
+    inner.kind === "enum" ||
+    (inner.kind === "primitive" && !["json", "File"].includes(inner.name))
+  ) {
+    read = `${raw} ?? ${init}`;
+  } else {
+    return init;
+  }
+  return defaultsToValue(storeFieldInit(field)) ? `${raw} === "" ? null : (${read})` : read;
+}
+
+/** Write an optional field: an absent value is left out of the address, or
+ *  written empty where leaving it out would read back as a declared default. */
+function encodeOptionalToParam(field: StateFieldIR, key: string): string {
+  const ref = `s.${field.name}`;
+  const init = storeFieldInit(field);
+  const write = `p.set(${key}, String(${ref}))`;
+  if (!defaultsToValue(init)) {
+    return `if (${ref} != null) ${write}; else p.delete(${key});`;
+  }
+  const t = field.type.kind === "optional" ? field.type.inner : field.type;
+  const isDefault =
+    t.kind === "primitive" && t.name === "money" ? `${ref}.eq(${init})` : `${ref} === ${init}`;
+  return `if (${ref} == null) p.set(${key}, ""); else if (${isDefault}) p.delete(${key}); else ${write};`;
+}
+
 /** Serialise a field back into the query string (`p.set` / `p.delete`), keyed
  *  by the field name; empty/default values are dropped so the URL stays clean. */
 function encodeFieldToParam(field: StateFieldIR): string {
@@ -232,6 +501,7 @@ function encodeFieldToParam(field: StateFieldIR): string {
   // otherwise `mode: string = "dark"` writes `?mode=dark` on every load and
   // `?mode=` (cleared) decodes back to "dark".
   const init = storeFieldInit(field);
+  if (t.kind === "optional") return encodeOptionalToParam(field, key);
   if (!initIsTypeZero(field) && t.kind === "primitive" && t.name !== "money") {
     return `if (${ref} !== ${init}) p.set(${key}, String(${ref})); else p.delete(${key});`;
   }
@@ -259,18 +529,65 @@ function encodeFieldToParam(field: StateFieldIR): string {
  *     via a typed untrusted-input decoder, and mirror every change back with
  *     `history.replaceState`, re-decoding on `popstate`. */
 export function renderZustandStoreModule(
-  store: StoreIR,
+  source: StoreIR,
   namespace: string,
   /** The cell types of a live design pack; a frozen one spells its own. */
   cells?: StateTypes,
+  scope?: StoreHookScope,
   /** The key prefix of the store's texts in an app with a translation runtime
    *  on a live design pack. */
   i18nPrefix?: string,
+  /** The store is opened once the user is known (`src/auth/own-stores.ts`). */
+  opensLater = false,
+): string {
+  const declared = cells ? withQualifiedCalls(source, scope?.awaiting ?? new Set()) : source;
+  const used = new Map<string, Set<string>>();
+  const { imports, hooks } =
+    scope && cells
+      ? storeHooks(declared, scope, cells, i18nPrefix, used)
+      : { imports: [], hooks: [] };
+  // An action that awaits is a hook beside the store and no member of it.
+  const store = scope
+    ? {
+        ...declared,
+        actions: declared.actions.filter((a) => !scope.awaiting.has(`${declared.name}.${a.name}`)),
+      }
+    : declared;
+  const module = renderStoreMembers(store, namespace, cells, i18nPrefix, used, opensLater);
+  const path = `src/stores/${kebabFile(snake(store.name))}.ts`;
+  if (!cells) return finalizeFrontendModule(module, path);
+  const [first, ...rest] = module.split("\n");
+  const decimal = hooks.some((h) => /\bDecimal\b/.test(h)) && !module.includes('from "decimal.js"');
+  used.delete(declared.name);
+  const file = [
+    first,
+    ...(decimal ? [`import Decimal from "decimal.js";`] : []),
+    // The members may import the texts' `t` already.
+    ...imports.filter((i) => !rest.includes(i)),
+    ...renderStoreWiring(used).slots,
+    ...rest,
+    ...hooks.flatMap((h, i) => (i === 0 ? [h] : ["", h])),
+  ].join("\n");
+  return unshadowShell(finalizeFrontendModule(file, path), "", {
+    values: innerNames([], declared.actions),
+    actions: new Set(declared.actions.map((a) => a.name)),
+  });
+}
+
+function renderStoreMembers(
+  store: StoreIR,
+  namespace: string,
+  cells: StateTypes | undefined,
+  i18nPrefix: string | undefined,
+  /** The stores the module names, by the members it needs of each. */
+  used: Map<string, Set<string>>,
+  opensLater: boolean,
 ): string {
   const fieldNames = new Set(store.state.map((f) => f.name));
   const stateType = upperFirst(store.name) + "State";
   const hook = storeHookName(store.name);
-  const moneyKeys = moneyFieldNames(store);
+  const moneyKeys = fieldNamesOf(store, "money");
+  const longKeys = fieldNamesOf(store, "long");
 
   const interfaceLines = [
     ...store.state.map((f) => `  ${f.name}: ${cells?.cell(f) ?? storeFieldTsType(f.type)};`),
@@ -284,12 +601,18 @@ export function renderZustandStoreModule(
   ];
   const revivesMoney = moneyKeys.length > 0;
   const needsDecimal = revivesMoney || cells?.decimal === true;
-  const actionEntries = store.actions.map(
-    (a) => `  ${renderStoreAction(a, fieldNames, i18nPrefix)},`,
-  );
+  const live = cells ? liveStoreTarget(store.name, i18nPrefix) : undefined;
+  const actionEntries = store.actions.map((a) => {
+    const ctx = storeActionCtx(fieldNames, new Set(a.params.map((p) => p.name)), used);
+    return `  ${live ? live.render(a, ctx) : renderStoreAction(a, fieldNames)},`;
+  });
+  const creator = actionEntries.some((a) => /\bget\(\)\./.test(a)) ? "(set, get)" : "(set)";
   const translates = i18nPrefix !== undefined && storeHoldsText(store);
   const recordImports =
-    [cells?.imports("../").trimEnd(), translates ? 'import { t } from "../i18n";' : undefined]
+    [
+      cells?.imports("../").trimEnd(),
+      ...(translates ? plainSlots(new Map([["../i18n", new Set(["t"])]])) : []),
+    ]
       .filter(Boolean)
       .join("\n") || undefined;
 
@@ -302,6 +625,7 @@ export function renderZustandStoreModule(
       recordImports,
       interfaceLines,
       actionEntries,
+      creator,
     );
   }
 
@@ -310,22 +634,29 @@ export function renderZustandStoreModule(
 
   if (store.lifetime === "persistLocal" || store.lifetime === "persistSession") {
     const backing = store.lifetime === "persistLocal" ? "localStorage" : "sessionStorage";
-    // Money fields serialise to strings in JSON; a keyed reviver reconstructs
-    // the `Decimal` on load (top-level money fields — nested money is a
-    // documented v1 limitation of the persisted tier).
-    const storageArg = revivesMoney
+    // Money and `long` fields serialise to text in JSON; a keyed reviver
+    // reconstructs the `Decimal` / `bigint` on load.
+    const revived = [
+      [moneyKeys, "new Decimal(value)"],
+      [longKeys, "BigInt(value)"],
+    ] as const;
+    const storageArg = revived.some(([keys]) => keys.length > 0)
       ? [
-          `      storage: createJSONStorage(() => ${backing}, {`,
+          `      storage: ${R.createJSONStorage}(() => ${backing}, {`,
           `        reviver: (key, value) =>`,
-          `          ${JSON.stringify(moneyKeys)}.includes(key) && typeof value === "string"`,
-          `            ? new Decimal(value)`,
+          `          ${revived
+            .filter(([keys]) => keys.length > 0)
+            .map(
+              ([keys, read]) =>
+                `${JSON.stringify(keys)}.includes(key) && typeof value === "string"\n            ? ${read}`,
+            )
+            .join("\n            : ")}`,
           `            : value,`,
           `      }),`,
         ]
-      : [`      storage: createJSONStorage(() => ${backing}),`];
+      : [`      storage: ${R.createJSONStorage}(() => ${backing}),`];
     return lines(
-      `import { create } from "zustand";`,
-      `import { persist, createJSONStorage } from "zustand/middleware";`,
+      ...zustandSlots(),
       needsDecimal ? `import Decimal from "decimal.js";` : undefined,
       recordImports,
       "",
@@ -335,14 +666,18 @@ export function renderZustandStoreModule(
       ...interfaceLines,
       `}`,
       "",
-      `export const ${hook} = create<${stateType}>()(`,
-      `  persist(`,
-      `    (set) => ({`,
+      `export const ${hook} = ${R.create}<${stateType}>()(`,
+      `  ${R.persist}(`,
+      `    ${creator} => ({`,
       ...bodyEntries.map((l) => `    ${l}`),
       `    }),`,
       `    {`,
       `      name: ${JSON.stringify(storeStorageKey(namespace, store.name))},`,
       ...storageArg,
+      opensLater
+        ? "      // Each signed-in user has their own copy, opened by the auth gate."
+        : undefined,
+      opensLater ? "      skipHydration: true," : undefined,
       `    },`,
       `  ),`,
       `);`,
@@ -351,7 +686,7 @@ export function renderZustandStoreModule(
   }
 
   return lines(
-    `import { create } from "zustand";`,
+    ...zustandSlots(),
     needsDecimal ? `import Decimal from "decimal.js";` : undefined,
     recordImports,
     "",
@@ -361,7 +696,7 @@ export function renderZustandStoreModule(
     ...interfaceLines,
     `}`,
     "",
-    `export const ${hook} = create<${stateType}>((set) => ({`,
+    `export const ${hook} = ${R.create}<${stateType}>(${creator} => ({`,
     ...bodyEntries,
     `}));`,
     "",
@@ -378,11 +713,12 @@ function renderUrlStoreModule(
   recordImports: string | undefined,
   interfaceLines: string[],
   actionEntries: string[],
+  creator: string,
 ): string {
   const stateFieldNames = store.state.map((f) => f.name);
   const stateSlice = `Pick<${stateType}, ${stateFieldNames.map((n) => JSON.stringify(n)).join(" | ")}>`;
   return lines(
-    `import { create } from "zustand";`,
+    ...zustandSlots(),
     needsDecimal ? `import Decimal from "decimal.js";` : undefined,
     recordImports,
     "",
@@ -409,7 +745,7 @@ function renderUrlStoreModule(
     `  window.history.replaceState(null, "", qs ? \`?\${qs}\` : window.location.pathname);`,
     `}`,
     "",
-    `export const ${hook} = create<${stateType}>((set) => ({`,
+    `export const ${hook} = ${R.create}<${stateType}>(${creator} => ({`,
     `  ...decodeFromUrl(),`,
     ...actionEntries,
     `}));`,

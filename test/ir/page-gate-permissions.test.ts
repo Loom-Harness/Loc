@@ -172,7 +172,7 @@ const POSITIONS: Record<string, string> = {
     `projection P requires ${TYPO} { n: int from Item select n = count() }`,
   ),
   "projection fold": inContext(
-    `projection P keyed by item { item: Item id  n: int  on(m: Made) { let a = ${TYPO} } }`,
+    `projection P key: item { item: Item id  n: int  on(m: Made) { let a = ${TYPO} } }`,
   ),
   "policy gate": inContext(`policy { read Item requires ${TYPO} }`),
   seed: inContext(`seed { Item { name: ${TYPO} ? "a" : "b" } }`),

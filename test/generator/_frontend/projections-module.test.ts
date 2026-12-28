@@ -47,7 +47,7 @@ import { theSystem } from "../../_helpers/system-view.js";
 //   SalesByStatus query-time, unkeyed, `group by`  → READABLE, array of rows
 //   BigOrders     query-time shorthand (no fields) → READABLE, array of rows
 //   OrderBook     FOLDED (has `on` handlers)       → not readable (materialized)
-//   PerStatus     folded AND `keyed by`            → not readable (both reasons)
+//   PerStatus     folded AND `key:`            → not readable (both reasons)
 const SRC = `
 system Shop {
   subdomain Sales {
@@ -80,7 +80,7 @@ system Shop {
 
       projection BigOrders { from Order as o where Confirmed }
 
-      projection OrderBook keyed by order {
+      projection OrderBook key: order {
         order: Order id
         code: string
         on(e: OrderPlaced) { code := e.code }
@@ -228,7 +228,7 @@ describe("buildProjectionsApiModule — one hook per readable projection", () =>
       queryPackage: "@tanstack/svelte-query",
       queryFactory: "createQuery",
       thunkOptions: true,
-      schemasImport: "../schemas",
+      path: "src/lib/api/projections.ts",
     });
     expect(svelte).toContain('import { createQuery } from "@tanstack/svelte-query";');
     expect(svelte).toContain('import { moneySchema } from "../schemas";');

@@ -124,7 +124,7 @@ describe("the system catalog", () => {
     for (const code of ALL_CODES) {
       expect(Object.keys(systemCatalog)).toContain(code);
     }
-    expect(systemCatalog[NAME_CODE]).toBe("Name length");
+    expect(systemCatalog[NAME_CODE]).toBe("Not met: name length");
   });
 });
 

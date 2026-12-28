@@ -18,12 +18,15 @@ import ts from "typescript";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { skeleton } from "../../src/api/index.js";
+import { deployableView } from "../../src/ir/util/tenancy-view.js";
 import { SHELL_FILES } from "../../src/platform/hono/shared/skeleton-shell/index.js";
 import {
   answerShapes,
   ShellSchemaError,
   zodOf,
 } from "../../src/platform/hono/shared/skeleton-shell/zod-schema.js";
+import { renderSkeleton, SkeletonTargetError } from "../../src/system/skeleton.js";
+import { generateSystemFilesAndLoom } from "../_helpers/generate.js";
 import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -128,29 +131,24 @@ describe("skeleton form C", () => {
     expect(r.error).toMatch(/form C builds a node shell; deployable d is platform dotnet/);
   });
 
-  it("refuses a contract it has no type for with a message, in the toolkit and the CLI", async () => {
-    const source = corpus("handler-read-sources");
-    const r = await skeleton(source, { form: "c" });
-    expect(r.files).toEqual([]);
-    expect(r.error).toMatch(/amountsHandler\.query\.amounts: a list-valued query parameter/);
-
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "form-c-refused-"));
-    try {
-      const model = path.join(dir, "model.ddd");
-      fs.writeFileSync(model, asRoot(source));
-      const out = path.join(dir, "out");
-      const cli = spawnSync(
-        "node",
-        [path.join(ROOT, "bin/cli.js"), "generate", "skeleton", model, "-o", out, "--form", "c"],
-        { encoding: "utf8" },
-      );
-      expect(cli.status).toBe(1);
-      expect(cli.stderr).toContain(r.error);
-      expect(cli.stderr).not.toMatch(/^\s+at /m);
-      expect(fs.existsSync(out)).toBe(false);
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+  it("refuses a contract it has no type for with a message naming the place", async () => {
+    const { files, loom: model } = await generateSystemFilesAndLoom(SOURCE);
+    const sys = model.systems[0]!;
+    const d = sys.deployables.find((x) => x.name === "d")!;
+    const at = "contracts/d.openapi.json";
+    const xml = files.get(at)!.replaceAll("application/json", "application/xml");
+    const build = () =>
+      renderSkeleton({
+        files: new Map([...files, [at, xml]]),
+        sys: deployableView(sys, d),
+        deployable: "d",
+        sources: [],
+        migrations: [],
+        entry: "model.ddd",
+        form: "c",
+      });
+    expect(build).toThrow(SkeletonTargetError);
+    expect(build).toThrow(/a request body of application\/xml; form A/);
   });
 });
 
@@ -176,7 +174,7 @@ describe("skeleton form C: a body answers through the contract's types", () => {
       path.join(dir, SHELL_FILES.routes),
       `import type { Hono } from "hono";
 import { operations } from "./contract.js";
-import { mount, notImplemented, problem, reply } from "./http.js";
+import { declaredError, mount, notImplemented, problem, reply } from "./http.js";
 export function routes(app: Hono): void {
 ${bodies}
 }
@@ -229,7 +227,9 @@ mount(app, operations.listInvoices, async ({ c }) => notImplemented(c));`,
       signIn: false,
       params: z.object({}),
       query: z.object({}),
+      headers: z.object({}),
       body: null,
+      bodyKind: "none",
       responses: { 200: z.object({ id: z.string() }) },
       raw: false,
     };
@@ -270,6 +270,100 @@ mount(app, operations.listInvoices, async ({ c }) => notImplemented(c));`,
       expect(own.length).toBeGreaterThan(0);
       expect(refused(await shell(corpus(fixture), mounts.join("\n")))).toEqual([mounts.at(-1)]);
     }
+  }, 60_000);
+
+  it("receives a list parameter, a form, a file part, bytes and a header as typed values", async () => {
+    const dir = await shell(
+      corpus("route-sources"),
+      `mount(app, operations.tallied, async ({ query }) => {
+  const sizes: number[] = query.sizes;
+  const tones: ("Dry" | "Warm")[] | null | undefined = query.tones;
+  return reply(200, { ids: query.ids.length, total: sizes.reduce((a, b) => a + b, 0), tones: tones?.length ?? -1, firstDay: query.days[0] ?? null, amount: query.amounts[0] ?? "0" });
+});
+mount(app, operations.signup, async ({ body }) => reply(200, \`\${body.e_mail} \${body.age + 1}\`));
+mount(app, operations.upload, async ({ c, body }) => {
+  const cv: File = body.cv;
+  if (cv.size > 16) return problem(c, "content-too-large", "the file is too large");
+  return reply(200, cv.size + body.caption.length);
+});`,
+    );
+    expect(refused(dir)).toEqual([]);
+    const app = new Hono();
+    (await load(dir, "routes.js")).routes(app);
+    const ask = async (path_: string, init?: RequestInit) => {
+      const res = await app.request(path_, init);
+      const body = (await res.json()) as { code?: string; errors?: { pointer: string }[] };
+      return { status: res.status, body };
+    };
+    const id = "0f000000-0000-4000-8000-000000000001";
+    // One item arrives bare, several repeat the name.
+    const tally = await ask(
+      `/api/tallied?ids=${id}&sizes=2&sizes=3&tones=Dry&days=2026-01-02&amounts=1.50`,
+    );
+    expect(tally).toEqual({
+      status: 200,
+      body: { ids: 1, total: 5, tones: 1, firstDay: "2026-01-02", amount: "1.50" },
+    });
+    const wrong = await ask(`/api/tallied?ids=${id}&sizes=2&sizes=x&days=2026-01-02&amounts=1`);
+    expect(wrong.status).toBe(422);
+    expect(wrong.body.errors?.map((e) => e.pointer)).toEqual(["/sizes/1"]);
+
+    const form = (fields: string) =>
+      ask("/api/signup", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: fields,
+      });
+    expect(await form("e_mail=a%40b&age=41")).toEqual({ status: 200, body: "a@b 42" });
+    // An empty number is no 0.
+    expect((await form("e_mail=a%40b&age=")).status).toBe(422);
+    expect((await form("age=41")).body.errors?.map((e) => e.pointer)).toEqual(["/e_mail"]);
+
+    const upload = (size: number) => {
+      const parts = new FormData();
+      parts.set("cv", new File([new Uint8Array(size)], "cv.pdf"));
+      parts.set("caption", "abc");
+      return ask("/api/upload", { method: "POST", body: parts });
+    };
+    expect(await upload(4)).toEqual({ status: 200, body: 7 });
+    const large = await upload(17);
+    expect([large.status, large.body.code]).toEqual([413, "problem.content-too-large"]);
+  }, 60_000);
+
+  it("reads a webhook's bytes and header, and answers an error the model declares", async () => {
+    const dir = await shell(
+      corpus("webhook-binding"),
+      `mount(app, operations.receiveHook, async ({ c, headers, body }) => {
+  const payload: Uint8Array = body;
+  if (headers["stripe-signature"] !== "ok") {
+    return declaredError(c, 401, { type: "/errors/invalid-signature", title: "Invalid Signature", code: "Billing.InvalidSignature.message", detail: String(payload.length) });
+  }
+  return notImplemented(c);
+});`,
+    );
+    expect(refused(dir)).toEqual([]);
+    const app = new Hono();
+    (await load(dir, "routes.js")).routes(app);
+    const hook = (signature?: string) =>
+      app.request("/api/hooks/stripe", {
+        method: "POST",
+        headers: signature === undefined ? {} : { "Stripe-Signature": signature },
+        body: new Uint8Array([0xff, 0x00, 0x7b]),
+      });
+    const forged = await hook("no");
+    expect(forged.headers.get("content-type")).toBe("application/problem+json");
+    expect(await forged.json()).toEqual({
+      type: "/errors/invalid-signature",
+      title: "Invalid Signature",
+      status: 401,
+      code: "Billing.InvalidSignature.message",
+      detail: "3",
+      instance: "/api/hooks/stripe",
+    });
+    expect((await hook("ok")).status).toBe(501);
+    const missing = await hook();
+    expect(missing.status).toBe(422);
+    expect(await missing.text()).toContain("/stripe-signature");
   }, 60_000);
 
   // `Contact.phone` and `Contact.pin.code` are secret: the caller sends them,
@@ -335,6 +429,9 @@ describe("skeleton form C: the contract's schemas as zod", () => {
       ),
     ).toBe(
       'z.object({ "a": z.string().nullable(), "b": z.number().int().min(1).default(1), "c": z.lazy(() => C).optional() })',
+    );
+    expect(zodOf({ type: ["string", "null"], enum: ["A", null] }, "json", "X")).toBe(
+      'z.enum(["A"]).nullable()',
     );
     expect(zodOf({ type: "boolean" }, "text", "q")).toBe(
       'z.enum(["true", "false"]).transform((v) => v === "true")',

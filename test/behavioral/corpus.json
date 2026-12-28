@@ -146,8 +146,17 @@
       "api": false,
       "unit": false,
       "ui": true,
+      "loginAs": ["clerk"],
       "textProbe": "sign-out",
       "oidcLogin": true
+    },
+    {
+      "name": "long-ui",
+      "ddd": "test/behavioral/long-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textAfter": "long-route"
     },
     {
       "name": "action-ui",
@@ -156,6 +165,23 @@
       "unit": false,
       "ui": true,
       "textProbe": "action"
+    },
+    {
+      "name": "public-pages-ui",
+      "ddd": "test/behavioral/public-pages-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "public-pages",
+      "oidcLogin": true
+    },
+    {
+      "name": "state-now-ui",
+      "ddd": "test/behavioral/state-now-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "state-now"
     },
     {
       "name": "upload-time-ui",
@@ -172,6 +198,22 @@
       "unit": false,
       "ui": true,
       "textProbe": "page-per-path"
+    },
+    {
+      "name": "write-draft-ui",
+      "ddd": "test/behavioral/write-draft-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "write-draft"
+    },
+    {
+      "name": "unchanged-save-ui",
+      "ddd": "test/behavioral/unchanged-save-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "unchanged-save"
     },
     {
       "name": "reopened-dialog-ui",

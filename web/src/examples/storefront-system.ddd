@@ -200,7 +200,7 @@ system StorefrontSystem {
       // precondition throws and the order creation rolls back too.
       // Invoke via POST /workflows/checkout with body
       //   { customerId, walletId, productId, unitPrice: { amount, currency }, qty }
-      workflow checkout transactional {
+      workflow checkout transactional: default {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
@@ -416,7 +416,7 @@ system StorefrontSystem {
 
 solution SOL-001 for US-001 {
   title: "Checkout orchestrates the Order tree and the Wallet balance in one transaction"
-  entitles [
+  entitles: [
     Storefront.Storefront.Order.addLine,
     Storefront.Storefront.Order.confirm,
     Storefront.Storefront.Wallet.debit,
@@ -426,7 +426,7 @@ solution SOL-001 for US-001 {
 
 testCase TC-001 verifies AC-001 {
   title: "Add a line then confirm the order"
-  covers [
+  covers: [
     Storefront.Storefront.Order.addLine,
     Storefront.Storefront.Order.confirm
   ]
@@ -434,7 +434,7 @@ testCase TC-001 verifies AC-001 {
 
 testCase TC-002 verifies AC-002 {
   title: "A wallet top-up and debit keep the balance non-negative"
-  covers [
+  covers: [
     Storefront.Storefront.Wallet.topUp,
     Storefront.Storefront.Wallet.debit
   ]

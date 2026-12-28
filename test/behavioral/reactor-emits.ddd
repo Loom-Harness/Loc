@@ -20,7 +20,7 @@ system ReactorEmitsSys {
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       channel Passing { carries: OrderArchived  delivery: queue  retention: ephemeral }
       channel Billing { carries: [InvoiceRaised, ArchiveNoted]  delivery: queue  retention: work }
-      projection Billed keyed by order {
+      projection Billed key: order {
         order: Order id
         count: int
         on(e: InvoiceRaised) { count := count + 1 }

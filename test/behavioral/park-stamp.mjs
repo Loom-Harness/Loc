@@ -30,6 +30,7 @@ import { bearer } from ${JSON.stringify(join(REPO, "test/support/bearer.mjs"))};
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
 import { runSeeds } from ${J(join(deplDir, "host/seed.ts"))};
+import { discardParked, listParked, retryParked } from ${J(join(deplDir, "platform/parked.store.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -75,6 +76,20 @@ export async function run() {
     check("a refusal from a block inside the block leaves the letter without a tenant", untenanted(nested), dead);
     const one = parked("${CLOSED}", "deliver");
     check("a closed tenant takes the letter that is its alone", one.length === 1 && one[0].tenant === "${CLOSED}", dead);
+
+    // The operator job (\`dead-letters.js\`) reaches the ones no tenant sees.
+    const listed = await listParked(db);
+    check(
+      "the operator lists exactly the letters with no tenant, and no payload",
+      listed.length === dead.length - 1 && listed.every((r) => !("payload" in r) && r.reason),
+      listed,
+    );
+    check("the reason names the tenant that was refused", listed.some((r) => r.reason.includes('(tenant "ghost")')), listed);
+    const [{ owned }] = await q("select id::text as owned from d.__outbox where dead_at is not null and tenant is not null");
+    check("a tenant's own dead letter is not the operator's to retry or discard", (await retryParked(db, owned)) === undefined && (await discardParked(db, owned)) === undefined, owned);
+    const [first, second] = listed;
+    check("discard removes the one named", (await discardParked(db, first.id))?.id === first.id && (await listParked(db)).length === listed.length - 1, first);
+    check("retry puts the one named back for the relay", (await retryParked(db, second.id))?.id === second.id && (await listParked(db)).every((r) => r.id !== second.id), second);
   } finally {
     await stop();
     await pglite.close();

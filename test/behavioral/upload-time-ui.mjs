@@ -59,7 +59,7 @@ export async function uploadTimeProbe(browser, origin) {
   const stamped = "2027-03-01T10:30:45.678Z";
   const { id: other } = await (
     await page.request.post(`${origin}/api/shows`, {
-      data: { title: "Lear", startsAt: stamped, listedAt: stamped },
+      data: { title: "Lear", startsAt: stamped, listedAt: stamped, saleOpens: "2027-01-05" },
     })
   ).json();
   await page.goto(`${origin}/shows/${other}`);
@@ -75,6 +75,20 @@ export async function uploadTimeProbe(browser, origin) {
     if (Date.parse(edited[at]) !== Date.parse(stamped)) {
       why.push(`editing the title changed ${at} from ${stamped} to ${edited[at]}`);
     }
+  }
+  // A calendar day is that day in every zone, and a moment is not.
+  for (const [timezoneId, starts] of [
+    [ZONE, "Mar 01, 2027, 07:30 PM"],
+    ["America/New_York", "Mar 01, 2027, 05:30 AM"],
+  ]) {
+    const there = await browser.newContext({ timezoneId, locale: "en-US" });
+    const p = await there.newPage();
+    await p.goto(`${origin}/programme/${other}`);
+    for (const [testid, want] of [["sale", "Jan 05, 2027"], ["starts", starts]]) {
+      const got = await p.getByTestId(testid).innerText({ timeout: 10_000 }).catch((e) => String(e));
+      if (got !== want) why.push(`${timezoneId}: ${testid} reads ${JSON.stringify(got)}, not ${want}`);
+    }
+    await there.close();
   }
 
   // `label:` replaces the name; a file stored without a name reads "Download".
@@ -92,20 +106,82 @@ export async function uploadTimeProbe(browser, origin) {
   const unnamed = await reads("named");
   if (unnamed !== "Download") why.push(`a file without a name reads ${unnamed}`);
 
-  // A refused upload is said on the field.
+  // A save waits for the upload that still runs, and takes the file picked last.
+  const SLOW = "a slow upload";
+  await page.route("**/api/files", async (route) => {
+    if (route.request().postDataBuffer()?.includes(SLOW)) await new Promise((r) => setTimeout(r, 2000));
+    await route.continue().catch(() => {});
+  });
+  const pick = (testid, text) =>
+    page.getByTestId(testid).setInputFiles({ name: "poster.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+  const posterOf = async (show) => {
+    const { poster } = await (await page.request.get(`${origin}/api/shows/${show}`)).json();
+    return poster ? (await page.request.get(new URL(poster.url, origin).href)).text() : "no file";
+  };
+  const createWith = async (title, ...texts) => {
+    await page.goto(`${origin}/shows/new`);
+    await page.getByTestId("shows-new-input-title").fill(title);
+    await page.getByTestId("shows-new-input-startsAt").fill(TYPED);
+    for (const text of texts) await pick("shows-new-input-poster", text);
+    // The first of two picks answers last, and before the save.
+    if (texts.length > 1) await page.waitForTimeout(2500);
+    await page.getByTestId("shows-new-submit").click();
+    await page.waitForURL(/\/shows\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+    return page.url().split("/").pop();
+  };
+  const early = await createWith("Early", SLOW);
+  if ((await posterOf(early)) !== SLOW) why.push(`a save during the upload stored ${await posterOf(early)}`);
+  const twice = await createWith("Twice", SLOW, "the second pick");
+  if ((await posterOf(twice)) !== "the second pick") why.push(`of two picked files the record has ${await posterOf(twice)}`);
+  await page.goto(`${origin}/shows/${twice}`);
+  await page.getByTestId("shows-op-update").click();
+  await pick("shows-op-update-input-poster", `${SLOW} again`);
+  await page.getByTestId("shows-op-update-submit").click();
+  await page.getByTestId("shows-op-update-form").waitFor({ state: "detached", timeout: 15_000 });
+  if ((await posterOf(twice)) !== `${SLOW} again`) why.push(`an update during the upload stored ${await posterOf(twice)}`);
+  await page.unroute("**/api/files");
+
+  // A file over the limit is refused on the field, and never sent.
+  let sent = 0;
+  await page.route("**/api/files", (route) => {
+    sent++;
+    return route.continue();
+  });
   await page.goto(`${origin}/shows/new`);
-  await page.route("**/api/files", (route) =>
-    route.fulfill({
+  await page.getByTestId("shows-new-input-poster").evaluate((input) => {
+    const files = new DataTransfer();
+    files.items.add(new File([new Uint8Array(25 * 1024 * 1024 + 1)], "big.bin"));
+    input.files = files.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page
+    .getByText("This file is larger than 25 MB")
+    .waitFor({ timeout: 10_000 })
+    .catch(() => why.push("a file over the limit shows no message"));
+  if (sent > 0) why.push("a file over the limit was sent");
+  await page.unroute("**/api/files");
+
+  // A refused upload is said on the field, and a save that waited for it is not sent.
+  await page.goto(`${origin}/shows/new`);
+  await page.route("**/api/files", async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.fulfill({
       status: 500,
       contentType: "application/problem+json",
       body: JSON.stringify({ title: "Server Error", detail: "the store is full" }),
-    }),
-  );
+    });
+  });
+  await page.getByTestId("shows-new-input-title").fill("Refused");
+  await page.getByTestId("shows-new-input-startsAt").fill(TYPED);
   await page.getByTestId("shows-new-input-poster").setInputFiles(file);
+  await page.getByTestId("shows-new-submit").click();
   await page
     .getByText("the store is full")
     .waitFor({ timeout: 10_000 })
-    .catch(async () => why.push(`a failed upload shows no message: ${(await page.locator("form").innerText()).replace(/\n/g, " | ")}`));
+    .catch(async () => why.push(`a failed upload shows no message: ${(await page.locator("body").innerText()).replace(/\n/g, " | ")}`));
+
+  const { items } = await (await page.request.get(`${origin}/api/shows?pageSize=100`)).json();
+  if (items.some((show) => show.title === "Refused")) why.push("a form whose upload failed was saved");
 
   await context.close();
   return why;

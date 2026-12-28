@@ -39,6 +39,7 @@ import { findingKey } from "../../src/conformance/sweep.js";
 import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { asRoot } from "../_helpers/versioned.js";
+import { nodeDatabaseEnv } from "../e2e/support/node-roles.js";
 import { exitGateSource } from "./exit-model.js";
 import { memberGateSource } from "./member-model.js";
 import { MEMBER_PLANTED_LEAKS, PLANTED_LEAKS, type PlantedLeak } from "./planted-leaks.js";
@@ -106,17 +107,18 @@ describe.skipIf(!ENABLED).each(MODELS)("conformance gate on the $name model (nod
   let work = "";
   let app = "";
   let loom: EnrichedLoomModel;
+  let logins: ReturnType<typeof nodeDatabaseEnv>;
   // A database per model: each server migrates its own schema.
   const database = DB.replace(/\/([^/?]*)(\?|$)/, `/$1_${model.name}$2`);
   const config = (): HarnessConfig => ({
-    harnessContract: 5,
+    harnessContract: 6,
     baseUrl: `http://127.0.0.1:${PORT}`,
     server: {
       command: "npx tsx host/index.ts",
       cwd: app,
       env: {
         PORT: String(PORT),
-        DATABASE_URL: database,
+        ...logins,
         OIDC_ISSUER: "{issuer}",
         OIDC_CLIENT_ID: "{clientId}",
         OIDC_AUDIENCE: "{audience}",
@@ -147,6 +149,7 @@ describe.skipIf(!ENABLED).each(MODELS)("conformance gate on the $name model (nod
     app = join(work, "gen", "d");
     execFileSync("npm", ["install", "--no-audit", "--no-fund"], { cwd: app, stdio: "pipe" });
     createDatabase(app, DB, database);
+    logins = nodeDatabaseEnv(app, database);
     loom = await buildLoomModel(model.source());
   }, 600_000);
 

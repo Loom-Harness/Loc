@@ -82,7 +82,10 @@ against: the aggregate's invariants (and an operation's preconditions) that read
 only the request's fields (`classifyForWire`).
 
 **Masks ship as a flag.** A masked response field carries `maskable: true`. The
-`mask unless` predicate and the mask-members analysis stay server-side.
+`mask unless` predicate and the mask-members analysis stay server-side. An
+operation names the masked fields it always writes (`maskedWrites`), without
+saying who may read them: a client hides its trigger where the record it loaded
+answers one of them `null`.
 
 **Which derivations are shared.** `invariant-classify`, `wire-policy` and
 `wire-projection` are shared read helpers; `wire-projection` (the access

@@ -13,7 +13,7 @@ system S {
       code: string
       operation book(amount: int) { emit Booked { ref: code, amount: amount } }
     }
-    projection Totals keyed by ref {
+    projection Totals key: ref {
       ref: string
       paid: int
       on(e: Paid) { paid := e.amount }

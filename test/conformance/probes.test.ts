@@ -157,6 +157,28 @@ describe("probes on the exit fixture", async () => {
     );
     for (const v of ["none", "forged", "expired", "wrong-issuer", "wrong-audience", "malformed"])
       expect(variants).toContain(v);
+    // Only a model whose provider sets `token_use` is asked to check it.
+    expect(variants).not.toContain("wrong-use");
+  });
+
+  it("asks for `token_use` where the model's provider sets it", async () => {
+    const cognito = probesOf(
+      await loadSource(`
+system Shop {
+  user { id: string }
+  auth { provider: cognito  enforcement: opt }
+  subdomain D { context C has handlers {
+    aggregate Item is optimisticallyConcurrent, has crud { name: string }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+}
+language Domain { term Item { plural: Items } }`),
+    );
+    const steps = cognito.probes.flatMap((p) => p.steps);
+    expect(steps.filter((s) => "token" in s.as && s.as.token === "wrong-use")).toHaveLength(1);
   });
 
   it("probes concurrency and merge-patch in the oracle tier", () => {
@@ -530,6 +552,22 @@ describe("what a probe sends to a server that is right", async () => {
     expect(set.notProbed.find((n) => n.entry === unlink)?.reason).toContain(
       "once the body has found its row",
     );
+  });
+
+  it("asks a `can` route as a caller its read gate admits, and refuses one it does not", async () => {
+    const can = (await probesFor("policy-read-before-write")).probes.filter(
+      (p) => p.entry === "GET /api/tasks/{id}/can_bump",
+    );
+    const attackOf = (kind: string) => {
+      const p = can.find((x) => x.rule.kind === kind)!;
+      const attack = p.steps.find((s) => s.role === "attack")!;
+      const by = "principal" in attack.as ? p.principals[attack.as.principal]! : undefined;
+      return { role: by?.claims.role, expect: attack.expect[0] };
+    };
+    expect(attackOf("tenancy")).toEqual({ role: "agent", expect: { kind: "status", in: [404] } });
+    const refused = attackOf("requires");
+    expect(refused.role).not.toBe("agent");
+    expect(refused.expect).toEqual({ kind: "status", in: [403] });
   });
 
   it("reads a provenanced value where the answer carries it", async () => {

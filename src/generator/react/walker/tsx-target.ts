@@ -25,7 +25,7 @@ import { numericOpPlan } from "../../../ir/plan/numeric-op.js";
 import type { BinOp, ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
 import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";
-import { routeHookName } from "../../_frontend/routes-module.js";
+import { routeHookName, routeWriteHookName } from "../../_frontend/routes-module.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
 import type { DetectedApiCall } from "../../_walker/api-hook-detector.js";
@@ -58,6 +58,7 @@ import type {
   StateRef,
   VariantMatchSpec,
 } from "../../_walker/target.js";
+import { storeHookRef } from "../react-symbols.js";
 import {
   admitsBothAbsences,
   isJson,
@@ -66,7 +67,8 @@ import {
   startsEmpty,
 } from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
-import { reactStateSetter } from "./state-setter.js";
+import { reactLongLeaves } from "./long-leaves.js";
+import { reactStateNow, reactStateSetter } from "./state-setter.js";
 
 /** The clock read `now()` renders as. */
 export const CLOCK_READ_JS = "new Date().toISOString()";
@@ -142,12 +144,13 @@ export const tsxTarget: LiveWalkerTarget = {
 
   // --- Expression-syntax leaves (JS) — shared by all JSX-family frontends --
   ...jsExprLeaves,
+  ...reactLongLeaves,
 
   /** `now()` is the current instant in the form a datetime has on this side of
    *  the wire: its ISO text.  (A store initializer refuses it, and the shell
    *  holds one value per mount for a read's arguments — `CLOCK_READ_JS`.) */
   exprLiteral(lit, value) {
-    return lit === "now" ? CLOCK_READ_JS : jsExprLeaves.exprLiteral(lit, value);
+    return lit === "now" ? CLOCK_READ_JS : reactLongLeaves.exprLiteral(lit, value);
   },
 
   /** A datetime is ISO text here, so `+`/`-` with a duration (milliseconds)
@@ -200,6 +203,12 @@ export const tsxTarget: LiveWalkerTarget = {
     return `${setter}(${value})`;
   },
 
+  renderStateNow: (name) => `${reactStateNow(name)}.current`,
+
+  renderStateUpdate: (name, value) => `${reactStateSetter(name)}((${name}) => ${value})`,
+
+  renderStoreFieldNow: (ref) => `${storeHookRef(ref.storeName)}.getState().${ref.field}`,
+
   /** Immutable nested update: build the spread inside-out, then call the
    *  root's setter — `setOrder({ ...order, shipping: { ...order.shipping,
    *  zip: v } })`.  React state can't be mutated in place or it won't
@@ -236,17 +245,20 @@ export const tsxTarget: LiveWalkerTarget = {
     const setK = reactStateSetter(k);
     const setD = reactStateSetter(d);
     const q = JSON.stringify(field);
+    if (spec.asComponent) {
+      const onSort = `(key, dir) => { ${setK}(key); ${setD}(dir); }`;
+      return `<SortHeader field=${q} sortKey={${k}} sortDir={${d}} onSort={${onSort}}>${header}</SortHeader>`;
+    }
     const onClick =
       `() => { if (${k} === ${q}) { ${setD}(${d} === "asc" ? "desc" : "asc"); } ` +
       `else { ${setK}(${q}); ${setD}("asc"); } }`;
     const arrow = `{${k} === ${q} ? (${d} === "asc" ? " ↑" : " ↓") : ""}`;
-    const indicator = spec.quietArrow ? `<span aria-hidden="true">${arrow}</span>` : arrow;
     // A real `<button>` (not a `<span onClick>`) so the sort control is
     // keyboard-focusable and carries an implicit ARIA role — the a11y gates
     // (svelte-check `--fail-on-warnings`, axe) reject a clickable span.  The
     // style resets the native button chrome so it still reads as a header.
     const style = `{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }`;
-    return `<button type="button" style={${style}} onClick={${onClick}}>${header}${indicator}</button>`;
+    return `<button type="button" style={${style}} onClick={${onClick}}>${header}${arrow}</button>`;
   },
 
   /** Sort the rows array by the active `sortKey` column in `sortDir`
@@ -373,6 +385,15 @@ export const tsxTarget: LiveWalkerTarget = {
         hookName: isAll ? `use${wf}InstanceList` : `use${wf}InstanceById`,
         importFrom: "../api/workflows",
         argsRendered: detected.args.map(renderArg),
+      };
+    }
+    if (detected.kind === "route" && detected.operation === "send") {
+      // `match await SalesApi.importOrder(…)` → useSendImportOrder(), in `../api/routes`.
+      return {
+        varName: `__send${upperFirstName(detected.aggregateName)}__0`,
+        hookName: routeWriteHookName(detected.aggregateName),
+        importFrom: "../api/routes",
+        argsRendered: [],
       };
     }
     if (detected.kind === "route") {
@@ -612,6 +633,10 @@ export const tsxTarget: LiveWalkerTarget = {
     return "<LocaleSwitcher />";
   },
 
+  renderCurrentUser() {
+    return "currentUser";
+  },
+
   renderOrgSwitch(_call, ctx) {
     addImport(ctx, "../components/OrgSwitch", "OrgSwitch");
     return "<OrgSwitch />";
@@ -720,7 +745,9 @@ export const tsxTarget: LiveWalkerTarget = {
    *  this only assembles the TSX skeleton. */
   renderVariantMatch(spec: VariantMatchSpec): string {
     const mutate = spec.mutationVar
-      ? `${spec.mutationVar}.mutateAsync(${spec.mutateArgs})`
+      ? spec.mutateTarget === undefined
+        ? `${spec.mutationVar}.mutateAsync(${spec.mutateArgs})`
+        : `${spec.mutationVar}.press(${spec.mutateTarget}).send(${spec.mutateArgs})`
       : // Degenerate: no detected remote op (walker-core still delegates so the
         // statement is never dropped) — leave a typed placeholder await.
         `Promise.reject(new Error("no remote op for variant-match"))`;

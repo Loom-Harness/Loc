@@ -55,7 +55,7 @@ describe(CODE, () => {
         "has crud",
         "contains lines: Line[]\n          entity Line { sku: string  note: Note? }",
         `event Noted { person: Person id, note: Note? }
-        projection Overview keyed by person {
+        projection Overview key: person {
           person: Person id
           note: Note?
           on(e: Noted) { note := e.note }

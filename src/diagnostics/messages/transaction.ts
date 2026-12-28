@@ -43,7 +43,5 @@ export const messages = {
     `\`action doIt(…) { match await ${p.aggName}.${p.op}(…) { … } }\` then \`onClick: doIt\`). ` +
     `Render-tree lambdas must be pure.`,
   "loom.transactional-no-effect": (p: { name: unknown }) =>
-    `workflow '${p.name}': declared 'transactional' but does not mutate any aggregate or emit any event — the keyword has no effect.`,
-  "loom.isolation-requires-transactional": (p: { name: unknown; isolation: unknown }) =>
-    `workflow '${p.name}': isolation level '${p.isolation}' requires the 'transactional' keyword.`,
+    `workflow '${p.name}': declared 'transactional:' but does not mutate any aggregate or emit any event, so the setting has no effect.`,
 } satisfies Record<string, MessageEntry>;

@@ -141,7 +141,6 @@ export interface ControllerShape {
     name: string;
     /** The class of the request body (`AddLineRequest`). */
     requestName: string;
-    routeSlug?: string;
     /** The derived `kind: "operation"` entry this action renders — route
      *  template + declared error statuses come from it. */
     apiOp: ApiOperationIR;

@@ -2,6 +2,7 @@
 // `foldRowSeeds` (`src/ir/plan/projection-fold.ts`), for the folds that write a
 // row and for the store that reads shared fields no event has filled.
 
+import { isLong } from "../../../generator/_expr/js-long.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
@@ -50,7 +51,7 @@ function tsRowSeed(sd: FoldRowSeed): string {
   }
   switch (sd.zero) {
     case "int":
-      return "0";
+      return isLong(sd.field.type) ? "0n" : "0";
     case "decimal":
     case "money":
       return `"0"`;

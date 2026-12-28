@@ -52,15 +52,16 @@ describe("Hono domain metrics (M-T7.1)", () => {
     const files = await generateSystemFiles(SYSTEM);
     const routes = get(files, "/order.routes.ts");
     const dispatch = get(files, "/dispatch.ts");
-    // The router imports only the counter its error ladder records.
-    expect(routes).toContain('import { recordDomainFault } from "../platform/obs/metrics"');
+    const answers = get(files, "/platform/error-answers.ts");
+    // The faults are counted by the error answers the router uses.
+    expect(routes).toContain('app.onError(answerErrors("Order"));');
     expect(routes).not.toContain("recordDomainOperation");
     // Operation invoked → operation counter (op name), create → op="create".
     expect(get(files, "/order.gates.ts")).toContain('recordDomainOperation("Order", "confirm")');
     expect(dispatch).toContain('recordDomainOperation("Order", "create")');
     // Faults in onError → fault counter, keyed by the catalog kind only.
-    expect(routes).toContain('recordDomainFault("forbidden")');
-    expect(routes).toContain('recordDomainFault("domain_error")');
-    expect(routes).toContain('recordDomainFault("not_found")');
+    expect(answers).toContain('recordDomainFault("forbidden")');
+    expect(answers).toContain('recordDomainFault("domain_error")');
+    expect(answers).toContain('recordDomainFault("not_found")');
   });
 });

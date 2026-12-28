@@ -75,7 +75,7 @@ system TransactionalWorkflowPostCommitDispatch {
 
       // Commits.  `s` is saved (and its `Debited` drained) inside the branch,
       // before `d` is credited.
-      workflow debitOnce transactional {
+      workflow debitOnce transactional: default {
         create(name: string, dst: Acct id) {
           if let s = Acct.find(Named(name)) {
             send DebitAcct { id: s.id, amount: 10, peer: dst }
@@ -86,7 +86,7 @@ system TransactionalWorkflowPostCommitDispatch {
 
       // Always rolls back: the same drain, then the overdraft's precondition
       // fails.
-      workflow debitThenOverdraw transactional {
+      workflow debitThenOverdraw transactional: default {
         create(name: string, dst: Acct id) {
           if let s = Acct.find(Named(name)) {
             send DebitAcct { id: s.id, amount: 10, peer: dst }

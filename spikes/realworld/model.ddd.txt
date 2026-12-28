@@ -226,7 +226,7 @@ system Conduit {
       }
 
       command FollowUser { username: string }
-      workflow Following transactional {
+      workflow Following transactional: default {
         create(cmd: FollowUser): SingleProfile or NoProfile {
           let other = Profile.getBy(username: cmd.username)
           let f = Follow.create(followee: other.id)
@@ -234,7 +234,7 @@ system Conduit {
         }
       }
       command UnfollowUser { username: string }
-      workflow Unfollowing transactional {
+      workflow Unfollowing transactional: default {
         create(cmd: UnfollowUser): SingleProfile or NoProfile {
           let other = Profile.getBy(username: cmd.username)
           let f = Follow.getBy(followerSubject: currentUser.id, followee: other.id)
@@ -296,7 +296,7 @@ system Conduit {
       // (loom.command-handler-multi-aggregate), so every write that resolves the
       // caller's Profile or the author's Profile is a workflow.
       command CreateArticle { article: NewArticle }
-      workflow Authoring transactional {
+      workflow Authoring transactional: default {
         create(cmd: CreateArticle): SingleArticle or NoProfile {
           let me = Profile.getBy(subject: currentUser.id)
           let a = Article.create(title: cmd.article.title, description: cmd.article.description, body: cmd.article.body, tagList: cmd.article.tagList, author: me.id)
@@ -309,7 +309,7 @@ system Conduit {
       }
 
       command UpdateArticle { slug: string  article: UpdateArticleIn }
-      workflow Editing transactional {
+      workflow Editing transactional: default {
         create(cmd: UpdateArticle): SingleArticle or NoProfile {
           let me = Profile.getBy(subject: currentUser.id)
           let a = Article.getBy(slug: cmd.slug)
@@ -328,7 +328,7 @@ system Conduit {
       // cascade), so the comments are removed first, by hand.
       // SIMPLIFIED: at most 1000 comments are removed.
       command DeleteArticle { slug: string }
-      workflow Deleting transactional {
+      workflow Deleting transactional: default {
         create(cmd: DeleteArticle) {
           // `Repo.remove` does NOT run the aggregate's `destroy` gate (an op
           // call does run its gate), so the ownership check is repeated here.
@@ -344,7 +344,7 @@ system Conduit {
       }
 
       command FavoriteArticle { slug: string }
-      workflow Favoriting transactional {
+      workflow Favoriting transactional: default {
         create(cmd: FavoriteArticle): SingleArticle or NoProfile {
           let me = Profile.getBy(subject: currentUser.id)
           let a = Article.getBy(slug: cmd.slug)
@@ -359,7 +359,7 @@ system Conduit {
         }
       }
       command UnfavoriteArticle { slug: string }
-      workflow Unfavoriting transactional {
+      workflow Unfavoriting transactional: default {
         create(cmd: UnfavoriteArticle): SingleArticle or NoProfile {
           let me = Profile.getBy(subject: currentUser.id)
           let a = Article.getBy(slug: cmd.slug)
@@ -387,7 +387,7 @@ system Conduit {
       }
 
       command AddComment { slug: string  comment: NewComment }
-      workflow Commenting transactional {
+      workflow Commenting transactional: default {
         create(cmd: AddComment): SingleComment or NoProfile {
           let me = Profile.getBy(subject: currentUser.id)
           let a = Article.getBy(slug: cmd.slug)

@@ -7,6 +7,10 @@
 // matches, 402), and a token `boom` makes the adapter throw, which the
 // operation does not declare: the request answers 502.
 //
+// `reach` calls an address the caller types in.  The adapter uses the generated
+// `fetchOutside`, so an address only the server can reach is the declared
+// `AddressRefused` and nothing is sent to it.
+//
 // A reaction keys its effects under the id of the event that started it.  The
 // `Collect` reaction charges, then notifies; the fake fails the first notify
 // of each charge, so the reaction fails and the relay delivers the event
@@ -27,7 +31,10 @@ system Ports {
       event CheckedOut { order: Order id, token: string }
       channel Checkouts { carries: CheckedOut  delivery: queue  retention: work }
       error CardDeclined { reason: string }
+      error AddressRefused { reason: string }
       payload ChargeRef { ref: string }
+      payload Reached { status: int }
+      command Reach { url: string }
       command PayCharge { token: string }
       command HandPay { token: string }
       port PaymentGateway {
@@ -36,12 +43,20 @@ system Ports {
         read charges(): int
         read calls(): int
         read lastKey(): string
+        read reach(url: string): Reached or AddressRefused
       }
       commandHandler Pay(cmd: PayCharge): ChargeRef or CardDeclined {
         let r = PaymentGateway.charge(token: cmd.token, amount: 500)
         match r {
           ChargeRef c => { return c }
           CardDeclined d => { fail d }
+        }
+      }
+      commandHandler Reach(cmd: Reach): Reached or AddressRefused {
+        let r = PaymentGateway.reach(url: cmd.url)
+        match r {
+          Reached a => { return a }
+          AddressRefused e => { fail e }
         }
       }
       // A hand-written body reaches the port through `ctx.ports`, keyed like a
@@ -84,8 +99,10 @@ system Ports {
   }
   api BillingApi has routes(of: Billing) {
     httpStatus CardDeclined -> 402
+    httpStatus AddressRefused -> 422
     route POST "/pay" send Billing.PayCharge
     route POST "/pay-by-hand" send Billing.HandPay
+    route POST "/reach" send Billing.Reach
     route POST "/notify" send Billing.Notify
     route GET "/charges-made" send Billing.ChargesMade
     route GET "/charge-calls" send Billing.ChargeCalls
@@ -114,6 +131,14 @@ system Ports {
     expect(BillingApi.pay(token: "declined")).toThrow(402)
     expect(BillingApi.pay(token: "boom")).toThrow(502)
     expect(BillingApi.chargesMade()).toBe(2)
+  }
+
+  test e2e "an address only the server can reach is refused before anything is sent" against d {
+    expect(BillingApi.reach(url: "http://169.254.169.254/latest/meta-data/")).toThrow(422)
+    expect(BillingApi.reach(url: "http://127.0.0.1:4000/health")).toThrow(422)
+    expect(BillingApi.reach(url: "http://[::ffff:10.0.0.1]/")).toThrow(422)
+    expect(BillingApi.reach(url: "http://localhost/")).toThrow(422)
+    expect(BillingApi.reach(url: "file:///etc/passwd")).toThrow(422)
   }
 
   test e2e "a redelivered reaction charges under the same key and makes no new charge" against d {

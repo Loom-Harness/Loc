@@ -212,9 +212,9 @@ export interface SortableHeaderSpec {
   sortKey: StateRef;
   /** Page-state field holding the active direction (`"asc"` / `"desc"`). */
   sortDir: StateRef;
-  /** The header cell states the order itself (`aria-sort`), so the arrow is kept
-   *  out of the button's name. */
-  quietArrow?: boolean;
+  /** Render the shared `SortHeader` component (`react/sort-header.ts`) instead of
+   *  the button written out: the reference frontend and pack. */
+  asComponent?: boolean;
 }
 
 /** What a target needs to sort a `Table`'s rows client-side (the
@@ -629,6 +629,8 @@ export interface VariantMatchArm {
   /** The arm's already-rendered body statements (each `;`-terminated, via the
    *  shared `emitStmt` — state writes / navigate / …). */
   body: readonly string[];
+  /** The variant crosses as `{ type, value }`: the binding is its `value`. */
+  carried?: true;
 }
 
 /** Everything the shared walker-core resolves for a `variant-match` StmtIR —
@@ -647,6 +649,9 @@ export interface VariantMatchSpec {
   /** Already-rendered arguments spliced into `<mutationVar>.mutateAsync(<args>)`
    *  — the op's request payload built from the awaited call's args (or `{}`). */
   mutateArgs: string;
+  /** What the write is about, for a target that sends it through a draft
+   *  (`<mutationVar>.press(<mutateTarget>).send(<mutateArgs>)`). */
+  mutateTarget?: string;
   /** The op's `or`-union response type name (`PlaceOrderOrderResponse`) — the
    *  discriminated union the frontend api-module emits, which the page-shell has
    *  been told to import.  A statically-typed target (TSX) annotates `result`
@@ -669,6 +674,10 @@ export interface VariantMatchSpec {
   /** The operation answers nothing: the `Ok` arm's statements, run when the
    *  write succeeds, and `elseBody` when it is refused.  No result is read. */
   okBody?: readonly string[];
+  /** The write answers one plain value: the arm binds it, at `path` on what the
+   *  mutation answers.  `absent`: the value may be missing, which `else`
+   *  answers. */
+  answer?: { path: string; absent: boolean };
   /** The ui takes new rendering: an arm runs only for the failure it names. */
   live?: boolean;
 }
@@ -779,6 +788,17 @@ export interface WalkerTarget {
    *  `assign(socket, :step, value)` form.  `value` is already
    *  rendered via `renderExpression`. */
   renderStateWrite(ref: StateRef, value: string): string;
+
+  /** The value a state has while an action runs, for a state planned as a cell
+   *  (`state-now.ts`). */
+  renderStateNow?(name: string): string;
+
+  /** A change of a state from its own current value, bound to the state's name
+   *  in `value`. */
+  renderStateUpdate?(name: string, value: string): string;
+
+  /** The value a store's field has while an action runs. */
+  renderStoreFieldNow?(ref: { storeName: string; field: string }): string;
 
   /** Render a write to a MULTI-SEGMENT state target (`order.shipping.zip
    *  := v`, `cart.items += x`).  `segments` is the full dotted path (its
@@ -1907,7 +1927,13 @@ export interface WalkerTarget {
    *  is absent: `(l ?? f)` on JS and Dart. */
   exprCoalesce(left: string, fallback: string): string;
   /** `convert` cast — `String(x)` on JS vs `string x` / `int x` on F#. */
-  exprConvert(value: string, target: string, from: string | undefined): string;
+  exprConvert(
+    value: string,
+    target: string,
+    from: string | undefined,
+    /** The value may be absent, and stays absent (`ExprIR` `convert.optional`). */
+    optional?: boolean,
+  ): string;
   /** List literal — `[a, b]` on JS vs `[ a; b ]` on F#. */
   exprList(elements: string[]): string;
   /** Object literal — JS `{ n: v }` vs F# anonymous record `{| n = v |}`. */
@@ -2089,6 +2115,10 @@ export interface LiveWalkerSeams {
   /** The markup for \`OrgSwitch { mine:, others: }\`, the tenant switcher
    *  (\`src/ir/plan/tenant-switch.ts\`). */
   renderOrgSwitch(call: ExprIR, ctx: WalkContext, depth: number): string;
+  /** The session user the shell binds, on its own: null where nobody is signed
+   *  in (\`currentUser != null\` on a public page).  A claim read goes through
+   *  \`renderCurrentUserAccess\`. */
+  renderCurrentUser(): string;
 }
 
 /** A live framework's walker target: the frozen-era contract plus every

@@ -11,6 +11,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { TokenMinter } from "../../conformance/run.js";
 import { createOidcProvider } from "../../emulation/oidc.js";
+import type { AccessTokenShape } from "../../util/auth-providers.js";
 
 export interface GateIssuer extends TokenMinter {
   readonly url: string;
@@ -26,8 +27,10 @@ export async function startIssuer(opts: {
   host?: string;
   port?: number;
   clientId: string;
-  /** What every token's `aud` carries; `clientId` when left out. */
+  /** What every token names as its audience; `clientId` when left out. */
   audience?: string;
+  /** The claim that carries it, and the provider's `token_use`. */
+  token: AccessTokenShape;
 }): Promise<GateIssuer> {
   const host = opts.host ?? "127.0.0.1";
   const provider = createOidcProvider();
@@ -65,7 +68,7 @@ export async function startIssuer(opts: {
   issuer = `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`;
   const audience = opts.audience ?? opts.clientId;
   provider.configure({
-    realms: [{ issuer, clientId: opts.clientId, audience }],
+    realms: [{ issuer, clientId: opts.clientId, audience, ...opts.token }],
     personas: [{ username: PERSONA, claims: {} }],
   });
   const access = async (claims: Readonly<Record<string, unknown>>, extra = {}) =>
@@ -83,7 +86,9 @@ export async function startIssuer(opts: {
           ? access(claims, { expiresIn: -120 })
           : kind === "wrong-audience"
             ? access(claims, { audience: `other-${randomUUID()}` })
-            : access({ ...claims, iss: `http://127.0.0.1:1/${randomUUID()}` }),
+            : kind === "wrong-use"
+              ? access({ ...claims, token_use: "id" })
+              : access({ ...claims, iss: `http://127.0.0.1:1/${randomUUID()}` }),
     stop: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections?.();

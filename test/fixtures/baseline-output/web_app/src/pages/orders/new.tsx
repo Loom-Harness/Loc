@@ -1,9 +1,12 @@
 // Auto-generated.  Do not edit by hand.
-import { useNavigate, Link as RouterLink } from "react-router";
+import { Link as RouterLink } from "react-router";
+import { useNavigate } from "../../lib/page-per-path";
 import { CreateOrderRequest, useCreateOrder } from "../../api/order";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
+import { ORDER_STATUS_VALUES, orderStatusLabel } from "../../lib/enums";
 import { FormFailure } from "../../lib/form-failure";
+import { useFormWrite } from "../../lib/write";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,7 +19,7 @@ import { toast as sonnerToast } from "sonner";
 
 export default function OrderNew() {
   const navigate = useNavigate();
-  const create = useCreateOrder();
+  const create = useFormWrite(useCreateOrder());
   const form = useForm<CreateOrderRequest>({
     resolver: zodResolver(CreateOrderRequest),
     defaultValues: { customerId: "", status: undefined!, placedAt: "" },
@@ -35,7 +38,7 @@ export default function OrderNew() {
         <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {
                   try {
-                    const created = await create.mutateAsync(values);
+                    const created = await create.send(values);
                     sonnerToast.success(t("chrome.created.Order", "Order created"));
                     navigate(`/orders/${created.id}`);
                   } catch (e) {
@@ -70,8 +73,8 @@ export default function OrderNew() {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {(["Draft","Confirmed","Shipped","Cancelled"]).map((value: string) => (
-                        <SelectItem key={value} value={value}>{ (((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v))(value) }</SelectItem>
+                      { ORDER_STATUS_VALUES.map((value: string) => (
+                        <SelectItem key={value} value={value}>{ orderStatusLabel(value) }</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -94,9 +97,9 @@ export default function OrderNew() {
               )}
             />
     
-              <FormFailure error={form.formState.errors.root?.submit} testid="orders-new-error" />
+              <FormFailure error={form.formState.errors.root?.submit} testid="orders-new-error" href={ create.earlier === undefined ? undefined : create.earlier === "unknown" ? "/orders" : `/orders/${create.earlier.saved.id}` } />
               <div className="mt-4 flex justify-end gap-2">
-                <Button type="submit" disabled={ create.isPending } data-testid="orders-new-submit">{t("Orders.Order.op.create", "Create")}</Button>
+                <Button type="submit" disabled={ create.isPending || form.formState.isSubmitting } data-testid="orders-new-submit">{t("Orders.Order.op.create", "Create")}</Button>
               </div>
             </div>
           </form>

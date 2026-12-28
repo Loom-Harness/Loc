@@ -252,12 +252,12 @@ To embed a list in a larger custom body, compose `QueryView` + `Table` directly
 |---|---|
 | `route:` | Path-with-`:params`. Path params bind to typed parameters. |
 | `title:` | String expression, may interpolate page data. |
-| `requires` | Auth predicate — same syntax as on operations. On a frontend with `auth: ui`, the page renders a client-side `<Forbidden/>` guard (evaluated against the session user) — the mirror of the backend's 403. Gates are `currentUser`-only (see [auth.md](auth.md)). |
+| `requires` | Auth predicate — same syntax as on operations. On a frontend with `auth: ui`, the page renders a client-side `<Forbidden/>` guard (evaluated against the session user) — the mirror of the backend's 403. Gates are `currentUser`-only (see [auth.md](auth.md)). `requires true` makes the page public: it shows without sign-in ([public pages](auth.md#public-pages)). |
 | `state { … }` | Reactive local fields (see §6). Multiple blocks merge. |
 | `derived <n>: T = <expr>` | Named computed binding over params / state (§6). |
 | `action <n>(…) { … }` | Named effect handler — the only place effects may live (§8). |
 | `body:` | Single expression. May be a `match`, a ternary, a component invocation, anything. |
-| `description:` / `ogImage:` / `canonical:` | Static SEO / social-graph metadata (string literals), projected into the generated `index.html` shell. |
+| `description:` / `ogImage:` / `canonical:` | Static SEO / social-graph metadata (string literals), projected into the generated `index.html` shell. Only on the landing page (`loom.page-metadata-misplaced`). |
 
 ---
 
@@ -977,7 +977,8 @@ const ship = async (id: string) => { const result = await orderShipAt.mutateAsyn
 
 `use<Op><Agg>At()` takes no id where it is hoisted; the call names the record. It is emitted for each
 write a page calls with an explicit `id:`. An argument count that differs from the action's parameters,
-or arguments in another slot, is `loom.action-payload-mismatch`.
+or arguments in another slot, is `loom.action-payload-mismatch`. So is a lambda that names an action and
+never calls it (`onClick: e => ship`); `onClick: e => ship(o.id)` runs it.
 
 A store's action follows the same rule, called or by name:
 
@@ -1012,8 +1013,10 @@ The trigger stays disabled until the probe answers `allowed`.
 
 - `loom.api-call-unrouted-probe`: the api routes no probe for that write (a write with no `when`).
 - `loom.api-call-unknown-operation`: the api routes no operation of that name.
-- `loom.api-call-argument`: an argument is positional, names no parameter, or a required parameter is
-  missing.
+- `loom.api-call-argument`: an argument is positional, names no parameter, a required parameter is
+  missing, or a read or a probe takes a value of the row a `data:` or a `For` binds. A page starts
+  its calls when it opens, before it has the row, so such a call goes in a component that takes the
+  value as a parameter: `For { each: rows, r => Quote { sku: r.sku } }`.
 - `loom.api-call-unmatched`: a write is called anywhere but as the subject of `match await` — as a
   statement, bound to a `let`, passed as an argument or read in the body.  Nothing would send it.
 - `loom.api-use-not-a-call`: a `use` handle names something other than a call on an api operation.
@@ -1435,7 +1438,7 @@ identical to one the user could hand-write. The contract per page:
 |---|---|
 | `<Agg>List` | Breadcrumbs · Toolbar (heading + "New" button) · `QueryView { of: <Api>.list<Aggs>(page: …, pageSize: …, sortKey: …, sortDir: …), paged: true }` → server-paged `Table`.  The first column names the row and links to its Detail page — the aggregate's `derived display: string`, as `Anchor { row.display, to: <Aggs>.Detail(row.id) }` (an aggregate with no `display` keeps a raw-id `IdLink` column instead).  Then up to **six** non-collection scalar columns in declaration order (`IdLink` / `EnumBadge` / `DateDisplay` / text by type), leaving out the fields `display` already reads and `timestamped` / `attributed`'s `updatedAt` / `createdBy` / `updatedBy`; Detail shows every field.  Per-row testid. |
 | `<Agg>New` | Breadcrumbs · heading · `Card { CreateForm { <Api>.create<Agg> } }` — RHF + Zod + `useCreate<Agg>`, one input per required field. A field's declared default (`field: T = <expr>`) seeds that input when it is client-evaluable (constant / enum member); a default the server would otherwise fill (`now()`, `currentUser.<claim>`) is computed when the form opens and sent as shown (D-FORM-PREFILL); otherwise the input starts at the type-zero placeholder. |
-| `<Agg>Detail` | Breadcrumbs · heading · `QueryView { of: <Api>.get<Agg>ById(id: id), single: true }` whose data card holds **three** sections: ① `KeyValueRow` per scalar field, then one read-only `KeyValueRow` per scalar `derived` value; ② one **operation control** per `public operation` — a button that opens a `Modal` hosting an auto-generated `OperationForm { <Api>.<operation><Agg> }` bound to the `use<Op><Agg>` mutation hook (params dispatched by the same type rules as `CreateForm`).  A `when` gate disables the button while the state forbids the op; on an `auth: ui` frontend a `requires` that reads only `currentUser` hides it for a principal it refuses (an instance- or param-reading gate leaves it visible — the backend still answers 403); ③ one **related-entity list** per `contains` collection — a titled `Card { Table }` over `data.<containment>` with a `Column` per part field. |
+| `<Agg>Detail` | Breadcrumbs · heading · `QueryView { of: <Api>.get<Agg>ById(id: id), single: true }` whose data card holds **three** sections: ① `KeyValueRow` per scalar field, then one read-only `KeyValueRow` per scalar `derived` value; ② one **operation control** per `public operation` — a button that opens a `Modal` hosting an auto-generated `OperationForm { <Api>.<operation><Agg> }` bound to the `use<Op><Agg>` mutation hook (params dispatched by the same type rules as `CreateForm`).  A `when` gate disables the button while the state forbids the op; on an `auth: ui` frontend a `requires` that reads only `currentUser` hides it for a principal it refuses (an instance- or param-reading gate leaves it visible — the backend still answers 403). React with `shadcn` also hides an operation that writes a caller's value to a required `mask unless` field where the loaded record answers that field `null`: this caller may not read it, so every submit would be a 403; ③ one **related-entity list** per `contains` collection — a titled `Card { Table }` over `data.<containment>` with a `Column` per part field. |
 | `Home` | Welcome text, any dashboard KPI tiles, and one launcher card per aggregate whose List page is ungated — a gated List is reachable from the role-filtered sidebar, which Home (a static body) cannot mirror. |
 | `<Workflow>Workflow` | Breadcrumbs · heading · `Card { WorkflowForm { <Api>.start<Wf> } }`.  A sent form of a workflow that has instance pages opens that instance's page (`/workflows/<wf>/instances/<key>`, the key being the field the form sends). |
 
@@ -1796,7 +1799,7 @@ VariantStmtArm:  varType=TypeAtom (binding=ID)? '=>' ('{' body+=Statement* '}' |
 Lambda: param=ID '=>' (body=Expression | '{' stmts+=Statement* '}');
 
 // 14. Primitive/component invocation — one brace-form builder call
-BuilderCall:  type=ID '{' (entries+=BuilderEntry (',' entries+=BuilderEntry)* ','?)? '}';
+BuilderCall:  type=ContextQualifiedName '{' (entries+=BuilderEntry (',' entries+=BuilderEntry)* ','?)? '}';
 BuilderEntry: name=LooseName ':' value=Expression | value=Expression;
 
 // 15. `slot` / `action` parameter types

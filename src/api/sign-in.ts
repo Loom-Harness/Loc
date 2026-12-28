@@ -10,6 +10,7 @@ import {
   testPrincipalShape,
 } from "../ir/plan/test-principal.js";
 import type { EnrichedLoomModel, TestPrincipalIR } from "../ir/types/loom-ir.js";
+import { accessTokenShape } from "../util/auth-providers.js";
 import type { SignInPlan } from "../util/sign-in-plan.js";
 
 /** The callers of `sys`'s tests, or undefined when it signs nobody in.  `claims`
@@ -31,6 +32,7 @@ export function signInPlan(
       { ...principalClaimObject(testPrincipal(shape, declared, enums)), ...over },
     );
   return {
+    token: accessTokenShape(auth.oidc),
     runner: payload(undefined, claims),
     principals: Object.fromEntries(
       [...declaredE2ePrincipals(sys)].map(([key, p]) => [key, payload(p)]),

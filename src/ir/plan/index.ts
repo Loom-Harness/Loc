@@ -24,7 +24,7 @@
 
 export { type AccessRecordPlan, accessRecord, switchLeavesHomeTenant } from "./access-record.js";
 export { type AnnouncementPlan, type AnnouncingSave, announcementPlan } from "./after-save.js";
-export { awaitsNothing, writeAnswersNothing } from "./awaited-result.js";
+export { awaitedAnswer, awaitedWrite, writeAnswersNothing } from "./awaited-result.js";
 export {
   assignsOwnState,
   carriedInto,

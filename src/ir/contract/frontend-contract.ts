@@ -24,6 +24,7 @@ import { servedPerContext } from "../../util/builtin-aggregates.js";
 import { isBuiltinShared } from "../../util/builtin-type-names.js";
 import { inLanguageOf, snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
+import { awaitedWriteOf } from "../plan/awaited-result.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { instanceReadsOf } from "../plan/instance-view.js";
 import { linkOnlyRoutes } from "../plan/link-tenant.js";
@@ -43,6 +44,7 @@ import type {
   EnumIR,
   ExprIR,
   MessageIR,
+  PageApiSent,
   PayloadIR,
   RouteBindingIR,
   RouteIR,
@@ -57,6 +59,8 @@ import {
   type ApiOperationParamIR,
   operationCallName,
 } from "../util/api-surface.js";
+import { awaitedCallsOf, awaitingHosts, awaitingStoreActions } from "../util/awaited-calls.js";
+import { allUiBodies } from "../util/bodies.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import {
   type ContractResponse,
@@ -67,13 +71,13 @@ import { exposedContexts } from "../util/exposed-contexts.js";
 import { classifyForWire } from "../util/invariant-classify.js";
 import { nullableSelectFields } from "../util/join-read.js";
 import { forEachUiExpr } from "../util/model-exprs.js";
-import { clientActionGates, maskedPatchParams } from "../util/op-gates.js";
+import { clientActionGates, maskedPatchParams, maskedWrites } from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
-import { walkExprDeep } from "../util/walk.js";
+import { walkExprDeep, walkStmtsDeep } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
 import {
   emitsCommandRoute,
@@ -82,7 +86,14 @@ import {
 } from "../util/workflow-command-route.js";
 import { commandCreateKeyParam } from "../util/workflow-own-state.js";
 import { drop, keep, list, type Rule, record, union } from "./allowlist.js";
-import { componentRule, exprRule, messageRule, typeRule, uiRule } from "./ui-spec.js";
+import {
+  componentRule,
+  exprRule,
+  messageRule,
+  pageApiSentRule,
+  typeRule,
+  uiRule,
+} from "./ui-spec.js";
 
 /** Bumped on any change a consumer must react to. */
 const FRONTEND_CONTRACT_VERSION = 1;
@@ -111,6 +122,9 @@ export interface FrontendContract {
     /** Declared `command` / `query` / `error` / `payload` records, plus any
      *  `response` record no aggregate claims, and the paged / union carriers. */
     records: ContractRecord[];
+    /** Every declared `error`, under each context that can answer it: a
+     *  root-level one is carried once in `records`, and answered by several. */
+    errors: { context: string; name: string }[];
     /** Every event an exposed context declares, and every event a UI
      *  notification subscribes to, each with the context that declares it. */
     events: ContractRecord[];
@@ -283,6 +297,10 @@ interface OperationFacts {
    *  `currentUser` and constants (`clientActionGates`) — a frontend with a
    *  verified session hides the trigger of a caller they refuse. */
   clientGates?: ExprIR[];
+  /** On an `operation`: the masked fields it always writes (`maskedWrites`).  A
+   *  record that answers one of them `null` was loaded by a caller who always
+   *  gets 403 for it, so a frontend hides the trigger. */
+  maskedWrites?: string[];
   /** On an `operation`: the declared defaults of its params, which seed the
    *  form's initial values (`this.<field>` reads the loaded record). */
   paramDefaults?: { name: string; value: ExprIR }[];
@@ -312,6 +330,55 @@ function markTenantLinks(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
         if (linkOnly.has(`${op.apiName}.${op.operationId}`)) op.tenantLink = true;
       }),
     );
+  }
+}
+
+/** Put the request and the answer of every write a page action awaits on the
+ *  contract's copy of the call. */
+function markAwaitedWrites(
+  sys: EnrichedSystemIR,
+  hosts: readonly Pick<ComponentIR, "actions">[],
+): void {
+  for (const { pageApiOp: op } of awaitedCallsOf(hosts)) {
+    const write = awaitedWriteOf(sys, op);
+    if (!write) continue;
+    const { type, body } = write.answer;
+    const sent: PageApiSent = {
+      context: write.context.name,
+      params: write.params.flatMap((p) =>
+        p.source === "path" || p.source === "query" || p.source === "body"
+          ? [{ name: p.name, location: p.source, type: p.type, wire: p.wire }]
+          : [],
+      ),
+      ...(type && body !== "none" ? { answer: type } : {}),
+      ...(body === "id-object" ? { idObject: true as const } : {}),
+      ...(write.readsIfMatch ? { ifMatch: true as const } : {}),
+    };
+    op.sent = as<PageApiSent>(pageApiSentRule, sent, `${sys.name}.${op.apiName}.${op.operationId}`);
+  }
+}
+
+/** Mark, on the contract's copy, every use of a store action that awaits. */
+function markStoreHooks(uis: readonly UiIR[]): void {
+  for (const ui of uis) {
+    const awaiting = awaitingStoreActions(ui);
+    if (awaiting.size === 0) continue;
+    forEachUiExpr(ui, ({ expr: e }) => {
+      if (e.kind === "action-ref" && awaiting.has(`${e.storeName}.${e.actionName}`))
+        e.awaits = true;
+      if (e.kind === "call" && e.callKind === "store-action") {
+        const { store, action } = e.storeAction;
+        if (awaiting.has(`${store}.${action}`)) e.storeAction.awaits = true;
+      }
+    });
+    allUiBodies(ui, (b) => {
+      if (b.form !== "stmts") return;
+      for (const top of b.stmts)
+        walkStmtsDeep(top, (s) => {
+          if (s.kind === "call" && s.target === "store-action")
+            if (awaiting.has(`${s.store}.${s.name}`)) s.awaits = true;
+        });
+    });
   }
 }
 
@@ -378,6 +445,7 @@ const operationRule = record<ApiOperationIR & OperationFacts>("ContractOperation
   optionalParams: keep,
   request: keep,
   clientGates: list(exprRule),
+  maskedWrites: keep,
   paramDefaults: list(
     record<{ name: string; value: ExprIR }>("ContractParamDefault", {
       name: keep,
@@ -456,7 +524,6 @@ const projectionRule = record<ContractProjection>("ContractProjection", {
 const apiRule = record<ApiIR>("ApiIR", {
   name: keep,
   sourceModule: keep,
-  urlStyle: keep,
   errorStatuses: (v) => ({ ...(v as Record<string, number>) }),
   routeStatuses: drop,
   baseReadSlots: drop,
@@ -673,6 +740,12 @@ function buildFrontendContractIn(
     }
   }
 
+  const errors = contexts.flatMap((ctx) =>
+    ctx.payloads
+      .filter((p) => p.kind === "error" && !p.builtin && !p.synthesized)
+      .map((p) => ({ context: ctx.name, name: p.name })),
+  );
+
   const workflows: ContractWorkflow[] = [];
   const projections: ContractProjection[] = [];
   const foldedProjections: ContractProjection[] = [];
@@ -763,6 +836,11 @@ function buildFrontendContractIn(
 
   const uis = sys.uis.map((u) => as<UiIR>(uiRule, u, `${at}.ui ${u.name}`));
   markTenantLinks(sys, uis);
+  const rootComponents = model.components.map((c) =>
+    as<ComponentIR>(componentRule, c, `${at}.component ${c.name}`),
+  );
+  markStoreHooks(uis);
+  markAwaitedWrites(sys, [...uis.flatMap(awaitingHosts), ...rootComponents]);
   const eventNames = new Set(sys.uis.flatMap((u) => u.notifications.map((n) => n.eventType)));
   // A client decodes the events its contexts declare (Flutter's wire models)
   // as well as the ones a notification names.
@@ -788,9 +866,7 @@ function buildFrontendContractIn(
     system: sys.name,
     ui: {
       uis,
-      components: model.components.map((c) =>
-        as<ComponentIR>(componentRule, c, `${at}.component ${c.name}`),
-      ),
+      components: rootComponents,
       ...(sys.user
         ? {
             user: {
@@ -810,6 +886,7 @@ function buildFrontendContractIn(
       finds,
       responses,
       records,
+      errors,
       events,
       workflows,
       projections,
@@ -818,18 +895,24 @@ function buildFrontendContractIn(
       enums: [],
     },
   };
-  closeOverNamedTypes(model, sys, contract);
+  closeOverNamedTypes(model, sys, contract, reads);
   return contract;
 }
 
 /** Add the value objects and enums the contract names, to a fixpoint: a value
- *  object's own fields can name more. */
+ *  object's own fields can name more.  Of two contexts declaring one name, the
+ *  one the client `reads` gives it. */
 function closeOverNamedTypes(
   model: EnrichedLoomModel,
   sys: EnrichedSystemIR,
   contract: FrontendContract,
+  reads: ReadonlySet<string> | undefined,
 ): void {
   const allContexts = [...sys.subdomains.flatMap((sd) => sd.contexts), ...model.contexts];
+  const byPrecedence = [
+    ...allContexts.filter((c) => reads?.has(c.name)),
+    ...allContexts.filter((c) => !reads?.has(c.name)),
+  ];
   const vos = new Map<string, ValueObjectIR>();
   const enums = new Map<string, EnumIR>();
   // The context that declares each name: a system-level declaration is folded
@@ -852,13 +935,19 @@ function closeOverNamedTypes(
     for (const vo of ctx.valueObjects) {
       declared(`vo:${vo.name}`);
       if (!vo.systemLevel && isBuiltinShared(vo.name)) carry(`vo:${vo.name}`, ctx.name);
+    }
+    for (const en of ctx.enums) {
+      declared(`enum:${en.name}`);
+      if (!en.systemLevel && isBuiltinShared(en.name)) carry(`enum:${en.name}`, ctx.name);
+    }
+  }
+  for (const ctx of byPrecedence) {
+    for (const vo of ctx.valueObjects) {
       if (vos.has(vo.name)) continue;
       vos.set(vo.name, vo);
       if (!vo.systemLevel && !isBuiltinShared(vo.name)) owner.set(`vo:${vo.name}`, ctx.name);
     }
     for (const en of ctx.enums) {
-      declared(`enum:${en.name}`);
-      if (!en.systemLevel && isBuiltinShared(en.name)) carry(`enum:${en.name}`, ctx.name);
       if (enums.has(en.name)) continue;
       enums.set(en.name, en);
       if (!en.systemLevel && !isBuiltinShared(en.name)) owner.set(`enum:${en.name}`, ctx.name);
@@ -1045,6 +1134,7 @@ function operationFacts(
   const optional = [...maskedPatchParams(domain)];
   const clientGates =
     op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
+  const masked = op.kind === "operation" && agg ? maskedWrites(agg, domain) : [];
   const paramDefaults =
     op.kind === "operation"
       ? domain.params.flatMap((p) => (p.default ? [{ name: p.name, value: p.default }] : []))
@@ -1058,6 +1148,7 @@ function operationFacts(
     ...(optional.length > 0 ? { optionalParams: optional } : {}),
     ...(invariants.length > 0 ? { invariants } : {}),
     ...(clientGates ? { clientGates } : {}),
+    ...(masked.length > 0 ? { maskedWrites: masked } : {}),
     ...(paramDefaults.length > 0 ? { paramDefaults } : {}),
   };
 }

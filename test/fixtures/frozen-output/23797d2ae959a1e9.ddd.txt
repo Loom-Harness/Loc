@@ -9,7 +9,7 @@ system Ops {
       return o.id
     }
 
-    workflow placeOrder transactional {
+    workflow placeOrder transactional: default {
       create(customer: string, amount: int) {
         send CreateOrder { name: customer, total: amount }
       }

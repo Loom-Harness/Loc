@@ -1,0 +1,94 @@
+valueObject PersonName {
+  first: string check firstNameIsTooLong: first.length <= 100
+  last: string check lastNameIsTooLong: last.length <= 100
+  invariant firstNameIsRequired: first.length > 0
+  invariant lastNameIsRequired: last.length > 0
+  derived label: string = first + " " + last
+}
+
+capability tenantScoped {
+  filter this.tenantId == currentUser.tenantId
+  stamp onCreate { tenantId := currentUser.tenantId }
+}
+
+system Hr {
+  roles { hr, admin, staff }
+  user { id: string role: string permissions: string[] tenantId: string }
+  auth { enforcement: opt provider: keycloak claims: { permissions: "realm_access.roles" } }
+subdomain People {
+
+  // The data categories a People field may be tagged with (`sensitive(pii) of this`).
+  sensitivity { pii }
+
+  // Typed permission catalogue.  `permissions.employeesManage` lowers to
+  // the stable string "people.employeesManage" on both sides of the wire.
+  permissions {
+    employeesManage,
+    departmentsManage
+  }
+
+  // Audit + soft-delete are built-in capabilities applied per aggregate:
+  // `timestamped` / `attributed` co-locate the audit columns + stamps; `softDeletable` the
+  // soft-delete columns + read filter; the `softDelete` macro adds the
+  // softDelete()/restore() operations.
+  context People has handlers {
+
+    enum EmployeeStatus { Active, OnLeave, Terminated }
+
+    aggregate Department is timestamped, attributed, softDeletable, tenantScoped, optimisticallyConcurrent has crud, softDelete {
+      tenantId: string managed
+      code: string
+      name: string check departmentNameIsRequired: name.trim().length > 0
+      invariant departmentCodeIsRequired: code.length > 0
+      derived display: string = name
+    }
+
+    aggregate Employee is timestamped, attributed, softDeletable, tenantScoped, optimisticallyConcurrent has crud, softDelete {
+      tenantId: string managed
+      name: PersonName
+      email: string sensitive(pii) of this check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == hr
+      phone: string? sensitive(pii) of this mask unless currentUser.role == hr
+      departmentRef: Department id
+      status: EmployeeStatus = Active
+      salary: money sensitive(pii) of this check salaryCannotBeNegative: salary >= 0 mask unless currentUser.role == hr
+
+      derived display: string = name.label
+
+      // `requires` (403, gates the caller) vs `precondition` (400, gates
+      // the state).  currentUser + permissions.<name> resolve here.
+      operation promote(newSalary: money) requires currentUser.role == hr
+              || currentUser.permissions.contains(permissions.employeesManage) {
+        precondition onlyActiveEmployeesCanBePromoted: status == Active
+        precondition newSalaryMustExceedCurrentSalary: newSalary > salary
+        salary := newSalary
+      }
+      operation terminate() requires currentUser.role == hr {
+        precondition employeeCannotAlreadyBeTerminated: status != Terminated
+        status := Terminated
+      }
+      operation startLeave() {
+        precondition onlyActiveEmployeesCanStartLeave: status == Active
+        status := OnLeave
+      }
+    }
+
+    // Row-level visibility: both scope the result to the requesting
+    // user's tenant via `currentUser`.
+    criterion EmployeesInMyTenant of Employee = tenantId == currentUser.tenantId
+    criterion EmployeesByDepartment(departmentRef: Department id) of Employee = this.departmentRef == departmentRef
+    criterion DepartmentsInMyTenant of Department = tenantId == currentUser.tenantId
+  }
+}
+
+
+  api PeopleApi has routes(of: People)
+  storage pg { type: postgres }
+  resource peopleState { for: People, kind: state, use: pg }
+  ui HrWeb has pages(of: [PeopleApi]), home { }
+  deployable api { platform: node, contexts: [People], serves: PeopleApi, dataSources: [peopleState], port: 3000, auth: required }
+  deployable webApp { platform: web design: shadcn targets: api ui: HrWeb { PeopleApi: api } port: 3001 auth: ui }
+}
+language Domain {
+  term Department { plural: Departments }
+  term Employee { plural: Employees }
+}

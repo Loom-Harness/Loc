@@ -51,7 +51,7 @@ system ExplicitDispatcherSys {
         }
       }
 
-      projection OrderBoard keyed by order {
+      projection OrderBoard key: order {
         order: Order id
         note: string
         on(e: OrderNoted) {

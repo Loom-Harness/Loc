@@ -53,7 +53,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Display | `OrgSwitch` | 0 | `mine`, `others` | the tenant switcher over the two routes its arguments name (see [The tenant switcher](15-ui-pages-structure.md#the-tenant-switcher)); React with `shadcn` only, every other target refuses it |
 | Display | `Apps` | 0 | — | After version 1, with the gateway; refused until then (`loom.gateway-after-v1`): the apps the gateway in front of this ui serves: a `<nav>` of same-tab links, fetched at run time from the gateway's hand-written `apps { … }` list (`/_gateway/apps`), each label in the page's language, so no ui names another and changing the list regenerates only the gateway. Renders nothing outside a gateway or behind one that lists no apps. Every frontend renders it; on LiveView, which no gateway gathers, it renders nothing |
 | Formatters | `Money` | 1 — value | `value`, `currency`, `decimals` | verbatim digits, see below |
-| Formatters | `DateDisplay` | 1 — value | `value` | |
+| Formatters | `DateDisplay` | 1 — value | `value` | a `datetime` in the reader's time zone; on React with `shadcn` a `date` is its calendar day, without a time |
 | Formatters | `EnumBadge` | 1 — value | `value`, `color` | |
 | Formatters | `IdLink` | 1 — id | `of`, `id` | link to the aggregate's detail route |
 | Formatters | `FileLink` | 1 — value | `value` | `<a href download>` over a `File` value |
@@ -64,7 +64,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Data | `Table` | container (`Column` children) | `rows`, `key`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
 | Data | `DataGrid` | container (`Column` children) | `rows`, `multiSort`, `columnVisibility`, `pageSize`, `selection` | TanStack Table; not on HEEx / Flutter |
 | Data | `Column` (sub) | 2 — header, cell accessor | `field`, `sortable`, `filterable` | only inside `Table` / `DataGrid` |
-| Data | `Chart` | 0 | `of`, `kind`, `x`, `y` | grouped projection → `"line"` / `"bar"` |
+| Data | `Chart` | 0 | `of`, `kind`, `x`, `y`, `label` | grouped projection → `"line"` / `"bar"`; `label:` names it for screen readers |
 | Data | `For` | 2 — collection, item lambda | `each`, `empty`, `render` | |
 | Control | `Button` | 1 — label | `label`, `onClick`, `to`, `disabled`, `loading`, `variant`, `icon`, `iconSvg`, `iconPosition`, `emphasis`, `type` | |
 | Control | `Action` | 1 — the operation ref | `then` | one-button operation invocation |
@@ -599,6 +599,8 @@ Flutter follows the same verbatim contract (`Money.display` in the generated `li
 
 `IdLink { o.id, of: Product }` renders the short id as a link to the aggregate's detail route (`<RouterLink to={`/products/${row.id}`}><IdValue id={row.id} /></RouterLink>` on React, `shortId(row.id)` in a `router-link` on Vue, `[routerLink]='"/products/" + row.id'` on Angular).
 
+On React with `shadcn` an `Anchor` whose text is a reference (`Anchor { i.order, to: … }`) reads as the record's `display` too, while it links where `to:` says. A `Text` shows the id.
+
 When the linked aggregate ships a `display` (a `derived display` or a plain `display` field) and the id is a **reference** rather than the row's own `id`, the link text is that record's `display` instead of the short id. The label is read by a small per-cell child — `RefLabel` (`src/lib/ref-label.tsx` on React, `RefLabel.vue` / `.svelte`, the `app-ref-label` standalone component on Angular, a `RefLabel` module in `App.fs` on Feliz, `lib/ref_label.dart` on Flutter) — so the hook runs inside the child, never once per row in the page, and the framework's query cache issues **one** `GET /<plural>/{id}` per distinct id. The short id stays as the fallback while loading, on error, and when `display` is empty; the link target is unchanged.
 
 ```ddd
@@ -768,6 +770,8 @@ Feliz (`Html.orderedList … (productHistory |> List.map (fun (__e: AuditEntry) 
 
 Each is a **controlled** input bound to a `state` field through `bind:`; `error:` is any expression rendered in the pack's inline error slot (an empty string means no error), and because it is walked in page scope it can read `derived` values — the idiom for client-only validation ([page-metamodel.md §8.2](../page-metamodel.md)). `FileUpload` must bind a `File` state field (`loom.file-upload-not-file-field`); it uploads to the api's `/files` endpoint and writes the returned `FileRef` back.
 
+On React with `shadcn` a `SelectField` shows each option under a label and stores the option itself. An option written as text (`options: ["Small", "Large"]`) is its own label, translated through the catalog; enum values (`options: [Size.Small, Size.Large]`) show the enum's labels. Options read from data are shown as they are.
+
 ```ddd
 page Inputs {
   route: "/inputs"
@@ -866,6 +870,8 @@ Pack inventory: `ls designs/` — React `mantine` (v7/v9), `shadcn` (v3/v4), `mu
 ## `Chart` — grouped-projection series (every frontend)
 
 A `Chart` plots a **grouped** query-time projection (`group by`) as a line or bar series. `kind:` is `"line"` or `"bar"` (kind-discriminated — there is no `LineChart`; `loom.chart-kind-invalid` otherwise), `of:` names the projection through an api handle, `x:`/`y:` are plain accessor lambdas over the declared row (`loom.chart-accessor-not-field`); a singleton projection has one row and nothing to chart (`loom.chart-of-not-grouped`).
+
+On React with `shadcn` a chart's name for screen readers is `label:` (`Chart { …, label: "Revenue by region" }`), or "Bar chart, Revenue, Visibility", its kind and the labels of its two fields; the tooltip names the series by its field's label. All of them are catalog texts. A frozen target refuses `label:` (`loom.target-frozen-unsupported`) and keeps the name shown below.
 
 ```ddd
 projection SalesByVisibility {
@@ -1096,6 +1102,39 @@ end
 <.button phx-click="destroy_product" phx-value-id={@id} data-confirm="Delete this product? This cannot be undone." class="btn-danger">Delete Product</.button>
 ```
 
+### What a page's write is about
+
+On React with the `shadcn` pack, every write of a page goes out through a *draft*: a form's from when it opens, a button's from when it is pressed. A draft fixes the record, the version its values come from and the `Idempotency-Key`, and none of them follows the page when it loads a newer record. The version belongs to `update`, the one operation a page sends with `If-Match`.
+
+```tsx
+// src/pages/invoices/detail.tsx — an operation dialog
+const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
+const setOpen = (opening: boolean) => {
+  if (opening) form.reset({ to: "" });
+  setDraft(opening ? mutation.begin({ id }) : undefined);
+};
+// … onSubmit
+await draft.send(values);
+
+// an Action button, and an awaited operation
+<Button onClick={() => bumpInvoice.click({ id: invoice.data?.id ?? "" }, {})} …>
+await payInvoice.press({ id: inv }).send({ amount: due });
+```
+
+- A double click sends one write.
+- `then:` and `navigate(…)` after a write run only while the user is still on the page.
+- When the answer is lost, the form or toast says "Could not reach the server. Try again.", and the next press decides by its values:
+
+| The next press | What happens |
+| --- | --- |
+| the same values | the same request again, under its key: the server answers what it stored, or runs it if it never arrived |
+| other values, and the old request succeeds when it is repeated | "Your first save went through. What you changed since then is not saved yet." The new values are not sent; the form keeps them, and a create form links to the record |
+| other values, and the server refuses the old request | nothing was saved, so the new values go out |
+| still no answer, or the first request still runs | the message stays, and nothing else is sent |
+| nobody can tell: the user signed in again as someone else, 12 hours have passed, or the refusal names no reason | "This may already have been saved. Check before you save it again." Nothing is sent; the next press is a new write |
+
+The server keeps a key for 24 hours ([request dedupe](14-apis-storage-resources-channels.md#request-dedupe-idempotency-key)). A server that keeps no keys (a frozen backend) would run a repeat again, so there the last row holds for every press after a lost answer. Closing a dialog or leaving the page ends its draft, so an equal write made on purpose afterwards is a write of its own.
+
 ## `QueryView` — async data branching
 
 `QueryView { of:, loading:, error:, forbidden:, empty:, data: rows => … }` reads a query — `<api>.<Agg>.all`, `.byId(id)`, `.history(id)` on a change-audited aggregate, a declared `find` (including the paged find `pagedHandler` synthesizes — `findAllBy<Criterion>` / `page<Retrieval>` — which a JSX frontend can read only when an api its backend serves routes it, e.g. via `pagedRoute`; otherwise `loom.ui-read-unresolved#unrouted`), or a projection — and renders one of four arms by state. That list is CLOSED: an `of:` naming anything else is refused with `loom.ui-read-unresolved`, which names what the aggregate does expose. (It is an error on every target because the failure was not: the JSX clients imported a hook that was never emitted, while Phoenix LiveView substituted the unfiltered `list_<agg>s()` and rendered every row silently.) `single: true` marks a one-record read (derived anyway from `byId` / a `T?` find); `paged: true` binds the **envelope** instead of the rows (§9.2 of [page-metamodel.md](../page-metamodel.md)). A list read answers one page, so a `Table` over it declares its pager: page state, the state passed to the read, and the page count the server returned. A `Table` that binds the rows and declares no pager is refused (`loom.table-paged-read`), because the rows after the first page could not be reached; the quick fix writes the form below, and `node scripts/codemod-paged-table.mjs <files…>` applies it to whole files:
@@ -1271,6 +1310,8 @@ It renders on React with the `shadcn` pack; any other ui framework or design pac
 
 ## `Table`, `Column` and `DataGrid`
 
+On React with `shadcn`, `striped: true` shades every other row, and `sticky: true` keeps the header in view: from tablet width up, a table taller than the window scrolls inside its own box, 80% of the window's height, which the keyboard scrolls too. A shorter table, a phone and a printed page show no box. A row always lights up under the pointer, with or without `highlight:`.
+
 `Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); a `Table { rows: rows, filter: q }` over a list read has no pager and is `loom.table-paged-read`.
 
 On React, `rows:` (and the `each:` of a `For`) also takes a read itself: `Table { rows: SalesApi.listOrders(page: p, pageSize: 10), … }` is that table inside `QueryView { of: SalesApi.listOrders(page: p, pageSize: 10), data: rows => … }`. Write the `QueryView` to say what shows while the read loads, fails or finds nothing. A list read that passes no page is `loom.table-paged-read` here too.
@@ -1300,7 +1341,7 @@ QueryView { of: SalesApi.listCustomers(), data: rows => DataGrid {
   rows: rows, selection: picked, multiSort: true, columnVisibility: true, pageSize: 25, testid: "customers-grid" } }
 ```
 
-The view around a grid reads every page of the list on React, so sorting and filtering cover all rows: a grid loads every row the caller may read, and a large list belongs in a paged `Table`.
+The view around a grid reads every page of the list on React, so sorting and filtering cover all rows. So does a view whose `data:` body uses `rows` as the list: counts it (`rows.count`), filters it or repeats it with `For`. Such a view loads every row the caller may read, and a large list belongs in a paged `Table`. A body that reads the page itself (`rows.total`), or a call that passes `page:`, keeps its one page.
 
 `selection:` must name a `string[]` field of the page's `state` (`loom.datagrid-selection-not-state`, `loom.datagrid-selection-not-array`). It ships on react, vue, svelte, angular and feliz; Phoenix (no client row model) and Flutter (no JS runtime) reject it with `loom.target-unsupported#datagrid` — use `Table`, whose sort and paging are server-driven there. The 15 JS packs each ship a `primitive-data-grid.hbs` for the chrome. Full design notes: [page-metamodel.md §9.1](../page-metamodel.md).
 
@@ -1372,7 +1413,9 @@ The list key is the loop index (`tagIdx` / `$index`). Inline stdlib collection o
 
 ## `match` in markup — the ternary/block split
 
-`match { pred => value, … else => value }` is the predicate-arm conditional. In body position it is where React and everyone else part ways: React renders a markup-valued ternary, the rest emit block control flow. A bare identifier before `=>` parses as a **lambda** (`submitted => …` is `param => body`), so write the comparison out (`submitted == true =>`).
+`match { pred => value, … else => value }` is the predicate-arm conditional; without `else` it shows nothing when no arm holds. In body position it is where React and everyone else part ways: React renders a markup-valued ternary, the rest emit block control flow. A bare identifier before `=>` parses as a **lambda** (`submitted => …` is `param => body`), so write the comparison out (`submitted == true =>`).
+
+`match status { Draft => Badge { … }, Done => Text { … } }` branches markup on an enum value. Every value needs an arm, or the `match` ends in `else` (`loom.match-non-exhaustive`).
 
 ```ddd
 match {

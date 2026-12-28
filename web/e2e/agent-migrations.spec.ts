@@ -10,7 +10,7 @@
 // it needs the npm registry and jsdelivr and self-skips without them.
 
 import { expect, type Page, test } from "./_test";
-import { browserCanReachNetwork, waitForPlaygroundReady } from "./_helpers";
+import { browserCanReachNetwork, recordedEntries, waitForPlaygroundReady } from "./_helpers";
 
 const OTHER_MODEL = `context Ops {
   aggregate Ticket { subject: string }
@@ -69,10 +69,15 @@ test("live chat: status, a refused record, and a record that writes the workspac
   const records = card(page, "loom_migration_record");
   await expect(records).toHaveCount(2);
   await expect(records.nth(0)).toContainText("not the model in the workspace");
-  await expect(records.nth(1)).toContainText("recorded 1");
+  await expect(records.nth(1)).toContainText(/recorded \d+$/);
 
-  // The entry is the badge's and the Migrations tab's: the badge clears.
+  // The entries are the badge's and the Migrations tab's: the badge clears, and
+  // the tab holds as many as the card reported.
   await expect(badge).toHaveCount(0, { timeout: 60_000 });
+  const entries = await recordedEntries(page);
+  expect(entries).toBeGreaterThan(0);
+  await page.getByTestId("devtools-tab-agent").click();
+  await expect(records.nth(1)).toContainText(new RegExp(`recorded ${entries}$`));
 });
 
 test("live chat: apply boots the backend and applies the recorded migration", async ({ page }) => {
@@ -89,8 +94,14 @@ test("live chat: apply boots the backend and applies the recorded migration", as
   ]);
   await send(page, "Record and apply the initial migration.", 900_000);
 
-  await expect(card(page, "loom_migration_record")).toContainText("recorded 1");
-  await expect(card(page, "loom_migration_apply")).toContainText("booted, 1 applied", {
+  const entries = await recordedEntries(page);
+  expect(entries).toBeGreaterThan(0);
+  await page.getByTestId("devtools-tab-agent").click();
+  await expect(card(page, "loom_migration_record")).toContainText(
+    new RegExp(`recorded ${entries}$`),
+  );
+  // The one backend's database takes every recorded entry.
+  await expect(card(page, "loom_migration_apply")).toContainText(`booted, ${entries} applied`, {
     timeout: 600_000,
   });
   // The strip agrees: the backend is booted and nothing is pending.

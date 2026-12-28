@@ -1,7 +1,9 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
-import { useNavigate, Link as RouterLink } from "react-router";
+import { Link as RouterLink } from "react-router";
+import { useNavigate } from "../../lib/page-per-path";
 import { t } from "../../i18n";
+import { SortHeader, ariaSort } from "../../lib/sort-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,7 +26,6 @@ export default function CustomerList() {
       <div className="flex flex-row flex-wrap items-center justify-between gap-4" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
         <h2 className="text-2xl font-semibold tracking-tight">{t("Customers.Customer.name.other", "Customers")}</h2>
         <Button onClick={() => navigate("/customers/new")} data-testid="customers-list-create">{t("WebApp.page.List.button.cq54sn", "New customer")}</Button>
-    
       </div>
       <>
         { customers.isLoading && (
@@ -42,15 +43,15 @@ export default function CustomerList() {
         ) }
         { customers.data && customers.data.items.length > 0 && (
           <div className="rounded-lg border bg-card p-4 shadow-sm">
-            <><Table>
+            <><Table sticky>
               <TableHeader>
                 <TableRow>
-                  <TableHead aria-sort={ sortKey === "username" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "username") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("username"); setSortDir("asc"); } }}>{t("Customers.Customer.field.username", "Username")}<span aria-hidden="true">{sortKey === "username" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
-                  <TableHead aria-sort={ sortKey === "email" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "email") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("email"); setSortDir("asc"); } }}>{t("Customers.Customer.field.email", "Email")}<span aria-hidden="true">{sortKey === "email" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
-                  <TableHead aria-sort={ sortKey === "age" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "age") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("age"); setSortDir("asc"); } }}>{t("Customers.Customer.field.age", "Age")}<span aria-hidden="true">{sortKey === "age" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
+                  <TableHead aria-sort={ariaSort("username", sortKey, sortDir)}><SortHeader field="username" sortKey={sortKey} sortDir={sortDir} onSort={(key, dir) => { setSortKey(key); setSortDir(dir); }}>{t("Customers.Customer.field.username", "Username")}</SortHeader></TableHead>
+                  <TableHead aria-sort={ariaSort("email", sortKey, sortDir)}><SortHeader field="email" sortKey={sortKey} sortDir={sortDir} onSort={(key, dir) => { setSortKey(key); setSortDir(dir); }}>{t("Customers.Customer.field.email", "Email")}</SortHeader></TableHead>
+                  <TableHead aria-sort={ariaSort("age", sortKey, sortDir)}><SortHeader field="age" sortKey={sortKey} sortDir={sortDir} onSort={(key, dir) => { setSortKey(key); setSortDir(dir); }}>{t("Customers.Customer.field.age", "Age")}</SortHeader></TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="[&>tr:nth-child(even):not(:hover)]:bg-muted/40">
                 { customers.data.items.map((row) => (
                   <TableRow key={ row.id } data-testid={ ("customers-row-" + row.id) }>
                     <TableCell><RouterLink to={("/customers/" + String(row.id))} className="text-primary hover:underline">{row.display}</RouterLink>

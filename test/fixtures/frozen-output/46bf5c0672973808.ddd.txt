@@ -14,7 +14,7 @@ system P {
       policy { read Order requires currentUser.role == admin }
     }
   }
-  api SalesApi has routes(of: D) { urlStyle: resource }
+  api SalesApi has routes(of: D)
   user { id: string  role: string }
   auth { provider: keycloak  enforcement: opt }
   storage pg { type: postgres }

@@ -18,7 +18,7 @@ system HandlerReadSources {
       }
       event Sold { product: Product id, total: money, at: datetime, rate: decimal, split: money[], shares: decimal[], bonus: money?, mark: Price }
       channel Sales { carries: Sold  delivery: broadcast  retention: ephemeral }
-      projection Takings keyed by product {
+      projection Takings key: product {
         product: Product id
         total: money
         rate: decimal
@@ -87,6 +87,20 @@ system HandlerReadSources {
       queryHandler TotalOfHandler(q: TotalOf): money { let r = Takings.get(q.product)  return r.total }
       query TotalAgain { product: Product id }
       queryHandler TotalAgainHandler(q: TotalAgain): money { let t = send TotalOf { product: q.product }  return t }
+      // A list of records, bound from a sent query and computed on.
+      payload Line { name: string, price: money, since: datetime }
+      query LinesOf { product: Product id }
+      queryHandler LinesOfHandler(q: LinesOf): Line[] {
+        let p = Product.get(q.product)
+        return [Line { name: p.name, price: p.price.amount, since: p.price.since },
+                Line { name: "gift wrap", price: money("0.25"), since: p.price.since }]
+      }
+      payload LineSum { count: int, total: money, first: string, since: datetime }
+      query LinesAgain { product: Product id }
+      queryHandler LinesAgainHandler(q: LinesAgain): LineSum {
+        let l = send LinesOf { product: q.product }
+        return LineSum { count: l.count, total: l.sum(x => x.price), first: l.first().name, since: l.first().since }
+      }
       query DueOf { product: Product id }
       queryHandler DueOfHandler(q: DueOf): money { let i = Payout.instance(q.product)  return i.due + i.due }
     }
@@ -102,6 +116,8 @@ system HandlerReadSources {
     route GET "/catalog/amounts" send Catalog.AmountsHandler
     route GET "/catalog/total/{product}" send Catalog.TotalOf
     route GET "/catalog/total-again/{product}" send Catalog.TotalAgain
+    route GET "/catalog/lines/{product}" send Catalog.LinesOf
+    route GET "/catalog/lines-again/{product}" send Catalog.LinesAgain
     route GET "/catalog/due/{product}" send Catalog.DueOf
   }
   storage primary { type: postgres }
@@ -163,6 +179,17 @@ system HandlerReadSources {
     expect(board.tip).toBe(null)
     expect(board.bonus).toBe(null)
     expect(board.mark.amount).toBe("4.5000")
+  }
+
+  test e2e "a sent query's list of records is computed on as domain values" against d {
+    as { id: "m", role: "manager" }
+    let p = ShopApi.createProduct(name: "Cup", price: { amount: "4.5", since: "2026-01-02T03:04:05Z" }, cost: "3")
+    expect(ShopApi.linesOfHandler(product: p.id).length).toBe(2)
+    let sum = ShopApi.linesAgainHandler(product: p.id)
+    expect(sum.count).toBe(2)
+    expect(sum.total).toBe("4.7500")
+    expect(sum.first).toBe("Cup")
+    expect(sum.since).toBe("2026-01-02T03:04:05Z")
   }
 
   test e2e "a list in a GET request arrives as a list, however long" against d {

@@ -11,7 +11,7 @@ system ConsumedFoldSys {
       }
       event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
-      projection OrderBoard keyed by order {
+      projection OrderBoard key: order {
         order: Order id
         placed: int
         on(e: OrderPlaced) { placed := placed + 1 }

@@ -62,6 +62,7 @@ import {
   isPostfixChain,
   isProperty,
   isQueryHandler,
+  isRetrieval,
   isTestBlock,
   isThisRef,
   isWithStmt,
@@ -69,9 +70,11 @@ import {
   type Model,
   type NameRef,
 } from "../generated/ast.js";
+import { originOf } from "../macro-origin.js";
 import { stdFunctions } from "../stdlib.js";
 import { typingFor } from "../typing/shared.js";
 import { modelContents } from "./model-contents.js";
+import { notCallable } from "./value-sites.js";
 
 // Magic identifiers resolvable in an expression with no declaration node.
 // `currentUser` is backed by the system `user { … }` block; `permissions`
@@ -285,6 +288,30 @@ function unboundHere(node: AstNode): boolean {
   return !isNameRef(node) || typing.bindingAt(node, node.name) === undefined;
 }
 
+/** `date("2030-01-01")`: the head of a call that no function, operation,
+ *  constructor or built-in answers, though something of that name is declared
+ *  elsewhere (a field of another aggregate, a parameter).  A name that stands
+ *  for something in this scope which cannot be called is
+ *  `loom.unknown-name#not-callable`'s, and a macro's copy of an expression is
+ *  judged where the author wrote it. */
+function callsNothing(node: AstNode): boolean {
+  const chain = node.$container;
+  if (originOf(node)) return false;
+  if (!isNameRef(node) || MAGIC_NAMES.has(node.name) || !isPostfixChain(chain)) return false;
+  const call = chain.suffixes[0];
+  if (node.$containerProperty !== "head" || !isCallSuffix(call)) return false;
+  // `Order.all(Coded(code))`: a retrieval's call is a query, which has no type.
+  const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
+  if (ctx && contextMembers(ctx).some((m) => isRetrieval(m) && m.name === node.name)) return false;
+  const t = typingFor(node).synthAt(call);
+  return (
+    t?.kind === "unknown" &&
+    t.cause === "unresolved-name" &&
+    notCallable(node, node.name, typingFor(node).bindingAt(node, node.name)?.origin, call) ===
+      undefined
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Suggested-fix hint — nearest in-scope name by Levenshtein distance.
 // ---------------------------------------------------------------------------
@@ -413,7 +440,7 @@ export function checkUnknownNameRefs(
     const name = stmtHead ? (node as LValue).head : (node as NameRef).name;
     if (universe.has(name)) {
       // Declared somewhere, though not where this reference stands.
-      if (stmtHead || inSkippedZone(node) || !unboundHere(node)) continue;
+      if (stmtHead || inSkippedZone(node) || !(unboundHere(node) || callsNothing(node))) continue;
     } else if (
       stmtHead
         ? inSkippedZone(node)
@@ -421,6 +448,14 @@ export function checkUnknownNameRefs(
           (inSkippedZone(node) ||
             (!isBodyCallHead(node) && (inHandler(node) || !unboundHere(node))))
     ) {
+      continue;
+    }
+    if (name === "date" && !stmtHead && callsNothing(node)) {
+      accept("error", diagMessage("loom.unknown-name#date-call"), {
+        node,
+        property: "name",
+        code: "loom.unknown-name",
+      });
       continue;
     }
     const hint = suggest(name, node);

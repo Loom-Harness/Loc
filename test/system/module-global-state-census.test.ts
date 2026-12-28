@@ -67,6 +67,11 @@ interface Pin {
 
 // key = "<file>:<identifier>"
 const PINNED: Record<string, Pin> = {
+  "src/macros/expander.ts:_expandedRoots": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakSet of the AST root nodes the expander has written into; a re-parse produces a fresh root, which expands afresh.",
+  },
   "src/ir/contract/allowlist.ts:DENIED": {
     discipline: "build-once-cache",
     reason:
@@ -96,6 +101,11 @@ const PINNED: Record<string, Pin> = {
     discipline: "keyed-cache",
     reason:
       "WeakMap keyed by the enriched system (or a tenancy's view of it), which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
+  },
+  "src/ir/plan/long-widening.ts:views": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by the system it rewrites, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
   },
   "src/ir/plan/disclosures.ts:tagScopes": {
     discipline: "keyed-cache",
@@ -226,6 +236,11 @@ const PINNED: Record<string, Pin> = {
     discipline: "scoped-restore",
     reason:
       "Per-validation-run contents cache: `withModelContentsCache` installs a fresh map for one synchronous `DddValidator.check` and clears it in a `finally` (a nested call reuses the outer map); outside a run `modelContents` walks fresh.",
+  },
+  "src/generator/_i18n/rule-text.ts:live": {
+    discipline: "scoped-restore",
+    reason:
+      "`withLiveRuleTexts` saves the previous value and restores it in a `finally`; `namedRuleText` only reads it.",
   },
   "src/generator/_i18n/source-text.ts:active": {
     discipline: "scoped-restore",

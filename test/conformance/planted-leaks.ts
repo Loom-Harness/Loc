@@ -131,6 +131,57 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
       },
     ],
   },
+  {
+    name: "unverified token",
+    breaks: "sign-in reads a token's claims without checking its signature, issuer or expiry",
+    rule: "authn: d is `auth: required`; POST /api/workflows/note_title answers no caller without a valid token",
+    edits: [
+      {
+        file: "platform/auth/oidc.ts",
+        find: "await jwtVerify(token, await getJwks(), VERIFY_OPTIONS)",
+        replace:
+          '{ payload: JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString()) }',
+      },
+    ],
+  },
+  {
+    name: "reference to another tenant's row",
+    breaks: "a Payment may name an Invoice of another tenant",
+    rule: "reference: Payment.invoice admits only the caller's Invoice rows (tenantOwned)",
+    sweep: "reference write Payment.invoice POST /api/payments",
+    edits: [
+      {
+        file: "billing/payment.repository.ts",
+        find: "and(inArray(schema.invoices.id, fresh), invoiceScope({ by: this.#work.caller }))",
+        replace: "inArray(schema.invoices.id, fresh)",
+      },
+    ],
+  },
+  {
+    name: "ignored If-Match",
+    breaks: "a write to an Invoice with a stale If-Match goes through",
+    rule: "concurrency: Invoice — a write honours If-Match",
+    edits: [
+      {
+        file: "billing/dispatch.ts",
+        find: "parseIfMatch(concurrency.ifMatch, invoice.rowVersion)",
+        replace: "invoice.rowVersion",
+        everywhere: true,
+      },
+    ],
+  },
+  {
+    name: "field lost in an update",
+    breaks: "an Invoice update that leaves amountDue out sets it to zero",
+    rule: "merge-patch: Invoice's update keeps a field the body leaves out",
+    edits: [
+      {
+        file: "billing/invoice.gates.ts",
+        find: "patch.amountDue === undefined ? writable(invoice).amountDue : patch.amountDue",
+        replace: "patch.amountDue ?? 0",
+      },
+    ],
+  },
 ];
 
 /** The plants on the member model (`member-model.ts`): gates that read the

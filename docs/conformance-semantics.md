@@ -1968,6 +1968,7 @@ the conforming backends, and the fix that established it.
   | a `money` string outside node's grammar `^-?[0-9]+(\.[0-9]+)?$` — `"1.2.3"`, `"twelve"`, **`"12,50"`** | `Invalid decimal: "12,50"` |
   | a `money` string whose integer part overflows `NUMERIC(19,4)` | `Money out of range: "…"` |
   | an `int` literal outside int32 — `3000000000`, `-3000000000` | `Integer out of range` |
+  | a `long`, sent as its decimal digits, outside int64 — `"9223372036854775808"` | `Integer out of range` |
 
   The money grammar admits no grouping, no exponent, no leading `+` and no
   surrounding whitespace, so `"12,50"` is never 1250 and never 12.5.
@@ -1997,8 +1998,8 @@ the conforming backends, and the fix that established it.
   answers it at the converted `$.n` path. .NET's money parse is gated by
   `WireFormatException.IsMoneyGrammar`, a hand loop of node's regex, before a
   `TryParse` whose style admits only what the grammar does.
-- **Not part of the guarantee (named).** `long` keeps its ruled ceiling
-  (`D-LONG-AVG-DEFAULTS`: node refuses past 2^53−1, the others carry int64); a
+- **Not part of the guarantee (named).** `long` crosses the wire on node only
+  (`D-LONG-AVG-DEFAULTS`: the frozen backends refuse it at generation); a
   fractional value for an `int` is refused on every backend but its message is
   each framework's.
 - **Conforms.** node, dotnet, dapper, java, python, elixir, mikroorm.
@@ -2158,6 +2159,9 @@ the conforming backends, and the fix that established it.
     row loads (422, `Validation failed`);
   - any other value sets the field.
 
+  A workflow's `send Update<Agg> { … }` is the same patch: a field it leaves out
+  keeps the stored value, and one written `null` clears.
+
   The handler loads the row, passes the stored value for every absent key and
   calls the operation as before, so its gates, invariants, lifecycle stamps and
   `If-Match` check (RS-46) run unchanged.  A `requires` that reads a parameter
@@ -2268,9 +2272,8 @@ the conforming backends, and the fix that established it.
   `ApiExceptionAdvice`; .NET renders `checked(...)`, mapped from
   `OverflowException` by `DomainExceptionFilter`. EF-query and Ecto-query
   filter renderings are unchecked (the database evaluates them).
-- **Not part of the guarantee (named).** `long` keeps its ruled node ceiling
-  (`D-LONG-AVG-DEFAULTS`): node refuses a `long` result past 2^53−1, the other
-  four past int64. The refusal carries no `errors[]` pointer.
+- **Not part of the guarantee (named).** The refusal carries no `errors[]`
+  pointer.
 - **Conforms.** node, dotnet, java, python, elixir.
 - **Provenance.** #3585 (owner ruling 2026-11-03). Tier: **static** —
   `test/generator/_expr/checked-int.test.ts`.
@@ -2294,6 +2297,43 @@ the conforming backends, and the fix that established it.
   database's own error, a 500.
 - **Provenance.** #8307, #8309, #8329. Tier: **behavioral** —
   `test/behavioral/wire-golden/stored-number-range.json`.
+
+### RS-50 · A request key the route does not declare is a 422 at that key, never dropped
+- **Guarantee.** An HTTP request carries only what its route reads. A query key
+  the route does not declare, or a field its JSON body record does not declare,
+  is refused with `field.unknown` at that key. The answer names the key and
+  lists the accepted ones, in the message and in `params: { field, accepted }`,
+  beside the other faults of the same input (a misspelt field also leaves a
+  required one missing). Nested records, lists of records and the matching arm
+  of a union are checked the same way. An answer lists at most 20 such keys.
+- **A field the route does not write.** Where the route is one aggregate's
+  create or operation, a body field the aggregate's response record has and the
+  route does not take (`id`, `rowVersion`, a `managed` field) is refused with
+  `field.read-only` instead, in the same shape: it exists and cannot be set
+  here. The answer is the same for every caller, so it never confirms a name a
+  caller may not see: an `internal`, `secret` or `mask unless` field is refused
+  as `field.unknown`. So is every field but `id` and `rowVersion` where not all
+  callers of the route may read the record: its by-id read has a gate, asks for
+  a sign-in the route does not, or is not served, or a `deny`, a conditional
+  read level or a filter on `currentUser` leaves some callers without a row.
+- **What the runtime reads.** `page`, `pageSize`, `sort` and `dir` are declared
+  by the routes that page. The `tenant` query parameter is accepted on the
+  link-only `GET` routes that read it, and nowhere else. Headers are not checked.
+- **Trigger.** `GET /api/orders?status=open` on a list with no such parameter;
+  `POST /api/orders {"code": "A", "colour": "red"}`.
+- **Observable.** `422`, `errors: [{ pointer: "/status", code: "field.unknown",
+  params: { field: "status", accepted: ["page", "pageSize", "sort", "dir"] } }]`.
+- **Not part of the guarantee (named).** A route whose body is a `raw body` or a
+  form: a foreign client dictates that format, so what it adds, to the body or
+  the query, is ignored. A route that takes no body, such as an operation
+  without parameters or a `DELETE`, reads none and accepts any (RS-39); its
+  query is checked.
+  An event and a stored row are not requests, so a key that another version of
+  the model wrote is still accepted.
+- **Conforms.** node (both persistence adapters). The frozen backends drop the
+  key.
+- **Provenance.** #3868. Tier: **behavioral** — `test/behavioral/unknown-input.mjs`,
+  since the typed client of a `test e2e` block cannot send such a key.
 
 ## Adding a rule
 

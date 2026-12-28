@@ -31,7 +31,7 @@ const SRC = `
           return o.id
         }
 
-        workflow makeTask transactional {
+        workflow makeTask transactional: default {
           create(title: string) {
             send CreateTask { title: title, priority: Normal }
           }

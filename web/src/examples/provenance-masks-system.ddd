@@ -122,7 +122,7 @@ system Payroll {
       criterion TopPerformers(min: int) of Employee = this.rating >= min
       criterion HighEarners of Employee = this.salary >= 100000
 
-      workflow closeMonth transactional {
+      workflow closeMonth transactional: default {
         create(department: Department id) requires currentUser.role == hr || currentUser.role == admin {
           send StartMonth { id: department }
           let staff = Employee.all(InDepartment(department), page: { offset: 0, limit: 500 })
@@ -278,7 +278,7 @@ system Payroll {
     dataSources: [staffState], port: 3000,
     auth: required
   }
-  deployable webApp { platform: web design: shadcn targets: api ui: PayrollWeb { PayrollApi: api } port: 3001 }
+  deployable webApp { platform: web design: shadcn targets: api ui: PayrollWeb { PayrollApi: api } port: 3001 auth: ui }
 }
 
 language Domain {

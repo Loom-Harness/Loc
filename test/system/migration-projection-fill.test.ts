@@ -12,7 +12,7 @@ import type { MigrationWarning } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseValid } from "../_helpers/parse.js";
 
-const BOARD = `projection OrderBoard keyed by order {
+const BOARD = `projection OrderBoard key: order {
         order: Order id
         total: int = 0
         label: string?
@@ -146,7 +146,7 @@ describe("a fill step the model cannot honour", () => {
 // value the fill computes from the stored row under its key, else what a new
 // row starts with.
 describe("a field added to a folded projection a chain already records", () => {
-  const WIDE = `projection OrderBoard keyed by order {
+  const WIDE = `projection OrderBoard key: order {
         order: Order id
         total: int = 0
         label: string?
@@ -214,7 +214,7 @@ system Shop {
       ${
         o.name === undefined
           ? ""
-          : `projection ${o.name} keyed by org {
+          : `projection ${o.name} key: org {
         org: Orgs.Org id
         total: int
         ${o.events === "" ? "" : 'label: string = "none"'}

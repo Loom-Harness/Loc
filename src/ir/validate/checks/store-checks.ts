@@ -1,7 +1,7 @@
 // -------------------------------------------------------------------------
 // Store checks (named-actions-and-stores.md §3, Stage 5) — gates on the
 // fully-resolved `StoreIR` + the page/component action bodies that reference
-// stores.  Four codes:
+// stores:
 //
 //   loom.store-action-view-effect    — a store action calls a view-scoped
 //        effect (`navigate`/`toast`); those need a router/socket only a
@@ -12,6 +12,9 @@
 //   loom.store-state-inline-write     — a page/component action writes a store
 //        field inline (`Cart.lines := …`); store state changes only inside
 //        store actions (§3.1, encapsulation).
+//   loom.store-current-user-unbound   — a store action reads `currentUser` on a
+//        frontend whose store module binds no session (react / vue / svelte /
+//        angular / flutter); the page passes the value as a parameter.
 //   (The former loom.store-lifetime-unsupported gate is retired — the
 //        `persist: memory|local|session|url` ladder now ships on every
 //        frontend; a bad value is caught at the AST tier as
@@ -44,6 +47,7 @@ import {
   platformHasUiScope,
   platformUiOwnedBy,
 } from "../../../util/target-capabilities.js";
+import { awaitedWrite } from "../../plan/awaited-result.js";
 import type {
   ComponentIR,
   EnrichedLoomModel,
@@ -51,6 +55,7 @@ import type {
   StmtIR,
   StoreIR,
 } from "../../types/loom-ir.js";
+import { stmtUsesCurrentUser } from "../../types/loom-ir.js";
 import { allHostBodies } from "../../util/bodies.js";
 import { classifyFelizAsyncEffect } from "../../util/feliz-async-effect.js";
 import { felizPersistCodec } from "../../util/feliz-persist-codec.js";
@@ -76,9 +81,13 @@ const SERVER_PROCESS_STORES = frameworksWithScope("stores:server-process");
  *  render a store initializer through their own expression emitters. */
 const JS_STORE_FRAMEWORKS = new Set(["react", "vue", "svelte", "angular"]);
 
+/** The frontends whose store module has no session in scope: Feliz reads it off
+ *  the program's one model, so it is not among them. */
+const SESSIONLESS_STORE_FRAMEWORKS = new Set([...JS_STORE_FRAMEWORKS, "flutter"]);
+
 // View-scoped effect builtins — illegal inside a store action (§3.2).  Mirrors
 // `VIEW_EFFECT_BUILTINS` in ui-checks.ts (a store has no router/socket).
-const VIEW_EFFECT_BUILTINS = new Set<string>(["navigate", "toast", "signOut"]);
+const VIEW_EFFECT_BUILTINS = new Set<string>(["navigate", "toast", "signOut", "signIn"]);
 
 /** Render a `StoreIR.lifetime` enum back to its `persist:` source keyword for
  *  diagnostics (`persistLocal` → `local`). */
@@ -138,6 +147,30 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
             message: diagMessage("loom.store-init-not-constant", {
               name: f.name,
               kind: bad.kind,
+            }),
+            source: where,
+          });
+        }
+      }
+    }
+
+    // loom.store-current-user-unbound
+    const sessionless = new Set<string>();
+    for (const d of sys.deployables)
+      for (const { ui, fw } of mountedUis(sys, d))
+        if (SESSIONLESS_STORE_FRAMEWORKS.has(fw)) sessionless.add(ui.name);
+    for (const ui of sys.uis) {
+      if (!sessionless.has(ui.name)) continue;
+      for (const store of ui.stores) {
+        for (const action of actionsOf(store)) {
+          if (!action.body.some(stmtUsesCurrentUser)) continue;
+          const where = `store '${store.name}'`;
+          diags.push({
+            severity: "error",
+            code: "loom.store-current-user-unbound",
+            message: diagMessage("loom.store-current-user-unbound", {
+              where,
+              name: action.name,
             }),
             source: where,
           });
@@ -532,35 +565,13 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
       }
     }
 
-    // loom.async-effect-subject-unsupported — the TARGET-AGNOSTIC gate on the
-    // awaited SUBJECT (audit F66).
-    //
-    // `match await <subject> { … }` lowers to a `variant-match` statement, and
-    // EVERY frontend renderer resolves the subject the same way: an aggregate
-    // instance operation, optionally api-qualified.  None of them renders
-    // anything else — and each failed differently, none of them honestly:
-    //
-    //   react / vue / svelte / angular — `walker-core`'s `tryDetectApiHook`
-    //     returns nothing, so the target emits `await Promise.reject(new
-    //     Error("no remote op for variant-match"))`: a guaranteed unhandled
-    //     rejection on every invocation, from a `.ddd` reporting `0 error(s),
-    //     0 warning(s)`.  The fallback is commented as "a typed placeholder …
-    //     so the statement is never dropped" — the intent was to avoid a silent
-    //     drop and the result was a runtime bomb.
-    //   phoenixLiveView — `heex-walker-core`'s `renderVariantMatchStmt` THROWS
-    //     at codegen ("a subject the LiveView emitter cannot resolve to an
-    //     aggregate operation"), i.e. a generator crash on a validated model.
-    //   feliz / flutter — honestly refused, but behind a PLATFORM check, which
-    //     is what made the same model legal on React and illegal on Feliz.
-    //
-    // `classifyFelizAsyncEffect` (`ir/util/feliz-async-effect.ts`) was already
-    // an IR-pure, target-neutral classifier of exactly this predicate; this is
-    // the promotion the audit asked for, not a new analysis.  It stays the
-    // owner of a bad statement SUBJECT: the statement form's `subjectType` is
-    // a union only for the supported awaited-op shape (typed by the single
-    // typing pass, M-T5.47; gated by M-T5.43 V14), so `validateVariantMatch` runs the variant
-    // gates on a union subject and leaves every other subject to this
-    // SHAPE-based gate, which needs no type resolution.
+    // loom.async-effect-subject-unsupported — the awaited SUBJECT is no write an
+    // api routes: a read, a plain value, or a name that resolves to nothing.
+    // No frontend has a request to send for it.  A frozen ui renders only the
+    // aggregate operations (`classifyFelizAsyncEffect`); any other routed write
+    // is refused there by `loom.target-frozen-unsupported`
+    // (`match:routedWrite@ui`).  This gate owns a bad subject, so
+    // `validateVariantMatch` leaves one to it and a line draws one diagnostic.
     //
     // Scoped by the SET of mounted ui names, not by deployable × ui: two
     // deployables can serve the same bundle (a `web` deployable rendering the ui its
@@ -582,13 +593,14 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
       }[] = [
         ...ui.pages.map((p) => ({ where: `page '${p.name}'`, actions: actionsOf(p) })),
         ...ui.components.map((c) => ({ where: `component '${c.name}'`, actions: actionsOf(c) })),
+        ...ui.stores.map((s) => ({ where: `store '${s.name}'`, actions: actionsOf(s) })),
       ];
       for (const host of hosts) {
         for (const action of host.actions) {
           forEachStmt(action.body, (st) => {
             if (st.kind !== "variant-match") return;
             const cls = classifyFelizAsyncEffect(st, apiParamNames, aggregateNames);
-            if (cls.supported) return;
+            if (cls.supported || awaitedWrite(sys, st.subject)) return;
             const where = `${host.where} action '${action.name}'`;
             diags.push({
               severity: "error",

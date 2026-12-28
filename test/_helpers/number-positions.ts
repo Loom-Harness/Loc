@@ -130,7 +130,7 @@ export const NUMBER_POSITIONS: readonly NumberPosition[] = [
   },
   {
     what: "a service's argument",
-    admittedBy: "checkCallChain",
+    admittedBy: "checkDeclarationCall",
     ctx: `domainService Svc { operation s(m: T): T { return m } } ${handler("let z = Svc.s(N)  r.set(z)").ctx}`,
     routes: handler("").routes!,
   },
@@ -148,9 +148,22 @@ export const NUMBER_POSITIONS: readonly NumberPosition[] = [
   },
   {
     what: "a port's argument",
-    unjudged: "#8793",
+    admittedBy: "checkDeclarationCall",
     ctx: `port Bank { read quote(m: T): T } ${handler("let z = Bank.quote(N)  r.set(z)").ctx}`,
     deployable: "adapters: [Desk],",
+    routes: handler("").routes!,
+  },
+  {
+    what: "a port's argument, in a call of its own",
+    admittedBy: "checkDeclarationCall",
+    ctx: `port Bank { effect ping(m: T) } ${handler("Bank.ping(N)").ctx}`,
+    deployable: "adapters: [Desk],",
+    routes: handler("").routes!,
+  },
+  {
+    what: "a service's argument, in a call of its own",
+    admittedBy: "checkDeclarationCall",
+    ctx: `domainService Svc { operation s(m: T): T { return m } } ${handler("Svc.s(N)").ctx}`,
     routes: handler("").routes!,
   },
   {
@@ -226,7 +239,7 @@ export const NUMBER_POSITIONS: readonly NumberPosition[] = [
   {
     what: "a sum into a fold's total",
     admittedBy: "checkAssignment",
-    ctx: "projection Pr keyed by h { h: H id  t: T = 0  on(e: Paid) { t += N } }",
+    ctx: "projection Pr key: h { h: H id  t: T = 0  on(e: Paid) { t += N } }",
   },
   {
     what: "an event's field",
