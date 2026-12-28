@@ -77,7 +77,7 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
   it("the stream scope helper renders the tenancy restriction over the metadata column", () => {
     expect(scopes).toContain("export function ledgerStreamScope(");
     expect(scopes).toContain(
-      `drops(use, "tenantOwned") ? undefined : eq(schema.mainEvents.tenant, whose(use).operatingTenant)`,
+      'drops(use, "tenantOwned") ? undefined : and((whose(use).operatingTenant != null ? sql`true` : sql`false`), eq(schema.mainEvents.tenant, whose(use).operatingTenant))',
     );
     expect(scopes).toContain("export function bookStreamScope(");
   });

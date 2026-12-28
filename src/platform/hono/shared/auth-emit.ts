@@ -849,6 +849,8 @@ async function tenantContextFor(homeTenant: string, requested: string | undefine
     !admission
       ? "return null;"
       : [
+          "// A text that is no id names no tenant.",
+          `if (!${UUID_TEXT}.test(requested)) return null;`,
           "if (orgRegistry === null) return null;",
           ...admission.by.flatMap(admittedBy),
           "return null;",
@@ -1554,6 +1556,9 @@ function renderSystemPrincipal(
     "}",
   );
 }
+
+/** The shape of a tenant's id, as a regular expression in the emitted code. */
+const UUID_TEXT = "/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i";
 
 /** The tenant the principal `user` works in, as an expression over it; null when it
  *  has none. */

@@ -769,6 +769,34 @@ aggregate applies no tenant filter, so it is refused with
 `ignoring tenantOwned`; a declared `find`, the list and the by-id read are
 scoped.
 
+## Comparing tenants
+
+A caller can work without a tenant (a token without the claim, a request that names none,
+a timer), and a row can name none. They share nothing: a compare with the caller's tenant
+is false without a tenant.
+
+| Written | Holds |
+|---|---|
+| `row.org == currentTenant` | the caller has a tenant and the row names it |
+| `row.org != currentTenant` in a body | wherever `==` does not |
+| `this.org != currentTenant` in a filter, a criterion, a gate or a mask | both have a tenant and they differ |
+
+The same holds for the tenancy's claim (`currentUser.tenantId`), for a local bound to
+either, and where the tenant arrives as an argument (`criterion Of(org: Org id) of Card =
+this.org == org`). The rule is part of the model a live backend is emitted from, so a
+table, a document and a stream answer the same rows on both adapters:
+
+```ddd
+filter this.org == currentTenant
+```
+
+```ts
+and((user.operatingTenant != null ? sql`true` : sql`false`), eq(schema.papers.org, user.operatingTenant))
+```
+
+A compare with `null` asks whether there is a tenant and is left as written. So is the
+tenant filter of a `tenantOwned` aggregate stored in a table, whose column is never null.
+
 ## Which tables name a tenant
 
 Every table of a `node` deployable is in one of three classes. The model decides

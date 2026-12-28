@@ -732,7 +732,7 @@ function allOfOrTrue(terms: readonly ExprIR[]): ExprIR {
   return terms.length === 0 ? TRUE : allOf(terms);
 }
 
-function allOf(terms: readonly ExprIR[]): ExprIR {
+export function allOf(terms: readonly ExprIR[]): ExprIR {
   return terms.length === 1 ? terms[0]! : join("&&", terms);
 }
 

@@ -899,6 +899,7 @@ function outboxRowEntity(tables: SystemTables): { block: string; schemaName: str
       INT("attempts"),
       TIMESTAMPTZ("deadAt", { nullable: true }),
       TEXT("lastError", { nullable: true }),
+      TENANT(RUNTIME_ROW_TENANT, { nullable: true }),
     ],
     tables.schema,
   );

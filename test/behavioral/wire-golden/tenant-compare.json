@@ -1,0 +1,725 @@
+{
+  "case": "tenant-compare",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/papers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/papers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/deeds",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/deeds",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/entries",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/entries",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/papers",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "title": "own"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/deeds",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "org": "<uuid>",
+          "title": "own"
+        }
+      ]
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "org": "<uuid>",
+          "title": "own"
+        }
+      ]
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/papers/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "org": "<uuid>",
+        "title": "own"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/papers/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Paper {id} not found",
+        "instance": "/api/papers/{id}",
+        "params": {
+          "type": "Office.Paper"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/papers",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/deeds",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/papers/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Paper {id} not found",
+        "instance": "/api/papers/{id}",
+        "params": {
+          "type": "Office.Paper"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "DELETE",
+      "path": "/api/papers/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Paper {id} not found",
+        "instance": "/api/papers/{id}",
+        "params": {
+          "type": "Office.Paper"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/deeds/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Deed {id} not found",
+        "instance": "/api/deeds/{id}",
+        "params": {
+          "type": "Office.Deed"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "DELETE",
+      "path": "/api/deeds/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Deed {id} not found",
+        "instance": "/api/deeds/{id}",
+        "params": {
+          "type": "Office.Deed"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/entries/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Entry {id} not found",
+        "instance": "/api/entries/{id}",
+        "params": {
+          "type": "Office.Entry"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/entries/{id}/events",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Entry {id} not found",
+        "instance": "/api/entries/{id}/events",
+        "params": {
+          "type": "Office.Entry"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/dead_letters/office",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/cards/{id}/judge",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/cards/{id}/judge",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "mark": "own",
+        "org": "<uuid>",
+        "title": "own"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "mark": "other",
+        "org": null,
+        "title": "loose"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/cards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "mark": "own",
+            "org": "<uuid>",
+            "title": "own"
+          },
+          {
+            "id": "<volatile:key>",
+            "mark": "other",
+            "org": null,
+            "title": "loose"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/cards/own",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/cards/mine",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/cards/{id}/judge",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/cards/{id}/judge",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "mark": "other",
+        "org": "<uuid>",
+        "title": "own"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "mark": "other",
+        "org": null,
+        "title": "loose"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/cards/own",
+      "status": 200,
+      "body": 0
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/cards/foreign",
+      "status": 200,
+      "body": 0
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/cards/mine",
+      "status": 200,
+      "body": 0
+    },
+    {
+      "seq": 37,
+      "method": "PATCH",
+      "path": "/api/papers",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/papers",
+        "instance": "/api/papers",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/papers",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/papers",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/cards/{id}/judge",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Card {id} not found",
+        "instance": "/api/cards/{id}/judge",
+        "params": {
+          "type": "Office.Card"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/cards/{id}/judge",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Card {id} not found",
+        "instance": "/api/cards/{id}/judge",
+        "params": {
+          "type": "Office.Card"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/cards/{id}/judge",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Card {id} not found",
+        "instance": "/api/cards/{id}/judge",
+        "params": {
+          "type": "Office.Card"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/dead_letters/office",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dead_letters/office",
+        "instance": "/api/dead_letters/office",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/dead_letters/office",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/office",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/dead_letters/office",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/office",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/dead_letters/office/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dead_letters/office/{id}",
+        "instance": "/api/dead_letters/office/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "GET",
+      "path": "/api/dead_letters/office/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/office/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "GET",
+      "path": "/api/dead_letters/office/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/office/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
+      "path": "/api/dead_letters/office/{id}/retry",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/dead_letters/office/{id}/retry",
+        "instance": "/api/dead_letters/office/{id}/retry",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "POST",
+      "path": "/api/dead_letters/office/{id}/retry",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/office/{id}/retry",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/dead_letters/office/{id}/retry",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/office/{id}/retry",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/dead_letters/office/{id}/discard",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/dead_letters/office/{id}/discard",
+        "instance": "/api/dead_letters/office/{id}/discard",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/dead_letters/office/{id}/discard",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/office/{id}/discard",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/dead_letters/office/{id}/discard",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/office/{id}/discard",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

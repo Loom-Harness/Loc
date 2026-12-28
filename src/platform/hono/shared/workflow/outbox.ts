@@ -263,7 +263,14 @@ export function emitOutboxMachinery(
   out.push(...emitOutboxRetention());
   out.push(``);
   if (usingMikro) {
-    out.push(...emitMikroOutboxMachinery(captured, redeliver, settles));
+    out.push(
+      ...emitMikroOutboxMachinery(
+        captured,
+        carriesOrigin ? originOf : undefined,
+        redeliver,
+        settles,
+      ),
+    );
     return out;
   }
   out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf, queued));
@@ -703,6 +710,8 @@ function emitDeliveryRelay(
  *      request, so a reused EntityManager's identity map would grow unbounded. */
 function emitMikroOutboxMachinery(
   captured: string,
+  /** Where the event was raised, when the deployable carries it. */
+  origin: string | undefined,
   redeliver: (indent: string) => string[],
   settles: boolean,
 ): string[] {
@@ -721,6 +730,7 @@ function emitMikroOutboxMachinery(
     `          occurredAt: new Date(),`,
     `          type: event.type,`,
     `          payload: ${captured},`,
+    `          ${RUNTIME_ROW_TENANT}: ${origin === undefined ? "null" : `${origin}?.tenant ?? null`},`,
     `          dispatchedAt: null,`,
     `          attempts: 0,`,
     `          deadAt: null,`,
@@ -747,6 +757,7 @@ function emitMikroOutboxMachinery(
     `          occurredAt: new Date(),`,
     `          type: event.type,`,
     `          payload: ${captured},`,
+    `          ${RUNTIME_ROW_TENANT}: ${origin === undefined ? "null" : `${origin}?.tenant ?? null`},`,
     `          dispatchedAt: null,`,
     `          attempts: 0,`,
     `          deadAt: null,`,

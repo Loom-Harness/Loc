@@ -2,15 +2,14 @@
 // and a list of references.  Every one of their tables carries the tenant and
 // points at its owner with it (docs/tenancy.md).
 system TenantChildRows {
-  roles { admin  clerk }
+  roles { clerk }
   user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org
     context Depot has handlers {
-      aggregate Org has crud { name: string }
-      policy { write Org requires currentUser.role == admin }
+      aggregate Org { name: string }
 
       seed raw {
         Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
@@ -19,7 +18,7 @@ system TenantChildRows {
 
       published valueObject Mark { text: string  weight: int }
 
-      aggregate Truck is tenantOwned has crud { plate: string }
+      aggregate Truck is tenantOwned { plate: string  create(plate: string) { plate := plate } }
 
       aggregate Order is tenantOwned {
         code: string
@@ -37,7 +36,7 @@ system TenantChildRows {
         operation send(truck: Truck id) { trucks += truck }
         operation recall(truck: Truck id) { trucks -= truck }
         operation pack(name: string, mark: Mark) {
-          parcels += Parcel { name: name, marks: [mark], labels: [Label { text: name }] }
+          parcels += Parcel { name: name, marks: [mark, mark with { weight: mark.weight + 1 }], labels: [Label { text: name }] }
         }
         operation unpack(name: string) { parcels -= parcels.where(p => p.name == name).first }
         operation remark(marks: Mark[]) { marks := marks }
@@ -78,6 +77,9 @@ system TenantChildRows {
     expect(less.trucks.count()).toBe(0)
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     expect(DepotApi.getOrderById(id: o.id)).toThrow(404)
+    expect(DepotApi.getTruckById(id: t.id)).toThrow(404)
+    expect(DepotApi.listOrders().total).toBe(0)
+    expect(DepotApi.listTrucks().total).toBe(0)
     expect(DepotApi.packOrder(id: o.id, name: "bag", mark: { text: "grey", weight: 1 })).toThrow(404)
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     DepotApi.destroyOrder(id: o.id)
