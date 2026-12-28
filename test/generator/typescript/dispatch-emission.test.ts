@@ -74,7 +74,7 @@ describe("in-process event dispatch emission", () => {
     expect(schema).toMatch(/attempts: integer\("attempts"\)\.notNull\(\)/);
   });
 
-  it("create starter loads-or-allocates (typed defaults), on continuation routes-or-drops+logs", async () => {
+  it("create starter allocates once per key (typed defaults), on continuation routes-or-drops+logs", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     const wf = files.get("host/workflows.ts") ?? "";
     // The instances' store: load/save + the row type.
@@ -85,13 +85,12 @@ describe("in-process event dispatch emission", () => {
     expect(store).toMatch(/eq\(schema\.orderFulfillments\.orderId, key\)/);
     expect(store).toMatch(/\.onConflictDoUpdate\(\{ target: schema\.orderFulfillments\.orderId/);
 
-    // create: load-or-allocate with a TYPED default for the required saga
+    // create: skip a key that has an instance, else allocate with a TYPED default for the required saga
     // state (`attempts: int` → 0), no cast; saves the row.
     const start = wf.slice(wf.indexOf("orderFulfillmentStartOrderPlaced"));
     expect(start).toMatch(/const key = p\.order;/);
-    expect(start).toMatch(
-      /const state: OrderFulfillmentState = \(await run\.load\(key\)\) \?\? \{ orderId: key, attempts: 0 \};/,
-    );
+    expect(start).toMatch(/const found = await run\.load\(key\);\s*if \(found\) \{/);
+    expect(start).toContain("const state: OrderFulfillmentState = { orderId: key, attempts: 0 };");
     expect(start).toContain("await run.save(state);");
 
     // on: route-to-existing, else drop + log `event_unrouted`.

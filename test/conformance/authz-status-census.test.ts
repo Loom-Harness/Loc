@@ -120,6 +120,8 @@ type Producer403 = {
    *  discriminator (exception class / handler) so a regex that matched the bare
    *  number could not tell a moved arm from a vanished one. */
   statusAt: RegExp;
+  /** The router that must call into `file`, when the arm lives in a shared module. */
+  mountedIn?: { file: string; call: string };
   /** A call `file` must make for its arm to reach `envelopeFile`. */
   producer?: string;
   /** The file carrying the shared 7807 envelope (may be the same file). */
@@ -131,7 +133,8 @@ type Producer403 = {
 
 const SITES_403: Record<Platform, Producer403> = {
   node: {
-    file: "/item.routes.ts",
+    file: "platform/error-answers.ts",
+    mountedIn: { file: "/item.routes.ts", call: "answerErrors(" },
     statusAt: /err instanceof ForbiddenError\)[\s\S]{0,400}?return problem\((\d+), "Forbidden"/,
     // The local `problem` helper hands the arm to the kit's one refusal door,
     // which writes the envelope.
@@ -206,6 +209,9 @@ describe("M-T9.25 round 2, probe 2 — the 403 arm agrees on all five backends",
         ).not.toBeNull();
         expect(Number(m![1]), `${platform}: the Forbidden arm does not answer 403`).toBe(403);
 
+        if (spec.mountedIn) {
+          expect(await fileOf(platform, spec.mountedIn.file)).toContain(spec.mountedIn.call);
+        }
         if (spec.producer) {
           expect(await fileOf(platform, spec.file)).toContain(spec.producer);
         }

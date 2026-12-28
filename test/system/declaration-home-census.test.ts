@@ -25,7 +25,7 @@ const SEARCH =
   /\.(?:find|some|filter|flatMap)\(\s*\(?(\w+)(?::[^)=]*)?\)?\s*=>\s*\1\.(?:aggregates|events|enums|valueObjects|payloads|projections|workflows)\b[^;{}]{0,120}?\.name\s*===/g;
 
 const KNOWN: Readonly<Record<string, number>> = {
-  "src/generator/_walker/walker-model-enriched.ts": 1,
+  "src/generator/_walker/walker-model-enriched.ts": 2,
   "src/ir/enrich/enrichments.ts": 1,
   "src/ir/plan/delivery.ts": 4,
   "src/ir/plan/entry-surface.ts": 1,

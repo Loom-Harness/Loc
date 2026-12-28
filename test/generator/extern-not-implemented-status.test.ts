@@ -100,7 +100,7 @@ describe("an unimplemented `extern` operation answers 501, not 500 `internal`", 
 
   it("the router answers 501 with the stub's message", async () => {
     const files = await generateSystemFiles(WITH_EXTERN);
-    const routes = fileEndingWith(files, "order.routes.ts");
+    const routes = fileEndingWith(files, "platform/error-answers.ts");
     expect(routes).toContain("NotImplementedError");
     expect(routes).toContain("if (err instanceof NotImplementedError) {");
     expect(routes).toContain(

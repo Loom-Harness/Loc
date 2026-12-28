@@ -14,7 +14,10 @@ import { authGateMessage } from "../_walker/i18n-chrome.js";
 /** The hook a file reads the session through, and its `currentUser` line: the
  *  signed-in user, or null in a file a visitor can have on screen.  The claims
  *  are typed loosely, so chained access stays type-clean. */
-export function currentUserBinding(visitors: boolean): { hook: string; line: string } {
+export function currentUserBinding(visitors: boolean): {
+  hook: "useSession" | "useOptionalSession";
+  line: string;
+} {
   return visitors
     ? {
         hook: "useOptionalSession",

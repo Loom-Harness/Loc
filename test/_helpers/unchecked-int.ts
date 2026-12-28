@@ -33,8 +33,7 @@ function splitTop(args: string): [string, string] {
   return [args, ""];
 }
 
-const TS_OPEN =
-  /\(\((__v|value\d*): number\): number => \{ if \(\1 < -?\d+ \|\| \1 > \d+\) throw DomainError\.arithmeticOverflow\(\); return \1; \}\)\(/g;
+const TS_OPEN = /\bchecked(?:Int|Long)\(/g;
 const PY_OPEN = /check_int\(/g;
 const CS_OPEN = /checked\(/g;
 const JAVA_OPEN = /Math\.(add|subtract|multiply|negate)Exact\(/g;

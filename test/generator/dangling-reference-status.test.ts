@@ -121,10 +121,9 @@ async function file(source: string, suffix: string): Promise<string> {
 const DETAIL = "The request references a record that does not exist.";
 
 describe("the dangling-reference arm answers the declared domain floor", () => {
-  it("node maps 23503 to 422 in the router's shared onError", async () => {
-    const routes = await file(src("node"), "/order.routes.ts");
-    const onError = routes.slice(routes.indexOf("app.onError("));
-    expect(onError).toContain('.cause?.code) === "23503")');
+  it("node maps 23503 to 422 in the shared error answers", async () => {
+    const onError = await file(src("node"), "/platform/error-answers.ts");
+    expect(onError).toContain('if (sqlState(err) === "23503")');
     expect(onError).toContain(
       `return problem(422, "Unprocessable Entity", ${JSON.stringify(DETAIL)}, "problem.dangling-reference");`,
     );

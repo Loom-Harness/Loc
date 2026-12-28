@@ -577,7 +577,7 @@ language Domain { term Order { plural: Orders } }
 
     it("per-aggregate app.onError threads trace_id into every error envelope", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const routes = nodeFile(files, "http/order.routes.ts")!;
+      const routes = files.get("platform/error-answers.ts")!;
       // trace_id pulled off the context via a typed cast (the
       // sub-router's OpenAPIHono is constructed without a typed
       // Variables block; the cast bridges to the parent app's
@@ -608,6 +608,9 @@ language Domain { term Order { plural: Orders } }
     it("routes emit catalog log events at the right levels via the bound child logger", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
       const routes = nodeFile(files, "http/order.routes.ts")!;
+      const answers = files.get("platform/error-answers.ts")!;
+      // The log line names the aggregate its router is for.
+      expect(routes).toContain('app.onError(answerErrors("Order"));');
       const dispatch = [...files].find(([p]) => p.endsWith("sales/dispatch.ts"))![1];
       // Business-narrative info lines from the create + operation seams.
       // The renderer bridges `c.get("log")` through an untyped cast
@@ -620,21 +623,21 @@ language Domain { term Order { plural: Orders } }
         /requestLog\(\)\.info\(\{ event: "operation_invoked", aggregate: "Order", op: "[^"]+", id: order\.id as string \}\)/,
       );
       // onError: client/domain faults → warn; system faults → error.
-      expect(routes).toMatch(
-        /\.get\("log"\)\.warn\(\{ event: "forbidden", aggregate: "Order", message: err\.message, status: 403 \}\)/,
+      expect(answers).toMatch(
+        /\.get\("log"\)\.warn\(\{ event: "forbidden", \.\.\.named, message: err\.message, status: 403 \}\)/,
       );
-      expect(routes).toMatch(
-        /\.get\("log"\)\.warn\(\{ event: "domain_error", aggregate: "Order", message: err\.message, status: 422 \}\)/,
+      expect(answers).toMatch(
+        /\.get\("log"\)\.warn\(\{ event: "domain_error", \.\.\.named, message: err\.message, status: 422 \}\)/,
       );
-      expect(routes).toMatch(
-        /\.get\("log"\)\.warn\(\{ event: "not_found", aggregate: "Order", status: 404 \}\)/,
+      expect(answers).toMatch(
+        /\.get\("log"\)\.warn\(\{ event: "not_found", \.\.\.named, status: 404 \}\)/,
       );
-      expect(routes).toMatch(
+      expect(answers).toMatch(
         /\.get\("log"\)\.error\(\{ event: "extern_handler_threw", aggregate: err\.aggName, op: err\.opName, error: err\.message \}\)/,
       );
-      expect(routes).toMatch(/\.get\("log"\)\.error\(\{ event: "internal_error",/);
+      expect(answers).toMatch(/\.get\("log"\)\.error\(\{ event: "internal_error",/);
       // Bare console.error retired — pino does the serialization.
-      expect(routes).not.toMatch(/console\.error/);
+      expect(routes + answers).not.toMatch(/console\.error/);
     });
   });
 
@@ -847,7 +850,7 @@ language Domain { term Order { plural: Orders } }
       expect(routes).not.toMatch(/throw new ExternHandlerError\(/);
       // The shared onError still maps a stray ExternHandlerError (a Phase-1
       // extern commandHandler failure) to a 500 problem body.
-      expect(routes).toMatch(
+      expect(files.get("platform/error-answers.ts")!).toMatch(
         /return problem\(500, "Internal Server Error", "internal", "problem\.internal", \{ requestId: traceId \}\)/,
       );
     });
@@ -1566,9 +1569,9 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
       expect(nodeFile(files, "domain/order.ts")!).not.toMatch(/ForbiddenError|currentUser/);
     });
 
-    it("<api>/<aggregate>.routes.ts maps ForbiddenError to 403 in app.onError", async () => {
+    it("platform/error-answers.ts maps ForbiddenError to 403", async () => {
       const files = await emitForAuthSystem(SRC_REQUIRES);
-      const route = nodeFile(files, "http/order.routes.ts")!;
+      const route = files.get("platform/error-answers.ts")!;
       // The onError arm logs the catalog event, then returns an RFC 7807
       // problem body (403 Forbidden) via the shared `problem(...)` responder.
       expect(route).toMatch(/if \(err instanceof ForbiddenError\) \{/);

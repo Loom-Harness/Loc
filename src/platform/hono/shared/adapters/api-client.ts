@@ -25,6 +25,7 @@
 
 import { polymorphicRowOf } from "../../../../generator/_api/polymorphic-row.js";
 import { OUTBOX_RELAY } from "../../../../generator/_channels/delivery-policy.js";
+import { S } from "../../../../generator/_frontend/ts-frontend-symbols.js";
 import { emitEnumSchema, zodForResponse } from "../../../../generator/_frontend/zod-schemas.js";
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
@@ -148,6 +149,8 @@ function responseSchema(
 }
 
 const MONEY_SCHEMA = "moneySchema";
+/** The digits of a `long`, read into its `bigint`. */
+const LONG_SCHEMA = `z.string().transform((s) => ${numericEncode(TS_NUMERIC, "long", "find-param", "s")})`;
 
 /** The reader of one callee field.  The callee's response schema, except that a
  *  `datetime` is read into the `Date`, and a `long` into the `bigint`, the
@@ -158,15 +161,14 @@ function calleeZod(t: TypeIR, optional: boolean): string {
     base = base.kind === "array" ? base.element : base.inner;
   }
   // This module reads with plain zod, which has no `.openapi`.
-  const zod = zodForResponse(t, optional).replace(/\.openapi\(\{ format: "[\w-]+" \}\)/g, "");
-  if (base.kind !== "primitive") return zod;
-  if (base.name === "datetime") return zod.replace("z.string()", "z.coerce.date()");
-  if (base.name === "long")
-    return zod.replace(
-      "z.string()",
-      `z.string().transform((s) => ${numericEncode(TS_NUMERIC, "long", "find-param", "s")})`,
-    );
-  return zod;
+  // Its money schema is the node runtime's.
+  const zod = zodForResponse(t, optional)
+    .replace(/\.openapi\(\{ format: "[\w-]+" \}\)/g, "")
+    .replaceAll(S.moneySchema, MONEY_SCHEMA)
+    .replaceAll(S.longSchema, LONG_SCHEMA);
+  return base.kind === "primitive" && base.name === "datetime"
+    ? zod.replace("z.string()", "z.coerce.date()")
+    : zod;
 }
 
 /** The declarations `rows` name, pushed to `out` ahead of the schema that uses

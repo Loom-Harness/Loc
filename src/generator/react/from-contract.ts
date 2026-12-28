@@ -88,6 +88,7 @@ import {
   buildWorkflowsApiModule,
   workflowsModuleScopeOfContract,
 } from "../_frontend/workflows-module.js";
+import { withLiveRuleTexts } from "../_i18n/rule-text.js";
 import { kitFile } from "../_kit/kit.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
@@ -114,6 +115,7 @@ import {
   reactLibFieldErrorTs,
   reactLibFormFailureTsx,
 } from "./emit-templates.js";
+import { REACT_ENUMS_PATH, renderEnumsModule } from "./enums-module.js";
 import {
   emitExternFrames,
   frameImports,
@@ -139,6 +141,7 @@ import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
 import { routeParamsModule } from "./route-params.js";
+import { REACT_SORT_HEADER, REACT_SORT_HEADER_PATH, SORT_HEADER_MARKER } from "./sort-header.js";
 import { StateTypes } from "./state-type.js";
 import { renderZustandStoreModule } from "./store-builder.js";
 import { defaultNavSections } from "./templating/preparers/app-shell.js";
@@ -223,6 +226,23 @@ export function generateReactFromContract(
   host: FrontendHost,
   options: GenerateReactOptions = {},
 ): Map<string, string> {
+  return withLiveRuleTexts(isLivePack(requireDesign(host)), () =>
+    reactProject(contract, host, options),
+  );
+}
+
+/** Whether `design` is a pack that still takes new rendering: a live built-in
+ *  one, or the author's own. */
+function isLivePack(design: string): boolean {
+  const family = parseBuiltinDesignRef(design)?.family;
+  return !(family && PACK_FAMILY_FACTS[family]?.frozen);
+}
+
+function reactProject(
+  contract: FrontendContract,
+  host: FrontendHost,
+  options: GenerateReactOptions,
+): Map<string, string> {
   const out = emissionSink("generator/react/from-contract");
   const contextNames = host.contexts;
   const contractUi = contractUiOf(contract);
@@ -253,8 +273,7 @@ export function generateReactFromContract(
   // pass (e.g. "mantine@v9") and is always declared.
   const design = requireDesign(host);
   const pack = loadPack(resolvePackDir(design, host.designBaseDir));
-  const packFamily = parseBuiltinDesignRef(design)?.family;
-  const livePack = !(packFamily && PACK_FAMILY_FACTS[packFamily]?.frozen);
+  const livePack = isLivePack(design);
 
   // Page metamodel routing.  Every deployable rendering a React ui declares a
   // `ui:` binding (validator rule `loom.web-deployable-missing-ui`
@@ -346,6 +365,7 @@ export function generateReactFromContract(
     crashPanel: pack.manifest.crashPanel === true,
     readFailures: livePack,
     liveProblems: true,
+    errorTexts: livePack,
     drafts: livePack,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
@@ -527,7 +547,7 @@ export function generateReactFromContract(
   out.set("src/api/config.ts", kitFile("react", "src/api/config.ts"));
   out.set(
     "src/api/config.params.ts",
-    `export const DEFAULT_API_BASE = ${JSON.stringify(apiBaseUrl)};\n`,
+    `export const DEFAULT_API_BASE = ${JSON.stringify(apiBaseUrl)};\nexport const DEFAULT_MAX_UPLOAD_BYTES: number | undefined = ${host.maxUploadBytes};\n`,
   );
   if (authUi) {
     out.set("src/auth/session.ts", authSessionTs(longClaimNames(contract.ui.user?.fields ?? [])));
@@ -664,7 +684,10 @@ export function generateReactFromContract(
   const themeFonts = prepareThemeFonts(host.theme, pack.manifest.name);
   out.set(
     "src/main.tsx",
-    withFontImports(renderMain(pack, routerBasename, authUi, routeReads.length > 0), themeFonts),
+    withFontImports(
+      renderMain(pack, routerBasename, authUi, routeReads.length > 0, i18nEnabled),
+      themeFonts,
+    ),
   );
   // Explicit pages with non-conventional names need
   // to register their import + route in App.tsx so React Router
@@ -982,6 +1005,11 @@ export function generateReactFromContract(
   if ([...out.values()].some((c) => c.includes(REF_LABEL_MARKER))) {
     out.set(REACT_REF_LABEL_PATH, REACT_REF_LABEL);
   }
+  if ([...out.values()].some((c) => c.includes(SORT_HEADER_MARKER))) {
+    out.set(REACT_SORT_HEADER_PATH, REACT_SORT_HEADER);
+  }
+  const enums = renderEnumsModule(out.values(), emitCtx.walkerModel);
+  if (enums) out.set(REACT_ENUMS_PATH, enums);
   // A `long` has its JSON form from this module, so the entry loads it first.
   if (holdsLong(ui) || [...out.values()].some((c) => /"\.[./]*(?:\/lib)?\/long"/.test(c))) {
     out.set("src/lib/long.ts", LONG_MODULE_TS);

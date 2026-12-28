@@ -98,9 +98,7 @@ describe("hono/drizzle generator — event-sourced concurrency rider", () => {
     expect(repo).toContain("await tx.insert(schema.accountsEvents).values(rows);");
     // drizzle wraps the driver error, so the SQLSTATE is read directly OR off
     // `.cause` (a bare `.code` never matched → the lost append was a 500).
-    expect(repo).toContain(
-      '((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505"',
-    );
+    expect(repo).toContain('if (sqlState(err) === "23505") {');
     // Expected-version append (M-T6.98).
     expect(repo).toContain("let version = account._streamVersion;");
     expect(repo).toContain("account._streamVersion = version;");
@@ -112,9 +110,12 @@ describe("hono/drizzle generator — event-sourced concurrency rider", () => {
   });
 
   it("onError maps ConcurrencyError to 409 Conflict with the distinct `conflict` event", async () => {
-    const routes = fileEndingWith(await generateSystemFiles(esSystem("node")), "account.routes.ts");
+    const routes = fileEndingWith(
+      await generateSystemFiles(esSystem("node")),
+      "platform/error-answers.ts",
+    );
     expect(routes).toContain("if (err instanceof ConcurrencyError) {");
-    expect(routes).toContain('event: "conflict", aggregate: "Account"');
+    expect(routes).toContain('event: "conflict", ...named,');
     expect(routes).toContain(
       'return problem(409, "Conflict", err.message, "problem.version-conflict");',
     );
@@ -129,7 +130,7 @@ describe("hono/drizzle generator — event-sourced concurrency rider", () => {
   it("an `optimisticallyConcurrent` relational sibling carries the 409 arm", async () => {
     const files = await generateSystemFiles(relationalSystem);
     const repo = fileEndingWith(files, "/customer.repository.ts");
-    const routes = fileEndingWith(files, "customer.routes.ts");
+    const routes = fileEndingWith(files, "platform/error-answers.ts");
     expect(repo).toContain("ConcurrencyError");
     expect(routes).toContain("ConcurrencyError");
     expect(routes).toContain('event: "conflict"');

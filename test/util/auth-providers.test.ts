@@ -9,6 +9,7 @@ describe("auth providers", () => {
   it("offers exactly the providers docs/auth.md names a setting for", () => {
     expect([...KNOWN_PROVIDERS].sort()).toEqual([
       "auth0",
+      "cognito",
       "custom",
       "entra",
       "keycloak",

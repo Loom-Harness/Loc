@@ -195,6 +195,10 @@ export interface WalkerModel {
   ): readonly WireInvariant[];
   /** `home` declares an `error` record named `name`. */
   isErrorRecord(home: WalkerHome, name: string): boolean;
+  /** Every `error` the ui's contexts can answer, each with that context. */
+  readonly errors: readonly { readonly context: string; readonly name: string }[];
+  /** The context that declares the projection `name`. */
+  contextOfProjection(name: string): string | undefined;
   /** The context `typeName`'s identity text is keyed under, looked up first in
    *  `home` (`modelTextContextOf`). */
   modelTextOwner(typeName: string, home: WalkerHome | undefined): string | undefined;
@@ -221,6 +225,8 @@ export function emptyWalkerModel(): WalkerModel {
     createRequestFields: () => [],
     createInvariants: () => [],
     isErrorRecord: () => false,
+    errors: [],
+    contextOfProjection: () => undefined,
     modelTextOwner: (typeName, home) =>
       modelTextContextOf(typeName, home as BoundedContextIR | undefined, []),
     formSpecEnv: (home) => formSpecEnvOf(home, () => false, none),
@@ -377,6 +383,8 @@ export function walkerModelOfContract(
     isErrorRecord: (_home, name) =>
       // A root-level `error` is one record, carried under one context only.
       !aggregates.has(name) && w.records.some((r) => r.name === name && r.kind === "error"),
+    errors: w.errors.filter((e) => served.has(e.context)),
+    contextOfProjection: (name) => projections.find((p) => p.name === name)?.context,
     modelTextOwner: (typeName, home) => {
       if (home) {
         const d = declares(home.name, typeName);

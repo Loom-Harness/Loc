@@ -1,3 +1,4 @@
+import type { HandshakeShape } from "../../util/auth-providers.js";
 import type { TestClauses, TestStmtIR } from "./aggregate.js";
 import type { DataSourceIR, DeployableIR, SubdomainIR } from "./deployment.js";
 import type { FieldIR } from "./members.js";
@@ -283,8 +284,16 @@ export interface OidcConfigIR {
   issuer?: AuthValueIR;
   clientId?: AuthValueIR;
   clientSecret?: AuthValueIR;
-  /** The value a token's `aud` must carry: `audience:`, else the environment. */
+  /** The value a token's `audienceClaim` must carry: `audience:`, else the
+   *  environment. */
   audience: AuthValueIR;
+  /** The access-token claim that names the audience: `audienceClaim:`, else the
+   *  provider's, else `aud`. */
+  audienceClaim: string;
+  /** What the token's `token_use` must say, for a provider that sets it. */
+  tokenUse?: string;
+  /** Where the provider's sign-in differs from the standard. */
+  handshake: HandshakeShape;
   scopes: string[];
 }
 

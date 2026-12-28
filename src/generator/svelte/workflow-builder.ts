@@ -1,14 +1,18 @@
 import type { ContractWorkflow } from "../../ir/contract/frontend-contract.js";
 import type { BoundedContextIR, WorkflowIR } from "../../ir/types/loom-ir.js";
 import { snake, upperFirst } from "../../util/naming.js";
-import { withFormTextImports } from "../_frontend/form-text-runtime.js";
+import {
+  finalizeFrontendModule,
+  formTextSlots,
+  schemaSlot,
+} from "../_frontend/ts-frontend-symbols.js";
 import {
   collectSchemaDeps,
   type WorkflowsModuleScope,
   workflowFormStateAliases,
 } from "../_frontend/workflows-module.js";
 import { zodForRequest, zodForResponse } from "../_frontend/zod-schemas.js";
-import { declareLocals } from "../_imports/ts.js";
+import { tsDeclSlot } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 
 // ---------------------------------------------------------------------------
@@ -57,19 +61,12 @@ export function buildWorkflowsApiModule(
   );
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { z } from "zod";`);
+  lines.push(`import { z } from "zod";`, ...formTextSlots());
   lines.push(`import { ${factories.join(", ")} } from "@tanstack/svelte-query";`);
   lines.push(`import { api, pathSegment } from "./client";`);
-  if (scope.usesMoney) {
-    lines.push(`import { moneySchema } from "../schemas";`);
-  }
-  const { imports: schemaImports, locals: schemaLocals } = collectSchemaDeps(workflows, scope);
-  lines.push(...schemaImports);
-  lines.push("");
-  if (schemaLocals.length > 0) {
-    lines.push(...schemaLocals);
-    lines.push("");
-  }
+  lines.push(schemaSlot("moneySchema"));
+  const deps = collectSchemaDeps(workflows, scope);
+  lines.push(...deps.slots, "", tsDeclSlot(deps.decls, [""]));
 
   for (const wf of workflows) {
     if (!wf.params) {
@@ -103,8 +100,8 @@ export function buildWorkflowsApiModule(
     }
   }
 
-  return declareLocals(
-    withFormTextImports(narrowSegImport(lines.join("\n")), "../form-text", "../schemas"),
+  return finalizeFrontendModule(
+    narrowSegImport(deps.importing(lines.join("\n"))),
     "src/lib/api/workflows.ts",
   );
 }

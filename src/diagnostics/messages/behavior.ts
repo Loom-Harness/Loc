@@ -86,8 +86,7 @@ export const messages = {
   // ONE code, one `#<slug>` arm per SITE KIND — because the reason a modifier
   // is refused is a property of what the site IS, not of the modifier.  The
   // legality itself is declared data (`CALLABLE_SITES`,
-  // `src/language/callable-sites.ts`); this is only its wording.  Before
-  // M-T5.21 these were bare parse errors with nothing to say why.
+  // `src/language/callable-sites.ts`); this is only its wording.
   "loom.callable-modifier-not-allowed-here#lifecycle": (p: { feature: unknown; label: unknown }) =>
     `'${p.feature}' is not allowed on ${p.label}. A lifecycle action has no LOADED instance to gate: the framework allocates (create) or removes (destroy) around the body, so a 'when' canCommand predicate has nothing to evaluate. A lifecycle action carries a header 'requires' gate. Drop the modifier, or move the rule to the operation that owns the state.`,
   "loom.callable-modifier-not-allowed-here#applier": (p: { feature: unknown; label: unknown }) =>
@@ -172,7 +171,6 @@ export const messages = {
   "loom.when-references-op-param": (p: { name: unknown; param: unknown }) =>
     `'when' on operation '${p.name}' references parameter '${p.param}' — a 'when' gate is a predicate over the aggregate's state only (its can-${p.name} query has no arguments). Move argument-aware checks into a 'precondition' in the body.`,
 
-  // --- the M-T9.56 drain of `statements.ts` -------------------------------
   "loom.when-private-operation": (p: { name: unknown }) =>
     `'when' on private operation '${p.name}' gates the domain method but exposes nothing — a private operation has no HTTP entry point, so no can-${p.name} query is emitted for a UI to read the gate.`,
   "loom.when-not-bool": (p: { branch?: unknown; actual: unknown }) =>
@@ -199,7 +197,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.bare-aggregate-in-type": (p: { aggName: unknown }) =>
     `References across aggregate boundaries need an id link — write '${p.aggName} id' (or '${p.aggName} id[]' for many-to-many).`,
 
@@ -230,7 +227,6 @@ export const messages = {
     `method call '${p.member}(…)' on a receiver is not allowed in a pure block-body ` +
     `'function' — call a pure 'function' instead, or move the logic into an 'operation'.`,
 
-  // --- M-T5.34 / #2864 D6, decision D-2 -----------------------------------
   "loom.unmapped-error-status": (p: { name: unknown; aggName: unknown; opName: unknown }) =>
     `error '${p.name}' returned by '${p.aggName}.${p.opName}' has no stdlib default HTTP ` +
     `status and no api \`httpStatus ${p.name} -> <code>\` mapping, so it defaults to 500. Add ` +
@@ -246,10 +242,6 @@ export const messages = {
     `${p.where} calls '${p.op}' on every '${p.loopVar}' in '${p.source}', but the read's predicate does not ` +
     `include the operation's gate '${p.gate}' — every row that fails it aborts the loop with 409 Disallowed. ` +
     `Add the gate's conjuncts to the criterion or retrieval the read runs (\`… && ${p.gate}\`).`,
-
-  // --- the M-T9.56 drain of `match.ts` ------------------------------------
-  // The `match { … }` shape rules and the `expect(…).<matcher>(…)` vocabulary,
-  // all of which used to arrive as `loom.unknown`.
 
   // ----------------------------------------------------------------------
   // src/language/validators/toplevel-function.ts
@@ -353,7 +345,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/types.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `types.ts` ------------------------------------
   "loom.bare-collection-accessor": (p: { member: unknown }) =>
     `'${p.member}' over a collection needs a lambda — write '<collection>.${p.member}(x => …)'. A bare '.${p.member}' has no renderable form.`,
   "loom.function-block-no-return": (p: { name: unknown; declared: unknown }) =>

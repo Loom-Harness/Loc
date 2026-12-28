@@ -110,19 +110,19 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "Forbidden",
       what: "the ForbiddenError arm of the router's onError",
-      file: "a/item.routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof ForbiddenError\)[\s\S]{0,700}?return problem\(\d+, "([^"]*)"/,
     },
     {
       rung: "Disallowed",
       what: "the DisallowedError arm of the router's onError",
-      file: "a/item.routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof DisallowedError\)[\s\S]{0,700}?return problem\(\d+, "([^"]*)"/,
     },
     {
       rung: "NotFound",
       what: "the AggregateNotFoundError arm of the router's onError",
-      file: "a/item.routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof AggregateNotFoundError\)[\s\S]{0,700}?return problem\(\d+, "([^"]*)"/,
     },
   ],

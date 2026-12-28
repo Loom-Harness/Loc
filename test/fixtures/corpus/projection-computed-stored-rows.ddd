@@ -48,6 +48,7 @@ system ComputedStoredRows {
         due: money
         fee: Fee?
         create(e: Weighed) by e.parcel { due := e.due  fee := e.fee }
+        on(e: Weighed) by e.parcel { due := e.due  fee := e.fee }
       }
 
       projection Bills {

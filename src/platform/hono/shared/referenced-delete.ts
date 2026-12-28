@@ -17,7 +17,7 @@ import type { ReferencedDeleteAnswer } from "../../../ir/plan/referenced-delete.
 /** The runtime test that `err` is a still-referenced delete's violation. */
 function referencedDeleteTest(err: string): string {
   const codes = `[${PG_REFERENCED_IN_USE_SQLSTATES.map((c) => JSON.stringify(c)).join(", ")}]`;
-  return `${err} && typeof ${err} === "object" && ${codes}.includes(((${err} as { code?: string }).code ?? (${err} as { cause?: { code?: string } }).cause?.code) as string)`;
+  return `${codes}.includes(${T.sqlState}(${err}) ?? "")`;
 }
 
 /** `target`, with each `Repo.remove(o)` raising `ReferencedInUseError` when

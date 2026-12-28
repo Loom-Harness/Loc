@@ -7,6 +7,7 @@ import { AddLineRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest,
 import { useProductOptions } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
+import { ORDER_STATUS_VALUES, orderStatusLabel } from "../../lib/enums";
 import { FormFailure } from "../../lib/form-failure";
 import { DateTimeValue, IdValue, KeyValueRow } from "../../lib/format";
 import { ReadFailure } from "../../lib/read-failure";
@@ -231,8 +232,8 @@ function UpdateOrderDialog({ mutation, id, record }: { mutation: ReturnType<type
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  {(["Draft","Confirmed","Shipped","Cancelled"]).map((value: string) => (
-                    <SelectItem key={value} value={value}>{ (((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v))(value) }</SelectItem>
+                  { ORDER_STATUS_VALUES.map((value: string) => (
+                    <SelectItem key={value} value={value}>{ orderStatusLabel(value) }</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -305,7 +306,7 @@ export default function OrderDetail() {
             <Card>
               <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><div className="flex flex-col gap-4 [&>button]:self-start">
                 <KeyValueRow label={t("Orders.Order.field.customerId", "Customer Id")} data-testid="orders-detail-customerId"><p className="text-sm leading-relaxed">{order.data.customerId}</p></KeyValueRow>
-                <KeyValueRow label={t("Orders.Order.field.status", "Status")} data-testid="orders-detail-status"><Badge>{ ((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v)(order.data.status) }</Badge></KeyValueRow>
+                <KeyValueRow label={t("Orders.Order.field.status", "Status")} data-testid="orders-detail-status"><Badge>{ orderStatusLabel(order.data.status) }</Badge></KeyValueRow>
                 <KeyValueRow label={t("Orders.Order.field.placedAt", "Placed At")} data-testid="orders-detail-placedAt"><DateTimeValue iso={ order.data.placedAt } /></KeyValueRow>
               </div></CardContent>
             </Card>
@@ -319,7 +320,7 @@ export default function OrderDetail() {
                       <TableHead>{t("Orders.OrderLine.field.quantity", "Quantity")}</TableHead>
                     </TableRow>
                   </TableHeader>
-                  <TableBody>
+                  <TableBody className="[&>tr:nth-child(even):not(:hover)]:bg-muted/40">
                     { order.data.lines.map((row) => (
                       <TableRow key={ row.id }>
                         <TableCell><RouterLink to={`/products/${ row.productId }`}><RefLabel path="/products/" id={ row.productId }><IdValue id={ row.productId } /></RefLabel></RouterLink></TableCell>
