@@ -52,6 +52,11 @@
         "path": "/api/stuck"
       },
       {
+        "label": "a caller who is no operator cannot count the dead letters through the handler",
+        "method": "GET",
+        "path": "/api/stuck/counts?text=x"
+      },
+      {
         "label": "a caller who is no operator cannot redrive one through the handler",
         "method": "POST",
         "path": "/api/redrive/{id}"

@@ -644,11 +644,11 @@ export function mikroRetrievalMethod(
     findParamBindings(r.params),
   );
   const params = [...baseParams, `${L.page}?: { offset?: number; limit?: number }`].join(", ");
-  const filter = mikroFilterOrRefuse(r.where, WORK_USER, agg.associations, pool);
+  const filter = mikroFilterOrRefuse(r.where, WORK_USER, agg, pool);
   // The declared terms with the `id` tie-break, or `id` alone (`readOrderFor`).
   // Only the first path segment (a direct column) is used in v1 — nested /
   // collection sort paths are gated by validateRetrievals, same as drizzle.
-  const orderBy = `, ${mikroOrderBy(readOrderFor(r.sort), codePointSortFields(agg.fields))}`;
+  const orderBy = `, ${mikroOrderBy(agg, readOrderFor(r.sort), codePointSortFields(agg.fields))}`;
   // MikroORM takes a pessimistic lock only inside a transaction.
   const claim = claimsReadRows(agg)
     ? `, lockMode: ${L.em}.isInTransaction() ? ${T.MikroLockMode}.PESSIMISTIC_PARTIAL_WRITE : undefined`
@@ -878,7 +878,7 @@ export function renderMikroRepository(
     // implicit key match.
     const own = f.filter;
     const filter = own
-      ? mikroFilterOrRefuse(own, usesUser ? "currentUser" : WORK_USER, agg.associations, pool)
+      ? mikroFilterOrRefuse(own, usesUser ? "currentUser" : WORK_USER, agg, pool)
       : "{}";
     // Paged return (`find x(): <Agg> paged`; the auto-`findAll` after M-T2.6):
     // trailing `page`/`pageSize`/`sort`/`dir` controls → a `em.count` +
@@ -919,7 +919,9 @@ export function renderMikroRepository(
       // declared order (`defaultSortOrder`).
       const codePoint = codePointSortFields(agg.fields);
       const declaredTerms = defaultSortOrder(f.defaultSort);
-      const declaredOrder = declaredTerms ? mikroOrderTerms(declaredTerms, codePoint) : undefined;
+      const declaredOrder = declaredTerms
+        ? mikroOrderTerms(agg, declaredTerms, codePoint)
+        : undefined;
       return lines(
         `  async ${name}(${pagedParams}): Promise<{ items: ${storedRowType(agg, ctx)}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
         ...queryLines(
@@ -927,7 +929,7 @@ export function renderMikroRepository(
             // `globalThis.Set`: a model type named `Set` is imported into this module.
             `    const ${L.sortable} = new globalThis.Set<string>([${sortable}]);`,
             `    const ${L.sortField} = ${L.sortable}.has(sort) ? sort : ${declaredOrder ? "null" : '"id"'};`,
-            `    const ${L.orderBy}: Record<string, "asc" | "desc">[] = ${declaredOrder ? `${L.sortField} === null ? [${declaredOrder}] : ` : ""}[${mikroClientSortEntry(L.sortField, sortableFields(agg), codePoint)}, ${mikroClientSortTieBreak()}];`,
+            `    const ${L.orderBy}: Record<string, "asc" | "desc">[] = ${declaredOrder ? `${L.sortField} === null ? [${declaredOrder}] : ` : ""}[${mikroClientSortEntry(agg, L.sortField, sortableFields(agg), codePoint)}, ${mikroClientSortTieBreak()}];`,
             `    const ${L.total} = await ${L.em}.count(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
             `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
             `    const ${L.rows} = ${reads.many(L.em, `${L.em}.find(${row}, ${filter}, { limit: pageSize, offset: (page - 1) * pageSize, ${L.orderBy === "orderBy" ? "orderBy" : `orderBy: ${L.orderBy}`}${ignoring ? `, ${ignoring}` : ""} })`)};`,
@@ -970,7 +972,7 @@ export function renderMikroRepository(
       return lines(
         `  async ${name}(${params}): Promise<${rowType}> {`,
         ...queryLines([
-          `    const row = ${reads.one("em", `em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(f, ignoring))})`)};`,
+          `    const row = ${reads.one("em", `em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(agg, f, ignoring))})`)};`,
           `    if (row === null) ${onMiss};`,
           ...assocInlineLoadLines(agg, "em", "row.id", "    "),
           ...containInlineLoadLines(agg, ctx, "em", "row.id", "    "),
@@ -983,7 +985,7 @@ export function renderMikroRepository(
     return lines(
       `  async ${name}(${params}): Promise<${rowType}> {`,
       ...queryLines([
-        `    const row = ${reads.one("em", `em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(f, ignoring))})`)};`,
+        `    const row = ${reads.one("em", `em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(agg, f, ignoring))})`)};`,
         ...(optional
           ? [`    return row === null ? null : ${hydrate("row")};`]
           : [`    if (row === null) ${onMiss};`, `    return ${hydrate("row")};`]),

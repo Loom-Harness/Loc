@@ -1634,14 +1634,14 @@ function directSourceTable(
  *  non-column argument.  Swallowing it would drop the filter and answer a
  *  plausible WRONG number. */
 function mikroFilterFor(filter: ExprIR, p: ProjectionIR, ctx: EnrichedBoundedContextIR): string {
-  // The source aggregate's associations travel with the predicate so a
-  // `this.<refColl>.contains(x)` membership can name its join table — the same
-  // handle the repository finds pass.  A raw-table source (`from <Workflow>` /
-  // `from <Projection>`) carries none, and cannot express the shape anyway.
+  // The source aggregate travels with the predicate, as from a repository find:
+  // it names the join table of a `this.<refColl>.contains(x)` membership and the
+  // columns of a raw fragment.  A raw-table source (`from <Workflow>` /
+  // `from <Projection>`) has none.
   return whereToMikroFilter(
     filter,
     "currentUser",
-    projectionSourceAggregate(p, ctx)?.associations ?? [],
+    projectionSourceAggregate(p, ctx),
     ctx.aggregates,
   );
 }

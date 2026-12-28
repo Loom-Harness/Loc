@@ -78,6 +78,7 @@ import {
   ROWS_FILTER_NAME,
   tphConcreteAggregates,
 } from "./mikroorm-schema-filters.js";
+import { rowColumnName } from "./mikroorm-shared.js";
 import { camelizeSnake } from "./schema.js";
 import { storedEventReader } from "./stored-event.js";
 
@@ -921,7 +922,7 @@ function builtinRowEntity(
       tsType: scalar.ts,
       nullable: f.optional,
       primary: false,
-      fieldName: f.column,
+      fieldName: rowColumnName(agg, f.name),
       ...(f.hiddenKeys ? { readAs: storedEventReader(f.hiddenKeys, events) } : {}),
     };
   });
@@ -942,7 +943,7 @@ function builtinRowEntity(
     [
       TEXT("id", { primary: true }),
       ...(tenantField(agg)
-        ? [{ ...TEXT(tenantFieldName(agg)), fieldName: store.tenantColumn }]
+        ? [{ ...TEXT(tenantFieldName(agg)), fieldName: rowColumnName(agg, tenantFieldName(agg)) }]
         : []),
       ...fields,
       ...effectColumns,
