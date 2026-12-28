@@ -1,6 +1,7 @@
-// Four frontends — a React back office, an Angular operations console, a Vue
-// shop and a SvelteKit kiosk — over one backend, `admin`, so a product created
-// in the back office is listed in the shop and the kiosk.
+// Four frontends over two backends.  A React back office and an Angular
+// operations console talk to `admin`, which keeps the catalog and requires a
+// signed-in caller; a Vue shop and a SvelteKit kiosk talk to `storefront`,
+// which publishes the offers to anyone.
 //
 // The playground previews every frontend: the picker above the preview
 // switches between them, and each one's API calls go to the backend its
@@ -31,6 +32,15 @@ system MultiFrontend {
     }
   }
 
+  subdomain Storefront {
+    context Storefront has handlers {
+      aggregate Offer is optimisticallyConcurrent, has crud {
+        title: string check titleIsRequired: title.trim().length > 0
+        price: decimal check priceIsNotNegative: price >= 0
+      }
+    }
+  }
+
   ui Backoffice {
     page Home { route: "/" body: Heading { "Back office", level: 1 } }
   }
@@ -52,8 +62,11 @@ system MultiFrontend {
 
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
+  resource storefrontState { for: Storefront, kind: state, use: primary }
 
   api CatalogApi has routes(of: Catalog)
+  api StorefrontApi has routes(of: Storefront)
+
   deployable admin {
     platform: node
     contexts: [Catalog]
@@ -61,6 +74,14 @@ system MultiFrontend {
     port: 3000
     auth: required
     serves: CatalogApi
+  }
+
+  deployable storefront {
+    platform: node
+    contexts: [Storefront]
+    dataSources: [storefrontState]
+    port: 3002
+    serves: StorefrontApi
   }
 
   deployable backoffice {
@@ -75,7 +96,7 @@ system MultiFrontend {
   deployable shopfront {
     platform: web
     design: vuetify
-    targets: admin
+    targets: storefront
     ui: Shop
     port: 3003
   }
@@ -92,7 +113,7 @@ system MultiFrontend {
   deployable kiosk {
     platform: web
     design: shadcnSvelte
-    targets: admin
+    targets: storefront
     ui: Kiosk
     port: 3004
   }
@@ -100,4 +121,5 @@ system MultiFrontend {
 
 language Domain {
   term Product { plural: Products }
+  term Offer { plural: Offers }
 }

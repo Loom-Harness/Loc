@@ -118,7 +118,7 @@ language Domain { term Customer { plural: Customers } }
     const content = files.get("web/src/pages/detail.tsx")!;
     // The magic `id` binds from useParams.
     expect(content).not.toContain("unsupported expr: id");
-    expect(content).toMatch(/const \{ id \} = useParams<\{ id: string \}>\(\);/);
+    expect(content).toMatch(/const \{ id = "" \} = useParams<\{ id: string \}>\(\);/);
     expect(content).toMatch(/const customer = useCustomerById\(id\);/);
   });
 
@@ -150,13 +150,12 @@ language Domain { term Customer { plural: Customers } }
 language Domain { term Customer { plural: Customers } }
 `);
     const content = files.get("web/src/pages/x.tsx")!;
-    // Only one decl emitted despite three refs.
-    const decls = content.match(/const customers = useCustomerList\(\);/g) ?? [];
-    expect(decls).toHaveLength(1);
-    // All three accessors read from the local var.
-    expect(content).toMatch(/customers\.data/);
-    expect(content).toMatch(/customers\.isLoading/);
-    expect(content).toMatch(/customers\.error/);
+    // One request behind the three: the count needs every row, so its state is
+    // that of the read that walks the pages.
+    const decls = [...content.matchAll(/const (\w+) = use(Customer\w+)\(\);/g)];
+    expect(decls.map((d) => d[2])).toEqual(["CustomerOptions"]);
+    const read = decls[0]![1];
+    for (const part of ["data", "isLoading", "error"]) expect(content).toContain(`${read}.${part}`);
   });
 
   it("multiple reads of the same aggregate share a single import line", async () => {

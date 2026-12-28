@@ -36,6 +36,7 @@
 // requirement is FAILING in the Definition-of-Done rollup.
 
 import { actionProbe } from "./action-ui.mjs";
+import { stateNowProbe } from "./state-now-ui.mjs";
 import { applyFrontend } from "./frontend-fixture.mjs";
 import { build } from "esbuild";
 import { execFileSync, spawn } from "node:child_process";
@@ -49,7 +50,9 @@ import { copyLocales, localesBeside } from "./case-source.mjs";
 import { pagePerPathProbe } from "./page-per-path-ui.mjs";
 import { createRowsProbe } from "./create-rows-ui.mjs";
 import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
+import { unchangedSaveProbe } from "./unchanged-save-ui.mjs";
 import { uploadTimeProbe } from "./upload-time-ui.mjs";
+import { writeDraftProbe } from "./write-draft-ui.mjs";
 import {
   driveAddRider,
   driveAddVehicle,
@@ -472,6 +475,26 @@ async function actionUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "state-now"` — what an action reads after a state changed, on
+ *  the built app (`state-now-ui.mjs`). */
+async function stateNowUiProbe(origin) {
+  const name = "state probe: an action reads the value a state has at that moment";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await (await browser.newContext()).newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await stateNowProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 /** `textProbe: "plain-page"` — how a page written without layout looks and
  *  whether it can be operated (`plain-page-ui.mjs`). */
 async function plainPageUiProbe(origin) {
@@ -519,16 +542,33 @@ async function uploadTimeUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
-/** `textProbe: "page-per-path"`: one route opened on two records, on the pages
- *  of `page-per-path-ui.ddd`. */
-async function pagePerPathUiProbe(origin) {
-  const name = "page-per-path probe: what was typed for one record stays with it";
+/** `textProbe: "visitor"` — what a German visitor reads when a record is
+ *  missing, the server is down or a write is refused (`visitor-ui.mjs`). */
+async function visitorUiProbe(origin) {
+  const name =
+    "visitor probe: a missing record, a server that does not answer, one toaster, and every text translated";
   execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
   let why;
   try {
-    why = await pagePerPathProbe(browser, origin);
+    why = await visitorProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "unchanged-save"` — the update form of `unchanged-save-ui.ddd`,
+ *  opened on records of every field type and saved as it is. */
+async function unchangedSaveUiProbe(origin) {
+  const name = "unchanged-save probe: a form saved as it opened leaves the record as it was";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await unchangedSaveProbe(browser, origin);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -554,17 +594,32 @@ async function reopenedDialogUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
-/** `textProbe: "visitor"` — what a German visitor reads when a record is
- *  missing, the server is down or a write is refused (`visitor-ui.mjs`). */
-async function visitorUiProbe(origin) {
-  const name =
-    "visitor probe: a missing record, a server that does not answer, one toaster, and every text translated";
+/** `textProbe: "page-per-path"`: one route opened on two records, on the pages
+ *  of `page-per-path-ui.ddd`. */
+async function pagePerPathUiProbe(origin) {
+  const name = "page-per-path probe: what was typed for one record stays with it";
   execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
   let why;
   try {
-    why = await visitorProbe(browser, origin);
+    why = await pagePerPathProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "write-draft"`: lost, late and repeated writes on the pages of
+ *  `write-draft-ui.ddd`. */
+async function writeDraftUiProbe(origin) {
+  const name = "write-draft probe: a write reaches the server once, whatever became of its answer";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await writeDraftProbe(browser, origin);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -765,7 +820,7 @@ async function runCase(c) {
     if (c.textProbe === "upload-time") process.env.UPLOADS_DIR = join(workDir, "uploads");
     if (c.textProbe === "react-compile") process.env.TASK_FILES_DIR = join(workDir, "uploads");
     if (c.oidcLogin) {
-      issuer = await startLoginIssuer();
+      issuer = await startLoginIssuer({ roles: c.loginAs });
       port = await freePort();
       Object.assign(process.env, issuer.env, {
         OIDC_REDIRECT_URI: `http://127.0.0.1:${port}/api/auth/callback`,
@@ -895,6 +950,26 @@ async function runCase(c) {
           })),
         );
       }
+      if (c.textProbe === "write-draft") {
+        results.push(
+          await writeDraftUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "write-draft probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "unchanged-save") {
+        results.push(
+          await unchangedSaveUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "unchanged-save probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
       if (c.textProbe === "reopened-dialog") {
         results.push(
           await reopenedDialogUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
@@ -920,6 +995,16 @@ async function runCase(c) {
           await actionUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "action probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "state-now") {
+        results.push(
+          await stateNowUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "state probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

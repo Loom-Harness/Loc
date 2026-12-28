@@ -9,7 +9,8 @@
 //     whose gate the scaffold puts on the page) are public;
 //   - `Desk` has no gate and `Boss` has one: both need sign-in;
 //   - the scaffolded frame wraps all of them, so its menu and its session button
-//     are on screen for a visitor too; `area Kiosk` has a frame of its own.
+//     are on screen for a visitor too; `area Kiosk` has a frame of its own;
+//   - `Memo` is kept in the browser: a visitor and each user have their own copy.
 //
 // React with the `shadcn` pack only: every frozen target refuses a public page.
 system PublicPagesUi {
@@ -44,8 +45,14 @@ system PublicPagesUi {
     page Home { route: "/" title: "Home" requires true body: Stack {
       currentUser != null ? Text { `hello {currentUser.id}` } : Text { "hello visitor" },
       Greeting {},
+      Text { `memo {Memo.note}` },
+      Button { "Jot", onClick: Memo.jot },
       QueryView { of: BoardApi.listNotices(), data: rows => For { rows, n => Text { n.title } } }
     } }
+    store Memo persist: local {
+      state { note: string = "blank" }
+      action jot() { note := "jotted" }
+    }
     component Greeting() {
       body: match {
         currentUser == null => Text { "greeting for nobody" }

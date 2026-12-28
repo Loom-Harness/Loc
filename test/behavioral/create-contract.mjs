@@ -5,9 +5,10 @@
 // PGlite —
 // the same in-process boot `pagination.mjs` uses — and posts a FORGED create
 // body carrying fields the declared `create(patient, minutes, fee)` does not
-// list.  Each must be ignored and take its declared default.  `status` is the
-// one that matters: accepting it would let a client create an appointment
-// already `Completed`, skipping the `when`-gated state machine.
+// list.  The body is refused, each of them named, and nothing is created; a body
+// without them takes the declared defaults.  `status` is the one that matters:
+// accepting it would let a client create an appointment already `Completed`,
+// skipping the `when`-gated state machine.
 //
 // The emitted DSL `test e2e` cannot express this — its create call is checked
 // against the create contract at compile time, so it cannot send a forged key.
@@ -124,8 +125,7 @@ async function main() {
 
     process.stdout.write("▶ a forged create body cannot set a field the create does not list\n");
     {
-      const forged = {
-        ...params,
+      const extra = {
         status: "Completed",
         notes: "forged",
         room: "Z9",
@@ -133,14 +133,25 @@ async function main() {
         urgent: true,
         tags: ["forged"],
       };
-      const created = await post("/api/appointments", forged);
-      check("forged create still answers 201", created.status === 201, `status=${created.status} ${JSON.stringify(created.body)}`);
+      const before = dispatched("AppointmentRequested");
+      const refused = await post("/api/appointments", { ...params, ...extra });
+      check("a forged create answers 422", refused.status === 422, `status=${refused.status} ${JSON.stringify(refused.body)}`);
+      const named = (refused.body?.errors ?? []).map((e) => e.pointer).sort();
+      check(
+        "it names each forged field, and no other",
+        JSON.stringify(named) === JSON.stringify(Object.keys(extra).map((k) => `/${k}`).sort()),
+        JSON.stringify(named),
+      );
+      check("it creates nothing", dispatched("AppointmentRequested") === before, `dispatched=${dispatched("AppointmentRequested") - before}`);
+
+      const created = await post("/api/appointments", params);
+      check("the same create without them answers 201", created.status === 201, `status=${created.status} ${JSON.stringify(created.body)}`);
       const id = created.body?.id;
       const read = await get(`/api/appointments/${id}`);
       check("read-back answers 200", read.status === 200, `status=${read.status}`);
       const a = read.body ?? {};
-      check("status is the declared default, not the forged value", a.status === "Requested", `status=${a.status}`);
-      check("notes is null, not the forged value", a.notes == null, `notes=${a.notes}`);
+      check("status is the declared default", a.status === "Requested", `status=${a.status}`);
+      check("notes is null", a.notes == null, `notes=${a.notes}`);
       check("room is the declared default", a.room === "A1", `room=${a.room}`);
       check("priority is the declared default", a.priority === 3, `priority=${a.priority}`);
       check("urgent is false", a.urgent === false, `urgent=${a.urgent}`);

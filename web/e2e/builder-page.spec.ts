@@ -320,13 +320,21 @@ test("edits a block-handler lambda as statement rows", async ({ page }) => {
   await expect(page.getByText("Source has syntax errors")).toHaveCount(0);
 });
 
+const EMPTY_MATCH_SOURCE = `system S {
+  ui U {
+    page P {
+      body: match { }
+    }
+  }
+}`;
+
 test("surfaces body LSP diagnostics on the canvas", async ({ page }) => {
   await page.goto("/");
   await waitForPlaygroundReady(page);
 
-  // MATCH_SOURCE has no `else` arm → the validator emits an exhaustiveness
-  // warning within the page body, which the builder shows as a problems bar.
-  await setSource(page, MATCH_SOURCE);
+  // A match with neither an arm nor an `else` is an error within the page body,
+  // which the builder shows as a problems bar.
+  await setSource(page, EMPTY_MATCH_SOURCE);
 
   await page.getByTestId("doc-tab-builder").click();
   await expect(page.getByTestId("c4builder-canvas")).toBeVisible({ timeout: 15_000 });

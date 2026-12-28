@@ -24,7 +24,7 @@ const HEADS = {
   workflow: "Other.bogus(k)",
   command: "Cmd.bogus(k)",
   serviceBogus: "Svc.bogus(k)",
-  serviceOp: "Svc.calc(k)",
+  serviceOp: "Svc.calc(1)",
   param: "k.bogus(k)",
   bare: "zork(k)",
 } as const;
@@ -73,7 +73,7 @@ function model(pos: Position, s: string): string {
     aggregate Item has crud { name: string  derived display: string = name  ${operation}  ${unit} }
     projection Overview key: k { k: Item id  n: int  on(e: Happened) by e.k { n := 1 } }
     workflow Other { create(x: Item id) { let y = Item.get(x) } }
-    domainService Svc { operation calc(x: Item id): int { return 1 } }
+    domainService Svc { operation calc(x: int): int { return 1 } }
     ${inContext[pos] ?? ""}
   } }
   api A has routes(of: D)

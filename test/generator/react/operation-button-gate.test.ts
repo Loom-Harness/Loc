@@ -200,6 +200,50 @@ system Helpdesk {
   });
 });
 
+// Which button is shown is a render decision of the page; the 403 behind it is the
+// mask corpus fixtures' to boot.
+describe("react trigger of an operation that writes a masked field", () => {
+  const detail = async (design: string): Promise<string> => {
+    const source = `
+system People {
+  roles { hr staff }
+  user { id: string role: string }
+  auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
+  subdomain Core {
+    context Staff has handlers {
+      aggregate Employee is optimisticallyConcurrent, has crud {
+        name: string
+        salary: int mask unless currentUser.role == hr
+        operation promote(to: int) requires currentUser.role == hr || currentUser.role == staff {
+          salary := to
+        }
+        operation rename(to: string) { name := to }
+      }
+    }
+  }
+  api StaffApi has routes(of: Core)
+  ui Web has pages(of: [StaffApi]), home { }
+  storage primary { type: postgres }
+  resource st { for: Staff, kind: state, use: primary }
+  deployable api { platform: node contexts: [Staff] dataSources: [st] serves: StaffApi auth: required port: 3000 }
+  deployable web { platform: web design: ${design} targets: api ui: Web { StaffApi: api } port: 3001 auth: ui }
+}
+language D { term Employee { plural: Employees } }
+`;
+    return find(await generateSystemFiles(source), "web/src/pages/employees/detail.tsx");
+  };
+  const own = '(currentUser.role === "hr" || currentUser.role === "staff")';
+
+  it("is hidden from a caller who may not read the field, and always gets 403", async () => {
+    const page = await detail("shadcn");
+    // The record says who may read it; the mask itself is not in the page.
+    expect(page).toContain(`{${own} && employee.data?.salary !== null ?`);
+    // `rename` and the generic update keep their buttons.
+    expect(page.match(/currentUser\.role === "staff"/g)).toHaveLength(1);
+    expect(page.match(/salary !== null/g)).toHaveLength(1);
+  });
+});
+
 describe("react scaffolded delete button", () => {
   const app = (policy: string): string => `
 system Shop {

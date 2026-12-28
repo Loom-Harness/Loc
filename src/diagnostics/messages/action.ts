@@ -12,6 +12,12 @@ export const segments = ["action"] as const;
 export const messages = {
   "loom.action-out-of-position": (p: { where: unknown }) =>
     `'action' is only valid on a component's parameter list; found on ${p.where}.`,
+  "loom.action-absent-state-write#initial": (p: { path: unknown; state: unknown }) =>
+    `'${p.path}' is written, but state '${p.state}' has no initial value, so the other fields ` +
+    `may not exist yet. Give '${p.state}' an initial value, or assign the whole value.`,
+  "loom.action-absent-state-write#optional": (p: { path: unknown; state: unknown }) =>
+    `'${p.path}' is written, but state '${p.state}' is optional, so the other fields may not ` +
+    `exist. Assign the whole value, or make '${p.state}' required and give it an initial value.`,
   "loom.action-nested-marker": (p: { argBase: unknown }) =>
     `'action(${p.argBase})' is not allowed — the callback argument must be a data type (primitive, aggregate, value object, …), not another UI marker.`,
   "loom.action-sign-out#args": (p: { where: unknown; count: unknown }) =>

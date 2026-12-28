@@ -995,7 +995,7 @@ export function editStatementPart(
     // variant type so `Variant => …` becomes `Variant b => …`.
     if (typeof part === "object" && part.field === "binder" && stmt.$type === "MatchStmt" && value !== "") {
       const arm = (stmt as MatchStmt).varArms[part.arm];
-      const at = arm?.varType.$cstNode?.end;
+      const at = arm?.varType?.$cstNode?.end;
       if (at === undefined) return null;
       return ifParses(applyEdits(source, [{ offset: at, end: at, newText: ` ${value}` }]));
     }

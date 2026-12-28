@@ -17,6 +17,7 @@
 // ---------------------------------------------------------------------------
 
 import { DATABASE_UNAVAILABLE } from "../../ir/plan/database-unavailable.js";
+import { REQUEST_KEY_TAKEN, REQUEST_RUNNING } from "../../ir/plan/effect-key.js";
 import { CONCURRENT_WRITE } from "../../ir/plan/refused-commit.js";
 import { READ_ONLY_INPUT, UNKNOWN_INPUT } from "../../ir/plan/unknown-input.js";
 import {
@@ -92,6 +93,8 @@ export const LIVE_WIRE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   [UNKNOWN_INPUT.code]: UNKNOWN_INPUT.text,
   [READ_ONLY_INPUT.code]: READ_ONLY_INPUT.text,
   [CONCURRENT_WRITE.code]: CONCURRENT_WRITE.text,
+  [REQUEST_RUNNING.code]: REQUEST_RUNNING.text,
+  [REQUEST_KEY_TAKEN.code]: REQUEST_KEY_TAKEN.text,
 };
 
 /** The source-language text of a wire error code (`problem.*` / `field.*`). */

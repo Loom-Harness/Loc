@@ -177,6 +177,25 @@ def _stamp_on_update(self) -> None:
 ```
 ::: end
 
+### Invariants on a stamped field
+
+An invariant that reads a field a `stamp onCreate` fills, itself or through a `derived` or a `function`, is checked against the stamped value: the create evaluates that stamp before it asserts, and the insert writes it. So a create the stamped value satisfies is accepted, and one it breaks is refused (422) before anything is stored. Node only; the frozen backends check the invariants first and refuse every such create.
+
+```ddd
+aggregate Ticket has crud {
+  title: string
+  desk: string managed
+  stamp onCreate { desk := currentUser.desk }
+  invariant deskIsKnown: desk == "north" || desk == "south"
+}
+```
+
+```ts
+// node — <context>/ticket.ts: the factory seeds the field, the constructor asserts
+const currentUser = (requestContext()?.currentUser ?? null) as User | null;
+return new Ticket({ …, desk: (currentUser ? currentUser.desk : undefined) ?? "" });
+```
+
 ### Stamps that read the aggregate
 
 A stamp belongs to its host: one declared on an aggregate (directly or through a capability it implements) stamps only that aggregate's rows, and a context-level stamp stamps every aggregate in the context. Because `this` is in scope, a stamp value may read the host's fields, derived values and `function`s; it is evaluated against the instance being persisted:
@@ -267,7 +286,7 @@ Validation:
 
 ## `observe` — a post-write observer
 
-`observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `command`, `currentUser` and `now()`. A failing observer fails the command.
+`observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `command`, `currentUser` and `now()`. A failing observer fails the command. A ternary, `match`, lambda or `Name { … }` in its `when` goes in parentheses, since the `{` after a gate opens the body.
 
 ```ddd
 aggregate Order is optimisticallyConcurrent {

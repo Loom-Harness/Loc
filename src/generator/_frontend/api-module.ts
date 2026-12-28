@@ -30,7 +30,7 @@ import { routeSegmentFor } from "../../util/storage-names.js";
 import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 import { hookFnName, querySchemaName } from "../_walker/js-target-helpers.js";
-import type { FrontendAggregate } from "./aggregate-model.js";
+import type { FrontendAggregate, FrontendField } from "./aggregate-model.js";
 import type { ClientFind } from "./contract.js";
 import { withFormTextImports } from "./form-text-runtime.js";
 import {
@@ -59,10 +59,26 @@ import {
 // validated data — no `as never` casts.
 // ---------------------------------------------------------------------------
 
-/** A write marks every cached read stale and refetches the ones on the page.  The
- *  promise is not returned: the write is done, and the page need not wait for
- *  the reads (a deleted record's own read answers 404). */
-export const REFRESH_ALL = `    onSuccess: () => void queryClient.invalidateQueries(),`;
+/** The hook of one write that goes out through a draft (`useWrite`,
+ *  `src/generator/react/write-runtime.ts`).  `body` sends it with the draft's
+ *  `headers`; `versionedRead` is the key of the read that holds the record whose
+ *  version the server checks. */
+export function draftWriteHook(
+  hook: string,
+  /** `to` where the path names the record. */
+  to: string,
+  input: string,
+  body: readonly string[],
+  versionedRead?: string,
+): string[] {
+  return [
+    `export function ${hook}() {`,
+    `  return useWrite(async (${to}, ${input}, headers) => {`,
+    ...body.map((l) => `    ${l}`),
+    versionedRead ? `  }, ${versionedRead});` : `  });`,
+    `}`,
+  ];
+}
 
 /** Per-framework knobs for the shared api-module emitter. */
 export interface ApiModuleOptions {
@@ -89,10 +105,9 @@ export interface ApiModuleOptions {
   /** An update's rules skip a masked field the form leaves out.  A frozen target
    *  judges them against the missing value, which refuses the form. */
   rulesSkipLeftOut?: boolean;
-  /** A write refreshes every cached read, since what it changes is not only its
-   *  own record: a handler saves other aggregates, and projections fold its
-   *  events.  A frozen target refreshes the aggregate's own reads. */
-  refreshesAll?: boolean;
+  /** Each write goes out through a draft (`draftWriteHook`).  A frozen target
+   *  sends it from the hook, on the record the hook is bound to. */
+  drafts?: boolean;
 }
 
 /** One field of a create request: its wire type, and the default the server
@@ -156,7 +171,13 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { z } from "zod";`);
-  lines.push(`import { useQuery, useMutation, useQueryClient } from "${queryPackage}";`);
+  if (options.drafts) {
+    lines.push(`import { useQuery } from "${queryPackage}";`);
+    if (agg.operations.length > 0 || contractOps.some((o) => o.kind !== "operation"))
+      lines.push(`import { useWrite } from "../lib/write";`);
+  } else {
+    lines.push(`import { useQuery, useMutation, useQueryClient } from "${queryPackage}";`);
+  }
   // A Vue op hook takes its record id as a `MaybeRefOrGetter`: `setup` runs
   // once, so a page that hoists the hook over an async QueryView record passes
   // a getter (`() => rec.data?.id ?? ""`) and the id is read when the mutation
@@ -178,7 +199,9 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // `ifMatch` only where an operation actually sends the precondition, so an
   // aggregate with no guarded write emits the import line it always did.
   const anyOcc = contractOps.some((o) => o.kind === "operation" && o.ifMatch === true);
-  lines.push(`import { api,${anyOcc ? " ifMatch," : ""} pathSegment } from "./client";`);
+  lines.push(
+    `import { api,${anyOcc && !options.drafts ? " ifMatch," : ""} pathSegment } from "./client";`,
+  );
   if (agg.usesMoney) {
     // Shared `moneySchema` — single home for the precise-decimal
     // wire shape; emitted to `src/lib/schemas.ts` whenever any
@@ -390,9 +413,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // ---------------------------------------------------------------------
   const tag = routeSegmentFor(agg.name);
   const aggKey = `["${tag}"]`;
-  const onWritten = options.refreshesAll
-    ? REFRESH_ALL
-    : `    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`;
+  const onWritten = `    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`;
   const detailKey = `["${tag}", id]`;
 
   // use<Agg>List — paged-by-default (M-T2.6): the implicit `all` returns the
@@ -464,7 +485,15 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // useCreate<Agg> — gated on the REST create surface (`emitsRestCreate`),
   // symmetric with `useDelete` below: no canonical create ⇒ no POST route ⇒
   // no create hook.
-  if (restCreate) {
+  if (restCreate && options.drafts) {
+    lines.push(
+      ...draftWriteHook(`useCreate${agg.name}`, "_to", `input: Create${agg.name}Request`, [
+        `const response = await api.post(\`/${tag}\`, input, headers);`,
+        `return z.object({ id: z.string() }).parse(response);`,
+      ]),
+      "",
+    );
+  } else if (restCreate) {
     lines.push(`export function useCreate${agg.name}() {`);
     lines.push(`  const queryClient = useQueryClient();`);
     lines.push(`  return useMutation({`);
@@ -483,7 +512,14 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // `destroy` (declared or via `crud`), so plain aggregates' API modules
   // are unchanged.  Pairs with the `api.delete` helper, which the shell
   // emits under the same condition.
-  if (contractOps.some((o) => o.kind === "destroy")) {
+  if (contractOps.some((o) => o.kind === "destroy") && options.drafts) {
+    lines.push(
+      ...draftWriteHook(`useDelete${agg.name}`, "to", "_input: void", [
+        `await api.delete(\`/${tag}/\${pathSegment(to.id)}\`, headers);`,
+      ]),
+      "",
+    );
+  } else if (contractOps.some((o) => o.kind === "destroy")) {
     lines.push(`export function useDelete${agg.name}() {`);
     lines.push(`  const queryClient = useQueryClient();`);
     lines.push(`  return useMutation({`);
@@ -542,20 +578,30 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         );
       }
       lines.push(`    },`);
-      if (options.refreshesAll) {
-        lines.push(REFRESH_ALL);
-      } else {
-        lines.push(perCall ? `    onSuccess: (_data, vars) => {` : `    onSuccess: () => {`);
-        lines.push(`      queryClient.invalidateQueries({ queryKey: ["${tag}", ${hookId}] });`);
-        lines.push(`      queryClient.invalidateQueries({ queryKey: ${aggKey} });`);
-        lines.push(`    },`);
-      }
+      lines.push(perCall ? `    onSuccess: (_data, vars) => {` : `    onSuccess: () => {`);
+      lines.push(`      queryClient.invalidateQueries({ queryKey: ["${tag}", ${hookId}] });`);
+      lines.push(`      queryClient.invalidateQueries({ queryKey: ${aggKey} });`);
+      lines.push(`    },`);
       lines.push(`  });`);
       lines.push(`}`);
       lines.push("");
     };
-    emitOpHook(false);
-    if (options.perCallOps?.has(`${agg.name}.${op.name}`)) emitOpHook(true);
+    if (options.drafts) {
+      const post = `await api.post(\`/${tag}/\${pathSegment(to.id)}/${opSnake}\`, input, headers);`;
+      lines.push(
+        ...draftWriteHook(
+          `use${op.baseName}`,
+          "to",
+          `input: ${op.baseName}Request`,
+          u
+            ? [`const response = ${post}`, `return ${op.baseName}Response.parse(response);`]
+            : [post],
+          sendsIfMatch(op.name) ? `(to) => ["${tag}", to.id]` : undefined,
+        ),
+        "",
+      );
+    } else emitOpHook(false);
+    if (!options.drafts && options.perCallOps?.has(`${agg.name}.${op.name}`)) emitOpHook(true);
     // useCan<Op><Agg> — the `GET /{id}/can_<op>` probe of a `when`-gated op,
     // which disables the op's trigger while it answers `allowed: false`.  Its
     // key nests under the record's (`["<tag>", id, …]`), so every mutation
@@ -699,6 +745,31 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
 // Schema emission helpers
 // ---------------------------------------------------------------------------
 
+/** One tagged variant of a union answer, as its zod schema. */
+export function unionMemberSchema(
+  v: TypeIR,
+  errorRecord: (name: string) => { readonly fields: readonly FrontendField[] } | undefined,
+): string {
+  const tag = variantTag(v);
+  const literal = `type: z.literal(${JSON.stringify(tag)})`;
+  if (v.kind === "entity") {
+    const payload = errorRecord(v.name);
+    if (payload) {
+      // Error variant — a `z.object` of the payload's own fields plus the tag.
+      const fields = payload.fields.map(
+        (f) => `${f.name}: ${zodForResponse(f.type, !!f.optional)}`,
+      );
+      return `z.object({ ${[literal, ...fields].join(", ")} })`;
+    }
+    // Success entity (typically the aggregate) — extend its response schema.
+    return `${v.name}Response.extend({ ${literal} })`;
+  }
+  if (v.kind === "valueobject") return `${schemaRef(v.name)}.extend({ ${literal} })`;
+  // Scalar / id / none variant — the tagged `{ type, value? }` carrier.
+  if (v.kind === "none") return `z.object({ ${literal} })`;
+  return `z.object({ ${literal}, value: ${zodForResponse(v, false)} })`;
+}
+
 /** The `<Op><Agg>Response` discriminated-union DTO for a union-returning
  *  operation (async-actions-and-effects.md Stage 2).  Each variant is tagged on
  *  the wire `type` discriminator (the cross-backend P4 convention): a success
@@ -713,29 +784,9 @@ export function emitOperationUnionResponse(
   errorRecord: FrontendAggregate["errorRecord"],
 ): string[] {
   const name = `${base}Response`;
-  const member = (v: TypeIR): string => {
-    const tag = variantTag(v);
-    const literal = `type: z.literal(${JSON.stringify(tag)})`;
-    if (v.kind === "entity") {
-      const payload = errorRecord(v.name);
-      if (payload) {
-        // Error variant — a `z.object` of the payload's own fields plus the tag.
-        const fields = payload.fields.map(
-          (f) => `${f.name}: ${zodForResponse(f.type, !!f.optional)}`,
-        );
-        return `z.object({ ${[literal, ...fields].join(", ")} })`;
-      }
-      // Success entity (typically the aggregate) — extend its response schema.
-      return `${v.name}Response.extend({ ${literal} })`;
-    }
-    if (v.kind === "valueobject") return `${schemaRef(v.name)}.extend({ ${literal} })`;
-    // Scalar / id / none variant — the tagged `{ type, value? }` carrier.
-    if (v.kind === "none") return `z.object({ ${literal} })`;
-    return `z.object({ ${literal}, value: ${zodForResponse(v, false)} })`;
-  };
   return [
     `export const ${name} = z.discriminatedUnion("type", [`,
-    ...variants.map((v) => `  ${member(v)},`),
+    ...variants.map((v) => `  ${unionMemberSchema(v, errorRecord)},`),
     `]);`,
     `export type ${name} = z.infer<typeof ${name}>;`,
   ];
@@ -794,7 +845,9 @@ export function responseWireType(f: ContractResponseField): TypeIR {
   return f.provenanced ? { kind: "genericInstance", ctor: "provenanced", arg: t } : t;
 }
 
-function recordRefsToEntities(t: TypeIR): TypeIR {
+/** `t` with each `<X>Response` record named `<X>`: the schema emitters append the
+ *  suffix. */
+export function recordRefsToEntities(t: TypeIR): TypeIR {
   switch (t.kind) {
     case "entity":
       return t.declKind === "response" && t.name.endsWith("Response")
@@ -804,6 +857,8 @@ function recordRefsToEntities(t: TypeIR): TypeIR {
       return { kind: "array", element: recordRefsToEntities(t.element) };
     case "optional":
       return { kind: "optional", inner: recordRefsToEntities(t.inner) };
+    case "genericInstance":
+      return { ...t, arg: recordRefsToEntities(t.arg) };
     default:
       return t;
   }

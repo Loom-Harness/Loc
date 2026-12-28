@@ -247,7 +247,7 @@ async function start(
       // The deployed start-up sequence minus `serve()`: seeds, verifier,
       // dispatchers, channel consumers, outbox relay, timers.  The verifier
       // checks tokens of the infra worker's identity provider.  Its brokers are the infra worker's
-      // emulated ones (one facade per binding), and `cron:` runs in-process.
+      // emulated ones (one facade per binding).
       const broker = infra ? new BrokerClient(infra) : null;
       const booted = await mod.bootApp(db, {
         infra: "in-process",

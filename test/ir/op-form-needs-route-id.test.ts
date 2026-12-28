@@ -103,3 +103,57 @@ describe("loom.op-form-needs-route-id — the gate", () => {
     expect(raised).toHaveLength(1);
   });
 });
+
+describe("loom.op-form-needs-route-id — in a component, which has no route", () => {
+  const onShadcn = async (component: string) => {
+    const src = wrap(component).replace("design: mantine", "design: shadcn");
+    const { model, errors } = await parseString(src);
+    if (errors.length) throw new Error(`unexpected parse errors:\n${errors.join("\n")}`);
+    return validateLoomModel(enrichLoomModel(lowerModel(model)))
+      .filter((d) => d.code === CODE)
+      .map((d) => d.message);
+  };
+
+  it.each([
+    ["an operation form", "OperationForm { ShopApi.activateItem }"],
+    [
+      "one in a dialog",
+      'Modal { trigger: Button { "Go" }, OperationForm { ShopApi.activateItem } }',
+    ],
+    ["a destroy form", "DestroyForm { ShopApi.destroyItem }"],
+    ["the bare id", "Text { id }"],
+    ["the id inside a link", 'Anchor { "Open", href: "/items/" + id }'],
+  ])("refuses %s", async (_name, body) => {
+    const raised = await onShadcn(`component Row(item: Item) { body: Stack { ${body} } }`);
+    expect(raised).toHaveLength(1);
+    expect(raised[0]).toContain("component Row(id: ");
+  });
+
+  it("refuses the id in an action", async () => {
+    expect(
+      await onShadcn(
+        `component Row(item: Item) { state { s: string = "" } action go() { navigate("/items/" + id) } body: Button { "Go", onClick: go } }`,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("names the component's own record", async () => {
+    const [message] = await onShadcn(
+      "component Row(it: Item) { body: OperationForm { ShopApi.activateItem } }",
+    );
+    expect(message).toContain("OperationForm { it.activate }");
+  });
+
+  it.each([
+    [
+      "a component given the id",
+      "component Row(id: Item id) { body: Stack { OperationForm { ShopApi.activateItem }, DestroyForm { ShopApi.destroyItem }, Text { id } } }",
+    ],
+    [
+      "the record's own operation",
+      "component Row(item: Item) { body: OperationForm { item.activate } }",
+    ],
+  ])("accepts %s", async (_name, component) => {
+    expect(await onShadcn(component)).toEqual([]);
+  });
+});

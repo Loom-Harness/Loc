@@ -635,7 +635,18 @@ function renderMethodCall(e: Extract<ExprIR, { kind: "method-call" }>, decimal: 
       const item = args.length === 1 ? `(${args[0]})(x)` : "x";
       return `(${recv}).reduce((acc: bigint, x: any) => acc + ${item}, 0n)`;
     }
-    return renderCollectionOp(`(${recv})`, e.member, args);
+    // The refine reads `data: any`, so a callback handed to one of its array
+    // methods gets no contextual type: its parameter is annotated (TS7006).
+    const typed =
+      e.member === "all" || e.member === "any" || e.member === "where"
+        ? args.map((text, i) => {
+            const arg = e.args[i];
+            if (arg?.kind !== "lambda") return text;
+            const param = `(${escapeTsIdent(arg.param)})`;
+            return `(${escapeTsIdent(arg.param)}: any)${text.slice(param.length)}`;
+          })
+        : args;
+    return renderCollectionOp(`(${recv})`, e.member, typed);
   }
   // `string.matches(literal)` — when it falls through to a
   // `.refine` predicate (e.g. cross-field), render as the same JS
@@ -672,8 +683,8 @@ function renderCollectionOp(recv: string, name: string, args: string[]): string 
       return `${recv}.length`;
     case "sum":
       return args.length === 1
-        ? `${recv}.reduce((acc, x) => acc + (${args[0]})(x), 0)`
-        : `${recv}.reduce((acc, x) => acc + x, 0)`;
+        ? `${recv}.reduce((acc: number, x: any) => acc + (${args[0]})(x), 0)`
+        : `${recv}.reduce((acc: number, x: any) => acc + x, 0)`;
     case "all":
       return `${recv}.every(${args[0] ?? "() => true"})`;
     case "any":

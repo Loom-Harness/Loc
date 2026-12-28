@@ -8,7 +8,7 @@
 // A ui without a public page has none of them: its gate stands around the app.
 
 import { SIGN_IN_FAILED_PARAM } from "../../util/return-to.js";
-import { sessionT, sessionTexts } from "../_frontend/auth-ui.js";
+import { FOLLOW_OTHER_TABS, sessionT, sessionTexts } from "../_frontend/auth-ui.js";
 import { authGateMessage } from "../_walker/i18n-chrome.js";
 
 /** The hook a file reads the session through, and its `currentUser` line: the
@@ -30,7 +30,13 @@ export function currentUserBinding(visitors: boolean): { hook: string; line: str
  *  page, the closed ones first (`pageAccess`). */
 export function publicPagesAuthGateTsx(
   pages: readonly { readonly route: string; readonly open: boolean }[],
-  opts: { i18n: boolean; tenantSwitch: boolean; routerPackage: string },
+  opts: {
+    i18n: boolean;
+    tenantSwitch: boolean;
+    routerPackage: string;
+    /** The app keeps stores in the browser: a user has their own copies of them. */
+    ownStores: boolean;
+  },
 ): string {
   const text = sessionTexts(opts.i18n, (call) => `{${call}}`);
   const failed = opts.i18n ? `{${sessionT("signInFailed")}}` : authGateMessage("signInFailed");
@@ -41,10 +47,10 @@ export function publicPagesAuthGateTsx(
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { matchRoutes, useLocation } from "${opts.routerPackage}";
-import { onSessionEnd } from "../api/client";
+import { onSessionEnd${opts.ownStores ? ", pageUser" : ""} } from "../api/client";
 import { ReadFailure, isServerFailure } from "../lib/read-failure";
 import { type SessionUser, fetchSession, signIn, signOut } from "./session";
-${opts.i18n ? 'import { t } from "../i18n";\n' : ""}${opts.tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}
+${opts.i18n ? 'import { t } from "../i18n";\n' : ""}${opts.tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}${opts.ownStores ? 'import { openOwnStores, openVisitorStores } from "./own-stores";\n' : ""}
 interface Session {
   user: SessionUser;
   signOut: () => void;
@@ -117,6 +123,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
           ? `
         if (user) keepTenantFor(String(user.id ?? ""));`
           : ""
+      }${
+        opts.ownStores
+          ? `
+        if (user) openOwnStores(pageUser() ?? String(user.id ?? ""));`
+          : ""
       }
         if (active) setState(user ? { kind: "authed", user } : { kind: "anon" });
       })
@@ -132,10 +143,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // dropped, and what is on screen is read again for a visitor.
   const wasSignedIn = useRef(false);
   useEffect(() => {
-    if (state.kind === "anon" && wasSignedIn.current) void queryClient.resetQueries();
+    if (state.kind === "anon" && wasSignedIn.current) void queryClient.resetQueries();${
+      opts.ownStores
+        ? `
+    if (state.kind === "anon" || state.kind === "failed") openVisitorStores(wasSignedIn.current);`
+        : ""
+    }
     wasSignedIn.current = state.kind === "authed";
   }, [state, queryClient]);
-
+${FOLLOW_OTHER_TABS}
   if (state.kind === "loading") {
     return <div style={centered}>${text.loading}</div>;
   }

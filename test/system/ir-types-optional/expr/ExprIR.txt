@@ -1,3 +1,4 @@
+[action-ref].awaits
 [action-ref].callArgs
 [action-ref].paramType
 [action-ref].storeName
@@ -21,7 +22,7 @@
 [match].subject
 [method-call].isIntrinsicMatcher
 [method-call].throwKind
-[modelText].values — only a text built around data has placeholders
+[modelText].values
 [new].nested
 [object].absent
 [object].withCopy — only where the author wrote `x with { … }`, which a frozen target refuses

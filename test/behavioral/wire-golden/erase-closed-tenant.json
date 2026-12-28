@@ -37,7 +37,7 @@
         "parked": [
           {
             "destination": "People/on/MemberEraseInTenant.MemberEraseDue",
-            "error": "Forbidden: the tenant cannot be entered",
+            "error": "Forbidden: the tenant cannot be entered (tenant \"{id}\")",
             "type": "MemberEraseDue"
           }
         ],

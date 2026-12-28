@@ -146,6 +146,7 @@
       "api": false,
       "unit": false,
       "ui": true,
+      "loginAs": ["clerk"],
       "textProbe": "sign-out",
       "oidcLogin": true
     },
@@ -183,6 +184,14 @@
       "oidcLogin": true
     },
     {
+      "name": "state-now-ui",
+      "ddd": "test/behavioral/state-now-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "state-now"
+    },
+    {
       "name": "upload-time-ui",
       "ddd": "test/behavioral/upload-time-ui.ddd",
       "api": false,
@@ -197,6 +206,22 @@
       "unit": false,
       "ui": true,
       "textProbe": "page-per-path"
+    },
+    {
+      "name": "write-draft-ui",
+      "ddd": "test/behavioral/write-draft-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "write-draft"
+    },
+    {
+      "name": "unchanged-save-ui",
+      "ddd": "test/behavioral/unchanged-save-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "unchanged-save"
     },
     {
       "name": "reopened-dialog-ui",

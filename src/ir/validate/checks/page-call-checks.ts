@@ -21,6 +21,7 @@ import {
   pageCallsOf,
   pageLinksOf,
   routeReadRefusal,
+  routeReplyRefusal,
 } from "../../plan/page-calls.js";
 import { routeContext, routeHandlerName } from "../../plan/route-handler.js";
 import type { DeclaredSystemIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
@@ -35,13 +36,13 @@ function wrongIdArgument(
   arg: ExprIR,
   op: Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>["pageApiOp"],
   name: string,
+  declared: TypeIR | undefined,
   sys: DeclaredSystemIR,
 ): { expected: string; got: string } | undefined {
   if (arg.kind !== "ref" && arg.kind !== "member") return undefined;
   const written = arg.kind === "ref" ? arg.type : arg.memberType;
   const got = written?.kind === "optional" ? written.inner : written;
   if (got?.kind !== "id") return undefined;
-  const declared = op.params.find((p) => p.name === name)?.type;
   const param = declared?.kind === "optional" ? declared.inner : declared;
   const expected =
     param?.kind === "id" ? param.targetName : name === "id" ? op.aggregate : undefined;
@@ -85,7 +86,8 @@ function argKind(t: TypeIR | undefined): ArgKind | undefined {
   }
 }
 
-function typeText(t: TypeIR): string {
+/** `t` as a model spells it. */
+export function typeText(t: TypeIR): string {
   switch (t.kind) {
     case "optional":
       return `${typeText(t.inner)}?`;
@@ -236,7 +238,9 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         continue;
       }
       // A link reaches any GET route; a read (`QueryView`, `use`, `match
-      // await`) only one that answers a JSON body.
+      // await`) only one that answers a JSON body.  `match await` also sends a
+      // write.
+      const sent = c.matched && op.method !== "GET";
       const refusal =
         op.kind !== "route"
           ? undefined
@@ -244,7 +248,9 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
             ? op.method !== "GET"
               ? "method"
               : undefined
-            : routeReadRefusal(op, sys);
+            : sent
+              ? routeReplyRefusal(op, sys)
+              : routeReadRefusal(op, sys);
       if (refusal) {
         once({
           severity: "error",
@@ -260,8 +266,9 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         continue;
       }
       if (op.kind === "route") {
-        // A link sends only a path and a query string: a route that reads a
-        // field off a header (or anything else) cannot be reached by one.
+        // A link sends only a path and a query string, a write a JSON body too:
+        // a route that reads a field off a header (or anything else) cannot be
+        // reached by one.
         const api = sys.apis.find((a) => a.name === c.api);
         const route = api
           ? pageRouteOperationsOf(
@@ -270,13 +277,15 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
             ).find((r) => r.id === op.operationId)
           : undefined;
         const unlinkable = (route?.params ?? []).filter(
-          (p) => p.location !== "path" && p.location !== "query",
+          (p) =>
+            p.location !== "path" && p.location !== "query" && !(sent && p.location === "body"),
         );
         if (unlinkable.length > 0) {
           once({
             severity: "error",
             code: "loom.api-call-argument",
             message: diagMessage("loom.api-call-argument#route-unlinkable", {
+              sent,
               site: c.site,
               api: c.api,
               operation: c.operation,
@@ -343,10 +352,8 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
           });
         } else {
           given.add(n);
-          const wrong = wrongKindArgument(
-            c.resolved!.args[i]!,
-            spec.find((p) => p.name === n)?.type,
-          );
+          const declared = spec.find((p) => p.name === n)?.type;
+          const wrong = wrongKindArgument(c.resolved!.args[i]!, declared);
           if (wrong)
             once({
               severity: "error",
@@ -361,7 +368,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
               }),
               source: `${ui.name}/${c.site}`,
             });
-          const other = wrongIdArgument(c.resolved!.args[i]!, op, n, sys);
+          const other = wrongIdArgument(c.resolved!.args[i]!, op, n, declared, sys);
           if (other) {
             once({
               severity: "error",

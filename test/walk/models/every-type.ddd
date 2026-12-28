@@ -1,0 +1,15 @@
+system Rt { subdomain S { context C has handlers {
+  enum Size { Small, Big }
+  valueObject Price { amount: money  currency: string }
+  valueObject Slot { from: datetime  day: date?  rate: decimal  n: int?  ok: bool?  size: Size? }
+  aggregate Thing has crud {
+    title: string  day: date  at: datetime  amount: money  rate: decimal  big: long  n: int  flag: bool  size: Size  price: Price  slot: Slot
+    noteO: string?  dayO: date?  atO: datetime?  amountO: money?  rateO: decimal?  bigO: long?  nO: int?  flagO: bool?  sizeO: Size?  priceO: Price?  linkO: guid?  otherO: Thing id?
+    texts: string[]  ints: int[]  sizes: Size[]  prices: Price[]  slots: Slot[]  others: Thing id[]
+    derived display: string = title } } }
+ api Api has routes(of: S)
+ ui Web has pages(of: [Api]), home { }
+ storage pg { type: postgres } resource st { for: C, kind: state, use: pg }
+ deployable d { platform: node contexts: [C] dataSources: [st] serves: Api port: 4000 }
+ deployable w { platform: web targets: d ui: Web { Api: d } design: shadcn port: 4001 } }
+language Domain { term Thing { plural: Things } }

@@ -1387,7 +1387,7 @@ SavePreconditionEvent returns string:
 // `this`.  One member lists write join points or read ones, never both.
 ObserveDecl:
     'observe' events+=ObserveEvent (',' events+=ObserveEvent)*
-    ('(' tags+=ID (',' tags+=ID)* ','? ')')? ('when' guard=Expression)? '{'
+    ('(' tags+=ID (',' tags+=ID)* ','? ')')? ('when' guard=CondExpr)? '{'
         body+=Statement*
     '}';
 
@@ -1741,7 +1741,7 @@ Workflow:
         )*
     // The instance-READ gate: it guards `GET /workflows/<wf>/instances` and
     // `.../instances/{id}`, not the command entries, whose `create` carries its own.
-    ('requires' gate=Expression)?
+    ('requires' gate=CondExpr)?
     '{'
         members+=WorkflowMember*
     '}';
@@ -1846,7 +1846,7 @@ Projection:
     // hold it); a validator then rejected the folded case as if that were a
     // semantic law rather than an artifact of which production held the keyword.
     // Both kinds carry it now, and both ENFORCE it.
-    ('requires' gate=Expression)? '{'
+    ('requires' gate=CondExpr)? '{'
         (members+=ProjectionMember ','?)*
         ProjectionQueryClauses
     '}';
@@ -2277,10 +2277,10 @@ fragment CallableSigModifiers:
 // (`loom.requires-in-body`).  A gate is a `CondExpr`, as an `if` condition is:
 // the declaration's body block follows it, and a full `Expression` would read
 // `requires currentUser.role == admin { … }` as a builder call `admin { … }`.
-// A `??` or ternary gate is parenthesised.  A `rateLimited` clause comes last:
+// A ternary, `match` or `Name { … }` in a gate is parenthesised.  A `rateLimited` clause comes last:
 // it is not a gate but a count, taken once every gate has passed.
 fragment CallableGates:
-    ('requires' gates+=CondExpr)* ('when' when=Expression)? (limits+=RateLimit)*;
+    ('requires' gates+=CondExpr)* ('when' when=CondExpr)? (limits+=RateLimit)*;
 
 // `rateLimited(5, per: hours(1), by: currentUser.id)`: at most 5 calls per hour
 // and key.  The arguments are ordinary call arguments, checked by
@@ -3267,7 +3267,7 @@ ListLit:
 // LL(*) selection on bare-positional entries whose token is a soft
 // keyword (e.g. `Card { title, Slot {} }`).
 BuilderCall:
-    type=ID '{'
+    type=ContextQualifiedName '{'
         (entries+=BuilderEntry (',' entries+=BuilderEntry)* ','?)?
     '}';
 

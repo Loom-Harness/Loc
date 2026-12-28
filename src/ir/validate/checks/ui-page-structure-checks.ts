@@ -8,6 +8,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { lowerFirst } from "../../../util/naming.js";
 import {
   camelId,
   listCallName,
@@ -31,13 +32,20 @@ import type {
   PageIR,
   PayloadIR,
   StmtIR,
+  StoreIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { allHostBodies } from "../../util/bodies.js";
 import { canonicalDestroy, emitsRestCreate } from "../../util/canonical-lifecycle.js";
 import { readableOperations, resolveAggregateRead } from "../../util/page-read.js";
 import type { PagedFindRoutes } from "../../util/paged-find-routes.js";
 import { typeLabel } from "../../util/type-label.js";
-import { walkExprChildren, walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
+import {
+  walkExprChildren,
+  walkExprDeep,
+  walkStmtDeep,
+  walkStmtExprsDeep,
+} from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { namedArg, VIEW_EFFECT_BUILTINS, walkerRenderedExprs } from "./ui-checks-shared.js";
 
@@ -304,7 +312,7 @@ export function checkSubPrimitivePlacement(
 //
 // Scope is the BY-NAME shape only (`of:` + `op:` named args).  The instance
 // spelling (`OperationForm { row.rename }`) carries its own record and is
-// fine, and a `component` body has no route to check against.
+// fine.  A `component` has no route at all: `checkComponentRecordId` below.
 // -------------------------------------------------------------------------
 
 /** Reject a by-name `OperationForm` on a route with no `:id` to target. */
@@ -349,6 +357,51 @@ export function checkOpFormRouteId(page: PageIR, diags: LoomDiagnostic[]): void 
       });
     });
   }
+}
+
+/** Reject a component body that reads the page's route `id`, itself or through a
+ *  form that names an api write and no record: only a page binds that `id`, so
+ *  the component does not compile.  A parameter named `id` supplies it. */
+export function checkComponentRecordId(comp: ComponentIR, diags: LoomDiagnostic[]): void {
+  if (comp.params.some((p) => p.name === "id")) return;
+  const flagged = new Set<string>();
+  const flag = (what: string, agg?: string, instead?: string): void => {
+    if (flagged.has(what)) return;
+    flagged.add(what);
+    diags.push({
+      severity: "error",
+      code: "loom.op-form-needs-route-id",
+      message: diagMessage("loom.op-form-needs-route-id#component", {
+        name: comp.name,
+        what,
+        agg: agg ?? "<Aggregate>",
+        instead,
+      }),
+      source: `component '${comp.name}'`,
+      origin: comp.origin,
+    });
+  };
+  const visit = (e: ExprIR): void => {
+    if (e.kind === "id") flag("id");
+    if (e.kind === "action-ref") for (const a of e.callArgs ?? []) walkExprDeep(a, visit);
+    if (e.kind !== "call" || e.callKind !== "free") return;
+    if (e.name !== "OperationForm" && e.name !== "DestroyForm") return;
+    const operand = e.args.find((_, i) => !e.argNames?.[i]);
+    if (operand?.kind !== "call" || operand.callKind !== "page-api-op" || !operand.pageApiOp.bare)
+      return;
+    const { apiName, aggregate, verb } = operand.pageApiOp;
+    const record = comp.params.find((p) => p.type.kind === "entity" && p.type.name === aggregate);
+    flag(
+      `${e.name} { ${apiName}.${operand.name} }`,
+      aggregate,
+      e.name === "OperationForm" ? `${record?.name ?? lowerFirst(aggregate)}.${verb}` : undefined,
+    );
+  };
+  allHostBodies(comp, (b) => {
+    if (b.form === "expr") walkExprDeep(b.expr, visit);
+    else if (b.form === "stmts")
+      for (const s of b.stmts) walkStmtDeep(s, (x) => walkStmtExprsDeep(x, visit));
+  });
 }
 
 // -------------------------------------------------------------------------
@@ -1131,7 +1184,7 @@ function formSpelling(
  *  (`SalesApi.listOrders(…)`, `SalesApi.getOrderById(id: id)`), in a read
  *  primitive's `of:`, an action, or any other expression. */
 export function checkPageApiShaped(
-  host: PageIR | ComponentIR,
+  host: PageIR | ComponentIR | StoreIR,
   where: string,
   names: AggregateShapedNames,
   diags: LoomDiagnostic[],
@@ -1184,7 +1237,7 @@ export function checkPageApiShaped(
       source: where,
     });
   };
-  const roots = walkerRenderedExprs(host);
+  const roots = "lifetime" in host ? [] : walkerRenderedExprs(host);
   if ("requires" in host && host.requires) roots.push(host.requires);
   for (const root of roots) walkExprDeep(root, visit);
   for (const stmt of actionStmts(host.actions)) walkStmtExprsDeep(stmt, visit);

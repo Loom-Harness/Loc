@@ -112,7 +112,7 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
     "action.name": "LiveView event",
   },
   "src/ir/util/operation-shape.ts": {
-    "op.routeSlug ?? op.name": "route segment",
+    "op.name": "route segment",
   },
   "src/ir/util/projection-column.ts": {
     short: "diagnostic text",

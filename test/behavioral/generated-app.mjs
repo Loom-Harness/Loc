@@ -15,16 +15,6 @@ const { readMigrationChain } = await OUT("cli/migrate.js");
 const { validateLoomModel } = await OUT("ir/validate/validate.js");
 const { generateSystemsFromLoom } = await OUT("system/index.js");
 
-/** `cron:` timers run in process here, so their durable scheduler is imported
- *  and never used; the behavioural project does not install it. */
-export const NO_CRON = {
-  name: "no-cron",
-  setup(b) {
-    b.onResolve({ filter: /^pg-boss$/ }, () => ({ path: "pg-boss", namespace: "no-cron" }));
-    b.onLoad({ filter: /.*/, namespace: "no-cron" }, () => ({ contents: "export class PgBoss {}\nexport default PgBoss;" }));
-  },
-};
-
 /** The models directly in `dir`. */
 export const ddds = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []).flatMap((e) =>
   e.isDirectory() ? [] : e.name.endsWith(".ddd") ? [join(dir, e.name)] : []);

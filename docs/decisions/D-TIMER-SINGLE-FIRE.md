@@ -22,9 +22,13 @@ Only the poll whose upsert advanced the row gets a row back, and only that
 poll dispatches the tick. `_timer` is a companion table in the shared
 `MigrationsIR` (`timerClaimTableShape`), added to the module whose context the
 timer's event belongs to; on `persistence: mikroorm` it is also an entity.
-`cron:` keeps its ecosystem
-runner (pg-boss, Hangfire, procrastinate, JobRunr, Oban), which already fires
-once per boundary.
+A `cron:` timer on node uses the
+same kind of claim, keyed on the scheduled time (UTC): the poll moves the
+timer's mark in `_timer_runs` forward in the transaction that writes the tick's
+delivery rows, so a tick is never claimed without its rows, one catch-up tick
+follows downtime, and nothing but the delivery rule retries. The frozen
+backends keep their ecosystem runners (Hangfire, procrastinate, JobRunr,
+Oban).
 
 **Semantics.**
 - *Clock skew.* On node the period comes from the process's own clock, the one

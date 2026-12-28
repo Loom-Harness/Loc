@@ -24,7 +24,7 @@ import {
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import type { ColumnType } from "../../ir/types/migrations-ir.js";
 import { FILE_REF_ZOD as FILE_REF_MEMBERS_ZOD } from "../../util/file-ref.js";
-import { isLocalSchemaRef } from "../_imports/ts.js";
+import { isLocalSchemaRef, soleRefName } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { T } from "./ts-symbols.js";
@@ -233,8 +233,8 @@ export function tsEnvelopeInstant(dateExpr: string): string {
  *  anonymous inline object. */
 export const FILE_REF_ZOD = `${FILE_REF_MEMBERS_ZOD}.openapi("FileRef")`;
 
-/** A bare reference to the registered response schema of an aggregate or a
- *  contained part. */
+/** The registered response schema of an aggregate or a contained part, named in
+ *  the file that declares it or imported into one that answers it. */
 const RESPONSE_SCHEMA_REF = /^\w+Response$/;
 
 /** The `null | undefined` spelling of a zod schema.  The spec generator folds
@@ -246,7 +246,7 @@ const RESPONSE_SCHEMA_REF = /^\w+Response$/;
  *  where a union would report `invalid_union`). */
 export function nullishZod(z: string): string {
   if (z === FILE_REF_ZOD) return `z.union([${FILE_REF_ZOD}, z.null()]).optional()`;
-  return isLocalSchemaRef(z) || RESPONSE_SCHEMA_REF.test(z)
+  return isLocalSchemaRef(z) || RESPONSE_SCHEMA_REF.test(soleRefName(z) ?? z)
     ? `z.lazy(() => ${z}).nullish()`
     : `${z}.nullish()`;
 }

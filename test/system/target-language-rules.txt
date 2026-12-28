@@ -98,6 +98,7 @@ nothing to write @ 20-observability-provenance.md#provenanced-fields <= On a par
 nothing to write @ 03-domain-modeling.md#valueobject <= A value object is stored as columns on every backend and adapter, one schema for all;
 loom.collection-mutation-non-collection @ 06-behavior-and-statements.md#counting-in-a-number <= In an operation the number has to be there: an optional one is refused, and the message names `n := (n ?? 0) + …`.
 loom.assign-into-value-object @ 06-behavior-and-statements.md#assignment----- <= A value object never changes: a write into one of its fields or lists is refused, and the model replaces the value:
+loom.containment-order-lost @ 03-domain-modeling.md#entity-parts--contains <= No position is stored, so setting a part list to a sorted one is refused; sort where the list is read, or by a field of its own.
 nothing to write @ 03-domain-modeling.md#valueobject <= Loading trusts the store: value-object and part invariants are not re-run when a row is read.
 loom.valueobject-no-required-field @ 03-domain-modeling.md#valueobject <= An optional value object stored as columns is absent when all of its required columns are empty, on every backend; a value object with no required field gets a hint, since it can never read as absent.
 nothing to write @ 05-expressions.md#money-arithmetic-closed <= Plain `decimal` arithmetic and `Money` round half-even on node; the frozen backends keep their half-away SQL `round`, a listed known difference.

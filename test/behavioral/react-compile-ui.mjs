@@ -132,6 +132,11 @@ export async function reactCompileProbe(page, origin) {
   await page.getByTestId("attach-save").click();
   await toast("attached");
 
+  await page.goto(`${origin}/fare`);
+  await say("fare", "A 1", "fare");
+  await page.getByTestId("fare-raise").click();
+  await say("fare", "B 3", "after Raise");
+
   // The error arm of the second context's operation.
   const kiln = await post(origin, "/kilns", { name: "full" });
   await page.goto(`${origin}/claim/${kiln.id}`);
@@ -191,6 +196,30 @@ export async function reactCompileProbe(page, origin) {
   await page.getByTestId("writes-twice-submit").click();
   await page.waitForTimeout(1500);
   await say("writes-n", "4", "after the workflow");
+
+  // One operation behind an action's button and an `Action` button of one page.
+  await page.goto(`${origin}/twice/${task.id}`);
+  await say("more-count", "3", "twice");
+  const counts = (n, when) =>
+    page
+      .getByTestId("more-count")
+      .getByText(n, { exact: true })
+      .waitFor({ timeout: 15000 })
+      .catch(() => why.push(`twice: the count is not ${n} after ${when}`));
+  await page.getByTestId("more-add").click();
+  await counts("4", "the action");
+  await page.getByRole("button", { name: "More", exact: true }).first().click();
+  await counts("5", "the `Action` button");
+
+  // Two actions of one page, each on its own record.
+  await page.goto(`${origin}/pair/${task.id}/${bumped.id}`);
+  const count = async (id) => (await (await fetch(`${origin}/api/tasks/${id}`)).json()).n;
+  const before = [await count(task.id), await count(bumped.id)];
+  await page.getByTestId("pair-second").click();
+  await page.getByText("second", { exact: true }).waitFor({ timeout: 10_000 }).catch(() => {});
+  const after = [await count(task.id), await count(bumped.id)];
+  if (after[0] !== before[0] || after[1] !== before[1] + 1)
+    why.push(`pair: Second changed the two counts from ${before} to ${after}`);
 
   return why;
 }

@@ -26,6 +26,7 @@
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import {
   domainEventUnion,
+  NOOP_DISPATCHER,
   renderEventDispatch,
   renderEvents,
 } from "../../../generator/typescript/emit/events.js";
@@ -213,6 +214,13 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
           const home = homeOfEvent.get(e.name);
           return { name: home ? refType(tsNamed(home, e.name)) : e.name };
         }),
+      ),
+      // The dispatcher below is a value of this module, and it hides everything a
+      // context exports under its name.  An event of that name keeps its type.
+      ...[homeOfEvent.get(NOOP_DISPATCHER)].flatMap((home) =>
+        home
+          ? [`export type ${NOOP_DISPATCHER} = ${refType(tsNamed(home, NOOP_DISPATCHER))};`]
+          : [],
       ),
       renderEventDispatch(),
     ].join("\n"),

@@ -1,6 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
-import { useNavigate, Link as RouterLink } from "react-router";
+import { Link as RouterLink } from "react-router";
+import { useNavigate } from "../../lib/page-per-path";
 import { t } from "../../i18n";
 import { DateTimeValue, IdValue } from "../../lib/format";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -26,7 +27,6 @@ export default function OrderList() {
       <div className="flex flex-row flex-wrap items-center justify-between gap-4" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
         <h2 className="text-2xl font-semibold tracking-tight">{t("Orders.Order.name.other", "Orders")}</h2>
         <Button onClick={() => navigate("/orders/new")} data-testid="orders-list-create">{t("WebApp.page.List.button.i38a1x", "New order")}</Button>
-    
       </div>
       <>
         { orders.isLoading && (
