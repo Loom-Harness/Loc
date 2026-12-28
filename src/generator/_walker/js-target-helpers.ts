@@ -9,6 +9,7 @@
 
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { plural } from "../../util/naming.js";
+import { FRONTEND_DECIMAL } from "../_expr/js-decimal.js";
 import type { TranslateSpec, VariantMatchSpec, WalkerTarget } from "./target.js";
 
 /** The JS frontends' call into the generated runtime for a rich-text sentence:
@@ -85,7 +86,7 @@ export function querySchemaName(aggregate: string, op: string): string {
 
 /** Zero value per type — JS literals; same table for every JS-family
  *  frontend (shared wire shape + decimal.js money convention). */
-export function defaultInitForJs(type: TypeIR): string {
+export function defaultInitForJs(type: TypeIR, decimal: string = FRONTEND_DECIMAL): string {
   if (type.kind === "primitive") {
     switch (type.name) {
       case "int":
@@ -93,7 +94,7 @@ export function defaultInitForJs(type: TypeIR): string {
       case "decimal":
         return "0";
       case "money":
-        return 'new Decimal("0")';
+        return `new ${decimal}("0")`;
       case "bool":
         return "false";
       case "string":

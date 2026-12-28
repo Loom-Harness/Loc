@@ -60,7 +60,7 @@ import {
   type WalkContext,
 } from "../_walker/walker-core.js";
 import { emptyWalkerModel, type WalkerModel, walkerAggregatesOf } from "../_walker/walker-model.js";
-import { hookSlots, oneHopRef, plainSlots, R, zustandSlots } from "./react-symbols.js";
+import { decimalSlot, hookSlots, oneHopRef, plainSlots, R, zustandSlots } from "./react-symbols.js";
 import { type StateTypes, stateType } from "./state-type.js";
 import { renderStoreWiring } from "./walker/page-shell.js";
 import { unshadowShell } from "./walker/shadowing.js";
@@ -81,7 +81,7 @@ function storeFieldTsType(type: TypeIR): string {
  *  declared init while the signature took only the TYPE, so `mode: string =
  *  "dark"` booted as `""` (F2-FFE-1). */
 function storeFieldInit(field: StateFieldIR): string {
-  return storeFieldInitJs(field);
+  return storeFieldInitJs(field, R.Decimal);
 }
 
 /** True when the field declares no non-zero default — the URL codec then keeps
@@ -332,7 +332,7 @@ function decodeFieldFromParam(field: StateFieldIR): string {
       case "decimal":
         return `p.has(${key}) && Number.isFinite(Number(p.get(${key}))) ? Number(p.get(${key})) : ${init}`;
       case "money":
-        return `p.has(${key}) && p.get(${key})!.match(/^-?\\d+(\\.\\d+)?$/) ? new Decimal(p.get(${key})!) : ${init}`;
+        return `p.has(${key}) && p.get(${key})!.match(/^-?\\d+(\\.\\d+)?$/) ? new ${R.Decimal}(p.get(${key})!) : ${init}`;
       case "bool":
         // An absent param means the DECLARED default, which for a `= true`
         // field is not `false`.
@@ -414,10 +414,10 @@ export function renderZustandStoreModule(
   const path = `src/stores/${kebabFile(snake(store.name))}.ts`;
   if (!cells) return finalizeFrontendModule(module, path);
   const [first, ...rest] = module.split("\n");
-  const decimal = hooks.some((h) => /\bDecimal\b/.test(h)) && !module.includes('from "decimal.js"');
   const file = [
     first,
-    ...(decimal ? [`import Decimal from "decimal.js";`] : []),
+    // A class the members do not name is imported for the hooks, ahead of theirs.
+    ...(module.includes(R.Decimal) ? [] : [decimalSlot()]),
     // The members may import the texts' `t` already.
     ...imports.filter((i) => !rest.includes(i)),
     ...rest,
@@ -452,14 +452,13 @@ function renderStoreMembers(
     }),
   ];
   const revivesMoney = moneyKeys.length > 0;
-  const needsDecimal = revivesMoney || cells?.decimal === true;
   const actionEntries = store.actions.map(
     (a) => `  ${renderStoreAction(a, fieldNames, i18nPrefix)},`,
   );
   const translates = i18nPrefix !== undefined && storeHoldsText(store);
   const recordImports =
     [
-      cells?.imports("../").trimEnd(),
+      ...(cells?.slots() ?? []),
       ...(translates ? plainSlots(new Map([["../i18n", new Set(["t"])]])) : []),
     ]
       .filter(Boolean)
@@ -470,7 +469,6 @@ function renderStoreMembers(
       store,
       stateType,
       hook,
-      needsDecimal,
       recordImports,
       interfaceLines,
       actionEntries,
@@ -490,14 +488,14 @@ function renderStoreMembers(
           `      storage: ${R.createJSONStorage}(() => ${backing}, {`,
           `        reviver: (key, value) =>`,
           `          ${JSON.stringify(moneyKeys)}.includes(key) && typeof value === "string"`,
-          `            ? new Decimal(value)`,
+          `            ? new ${R.Decimal}(value)`,
           `            : value,`,
           `      }),`,
         ]
       : [`      storage: ${R.createJSONStorage}(() => ${backing}),`];
     return lines(
       ...zustandSlots(),
-      needsDecimal ? `import Decimal from "decimal.js";` : undefined,
+      decimalSlot(),
       recordImports,
       "",
       `// Shared client-side state container generated from \`store ${store.name}\`.`,
@@ -527,7 +525,7 @@ function renderStoreMembers(
 
   return lines(
     ...zustandSlots(),
-    needsDecimal ? `import Decimal from "decimal.js";` : undefined,
+    decimalSlot(),
     recordImports,
     "",
     `// Shared client-side state container generated from \`store ${store.name}\`.`,
@@ -549,7 +547,6 @@ function renderUrlStoreModule(
   store: StoreIR,
   stateType: string,
   hook: string,
-  needsDecimal: boolean,
   recordImports: string | undefined,
   interfaceLines: string[],
   actionEntries: string[],
@@ -558,7 +555,7 @@ function renderUrlStoreModule(
   const stateSlice = `Pick<${stateType}, ${stateFieldNames.map((n) => JSON.stringify(n)).join(" | ")}>`;
   return lines(
     ...zustandSlots(),
-    needsDecimal ? `import Decimal from "decimal.js";` : undefined,
+    decimalSlot(),
     recordImports,
     "",
     `// Shared client-side state container generated from \`store ${store.name}\`.`,

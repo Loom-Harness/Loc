@@ -30,7 +30,7 @@ import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
 import type { DetectedApiCall } from "../../_walker/api-hook-detector.js";
 import {
-  jsExprLeaves,
+  jsExprLeavesFor,
   renderJsAbsentOrdering,
   renderJsMoneyBinary,
 } from "../../_walker/js-expr-leaves.js";
@@ -58,6 +58,7 @@ import type {
   StateRef,
   VariantMatchSpec,
 } from "../../_walker/target.js";
+import { componentRef, externFunctionRef, R } from "../react-symbols.js";
 import {
   admitsBothAbsences,
   isJson,
@@ -117,7 +118,7 @@ function renderTsxMoneyArithmetic(
   const plan = numericOpPlan(e);
   if (plan.kind !== "money") return null;
   const side = (text: string, optional: boolean) => (optional ? `(${text}) ?? "NaN"` : text);
-  return `Decimal.${method}(${side(left, plan.left.optional)}, ${side(right, plan.right.optional)})`;
+  return `${R.Decimal}.${method}(${side(left, plan.left.optional)}, ${side(right, plan.right.optional)})`;
 }
 
 /** TSX-flavoured `WalkerTarget`.  Stateless and pure — no walker
@@ -131,6 +132,8 @@ export function asExpression(rendered: string): string {
   return rendered.startsWith("{") && rendered.endsWith("}") ? `<>${rendered}</>` : rendered;
 }
 
+const LEAVES = jsExprLeavesFor(R.Decimal);
+
 export const tsxTarget: LiveWalkerTarget = {
   framework: "react",
   axes: requireFrontendAxes("react"),
@@ -141,13 +144,13 @@ export const tsxTarget: LiveWalkerTarget = {
   modelTextImplicitSites: true,
 
   // --- Expression-syntax leaves (JS) — shared by all JSX-family frontends --
-  ...jsExprLeaves,
+  ...LEAVES,
 
   /** `now()` is the current instant in the form a datetime has on this side of
    *  the wire: its ISO text.  (A store initializer refuses it, and the shell
    *  holds one value per mount for a read's arguments — `CLOCK_READ_JS`.) */
   exprLiteral(lit, value) {
-    return lit === "now" ? CLOCK_READ_JS : jsExprLeaves.exprLiteral(lit, value);
+    return lit === "now" ? CLOCK_READ_JS : LEAVES.exprLiteral(lit, value);
   },
 
   /** A datetime is ISO text here, so `+`/`-` with a duration (milliseconds)
@@ -165,7 +168,7 @@ export const tsxTarget: LiveWalkerTarget = {
   exprMoneyBinary(left, right, e) {
     return (
       renderTsxMoneyArithmetic(left, right, e) ??
-      renderJsMoneyBinary(left, right, e) ??
+      renderJsMoneyBinary(left, right, e, R.Decimal) ??
       renderJsAbsentOrdering(left, right, e)
     );
   },
@@ -177,7 +180,7 @@ export const tsxTarget: LiveWalkerTarget = {
     const type = bound.kind === "ref" ? bound.type : undefined;
     if (primitiveName(type) !== "money") return undefined;
     addImport(ctx, "../lib/money-draft", "MoneyDraft");
-    return { empty: type?.kind === "optional" ? "null" : "new Decimal(0)" };
+    return { empty: type?.kind === "optional" ? "null" : `new ${R.Decimal}(0)` };
   },
 
   // --- State seam ---------------------------------------------------------
@@ -190,6 +193,13 @@ export const tsxTarget: LiveWalkerTarget = {
   },
 
   stateSetter: reactStateSetter,
+
+  componentTag: componentRef,
+
+  importedCallee(name, extern) {
+    if (extern) return externFunctionRef(name);
+    return name === "toast" ? R.toast : name === "signOut" ? R.signOut : undefined;
+  },
 
   /** `setStep(value)` — the `set<Pascal>` convention React's
    *  `useState` destructure produces (see `renderUseState`
@@ -525,9 +535,9 @@ export const tsxTarget: LiveWalkerTarget = {
     const close = "  ".repeat(depth);
     const mapExpr = [
       `${coll}.map(${params} => (`,
-      `${inner}<Fragment key={${keyExpr}}>`,
+      `${inner}<${R.Fragment} key={${keyExpr}}>`,
       `${inner}  ${body}`,
-      `${inner}</Fragment>`,
+      `${inner}</${R.Fragment}>`,
       `${close}))`,
     ].join("\n");
     const expr =
@@ -611,7 +621,7 @@ export const tsxTarget: LiveWalkerTarget = {
   // --- Type-default seam --------------------------------------------------
 
   defaultInitFor(type: TypeIR): string {
-    return defaultInitForJs(type);
+    return defaultInitForJs(type, R.Decimal);
   },
 
   /** `LocaleSwitcher {}` → the generated `src/lib/locale-switcher.tsx`

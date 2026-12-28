@@ -28,6 +28,7 @@ import type { LoadedPack } from "../_packs/loader.js";
 import { namedArgValue } from "../_walker/shared/args.js";
 import { walkBodyToTsx } from "./body-walker.js";
 import { hostKey, type SubframedRoutes } from "./pages-emitter.js";
+import { spelledWithImports } from "./react-symbols.js";
 import type { ImportVM } from "./templating/view-models.js";
 import { renderStoreWiring, storeImports } from "./walker/page-shell.js";
 
@@ -76,9 +77,13 @@ function walkSlot(
     i18nPrefix,
     navGates,
   );
+  const spelled = spelledWithImports(tsx);
+  for (const [from, names] of imports) {
+    spelled.imports.set(from, new Set([...names, ...(spelled.imports.get(from) ?? [])]));
+  }
   return {
-    jsx: tsx,
-    imports,
+    jsx: spelled.code,
+    imports: spelled.imports,
     usesNavigate,
     usesRouterLink,
     usesCurrentUser,

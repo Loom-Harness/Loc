@@ -20,6 +20,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import type { ExprIR, StateFieldIR } from "../../ir/types/loom-ir.js";
 import { storeInitNonConstant } from "../../ir/util/store-init.js";
 import { nullishOperand } from "../_expr/coalesce.js";
+import { FRONTEND_DECIMAL } from "../_expr/js-decimal.js";
 import { defaultInitForJs } from "../_walker/js-target-helpers.js";
 
 /** Render a store-field `= <init>` as JS.  The admitted set is exactly
@@ -95,12 +96,12 @@ function renderStoreInit(e: ExprIR, field: string): string {
  *  rather than assigned raw (a bare number is a TS2322 against the
  *  `Decimal`-typed slot): a literal by its exact text, any other constant by
  *  its computed value. */
-export function storeFieldInitJs(field: StateFieldIR): string {
-  if (field.init === undefined) return defaultInitForJs(field.type);
+export function storeFieldInitJs(field: StateFieldIR, decimal: string = FRONTEND_DECIMAL): string {
+  if (field.init === undefined) return defaultInitForJs(field.type, decimal);
   const init = renderStoreInit(field.init, field.name);
   if (field.type.kind === "primitive" && field.type.name === "money") {
     const literal = field.init.kind === "literal" ? JSON.stringify(init) : init;
-    return `new Decimal(${literal})`;
+    return `new ${decimal}(${literal})`;
   }
   return init;
 }

@@ -140,6 +140,15 @@ export function targetIdent(ctx: WalkContext, name: string): string {
   return ctx.target.escapeIdent?.(name) ?? name;
 }
 
+/** The callee of a call to a function another module holds, as the target
+ *  references it.  Records an extern function's use for a shell that writes its
+ *  own import lines. */
+function importedCallee(ctx: WalkContext, name: string): string | undefined {
+  const extern = ctx.externFunctions?.has(name) === true;
+  if (extern) ctx.usedExternFunctions?.add(name);
+  return ctx.target.importedCallee?.(name, extern);
+}
+
 /** Read of a `derived <name>: T = expr` binding, in whatever position.
  *
  *  A derived value is spelled like a state cell on the JSX frontends (both are
@@ -190,10 +199,6 @@ export interface WalkResult {
    *  "../stores/cart"`) and hoist one selector binding per used member
    *  (`const lines = useCart((s) => s.lines)`). */
   usedStores?: Map<string, Set<string>>;
-  /** True when a `For { … }` comprehension emitted a keyed React
-   *  `<Fragment>` (TSX target only).  The React shell adds `Fragment`
-   *  to its `react` import line when set. */
-  usesFragment?: boolean;
   imports: ImportMap;
   /** Names of route params the walker actually used
    *  while emitting (e.g. `Heading(name)` referenced `name`).  The
@@ -544,7 +549,6 @@ export function walkBody(
     collectedTestids: new Set(),
     usesCodeBlock: false,
     usesFileUpload: false,
-    usesFragment: false,
     externFunctions,
     usedExternFunctions: new Set(),
     usedActions: new Set(),
@@ -583,7 +587,6 @@ export function walkBody(
     collectedTestids: ctx.collectedTestids,
     usesCodeBlock: ctx.usesCodeBlock,
     usesFileUpload: ctx.usesFileUpload,
-    usesFragment: ctx.usesFragment,
     usedExternFunctions: ctx.usedExternFunctions ?? new Set(),
     usedActions: ctx.usedActions ?? new Set(),
     usedStores: ctx.usedStores ?? new Map(),
@@ -862,12 +865,6 @@ export interface Sink {
    *  this body.  Read by the Angular page-shell to wire the
    *  `onFileUploadTo` method; unread on the other frontends. */
   usesFileUpload: boolean;
-  /** True when a `For { … }` comprehension emitted a keyed React
-   *  `<Fragment>` wrapper (TSX target only — Vue/Svelte iterate with
-   *  native `v-for` / `{#each}` and never set it).  The React page /
-   *  component shell adds `Fragment` to its `import … from "react"`
-   *  line when set. */
-  usesFragment?: boolean;
 }
 
 /** The combined context the shared core threads. Structurally
@@ -1399,7 +1396,6 @@ export function propagateChildFlags(parent: WalkContext, child: WalkContext): vo
   if (child.usesChildren) parent.usesChildren = true;
   if (child.usesCodeBlock) parent.usesCodeBlock = true;
   if (child.usesFileUpload) parent.usesFileUpload = true;
-  if (child.usesFragment) parent.usesFragment = true;
   for (const f of child.formOfs) {
     if (!parent.formOfs.includes(f)) parent.formOfs.push(f);
   }
@@ -2230,9 +2226,9 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
         // at worst ambiguous inside a JSX interpolation.
         return `(${ctx.target.exprObject(fields)})`;
       }
-      if (ctx.externFunctions?.has(expr.name)) ctx.usedExternFunctions?.add(expr.name);
+      const callee = importedCallee(ctx, expr.name) ?? expr.name;
       const args = expr.args.map((a) => emitArgument(a, ctx)).join(", ");
-      return `${expr.name}(${args})`;
+      return `${callee}(${args})`;
     }
     case "member": {
       // A stdlib COLLECTION OP in its property spelling (`rows.count`,
@@ -2614,7 +2610,7 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
         // `this.cart.clear(args)`.
         return `${ctx.target.renderStoreActionCall({ storeName: stmt.store, action: stmt.name, local: storeActionLocalUseSite(ctx, stmt.store, stmt.name) }, callArgs)};`;
       }
-      if (ctx.externFunctions?.has(stmt.name)) ctx.usedExternFunctions?.add(stmt.name);
+      const imported = stmt.target === "action" ? undefined : importedCallee(ctx, stmt.name);
       // `navigate(<Page>)` — the DOCUMENTED home for navigation (docs/actions.md
       // §navigate; the lambda form is refused by `loom.effect-in-lambda`), and
       // the one shape with no arm here: it fell through to the generic call line
@@ -2638,7 +2634,7 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
       // The callee is a MODEL name (a sibling `action`, an extern ui function),
       // so it takes the target's identifier spelling — the same one the binding
       // site gets from `renderNamedHandler` (F-022).
-      return `${targetIdent(ctx, stmt.name)}(${args});`;
+      return `${imported ?? targetIdent(ctx, stmt.name)}(${args});`;
     }
     case "variant-match":
       return emitVariantMatch(stmt, ctx);

@@ -17,8 +17,9 @@ import { FRONTEND_RENDERED_COLLECTION_OPS } from "../../ir/util/collection-op-si
 import { COPY_WITH, LIST_PLUS_ITEM } from "../../util/collection-ops.js";
 import { nullishOperand } from "../_expr/coalesce.js";
 import { tsCodePointLength } from "../_expr/code-point.js";
-import { collectionReceiver, JS_COLLECTION_RENDERERS } from "../_expr/js-collection-ops.js";
-import { renderJsIntrinsic } from "../_expr/js-intrinsics.js";
+import { collectionReceiver, jsCollectionRenderers } from "../_expr/js-collection-ops.js";
+import { FRONTEND_DECIMAL } from "../_expr/js-decimal.js";
+import { frontendIntrinsic } from "../_expr/js-intrinsics.js";
 import { renderValueEqualsCall } from "../_frontend/value-equals.js";
 import type { WalkerTarget } from "./target.js";
 
@@ -42,8 +43,10 @@ type ExprLeaves = Pick<
   | "renderCollectionOp"
 >;
 
-/** The JS leaf formatters — pure string→string, sub-expressions pre-rendered. */
-export const jsExprLeaves: ExprLeaves = {
+/** The JS leaf formatters — pure string→string, sub-expressions pre-rendered.
+ *  `decimal` is the target's spelling of decimal.js's class
+ *  (`_expr/js-decimal.ts`). */
+export const jsExprLeavesFor = (decimal: string): ExprLeaves => ({
   exprLiteral(lit: LiteralKind, value: string): string {
     if (lit === "string") return JSON.stringify(value);
     if (lit === "bool") return value;
@@ -58,7 +61,7 @@ export const jsExprLeaves: ExprLeaves = {
     // path renders the money literal itself, which is why the divergence hid.)
     // Quoted, so the decimal string is parsed exactly rather than round-tripped
     // through a float.
-    if (lit === "money") return `new Decimal(${JSON.stringify(value)})`;
+    if (lit === "money") return `new ${decimal}(${JSON.stringify(value)})`;
     // int / decimal / now → emit as numeric literal verbatim.
     return String(value);
   },
@@ -74,7 +77,7 @@ export const jsExprLeaves: ExprLeaves = {
   // STRINGS and order lexicographically (`9 < 10` is false), and an absent
   // `money?` coerces to `0`.  See `renderJsMoneyBinary`.
   exprMoneyBinary(left, right, e) {
-    return renderJsMoneyBinary(left, right, e);
+    return renderJsMoneyBinary(left, right, e, decimal);
   },
   // A page-side value object is the plain JSON object the wire delivered, so
   // `===` would compare references.  The helper the page shell emits on use
@@ -113,7 +116,7 @@ export const jsExprLeaves: ExprLeaves = {
     }
     if (target === "money") {
       if (from === "money") return value;
-      return `new Decimal(${value})`;
+      return `new ${decimal}(${value})`;
     }
     return value;
   },
@@ -129,13 +132,16 @@ export const jsExprLeaves: ExprLeaves = {
   // so they share ONE intrinsic snippet table — that shared table is what makes
   // `s.replace(a, b)` mean replace-ALL in a page body exactly as it does in an
   // aggregate `derived`.  See `_expr/js-intrinsics.ts`.
-  renderIntrinsic: renderJsIntrinsic,
+  renderIntrinsic: frontendIntrinsic(decimal),
   // …and ONE collection-op table, for the same reason: `orders.where(o =>
   // o.open).count` means what it means in an aggregate `derived`, money and
   // value-object equality special-cases included.  See
   // `_expr/js-collection-ops.ts`.
-  renderCollectionOp: renderJsCollectionOp,
-};
+  renderCollectionOp: frontendCollectionOp(decimal),
+});
+
+/** The leaves of a frontend whose page shell imports `Decimal` for the bare name. */
+export const jsExprLeaves: ExprLeaves = jsExprLeavesFor(FRONTEND_DECIMAL);
 
 /** An ordering of two numbers, texts or instants where a side may be absent, on
  *  React: an absent side answers false, as on the backends.  JavaScript reads
@@ -198,6 +204,7 @@ export function renderJsMoneyBinary(
   left: string,
   right: string,
   e: Extract<ExprIR, { kind: "binary" }>,
+  decimal: string,
 ): string | null {
   // A comparison between two money operands (`comparable` keeps money
   // closed): the plan's money comparison, or its absent-side ordering /
@@ -213,7 +220,7 @@ export function renderJsMoneyBinary(
   const lt = plan.left.optional ? "?" : "";
   const rt = plan.right.optional ? "?" : "";
   const side = (text: string, t: "" | "?") => (t === "?" ? `(${text}) ?? "NaN"` : text);
-  const diff = `Decimal.sub(${side(left, lt)}, ${side(right, rt)})`;
+  const diff = `${decimal}.sub(${side(left, lt)}, ${side(right, rt)})`;
   if (e.op === "==" || e.op === "!=") {
     const eq =
       lt === "?" && rt === "?"
@@ -231,21 +238,26 @@ export function renderJsMoneyBinary(
  *  parenthesised exactly as the TypeScript backend parenthesises it before
  *  calling the same table, so a page body and a `derived` produce the same
  *  string for the same node. */
-export function renderJsCollectionOp(spec: {
-  op: string;
-  recv: string;
-  args: readonly string[];
-  call?: Extract<ExprIR, { kind: "method-call" }>;
-}): string | undefined {
-  // `list + item` and a copy are no ops every frontend renders: the frozen ones refuse them.
-  const live = spec.op === LIST_PLUS_ITEM || spec.op === COPY_WITH;
-  if (!FRONTEND_RENDERED_COLLECTION_OPS.has(spec.op) && !live) return undefined;
-  // A state cell may be empty until something sets it, and the value a copy starts from is there
-  // (`loom.nullable-receiver`), which its type does not say.
-  if (spec.op === COPY_WITH) return `(${spec.args[0]})((${spec.recv})!)`;
-  const render = JS_COLLECTION_RENDERERS[spec.op];
-  return render?.(collectionReceiver(spec.op, spec.recv), [...spec.args], spec.call);
+export function frontendCollectionOp(decimal: string) {
+  const renderers = jsCollectionRenderers(decimal);
+  return (spec: {
+    op: string;
+    recv: string;
+    args: readonly string[];
+    call?: Extract<ExprIR, { kind: "method-call" }>;
+  }): string | undefined => {
+    // `list + item` and a copy are no ops every frontend renders: the frozen ones refuse them.
+    const live = spec.op === LIST_PLUS_ITEM || spec.op === COPY_WITH;
+    if (!FRONTEND_RENDERED_COLLECTION_OPS.has(spec.op) && !live) return undefined;
+    // A state cell may be empty until something sets it, and the value a copy starts from is there
+    // (`loom.nullable-receiver`), which its type does not say.
+    if (spec.op === COPY_WITH) return `(${spec.args[0]})((${spec.recv})!)`;
+    const render = renderers[spec.op];
+    return render?.(collectionReceiver(spec.op, spec.recv), [...spec.args], spec.call);
+  };
 }
+
+export const renderJsCollectionOp = frontendCollectionOp(FRONTEND_DECIMAL);
 
 /** Fail-loud expression leaves for a target that answers every expression
  *  itself (`renderExprOverride` — HEEx renders Elixir through its own
