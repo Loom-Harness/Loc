@@ -20,11 +20,14 @@
 import type {
   AggregateIR,
   BoundedContextIR,
+  EventIR,
   SystemIR,
   TypeIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { homeOf } from "../util/home-of.js";
 import { classifyTenantStance, eventOrg } from "../util/tenant-stance.js";
+import { aggregateAt } from "./declaration-home.js";
 
 /** True when `agg` holds tenant-less (shared) data under `sys`: no
  *  tenancy word reaches it.  The registry, a `tenantOwned` aggregate and an aggregate
@@ -36,19 +39,18 @@ export function aggregateIsOrgless(
   return classifyTenantStance(agg, sys) === "crossTenant";
 }
 
-/** The events of `sys` that carry no tenant, by name.  A reaction to one runs as
- *  the system principal with no tenant, whichever tenant raised it (docs/tenancy.md
- *  → "Tenant-less bodies"), so every target's dispatcher and outbox capture
- *  read this set.  Empty without tenancy. */
-export function orglessEventNames(sys: SystemIR): ReadonlySet<string> {
+/** Which of `events`, the declarations one deployable's code holds, carry no
+ *  tenant, by name: a name is one event there (`src/ir/util/event-key.ts`), and a
+ *  namesake elsewhere in the system says nothing about it.  A reaction to one runs
+ *  as the system principal with no tenant, whichever tenant raised it
+ *  (docs/tenancy.md → "Tenant-less bodies"), so every target's dispatcher and
+ *  outbox capture read this set.  Empty without tenancy. */
+export function orglessEventNames(
+  sys: Pick<SystemIR, "tenancy">,
+  events: readonly EventIR[],
+): ReadonlySet<string> {
   if (!sys.tenancy) return new Set();
-  return new Set(
-    sys.subdomains.flatMap((sd) =>
-      sd.contexts.flatMap((c) =>
-        c.events.filter((e) => eventOrg(sys, e) === "none").map((e) => e.name),
-      ),
-    ),
-  );
+  return new Set(events.filter((e) => eventOrg(sys, e) === "none").map((e) => e.name));
 }
 
 /** The contexts that hold only tenant-less data under `sys`, by name: every
@@ -91,47 +93,42 @@ export function orglessTenantRefs(
 ): OrglessTenantRef[] {
   if (!sys.tenancy) return [];
   const all = sys.subdomains.flatMap((sd) => sd.contexts);
-  const tenantOwned = new Set(
-    all
-      .flatMap((c) => c.aggregates)
-      .filter((a) => classifyTenantStance(a, sys) === "tenantOwned")
-      .map((a) => a.name),
-  );
-  if (tenantOwned.size === 0) return [];
-  const valueObjects = new Map<string, ValueObjectIR>();
-  for (const c of all)
-    for (const vo of c.valueObjects) if (!valueObjects.has(vo.name)) valueObjects.set(vo.name, vo);
-
   const out: OrglessTenantRef[] = [];
   const visit = (
     owner: string,
     ownerKind: OrglessTenantRef["ownerKind"],
     path: string,
     t: TypeIR,
-    seen: ReadonlySet<string>,
+    seen: ReadonlySet<ValueObjectIR>,
+    // The context `t` is written in: a value object of another one names its
+    // own neighbours.
+    at: BoundedContextIR = ctx,
   ): void => {
     switch (t.kind) {
-      case "id":
-        if (tenantOwned.has(t.targetName))
+      case "id": {
+        const agg = aggregateAt({ ...t, name: t.targetName }, at, all)?.agg;
+        if (agg && classifyTenantStance(agg, sys) === "tenantOwned")
           out.push({ owner, ownerKind, field: path, target: t.targetName });
         return;
+      }
       case "optional":
-        visit(owner, ownerKind, path, t.inner, seen);
+        visit(owner, ownerKind, path, t.inner, seen, at);
         return;
       case "array":
-        visit(owner, ownerKind, path, t.element, seen);
+        visit(owner, ownerKind, path, t.element, seen, at);
         return;
       case "genericInstance":
-        visit(owner, ownerKind, path, t.arg, seen);
+        visit(owner, ownerKind, path, t.arg, seen, at);
         return;
       case "union":
-        for (const v of t.variants) visit(owner, ownerKind, path, v, seen);
+        for (const v of t.variants) visit(owner, ownerKind, path, v, seen, at);
         return;
       case "valueobject": {
-        const vo = valueObjects.get(t.name);
-        if (!vo || seen.has(vo.name)) return;
-        const next = new Set(seen).add(vo.name);
-        for (const f of vo.fields) visit(owner, ownerKind, `${path}.${f.name}`, f.type, next);
+        const home = homeOf(t, at, all);
+        const vo = home?.valueObjects.find((v) => v.name === t.name);
+        if (!home || !vo || seen.has(vo)) return;
+        const next = new Set(seen).add(vo);
+        for (const f of vo.fields) visit(owner, ownerKind, `${path}.${f.name}`, f.type, next, home);
         return;
       }
       default:

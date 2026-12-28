@@ -37,6 +37,7 @@ import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { switchLeavesHomeTenant } from "../../plan/access-record.js";
 import { awaitedWrite } from "../../plan/awaited-result.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
+import { brokerChannelBindings } from "../../plan/channel-bindings.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {
@@ -108,6 +109,7 @@ import { isListPlusItem } from "../../util/collection-op-site.js";
 import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
+import { eventHomes, eventKey, eventsByKey } from "../../util/event-key.js";
 import { requestRecordFor } from "../../util/handler-contracts.js";
 import { chainsJoins } from "../../util/join-read.js";
 import { hasListMembership } from "../../util/list-membership.js";
@@ -703,6 +705,27 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/handler/${h.name}`,
           origin: h.origin,
         })),
+  },
+  "event:namesake@deployable": {
+    label: "an event of another context whose name a third context declares too",
+    backend: (ctx, sys, d) => {
+      // The deployable's own fact, reported once.
+      if (ctx.name !== d.contextNames[0]) return [];
+      const names = [...eventsByKey(sys.subdomains.flatMap((s) => s.contexts)).values()];
+      const twice = (event: string): boolean => names.filter((e) => e.name === event).length > 1;
+      const heard = [...eventHomes(sys, d)].map(([event, home]) => [home, event] as const);
+      const carried = brokerChannelBindings(d, sys).flatMap((b) =>
+        [...b.events, ...(b.namesakes ?? [])].map((event) => [b.contextName, event] as const),
+      );
+      const foreign = [...heard, ...carried].filter(
+        ([home, event]) => !d.contextNames.includes(home) && twice(event),
+      );
+      return [...new Set(foreign.map(([home, event]) => eventKey(home, event)))].map((key) => ({
+        what: `event '${key}'`,
+        source: `${sys.name}/${d.name}`,
+        origin: d.origin,
+      }));
+    },
   },
   "fold:sharedEvents@projection": {
     label: "a folded projection over both shared and tenant events",

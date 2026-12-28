@@ -603,8 +603,8 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
     contexts: m.contexts.map((c) => ({
       ...c,
       projections: c.projections.map((p) =>
-        foldTenancyVerdict(p, sys) === "scoped"
-          ? { ...p, foldTenantClaim: tenancy.claimField, ...sharedFoldEvents(p, sys) }
+        foldTenancyVerdict(p, c.name, sys) === "scoped"
+          ? { ...p, foldTenantClaim: tenancy.claimField, ...sharedFoldEvents(p, c.name, sys) }
           : p,
       ),
     })),

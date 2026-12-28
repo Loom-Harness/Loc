@@ -19,6 +19,7 @@ import {
 } from "../../util/channels.js";
 import { systemNamespace } from "../../util/system-namespace.js";
 import type { DeclaredSystemIR, DeployableIR } from "../types/loom-ir.js";
+import { eventHomes, eventKey } from "../util/event-key.js";
 
 /** The transports a shipped broker driver provisions. */
 export type BrokerTransport = "redis" | "rabbitmq" | "kafka";
@@ -49,8 +50,12 @@ export interface BrokerBinding {
   group: string;
   /** `CHANNEL_<NAME>_URL` — the env var carrying the broker URL. */
   envVar: string;
-  /** Carried event type names (the channel's `carries:` list). */
+  /** The carried events by name, minus {@link namesakes}. */
   events: string[];
+  /** The carried events whose name stands for another context's event on this
+   *  deployable (`eventHomes`).  Nothing here listens to one, so a consumer
+   *  passes over it.  Absent when there is none. */
+  namesakes?: string[];
   /** The channel's declared partition/ordering key field (`key:`) — a
    *  field common to the carried events.  Kafka partitions by its value
    *  (`partitionkey` ?? envelope id, design §4); other transports ignore it. */
@@ -73,6 +78,8 @@ export function brokerChannelBindings(
 ): BrokerBinding[] {
   const storageType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
   const topology = brokerTopology(systemNamespace(sys.name), deployable.name);
+  // A name neither hosted nor listened to is the first binding's that carries it.
+  const homes = eventHomes(sys, deployable);
   const out: BrokerBinding[] = [];
   for (const csName of deployable.channelSourceNames ?? []) {
     const cs = sys.channelSources.find((c) => c.name === csName);
@@ -86,6 +93,8 @@ export function brokerChannelBindings(
         if (!ch) continue;
         if (!SHIPPED_COMBOS[transport].has(`${ch.delivery}/${ch.retention}`)) continue;
         const address = channelAddress(topology, ctx.name, ch.name);
+        for (const e of ch.carries) if (!homes.has(e)) homes.set(e, ctx.name);
+        const namesakes = ch.carries.filter((e) => homes.get(e) !== ctx.name);
         out.push({
           csName: cs.name,
           channelName: ch.name,
@@ -98,7 +107,8 @@ export function brokerChannelBindings(
           address,
           group: consumerGroup(address, deployable.name),
           envVar: channelSourceEnvVar(cs.name),
-          events: [...ch.carries],
+          events: ch.carries.filter((e) => homes.get(e) === ctx.name),
+          ...(namesakes.length > 0 ? { namesakes } : {}),
           key: ch.key,
         });
       }
@@ -140,7 +150,7 @@ export function channelTransportStorageNames(sys: DeclaredSystemIR): Set<string>
   return out;
 }
 
-/** The events that reach browsers on every replica (ruling 797): carried by a
+/** The events that reach browsers on every replica (ruling 797), by key: carried by a
  *  `delivery: broadcast` channel that some deployable binds to a broker
  *  through a listed `channelSource`.  Any other event a ui listens to reaches
  *  only the browsers connected to the replica that raised it. */
@@ -148,6 +158,7 @@ export function browserBackplaneEvents(sys: DeclaredSystemIR): ReadonlySet<strin
   const out = new Set<string>();
   for (const d of sys.deployables)
     for (const b of brokerChannelBindings(d, sys))
-      if (b.delivery === "broadcast") for (const ev of b.events) out.add(ev);
+      if (b.delivery === "broadcast")
+        for (const ev of b.events) out.add(eventKey(b.contextName, ev));
   return out;
 }

@@ -83,9 +83,6 @@ const NO_READER_ALLOWED: Readonly<Record<string, string>> = {
 const NO_READER_DEBT: Readonly<Record<string, string>> = {
   // Parse-but-no-emit: the clause parses, lowers, and vanishes.
   accessSource: "#3373", // provenance beside `access`; `access` is read, this is not
-  // The context of a subscription's event.  `withForeignTypes` reads it to find the event's
-  // types; the targets match a delivery by the event's name alone.
-  eventContext: "#8924",
   // Not yet dispositioned.
   auditHistory: "#4636",
   execTestsByCodeElement: "#4636",

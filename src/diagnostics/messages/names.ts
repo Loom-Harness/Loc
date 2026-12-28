@@ -53,6 +53,12 @@ export const messages = {
     `Deployable '${p.deployable}' hosts '${p.listener}', which listens to '${p.context}.${p.name}', ` +
     `and also handles '${p.other}.${p.name}'. An event is matched there by the bare name '${p.name}', ` +
     `so '${p.listener}'s listener would run for both. Rename one of the two events.`,
+  "loom.foreign-name-clash#relayed-events": (
+    p: Record<"name" | "ui" | "context" | "relay" | "other", unknown>,
+  ) =>
+    `ui '${p.ui}' listens to '${p.context}.${p.name}' through '${p.relay}', where '${p.name}' is ` +
+    `'${p.other}.${p.name}'. A live event arrives under the bare name '${p.name}', so the handler ` +
+    `would run for the other event. Rename one of the two events.`,
   "loom.foreign-name-clash#ui-events": (p: {
     name: unknown;
     ui: unknown;

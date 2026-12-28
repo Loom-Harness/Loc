@@ -32,6 +32,7 @@ import type {
   EventIR,
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
+import { eventKey } from "../../../ir/util/event-key.js";
 import { lines } from "../../../util/code-builder.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import type { RabbitConsumerQueue } from "../../_channels/auth.js";
@@ -190,6 +191,9 @@ export function renderChannelsModule(
     )
     .filter(([, queues]) => queues.length > 0);
   const carried = carriedEvents.filter((e) => routed.has(e.name));
+  const unheard = [
+    ...new Set(unique.flatMap((b) => (b.namesakes ?? []).map((e) => eventKey(b.contextName, e)))),
+  ].sort();
   const dataEncoders = ctx
     ? eventWireEncoders(
         { ...ctx, valueObjects: [...valueObjects] },
@@ -1217,6 +1221,14 @@ export function renderChannelsModule(
       ),
       "};",
       "",
+      ...(unheard.length === 0
+        ? []
+        : [
+            "/** Events of a name this service uses for another context's event: a channel it",
+            " * reads carries them, and nothing here listens to them. */",
+            `const UNHEARD_EVENTS: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(unheard)});`,
+            "",
+          ]),
       "/** The event an envelope brings on `b`, or `null` when that channel does not",
       " * carry its type. */",
       "function receivedEvent(",
@@ -1264,6 +1276,7 @@ export function renderChannelsModule(
       "        // permanent one).",
       "        const event = receivedEvent(b, envelope);",
       "        if (event === null) {",
+      ...(unheard.length === 0 ? [] : ["          if (UNHEARD_EVENTS.has(envelope.type)) return;"]),
       "          baseLogger.error({",
       '            event: "channel_consume_failed",',
       "            address: b.address,",

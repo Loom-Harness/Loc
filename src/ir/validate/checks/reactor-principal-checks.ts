@@ -413,7 +413,7 @@ export function validateTimerTenantReads(sys: SystemIR, diags: LoomDiagnostic[])
       if (ticks.size === 0) continue;
       for (const wf of ctx.workflows ?? []) {
         for (const body of reactorBodies(wf)) {
-          const timer = ticks.get(body.event);
+          const timer = body.eventContext === undefined ? ticks.get(body.event) : undefined;
           if (!timer) continue;
           for (const read of workflowBodyReads(body.statements, ctx)) {
             if (read.scoped || read.ignoresTenant) continue;

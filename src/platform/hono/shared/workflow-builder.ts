@@ -842,7 +842,7 @@ function emitSubscriptionHandlers(
       // channels is dispatched inline and needs its own.
       carriesOrigin ? (event) => usingMikro || !durable.has(event) : () => false,
       commands,
-      carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set(),
+      carriesOrigin && sys !== undefined ? orglessEventNames(sys, ctx.events) : new Set(),
       settles,
     ),
   );

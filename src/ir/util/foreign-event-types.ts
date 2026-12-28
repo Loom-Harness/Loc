@@ -37,33 +37,32 @@ import type {
   ValueObjectIR,
 } from "../types/loom-ir.js";
 import { loweredProjection } from "../types/lowered.js";
+import type { HeardEvent } from "./event-key.js";
 import { collectReachableTypes, orderValueObjectsByDependency } from "./reachable-types.js";
 
-/** Resolve foreign event NAMES to their declarations: the one the hosted
- *  contexts' own references reach (`reached`), else the first a context of the
- *  system declares.
+/** The declarations of the foreign events in `heard`, one per name.  Each is
+ *  found in the context it names.  A bare string is what a frozen target passes:
+ *  it takes the first declaration of the name, and
+ *  `event:namesake@deployable` refuses the model where there are two.
  *  Names in `known` (the deployable's own events) and names with no
  *  declaration anywhere are dropped. */
 export function resolveForeignEvents(
-  names: Iterable<string>,
+  heard: Iterable<string | HeardEvent>,
   known: ReadonlySet<string>,
   sys: SystemIR,
-  reached: readonly ForeignTypesIR[] = [],
 ): EventIR[] {
-  const out: EventIR[] = [];
-  for (const name of new Set(names)) {
-    if (known.has(name)) continue;
-    let found = reached.flatMap((f) => f.events).find((e) => e.name === name);
-    for (const sub of found ? [] : sys.subdomains) {
-      for (const c of sub.contexts) {
-        found = c.events.find((e) => e.name === name);
-        if (found) break;
-      }
-      if (found) break;
-    }
-    if (found) out.push(found);
+  const contexts = sys.subdomains.flatMap((s) => s.contexts);
+  const out = new Map<string, EventIR>();
+  for (const h of heard) {
+    const { event: name, eventContext } = typeof h === "string" ? { event: h } : h;
+    if (known.has(name) || out.has(name)) continue;
+    const found = contexts
+      .filter((c) => eventContext === undefined || c.name === eventContext)
+      .flatMap((c) => c.events)
+      .find((e) => e.name === name);
+    if (found) out.set(name, found);
   }
-  return out;
+  return [...out.values()];
 }
 
 export interface ForeignValueTypes {
@@ -157,7 +156,8 @@ export function foreignValueTypeSeeds(
 /** The transitive value-object + enum closure of `seeds` (see
  *  `foreignValueTypeSeeds`), minus the names the deployable already hosts
  *  (`hosted` shadows — its own declaration is the one it emits).  Resolved
- *  against every context of `sys`, first declaration by name. */
+ *  in what the hosted contexts reach, then in the contexts of the events taken
+ *  off a broker, then in every context of `sys`, first declaration by name. */
 export function foreignValueTypes(
   seeds: readonly TypeIR[],
   sys: SystemIR,
@@ -167,6 +167,9 @@ export function foreignValueTypes(
     /** What the hosted contexts' references reach, which a namesake declared
      *  in a further context never answers for. */
     readonly foreignTypes?: readonly ForeignTypesIR[];
+    /** The contexts whose events the deployable takes off a broker: a type such
+     *  an event names is written in the event's own context. */
+    readonly eventContexts?: readonly string[];
   },
 ): ForeignValueTypes {
   if (seeds.length === 0) return { valueObjects: [], enums: [] };
@@ -176,11 +179,11 @@ export function foreignValueTypes(
     for (const v of f.valueObjects) if (!voByName.has(v.name)) voByName.set(v.name, v);
     for (const e of f.enums) if (!enumByName.has(e.name)) enumByName.set(e.name, e);
   }
-  for (const sub of sys.subdomains) {
-    for (const c of sub.contexts) {
-      for (const v of c.valueObjects) if (!voByName.has(v.name)) voByName.set(v.name, v);
-      for (const e of c.enums) if (!enumByName.has(e.name)) enumByName.set(e.name, e);
-    }
+  const all = sys.subdomains.flatMap((s) => s.contexts);
+  const near = all.filter((c) => hosted.eventContexts?.includes(c.name));
+  for (const c of [...near, ...all]) {
+    for (const v of c.valueObjects) if (!voByName.has(v.name)) voByName.set(v.name, v);
+    for (const e of c.enums) if (!enumByName.has(e.name)) enumByName.set(e.name, e);
   }
   const reach = collectReachableTypes(seeds, [...voByName.values()]);
   const hostedVos = new Set(hosted.valueObjects.map((v) => v.name));

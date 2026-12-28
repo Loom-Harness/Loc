@@ -26,7 +26,8 @@
 // they are exactly as overridable as every other compose env value.
 
 import type { DeclaredSystemIR } from "../../ir/types/loom-ir.js";
-import { consumedEventNames, contextsByName } from "../../ir/util/channel-consumption.js";
+import { consumedEvents, contextsByName } from "../../ir/util/channel-consumption.js";
+import { eventKey } from "../../ir/util/event-key.js";
 import { type BrokerTopology, brokerTopology } from "../../util/channels.js";
 import { sha256 } from "../../util/sha256.js";
 import { systemNamespace } from "../../util/system-namespace.js";
@@ -206,9 +207,12 @@ export function rabbitConsumerQueues(sys: DeclaredSystemIR): RabbitConsumerQueue
   const ctxByName = contextsByName(sys);
   const queues: RabbitConsumerQueue[] = [];
   for (const d of sys.deployables) {
-    const consumed = consumedEventNames(d, ctxByName);
+    const consumed = consumedEvents(d, ctxByName);
     for (const b of brokerChannelBindings(d, sys))
-      if (b.transport === "rabbitmq" && b.events.some((e) => consumed.has(e)))
+      if (
+        b.transport === "rabbitmq" &&
+        b.events.some((e) => consumed.has(eventKey(b.contextName, e)))
+      )
         queues.push({
           queue: b.group,
           address: b.address,
@@ -244,7 +248,7 @@ export function rabbitConsumerQueues(sys: DeclaredSystemIR): RabbitConsumerQueue
  *  Only deployables that actually CONSUME get a queue: `brokerChannelBindings`
  *  emits a group name for every listed channelSource, producer side included,
  *  and a durable queue bound to a fanout that nothing drains grows without
- *  bound.  `consumedEventNames` is the same derivation
+ *  bound.  `consumedEvents` is the same derivation
  *  `loom.deployable-channel-unrelated` reads. */
 function rabbitTopology(
   sys: DeclaredSystemIR,

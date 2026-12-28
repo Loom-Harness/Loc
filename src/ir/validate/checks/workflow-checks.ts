@@ -53,6 +53,7 @@ import { loweredWorkflow } from "../../types/lowered.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects } from "../../util/effects.js";
+import { eventKey, type HeardEvent, heardKey } from "../../util/event-key.js";
 import { pagedListIsSingleTable, pagedRunStmt } from "../../util/paged-run.js";
 import {
   walkExprDeep,
@@ -111,15 +112,19 @@ const READ_VERBS = [
 // check below is untouched: two channels carrying one event is still ambiguous.
 //
 // A workflow's event consumers — `on(e: Event)` reactors and event-triggered
-// `create(e: Event) by` starters — as `{ event, label }` pairs.  Shared by the
-// channel-AMBIGUITY check below (`reactor-channel-ambiguous`).
-function eventConsumersOf(wf: WorkflowIR): { event: string; label: string }[] {
+// `create(e: Event) by` starters — with the label a message names each by.
+function eventConsumersOf(wf: WorkflowIR): (HeardEvent & { label: string })[] {
   return [
-    ...(wf.subscriptions ?? []).map((s) => ({ event: s.event, label: `on(${s.event})` })),
+    ...(wf.subscriptions ?? []).map((s) => ({
+      event: s.event,
+      eventContext: s.eventContext,
+      label: `on(${s.event})`,
+    })),
     ...(wf.creates ?? [])
       .filter((cr) => cr.triggerKind === "event" && !!cr.eventRef)
       .map((cr) => ({
         event: cr.eventRef as string,
+        eventContext: cr.eventContext,
         label: `create(${cr.eventBinding ?? "_"}: ${cr.eventRef})`,
       })),
   ];
@@ -143,7 +148,9 @@ export function validateEventChannelAmbiguous(
   for (const c of contexts) {
     for (const wf of c.workflows) {
       for (const cons of eventConsumersOf(wf)) {
-        const carrying = c.channels.filter((ch) => ch.carries.includes(cons.event));
+        const carrying = c.channels.filter((ch) =>
+          ch.carries.some((e) => eventKey(c.name, e) === heardKey(cons, c.name)),
+        );
         const carriers = carrying.map((ch) => ch.name);
         // One durable channel beside `ephemeral` ones is the documented way to
         // keep a listener durable while browsers hear the event.
@@ -177,15 +184,17 @@ export function validateListenersAtMostOnce(
   contexts: BoundedContextIR[],
   diags: LoomDiagnostic[],
 ): void {
-  const lossy = ephemeralOnlyEvents(contexts.flatMap((c) => c.channels));
+  const lossy = ephemeralOnlyEvents(contexts);
   if (lossy.size === 0) return;
   const warn = (
+    ctx: BoundedContextIR,
     source: string,
     listener: string,
-    event: string,
+    heard: HeardEvent,
     origin?: import("../../types/origin.js").OriginRef,
   ): void => {
-    if (!lossy.has(event)) return;
+    const { event } = heard;
+    if (!lossy.has(heardKey(heard, ctx.name))) return;
     diags.push({
       severity: "warning",
       code: "loom.listener-at-most-once",
@@ -197,10 +206,10 @@ export function validateListenersAtMostOnce(
   for (const c of contexts) {
     for (const wf of c.workflows)
       for (const cons of eventConsumersOf(wf))
-        warn(`${c.name}/${wf.name}`, `workflow '${wf.name}' ${cons.label}`, cons.event, wf.origin);
+        warn(c, `${c.name}/${wf.name}`, `workflow '${wf.name}' ${cons.label}`, cons, wf.origin);
     for (const p of c.projections)
       for (const h of p.handlers)
-        warn(`${c.name}/${p.name}`, `projection '${p.name}' on(${h.event})`, h.event, p.origin);
+        warn(c, `${c.name}/${p.name}`, `projection '${p.name}' on(${h.event})`, h, p.origin);
   }
 }
 

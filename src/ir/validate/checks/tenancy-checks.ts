@@ -374,7 +374,7 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
           // read scope — every tenant's rows.
           const home = sd.contexts.find((c) => c.name === (p.query?.sourceContext ?? ctx.name));
           const folded = home?.projections.find((x) => x.name === source);
-          if (folded && foldTenancyVerdict(folded, sys) === "scoped") {
+          if (home && folded && foldTenancyVerdict(folded, home.name, sys) === "scoped") {
             diags.push({
               severity: "error",
               code: "loom.tenancy-projection-over-scoped-fold",

@@ -73,26 +73,19 @@ export function rowRuledEvents(ctx: BoundedContextIR): Map<string, readonly stri
   return out;
 }
 
-/** The gate rows are read under when `event` is raised by read-gated aggregates
- *  alone (`policy { read X requires … }`), or undefined when anything else in
- *  `contexts` raises it too, or nothing does. */
-export function gatedRaiser(
-  event: string,
-  contexts: readonly BoundedContextIR[],
-): PolicyReadGateIR | undefined {
+/** The gate rows are read under when `event`, declared in `ctx`, is raised by
+ *  read-gated aggregates alone (`policy { read X requires … }`), or undefined
+ *  when anything else raises it too, or nothing does.  An event is raised in its
+ *  own context only. */
+export function gatedRaiser(event: string, ctx: BoundedContextIR): PolicyReadGateIR | undefined {
   let gate: PolicyReadGateIR | undefined;
-  for (const ctx of contexts) {
-    if (
-      ctx.workflows.some((w) => raisedByWorkflow(w).has(event)) ||
-      raisedByHandlers(ctx).has(event)
-    )
-      return undefined;
-    for (const agg of ctx.aggregates) {
-      if (!raisedBy(agg).has(event)) continue;
-      const own = ctx.policyReadGates.find((g) => g.aggregate === agg.name);
-      if (!own) return undefined;
-      gate ??= own;
-    }
+  if (ctx.workflows.some((w) => raisedByWorkflow(w).has(event)) || raisedByHandlers(ctx).has(event))
+    return undefined;
+  for (const agg of ctx.aggregates) {
+    if (!raisedBy(agg).has(event)) continue;
+    const own = ctx.policyReadGates.find((g) => g.aggregate === agg.name);
+    if (!own) return undefined;
+    gate ??= own;
   }
   return gate;
 }
