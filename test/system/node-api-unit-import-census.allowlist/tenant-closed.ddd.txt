@@ -1,3 +1,0 @@
-tenant-closed.ddd d/core-api/routes.ts repository billing/invoice.repository
-tenant-closed.ddd d/core-api/routes.ts repository directory/notice.repository
-tenant-closed.ddd d/core-api/routes.ts repository directory/org.repository

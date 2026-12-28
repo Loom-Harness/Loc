@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
+import { workflowText } from "../../_helpers/node-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
 const READING_SRC = `
@@ -75,9 +76,7 @@ describe("typescript generator — domainService reading tier", () => {
   });
 
   it("wires the read-repo handle at the workflow call site", async () => {
-    const wf = (await generateBackendFiles(withPlurals(READING_SRC), "node")).get(
-      "host/workflows.ts",
-    )!;
+    const wf = workflowText(await generateBackendFiles(withPlurals(READING_SRC), "node"));
     expect(wf).toBeDefined();
     // The workflow constructs the read-repo repo even though its own body never
     // reads it directly, and supplies it ahead of the user args, await-wrapped.

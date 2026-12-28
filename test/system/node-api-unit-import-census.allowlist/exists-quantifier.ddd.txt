@@ -1,5 +1,0 @@
-exists-quantifier.ddd d/shop-api/routes.ts repository shop/category.repository
-exists-quantifier.ddd d/shop-api/routes.ts repository shop/categoryShare.repository
-exists-quantifier.ddd d/shop-api/routes.ts repository shop/product.repository
-exists-quantifier.ddd d/shop-api/routes.ts repository shop/rack.repository
-exists-quantifier.ddd d/shop-api/routes.ts repository shop/seal.repository

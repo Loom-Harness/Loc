@@ -1,29 +1,16 @@
-// The NON-RELATIONAL node repository builders were cloned from the relational
-// one, and each dropped a piece the original carries.  A pairwise-corpus
-// finding (register:
-// `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/pairwise-corpus-findings-2026-08.md`, F2):
-//
-//   F2  `mask unless` × `shape: document` / `shape: embedded` /
-//       `persistedAs: eventLog` (drizzle).  The route builder calls
-//       `repo.toWireMasked(row, viewer)` for EVERY masked aggregate
-//       regardless of saving shape, but only `repository-builder.ts` emitted
-//       the method → TS2339 on the generated project.
-//
-// It is not reachable from a single-feature fixture: `mask unless` has one,
-// the saving shapes have one each, `persistence: mikroorm` has a matrix — and
-// the bug lives only where two of them meet.  So the fixtures here are
-// CROSSINGS by construction.
+// `mask unless` crossed with the saving shapes that are not relational
+// (`shape: document`, `shape: embedded`, `persistedAs: eventLog`), and the
+// principal filters of those shapes.  A single-feature fixture reaches neither
+// crossing.
 //
 // The assertions come in two tiers, because a compile-only proof of an
-// authorization feature is precisely the hollow green this class of bug hides
-// in — a repository that emits `toWireMasked` and never redacts type-checks
-// just as well as one that does:
+// authorization feature is a hollow green: a serializer that never redacts
+// type-checks just as well as one that does.
 //
-//   structural — the emitted repository carries the method / the bind, and the
-//                names it introduces are imported;
-//   runtime    — the emitted method text is TRANSPILED AND EXECUTED against
-//                stubs, and asserted on VALUES: the masked field comes back
-//                null while its unmasked neighbour survives.
+//   structural — the emitted routes answer through the serializer, for a caller;
+//   runtime    — the emitted serializer is TRANSPILED AND EXECUTED, and asserted
+//                on VALUES: the masked field comes back null while its unmasked
+//                neighbour survives.
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -90,18 +77,6 @@ const EVENTLOG_SRC = maskSource(
 
 // --- helpers ---------------------------------------------------------------
 
-/** Lift one 2-space-indented class method out of an emitted repository file,
- *  verbatim.  Executing the EMITTED text (rather than a re-typed copy of it)
- *  is what makes the runtime tier a proof about the generator. */
-function methodText(src: string, name: string): string {
-  const lines = src.split("\n");
-  const start = lines.findIndex((l) => new RegExp(`^ {2}(async )?${name}\\(`).test(l));
-  expect(start, `emitted repository declares \`${name}(\``).toBeGreaterThanOrEqual(0);
-  const end = lines.findIndex((l, i) => i > start && l === "  }");
-  expect(end, `\`${name}(\` has a closing brace`).toBeGreaterThan(start);
-  return lines.slice(start, end + 1).join("\n");
-}
-
 /** Transpile a TS snippet and evaluate it, returning whatever it exports via
  *  `return`.  `stubs` are bound as parameters, so the emitted code's free
  *  names (its imports, in the real project) resolve to test doubles. */
@@ -125,12 +100,10 @@ const repoFileOf = (files: Map<string, string>, agg: string): string => {
 
 // --- F2 --------------------------------------------------------------------
 
-describe("F2 — `mask unless` reaches the non-relational repository builders", () => {
+describe("F2 — `mask unless` on the non-relational saving shapes", () => {
   // Each case pairs its source with a WITNESS: a string only that shape's
   // builder emits.  Without it a fixture whose shape clause silently failed to
-  // apply would be checked against the RELATIONAL builder — which has emitted
-  // `toWireMasked` all along — and this suite would pass while testing
-  // nothing (experience_gathered.md §63).
+  // apply would be checked against the RELATIONAL builder.
   const CASES: ReadonlyArray<readonly [string, string, string]> = [
     ["shape: document", DOCUMENT_SRC, "articleFromDoc("],
     ["shape: embedded", EMBEDDED_SRC, "sectionFromDoc("],
@@ -139,7 +112,7 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
 
   it.each(
     CASES,
-  )("%s — the routes answer through the masking serializer, which the repository offers too", async (shape, src, witness) => {
+  )("%s — the routes answer through the masking serializer, for the caller", async (shape, src, witness) => {
     const files = await generateSystemFiles(src);
     const repo = repoFileOf(files, "article");
     expect(repo, `${shape} reached its own repository builder`).toContain(witness);
@@ -149,60 +122,40 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
       .join("\n");
     expect(routes, "emitted handlers").not.toBe("");
 
-    // Both ways out take the principal: a workflow's answer and a hand-written
-    // handler's go through the repository's method.
     expect(routes).toMatch(/\barticleWire\(\w+, viewer\)/);
-    expect(repo).toMatch(
-      /^ {2}toWireMasked\(article: ReadOnlyArticle, currentUser: User \| null\): unknown \{$/m,
-    );
-    // …and the signature's `User` is imported, or the file names a free type.
-    expect(repo).toContain('import type { User } from "../platform/auth/user-types";');
   });
 
-  it("a mask-free aggregate on the same shape emits NO toWireMasked", async () => {
-    // The gate has to be the MASK, not the shape — otherwise this fix would
-    // hand every document repository a method referencing a `User` import it
-    // has no other reason to carry (and the Biome unused-import gate on
-    // emitted code would fail).
+  it("a mask-free aggregate on the same shape names no user in its repository", async () => {
     const files = await generateSystemFiles(DOCUMENT_SRC.replace(/ mask unless [^\n]+/, ""));
-    const repo = repoFileOf(files, "article");
-    expect(repo).not.toContain("toWireMasked");
-    expect(repo).not.toContain("auth/user-types");
+    expect(repoFileOf(files, "article")).not.toContain("auth/user-types");
   });
 
   it("the emitted mask REDACTS — an unprivileged principal reads null", async () => {
-    // Compile-tier green says the method exists.  Whether it redacts is a
-    // VALUE question, and an unredacted `secretNote` is the data leak this
-    // feature exists to prevent — so execute the emitted pair.
+    // Whether it redacts is a VALUE question, so execute the emitted serializer.
     const files = await generateSystemFiles(DOCUMENT_SRC);
-    const repo = repoFileOf(files, "article");
     const module = [...files].find(([p]) => p.endsWith("/article.wire.ts"))![1];
     // The kit's marks return their argument; the file's imports are types or those.
     const functions = module.slice(module.indexOf("export function")).replace(/^export /gm, "");
-    const Klass = evalTs(
-      `const wire = (v) => v, snapshot = wire;\n${functions}\nreturn class R {\n${methodText(repo, "toWire")}\n${methodText(repo, "toWireMasked")}\n}`,
-    ) as new () => {
-      toWire(r: unknown): unknown;
-      toWireMasked(r: unknown, u: unknown): Record<string, unknown>;
-    };
-    const r = new Klass();
+    const articleWire = evalTs(
+      `const wire = (v) => v, snapshot = wire;\n${functions}\nreturn articleWire;`,
+    ) as (r: unknown, u: unknown) => Record<string, unknown>;
     const row = { id: "a1", title: "T", secretNote: "nuclear-codes", viewCount: 3, version: 1 };
 
     // Unprivileged (authenticated, but without `cms.unmask`): the masked field
     // is null and its unmasked NEIGHBOURS on the same projection survive — the
     // half that a blanket "return {}" would also satisfy.
-    const unprivileged = r.toWireMasked(row, { permissions: ["cms.read"] });
+    const unprivileged = articleWire(row, { permissions: ["cms.read"] });
     expect(unprivileged.secretNote).toBeNull();
     expect(unprivileged.title).toBe("T");
     expect(unprivileged.viewCount).toBe(3);
 
     // Unauthenticated → fail-closed, never "no principal, no predicate, pass".
-    expect(r.toWireMasked(row, null).secretNote).toBeNull();
+    expect(articleWire(row, null).secretNote).toBeNull();
 
     // Privileged: the mask is load-bearing in BOTH directions.  A mask that
     // always fires is merely useless; one that never fires is a leak — only
     // asserting both proves the predicate is actually evaluated.
-    expect(r.toWireMasked(row, { permissions: ["cms.unmask"] }).secretNote).toBe("nuclear-codes");
+    expect(articleWire(row, { permissions: ["cms.unmask"] }).secretNote).toBe("nuclear-codes");
   });
 });
 

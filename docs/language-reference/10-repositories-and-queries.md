@@ -269,7 +269,7 @@ async getBySkuIgnoringAll(sku: string): Promise<Product> {
   const productRows = await this.db.select().from(schema.products).where(eq(schema.products.sku, sku)).orderBy(asc(schema.products.id)).limit(1);
   // …
 }
-// host/workflows.ts — the call site
+// <context>/<workflow>.workflow.ts — the call site
 const p = await products.getBySku(sku);
 ```
 == dotnet
@@ -731,7 +731,7 @@ api CatalogApi has routes(of: Sales) { route GET "/big" send Catalog.ListBig }
 request: { query: z.object({ min: moneySchema, page: z.coerce.number().int().min(1).max(1000000).default(1), pageSize: z.coerce.number().int().min(1).max(500).default(20), sort: z.string().default("id"), dir: z.string().default("asc") }) },
 // …
 const result = await orders.findAllByHighValue(min, query.page, query.pageSize, query.sort, query.dir);
-return c.json({ ...result, items: result.items.map((item) => orders.toWire(item)) }, 200);
+return answer(c, wirePage(result, (item) => orderWire(item)), 200);
 ```
 == dotnet
 ```csharp
@@ -972,7 +972,7 @@ projection ActiveOrders {
 // http/query-projections.ts (node) — GET /projections/active_orders
 const ActiveOrdersRow = z.object({ id: z.string(), customer: z.string(), ref: z.string(), total: z.string(), status: z.enum([…]), placedAt: z.string(), customerId: z.string(), isDeleted: z.boolean(), deletedAt: z.string().nullish(), version: z.number().int() }).openapi("ActiveOrdersRow");
 const rows = await repo.activeOrders();                 // where: status != "Closed" AND not isDeleted
-const projected = rows.map((r) => repo.toWire(r));      // the aggregate's own mapper
+const projected = wireList(rows.map((r) => activeOrdersWire(r)));   // the aggregate's own mapper
 ```
 
 Every backend does the same through its own serializer — .NET `domain.Select(d => new ActiveOrdersRow(d.Id.Value, d.Customer, …))`, Java `.map(a -> new ActiveOrdersRow(a.id().value(), …))`, Python `[repo.to_wire(r) for r in rows]`, Elixir `Enum.map(rows, &serialize/1)`. **Aggregate source only** — a `select`-less projection over a workflow or projection source is `loom.projection-shorthand-nonaggregate`; row fields with no `select` to fill them is the different error `loom.projection-fields-without-select`.

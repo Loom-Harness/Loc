@@ -1,1 +1,0 @@
-service-principal-gates.ddd d/desk-api/routes.ts repository desk/booking.repository

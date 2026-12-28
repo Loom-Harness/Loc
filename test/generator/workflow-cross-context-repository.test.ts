@@ -104,7 +104,7 @@ const BACKENDS: {
 }[] = [
   {
     platform: "node",
-    file: "api/host/workflows.ts",
+    file: "api/dispatch/scheduleWorkOrder.workflow.ts",
     dangling: "const tech = Technicians.get(assignTo);",
     sibling: "new WorkOrderRepository(",
   },

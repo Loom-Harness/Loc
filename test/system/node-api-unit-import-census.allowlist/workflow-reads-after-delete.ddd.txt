@@ -1,1 +1,0 @@
-workflow-reads-after-delete.ddd d/shop-api/routes.ts repository shop/order.repository

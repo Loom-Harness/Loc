@@ -1,5 +1,0 @@
-tenant-source-rung.ddd d/people-api/routes.ts repository people/accessRecord.repository
-tenant-source-rung.ddd d/people-api/routes.ts repository people/member.repository
-tenant-source-rung.ddd d/people-api/routes.ts repository people/memberErasure.repository
-tenant-source-rung.ddd d/people-api/routes.ts repository people/note.repository
-tenant-source-rung.ddd d/people-api/routes.ts repository people/org.repository

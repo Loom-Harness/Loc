@@ -1,3 +1,0 @@
-tph-crossings.ddd d/depot-api/routes.ts repository depot/crate.repository
-tph-crossings.ddd d/depot-api/routes.ts repository depot/parcel.repository
-tph-crossings.ddd d/depot-api/shipment.routes.ts repository depot/shipment.repository

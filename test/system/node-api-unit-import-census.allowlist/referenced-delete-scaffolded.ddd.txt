@@ -1,2 +1,0 @@
-referenced-delete-scaffolded.ddd d/library-api/routes.ts repository stacks/book.repository
-referenced-delete-scaffolded.ddd d/library-api/routes.ts repository stacks/rack.repository

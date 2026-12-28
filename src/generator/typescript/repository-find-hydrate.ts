@@ -228,7 +228,8 @@ interface ColumnRead {
   voSubfield: boolean;
 }
 
-function hydrateValueExpr(
+/** The domain value of a field stored under `fieldName`, read off its row's columns. */
+export function hydrateValueExpr(
   fieldName: string,
   t: TypeIR,
   rowVar: string,

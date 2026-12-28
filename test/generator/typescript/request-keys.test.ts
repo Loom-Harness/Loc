@@ -139,6 +139,7 @@ async function load(): Promise<Middleware> {
     "../platform/effect-keys": run("d/platform/effect-keys.ts", {
       "node:crypto": crypto,
       "node:async_hooks": await import("node:async_hooks"),
+      "./auth/callers": { requestWork: () => ({ caller: { kind: "anonymous" } }) },
     }),
     "../platform/refused-commit": run("d/platform/refused-commit.ts", {
       "./obs/als": {},

@@ -1,3 +1,0 @@
-ephemeral-listeners.ddd d/shop-api/routes.ts repository orders/deadLetter.repository
-ephemeral-listeners.ddd d/shop-api/routes.ts repository orders/order.repository
-ephemeral-listeners.ddd d/shop-api/routes.ts repository orders/receipt.repository

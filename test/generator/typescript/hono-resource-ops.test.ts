@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { workflowText } from "../../_helpers/node-layout.js";
 
 const SRC = `
 system Sys {
@@ -35,14 +36,14 @@ describe("hono resource-op emission", () => {
 
   it("renders the workflow body calling the awaited verb helpers", async () => {
     const files = await generateSystemFiles(SRC);
-    const wf = files.get("api/host/workflows.ts")!;
+    const wf = workflowText(files);
     expect(wf).toMatch(/await salesFiles\$get\(/);
     expect(wf).toMatch(/await salesFiles\$put\(/);
   });
 
   it("imports the verb helpers from the resource client module (so it compiles)", async () => {
     const files = await generateSystemFiles(SRC);
-    const wf = files.get("api/host/workflows.ts")!;
+    const wf = workflowText(files);
     expect(wf).toMatch(
       /import \{\n {2}salesFiles\$get,\n {2}salesFiles\$put,\n\} from "\.\.\/platform\/resources\/s3";/,
     );

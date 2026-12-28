@@ -1,1 +1,0 @@
-principal-named-aggregate.ddd d/accounts-api/routes.ts repository accounts/user.repository

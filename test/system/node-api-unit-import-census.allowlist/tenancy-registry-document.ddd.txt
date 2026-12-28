@@ -1,2 +1,0 @@
-tenancy-registry-document.ddd d/books-api/routes.ts repository books/note.repository
-tenancy-registry-document.ddd d/books-api/routes.ts repository directory/accessRecord.repository

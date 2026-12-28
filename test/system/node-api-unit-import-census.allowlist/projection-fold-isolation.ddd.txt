@@ -1,1 +1,0 @@
-projection-fold-isolation.ddd d/billing-api/routes.ts repository billing/account.repository

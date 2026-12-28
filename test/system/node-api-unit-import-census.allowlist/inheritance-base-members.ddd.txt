@@ -1,2 +1,0 @@
-inheritance-base-members.ddd d/fleet-api/party.routes.ts repository staff/party.repository
-inheritance-base-members.ddd d/fleet-api/routes.ts repository staff/driver.repository

@@ -2026,7 +2026,7 @@ function renderPrincipalWire(user: UserIR, membership: boolean): string {
     `import { wire } from "${NODE_MODULES.wire}";`,
     "",
     "/** The caller, as `GET /auth/me` answers them. */",
-    "export function principalWire(user: Record<string, unknown>) {",
+    `export function principalWire(user: ${TT.User}) {`,
     "  return wire({",
     fields.map((f) => `    ${f}: user.${f} ?? null,`),
     "  });",
@@ -2054,9 +2054,7 @@ function renderHandshake(auth: AuthIR): string {
   // JSON — a per-request derived member (operatingTenant) is server-side scoping
   // state, not part of the declared principal.
   app.get("/me", (c) => {
-    const user = (c as unknown as { get(k: "currentUser"): Record<string, unknown> | undefined }).get(
-      "currentUser",
-    );
+    const user = ${T.requestWork}(c).caller.user as ${TT.User} | undefined;
     if (!user) return answer(c, null, 200);
     return answer(c, principalWire(user), 200);
   });`;

@@ -1,2 +1,0 @@
-workflow-command-payload.ddd d/claims-api/routes.ts repository claims/cargo.repository
-workflow-command-payload.ddd d/claims-api/routes.ts repository claims/claim.repository

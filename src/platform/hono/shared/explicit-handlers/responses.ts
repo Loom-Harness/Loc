@@ -11,7 +11,7 @@ import {
   unionMemberObjects,
   unionMembers,
 } from "../../../../generator/_payload/union-wire.js";
-import { authModule, routesModule } from "../../../../generator/typescript/layout.js";
+import { routesModule } from "../../../../generator/typescript/layout.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { eventStreamUnionAggregate } from "../../../../ir/plan/event-stream.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
@@ -38,16 +38,9 @@ import {
 import { pathParamZod } from "./request.js";
 import type { Handler } from "./shared.js";
 
-/** The principal a masked answer is redacted for, bound where the body runs: read
- *  off the request in a route, the entry's own `currentUser` in a dispatch. */
-export function maskBind(masked: boolean, host: "route" | "dispatch"): string[] {
-  if (!masked) return [];
-  const user =
-    host === "dispatch"
-      ? "currentUser"
-      : `(__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`;
-  return [`    const ${MASK_USER} = ${user} ?? null;`];
-}
+/** The principal a masked answer is redacted for, bound where the body runs. */
+export const maskBind = (masked: boolean): string[] =>
+  masked ? [`    const ${MASK_USER} = currentUser ?? null;`] : [];
 
 /** The workflow instance read a handler returns, if it returns one. */
 export function returnedInstanceRead(

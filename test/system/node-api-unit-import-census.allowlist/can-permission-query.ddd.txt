@@ -1,1 +1,0 @@
-can-permission-query.ddd d/sales-api/routes.ts repository ordering/order.repository

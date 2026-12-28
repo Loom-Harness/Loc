@@ -4,7 +4,6 @@
 // -------------------------------------------------------------------------
 
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
-import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
   EnrichedAggregateIR,
@@ -39,7 +38,6 @@ import {
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
-import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import {
   applySavedVersion,
   rowGone,
@@ -317,18 +315,6 @@ export function renderMikroDocumentRepository(
     removeMethod(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
     ...runMethods.flatMap((m) => ["", m]),
-    "",
-    toWireMethod(agg, ctx),
-    // Response-boundary read masking (`mask unless`) — the SAME sibling
-    // serializer the drizzle repository emits (`repository-builder.ts`).  The
-    // route handlers call `repo.toWireMasked(row, currentUser)` unconditionally
-    // for a masked aggregate, on BOTH persistence adapters, so a mikroorm
-    // repository that emitted only `toWire` shipped a call to a method that did
-    // not exist: TypeError → 500 on every read of a masked aggregate, which is
-    // the crash-shaped failure of the one feature whose quiet failure is a leak.
-    // Invisible until `field-mask` got its first runtime caller (#2468).
-    // Mask-free aggregates emit nothing here and stay byte-identical.
-    ...(aggregateWireMasked(agg) ? ["", toWireMaskedMethod(agg, ctx)] : []),
     `}`,
     "",
     // Document (de)serialisers — module-level so they recurse into contained

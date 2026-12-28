@@ -89,7 +89,7 @@ describe("Provenanced<T> — the value+lineage carrier is one shape on all five 
     expect(CANONICAL).toEqual(["value", "lineage"]);
   });
 
-  it("node (Hono) — zod object on the response schema, folded in `toWire`", async () => {
+  it("node (Hono) — zod object on the response schema, folded in the serializer", async () => {
     const out = await emit("node");
     expect(out).toContain(
       `total: z.object({ ${VALUE}: z.number().int().openapi({ format: "int32" }), ${LINEAGE}: z.lazy(() => ProvenanceLineage).nullable() }),`,

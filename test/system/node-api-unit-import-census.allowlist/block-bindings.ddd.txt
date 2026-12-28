@@ -1,2 +1,0 @@
-block-bindings.ddd d/desk-api/routes.ts repository desk/note.repository
-block-bindings.ddd d/desk-api/routes.ts repository directory/org.repository

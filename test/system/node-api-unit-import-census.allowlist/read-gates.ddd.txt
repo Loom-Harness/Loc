@@ -1,1 +1,0 @@
-read-gates.ddd d/sales-api/routes.ts repository orders/order.repository

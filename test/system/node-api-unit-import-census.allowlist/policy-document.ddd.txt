@@ -1,2 +1,0 @@
-policy-document.ddd d/main-api/routes.ts repository main/thing.repository
-policy-document.ddd d/main-api/routes.ts repository registry/org.repository

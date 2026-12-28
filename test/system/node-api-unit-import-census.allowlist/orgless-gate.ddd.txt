@@ -1,2 +1,0 @@
-orgless-gate.ddd d/core-api/routes.ts repository catalog/org.repository
-orgless-gate.ddd d/core-api/routes.ts repository catalog/plan.repository

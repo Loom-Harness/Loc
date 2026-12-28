@@ -1,5 +1,0 @@
-foreign-id-two-databases.ddd d/sales-api/routes.ts repository accounts/org.repository
-foreign-id-two-databases.ddd d/sales-api/routes.ts repository customers/customer.repository
-foreign-id-two-databases.ddd d/sales-api/routes.ts repository customers/vault.repository
-foreign-id-two-databases.ddd d/sales-api/routes.ts repository orders/order.repository
-foreign-id-two-databases.ddd d/sales-api/routes.ts repository regions/region.repository

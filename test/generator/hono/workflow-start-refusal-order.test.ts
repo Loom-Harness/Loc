@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { workflowText } from "../../_helpers/node-layout.js";
 
 const SRC = `
 system T {
@@ -31,7 +32,7 @@ system T {
 describe("node: a refused workflow start", () => {
   it("is thrown before an outside call a let binds", async () => {
     const files = await generateSystemFiles(SRC);
-    const workflows = files.get("d/http/workflows.ts") ?? files.get("d/host/workflows.ts") ?? "";
+    const workflows = files.get("d/http/workflows.ts") ?? workflowText(files);
     const refusal = workflows.indexOf("problem.workflow-already-started");
     const put = workflows.indexOf('"receipts/"');
     expect(refusal).toBeGreaterThan(0);

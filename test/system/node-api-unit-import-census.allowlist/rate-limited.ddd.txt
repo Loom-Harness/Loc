@@ -1,2 +1,0 @@
-rate-limited.ddd d/desk-api/routes.ts repository desk/note.repository
-rate-limited.ddd d/desk-api/routes.ts repository desk/report.repository

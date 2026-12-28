@@ -1,2 +1,0 @@
-channels-broker-workflow.ddd d/orders-api/routes.ts repository orders/deadLetter.repository
-channels-broker-workflow.ddd d/orders-api/routes.ts repository orders/order.repository

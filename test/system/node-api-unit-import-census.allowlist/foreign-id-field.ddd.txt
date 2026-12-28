@@ -1,2 +1,0 @@
-foreign-id-field.ddd desk/claims-api/routes.ts repository claims/clm.repository
-foreign-id-field.ddd policies/policies-api/routes.ts repository policies/pol.repository
