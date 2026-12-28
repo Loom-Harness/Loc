@@ -1588,6 +1588,7 @@ function fieldWrites(
     isError: () => false,
     rowOf: () => undefined,
   };
+  let folding = false;
   const f: Frame = {
     scope,
     body: scope,
@@ -1625,12 +1626,16 @@ function fieldWrites(
     written: {
       count: () => written.size + added.size,
       raise(event, fields, by) {
+        // A fold raises nothing (`loom.applier-emits`), and one that does is read once.
+        if (folding) return;
+        folding = true;
         for (const a of appliers.filter((x) => x.event === event))
           blockFlow(a.statements, {
             ...f,
             decidedBy: by,
             locals: new Map([[a.param, { own: NONE, fields }]]),
           });
+        folding = false;
       },
     },
   };
