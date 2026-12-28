@@ -14,10 +14,10 @@
 // React with the `shadcn` pack only: every frozen target refuses a public page.
 system PublicPagesUi {
   roles { agent }
-  user { id: string  role: string }
+  user { id: string  roles: string[] }
   auth {
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
-    claims: { role: "access.role" }
+    claims: { roles: "realm_access.roles" }
   }
   subdomain Town {
     context Board has handlers {
@@ -53,7 +53,7 @@ system PublicPagesUi {
       }
     }
     page Desk { route: "/desk" title: "Desk" body: Text { `desk of {currentUser.id}` } }
-    page Boss { route: "/boss" title: "Boss" requires currentUser.role == agent body: Text { "boss room" } }
+    page Boss { route: "/boss" title: "Boss" requires currentUser.roles.contains(agent) body: Text { "boss room" } }
     area Kiosk {
       frame: Frame { banner: { start: Text { currentUser != null ? "kiosk staff" : "kiosk open" } } }
       page Stand { route: "/kiosk" title: "Stand" requires true body: Text { "kiosk stand" } }
