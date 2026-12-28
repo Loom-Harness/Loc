@@ -188,9 +188,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Decimal",
     "DisallowedError",
     "Document",
-    // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
+    // obs/query-error.ts patches the adapter's error; that unit binds no model name.
     "ArrayType",
     "DrizzleQueryError",
+    "PostgreSqlPlatform",
     "PgTimestamp",
     "Element",
     "EntityManager",

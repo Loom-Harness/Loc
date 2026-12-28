@@ -22,8 +22,8 @@
 //   4. RIGHTS — a service may write to no other service's dead-letter
 //      exchange, and so into no other service's queue.
 //
-// Opt-in: LOOM_CHANNELS_E2E_AUTH=1 (npm run test:channels-auth, and
-// test:channels-auth-mikroorm).  Docker
+// Opt-in: LOOM_CHANNELS_E2E_AUTH=1 (npm run test:channels-auth; with
+// LOOM_CHANNELS_PERSISTENCE=mikroorm for the other adapter).  Docker
 // required (the negative probes drive the containers' own CLIs).
 
 import { type ChildProcess, execSync, spawn } from "node:child_process";
