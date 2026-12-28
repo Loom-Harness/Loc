@@ -77,6 +77,7 @@ describe("a bare number where a type is declared", () => {
   /** Checks whose declared types are never a `money`, a `decimal` or a `long`. */
   const NO_NUMBER = {
     checkDurationConstructors: "`days(5)` takes an int",
+    checkPartGets: "`lines.get(id)` takes an id",
     checkResourceCall: "a resource verb takes text or json",
   };
 

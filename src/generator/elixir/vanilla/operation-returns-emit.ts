@@ -1741,6 +1741,9 @@ export function renderReturningStmt(
       throw new Error(
         "internal: an `append` statement reached a frozen emitter; phase ⑦ refuses `observe` on this target",
       );
+    case "for-each":
+      // Phase ⑦ refuses a `for` in an operation on this target.
+      throw new Error("internal: a `for` in an operation reached a frozen emitter");
     default: {
       // CR1-f (wave CR1, audit row P0-2b): total by case count already — all
       // 12 `StmtIR` kinds are listed — so the never-check costs nothing and

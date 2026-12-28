@@ -139,6 +139,20 @@ export type StmtIR = (
       thenBody: StmtIR[];
     } & ElseBranch<StmtIR>)
   /**
+   * `for <var> in <list> { … }` in an operation or `apply` body.  `iterable` is a list the
+   * body holds: a contained list, a list field, a parameter, or a list made
+   * from one; never a read (a workflow or handler loop, `WorkflowStmtIR`).
+   * The variable is a `let` in the body, and refers to the part itself when
+   * `iterable` is a contained list.
+   */
+  | {
+      kind: "for-each";
+      var: string;
+      iterable: ExprIR;
+      elementType: TypeIR;
+      body: StmtIR[];
+    }
+  /**
    * `return <expr>` — an operation's designed-in outcome
    * (exception-less.md).  `value` produces the operation's declared
    * `or`-union return; the route translator maps an `error`-variant result
@@ -210,7 +224,21 @@ export interface ReturnVariantIR {
  * or let-bindings (those are not assignable in Loom).
  */
 export interface PathIR {
+  /** From the aggregate down: a write into a part names the containments on the
+   *  way, whatever local the source reaches the part by (`l.qty` over
+   *  `let l = lines.get(x)` is `["lines", "qty"]`). */
   segments: string[];
+  /** Set when the last segment is a field of a contained part, changed in place. */
+  into?: PartTargetIR;
+}
+
+/** The part a write changes: `ref` names it (`l`, `bill`, `l.box`), `part` is
+ *  its declaration, `member` the field written and `memberType` its type. */
+export interface PartTargetIR {
+  ref: ExprIR;
+  part: string;
+  member: string;
+  memberType: TypeIR;
 }
 
 /**

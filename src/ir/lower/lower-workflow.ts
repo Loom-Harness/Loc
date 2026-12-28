@@ -2049,7 +2049,13 @@ function lowerWorkflowStatementInner(
         // compound lowering in lower-stmt.ts.
         const value: ExprIR =
           compound && stmt.value
-            ? ownSumValue(stmt.value, lv.head, stmt.op === "+=" ? "+" : "-", targetType, env)
+            ? ownSumValue(
+                stmt.value,
+                { kind: "ref", name: lv.head, refKind: "this-prop", type: targetType },
+                stmt.op === "+=" ? "+" : "-",
+                targetType,
+                env,
+              )
             : lowerExprInContext(stmt.value, targetType, env);
         return {
           stmt: { kind: "assign", target: path, value, targetType },

@@ -253,7 +253,17 @@ export function validateMaskedRefusals(
   sys: SystemIR | undefined,
   diags: LoomDiagnostic[],
 ): void {
-  for (const { unit, via, rule } of maskedRefusals(ctx, contextsOf(sys, ctx)).found) {
+  for (const { unit, via, rule, secretKey } of maskedRefusals(ctx, contextsOf(sys, ctx)).found) {
+    const source = `${ctx.name}/${unit}`;
+    if (secretKey) {
+      diags.push({
+        severity: "error",
+        code: "loom.mask-flow",
+        message: diagMessage("loom.mask-flow#secret-get", { unit, via }),
+        source,
+      });
+      continue;
+    }
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
@@ -261,7 +271,7 @@ export function validateMaskedRefusals(
         rule === undefined
           ? diagMessage("loom.mask-flow#refused", { unit, via })
           : diagMessage("loom.mask-flow#rule-refuses", { unit, via, rule }),
-      source: `${ctx.name}/${unit}`,
+      source,
     });
   }
 }

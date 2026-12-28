@@ -17,7 +17,8 @@ Every aggregate body lowers through one shared `lowerStatement`, so an `operatio
 | `return e` | [`return`](#return--the-exception-less-outcome); in a workflow `create(…): T`, [returning a result](../workflow.md#returning-a-result--create-t) |
 | `fail E { … }`, `notFound` | [`fail`](#fail--the-declared-error), [`notFound`](#notfound--the-not-found-answer) |
 | `match x { … }`, `if c { … }` | [`match`](#match--the-statement-form), [`if`](#if--the-boolean-branch) |
-| `for x in xs { … }`, `if let x = … { … }` (workflow / handler bodies) | [`for` & `if let`](#for--if-let--workflow-bodies-only) |
+| `for x in xs { … }` | [`for`](#for--a-loop-over-a-list) |
+| `if let x = … { … }` (workflow / handler bodies) | [`if let`](#if-let--workflow-bodies-only) |
 
 ## `operation` — a mutating method
 
@@ -510,7 +511,7 @@ loom.unused-let: 'let maybe' in commandHandler Touch is never read.  Read it, or
 
 `target := Expr` is scalar assignment; `target += Expr` / `target -= Expr` append to / remove from a collection (`add` / `remove` in the IR), or [count in a number](#counting-in-a-number). The target is an `LValue` — a field name, optionally rooted with an explicit `this.` (`this.name`). Assigning to a `derived` member is an error (`Cannot assign to derived property …`). A numeric/decimal literal flowing into a `money` target is elaborated to the precise money constructor at lowering (`subtotal := 0.50` → `money("0.50")`).
 
-**A path does not go into a value object or a part.** A value object is immutable, so writing one of its fields or lists is refused (`loom.assign-into-value-object`). Replace the value, and its invariants run:
+**A path does not go into a value object.** A value object is immutable, so writing one of its fields or lists is refused (`loom.assign-into-value-object`). Replace the value, and its invariants run:
 
 ```ddd
 operation move(street: string, t: string) {
@@ -521,7 +522,58 @@ operation move(street: string, t: string) {
 
 [`with { … }`](05-expressions.md#copy-with-changes--x-with---) keeps every field it does not name.
 
-Writing a field of a contained part is refused too (`loom.assign-into-part-unsupported`), in an operation and in an `apply`. `bill := Bill { … }` replaces the part, and the new part has a new id. In a ui, `addr.zip := v` on a page's `state` stays legal: it renders as a replacement.
+In a ui, `addr.zip := v` on a page's `state` stays legal: it renders as a replacement.
+
+**A contained part is changed in place, and keeps its id.** A single part is written through its path; a part of a list is reached by its id with `get`, which answers a reference to it. An id the list does not hold answers 404, which names the part's type and not the id. The same holds one level down, through the reference:
+
+```ddd
+aggregate Order has crud {
+  contains lines: Line[]
+  contains bill: Bill?
+  entity Line { sku: string  qty: int  tags: string[]  contains marks: Mark[]  invariant qtyPositive: qty > 0 }
+  entity Mark { label: string }
+  entity Bill { city: string }
+
+  operation changeQty(line: Line id, q: int) {
+    let l = lines.get(line)
+    l.qty := q
+    l.tags += "changed"
+  }
+  operation relabel(line: Line id, mark: Mark id, text: string) {
+    let l = lines.get(line)
+    let m = l.marks.get(mark)
+    m.label := text
+  }
+  operation move(city: string) {
+    precondition billed: bill != null
+    bill.city := city
+  }
+}
+```
+
+```ts
+public changeQty(line: Ids.LineId, q: number): void {
+  const l = partOf(this._lines, "Line", line);
+  l[assign$]({ qty: q });
+  l[assign$]({ tags: [...l.tags, "changed"] });
+  assertKept("Order.changeQty", () => this._assertInvariants());
+}
+```
+
+- The invariants of every part the body changed, then the aggregate's, run once, at the end of the body. A part it did not change is not checked.
+- `bill := Bill { … }` still replaces the part, and the new part has a new id.
+- An optional part is written only where a test has found it (`loom.nullable-receiver`), as it is read.
+- Two references may name one part, so a write to a field through any of them ends what a null test through another had shown: after `if a.note != null { b.note := null … }`, `a.note` is optional again.
+- A local that refers to a part may not hide a member it is written through: with `let bill = lines.get(line)`, `bill.city := t` could mean either, and is refused (`loom.assign-through-local`). Rename the local, or write `this.bill.city`.
+- Anything else that answers a part is a value picked out of the aggregate, and a write through it is refused (`loom.assign-through-local`): `lines.where(…).first`, `lines.first`, a `let` over a single part.
+- `get` reads a containment itself, in an operation, a `create` or an `apply` (`loom.part-get-placement`). Elsewhere a part is read with `lines.where(l => l.id == x).first`.
+- An id never changes (`loom.assign-to-id`), and a masked field takes the same write gate in a part as in the aggregate ([auth](17-auth.md)).
+- A part put in a second place (`quote := spare`, `others += l`), or once more in its own list (`lines += l`), is a copy with a new id, down to the parts inside it: a later write reaches only the one it names. A part the body built (`let l = Line { … }  lines += l`) is stored itself the first time, under the id the body reads off it. In the fold of an event a copy has the same id on every replay.
+- A write through a reference to a part the body has taken out (`lines -= l`, `lines := []`, a new `bill`) is refused (`loom.part-write-lost`), in one of two branches too. Where the part only may have left (after `lines := lines.where(…)`, or an operation the body calls that removes parts) the write asks the list for the part when it runs, and fails the request with a 500 (`LostPartWrite` in the log) when it is gone. A part may be written first and removed after.
+- A body that changes a part and then answers its `error` stores nothing, and the caller sees that error, not a broken invariant.
+- In an event-sourced aggregate the write stands in the `apply` that folds the event; an operation there only emits.
+
+Rendered on node only; a frozen backend refuses it (`loom.target-frozen-unsupported`).
 
 **An assignment always writes the member.** Every backend emits `name := …` as a write to the aggregate's own field (`this._name = …`), so a bare head that names a member is type-checked against that member — even when a parameter or `let` of the same name shadows it on the right-hand side:
 
@@ -534,7 +586,7 @@ operation rename(name: int) {
 
 Prefer the explicit prefix whenever a parameter shares a field's name.
 
-A head that names a local — a `let` or a parameter — and no member is refused: locals are immutable, and a write through one has no member of `this` to land on. Changing a part selected into a local (`let task = tasks.where(…).first`) is refused too.
+A head that names a local — a `let` or a parameter — and no member is refused: locals are immutable, and a write through one lands only where the local is a reference to a part (`tasks.get(id)`), not a selection.
 
 ```ddd
 operation finish(code: string) {
@@ -542,7 +594,7 @@ operation finish(code: string) {
   n := 2                  // error: loom.assign-to-local
   code := "x"             // error: loom.assign-to-local (a parameter)
   let task = tasks.where(t => t.code == code).first
-  task.status := Done     // error: loom.assign-through-local-unsupported
+  task.status := Done     // error: loom.assign-through-local
 }
 ```
 
@@ -818,7 +870,7 @@ Java (`Wallet.create(...)` behind `WalletService.createWallet` + a `@DeleteMappi
 
 ## `apply(e: Event)` — the event-sourcing fold
 
-On a `persistedAs: eventLog` aggregate, `apply(e: SomeEvent) { body }` is the fold that turns an emitted event into state. Applier bodies are **pure folds** — `:=` / `+=` / `-=`, `let` and `if` only: an `emit` is `loom.applier-emits`, a guard is `loom.applier-guard`, a call is `loom.applier-impure-call`, and a `return` or a bare call statement is `loom.applier-stmt-invalid` (an applier yields nothing and calls nothing for its effect). Every emitted event needs an applier (`loom.emitted-event-no-applier` / `loom.emitted-event-unhandled`). The command bodies decide and `emit`; the appliers own the actual state transition. A field holds its default, `null` for `T?`, or its type's zero until an event assigns it. A required field whose type has no zero (a `datetime`, an enum, an id, a value object) must be assigned by an applier of what every `create` emits, outside a branch (`loom.applier-field-no-start`). (`apply` lowers to its own `ApplyIR` and never joins `agg.operations`.)
+On a `persistedAs: eventLog` aggregate, `apply(e: SomeEvent) { body }` is the fold that turns an emitted event into state. Applier bodies are **pure folds** — `:=` / `+=` / `-=`, `let`, `if` and, on an aggregate, a [`for`](#for--a-loop-over-a-list) over a list of the event or the row only: an `emit` is `loom.applier-emits`, a guard is `loom.applier-guard`, a call is `loom.applier-impure-call`, and a `return` or a bare call statement is `loom.applier-stmt-invalid` (an applier yields nothing and calls nothing for its effect). Every emitted event needs an applier (`loom.emitted-event-no-applier` / `loom.emitted-event-unhandled`). The command bodies decide and `emit`; the appliers own the actual state transition. A field holds its default, `null` for `T?`, or its type's zero until an event assigns it. A required field whose type has no zero (a `datetime`, an enum, an id, a value object) must be assigned by an applier of what every `create` emits, outside a branch (`loom.applier-field-no-start`). (`apply` lowers to its own `ApplyIR` and never joins `agg.operations`.)
 
 ```ddd
 aggregate Account persistedAs: eventLog {
@@ -1461,9 +1513,70 @@ end
 
 Each `else if` renders as an `else` wrapping a nested `if` on every target; the elixir tab shows the statement as a rebinding expression because the record is immutable.
 
-## `for` & `if let` — workflow bodies only
+## `for` — a loop over a list
 
-`for x in xs { … }` and `if let x = Agg.find(C) { … } else { … }` parse via the same `Statement` rule but are meaningful only inside `workflow` (and `commandHandler` / `queryHandler`) bodies — there they lower (`lower-workflow.ts`) to the `for-each` / `if-let` `WorkflowStmtIR` kinds with per-iteration / per-branch saves. The iterable is a `let`-bound `Agg.all(…)` result or that read written inline; anything else is `loom.workflow-foreach-source`.
+`for x in xs { … }` runs its block once per element, in order. It stands in two places.
+
+**In an aggregate's operation or `apply`** it walks a list the body holds: a parameter, a list of the event, a list field, a contained list, or a list made from one of them (`lines.where(l => l.qty > 0)`).
+
+```ddd
+aggregate Trip has crud {
+  tags: string[]
+  contains attendees: Attendee[]
+  contains lines: Line[]
+  entity Attendee { member: Member id  role: Role }
+  entity Line { qty: int  invariant qty >= 0 }
+  operation seatHosts(members: Member id[]) {
+    for m in members { attendees += Attendee { member: m, role: Host } }
+  }
+  operation zero() { for l in lines { l.qty := 0 } }
+}
+```
+
+```ts
+// node
+public seatHosts(members: Ids.MemberId[]): void {
+  for (const m of members) {
+    this._attendees.push(Attendee._create({ id: Ids.newAttendeeId(), parentId: this._id, member: m, role: Role.Host }));
+  }
+  assertKept("Trip.seatHosts", () => this._assertInvariants());
+}
+
+public zero(): void {
+  for (const l of this._lines) {
+    l.assign$({ qty: 0 });
+  }
+  assertKept("Trip.zero", () => this._assertInvariants());
+}
+```
+
+- Over a contained list (`lines`, `this.lines`, `l.marks`) the variable refers to the part itself, as `let l = lines.get(id)` does, so a write through it changes that part in place. Over any other list it is a value: a write through `for l in lines.where(…)` is `loom.assign-through-local`.
+- The invariants of every part the body changed, then the aggregate's, run once, at the end of the body, not once per turn.
+- The body may not change the list it walks, itself, through an operation it calls, or through the fold of an event it emits (`loom.for-changes-list`). Change it after the loop (`lines := lines.where(l => …)`) or walk a list made from it (`for l in lines.where(…) { lines -= l }`).
+- A value that is no list is `loom.for-not-list`. The variable is a local like a `let`: it may not reuse the name of a parameter, of an earlier `let` or of a loop around it (`loom.duplicate-let`).
+- A `return` inside the loop ends the operation.
+
+The fold of an event takes a loop under its own rules (no `emit`, no call, no guard), so one event can carry the list its parts are built from:
+
+```ddd
+apply(e: Ordered) {
+  for i in e.items { rows += Row { sku: i.sku, qty: i.qty } }
+}
+```
+
+```ts
+// node: each part's id is derived from the event and its place in the fold,
+// so folding the stream again gives the same one
+private _applyOrdered(e: Events.Ordered): void {
+  for (const i of e.items) {
+    this._rows.push(Row._create({ id: Ids.RowId(this._foldPartId() ?? Ids.newRowId()), parentId: this._id, sku: i.sku, qty: i.qty }));
+  }
+}
+```
+
+Rendered on node only; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+
+**In a `workflow`, a `commandHandler` or a `queryHandler`** it walks the rows of a read, and each row the block changes is saved at the end of its turn. The iterable is a `let`-bound `Agg.all(…)` result or that read written inline; anything else is `loom.workflow-foreach-source`.
 
 ```ddd
 command CloseStale { n: int }
@@ -1480,7 +1593,13 @@ for (const t of readTicketRepository) {
 }
 ```
 
-The variable of a `for`, an `if let` or a `match` arm may reuse a name: inside its block it hides the row the name stood for, and after the block the name is that row again (or free for a `let`). `if let n = n { … }` narrows an optional row under its own name. The generated code gives such a binding a name of its own:
+No other body takes a loop (`loom.for-placement`): a `function`, a `create`, a `destroy`, a projection fold, a workflow's `apply` and a domain service compute with expressions. A check over a list is one expression too: `lines.all(l => l.qty > 0)`.
+
+## `if let` — workflow bodies only
+
+`if let x = Agg.find(C) { … } else { … }` binds the optional result of a repository read and branches on its presence, in a `workflow`, `commandHandler` or `queryHandler` body. The row a branch changes is saved at the end of that branch.
+
+In these bodies the variable of a `for`, an `if let` or a `match` arm may reuse a name: inside its block it hides the row the name stood for, and after the block the name is that row again (or free for a `let`). `if let n = n { … }` narrows an optional row under its own name. The generated code gives such a binding a name of its own:
 
 ```ddd
 command MarkFound { t: string }
@@ -1500,19 +1619,15 @@ if (n2 !== null) {
 }
 ```
 
-Anywhere else both are refused (`src/language/validators/stmt-placement.ts`):
+Anywhere else it is `loom.if-let-placement` (`src/language/validators/stmt-placement.ts`), since a domain body reaches its own state through `this`:
 
 ```ddd
 aggregate Order is optimisticallyConcurrent {
-  notes: string[]
   operation touch() {
-    for n in notes { code := n }   // loom.for-placement
     if let c = code { code := c }  // loom.if-let-placement
   }
 }
 ```
-
-`loom.if-let-placement`: `if let` binds the optional result of a repository read, and a domain body reaches its own state through `this`. `loom.for-placement`: the per-iteration save a loop needs belongs to the workflow and handler bodies.
 
 ## `notFound` — the not-found answer
 

@@ -8,8 +8,9 @@
 //
 //  1. An APPLIER (`apply(e: E) { … }` on an event-sourced aggregate or an
 //     `eventSourced` workflow) is a pure, replayable fold over the event, so
-//     its vocabulary is target-neutral: state writes, local bindings and a
-//     branch (`APPLIER_STMT_KINDS`).  `emit`, a call statement and a guard each
+//     its vocabulary is target-neutral: state writes, local bindings, a
+//     branch and a loop over a list it holds (`APPLIER_STMT_KINDS`; a workflow's
+//     applier takes no loop, `loom.for-placement`).  `emit`, a call statement and a guard each
 //     have their own code (`loom.applier-emits` / `loom.applier-impure-call` /
 //     `loom.applier-guard`, with advice the author can act on); every other
 //     kind — a `return` (an applier yields nothing), a bare expression
@@ -52,6 +53,7 @@ export const APPLIER_STMT_KINDS: ReadonlySet<StmtIR["kind"]> = new Set([
   "remove",
   "let",
   "if",
+  "for-each",
 ]);
 
 /** Why `s` can't sit in an applier body: the `loom.*` code it trips, or null
@@ -79,6 +81,7 @@ function applierRefusal(s: StmtIR): ApplierRefusal {
     case "expression":
     case "return":
     case "append":
+    case "for-each":
       return APPLIER_STMT_KINDS.has(s.kind) ? null : "vocabulary";
     default: {
       const _exhaustive: never = s;
@@ -213,7 +216,7 @@ export function validateApplierBodies(ctx: BoundedContextIR, diags: LoomDiagnost
             owner,
             event: event,
             kind: kindLabel(stmt),
-            allowed: [...APPLIER_STMT_KINDS].join(" / "),
+            allowed: [...APPLIER_STMT_KINDS].join(" / ").replace("for-each", "for"),
           }),
           source,
           origin,

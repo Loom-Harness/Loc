@@ -1,0 +1,34 @@
+{
+  "title": "A `for` in an operation and in the fold of an event: over an id list parameter, over a contained list with each part changed in place, over a part's own list, over a list field, over an event's list, raising an event per element, and leaving early",
+  "doc": "language-reference/06-behavior-and-statements",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The fixture drives the operations; the other scaffolded routes are driven by other fixtures.",
+    "uncalled": {
+      "route:POST /api/guests/{id}/update": "crudishUpdate",
+      "route:DELETE /api/guests/{id}": "destroy",
+      "route:POST /api/dinners/{id}/update": "crudishUpdate",
+      "route:DELETE /api/dinners/{id}": "destroy",
+      "route:POST /api/trays/{id}/update": "crudishUpdate",
+      "route:DELETE /api/trays/{id}": "destroy",
+      "route:POST /api/invitations/{id}/update": "crudishUpdate",
+      "route:DELETE /api/invitations/{id}": "destroy",
+      "route:GET /api/guests": "autoFindAll",
+      "route:GET /api/dinners": "autoFindAll",
+      "route:GET /api/trays": "autoFindAll",
+      "route:GET /api/baskets": "autoFindAll",
+      "route:GET /api/guests/{id}": "getById",
+      "route:GET /api/invitations/{id}": "getById",
+      "route:POST /api/invitations": "create",
+      "route:GET /api/baskets/{id}/events": "eventStream"
+    }
+  }
+}

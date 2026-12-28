@@ -221,6 +221,8 @@ const TS_SYM = {
   OpenAPIHono: tsNamed("@hono/zod-openapi", "OpenAPIHono"),
   DomainError: tsNamed(NODE_MODULES.errors, "DomainError"),
   assertKept: tsNamed(NODE_MODULES.errors, "assertKept"),
+  heldPart: tsNamed(NODE_MODULES.errors, "heldPart"),
+  partOf: tsNamed(NODE_MODULES.errors, "partOf"),
   InvariantError: tsNamed(NODE_MODULES.errors, "InvariantError"),
   storedMoney: tsNamed(NODE_MODULES.storedNumbers, "storedMoney"),
   storedDecimal: tsNamed(NODE_MODULES.storedNumbers, "storedDecimal"),

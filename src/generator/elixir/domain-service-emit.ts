@@ -407,6 +407,9 @@ function renderStatement(
       throw new Error(
         "internal: an `append` statement reached a frozen emitter; phase ⑦ refuses `observe` on this target",
       );
+    case "for-each":
+      // Phase ⑦ refuses a `for` in an operation on this target.
+      throw new Error("internal: a `for` in an operation reached a frozen emitter");
     default: {
       // CR1-f (wave CR1, audit row P0-2b): the switch already listed all 12
       // `StmtIR` kinds, so `tsc` caught a new one only as "function lacks

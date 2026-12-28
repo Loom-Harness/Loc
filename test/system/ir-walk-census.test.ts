@@ -774,6 +774,30 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "a visitor `walkExprDeep` calls on every node: it reads the names four kinds bind or use and descends into nothing itself",
   },
+  "src/ir/plan/part-places.ts#sourceOf": {
+    standing:
+      "follows one read back to the containment it names; a kind it does not name answers undefined, which means a copy is taken, the safe answer",
+  },
+  "src/ir/plan/part-copies.ts#typeOf": {
+    standing:
+      "reads the type a node carries; a kind that carries none can hold no stored part, and nothing is traversed",
+  },
+  "src/ir/plan/part-copies.ts#isBuilt": {
+    standing:
+      "answers whether a value was built here; a kind it does not name answers false, which means a copy is taken, the safe answer",
+  },
+  "src/ir/plan/part-copies.ts#owned": {
+    standing:
+      "follows only the positions a value is stored from (branches, `??`, a list's items, a built part's fields); every other kind IS the stored value, judged by its type",
+  },
+  "src/ir/plan/walked-lists.ts#inBody": {
+    standing:
+      "threads each block's own `let`s to the loops in it, which `walk.ts` does not hand out; a kind it does not name holds no block, and one that does leaves a loop's list unresolved (`operation-for.test.ts`)",
+  },
+  "src/ir/plan/walked-lists.ts#heldLists": {
+    standing:
+      "follows only the positions a list value comes from (branches, `??`, a `let`); every other kind makes a new list, which no write to the aggregate's own reaches",
+  },
   "src/ir/plan/long-widening.ts#toSlot": {
     standing:
       "places one conversion: the kinds listed pass their slot on to their branches, and any other kind is converted whole, which is right for a new one too",

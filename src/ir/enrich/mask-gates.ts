@@ -221,13 +221,14 @@ function fieldsOfPart(agg: AggregateIR, name: string, around: readonly string[] 
 
 /** Prepend each mask write gate to its operation — after the operation's own
  *  leading `requires` run, so it hoists with them.  A private operation has no
- *  route to gate: the operation that calls it carries the gate.  Idempotent: an
+ *  route to gate: the operation that calls it carries the gate.  The one of `n.patch(cmd)`
+ *  is called by a handler alone, so it carries its own.  Idempotent: an
  *  operation already carrying the gate is left alone. */
 export function applyMaskWriteGates<A extends AggregateIR>(agg: A): A {
   if (!carriesFieldMask(agg)) return agg;
   let changed = false;
   const operations = agg.operations.map((op) => {
-    if (op.visibility === "private") return op;
+    if (op.visibility === "private" && !op.patch) return op;
     const fresh = maskWrites(agg, op).filter(
       (w) => !op.statements.some((st) => st.kind === "requires" && st.maskWriteOf === w.key),
     );

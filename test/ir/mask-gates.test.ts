@@ -256,6 +256,125 @@ describe("mask write gate", () => {
     });
   });
 
+  // A part's masked field takes the gate a field of the aggregate takes, however the part is
+  // reached: the caller's own value is gated, and so is any value put into a part the caller
+  // picked.
+  describe("a part changed in place", () => {
+    const parts = `contains slots: Slot[]  contains one: Slot?  contains spare: Bit?  contains first: Bit?
+      entity Slot { n: int  cost: int mask unless currentUser.role == hr
+        tags: int[] mask unless currentUser.role == hr  contains inner: Bit?  contains bits: Bit[] }
+      entity Bit { cost: int mask unless currentUser.role == hr }
+      third: int
+      private operation again(a: int, b: int) { pay := a  if a > 0 { again(b, b) } }
+      private operation echo(v: int) { pay := draft  draft := v  if third > 0 { echo(v) } }
+      private operation put(k: Slot id, v: int) { let s = slots.get(k)  s.cost := v }`;
+    const s = "let s = slots.get(k) ";
+    it.each([
+      ["a list's part", `${s} s.cost := x`, ["Slot.cost"]],
+      ["the same, added to", `${s} s.cost := s.cost + x`, ["Slot.cost"]],
+      ["another of its fields first", `${s} s.n := x  s.cost := s.n`, ["Slot.cost"]],
+      ["a field of the aggregate first", `${s} draft := x  s.cost := draft`, ["Slot.cost"]],
+      ["a branch on it", `${s} if x > 0 { s.cost := 0 }`, ["Slot.cost"]],
+      ["a list field", `${s} s.tags += x`, ["Slot.tags"]],
+      ["a private operation", "put(k, x)", ["Slot.cost"]],
+      ["a single part", "if one != null { one.cost := x }", ["Slot.cost"]],
+      ["a part inside a part", `${s} let b = s.bits.get(j)  b.cost := x`, ["Bit.cost"]],
+      [
+        "a single part inside one",
+        "if one != null && one.inner != null { one.inner.cost := x }",
+        ["Bit.cost"],
+      ],
+      [
+        "a new part in the place of one inside",
+        "if one != null { one.inner := Bit { cost: x } }",
+        ["Bit.cost"],
+      ],
+      ["a stored part the caller chose", `${s} if x > 0 { s.inner := spare }`, ["Bit.cost"]],
+      ["out of a part into the aggregate", `${s} s.n := x  pay := s.n`, ["pay"]],
+      [
+        "the same through another reference",
+        `${s} let o = slots.get(k)  s.n := x  pay := o.n`,
+        ["pay"],
+      ],
+      ["each part of a list", "for s in slots { s.cost := x }", ["Slot.cost"]],
+      ["the same through a field", "for s in slots { s.n := x  pay := s.n }", ["pay"]],
+      ["an element of a sent list", "for y in ys { pay := y }", ["pay"]],
+      ["the same into a part", "for y in ys { if one != null { one.cost := y } }", ["Slot.cost"]],
+      [
+        "a part of a part of each",
+        "for s in slots { for b in s.bits { b.cost := x } }",
+        ["Bit.cost"],
+      ],
+      ["a turn for each sent element", "for y in ys { spare := first }", ["Bit.cost"]],
+      ["a constant, in a loop over the row's list", "for s in slots { s.cost := 0 }", []],
+      ["the row's own value, in one", "for s in slots { s.cost := draft }", []],
+      ["a new item per element", "for y in ys { slots += Slot { n: y, cost: 0, tags: [] } }", []],
+      ["a constant into the part the caller picked", `${s} s.cost := 0`, ["Slot.cost"]],
+      ["the row's own value into it", `${s} s.cost := draft`, ["Slot.cost"]],
+      ["a constant into a single part", "if one != null { one.cost := 0 }", []],
+      [
+        "a new part beside the others, read back",
+        "slots += Slot { n: x, cost: 0, tags: [], bits: [] }  pay := slots.sum(o => o.n)",
+        ["pay"],
+      ],
+      [
+        "one with nothing of the caller's, read back",
+        "slots += Slot { n: 1, cost: 0, tags: [], bits: [] }  pay := slots.sum(o => o.n)",
+        [],
+      ],
+      ["a value of an earlier turn", "for s in slots { pay := draft  draft := x }", ["pay"]],
+      [
+        "one of an earlier turn, through the parts",
+        "for s in slots { s.cost := s.n  for o in slots { o.n := x } }",
+        ["Slot.cost"],
+      ],
+      ["one three turns back", "for y in ys { pay := draft  draft := third  third := x }", ["pay"]],
+      ["a body that calls itself", "again(1, x)", ["pay"]],
+      ["one that reads what its last call wrote", "echo(x)", ["pay"]],
+      ["the row's own values, turn after turn", "for s in slots { pay := draft  draft := 1 }", []],
+      ["a field without a mask", `${s} s.n := x`, []],
+      ["a new part in a list inside", `${s} s.bits += Bit { cost: x }`, []],
+    ])("%s", async (_, body, gates) => {
+      const agg = `${parts}  operation set(x: int, k: Slot id, j: Bit id, ys: int[]) { ${body} }`;
+      expect(await writeGates("set", { agg })).toEqual(gates);
+    });
+  });
+
+  it.each([
+    ["before it", "for l in rows { if x > 3 { return 1 } } pay := 1", ["pay"]],
+    ["before it, by a sent element", "for y in ys { if y > 3 { return 1 } } pay := 1", ["pay"]],
+    ["in an earlier turn", "for l in rows { pay := 1 if x > 3 { return 1 } }", ["pay"]],
+    ["before it, by the row's own value", "for l in rows { if l.n > 3 { return 1 } } pay := 1", []],
+  ])("a write that runs only where no `return` in a loop did: %s", async (_, body, gates) => {
+    const agg = `contains rows: Row[]  entity Row { n: int }
+      operation set(x: int, ys: int[]): int { ${body} return 2 }`;
+    expect(await writeGates("set", { agg })).toEqual(gates);
+  });
+
+  it("follows an event into its fold, and what the fold wrote into the next event", async () => {
+    const log = (body: string) => ({
+      ctx: `event Noted { e: Log id  n: int }  event Paid { e: Log id  n: int }  event Reset { e: Log id }
+        aggregate Log persistedAs: eventLog {
+          note: int  pay: int mask unless currentUser.role == hr
+          create open() { emit Noted { e: id, n: 0 } }
+          operation set(x: int, ys: int[]) { ${body} }
+          apply(e: Noted) { note := e.n }
+          apply(e: Paid) { pay := exposed(e.n) }
+          apply(e: Reset) { pay := 0 }
+        }`,
+    });
+    const gates = (body: string) => writeGates("set", log(body), "Log");
+    expect(await gates("emit Paid { e: id, n: x }")).toEqual(["pay"]);
+    expect(await gates("emit Noted { e: id, n: x }")).toEqual([]);
+    expect(await gates("emit Noted { e: id, n: x } emit Paid { e: id, n: note }")).toEqual(["pay"]);
+    expect(await gates("emit Paid { e: id, n: note } emit Noted { e: id, n: x }")).toEqual([]);
+    expect(
+      await gates("for y in ys { emit Paid { e: id, n: note } emit Noted { e: id, n: x } }"),
+    ).toEqual(["pay"]);
+    expect(await gates("if x > 0 { emit Reset { e: id } }")).toEqual(["pay"]);
+    expect(await gates("emit Reset { e: id }")).toEqual([]);
+  });
+
   it("an item added to a list carries its mask into the field", async () => {
     const agg = `marks: int[] mask unless currentUser.role == hr
       operation set(x: int) { marks := marks + x }`;

@@ -27,7 +27,7 @@ export const SWEEP_KINDS = {
   tenancy: ["read", "stream", "write"],
   row: ["read", "write"],
   gate: ["read", "write"],
-  mask: ["read"],
+  mask: ["read", "write"],
   reference: ["write"],
   existence: ["read"],
 } as const satisfies Record<SweepRule, readonly string[]>;
@@ -169,6 +169,33 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
         file: "work/token.wire.ts",
         find: "name: token.name,",
         replace: "name: token.name, hash: token.hash,",
+      },
+    ],
+  },
+  {
+    name: "a masked field of a part in an answer",
+    model: "part-write-gates",
+    app: "d",
+    finding: "mask read Team.Line.sal GET /api/teams/{id}",
+    edits: [
+      {
+        file: "c/team.wire.ts",
+        find: 'sal: currentUser !== null && (currentUser.role === "hr") ? e.sal : null',
+        replace: "sal: e.sal",
+      },
+    ],
+  },
+  {
+    name: "a masked field of a part written without its gate",
+    model: "part-write-gates",
+    app: "d",
+    finding: "mask write Team.Line.sal POST /api/teams/{id}/set",
+    edits: [
+      {
+        file: "c/team.gates.ts",
+        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "hr")) as boolean)) throw new ForbiddenError("Forbidden: mask unless — only a caller who can read Line.sal may change it");',
+        replace: "",
+        everywhere: true,
       },
     ],
   },
