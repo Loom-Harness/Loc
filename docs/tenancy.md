@@ -836,6 +836,10 @@ CREATE TABLE "billing"."lines" (
 The WHERE of every save and remove names the tenant beside the id. The frozen
 backends keep child tables without the column.
 
+A read of a `shape: document` aggregate asks for the tenant in its query, on the row's own
+`tenant_id`; the rest of its filter runs over the loaded documents. A read with `ignoring
+tenantOwned` asks for none.
+
 ## Workflow instances — rows carry the starter's tenant
 
 Under a tenancy a workflow instance is keyed by `(tenant, correlation key)`

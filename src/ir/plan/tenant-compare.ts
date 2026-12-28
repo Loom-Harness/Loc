@@ -149,3 +149,23 @@ export function heldWhere(e: ExprIR, want: boolean): string[] {
   const key = isNull(r) ? heldKey(l) : isNull(l) ? heldKey(r) : undefined;
   return key === undefined ? [] : [key];
 }
+
+/** The caller's tenant, where every row `filter` admits has it in `field`: one of its
+ *  conjuncts is `this.<field> == <the caller's tenant>`. */
+export function tenantFilterOf(filter: ExprIR, field: string): ClaimRead | undefined {
+  const e = bare(filter);
+  if (e.kind !== "binary") return undefined;
+  if (e.op === "&&") return tenantFilterOf(e.left, field) ?? tenantFilterOf(e.right, field);
+  if (e.op !== "==") return undefined;
+  const sides = [bare(e.left), bare(e.right)];
+  const own = sides.find(
+    (x) => x.kind === "member" && x.receiver.kind === "this" && x.member === field,
+  );
+  const caller = sides.find((x) => x !== own);
+  return own &&
+    caller?.kind === "member" &&
+    caller.receiver.kind === "ref" &&
+    caller.receiver.refKind === "current-user"
+    ? caller
+    : undefined;
+}

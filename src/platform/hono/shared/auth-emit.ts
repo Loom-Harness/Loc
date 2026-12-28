@@ -632,16 +632,14 @@ const sessionUser = (claims: UserClaims): string => encodeURIComponent([${sessio
   }
   if (route === "GET ${AUTH_BASE_PATH}/me") c.header("${RUNTIME_HEADERS.sessionUser}", sessionUser(claims));`
     : "";
-  // The caller's home tenant: the tenancy claim value, "" when absent.  Read only
+  // The caller's home tenant: the tenancy claim value, null when absent.  Read only
   // by the operating-scope switch gate.
   // A header or path source names the tenant and has no home tenant.
   const named = plan.named;
-  const homeTenantExpr = !named && tenantClaim ? `String(claims.${tenantClaim} ?? "")` : `""`;
-  // The gate compares texts, "" being none; the principal carries an id or null.
-  const asOperating = (text: string): string =>
-    text === `""`
-      ? 'null as unknown as User["operatingTenant"]'
-      : `(${text} || null) as unknown as User["operatingTenant"]`;
+  const homeTenantExpr =
+    !named && tenantClaim ? `claims.${tenantClaim} ? String(claims.${tenantClaim}) : null` : "null";
+  const asOperating = (tenant: string): string =>
+    `${tenant.includes(" ") ? `(${tenant})` : tenant} as unknown as User["operatingTenant"]`;
   // A link-only route names its tenant in the query when no header did.
   const links = tenantContext ? linkPaths : [];
   const requestedHeader = `c.req.header(${JSON.stringify(
@@ -689,14 +687,16 @@ function linkTenant(c: Context): string | undefined {
   // own read scope), so it is bound to the ambient frame first.
   const buildUser = tenantContext
     ? [
-        `const homeTenant = ${homeTenantExpr};`,
+        `const homeTenant: string | null = ${homeTenantExpr};`,
         `  const requestedTenantContext = ${requestedExpr};`,
         `  const homeUser: User = { ${claimsSpread}, operatingTenant: ${asOperating("homeTenant")} };`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
         `  const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
-        ...(optional ? ["  if (operatingTenant === null && open) return asVisitor(c, next);"] : []),
-        '  if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);',
+        ...(optional
+          ? ["  if (operatingTenant === undefined && open) return asVisitor(c, next);"]
+          : []),
+        '  if (operatingTenant === undefined) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);',
         ...refuseClosed("operatingTenant"),
         ...(recordsAccess
           ? [
@@ -707,10 +707,10 @@ function linkTenant(c: Context): string | undefined {
               ...(admitsMember
                 ? [
                     "  let viaAccess = false;",
-                    `  if (operatingTenant !== homeTenant && !(orgRegistry !== null && (await orgRegistry.isMember(String(claims.${idField ?? "id"}), operatingTenant)))) {`,
+                    `  if (operatingTenant !== null && operatingTenant !== homeTenant && !(orgRegistry !== null && (await orgRegistry.isMember(String(claims.${idField ?? "id"}), operatingTenant)))) {`,
                     "    viaAccess = true;",
                   ]
-                : ["  if (operatingTenant !== homeTenant) {"]),
+                : ["  if (operatingTenant !== null && operatingTenant !== homeTenant) {"]),
               ...orVisitor("    "),
               `    const reason = (c.req.header("${ACCESS_REASON_HEADER}") ?? "").trim();`,
               '    if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);',
@@ -840,28 +840,28 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
        : "the requested tenant when the caller can read that registry row,"
      : "no other tenant (this deployable does not host the registry),"
 }
- *  and \`null\` (refuse) otherwise — fail-closed. */
-async function tenantContextFor(homeTenant: string, requested: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null> {
+ *  and \`undefined\` (refuse) otherwise — fail-closed.  \`null\` is no tenant. */
+async function tenantContextFor(homeTenant: string | null, requested: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null | undefined> {
   if (requested === undefined || requested === "") return homeTenant;
-  ${named ? "" : 'if (homeTenant === "") return null;'}
+  ${named ? "" : "if (homeTenant === null) return undefined;"}
   if (requested === homeTenant) return requested;
   ${
     !admission
-      ? "return null;"
+      ? "return undefined;"
       : [
           "// A text that is no id names no tenant.",
-          `if (!${UUID_TEXT}.test(requested)) return null;`,
-          "if (orgRegistry === null) return null;",
+          `if (!${UUID_TEXT}.test(requested)) return undefined;`,
+          "if (orgRegistry === null) return undefined;",
           ...admission.by.flatMap(admittedBy),
-          "return null;",
+          "return undefined;",
         ].join("\n  ")
   }
 }
 
 /** RFC 7807 403 for a refused operating-scope switch — answered before the
  *  principal is attached, so no handler runs and nothing is written. */
-function tenantContextForbidden(c: Context, requested: string, homeTenant: string) {
-  ${renderHonoStoreLogCall("tenantContextDenied", 'tenant_context: requested, reason: homeTenant === "" ? "no_principal_scope" : "outside_scope", status: 403')}
+function tenantContextForbidden(c: Context, requested: string, homeTenant: string | null) {
+  ${renderHonoStoreLogCall("tenantContextDenied", 'tenant_context: requested, reason: homeTenant === null ? "no_principal_scope" : "outside_scope", status: 403')}
   return answerProblem(
     c,
     403,
@@ -893,10 +893,10 @@ function tenantContextForbidden(c: Context, requested: string, homeTenant: strin
     ? `user.${bindPlan.nameClaim} == null ? null : String(user.${bindPlan.nameClaim})`
     : "null";
   const membershipOrgExpr = tenantContext
-    ? '(user.operatingTenant ?? "")'
+    ? "(user.operatingTenant ?? null)"
     : tenantClaim
-      ? `String(user.${tenantClaim} ?? "")`
-      : `""`;
+      ? `(user.${tenantClaim} == null ? null : String(user.${tenantClaim}))`
+      : "null";
   const membershipMiddleware = `
 /** The routes that admit a caller with no membership, reading their role as
  *  null: the registry's create route (the founder has no membership yet and the
@@ -946,15 +946,15 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       await next();
       return;
     }
-    const org = ${membershipOrgExpr};
-    let role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
+    const org: string | null = ${membershipOrgExpr};
+    let role = user.isSystem === true || org === null ? null : await roles.roleOf(String(user.${membershipIdField}), org);
     // The miss path binds the caller's pending invites first, and so does the
     // own-memberships feed: a verified e-mail claims the invited rows addressed
     // to it, one per tenant where the caller is not already active.
     const feed = MEMBERSHIP_FEED_ROUTES.has(answeringRoute(c) ?? "");
     if ((role === null || feed) && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
       await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
-      if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
+      if (org !== null) role = await roles.roleOf(String(user.${membershipIdField}), org);
     }
     if (role === null) {${
       optional
@@ -1210,13 +1210,13 @@ const ORGLESS_ENTRY_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.
 /** Is \`tenant\` closed: its registry row soft-deleted?  Read through \`handle\`, the
  *  transaction of the body that asks, when there is one.  No tenant is never closed. */
 export async function orgIsClosed(org: string | null, handle?: unknown): Promise<boolean> {
-  if (org === null || org === "") return false;
+  if (org === null) return false;
   return (await tenantState(org, handle)) === "closed";
 }
 
 /** RFC 7807 403 for a request into a closed tenant — answered before the principal
  *  is attached, so no handler runs and nothing is written. */
-function orgClosedForbidden(c: Context, org: string) {
+function orgClosedForbidden(c: Context, org: string | null) {
   ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: org, status: 403", T.requestLog)}
   return answerProblem(
     c,
@@ -1435,7 +1435,7 @@ function renderSystemPrincipal(
     " *  system and the sending org: no user id (`causedBy`), no copy of the",
     " *  raiser or of the cause, and `sentFrom` names the sending org. */",
     "export function deliveredInto(origin: EventOrigin | null, from: string | null, to: string): EventOrigin {",
-    '  if (from === null || from === "" || from === to) return { ...(origin ?? { causedBy: null }), tenant: to };',
+    "  if (from === null || from === to) return { ...(origin ?? { causedBy: null }), tenant: to };",
     "  return { tenant: to, causedBy: null, actor: null, cause: null, sentFrom: from };",
     "}",
     "",
@@ -2596,7 +2596,7 @@ function renderCauseRecheck(
     "async function causeAdmittedByRule(origin: EventOrigin, handle?: unknown): Promise<Record<string, unknown>> {",
     "  const org = String(origin.tenant);",
     "  const copy = origin.cause ?? null;",
-    '  const homeTenant = copy === null || copy.homeTenant == null ? "" : String(copy.homeTenant);',
+    "  const homeTenant = copy === null || copy.homeTenant == null ? null : String(copy.homeTenant);",
     "  const refuse = (): never => {",
     "    (requestContext()?.log ?? baseLogger).warn(",
     '      { event: "cause-not-admitted", org, causedBy: origin.causedBy ?? null },',
@@ -2612,7 +2612,7 @@ function renderCauseRecheck(
           ...slot(registry.tenantClaim, "homeTenant"),
           ...slot(PRINCIPAL_ROLE, "copy.role ?? null"),
           ...slot("permissions", "Array.isArray(copy.permissions) ? [...copy.permissions] : []"),
-          '  (home as { operatingTenant: string | null }).operatingTenant = homeTenant === "" ? null : homeTenant;',
+          "  (home as { operatingTenant: string | null }).operatingTenant = homeTenant;",
           "  const frame = requestContext();",
           "  const registryRead = orgRegistry;",
           "  const admitted = frame",

@@ -2,6 +2,8 @@ import { sizeOf } from "../../ir/enrich/codec.js";
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { type ReadRestriction, rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
+import { tenantFilterOf } from "../../ir/plan/tenant-compare.js";
+import { rowTenantField } from "../../ir/plan/tenant-tables.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
@@ -158,11 +160,21 @@ export function buildDocumentRepositoryFile(
   // find paths above.
   const capRec = documentCapabilityBody(agg, ctx, "rec");
   const capX = documentCapabilityBody(agg, ctx, "x");
+  const inTenant = drizzleTenant(agg, documentTenant(agg, ctx));
+  const byTenant = inTenant.length > 0 ? `.where(${inTenant[0]})` : "";
+  /** `id` beside the tenant. */
+  const inTenantToo = (id: string): string =>
+    inTenant.length > 0 ? `${T.and}(${id}, ${inTenant[0]})` : id;
   const runMethods = documentRunMethods(
     agg,
     ctx,
-    ({ all, rows }) => [
-      `    const ${rows} = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).orderBy(${T.schema}.${tableName}.id));`,
+    ({ all, rows }, bypass) => [
+      `    const ${rows} = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${drizzleTenant(
+        agg,
+        documentTenant(agg, ctx, bypass),
+      )
+        .map((c) => `.where(${c})`)
+        .join("")}.orderBy(${T.schema}.${tableName}.id));`,
       `    const ${all} = ${rows}.map((r) => ${fromDocOf("r")});`,
     ],
     WORK_USER,
@@ -176,7 +188,8 @@ export function buildDocumentRepositoryFile(
     "",
     QUERY_SLOT,
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, id)));`,
+    ...(principalBind && capRec ? [principalBind] : []),
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${inTenantToo(`${T.eq}(${T.schema}.${tableName}.id, id)`)}));`,
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
     `    if (!row) return null;`,
@@ -184,7 +197,6 @@ export function buildDocumentRepositoryFile(
     // to the pre-DEBT-02 emission); with one, bind it and gate by the predicate.
     ...(capRec
       ? [
-          ...(principalBind ? [principalBind] : []),
           `    const rec = ${fromDocOf("row")};`,
           `    if (!(${capRec})) return null;`,
           `    return rec;`,
@@ -197,14 +209,14 @@ export function buildDocumentRepositoryFile(
     `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${T.inArray}(${T.schema}.${tableName}.id, ids)).orderBy(${drizzleOrderBy(tableName)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${inTenantToo(`${T.inArray}(${T.schema}.${tableName}.id, ids)`)}).orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
     // The unbounded list read: every row, capability-filtered like the by-id reads.
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).orderBy(${drizzleOrderBy(tableName)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${byTenant}.orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
@@ -364,20 +376,20 @@ export function storedDocumentFn(agg: AggregateIR): string[] {
 /** One `run<Retrieval>` per context retrieval over a `shape: document`
  *  aggregate, on either adapter — `loadLines` is the adapter's id-ordered
  *  whole-table load binding the rehydrated documents to `all`.  The load is
- *  RAW: the runner re-applies the capability conjunct itself, minus what the
+ *  RAW but for the tenant: the runner re-applies the capability conjunct itself, minus what the
  *  retrieval's call sites name in their `ignoring` clauses (one method serves
  *  every call site, so it takes their union — `run-bypass.ts`). */
 export function documentRunMethods(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
-  loadLines: (names: RunLocals) => readonly string[],
+  loadLines: (names: RunLocals, bypass?: FilterBypass) => readonly string[],
   /** The user a predicate reads, as an expression. */
   caller?: string,
 ): string[] {
   const bypasses = runBypassesByRetrieval(ctx, agg.name);
   return aggregateRetrievals(agg, ctx).map((r) =>
     inMemoryRunMethod(agg, ctx, r, {
-      loadLines,
+      loadLines: (names) => loadLines(names, bypasses.get(r.name)),
       capability: documentCapabilityBody(agg, ctx, "x", bypasses.get(r.name)),
       ...(caller ? { caller } : {}),
     }),
@@ -432,6 +444,33 @@ export function documentCapabilityBody(
   );
   return preds.length > 0 ? preds.join(" && ") : null;
 }
+
+/** The tenant filter of a read as its query asks it: the row's tenant column and the
+ *  caller's tenant.  A document's other fields are inside `data`, so the predicate over
+ *  the rehydrated aggregate still decides; the query keeps the other tenants' rows out of
+ *  the process.  Undefined for a read that drops the filter (`ignoring`), and where a
+ *  policy opens rows of another tenant, whose filter is no plain compare. */
+export function documentTenant(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  bypass?: FilterBypass,
+): { field: string; value: string } | undefined {
+  const field = rowTenantField(agg);
+  if (field === undefined) return undefined;
+  for (const { predicate } of allContextFilterEntries(agg, ctx, bypass)) {
+    const caller = tenantFilterOf(predicate, field.name);
+    if (caller) return { field: field.name, value: `${renderModuleExpr(caller)} as string` };
+  }
+  return undefined;
+}
+
+/** Its Drizzle conjunct, and its MikroORM member. */
+const drizzleTenant = (agg: AggregateIR, t: ReturnType<typeof documentTenant>): string[] =>
+  t ? [`${T.eq}(${T.schema}.${tsTableConst(agg.name)}.${t.field}, ${t.value})`] : [];
+export const mikroWhere = (members: readonly string[]): string =>
+  members.length > 0 ? `{ ${members.join(", ")} }` : "{}";
+export const mikroTenant = (t: ReturnType<typeof documentTenant>): string[] =>
+  t ? [`${t.field}: ${t.value}`] : [];
 
 /** The aggregate's write guard (authorization — the WRITE
  *  scope is strictly narrower than the read scope) as an IN-APP boolean over a
@@ -635,6 +674,11 @@ function documentFindMethod(
     bypassAll: find.bypassAll,
     bypassCaps: find.bypassCaps,
   });
+  const [inTenant] = drizzleTenant(
+    agg,
+    documentTenant(agg, ctx, { bypassAll: find.bypassAll, bypassCaps: find.bypassCaps }),
+  );
+  const byTenant = inTenant ? `.where(${inTenant})` : "";
   const allExpr = cap ? `all.filter((x) => ${cap})` : "all";
   const selector = isArray
     ? pred
@@ -657,7 +701,7 @@ function documentFindMethod(
     // did not, so the same fixture answered one order on java and another
     // everywhere else — caught by the wire golden, not by any assertion.  `id`
     // is the primary key, so this is an index scan, not a sort.
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).orderBy(${T.schema}.${tableName}.id));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${byTenant}.orderBy(${T.schema}.${tableName}.id));`,
     `    const all = rows.map((r) => ${documentFromRow(agg, "r")});`,
   ];
   // `find … paged` — the route is built for the paged contract, so the

@@ -29,12 +29,15 @@ import {
   documentFromRow,
   documentInsert,
   documentRunMethods,
+  documentTenant,
   documentUpdate,
   entityFromDocFn,
   entityToDocFn,
   findPredicate,
   inMemoryPagedLocals,
   inMemoryPagedTailLines,
+  mikroTenant,
+  mikroWhere,
   PAGED_TAIL_PARAMS,
   pagedReturnType,
   storedDocumentFn,
@@ -110,6 +113,7 @@ export function renderMikroDocumentRepository(
   // so every read named a free `currentUser` (TS2304).
   const capRec = documentCapabilityBody(agg, ctx, "rec");
   const capX = documentCapabilityBody(agg, ctx, "x");
+  const inTenant = mikroTenant(documentTenant(agg, ctx));
   const principalBind = aggregateUsesPrincipalContextFilter(agg)
     ? `    const currentUser = ${WORK_USER};`
     : null;
@@ -145,6 +149,9 @@ export function renderMikroDocumentRepository(
       bypassAll: f.bypassAll,
       bypassCaps: f.bypassCaps,
     });
+    const findTenant = mikroTenant(
+      documentTenant(agg, ctx, { bypassAll: f.bypassAll, bypassCaps: f.bypassCaps }),
+    );
     const allExpr = findCap ? `all.filter((x) => ${findCap})` : "all";
     const selector = isArray
       ? pred
@@ -162,7 +169,7 @@ export function renderMikroDocumentRepository(
       ...(needsPrincipalBind ? [principalBind] : []),
       // orderBy id — the document carrier's whole-table read is heap-ordered
       // without it, and an `update` moves the row.  See the drizzle/java note.
-      `    const rows = await this.#query((em) => em.find(${row}, {}, { orderBy: { id: "ASC" } }));`,
+      `    const rows = await this.#query((em) => em.find(${row}, ${mikroWhere(findTenant)}, { orderBy: { id: "ASC" } }));`,
       `    const all = rows.map((r) => ${fromDocOf("r")});`,
     ];
     // `find … paged` — no queryable columns on a document blob, so the page is
@@ -199,8 +206,8 @@ export function renderMikroDocumentRepository(
   const runMethods = documentRunMethods(
     agg,
     ctx,
-    ({ all, rows }) => [
-      `    const ${rows} = await this.#query((em) => em.find(${row}, {}, { orderBy: { id: "ASC" } }));`,
+    ({ all, rows }, bypass) => [
+      `    const ${rows} = await this.#query((em) => em.find(${row}, ${mikroWhere(mikroTenant(documentTenant(agg, ctx, bypass)))}, { orderBy: { id: "ASC" } }));`,
       `    const ${all} = ${rows}.map((r) => ${fromDocOf("r")});`,
     ],
     WORK_USER,
@@ -273,12 +280,12 @@ export function renderMikroDocumentRepository(
     "",
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
     ...queryLines([
-      `    const row = await em.findOne(${row}, { id: id as string });`,
+      ...(principalBind && capRec ? [principalBind] : []),
+      `    const row = await em.findOne(${row}, { ${["id: id as string", ...inTenant].join(", ")} });`,
       `    ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: !!row });`,
       `    if (row === null) return null;`,
       ...(capRec
         ? [
-            ...(principalBind ? [principalBind] : []),
             `    const rec = ${fromDocOf("row")};`,
             `    if (!(${capRec})) return null;`,
             `    return rec;`,
@@ -293,7 +300,7 @@ export function renderMikroDocumentRepository(
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
     ...queryLines([
-      `    const rows = await em.find(${row}, { id: { $in: ids as string[] } });`,
+      `    const rows = await em.find(${row}, { ${["id: { $in: ids as string[] }", ...inTenant].join(", ")} });`,
       `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     ]),
     `  }`,
@@ -302,7 +309,7 @@ export function renderMikroDocumentRepository(
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
     ...queryLines([
-      `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
+      `    const rows = await em.find(${row}, ${mikroWhere(inTenant)}, { orderBy: { id: "ASC" } });`,
       `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     ]),
     `  }`,
