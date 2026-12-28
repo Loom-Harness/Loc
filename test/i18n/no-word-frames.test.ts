@@ -43,6 +43,10 @@ const DATA_HOLES = new Set([
 /** Placeholders that stand for a WORD a generator fills into a frame. */
 const WORD_HOLES = ["entity", "item", "operation", "column"];
 
+/** `Not met: {rule}`: the rule's whole name, a phrase of its own after a colon,
+ *  so no word of the sentence has to agree with it. */
+const PHRASE_FRAMES = new Set(["chrome.ruleNotMet"]);
+
 const HOLE = /\{(\w+)(?:,[^}]*)?\}/g;
 
 function holesOf(message: string): string[] {
@@ -51,6 +55,7 @@ function holesOf(message: string): string[] {
 
 function wordFrames(table: Record<string, string>): string[] {
   return Object.entries(table)
+    .filter(([key]) => !PHRASE_FRAMES.has(key))
     .filter(([, message]) => holesOf(message).some((h) => !DATA_HOLES.has(h)))
     .map(([key, message]) => `${key}: ${message}`);
 }

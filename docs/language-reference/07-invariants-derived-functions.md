@@ -147,7 +147,7 @@ context Projects {
 }
 ```
 
-A named rule's user-facing text is keyed by **what it is**, not by its wording: `<Ctx>.<Owner>.rule.<name>`, or `<Ctx>.<Agg>.<action>.rule.<name>` for a `precondition` of an aggregate action (and of a workflow's named `create`). The key is the wire `errors[].code` on all five backends, the client validators' code, and the catalog key — so rewording the English never orphans a translation. The English default is the name as a sentence (`withinBudget` → "Within budget"); a translator tree overrides it in `locales/en/<Ctx>.json`:
+A named rule's user-facing text is keyed by **what it is**, not by its wording: `<Ctx>.<Owner>.rule.<name>`, or `<Ctx>.<Agg>.<action>.rule.<name>` for a `precondition` of an aggregate action (and of a workflow's named `create`). The key is the wire `errors[].code` on all five backends, the client validators' code, and the catalog key — so rewording the English never orphans a translation. A rule is named for what holds, so its name is no message: without one of its own, a rule on node and React answers `Not met: within budget`, one catalog text (`chrome.ruleNotMet`, "Not met: {rule}") around the name; the frozen targets answer the bare name ("Within budget"). **Give every rule a user can break its own message**, saying what is wrong, in `locales/en/<Ctx>.json`; `ddd i18n check` lists the rules that have none:
 
 ```json
 // locales/en/Projects.json
@@ -157,8 +157,10 @@ A named rule's user-facing text is keyed by **what it is**, not by its wording: 
 ```ts
 // node — http/project.routes.ts (the wire rung) and domain/project.ts (the floor)
 .refine((data: any) => data.total <= 100000, { path: ["total"], message: "A project cannot exceed its budget", params: { code: "Projects.Project.rule.withinBudget", reads: ["total"], pointed: true } })
-if (!(this._total <= 100000)) throw new DomainError("A project cannot exceed its budget", "invariant", "Projects.Project.rule.withinBudget", "/total", { "total": this._total });
+if (!(this._total <= 100000)) throw new DomainError("A project cannot exceed its budget", "invariant", "Projects.Project.rule.withinBudget", "/total", { total: this._total });
 ```
+
+A rule with its own message never reads `chrome.ruleNotMet`. In another language, a rule nobody translated reads that language's `chrome.ruleNotMet` around the English name.
 
 The server never translates a response. Every refusal carries the RFC 7807 extension member `code` — the catalog key a client localizes it by — and `params`, the values its message's placeholders name; `title`, `detail` and `errors[].message` stay English. A named rule's code is its identity key and its params are the identifiers it reads; an unnamed rule answers `field.rule` (one field) or `problem.domain-floor`; a framework refusal answers `problem.<class>` / `field.<reason>` (`wireCode` / `fieldCode`, `src/ir/util/wire-policy.ts`; English in `src/generator/_walker/i18n-chrome.ts`):
 
@@ -574,7 +576,7 @@ The guard is evaluated first; the predicate is only asserted when the guard is t
 == node
 ```ts
 // <context>/order.ts
-if ((this._taxRate > 0) && !([...this._note].length > 0)) throw new DomainError("Business rule violated");
+if (this._taxRate > 0 && !([...this._note].length > 0)) throw new DomainError("Business rule violated");
 ```
 ```ts
 // <api>/order.routes.ts — the wire layer renders it as a Zod refine (implication form)
@@ -728,7 +730,7 @@ aggregate Order is optimisticallyConcurrent {
 ```ts
 // <context>/order.ts — `display` getter + the SYNTHESISED `inspect`/toString
 get display(): string { return "Order " + this._note; }
-get inspect(): string { return "Order(" + "id: " + String(this._id) + ", " + "note: " + "'" + this._note + "'" + ", " + "qty: " + String(this._qty) + ", " + "ssn: " + "<redacted>" + ", " + "version: " + String(this._version) + ")"; }
+get inspect(): string { return `Order(id: ${this._id}, note: '${this._note}', qty: ${this._qty}, ssn: <redacted>, version: ${this._version})`; }
 toString(): string { return this.inspect; }
 [Symbol.for("nodejs.util.inspect.custom")](): string { return this.inspect; }
 ```
@@ -778,7 +780,7 @@ end
 
 The same purity contract binds the four RULE positions — `invariant Expr`, its `when Guard`, a field's `check Expr`, and `derived name: T = Expr`. All four are spliced into the per-instance floor, which runs with nothing in scope but `this`, so a rule expression may not reach a repository, an aggregate, a workflow or any other declaration it cannot address, and may not call one of the aggregate's own actions (`operation` / `create` / `destroy`). Both are refused by `loom.rule-expr-impure` (`src/language/validators/types.ts`, slugs `#unaddressable` and `#operation`) at the offending head / call. A cross-aggregate rule such as `invariant Technician.get(technicianId).skills.contains(…)` is refused this way: the floor has no read in scope to answer it. Denormalize the value onto the aggregate and assert over that, or move the rule into the operation / workflow that already loads it. A pure `domainService` call stays legal in a rule: it is a calculator, and every backend threads its import.
 
-The block form is held to the same purity contract by the IR check `loom.function-block-impure` (`src/ir/validate/checks/structural-checks.ts`; its wording lives in `src/diagnostics/messages.ts` under five `#`-slug variants — `#mutation`, `#emit`, `#call-stmt`, `#call-expr`, `#method-call`): no `:=` / `+=` / `-=` on aggregate state, no `emit`, and no call other than another pure `function` or a value-object constructor (operations, repository reads, domain services, externs, workflows, page actions and method calls on a receiver are all rejected).
+The block form is held to the same purity contract by the IR check `loom.function-block-impure` (`src/ir/validate/checks/structural-checks.ts`; its wording lives in `src/diagnostics/messages.ts` under five `#`-slug variants — `#mutation`, `#emit`, `#call-stmt`, `#call-expr`, `#method-call`): no `:=` / `+=` / `-=` on aggregate state, no `emit`, and no call other than another pure `function` or a value-object constructor (operations, repository reads, domain services, externs, workflows and page actions are all rejected). A method call on a receiver is rejected too, except a scalar intrinsic from the catalogue (`s.trim()`, `d.startOfDay()`), which is pure and allowed; a collection op on a receiver is still rejected.
 
 ```ddd
 aggregate Order is optimisticallyConcurrent {

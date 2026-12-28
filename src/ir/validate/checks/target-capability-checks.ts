@@ -40,7 +40,7 @@ import {
 import { maskedMembersRead } from "../../enrich/mask-members.js";
 import { isTenantScopedStream, streamTenancyFor } from "../../enrich/stream-tenancy.js";
 import { cacheStoragesOf } from "../../plan/cache.js";
-import { maskedStores } from "../../plan/mask-stores.js";
+import { contextsOf, maskedStores } from "../../plan/mask-stores.js";
 import { admittedReferences, foreignReferences } from "../../plan/ref-scope.js";
 import { savePreconditionsOf } from "../../plan/save-preconditions.js";
 import {
@@ -503,7 +503,7 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
     }
     return out;
   },
-  "emit:masked-value@channel-event": (ctx) => maskedEventUses(ctx),
+  "emit:masked-value@channel-event": (ctx, sys) => maskedEventUses(ctx, sys),
   "unique:masked-field@aggregate": (ctx) => maskedUniqueUses(ctx),
   "invariant:nested-valueobject@valueobject": (ctx) => {
     const out: ConstructUse[] = [];
@@ -647,8 +647,8 @@ function opSelfCalls(ctx: BoundedContextIR, kind: OpSelfCallHit["kind"]): Constr
 
 /** Where each owned mask-sink construct meets: the event fields carrying a
  *  masked value, and the unique keys over a masked field. */
-function maskedEventUses(ctx: BoundedContextIR): ConstructUse[] {
-  return maskedStores(ctx)
+function maskedEventUses(ctx: BoundedContextIR, sys: SystemIR | undefined): ConstructUse[] {
+  return maskedStores(ctx, contextsOf(sys, ctx))
     .filter((m) => m.exit === "event")
     .map((m) => ({
       what: `event field '${m.target}' (carries masked field '${m.via}')`,

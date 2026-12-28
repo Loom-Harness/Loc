@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { workflowText } from "../../_helpers/node-layout.js";
 
 const SRC = `
 system Sys {
@@ -62,7 +63,7 @@ describe("hono 4b verb emission", () => {
 
   it("imports every used helper into the workflow file", async () => {
     const files = await generateSystemFiles(SRC);
-    const wf = files.get("api/host/workflows.ts")!;
+    const wf = workflowText(files);
     expect(wf).toMatch(/from "\.\.\/platform\/resources\/s3"/);
     expect(wf).toMatch(/from "\.\.\/platform\/resources\/rabbitmq"/);
     expect(wf).toMatch(/from "\.\.\/platform\/resources\/restApi"/);

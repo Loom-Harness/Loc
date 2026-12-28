@@ -108,7 +108,7 @@ export function emitIdLink(
 /** Whether the aggregate ships a `display` member on the wire — the
  *  `derived display` the scaffold and the id-select picker label by, or a
  *  plain field of that name. */
-function carriesDisplay(agg: WalkerAggregate): boolean {
+export function carriesDisplay(agg: WalkerAggregate): boolean {
   return agg.display || agg.fields.some((f) => f.name === "display");
 }
 
@@ -1017,6 +1017,7 @@ export function emitUserComponent(
   // attrValue's slot branch below.
   const params = ctx.userComponents.get(call.name) ?? [];
   ctx.usedUserComponents.add(call.name);
+  const tag = ctx.target.componentTag?.(call.name) ?? call.name;
   const argNames = call.argNames ?? [];
   // Collect names already filled by named args so
   // positional args don't clobber them when looking up the next
@@ -1064,7 +1065,7 @@ export function emitUserComponent(
     attrs.unshift(
       `key={${records.length === 1 ? records[0] : `[${records.join(", ")}].join("/")`}}`,
     );
-  const open = attrs.length > 0 ? `<${call.name} ${attrs.join(" ")}` : `<${call.name}`;
+  const open = attrs.length > 0 ? `<${tag} ${attrs.join(" ")}` : `<${tag}`;
   if (childrenExprs.length === 0) {
     return `${open} />`;
   }
@@ -1075,7 +1076,7 @@ export function emitUserComponent(
   const childTsx = childrenExprs
     .map((c) => walk(c, ctx, depth + 1, "children"))
     .join(`\n${indent}`);
-  return `${open}>\n${indent}${childTsx}\n${closeIndent}</${call.name}>`;
+  return `${open}>\n${indent}${childTsx}\n${closeIndent}</${tag}>`;
 }
 
 /** The id of the record an argument hands to a component: an `X id`, or an

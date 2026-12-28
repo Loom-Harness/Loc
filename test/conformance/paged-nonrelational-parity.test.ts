@@ -98,7 +98,7 @@ const CARRIERS: readonly Carrier[] = [
     },
     callName: { vanilla: "page_invoices_in_region" },
     callSite: {
-      node: "ledger-api/routes.ts",
+      node: "ledger/dispatch.ts",
       dotnet: "Application/Invoices/Queries/ListInvoicesInRegionHandler.cs",
       java: "/ListInvoicesInRegionHandler.java",
       python: "app/application/list_invoices_in_region.py",
@@ -131,7 +131,7 @@ const CARRIERS: readonly Carrier[] = [
     },
     callName: { vanilla: "page_accounts_by_owner" },
     callSite: {
-      node: "ledger-api/routes.ts",
+      node: "ledger/dispatch.ts",
       dotnet: "Application/Accounts/Queries/ListAccountsByOwnerHandler.cs",
       java: "/ListAccountsByOwnerHandler.java",
       python: "app/application/list_accounts_by_owner.py",

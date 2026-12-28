@@ -53,11 +53,10 @@ describe("Table client-side sort (React)", () => {
         rows: rows.items, sortKey: sortKey, sortDir: sortDir } }`,
     );
     // Clickable header toggling sort state.
-    expect(content).toMatch(/onClick=\{\(\) => \{ if \(sortKey === "name"\)/);
-    expect(content).toContain('setSortKey("name")');
-    expect(content).toContain('setSortDir("asc")');
-    // Active-column indicator.
-    expect(content).toContain('{sortKey === "name" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}');
+    expect(content).toContain(
+      '<SortHeader field="name" sortKey={sortKey} sortDir={sortDir} onSort={(key, dir) => { setSortKey(key); setSortDir(dir); }}>',
+    );
+    expect(content).toContain('aria-sort={ariaSort("name", sortKey, sortDir)}');
     // The rows expression (QueryView binds `rows` to the hook's `.data`) is
     // wrapped in a client-side sort.
     expect(content).toMatch(/\[\.\.\.\(customer\.data\.items\)\]\.sort\(\(a, b\) =>/);
@@ -77,7 +76,7 @@ describe("Table client-side sort (React)", () => {
     // "Tier" header is plain text (translated, per the `columnHeader` slot),
     // not wrapped in a clickable sort button.
     expect(content).toMatch(/>\{t\("\w+\.page\.\w+\.columnHeader\.\w+", "Tier"\)\}</);
-    expect(content).not.toMatch(/onClick=\{[^}]*"tier"/);
+    expect(content).not.toContain('field="tier"');
   });
 
   it("an explicit field: overrides the accessor-derived sort key", async () => {
@@ -86,7 +85,7 @@ describe("Table client-side sort (React)", () => {
         Column { "Customer", o => o.name, sortable: true, field: "name" },
         rows: rows.items, sortKey: sortKey, sortDir: sortDir } }`,
     );
-    expect(content).toContain('setSortKey("name")');
+    expect(content).toContain('<SortHeader field="name" ');
   });
 
   it("a Table without sort args is unaffected (no sort chain, no clickable header)", async () => {
@@ -97,7 +96,7 @@ describe("Table client-side sort (React)", () => {
       `state { }`,
     );
     expect(content).not.toContain(".sort((a, b)");
-    expect(content).not.toMatch(/onClick=\{\(\) => \{ if \(sortKey/);
+    expect(content).not.toContain("SortHeader");
     expect(content).toMatch(/>\{t\("\w+\.page\.\w+\.columnHeader\.\w+", "Name"\)\}</);
   });
 });

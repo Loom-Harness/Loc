@@ -24,11 +24,13 @@ import {
   externTsxUserFile,
 } from "../_frontend/extern-shim.js";
 import { frameKeyPrefix, subframeKeyPrefix } from "../_frontend/frame-key.js";
+import { spellMarkers } from "../_imports/symbol.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import { namedArgValue } from "../_walker/shared/args.js";
 import { walkBodyToTsx } from "./body-walker.js";
 import { hostKey, type SubframedRoutes } from "./pages-emitter.js";
 import { currentUserBinding } from "./public-pages.js";
+import { spelledWithImports } from "./react-symbols.js";
 import type { ImportVM } from "./templating/view-models.js";
 import { renderStoreWiring, storeImports } from "./walker/page-shell.js";
 
@@ -81,9 +83,13 @@ function walkSlot(
     undefined,
     visitors,
   );
+  const spelled = spelledWithImports(tsx);
+  for (const [from, names] of imports) {
+    spelled.imports.set(from, new Set([...names, ...(spelled.imports.get(from) ?? [])]));
+  }
   return {
-    jsx: tsx,
-    imports,
+    jsx: spelled.code,
+    imports: spelled.imports,
     usesNavigate,
     usesRouterLink,
     usesCurrentUser,
@@ -354,15 +360,15 @@ function walkMarkup(
   for (const name of notFoundSlot?.usedUserComponents ?? []) usedUserComponents.add(name);
   // A store a region reads is bound by the layout; the walker names the local
   // and leaves the selector to its host.
-  const stores = renderStoreWiring(body.usedStores, "../");
+  const stores = renderStoreWiring(body.usedStores);
   for (const [storeName, members] of body.usedStores) {
     imports.set(`../stores/${snake(storeName)}`, new Set(storeImports(storeName, members)));
   }
   return {
     name: layoutName(key, kind),
     key,
-    jsx: body.jsx,
-    notFoundJsx: notFoundSlot?.jsx ?? "",
+    jsx: spellMarkers(body.jsx),
+    notFoundJsx: spellMarkers(notFoundSlot?.jsx ?? ""),
     usesNavigate: body.usesNavigate || (notFoundSlot?.usesNavigate ?? false),
     // The not-found element mounts in `App`, outside the layout that binds the
     // session, so it renders ungated.
@@ -370,7 +376,7 @@ function walkMarkup(
     visitors,
     imports,
     usedUserComponents,
-    storeDecls: stores.decls,
+    storeDecls: spellMarkers(stores.decls),
   };
 }
 

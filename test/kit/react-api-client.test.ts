@@ -37,6 +37,28 @@ describe("react kit: api client", () => {
     });
   });
 
+  it("refuses a file over the limit without sending it", async () => {
+    // The kit's stand-in limit is 1 MB (`config.params.ts`).
+    const fetch = reply(201, "{}");
+    vi.stubGlobal("fetch", fetch);
+    const file = (bytes: number) => new File([new Uint8Array(bytes)], "f.bin");
+    await expect(api.uploadFile(file(1024 * 1024 + 1))).rejects.toMatchObject({
+      status: 413,
+      message: "This file is larger than 1 MB, the most you can upload.",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    await api.uploadFile(file(1024 * 1024));
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a file is too large when a proxy answers 413", async () => {
+    vi.stubGlobal("fetch", reply(413, "<html>Request Entity Too Large</html>"));
+    await expect(api.uploadFile(new File(["x"], "f.txt"))).rejects.toMatchObject({
+      status: 413,
+      message: "This file is too large to upload.",
+    });
+  });
+
   it("keeps the status when an error body is not JSON", async () => {
     vi.stubGlobal("fetch", reply(502, "<html>bad gateway</html>"));
     const err = await api.get("/x").catch((e: unknown) => e);

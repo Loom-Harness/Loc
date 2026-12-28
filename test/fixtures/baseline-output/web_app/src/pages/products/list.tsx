@@ -4,6 +4,7 @@ import { Link as RouterLink } from "react-router";
 import { useNavigate } from "../../lib/page-per-path";
 import { t } from "../../i18n";
 import { MoneyValue } from "../../lib/format";
+import { SortHeader, ariaSort } from "../../lib/sort-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -43,14 +44,14 @@ export default function ProductList() {
         ) }
         { products.data && products.data.items.length > 0 && (
           <div className="rounded-lg border bg-card p-4 shadow-sm">
-            <><Table>
+            <><Table sticky>
               <TableHeader>
                 <TableRow>
-                  <TableHead aria-sort={ sortKey === "sku" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "sku") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("sku"); setSortDir("asc"); } }}>{t("Products.Product.field.sku", "Sku")}<span aria-hidden="true">{sortKey === "sku" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
+                  <TableHead aria-sort={ariaSort("sku", sortKey, sortDir)}><SortHeader field="sku" sortKey={sortKey} sortDir={sortDir} onSort={(key, dir) => { setSortKey(key); setSortDir(dir); }}>{t("Products.Product.field.sku", "Sku")}</SortHeader></TableHead>
                   <TableHead>{t("Products.Product.field.price", "Price")}</TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="[&>tr:nth-child(even):not(:hover)]:bg-muted/40">
                 { products.data.items.map((row) => (
                   <TableRow key={ row.id } data-testid={ ("products-row-" + row.id) }>
                     <TableCell><RouterLink to={("/products/" + String(row.id))} className="text-primary hover:underline">{row.display}</RouterLink>

@@ -31,6 +31,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.correlation-field-ambiguous": "13-workflows.md#workflow--state",
   "loom.channel-consumer-unwired": "../channels.md#listing-errors",
   "loom.channel-internal-event": "14-apis-storage-resources-channels.md#channel--channelsource",
+  "loom.channel-two-brokers": "../channels.md#listing-errors",
   "loom.channel-duplicate-carrier": "../channels.md#listing-errors",
   "loom.channel-producer-unlisted": "../channels.md#listing-errors",
   "loom.channel-retention-missing": "14-apis-storage-resources-channels.md#channel--channelsource",

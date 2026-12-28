@@ -15,9 +15,7 @@ import type {
   TypeIR,
   UiApiParamIR,
 } from "../../../ir/types/loom-ir.js";
-import { typeUsesMoney } from "../../../ir/types/loom-ir.js";
 import { enumPool } from "../../../ir/util/reachable-types.js";
-import { sessionEffectsOf } from "../../../ir/util/session-effects.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import {
   escapeTsIdent,
@@ -29,27 +27,23 @@ import {
   upperFirst,
 } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { usesDecimalBinding } from "../../_expr/js-intrinsics.js";
 import { forbiddenTexts } from "../../_frontend/auth-ui.js";
 import {
   type AggregateNames,
   componentPropTsType,
   type PropValueObject,
   paramPropTsType,
-  takeMoneyPropImport,
 } from "../../_frontend/component-prop-type.js";
 import {
-  componentImportSpecifier,
+  externComponentPropsPath,
   externComponentPropsSpecifier,
   externComponentUserSpecifier,
-  externFunctionImportSpecifier,
-  rebaseIntoExternComponentDir,
 } from "../../_frontend/extern-shim.js";
 import { renderGateExpr } from "../../_frontend/gate-expr.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
+import { finalizeFrontendModule } from "../../_frontend/ts-frontend-symbols.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
-import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
 import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
 import {
@@ -93,22 +87,31 @@ import type {
 import { emitExpr, walkBodyToTsx } from "../body-walker.js";
 import { idTargetHookVar } from "../form-helpers.js";
 import { currentUserBinding } from "../public-pages.js";
+import {
+  actionTypeSlot,
+  authSlot,
+  componentSlot,
+  componentsIn,
+  decimalSlot,
+  effectSlots,
+  externFunctionSlots,
+  hookSlots,
+  oneHopRef,
+  placeComponents,
+  plainSlots,
+  R,
+  RecordTypes,
+  reactSlot,
+  reactTypeSlot,
+  recordSlots,
+  routeParamsSlot,
+  routerSlot,
+  visitSlot,
+} from "../react-symbols.js";
 import { routeParamPlan } from "../route-params.js";
 import { ABSENT, StateTypes, stateType } from "../state-type.js";
-import { usesToastEffect } from "../toast-runtime.js";
-import {
-  importsSaidIn,
-  renderApiHookImports,
-  renderImportLines,
-  takeReactSpecifiers,
-  withoutRepeatedNames,
-} from "./import-lines.js";
-import {
-  aliasComponentCalls,
-  componentAliases,
-  type ModelNames,
-  unshadowShell,
-} from "./shadowing.js";
+import { importsSaidIn, srcPrefixFrom, takeReactSpecifiers } from "./import-lines.js";
+import { aliasEffects, componentTags, type ModelNames, unshadowShell } from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
 import { reactStateNow, reactStateSetter } from "./state-setter.js";
 import { asExpression, CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
@@ -129,31 +132,29 @@ function aggregateParamTypes(
   return m;
 }
 
-/** Function-top mutation-hook declarations + api imports for the
+/** Function-top mutation-hook declarations + import slots for the
  *  `Action(<instance>.<op>)` primitives recorded during the walk. */
-function renderActionMutations(
-  actionMutations: readonly ActionMutationState[],
-  srcImportPrefix: string,
-  /** The file's data bindings: a hook one of them imports is not imported again. */
-  dataBindings: ReadonlyMap<string, DataBinding>,
-): { imports: string; decls: string } {
-  const importsByModule = new Map<string, Set<string>>();
-  const imported = new Set([...dataBindings.values()].map((b) => `${b.importFrom}#${b.hookName}`));
-  for (const m of actionMutations) {
-    if (imported.has(`../api/${m.aggCamel}#${m.hookName}`)) continue;
-    const mod = `${srcImportPrefix}api/${m.aggCamel}`;
-    (importsByModule.get(mod) ?? importsByModule.set(mod, new Set()).get(mod)!).add(m.hookName);
-  }
-  const imports = [...importsByModule.entries()]
-    .map(([mod, names]) => `import { ${[...names].sort().join(", ")} } from "${mod}";\n`)
-    .join("");
-  const decls = actionMutations
-    .filter((m) => !m.importOnly)
-    .map(
-      (m) => `  const ${m.localVar} = ${m.hookName}(${renderActionMutationArg(m, (id) => id)});\n`,
-    )
-    .join("");
-  return { imports, decls };
+function renderActionMutations(actionMutations: readonly ActionMutationState[]): {
+  imports: string[];
+  decls: string;
+} {
+  const from = (m: ActionMutationState): string => `../api/${m.aggCamel}`;
+  return {
+    imports: hookSlots(
+      actionMutations.map((m) => ({
+        from: from(m),
+        name: m.hookName,
+        plain: m.importOnly === true,
+      })),
+    ),
+    decls: actionMutations
+      .filter((m) => !m.importOnly)
+      .map(
+        (m) =>
+          `  const ${m.localVar} = ${oneHopRef(from(m), m.hookName)}(${renderActionMutationArg(m, (id) => id)});\n`,
+      )
+      .join(""),
+  };
 }
 
 /** Render the page-file shell around a walked body — imports +
@@ -168,47 +169,6 @@ function renderActionMutations(
  *  "declared but never read" warnings) — but the type parameter
  *  always lists every declared param so the typed shape stays
  *  intact regardless of usage. */
-/** A page module, with the names the model shares with the shell kept apart
- *  (`./shadowing.ts`). */
-export function renderCustomLayoutPage(...args: Parameters<typeof renderPageModule>): string {
-  const [name, body, pack, params = [], state = [], , userComponents = new Map()] = args;
-  const [derived = [], actions = [], externComponents = new Set<string>()] = [
-    args[14],
-    args[17],
-    args[19],
-  ];
-  let out = renderPageModule(...args);
-  const aliases = componentAliases(out, userComponents.keys());
-  if (aliases.size > 0) {
-    const next: Parameters<typeof renderPageModule> = [...args];
-    next[1] = aliasComponentCalls(body, aliases);
-    next[6] = withAliases(userComponents, aliases);
-    next[19] = aliasedExterns(externComponents, aliases);
-    out = importAliased(renderPageModule(...next), aliases);
-  }
-  return unshadowShell(out, name, modelNames(params, state, derived, actions, body, pack));
-}
-
-/** The component twin of `renderCustomLayoutPage`. */
-export function renderUserComponentFile(...args: Parameters<typeof renderComponentModule>): string {
-  const [name, params, state, body, pack, userComponents] = args;
-  const [derived = [], actions = [], externComponents = new Set<string>()] = [
-    args[12],
-    args[14],
-    args[16],
-  ];
-  let out = renderComponentModule(...args);
-  const aliases = componentAliases(out, userComponents.keys());
-  if (aliases.size > 0) {
-    const next: Parameters<typeof renderComponentModule> = [...args];
-    next[3] = aliasComponentCalls(body, aliases);
-    next[5] = withAliases(userComponents, aliases);
-    next[16] = aliasedExterns(externComponents, aliases);
-    out = importAliased(renderComponentModule(...next), aliases);
-  }
-  return unshadowShell(out, name, modelNames(params, state, derived, actions, body, pack));
-}
-
 function modelNames(
   params: readonly ParamIR[],
   state: readonly StateFieldIR[],
@@ -226,36 +186,7 @@ function modelNames(
   };
 }
 
-function withAliases<V>(
-  components: ReadonlyMap<string, V>,
-  aliases: ReadonlyMap<string, string>,
-): ReadonlyMap<string, V> {
-  return new Map([
-    ...components,
-    ...[...aliases].map(([name, alias]) => [alias, components.get(name)!] as const),
-  ]);
-}
-
-function aliasedExterns(
-  externs: ReadonlySet<string>,
-  aliases: ReadonlyMap<string, string>,
-): ReadonlySet<string> {
-  return new Set([...externs, ...[...aliases].filter(([n]) => externs.has(n)).map(([, a]) => a)]);
-}
-
-/** The alias is the binding's name; the module it comes from keeps its own. */
-function importAliased(source: string, aliases: ReadonlyMap<string, string>): string {
-  let out = source;
-  for (const [name, alias] of aliases) {
-    out = out.replace(
-      new RegExp(`^(import ${alias} from "[^"]*/)${alias}(";)$`, "m"),
-      `$1${name}$2`,
-    );
-  }
-  return out;
-}
-
-function renderPageModule(
+export function renderCustomLayoutPage(
   pageName: string,
   body: ExprIR,
   pack: LoadedPack,
@@ -281,13 +212,8 @@ function renderPageModule(
   /** The domain facts the body walk reads — the form type scopes, finds,
    *  create requests and workflow homes. */
   model: WalkerModel = emptyWalkerModel(),
-  /** Relative-path prefix from the emitted page TSX
-   *  back to the `src/` root.  Defaults to `"../"` for pages at
-   *  `src/pages/<name>.tsx` (1 hop).  Scaffold-expanded pages live
-   *  at `src/pages/<plural>/<arch>.tsx` (2 hops) so the caller
-   *  passes `"../../"`.  Used to resolve api-hook + format-helper
-   *  imports the shell emits at function-top. */
-  srcImportPrefix: string = "../",
+  /** Where the page is written, from the project root. */
+  emitPath: string = `src/pages/${pageName}.tsx`,
   /** Workflows reachable from this UI's deployable.
    *  Required for `WorkflowForm(runs: <wf>)` field dispatch. */
   workflowsByName: ReadonlyMap<string, WalkerWorkflow> = new Map(),
@@ -332,6 +258,8 @@ function renderPageModule(
    *  null. */
   visitors = false,
 ): string {
+  // The packs and the shims below spell their paths from the file.
+  const srcImportPrefix = srcPrefixFrom(emitPath);
   const paramNames = new Set(params.map((p) => p.name));
   const cells = isBuiltinFrozenPack(pack.manifest.name)
     ? undefined
@@ -350,14 +278,12 @@ function renderPageModule(
     usesCurrentUser,
     usesRouterLink,
     usesRouteId,
-    usedUserComponents,
     dataBindings,
     formOfs,
     actionMutations,
     usedExternFunctions,
     usedActions,
     usedStores,
-    usesFragment,
     hoistedModuleDecls,
   } = walkBodyToTsx(
     body,
@@ -398,7 +324,6 @@ function renderPageModule(
   // already in scope by the time the memo reads it.
   const storeUses: Map<string, Set<string>> = usedStores ?? new Map();
   let derivedLines = "";
-  let usesMemo = false;
   let usesStateForDerived = false;
   let usesCurrentUserOutsideBody = false;
   const seenDerived = new Set<string>();
@@ -450,9 +375,8 @@ function renderPageModule(
       ...storeReads.map((r) => storeMemberLocal(r.store, r.member, storeReserved)),
       ...localeDep(d.expr, cells ? i18nPrefix : undefined, imports),
     ].sort();
-    derivedLines += `  const ${d.name} = useMemo(() => ${exprStr}, [${[...new Set(deps)].join(", ")}]);\n`;
+    derivedLines += `  const ${d.name} = ${R.useMemo}(() => ${exprStr}, [${[...new Set(deps)].join(", ")}]);\n`;
     seenDerived.add(d.name);
-    usesMemo = true;
   }
   // Named-action handlers → hoisted `const <name> = (<p>?) => { … }` consts
   // before the body (Proposal A Stage 1).  Only referenced actions emit
@@ -537,7 +461,6 @@ function renderPageModule(
   // array from the title's referenced names so the effect re-runs
   // when those values change.
   let titleEffect = "";
-  let usesEffect = false;
   let usesStateForTitle = false;
   if (title !== undefined) {
     const titleCtx: WalkContext = {
@@ -580,8 +503,7 @@ function renderPageModule(
     const refs = new Set<string>();
     collectExprRefs(title, refs);
     const deps = [...refs].filter((n) => paramNames.has(n) || stateNames.has(n)).sort();
-    titleEffect = `  useEffect(() => { document.title = ${titleExpr}; }, [${deps.join(", ")}]);\n`;
-    usesEffect = true;
+    titleEffect = `  ${R.useEffect}(() => { document.title = ${titleExpr}; }, [${deps.join(", ")}]);\n`;
   }
   const effectiveUsesState =
     usesState || usesStateForTitle || usesStateForDerived || usesStateForActions;
@@ -627,33 +549,10 @@ function renderPageModule(
   const pending = pendingReadGuard(dataBindings);
   let actionRuns = "";
   if (pending) ({ actionRuns, actionLines } = liftActionRuns(actionLines, imports));
-  // One default-import line per user component
-  // referenced in the body, sorted alphabetically.
-  const userComponentImports = [...usedUserComponents]
-    .sort()
-    .map(
-      (name) =>
-        `import ${name} from "${componentImportSpecifier(
-          `${srcImportPrefix}components/`,
-          name,
-          externComponents.has(name),
-        )}";\n`,
-    )
-    .join("");
-  // One named-import line per extern function the body calls — the
-  // conformance shim in the extern directory under `src/lib/` (the typed
-  // seam; see extern-function-hook-escape-hatch.md §3).
-  const externFunctionImports = [...(usedExternFunctions ?? [])]
-    .sort()
-    .map(
-      (name) =>
-        `import { ${name} } from "${externFunctionImportSpecifier(`${srcImportPrefix}lib/`, name)}";\n`,
-    )
-    .join("");
   // Api hook imports, grouped per `from` path so
   // multiple ops on the same aggregate dedupe to one import line
   // (matching the existing scaffold output's per-aggregate api file).
-  const apiHookImports = renderApiHookImports(dataBindings, srcImportPrefix);
+  const apiHookImports = apiHookSlots(dataBindings);
   // Api hook declarations, emitted at page-top right before the
   // JSX return.  Each unique `<param>.<aggregate>.<op>` becomes
   // one `const <var> = use<Op><Aggregate>(args?);` line.
@@ -677,7 +576,7 @@ function renderPageModule(
           kind: "query" as const,
           args: [],
           varName: h.varName,
-          hookName: h.hookName,
+          hookName: oneHopRef(h.importFrom, h.hookName),
           argsRendered: h.argsRendered,
         })),
       )
@@ -695,46 +594,14 @@ function renderPageModule(
   // emit functions (no textual merge needed; renderImportLines
   // dedupes by module).  Only page-scope decls + module-scope
   // helpers concatenate here.
-  const actionWiring = renderActionMutations(actionMutations, srcImportPrefix, dataBindings);
+  const actionWiring = renderActionMutations(actionMutations);
   const hasParams = params.length > 0;
   // The magic route `id` (`byId(id)`) binds from `useParams` too, even when
   // the page declares no params — synthesize an `id: string` route param.
   const routeIdParam = effectiveUsesRouteId && !paramNames.has("id");
   const needsUseParams = hasParams || effectiveUsesRouteId;
-  const routerSpecifiers: string[] = [];
-  if (needsUseParams) routerSpecifiers.push("useParams");
   const navigates = usesNavigate || usesNavigateForActions || form.usesNavigate;
-  // A live page's `navigate` ends with the user's visit of the page.
-  const visitNavigate = navigates && !isBuiltinFrozenPack(pack.manifest.name);
-  if (navigates && !visitNavigate) routerSpecifiers.push("useNavigate");
-  if (usesRouterLink) routerSpecifiers.push("Link as RouterLink");
-  const reactRouterImport =
-    routerSpecifiers.length > 0
-      ? `import { ${routerSpecifiers.join(", ")} } from "${ROUTER_PACKAGE}";\n`
-      : "";
-  const visitImport = visitNavigate
-    ? `import { useNavigate } from "${srcImportPrefix}lib/page-per-path";\n`
-    : "";
-  // Emit the `useState` hook + per-field declaration
-  // when any state ref or `:=` mutation surfaced during the walk.
-  // Pages that DECLARE state but never reference it from the body
-  // skip the import so unused-var warnings stay quiet (parallel to
-  // how `usedParams` shapes the useParams destructure).
-  // `useEffect` joins the same React import line.
-  const reactSpecifiers: string[] = [];
-  if (usesFragment) reactSpecifiers.push("Fragment");
-  if (state.some((f) => effectiveUsesState && !stateNow?.cells.has(f.name)) || clock.decl)
-    reactSpecifiers.push("useState");
-  if (usesEffect) reactSpecifiers.push("useEffect");
-  if (usesMemo) reactSpecifiers.push("useMemo");
-  // Body specifiers append AFTER the shell's, in their own sorted order — the
-  // shell's order is load-bearing for existing output bytes, so merging must
-  // not re-sort it.
-  for (const n of [...bodyReactSpecifiers].sort()) {
-    if (!reactSpecifiers.includes(n)) reactSpecifiers.push(n);
-  }
-  const reactImport =
-    reactSpecifiers.length > 0 ? `import { ${reactSpecifiers.join(", ")} } from "react";\n` : "";
+
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
   const scope = {
     paramNames,
@@ -752,18 +619,6 @@ function renderPageModule(
         )
         .join("")
     : "";
-  // A money-typed `state {}` field renders as `useState<Decimal>(new
-  // Decimal("0"))` — pull decimal.js into scope (the dep is added to
-  // package.json via the deployable's money-usage flag).  A pack that DECLARED
-  // the module for a money form field counts too: its declaration was drained
-  // above, so if the body scan below can't see the template's own `Decimal`
-  // use, this is the only thing left to bind it.
-  const decimalImport =
-    (effectiveUsesState && state.some((f) => typeUsesMoney(f.type))) ||
-    packDeclaresDecimal ||
-    cells?.decimal
-      ? `import Decimal from "decimal.js";\n`
-      : "";
   const typeEntries = params.map((p) => `${p.name}: ${typeRefAsTsString(p)}`);
   if (routeIdParam) typeEntries.push("id: string");
   const paramsType = needsUseParams ? `<{ ${typeEntries.join("; ")} }>` : "";
@@ -778,18 +633,11 @@ function renderPageModule(
   );
   const paramsLine =
     used.length > 0
-      ? `  const { ${used.map((n) => route.entries.get(n) ?? n).join(", ")} } = useParams${paramsType}();\n${route.decls}`
+      ? `  const { ${used.map((n) => route.entries.get(n) ?? n).join(", ")} } = ${R.useParams}${paramsType}();\n${route.decls}`
       : needsUseParams
-        ? `  useParams${paramsType}();\n`
+        ? `  ${R.useParams}${paramsType}();\n`
         : "";
-  const routeImport =
-    route.imports.length > 0
-      ? `import { ${route.imports.join(", ")} } from "${srcImportPrefix}lib/route-params";\n`
-      : "";
-  const navigateLine =
-    usesNavigate || usesNavigateForActions || form.usesNavigate
-      ? `  const navigate = useNavigate();\n`
-      : "";
+  const navigateLine = navigates ? navigateBinding(pack) : "";
   // Page-level `requires` UI gate (D-AUTH-OIDC): bind the verified session user
   // and render a `<Forbidden/>` fallback when the currentUser-only predicate
   // fails.  The guard lands AFTER every hook (useSession is itself a hook, so it
@@ -798,26 +646,16 @@ function renderPageModule(
   const gate = renderPageGate(
     requires,
     session.usesCurrentUser,
-    srcImportPrefix,
     i18nPrefix !== undefined,
     visitors,
   );
-  const store = renderStoreWiring(storeUses, srcImportPrefix, storeReserved);
-  // `toast(<msg>)` from an `action` body / an `Action { then: … }` slot renders
-  // as a bare call, so the page has to import the effect the project emits at
-  // `src/lib/toast.ts` — without it the symbol is undeclared (F3, TS2304).
-  const toastImport = usesToastEffect(body, actions, externFunctions)
-    ? `import { toast } from "${srcImportPrefix}lib/toast";\n`
-    : "";
-  const sessionEffectImport = renderSessionEffectImport(actions, srcImportPrefix);
+  const store = renderStoreWiring(storeUses, storeReserved);
   // Module-scope declarations a primitive hoisted out of the body (DataGrid's
   // generated child component + its column defs).  They sit between the
   // imports and the page component: a hook-bearing component cannot be
   // declared inside the page (fresh identity every render ⇒ remounted subtree)
   // and cannot run inside `QueryView`'s conditional slot at all.
   const moduleDecls = (hoistedModuleDecls ?? []).join("\n");
-  // Everything below the import block, assembled FIRST so the decimal.js
-  // import can be decided by scanning it — see `decimalImportFor`.
   const tail = pending
     ? `${actionRuns}${titleEffect}${route.guard}${gate.guard}${pending}${actionLines}`
     : `${actionLines}${titleEffect}${route.guard}${gate.guard}`;
@@ -829,47 +667,80 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
 }
 `;
   if (/\buseCell</.test(stateLines)) addImportToMap(imports, "../platform/use-cell", "useCell");
-  const packImports = renderImportLines(
+  const packImports = plainSlots(
     isBuiltinFrozenPack(pack.manifest.name) ? imports : importsSaidIn(belowImports, imports),
-    srcImportPrefix,
   );
-  return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${visitImport}${withoutRepeatedNames(packImports, apiHookImports, cells?.imports(srcImportPrefix) ?? "", actionWiring.imports)}${store.imports}${toastImport}${sessionEffectImport}${userComponentImports}${externFunctionImports}${routeImport}${belowImports}`;
+  return finishView(belowImports, {
+    path: emitPath,
+    slots: [
+      authSlot(),
+      reactSlot(belowImports, bodyReactSpecifiers),
+      decimalSlot(packDeclaresDecimal),
+      routerSlot(usesRouterLink),
+      visitSlot(),
+      ...packImports,
+      ...apiHookImports,
+      ...(cells?.slots() ?? []),
+      ...actionWiring.imports,
+      ...store.slots,
+      ...effectSlots(),
+    ],
+    lastSlots: [routeParamsSlot()],
+    name: pageName,
+    externComponents,
+    model: modelNames(params, state, derived, actions, body, pack),
+  });
 }
 
-/** `signOut()` and `signIn()` in an `action` body render as bare calls into the
- *  session module the `auth: ui` shell emits. */
-function renderSessionEffectImport(actions: readonly ActionIR[], srcImportPrefix: string): string {
-  const called = [...sessionEffectsOf(actions)].sort();
-  return called.length === 0
-    ? ""
-    : `import { ${called.join(", ")} } from "${srcImportPrefix}auth/session";\n`;
+/** What `finishView` writes above a page's or component's code. */
+interface ViewHead {
+  readonly path: string;
+  /** The import slots ahead of the user components'. */
+  readonly slots: readonly string[];
+  /** The ones after them and the extern functions'. */
+  readonly lastSlots: readonly string[];
+  /** The page's or component's name. */
+  readonly name: string;
+  readonly externComponents: ReadonlySet<string>;
+  readonly model: ModelNames;
 }
 
-/** The page file's decimal.js import.
- *
- *  The narrow trigger (`fallback`) is a money-typed `state {}` field, whose
- *  `useState<Decimal>(new Decimal("0"))` needs the binding.  That misses every
- *  OTHER way a page body produces a `Decimal`: `jsExprLeaves.exprConvert`
- *  emits `new Decimal(…)` for a cast to money, and the shared intrinsic table
- *  emits `Decimal.min`/`Decimal.max`/`Decimal.ROUND_HALF_EVEN`.
- *
- *  Deciding it by scanning the RENDERED file body covers all three producers
- *  at once and cannot drift as the tables change — the same detect-once shape
- *  as the `usesMoney` / `usesCodeBlock` conditional-dep gates in
- *  `react/index.ts`.  The narrow trigger is kept as the fallback so a money
- *  state field that is declared but never READ still imports exactly as
- *  before, keeping pre-existing pages byte-identical. */
-function decimalImportFor(source: string, fallback: string): string {
-  return usesDecimalBinding(source) ? DECIMAL_DEFAULT_IMPORT : fallback;
+/** The finished file of a page or component whose code is `below`: its imports
+ *  follow from the references `below` holds, and the names the model shares with
+ *  the shell are kept apart (`./shadowing.ts`). */
+function finishView(below: string, head: ViewHead): string {
+  const code = aliasEffects(below, head.model);
+  const file = (tags: ReadonlyMap<string, string>): string =>
+    [
+      "// Auto-generated.  Do not edit by hand.",
+      ...head.slots,
+      ...[...tags]
+        .sort(([, a], [, b]) => (a < b ? -1 : 1))
+        .map(([c]) => componentSlot(c, head.externComponents)),
+      ...externFunctionSlots(code),
+      ...head.lastSlots,
+      placeComponents(code, tags, head.externComponents),
+    ].join("\n");
+  const finalize = (tags: ReadonlyMap<string, string>): string =>
+    finalizeFrontendModule(file(tags), head.path);
+  const used = componentsIn(code);
+  // The names the file binds without its user components decide their tags.
+  const tags =
+    used.length === 0 ? new Map<string, string>() : componentTags(finalize(new Map()), used);
+  return unshadowShell(finalize(tags), head.name, head.model);
 }
 
-/** The one spelling of the decimal.js binding a generated React file may carry.
- *
- *  A default import, and only ever ONE per file: a money `state {}` field, a
- *  money-typed prop and a `Decimal` intrinsic in the body all want the same
- *  name, and two import statements binding `Decimal` is TS2300. */
-const DECIMAL_DEFAULT_IMPORT = `import Decimal from "decimal.js";\n`;
+/** The api hooks the walk bound, one slot per api module. */
+const apiHookSlots = (bindings: ReadonlyMap<string, DataBinding>): string[] =>
+  hookSlots(
+    [...bindings.values()]
+      .map((b) => ({ from: b.importFrom, name: b.hookName }))
+      .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)),
+  );
+
+/** `const navigate = …`.  A live page's ends with the user's visit of the page. */
+const navigateBinding = (pack: LoadedPack): string =>
+  `  const navigate = ${isBuiltinFrozenPack(pack.manifest.name) ? R.useRouterNavigate : R.useVisitNavigate}();\n`;
 
 /** Render the page's currentUser binding + optional `requires` guard, as two
  *  fragments: the binding goes ahead of every declaration that may read it
@@ -890,11 +761,10 @@ const DECIMAL_DEFAULT_IMPORT = `import Decimal from "decimal.js";\n`;
 function renderPageGate(
   requires: ExprIR | undefined,
   usesCurrentUser: boolean,
-  srcImportPrefix: string,
   i18n = false,
   visitors = false,
-): { import: string; binding: string; guard: string } {
-  if (!requires && !usesCurrentUser) return { import: "", binding: "", guard: "" };
+): { binding: string; guard: string } {
+  if (!requires && !usesCurrentUser) return { binding: "", guard: "" };
   // Dynamic JWT claims → the session user is loosely typed; the cast keeps
   // chained claim access (`currentUser.tenant.tier`) and membership (`.includes`)
   // clean under the generated project's `strict` tsconfig.  `any` (not
@@ -915,8 +785,7 @@ function renderPageGate(
       ].join("\n")
     : "";
   return {
-    import: `import { ${user.hook} } from "${srcImportPrefix}auth/AuthGate";\n`,
-    binding: user.line,
+    binding: user.line.replace(user.hook, R[user.hook]),
     guard: forbidden ? `${forbidden}\n` : "",
   };
 }
@@ -937,35 +806,37 @@ export function storeImports(storeName: string, members: ReadonlySet<string>): s
  *  used member uniformly — the body / action handlers reference the bare local. */
 export function renderStoreWiring(
   usedStores: Map<string, Set<string>> | undefined,
-  srcImportPrefix: string,
   /** The names planned for the file (`storeReservedNames`).  A store member whose
    *  name collides with one of these binds a store-qualified local (`cartLines`)
    *  so the selector binding doesn't shadow/duplicate the page declaration —
    *  matching the body use-site (`storeLocalFor` in walker-core). */
   reserved: ReadonlySet<string> = new Set(),
-): { imports: string; decls: string } {
-  if (!usedStores || usedStores.size === 0) return { imports: "", decls: "" };
-  const importLines: string[] = [];
+): { slots: string[]; decls: string } {
+  if (!usedStores || usedStores.size === 0) return { slots: [], decls: "" };
+  const hooks: { from: string; name: string }[] = [];
   const declLines: string[] = [];
   for (const storeName of [...usedStores.keys()].sort()) {
-    const hook = storeHookName(storeName);
-    importLines.push(
-      `import { ${storeImports(storeName, usedStores.get(storeName)!).join(", ")} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
-    );
+    const from = `../stores/${kebabFile(snake(storeName))}`;
+    const names = storeImports(storeName, usedStores.get(storeName)!);
+    hooks.push(...names.map((name) => ({ from, name })));
     for (const member of [...usedStores.get(storeName)!].sort()) {
       if (member === STORE_NOW) continue;
       const hooked = storeAwaitingAction(member);
       if (hooked !== undefined) {
         const local = storeMemberLocal(storeName, hooked, reserved);
-        declLines.push(`  const ${local} = ${storeActionHookName(storeName, hooked)}();`);
+        declLines.push(
+          `  const ${local} = ${oneHopRef(from, storeActionHookName(storeName, hooked))}();`,
+        );
         continue;
       }
       const local = storeMemberLocal(storeName, member, reserved);
-      declLines.push(`  const ${local} = ${hook}((s) => s.${member});`);
+      declLines.push(
+        `  const ${local} = ${oneHopRef(from, storeHookName(storeName))}((s) => s.${member});`,
+      );
     }
   }
   return {
-    imports: importLines.length > 0 ? `${importLines.join("\n")}\n` : "",
+    slots: hookSlots(hooks),
     decls: declLines.length > 0 ? `${declLines.join("\n")}\n` : "",
   };
 }
@@ -1209,7 +1080,7 @@ function renderFormRunsWiring(
  *  have routes / titles, so the shell skips useParams /
  *  useEffect; they CAN have state and CAN invoke other user
  *  components. */
-function renderComponentModule(
+export function renderUserComponentFile(
   name: string,
   params: ParamIR[],
   state: StateFieldIR[],
@@ -1278,14 +1149,12 @@ function renderComponentModule(
     usesCurrentUser,
     usesRouterLink,
     usesNavigate,
-    usedUserComponents,
     usesChildren,
     actionMutations,
     formOfs,
     usedExternFunctions,
     usedActions,
     usedStores,
-    usesFragment,
     hoistedModuleDecls,
     dataBindings,
   } = walkBodyToTsx(
@@ -1317,7 +1186,6 @@ function renderComponentModule(
   // shell's twin for why (F9).
   const storeUses: Map<string, Set<string>> = usedStores ?? new Map();
   let derivedLines = "";
-  let usesMemo = false;
   let usesStateForDerived = false;
   let usesCurrentUserOutsideBody = false;
   const seenDerived = new Set<string>();
@@ -1369,9 +1237,8 @@ function renderComponentModule(
       ...storeReads.map((r) => storeMemberLocal(r.store, r.member, storeReserved)),
       ...localeDep(d.expr, cells ? i18nPrefix : undefined, imports),
     ].sort();
-    derivedLines += `  const ${d.name} = useMemo(() => ${exprStr}, [${[...new Set(deps)].join(", ")}]);\n`;
+    derivedLines += `  const ${d.name} = ${R.useMemo}(() => ${exprStr}, [${[...new Set(deps)].join(", ")}]);\n`;
     seenDerived.add(d.name);
-    usesMemo = true;
   }
   // Named-action handlers → hoisted `const <name> = … =>` consts (same as the
   // page shell; Proposal A Stage 1).
@@ -1439,13 +1306,13 @@ function renderComponentModule(
   const compUsesState = usesState || usesStateForDerived || usesStateForActions;
   // Components live at `src/components/<Name>.tsx` (one hop to `src/`),
   // so api imports for Action mutation hooks resolve via `../api/<agg>`.
-  const actionWiring = renderActionMutations(actionMutations, "../", dataBindings);
+  const actionWiring = renderActionMutations(actionMutations);
   // Api-read hoisting — the component twin of the page shell's block above.
   // A read in a component body (`QueryView { of: Sales.Order.all }`) records
   // the same `DataBinding`, so it gets the same `use<Op><Agg>()` import + the
   // same `const <var> = use…()` declaration.  One hop to `src/`, so the
   // default `"../"` prefix is already right.
-  const apiHookImports = renderApiHookImports(dataBindings, "../");
+  const apiHookImports = apiHookSlots(dataBindings);
   const clock = holdClockForReads(dataBindings);
   const apiHookDecls =
     clock.decl +
@@ -1458,7 +1325,7 @@ function renderComponentModule(
           kind: "query" as const,
           args: [],
           varName: h.varName,
-          hookName: h.hookName,
+          hookName: oneHopRef(h.importFrom, h.hookName),
           argsRendered: h.argsRendered,
         })),
       )
@@ -1498,61 +1365,7 @@ function renderComponentModule(
   if (pending) ({ actionRuns, actionLines } = liftActionRuns(actionLines, imports));
   // Components don't have routes — useNavigate/Link still legal in
   // a component subtree (e.g. Button(to:) inside).
-  const routerSpecifiers: string[] = [];
   const navigates = usesNavigate || usesNavigateForActions || form.usesNavigate;
-  // A live page's `navigate` ends with the user's visit of the page.
-  const visitNavigate = navigates && !isBuiltinFrozenPack(pack.manifest.name);
-  if (navigates && !visitNavigate) routerSpecifiers.push("useNavigate");
-  if (usesRouterLink) routerSpecifiers.push("Link as RouterLink");
-  const reactRouterImport =
-    routerSpecifiers.length > 0
-      ? `import { ${routerSpecifiers.join(", ")} } from "${ROUTER_PACKAGE}";\n`
-      : "";
-  const visitImport = visitNavigate ? `import { useNavigate } from "../lib/page-per-path";\n` : "";
-  const reactSpecifiers: string[] = [];
-  if (usesFragment) reactSpecifiers.push("Fragment");
-  if (state.some((f) => compUsesState && !stateNow?.cells.has(f.name)) || clock.decl)
-    reactSpecifiers.push("useState");
-  if (usesMemo) reactSpecifiers.push("useMemo");
-  // See the page assembly above — body specifiers append, never re-sort.
-  for (const n of [...bodyReactSpecifiers].sort()) {
-    if (!reactSpecifiers.includes(n)) reactSpecifiers.push(n);
-  }
-  const reactImport =
-    reactSpecifiers.length > 0 ? `import { ${reactSpecifiers.join(", ")} } from "react";\n` : "";
-  // The component twin of the page shell's decimal binding.  It was computed
-  // and then dropped on the floor (`_decimalImport`, never spliced), so a
-  // `component` hosting a money `state {}` field emitted `new Decimal("0")`
-  // with nothing importing `Decimal` — TS2304, masked until now because the
-  // pack's `field-input-money` declaration happened to render a `Decimal` line
-  // into the same file whenever a money FORM was present.  Draining that
-  // declaration (above) removes the accident, so the real owner has to be wired
-  // — same commit, or the drain trades one broken shape for another.
-  const decimalFallback =
-    (usesState && state.some((f) => typeUsesMoney(f.type))) || packDeclaresDecimal
-      ? `import Decimal from "decimal.js";\n`
-      : "";
-  // Components that reference Slot() or declare a `slot`-typed
-  // param get `ReactNode` in scope — Slot() emits `{children}` and
-  // slot params are typed as `ReactNode`.  `slot?` (optional) lowers
-  // to `{kind: "optional", inner: {kind: "slot"}}` and gets the same
-  // treatment, but emits as `name?: ReactNode` so the caller can
-  // omit it.
-  const hasSlotParam = params.some((p) => isSlotShape(p.type));
-  const needsReactNode = usesChildren || hasSlotParam;
-  const reactTypesImport = needsReactNode ? `import type { ReactNode } from "react";\n` : "";
-  const userComponentImports = [...usedUserComponents]
-    .sort()
-    .map(
-      (n) => `import ${n} from "${componentImportSpecifier("./", n, externComponents.has(n))}";\n`,
-    )
-    .join("");
-  // Extern-function shim imports — components live at
-  // `src/components/<Name>.tsx`, one hop from `src/lib/`.
-  const externFunctionImports = [...(usedExternFunctions ?? [])]
-    .sort()
-    .map((n) => `import { ${n} } from "${externFunctionImportSpecifier("../lib/", n)}";\n`)
-    .join("");
   // Props interface — every declared param becomes a typed field;
   // Slot()-using components also get a `children` field.  An
   // aggregate-typed param (`order: Order`) gets the aggregate's wire
@@ -1561,33 +1374,30 @@ function renderComponentModule(
   // slot-typed params (`heading: slot` / `heading: slot?`) render as
   // `ReactNode` so the caller can drop any walker expression into the
   // prop; other params fall back to the route-param `string` shape.
-  const dtoImports = new Map<string, string>(); // DTO type → api module
+  const names = new RecordTypes();
   // Declared value objects, for a `valueobject`-typed prop — the shared prop
   // layer spells one structurally from its fields (there is no importable
   // `<VO>Schema`; see `component-prop-type.ts`).
   const propType = (p: ParamIR): string => {
     if (p.type.kind === "entity" && aggregatesByName.has(p.type.name)) {
-      dtoImports.set(`${p.type.name}Response`, `../api/${lowerFirst(p.type.name)}`);
-      return `${p.type.name}Response`;
+      return names.record(p.type.name);
     }
     if (isSlotShape(p.type)) {
-      return "ReactNode";
+      return R.ReactNode;
     }
     const action = actionShape(p.type);
     // A live pack types the callback by its declared argument, and the control
     // that starts it waits with it (`busy`).
     if (action && cells) {
-      dtoImports.set("ActionHandler", "../platform/use-action");
       return action.arg
-        ? `ActionHandler<[arg: ${componentPropTsType(action.arg, aggregatesByName, dtoImports, valueObjects)}]>`
-        : "ActionHandler";
+        ? `${R.ActionHandler}<[arg: ${componentPropTsType(action.arg, aggregatesByName, names, valueObjects)}]>`
+        : R.ActionHandler;
     }
     // `action` / `action(Order)` → void callback (Tier 2); the arg
     // maps by the same wire-DTO rule as a data param.
     if (action) {
       if (action.arg?.kind === "entity" && aggregatesByName.has(action.arg.name)) {
-        dtoImports.set(`${action.arg.name}Response`, `../api/${lowerFirst(action.arg.name)}`);
-        return `(arg: ${action.arg.name}Response) => void`;
+        return `(arg: ${names.record(action.arg.name)}) => void`;
       }
       return action.arg ? "(arg: string) => void" : "() => void";
     }
@@ -1600,7 +1410,7 @@ function renderComponentModule(
     return componentPropTsType(
       p.type,
       aggregatesByName,
-      dtoImports,
+      names,
       valueObjects,
       cells ? ABSENT : undefined,
     );
@@ -1613,7 +1423,7 @@ function renderComponentModule(
       ? `  ${p.name}?: ${propType({ ...p, type: p.type.inner })} | null;`
       : `  ${p.name}?: ${propType(p)};`;
   });
-  if (usesChildren) propLines.push(`  children?: ReactNode;`);
+  if (usesChildren) propLines.push(`  children?: ${R.ReactNode};`);
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
   const scope = {
     paramNames,
@@ -1631,15 +1441,6 @@ function renderComponentModule(
         )
         .join("")
     : "";
-  // A `money` prop types as `Decimal`, and asks for decimal.js through a
-  // sentinel rather than an import line — the file binds that name ONCE, with
-  // the default import below, so a second `import type { Decimal }` would be
-  // TS2300.  Drain it here or it serializes as a garbage import.
-  const moneyProp = takeMoneyPropImport(dtoImports) || cells?.decimal === true;
-  for (const [type, mod] of cells?.dtos ?? []) dtoImports.set(type, mod);
-  const dtoImportLines = [...dtoImports.entries()]
-    .map(([type, mod]) => `import type { ${type} } from "${mod}";\n`)
-    .join("");
   const propsType =
     propLines.length > 0 ? `\nexport interface ${name}Props {\n${propLines.join("\n")}\n}\n` : "";
   // The body tests an absent value as `=== null`, so an omitted prop reads so.
@@ -1647,37 +1448,25 @@ function renderComponentModule(
   if (usesChildren) destructureNames.push("children");
   const propDestructure =
     destructureNames.length > 0 ? `{ ${destructureNames.join(", ")} }: ${name}Props` : "";
-  const navigateLine =
-    usesNavigate || usesNavigateForActions || form.usesNavigate
-      ? `  const navigate = useNavigate();\n`
-      : "";
+  const navigateLine = navigates ? navigateBinding(pack) : "";
   // currentUser binding for any gated `Action(...)` button in the body
   // (the action-level mirror of the page `requires` guard).  A component
   // never has a page-level `requires`, so this is binding-only — no
   // Forbidden short-circuit.  Components sit one hop from `src/`, so the
   // `useSession` shim resolves via `../`.
-  const gate = renderPageGate(undefined, session.usesCurrentUser, "../", false, visitors);
+  const gate = renderPageGate(undefined, session.usesCurrentUser, false, visitors);
   // Suppress used-prop warnings — params declared but unused at
   // walker-emit time (e.g. typed pass-through to a child component
   // not yet wired) shouldn't trigger TS lint noise.  We reference
   // them with a `void` block when none made it into `tsx`.
   void usedParams;
-  const store = renderStoreWiring(storeUses, "../", storeReserved);
-  // Component twin of the page shell's toast import (F3).
-  const toastImport = usesToastEffect(body, actions, externFunctions)
-    ? `import { toast } from "../lib/toast";\n`
-    : "";
-  const sessionEffectImport = renderSessionEffectImport(actions, "../");
+  const store = renderStoreWiring(storeUses, storeReserved);
   // Module-scope hoists (DataGrid's child component) — same contract as the
   // page shell above; a user `component` can host a DataGrid too.
   const moduleDecls = (hoistedModuleDecls ?? []).join("\n");
   // A body that is one slot is an embedded expression (`{view}`), which a
   // `return` would read as an object.
   const rendered = isBuiltinFrozenPack(pack.manifest.name) ? tsx : asExpression(tsx);
-  // Assembled FIRST so the decimal.js import can be decided by scanning it —
-  // the page shell's `belowImports` contract, applied here for the same reason
-  // (a `Decimal` can come from a cast or an intrinsic, not just a money state
-  // field, and only the rendered text knows).
   const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${name}(${propDestructure}) {
 ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${actionRuns}${pending}${actionLines}  return (
@@ -1686,11 +1475,31 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
 }
 `;
   if (/\buseCell</.test(stateLines)) addImportToMap(imports, "../platform/use-cell", "useCell");
-  const packImports = renderImportLines(
+  const packImports = plainSlots(
     isBuiltinFrozenPack(pack.manifest.name) ? imports : importsSaidIn(belowImports, imports),
   );
-  return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${visitImport}${withoutRepeatedNames(packImports, apiHookImports, dtoImportLines, actionWiring.imports)}${store.imports}${toastImport}${sessionEffectImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+  return finishView(belowImports, {
+    path: `src/components/${name}.tsx`,
+    slots: [
+      authSlot(),
+      reactSlot(belowImports, bodyReactSpecifiers),
+      decimalSlot(packDeclaresDecimal),
+      reactTypeSlot(),
+      routerSlot(usesRouterLink),
+      visitSlot(),
+      ...packImports,
+      ...apiHookImports,
+      actionTypeSlot(),
+      ...recordSlots(new Set([...names.records, ...(cells?.names.records ?? [])])),
+      ...actionWiring.imports,
+      ...store.slots,
+      ...effectSlots(),
+    ],
+    lastSlots: [],
+    name,
+    externComponents,
+    model: modelNames(params, state, derived, actions, body, pack),
+  });
 }
 
 /** An optional parameter that holds a value, as opposed to markup or a callback,
@@ -1737,11 +1546,10 @@ export function renderExternComponentProps(
   /** A live design pack types a callback by its declared argument. */
   livePack = false,
 ): string {
-  const dtoImports = new Map<string, string>(); // DTO type → api module
+  const names = new RecordTypes();
   const wireType = (t: ParamIR["type"]): string => {
     if (t.kind === "entity" && aggregatesByName.has(t.name)) {
-      dtoImports.set(`${t.name}Response`, `../api/${lowerFirst(t.name)}`);
-      return `${t.name}Response`;
+      return names.record(t.name);
     }
     // `orders: Order[]` — the doc's headline extern signature — maps to
     // the wire-DTO array so the widget sees `OrderResponse[]`.
@@ -1752,9 +1560,9 @@ export function renderExternComponentProps(
     if (p.type.kind === "entity" || (p.type.kind === "array" && p.type.element.kind === "entity")) {
       return wireType(p.type);
     }
-    if (isSlotShape(p.type)) return "ReactNode";
+    if (isSlotShape(p.type)) return R.ReactNode;
     if (actionShape(p.type) && livePack) {
-      return paramPropTsType(p, aggregatesByName, dtoImports, valueObjects);
+      return paramPropTsType(p, aggregatesByName, names, valueObjects);
     }
     // `action` / `action(Order)` → a void callback the component fires
     // (Tier 2); the arg type maps by the same wire-DTO rule as a data
@@ -1766,34 +1574,24 @@ export function renderExternComponentProps(
     }
     // Same declared-type rule as the generated-component props above — the
     // hand-written widget must see `level: number`, not `level: string`.
-    return componentPropTsType(p.type, aggregatesByName, dtoImports, valueObjects);
+    return componentPropTsType(p.type, aggregatesByName, names, valueObjects);
   };
   const propLines = params.map((p) => {
     // An optional parameter is an optional prop: the caller may leave it out.
     return `  ${p.name}${p.type.kind === "optional" ? "?:" : ":"} ${propType(p)};`;
   });
-  const needsReactNode = params.some((p) => isSlotShape(p.type));
-  const reactTypesImport = needsReactNode ? `import type { ReactNode } from "react";\n` : "";
-  // A `money` prop types as `Decimal`, and asks for decimal.js through a
-  // sentinel rather than an import line — the file binds that name ONCE, with
-  // the default import below, so a second `import type { Decimal }` would be
-  // TS2300.  Drain it here or it serializes as a garbage import.
-  const moneyProp = takeMoneyPropImport(dtoImports);
-  const dtoImportLines =
-    (moneyProp ? DECIMAL_DEFAULT_IMPORT : "") +
-    [...dtoImports.entries()]
-      .map(
-        ([type, mod]) => `import type { ${type} } from "${rebaseIntoExternComponentDir(mod)}";\n`,
-      )
-      .join("");
   const body =
     propLines.length > 0
       ? `export interface ${name}Props {\n${propLines.join("\n")}\n}\n`
       : `export type ${name}Props = Record<string, never>;\n`;
-  return `// Auto-generated — typed props for the extern component '${name}'.
+  const head = [reactTypeSlot(), decimalSlot(), ...recordSlots(names.records)].join("\n");
+  return finalizeFrontendModule(
+    `// Auto-generated — typed props for the extern component '${name}'.
 // Do not edit; overwritten on every generate.  Import this type from your
 // hand-written module (declared via \`component ${name}(...) extern from\`).
-${reactTypesImport}${dtoImportLines}\n${body}`;
+${head}\n\n${body}`,
+    externComponentPropsPath("react", name),
+  );
 }
 
 /** Emit the machine-owned re-export shim for an `extern` component, in the
@@ -1886,7 +1684,7 @@ function holdClockForReads(bindings: Map<string, DataBinding>): {
   if (![...bindings.values()].some(reads)) return { decl: "", bindings };
   const held = "__mountedAt";
   return {
-    decl: `  const [${held}] = useState(() => ${CLOCK_READ_JS});\n`,
+    decl: `  const [${held}] = ${R.useState}(() => ${CLOCK_READ_JS});\n`,
     bindings: new Map(
       [...bindings].map(([k, b]) => [
         k,
@@ -1919,7 +1717,7 @@ function renderUseState(
       : zeroValueForType(field.type);
   if (cell)
     return `const [${field.name}, ${setter}, ${reactStateNow(field.name)}] = useCell<${tsType}>(${init});`;
-  return `const [${field.name}, ${setter}] = useState<${tsType}>(${init});`;
+  return `const [${field.name}, ${setter}] = ${R.useState}<${tsType}>(${init});`;
 }
 
 /** A memo that holds a translated text reads it again after a locale switch. */

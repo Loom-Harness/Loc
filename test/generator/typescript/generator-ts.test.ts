@@ -6,15 +6,16 @@ import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../../src/platform/hono/v5/pins.js";
+import { writeOutRefusals } from "../../_helpers/declared-refusals.js";
 import { generateBackendFromFile, generateBackendFromSource } from "../../_helpers/generate.js";
-import { nodeFile } from "../../_helpers/node-layout.js";
+import { nodeFile, workflowText } from "../../_helpers/node-layout.js";
 import { theSystem } from "../../_helpers/system-view.js";
 
 /** The api unit's router (`<api>/routes.ts`): where the scaffolded routes live. */
 const apiRoutes = (files: Map<string, string>): string => {
   const hit = [...files].find(([p]) => p.endsWith("-api/routes.ts"));
   if (!hit) throw new Error("no <api>/routes.ts emitted");
-  return hit[1];
+  return writeOutRefusals(hit[1]);
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -328,7 +329,7 @@ language Domain { term Cart { plural: Carts } }
       expect(apiRoutes(filesOff)).not.toMatch(/event: "wire_in"/);
     });
 
-    it("--trace on: repository wraps findById + save in tx_begin/tx_commit/tx_rollback + child_synced per upsert", async () => {
+    it("--trace on: repository wraps findById + save in tx_begin/tx_commit/tx_rollback + child_synced per written part", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
@@ -344,15 +345,14 @@ language Domain { term Cart { plural: Carts } }
       expect(repo).toMatch(
         /requestLog\(\)\.trace\(\{ event: "tx_rollback", .*error: txErr instanceof Error \? txErr\.message : String\(txErr\) \}\)/,
       );
-      // child_synced per upsert in the save's child loop — action read
-      // from `existing<Part>Ids` (set before the upsert) so it tags
-      // insert vs update without a second round-trip.
-      expect(repo).toMatch(
-        /const orderLineAction = existingOrderLineIds\.has\(orderLine\.id as string\) \? "update" : "insert";/,
-      );
-      expect(repo).toMatch(
-        /requestLog\(\)\.trace\(\{ event: "child_synced", parent: "Order", part: "OrderLine", id: orderLine\.id as string, action: orderLineAction \}\)/,
-      );
+      // child_synced per part row the save writes; an unchanged one logs nothing.
+      for (const [rows, action] of [
+        ["added", "insert"],
+        ["changed", "update"],
+      ])
+        expect(repo).toContain(
+          `for (const row of orderLineChanges.${rows}) requestLog().trace({ event: "child_synced", parent: "Order", part: "OrderLine", id: row.id, action: "${action}" });`,
+        );
     });
 
     it("--trace off: repository stays free of tx_* + child_synced (no try/catch wrap)", async () => {
@@ -577,7 +577,7 @@ language Domain { term Order { plural: Orders } }
 
     it("per-aggregate app.onError threads trace_id into every error envelope", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const routes = nodeFile(files, "http/order.routes.ts")!;
+      const routes = files.get("platform/error-answers.ts")!;
       // trace_id pulled off the context via a typed cast (the
       // sub-router's OpenAPIHono is constructed without a typed
       // Variables block; the cast bridges to the parent app's
@@ -608,33 +608,36 @@ language Domain { term Order { plural: Orders } }
     it("routes emit catalog log events at the right levels via the bound child logger", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
       const routes = nodeFile(files, "http/order.routes.ts")!;
+      const answers = files.get("platform/error-answers.ts")!;
+      // The log line names the aggregate its router is for.
+      expect(routes).toContain('app.onError(answerErrors("Order"));');
       const dispatch = [...files].find(([p]) => p.endsWith("sales/dispatch.ts"))![1];
       // Business-narrative info lines from the create + operation seams.
       // The renderer bridges `c.get("log")` through an untyped cast
       // (zod-openapi's Env constraint rejects custom Variables) — the
       // same shape the trace_id read uses.
       expect(dispatch).toMatch(
-        /requestLog\(\)\.info\(\{ event: "aggregate_created", aggregate: "Order", id: order\.id as string \}\)/,
+        /requestLog\(\)\.info\(\{ event: "aggregate_created", aggregate: "Order", id: order\.id \}\)/,
       );
       expect([...files].find(([p]) => p.endsWith("sales/order.gates.ts"))![1]).toMatch(
-        /requestLog\(\)\.info\(\{ event: "operation_invoked", aggregate: "Order", op: "[^"]+", id: order\.id as string \}\)/,
+        /requestLog\(\)\.info\(\{ event: "operation_invoked", aggregate: "Order", op: "[^"]+", id: order\.id \}\)/,
       );
       // onError: client/domain faults → warn; system faults → error.
-      expect(routes).toMatch(
-        /\.get\("log"\)\.warn\(\{ event: "forbidden", aggregate: "Order", message: err\.message, status: 403 \}\)/,
+      expect(answers).toMatch(
+        /\.get\("log"\)\.warn\(\{ event: "forbidden", \.\.\.named, message: err\.message, status: 403 \}\)/,
       );
-      expect(routes).toMatch(
-        /\.get\("log"\)\.warn\(\{ event: "domain_error", aggregate: "Order", message: err\.message, status: 422 \}\)/,
+      expect(answers).toMatch(
+        /\.get\("log"\)\.warn\(\{ event: "domain_error", \.\.\.named, message: err\.message, status: 422 \}\)/,
       );
-      expect(routes).toMatch(
-        /\.get\("log"\)\.warn\(\{ event: "not_found", aggregate: "Order", status: 404 \}\)/,
+      expect(answers).toMatch(
+        /\.get\("log"\)\.warn\(\{ event: "not_found", \.\.\.named, status: 404 \}\)/,
       );
-      expect(routes).toMatch(
+      expect(answers).toMatch(
         /\.get\("log"\)\.error\(\{ event: "extern_handler_threw", aggregate: err\.aggName, op: err\.opName, error: err\.message \}\)/,
       );
-      expect(routes).toMatch(/\.get\("log"\)\.error\(\{ event: "internal_error",/);
+      expect(answers).toMatch(/\.get\("log"\)\.error\(\{ event: "internal_error",/);
       // Bare console.error retired — pino does the serialization.
-      expect(routes).not.toMatch(/console\.error/);
+      expect(routes + answers).not.toMatch(/console\.error/);
     });
   });
 
@@ -654,7 +657,7 @@ language Domain { term Order { plural: Orders } }
     expect(pkg.dependencies["@hono/zod-openapi"]).toBeTruthy();
   });
 
-  it("emits a full wire-shape OrderResponse + findAll route + repo serializer", async () => {
+  it("emits a full wire-shape OrderResponse + findAll route + the repository's page read", async () => {
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
     const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
     // Response carries every aggregate field + parts + derived.
@@ -664,9 +667,7 @@ language Domain { term Order { plural: Orders } }
     expect(orderRoutes).toMatch(/total: MoneySchema/);
     // GET /orders  (the scaffolded list read).
     expect(apiRoutes(files)).toMatch(/path: "\/orders",[\s\S]+?operationId: "listOrders"/);
-    // Repository emits a serializer used by route handlers.
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
-    expect(repo).toMatch(/toWire\(order: ReadOnlyOrder\): unknown/);
     expect(repo).toMatch(
       /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: LoadedOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
@@ -766,14 +767,13 @@ language Domain { term Order { plural: Orders } }
     expect(base).toMatch(/public confirm\(\): void \{/);
     expect(base).toMatch(/this\.checkConfirm\(\);/);
     expect(base).toMatch(/this\.confirmExtern\(\);/);
-    expect(base).toMatch(/this\._assertInvariants\(\);/);
     expect(base).toMatch(/protected abstract confirmExtern\(\): void;/);
     // The editor + public setters are gone.
     expect(base).not.toMatch(/_externEditor/);
     expect(base).not.toMatch(/OrderEditor/);
     expect(base).not.toMatch(/^ {2}set status\(/m);
     // Factories are `this`-polymorphic so they construct the concrete subclass.
-    expect(base).toMatch(/static _create<T extends OrderBase>/);
+    expect(base).toMatch(/static _rehydrate<T extends OrderBase>/);
 
     // 3. The concrete subclass — the user's hatch file, `order.extern.ts`; the
     //    default hook throws loudly (mirrors the Elixir analog's raise).  The
@@ -847,7 +847,7 @@ language Domain { term Order { plural: Orders } }
       expect(routes).not.toMatch(/throw new ExternHandlerError\(/);
       // The shared onError still maps a stray ExternHandlerError (a Phase-1
       // extern commandHandler failure) to a 500 problem body.
-      expect(routes).toMatch(
+      expect(files.get("platform/error-answers.ts")!).toMatch(
         /return problem\(500, "Internal Server Error", "internal", "problem\.internal", \{ requestId: traceId \}\)/,
       );
     });
@@ -931,7 +931,7 @@ language Domain { term Order { plural: Orders } }
 language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
 `;
     const files = await generateBackendFromSource(src, "node");
-    const wf = files.get("host/workflows.ts")!;
+    const wf = workflowText(files);
 
     // Zod schema for params.
     expect(wf).toMatch(/PlaceOrderRequest = z\.object\(\{[\s\S]+?customerId: UuidString/);
@@ -975,7 +975,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
 language Domain { term Customer { plural: Customers } }
 `;
     const files = await generateBackendFromSource(src, "node");
-    const wf = files.get("host/workflows.ts")!;
+    const wf = workflowText(files);
     expect(wf).toMatch(/await work\.transaction\(async \(work\) => \{/);
     // The command runs on the transaction.
     const send = wf.indexOf("dispatchAddCredit(work,");
@@ -1030,7 +1030,7 @@ language Domain { term Customer { plural: Customers } }
     
 language Domain { term Account { plural: Accounts } }
 `;
-    const wf = (await generateBackendFromSource(src, "node")).get("host/workflows.ts")!;
+    const wf = workflowText(await generateBackendFromSource(src, "node"));
     // The Cost schema is declared as a local const, with the
     // openapi("Cost") tag so it appears in /openapi.json.  Invariant
     // refinements stay outside the openapi name (see emitWireSchema).
@@ -1091,7 +1091,7 @@ language Domain { term Account { plural: Accounts } }
     
 language Domain { term Customer { plural: Customers } }
 `;
-    const wf = (await generateBackendFromSource(src, "node")).get("host/workflows.ts")!;
+    const wf = workflowText(await generateBackendFromSource(src, "node"));
     expect(wf).toMatch(/\}, "serializable"\);/);
     expect(wf).toMatch(/\}, "repeatable read"\);/);
     expect(wf).toMatch(/\}, "read uncommitted"\);/);
@@ -1267,17 +1267,12 @@ language Domain { term Order { plural: Orders } }
       expect(mw).toMatch(/return user as User;/);
     });
 
-    it("aggregate operation referencing currentUser gains a User parameter and the route threads currentUser into the call", async () => {
+    it("aggregate operation referencing currentUser gains a User parameter, which its gated function reads off the work", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
       const order = nodeFile(files, "domain/order.ts")!;
       expect(order).toMatch(/cancel\([^)]*currentUser: User[^)]*\)/);
       expect(order).toMatch(/currentUser\.role/);
-      const route = apiRoutes(files);
       const dispatch = [...files].find(([p]) => p.endsWith("orders/dispatch.ts"))![1];
-      // The context's Variables map doesn't declare `currentUser`, so the
-      // read goes through a cast (`(c as unknown as { get(k: "currentUser") … })`)
-      // — a bare `c.get("currentUser")` fails to type-check (key never).
-      expect(route).toMatch(/const currentUser = \(c as unknown as \{ get\(k: "currentUser"\)/);
       expect(dispatch).toMatch(/cancelOrder\(work, order/);
     });
 
@@ -1336,7 +1331,7 @@ language Domain { term Order { plural: Orders } }
       // the request-scoped user — mirroring the per-operation route — so a
       // failed guard raises ForbiddenError, which onError maps to 403.
       const files = await generateBackendFromSource(SRC_WORKFLOW_GUARD, "node");
-      const wf = files.get("host/workflows.ts")!;
+      const wf = workflowText(files);
       expect(wf).toContain("const currentUser = work.caller.user;");
       expect(wf).toMatch(
         /if \(!\(\(!currentUser\.isSystem\) && \(currentUser\.role === "admin"\)\)\) throw new ForbiddenError\(/,
@@ -1566,9 +1561,9 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
       expect(nodeFile(files, "domain/order.ts")!).not.toMatch(/ForbiddenError|currentUser/);
     });
 
-    it("<api>/<aggregate>.routes.ts maps ForbiddenError to 403 in app.onError", async () => {
+    it("platform/error-answers.ts maps ForbiddenError to 403", async () => {
       const files = await emitForAuthSystem(SRC_REQUIRES);
-      const route = nodeFile(files, "http/order.routes.ts")!;
+      const route = files.get("platform/error-answers.ts")!;
       // The onError arm logs the catalog event, then returns an RFC 7807
       // problem body (403 Forbidden) via the shared `problem(...)` responder.
       expect(route).toMatch(/if \(err instanceof ForbiddenError\) \{/);

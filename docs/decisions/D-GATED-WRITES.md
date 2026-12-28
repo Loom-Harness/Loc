@@ -26,6 +26,12 @@ change a row:
   an array of a wider type compiles, and gets nothing stored.
 - The record belongs to one entry: a request, a reaction or a run of a timer. A row an
   earlier entry loaded or made is refused by the acts and the stores of a later one.
+- A body holds one copy of a row (RS-41): a second read answers the copy of the first,
+  with the changes made on it. Each copy would be saved whole, so with two the later save
+  would undo the earlier one. A row somebody else changed in between is a new copy. A row
+  two callers of one body change (`with currentTenant`) is stored by the first save, in
+  that caller's name. What an observer, an audit entry or the check on a new file key compares the row with
+  is read apart (`openAside`): a plain read would answer the changed copy itself.
 - A row that belongs to a tenant is changed and stored by a caller of that tenant only
   (`src/ir/plan/tenant-writes.ts`). A caller with no tenant is held to none. Where a write
   share, a `crossTenant` rung or the registry admits rows of other tenants, the row has to
@@ -35,7 +41,8 @@ change a row:
   rows the caller may not write. A row the rules refuse answers 404, as the generated
   route does.
 - A row whose operation failed partway is not stored any more, since some of its fields may
-  be assigned already: load it again. A refusal by the gate leaves the row as it was.
+  be assigned already: load it again. One whose operation answered an `error` is put back
+  as it was before the operation (D-FAILURE-MODEL). A refusal by the gate leaves the row as it was.
 - The repository class itself takes and answers these types, so nothing gets a row
   another way by naming the class. The class instance stays inside the store and the gates
   module.
@@ -89,13 +96,13 @@ aggregate Order {
 export type ReadOnlyOrder = ReadOnlyRow<Order, "ship">;
 export type LoadedOrder = Loaded<ReadOnlyOrder>;
 
-export function shipOrder<Row$ extends LoadedOrder | ChangedOrder | NewOrder>(work: HandedWork<Actor<User>>, order: Row$, carrier: string, onAllowed?: () => void | Promise<void>): Promise<Acted<Row$, NewOrder, ChangedOrder>> {
+export function shipOrder<Row extends AnyOrder>(work: HandedWork<Actor<User>>, order: Row, carrier: string, onAllowed?: () => void | Promise<void>): Promise<Acted<Row, NewOrder, ChangedOrder>> {
   return gatedAsync(order, "shipOrder", async () => {
     if (!(…)) throw new ForbiddenError("Forbidden: currentUser.role == \"agent\" && code != \"hold\"");
     await onAllowed?.();
     … // the log line and the counter
     writable(order).ship(carrier);
-    return order as unknown as Acted<Row$, NewOrder, ChangedOrder>;
+    return order as unknown as Acted<Row, NewOrder, ChangedOrder>;
   });
 }
 ```
@@ -112,4 +119,4 @@ and changes the row.
   would need a proof.
 - *The gate inside `save`.* `save` cannot know which operations ran.
 
-**Enforced by:** `test/generator/typescript/gates-builder.test.ts`, `test/fixtures/corpus/observe-gated.ddd`, `scripts/context-integration-e2e.sh`, `test/kit/node-row.test.ts`, `test/system/gate-undo-census.test.ts`
+**Enforced by:** `test/generator/typescript/gates-builder.test.ts`, `test/fixtures/corpus/observe-gated.ddd`, `scripts/context-integration-e2e.sh`, `test/kit/node-row.test.ts`, `test/fixtures/corpus/row-read-twice.ddd`, `test/system/gate-undo-census.test.ts`

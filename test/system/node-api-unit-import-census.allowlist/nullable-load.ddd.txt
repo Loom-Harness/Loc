@@ -1,2 +1,0 @@
-nullable-load.ddd d/a/routes.ts repository shop/note.repository
-nullable-load.ddd d/a/routes.ts repository shop/order.repository

@@ -1,4 +1,0 @@
-fold-operating-org.ddd d/people-api/routes.ts repository directory/org.repository
-fold-operating-org.ddd d/people-api/routes.ts repository people/member.repository
-fold-operating-org.ddd d/people-api/routes.ts repository people/memberErasure.repository
-fold-operating-org.ddd d/people-api/routes.ts repository plans/plan.repository

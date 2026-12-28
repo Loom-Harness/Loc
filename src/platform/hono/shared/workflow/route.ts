@@ -38,22 +38,21 @@ import {
   workflowWritePoint,
 } from "../../../../ir/plan/index.js";
 import { outsideEffects } from "../../../../ir/plan/outside-effects.js";
-import {
-  workflowRequestParams,
-  workflowStartRecord,
-} from "../../../../ir/plan/workflow-request.js";
+import { workflowRequestParams } from "../../../../ir/plan/workflow-request.js";
 import type { SendIR } from "../../../../ir/plan/workflow-sends.js";
 import type { WorkflowStart } from "../../../../ir/plan/workflow-start.js";
+import { WORKFLOW_STARTED } from "../../../../ir/plan/workflow-start.js";
 import type {
   EnrichedBoundedContextIR,
   ExprIR,
   IsolationLevel,
   SystemIR,
+  TypeIR,
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
 import { commandBodyOptional } from "../../../../ir/util/command-body.js";
-import { workflowEmits } from "../../../../ir/util/walk.js";
+import { walkWorkflowStmtsDeep, workflowEmits } from "../../../../ir/util/walk.js";
 import { reasonPhrase } from "../../../../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
@@ -157,9 +156,9 @@ export interface WorkflowRouteInput {
   readonly level: IsolationLevel | undefined;
   readonly records: ReadonlyMap<string, SentRecord>;
   readonly durable?: ReadonlySet<string> | undefined;
-  /** Render the body as the `dispatch<Record>` function a record whose one
-   *  catcher is this create starts the workflow through, not as the route. */
-  readonly dispatch?: StartDispatch;
+  /** The function the body becomes: the `dispatch<Record>` a record whose one catcher is
+   *  this create starts the workflow through, or the one its command route calls. */
+  readonly dispatch: StartDispatch;
   /** The workflow's database, on a deployable with several. */
   readonly database?: string | undefined;
   /** Its tenancy decides the body's cross-tenant emits, its contexts the name
@@ -192,10 +191,8 @@ interface RouteFacts extends WorkflowRouteInput {
   /** What the body's own fields are read from. */
   readonly receiver: "state" | "this";
   /** Parameter name → domain expression, so every reference in the body
-   *  resolves to the wire-converted request field.  A record start reads its one
-   *  parameter from the whole (flat) body.  A dispatch takes the record already
-   *  in domain values: the record itself when the create takes it whole, else
-   *  one field per parameter. */
+   *  resolves to the record's field, which is in domain values already: the record
+   *  itself when the create takes it whole, else one field per parameter. */
   readonly paramExprs: Map<string, string>;
   /** The repositories the body reads, those a `reading` domain service it calls
    *  needs included. */
@@ -203,7 +200,7 @@ interface RouteFacts extends WorkflowRouteInput {
   readonly handleOf: RepoHandle;
   readonly stores: BodyStores;
   /** aggregate name → its repo variable, so an aggregate answer reads its row
-   *  back through the repo (`repo.toWire(agg)`). */
+   *  back through the repo. */
   readonly repoVarByAgg: ReadonlyMap<string, string>;
   /** The body's emits that raise their event across tenants. */
   readonly crossOrg: ReadonlySet<WorkflowStmtIR>;
@@ -227,17 +224,8 @@ function routeFacts(input: WorkflowRouteInput): RouteFacts {
   const result = commandCreateResult(wf);
   const er = commandCreateEntryResult(wf);
   const paramExprs = new Map<string, string>();
-  const startRecord = workflowStartRecord(wf, ctx);
-  for (const p of wf.params) {
-    paramExprs.set(
-      p.name,
-      !dispatch
-        ? wireToDomainExpr(startRecord ? "body" : `body.${p.name}`, p.type, ctx, true)
-        : dispatch.whole === p.name
-          ? "__record"
-          : `__record.${p.name}`,
-    );
-  }
+  for (const p of wf.params)
+    paramExprs.set(p.name, dispatch.whole === p.name ? "__record" : `__record.${p.name}`);
   const repos = mergeReadRepoRepos(collectReposForWorkflow(wf), wf, ctx);
   const handleOf = repoHandles([wf.statements], wf.params);
   const corrParam = commandCreateCorrelationParam(wf);
@@ -263,7 +251,7 @@ function routeFacts(input: WorkflowRouteInput): RouteFacts {
       door: "start",
       crossOrg,
       principal: true,
-      inDispatch: !!dispatch,
+      inDispatch: !dispatch.ownRoute,
     }),
     writePoint: workflowWritePoint(
       wf,
@@ -275,35 +263,78 @@ function routeFacts(input: WorkflowRouteInput): RouteFacts {
   };
 }
 
-/** A workflow's command route, or the `dispatch<Record>` function that starts
- *  it: the head, the entry, the body up to its write, and the answer. */
-export function emitWorkflowRoute(input: WorkflowRouteInput): string[] {
+/** The function that starts a workflow: its entry, the body up to its write, and what it
+ *  answers. */
+export function emitWorkflowStart(input: WorkflowRouteInput): string[] {
   const r = routeFacts(input);
-  const body = [...routeEntry(r), ...routeWrites(r), ...routeAnswer(r)];
+  const body = [...startEntry(r), ...routeWrites(r), ...startResult(r)];
   const user = currentUserLine(body, "    ");
   const rest = [...user, ...withoutUnread(body)];
   const works = new RegExp(`\\b${WORK}\\b`).test(rest.join("\n"));
-  if (!r.dispatch) {
-    const on = r.database === undefined ? "" : `.on(${JSON.stringify(r.database)})`;
-    const work = works ? [`    const ${WORK} = ${T.requestWork}(__c)${on};`] : [];
-    return [...routeHead(r), ...work, ...rest, `  },`, `);`];
-  }
-  // The route's body sits two deeper than a module function's.
+  return [...dispatchHead(r, r.dispatch, works), ...rest.map(dedented), `}`];
+}
+
+/** The body is rendered at a route handler's depth, two deeper than a module function's. */
+const dedented = (l: string): string => (l.startsWith("  ") ? l.slice(2) : l);
+
+/** A workflow's command route: it parses the request, calls the start (`call`) and
+ *  answers what it returns. */
+export function emitWorkflowRoute(input: WorkflowRouteInput, call: string): string[] {
+  const r = routeFacts(input);
+  const { wf, ctx, dispatch, result, er } = r;
+  // The shared catalog identity (field `workflow`) means a dashboard pivots on
+  // one event name across every backend.  It is logged ahead of the parameters, whose
+  // conversion may refuse the request.
+  const field = (name: string, type: TypeIR): string =>
+    wireToDomainExpr(dispatch.whole === name ? "body" : `body.${name}`, type, ctx, true);
+  const record =
+    dispatch.whole === undefined
+      ? `{ ${wf.params.map((p) => `${p.name}: ${field(p.name, p.type)}`).join(", ")} }`
+      : field(dispatch.whole, wf.params[0]!.type);
+  const started = `${call}(${T.requestWork}(__c), ${wf.params.length === 0 ? "{}" : record})`;
+  const run = keysEffects(r)
+    ? `${T.runSent}(${requestKeyBase("__c", workflowStartKey(r.sys, ctx, wf.name, r.beside))}, () => ${started})`
+    : started;
   return [
-    ...dispatchHead(r, r.dispatch, works),
-    ...rest.map((l) => (l.startsWith("  ") ? l.slice(2) : l)),
-    `}`,
+    ...routeHead(r),
+    `    ${storeLog("workflowStarted", `workflow: "${wf.name}"`)}`,
+    // The name this run is announced under, parked on the request context so the
+    // file's single `onError` can close the narrative with `workflow_failed`
+    // whichever arm answers.  An instance READ is not a run, which is why only
+    // the command route sets this.  Typed by the emitted `ContextVariableMap`
+    // augmentation in `obs/log.ts`.
+    `    __c.set("workflow", ${JSON.stringify(wf.name)});`,
+    ...(result
+      ? [
+          `    const __result = await ${run};`,
+          ...(er ? refusalAnswers(er, ctx, "__result") : []),
+          ...answerLines("__result", 200),
+        ]
+      : [`    await ${run};`, answerEmptyLine(204)]),
+    `  },`,
+    `);`,
   ];
 }
 
-/** The dispatch function's signature, and its `work` on the workflow's own database. */
+/** Whether the body keys an outside effect, itself or through what it sends. */
+function keysEffects(r: RouteFacts): boolean {
+  const { statements } = r.wf;
+  const sends = routeSends(r);
+  return (
+    apiCallSteps(statements).length > 0 ||
+    bodyPorts(statements).some((p) => p.kind === "effect") ||
+    (sends !== undefined && sendKeyLines(statements, sends, "", "").length > 0)
+  );
+}
+
+/** The start function's signature, and its `work` on the workflow's own database. */
 function dispatchHead(r: RouteFacts, dispatch: StartDispatch, works: boolean): string[] {
   const elsewhere = works && r.database !== undefined;
   const work = elsewhere ? "__given" : works ? WORK : "_work";
   // A record's limit counts the route's own call, not a body that sends it.
-  const entry = facadeCreate(r.wf)?.rateLimit ? ", __entry = false" : "";
+  const entry = facadeCreate(r.wf)?.rateLimit && !dispatch.ownRoute ? ", __entry = false" : "";
   return [
-    `export async function ${dispatch.fn}(${work}: ${STORE_WORK}, __record: ${dispatch.recordTs}${entry}) {`,
+    `export async function ${dispatch.fn}(${work}: ${STORE_WORK}, ${r.wf.params.length === 0 ? "_record" : "__record"}: ${dispatch.recordTs}${entry}) {`,
     ...(elsewhere ? onDatabaseLine("__given", r.database, "  ") : []),
   ];
 }
@@ -380,20 +411,10 @@ function routeHead(r: RouteFacts): string[] {
 
 /** Everything bound before the body runs: the narrative line, the parameters,
  *  the locals the write and the answer use, and the effect keys. */
-function routeEntry(r: RouteFacts): string[] {
+function startEntry(r: RouteFacts): string[] {
   const { wf, ctx, dispatch, result, er } = r;
   const out: string[] = [];
-  // The shared catalog identity (field `workflow`) means a dashboard pivots on
-  // one event name across every backend.  ALS-backed (`renderHonoStoreLogCall`)
-  // since the handler param is `__c`, not the `c` the per-request renderer
-  // hardcodes; the request-bound child logger still resolves via ALS.
-  out.push(`    ${storeLog("workflowStarted", `workflow: "${wf.name}"`)}`);
-  // The name this run is announced under, parked on the request context so the
-  // file's single `onError` can close the narrative with `workflow_failed`
-  // whichever arm answers.  An instance READ is not a run, which is why only
-  // the command route sets this.  Typed by the emitted `ContextVariableMap`
-  // augmentation in `obs/log.ts`.
-  if (!dispatch) out.push(`    __c.set("workflow", ${JSON.stringify(wf.name)});`);
+  if (!dispatch.ownRoute) out.push(`    ${storeLog("workflowStarted", `workflow: "${wf.name}"`)}`);
   for (const p of wf.params) {
     out.push(`    const ${DOMAIN_NAMES.ts.binding(p.name)} = ${r.paramExprs.get(p.name)};`);
   }
@@ -407,13 +428,10 @@ function routeEntry(r: RouteFacts): string[] {
   // assigned in a callback TS's flow analysis cannot see into.
   if (result) out.push(`    let workflowResult!: ${workflowResultTs(wf, result.type, er, ctx)};`);
   // The body's calls to other deployables, and its sends to another database,
-  // are keyed under the request's own key, else this execution
+  // are keyed under the key of the send or the request that reached it
+  // (`runSent`), so a retry repeats them, else under this execution
   // (`EFFECT_KEY_BASES`, `SEND_EFFECT_KEY_BASES`).
-  // A start a `send` reaches takes that send's key (`runSent`), so a retry of
-  // the sender repeats this body's keys too.
-  const effectKey = dispatch
-    ? `${T.sentKeyBase}() ?? ${T.randomUUID}()`
-    : requestKeyBase("__c", workflowStartKey(r.sys, ctx, wf.name, r.beside));
+  const effectKey = `${T.sentKeyBase}() ?? ${T.randomUUID}()`;
   if (apiCallSteps(wf.statements).length > 0) out.push(`    ${T.beginEffectKeys}(${effectKey});`);
   if (bodyPorts(wf.statements).some((p) => p.kind === "effect"))
     out.push(`    ${T.beginPortKeys}(${effectKey});`);
@@ -456,6 +474,44 @@ function answerInWrite({ wf, ctx, result, er, home, writePoint }: RouteFacts) {
     ? serializedInTransaction(result.type, wf.name, er, ctx, home ?? ctx.name)
     : undefined;
 }
+
+/** The statements that only read or refuse, and the blocks, which are what
+ *  they hold. */
+const EFFECT_FREE: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
+  "precondition",
+  "requires",
+  "not-found",
+  "fail",
+  "expr-let",
+  "repo-let",
+  "repo-run",
+  "history-let",
+  "event-stream-let",
+  "instance-let",
+  "projection-let",
+  "if",
+  "if-let",
+  "variant-match",
+  "for-each",
+  "with-tenant",
+  "with-user",
+] as const);
+
+/** True when `st`, or a statement anywhere inside it, does more than read and
+ *  refuse. */
+function hasEffect(st: WorkflowStmtIR): boolean {
+  let effect = false;
+  walkWorkflowStmtsDeep(st, (inner) => {
+    if (!EFFECT_FREE.has(inner.kind)) effect = true;
+  });
+  return effect;
+}
+
+/** A command start of a key that has an instance changes nothing: it is
+ *  refused.  The answer names the key only on the start's own route, where the
+ *  caller sent it; a `send` may hold one the caller never saw. */
+const refuseStarted = (wf: WorkflowIR, key: string | undefined): string =>
+  `throw new ${T.DisallowedError}(\`workflow ${wf.name} already has an instance${key === undefined ? " for this key" : ` for \${${key}}`}\`, ${JSON.stringify(WORKFLOW_STARTED.code)});`;
 
 /** The body's statements and its one write, in the plan's order.  The
  *  transaction callback closes at the commit; only the spelling of each step is
@@ -503,8 +559,8 @@ function routeWrites(r: RouteFacts): string[] {
     ],
     // The transaction sends out what was raised in it once it has committed.
     aggregateEventsFlush: () => [],
-    // A dispatch hands an error variant back to its caller, which answers it.
-    entryErrorAnswer: () => (er && !dispatch ? refusalAnswers(er, ctx, "workflowResult") : []),
+    // The caller answers an error variant.
+    entryErrorAnswer: () => [],
     emitDispatch: () => (commits || er ? [] : raises("    ")),
   };
   const head: string[] = (recordedInTx?.before ?? []).map((l) => `    ${l}`);
@@ -515,12 +571,15 @@ function routeWrites(r: RouteFacts): string[] {
   head.push(...stores.open(repos, bodyInd));
   if (corrParam) {
     const fresh = allocateLiteral(wf, ctx, { keyExpr: corrParam.name });
+    // The load holds the instance to the end of the transaction
+    // (`createHoldsTransaction`), so of two first starts one is refused.
     head.push(
-      `${bodyInd}const state: ${workflowStateType(wf)} = (await ${run}.load(${corrParam.name})) ?? ${fresh};`,
+      `${bodyInd}const __started = (await ${run}.load(${corrParam.name})) !== undefined;`,
+      `${bodyInd}const state: ${workflowStateType(wf)} = ${fresh};`,
     );
   } else if (streamParam) {
     head.push(
-      `${bodyInd}const { state } = await ${run}.load(${streamKey});`,
+      `${bodyInd}const { state, started } = await ${run}.load(${streamKey});`,
       `${bodyInd}void state;`,
     );
   }
@@ -562,10 +621,35 @@ function routeWrites(r: RouteFacts): string[] {
   const chunks = [...reads, ...rest];
   const from = r.counted.gates;
   const mid = Math.max(from, reads.length);
+  // The refusal of a start whose key has an instance: after the gates, so a
+  // caller who may not start learns nothing about it, and before any effect.
+  // An outside call may be bound by a `let`, so the expressions are asked too.
+  const goesOutside = (st: WorkflowStmtIR): boolean =>
+    outsideEffects(
+      { statements: [st] },
+      { contexts: [ctx], commitsApart: (send) => leavesDatabase(r, send) },
+    ).length > 0;
+  const effectAt = wf.statements.findIndex(
+    (st, i) => i >= from && (hasEffect(st) || goesOutside(st)),
+  );
+  const refuseAt = Math.max(mid, effectAt < 0 ? wf.statements.length : effectAt);
+  const refusal =
+    corrParam || streamParam
+      ? [
+          `${ind}if (${corrParam ? "__started" : "started"}) ${refuseStarted(wf, !dispatch.ownRoute ? undefined : corrParam ? corrParam.name : streamKey)}`,
+        ]
+      : [];
   pushRouteFragment(r, chunks.slice(from, mid), wf.statements.slice(from, mid));
-  pushRouteFragment(r, chunks.slice(mid), wf.statements.slice(mid));
+  pushRouteFragment(r, chunks.slice(mid, refuseAt), wf.statements.slice(mid, refuseAt));
+  pushRouteFragment(r, chunks.slice(refuseAt), wf.statements.slice(refuseAt));
   const written = [...renderPostBody(inner, leaves), ...renderPostBody(committed, leaves)];
-  const statements = [...rest.flat(), ...carried.tail];
+  const split = refuseAt - reads.length;
+  const statements = [
+    ...rest.slice(0, split).flat(),
+    ...refusal,
+    ...rest.slice(split).flat(),
+    ...carried.tail,
+  ];
   return [
     ...head,
     ...carried.head,
@@ -582,16 +666,21 @@ function routeWrites(r: RouteFacts): string[] {
 }
 
 /** Record where a run of body statements lands (source-map).
- *  `buildWorkflowsFile` indents the whole route by two before it lands in the
- *  file, and a fragment anchors by the FINAL text, so the same indent is
- *  applied here.  A dispatch function carries no fragment. */
+ *  A fragment anchors by the FINAL text, so the function's own indent is applied
+ *  here.  The body of a command route's start carries them: a second function of the
+ *  same body would hold the same text. */
 function pushRouteFragment(
   r: RouteFacts,
   chunks: readonly string[][],
   statements: WorkflowStmtIR[],
 ): void {
-  if (!r.opFragments || r.dispatch || chunks.length === 0) return;
-  const chunkTexts = chunks.map((ls) => ls.map((l) => `  ${l}`).join("\n"));
+  if (!r.opFragments || !r.dispatch.ownRoute || chunks.length === 0) return;
+  const chunkTexts = chunks.map((ls) =>
+    ls
+      .flatMap((l) => l.split("\n"))
+      .map(dedented)
+      .join("\n"),
+  );
   r.opFragments.push({
     fragmentText: chunkTexts.join("\n"),
     subRegions: statementSubRegions(statements, chunkTexts, `${r.ctx.name}.${r.wf.name}`),
@@ -599,8 +688,8 @@ function pushRouteFragment(
 }
 
 /** The success path after the write: the narrative line, the completion notice
- *  and the answer.  A refusal or a domain error leaves before it. */
-function routeAnswer(r: RouteFacts): string[] {
+ *  and what the start answers.  A refusal or a domain error leaves before it. */
+function startResult(r: RouteFacts): string[] {
   const { wf, ctx, dispatch, result, er, corrParam } = r;
   const out = [`    ${storeLog("workflowCompleted", `workflow: "${wf.name}"`)}`];
   if (r.announced && corrParam) {
@@ -614,17 +703,13 @@ function routeAnswer(r: RouteFacts): string[] {
     : result
       ? serializedResult(result.type, wf.name, ctx, r.home ?? ctx.name)
       : { pre: [], value: "" };
-  if (dispatch) {
-    // What the start answers (`startAnswer`): the create's result, else the
-    // started instance's id, else nothing.
-    const a = dispatch.answer;
-    if (a.kind === "result") {
-      if (er) out.push(`    if (${entryErrorTest(er)}) return workflowResult;`);
-      return [...out, ...answer.pre, `    return ${answer.value};`];
-    }
-    const value = a.kind === "instance-id" ? DOMAIN_NAMES.ts.binding(a.param.name) : "undefined";
-    return [...out, `    return ${value};`];
+  // What the start answers (`startAnswer`): the create's result, else the
+  // started instance's id, else nothing.
+  const a = dispatch.answer;
+  if (a.kind === "result") {
+    if (er) out.push(`    if (${entryErrorTest(er)}) return workflowResult;`);
+    return [...out, ...answer.pre, `    return ${answer.value};`];
   }
-  if (!result) return [...out, answerEmptyLine(204)];
-  return [...out, ...answer.pre, ...answerLines(answer.value, 200)];
+  if (a.kind === "none") return out;
+  return [...out, `    return ${DOMAIN_NAMES.ts.binding(a.param.name)};`];
 }

@@ -10,7 +10,8 @@ import type { FrontendRequestNames } from "../../ir/util/request-names.js";
 import { FROZEN_FILE_REF_ZOD } from "../../util/file-ref.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../util/uuid-wire.js";
-import { declareLocals } from "../_imports/ts.js";
+import { ref } from "../_imports/symbol.js";
+import { type TsDeclaration, tsDeclSlot, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 import { contractHomes } from "../_walker/walker-model.js";
 import {
@@ -21,7 +22,16 @@ import {
 import { draftWriteHook, dualTypeAliases, formStateDiffers, zodForResponse } from "./api-module.js";
 import { clientAggregates, clientFinds } from "./contract.js";
 import { payloadTypeName, typeBlankBlocks, typeFormText } from "./form-spec.js";
-import { withFormTextImports } from "./form-text-runtime.js";
+
+import {
+  clientSlot,
+  finalizeFrontendModule,
+  formTextSlots,
+  queryHooks,
+  S,
+  schemaSlot,
+  writeSlot,
+} from "./ts-frontend-symbols.js";
 import { contractUsesMoney } from "./usage-flags.js";
 import {
   emitEnumSchema,
@@ -128,38 +138,17 @@ export function buildWorkflowsApiModule(
   // workflow's request schema cannot alias an aggregate's create/operation one
   // (`request-names.ts`).  Collision-free model ⇒ `base === upperFirst(name)`.
   const { names } = scope;
-  // Observable workflows (a persisted correlation-state row) get read-only
-  // instance query hooks (workflow-instance-visibility.md) — `useQuery` is
-  // only imported when at least one exists, so a saga-less project's module
-  // stays byte-identical.
-  const anyInstances = workflows.some((wf) => wf.instance);
-  // Only a command-startable workflow gets a request schema + mutation hook —
-  // an event-only saga has no `POST /workflows/<wf>` route on any backend.
-  const anyCommands = workflows.some((wf) => wf.params);
-  const hooks = [
-    anyCommands && !options.drafts ? "useMutation" : "",
-    anyInstances ? "useQuery" : "",
-  ].filter(Boolean);
+  const hook = queryHooks(queryPackage);
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { z } from "zod";`);
-  if (hooks.length > 0) lines.push(`import { ${hooks.join(", ")} } from "${queryPackage}";`);
-  if (anyCommands && options.drafts) lines.push(`import { useWrite } from "../lib/write";`);
-  lines.push(`import { api, pathSegment } from "./client";`);
-  if (scope.usesMoney) {
-    lines.push(`import { moneySchema } from "../lib/schemas";`);
-  }
-  const { imports: schemaImports, locals: schemaLocals } = collectSchemaDeps(workflows, scope);
-  lines.push(...schemaImports);
-  lines.push("");
-  if (schemaLocals.length > 0) {
-    lines.push(...schemaLocals);
-    lines.push("");
-  }
+  lines.push(`import { z } from "zod";`, ...formTextSlots());
+  lines.push(tsImportSlot(queryPackage), writeSlot(), clientSlot(), schemaSlot("moneySchema"));
+  const deps = collectSchemaDeps(workflows, scope);
+  lines.push(...deps.slots, "", tsDeclSlot(deps.decls, [""]));
 
   for (const wf of workflows) {
     if (!wf.params) {
-      if (wf.instance) lines.push(...emitInstanceHooks(wf));
+      if (wf.instance) lines.push(...emitInstanceHooks(wf, hook));
       continue;
     }
     const base = names.workflow(wf.name);
@@ -178,7 +167,7 @@ export function buildWorkflowsApiModule(
     // A start route that answers the created record's id hands it back, so
     // the form can open that record.
     const start = (sent: string): string => {
-      const call = `await api.post(\`${wf.runPath ?? `/workflows/${snake(wf.name)}`}\`, ${sent})`;
+      const call = `await ${S.api}.post(\`${wf.runPath ?? `/workflows/${snake(wf.name)}`}\`, ${sent})`;
       return wf.resultSegment ? `return String(${call});` : `${call};`;
     };
     if (options.drafts) {
@@ -190,7 +179,7 @@ export function buildWorkflowsApiModule(
       );
     } else {
       lines.push(`export function use${base}Workflow() {`);
-      lines.push(`  return useMutation({`);
+      lines.push(`  return ${hook.useMutation}({`);
       lines.push(`    mutationFn: async (input: ${base}Request) => {`);
       lines.push(`      ${start("input")}`);
       lines.push(`    },`);
@@ -199,14 +188,11 @@ export function buildWorkflowsApiModule(
       lines.push("");
     }
     if (wf.instance) {
-      lines.push(...emitInstanceHooks(wf));
+      lines.push(...emitInstanceHooks(wf, hook));
     }
   }
 
-  return declareLocals(
-    withFormTextImports(narrowSegImport(lines.join("\n")), "../lib/form-text", "../lib/schemas"),
-    "src/api/workflows.ts",
-  );
+  return finalizeFrontendModule(deps.importing(lines.join("\n")), "src/api/workflows.ts");
 }
 
 /** Read-only instance query hooks for an observable workflow
@@ -214,7 +200,7 @@ export function buildWorkflowsApiModule(
  *  `<Wf>InstanceListResponse` Zod schemas (the React mirror of the Hono DTOs)
  *  plus `use<Wf>InstanceList()` / `use<Wf>InstanceById(id)` — the same
  *  react-query shape as an aggregate's `use<Agg>List` / `use<Agg>ById`. */
-function emitInstanceHooks(wf: ContractWorkflow): string[] {
+function emitInstanceHooks(wf: ContractWorkflow, hook: ReturnType<typeof queryHooks>): string[] {
   const T = upperFirst(wf.name);
   const slug = snake(wf.name);
   const key = `["workflow_instances", "${slug}"]`;
@@ -232,22 +218,22 @@ function emitInstanceHooks(wf: ContractWorkflow): string[] {
   );
   lines.push("");
   lines.push(`export function use${T}InstanceList() {`);
-  lines.push(`  return useQuery({`);
+  lines.push(`  return ${hook.useQuery}({`);
   lines.push(`    queryKey: ${key},`);
   lines.push(`    queryFn: async () => {`);
-  lines.push(`      const response = await api.get(\`/workflows/${slug}/instances\`);`);
+  lines.push(`      const response = await ${S.api}.get(\`/workflows/${slug}/instances\`);`);
   lines.push(`      return ${SCHEMA_NAMES.instanceListResponse(wf.name)}.parse(response);`);
   lines.push(`    },`);
   lines.push(`  });`);
   lines.push(`}`);
   lines.push("");
   lines.push(`export function use${T}InstanceById(id: string | undefined) {`);
-  lines.push(`  return useQuery({`);
+  lines.push(`  return ${hook.useQuery}({`);
   lines.push(`    queryKey: [...${key}, id],`);
   lines.push(`    enabled: !!id,`);
   lines.push(`    queryFn: async () => {`);
   lines.push(
-    `      const response = await api.get(\`/workflows/${slug}/instances/\${pathSegment(id)}\`);`,
+    `      const response = await ${S.api}.get(\`/workflows/${slug}/instances/\${${S.pathSegment}(id)}\`);`,
   );
   lines.push(`      return ${SCHEMA_NAMES.instanceResponse(wf.name)}.parse(response);`);
   lines.push(`    },`);
@@ -264,6 +250,16 @@ export function apiSurfaceTypes(wf: ContractWorkflow): TypeIR[] {
   return [...(wf.params ?? []), ...(wf.instance ?? [])].map((f) => f.type);
 }
 
+/** Where the enum and value-object schemas a workflow module names come from. */
+interface SchemaDeps {
+  /** The import line of each schema an aggregate module exports. */
+  readonly slots: string[];
+  /** The schemas no module exports, which this one declares. */
+  readonly decls: TsDeclaration[];
+  /** `text` with its references to the exported schemas naming their module. */
+  readonly importing: (text: string) => string;
+}
+
 /** Every enum / value-object schema this module's own schemas name, split into
  *  the ones an aggregate module exports (import them) and the ones no module
  *  exports (declare them here, the way the Hono workflow router declares its
@@ -277,17 +273,14 @@ export function apiSurfaceTypes(wf: ContractWorkflow): TypeIR[] {
 export function collectSchemaDeps(
   workflows: readonly ContractWorkflow[],
   scope: WorkflowsModuleScope,
-): {
-  imports: string[];
-  locals: string[];
-} {
+): SchemaDeps {
   // Enums are kept ahead of value objects in both buckets: a `<Vo>Schema` body
   // names its field schemas, so every `<Enum>Schema` it can reference has to be
   // declared above it.
-  const enumImports: string[] = [];
-  const voImports: string[] = [];
-  const enumLocals: string[] = [];
-  const voLocals: string[] = [];
+  const enumOwners: [string, string][] = [];
+  const voOwners: [string, string][] = [];
+  const enumDecls: TsDeclaration[] = [];
+  const voDecls: TsDeclaration[] = [];
   const resolved = new Set<string>();
 
   const ensure = (context: string, t: TypeIR): void => {
@@ -307,7 +300,10 @@ export function collectSchemaDeps(
       resolved.add(record);
       // Declared here, after the schemas its field schemas name.
       for (const f of fields) ensure(context, f.type);
-      voLocals.push(...emitValueObjectSchema({ name: record, fields, invariants: [] }));
+      voDecls.push({
+        name: `${record}Schema`,
+        lines: emitValueObjectSchema({ name: record, fields, invariants: [] }),
+      });
       return;
     }
     if (t.kind !== "enum" && t.kind !== "valueobject") return;
@@ -316,28 +312,35 @@ export function collectSchemaDeps(
 
     const owner = scope.exporterOf(context, t.kind, t.name);
     if (owner) {
-      const line = `import { ${t.name}Schema } from "./${lowerFirst(owner)}";`;
-      (t.kind === "enum" ? enumImports : voImports).push(line);
+      (t.kind === "enum" ? enumOwners : voOwners).push([t.name, `~@api/${lowerFirst(owner)}`]);
       return;
     }
     if (t.kind === "enum") {
       const e = enumPool(ctx).find((x) => x.name === t.name);
-      if (e) enumLocals.push(...emitEnumSchema(e));
+      if (e) enumDecls.push({ name: `${e.name}Schema`, lines: emitEnumSchema(e) });
       return;
     }
     const vo = findValueObjectInScope(ctx, t.name);
     if (!vo) return;
     // Declared here, so its field schemas must be in scope here too.
     for (const f of vo.fields) ensure(context, f.type);
-    voLocals.push(...emitValueObjectSchema(vo));
+    voDecls.push({ name: `${vo.name}Schema`, lines: emitValueObjectSchema(vo) });
   };
 
   for (const wf of workflows) {
     for (const t of apiSurfaceTypes(wf)) ensure(wf.context, t);
   }
+  const owners = [...enumOwners, ...voOwners];
   return {
-    imports: [...enumImports, ...voImports],
-    locals: [...enumLocals, ...voLocals],
+    slots: owners.map(([type, module]) =>
+      tsImportSlot(module, { order: [`${type}Schema`], exclusive: true }),
+    ),
+    decls: [...enumDecls, ...voDecls],
+    importing: (text) =>
+      owners.reduce(
+        (t, [type, module]) => t.replaceAll(schemaRef(type), ref(tsNamed(module, `${type}Schema`))),
+        text,
+      ),
   };
 }
 
@@ -425,19 +428,4 @@ function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
         `zodForRequest: discriminated unions are not emittable yet (P4); IR-validate should have rejected '${t.kind}'.`,
       );
   }
-}
-
-/** Drop the `pathSegment` specifier when the module emitted no path interpolation —
- *  a workflow module with no instance-by-id read, say.  Same deferred-import
- *  shape the Hono route builder uses for `./problem-details`: emit the wide
- *  import, then narrow it once the body is known.  Without this the generated
- *  file carries an unused import, which `test:biome-gen` flags (and which the
- *  generated projects' own Biome config would too). */
-function narrowSegImport(src: string): string {
-  return /\$\{pathSegment\(/.test(src)
-    ? src
-    : src.replace(
-        'import { api, pathSegment } from "./client";',
-        'import { api } from "./client";',
-      );
 }

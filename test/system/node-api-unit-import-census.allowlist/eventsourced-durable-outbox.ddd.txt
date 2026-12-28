@@ -1,2 +1,0 @@
-eventsourced-durable-outbox.ddd d/ledger-api/routes.ts repository accounts/account.repository
-eventsourced-durable-outbox.ddd d/ledger-api/routes.ts repository accounts/deadLetter.repository

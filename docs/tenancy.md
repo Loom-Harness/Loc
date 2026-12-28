@@ -396,8 +396,9 @@ return js.length;
 
 An `emit` is no write. Whatever reacts to an event (a workflow, a timer's listener, a
 projection) runs in a transaction of its own, after the one that raised it has
-committed, so its reads see committed rows. The rule reads the model: in a
-[hand-written handler](extern.md) nothing checks the order, so keep it there yourself.
+committed, so its reads see committed rows. The rule reads the model. In a
+[hand-written handler](extern.md) the same read throws at run time when its transaction
+has already stored a row.
 
 If the cross-tenant read is deliberate, gate it behind an explicit
 platform-admin `requires` and keep it off tenant-facing APIs; the warning
@@ -646,8 +647,10 @@ key and the events of an `eventLog` workflow, a fold's row in a tenant.  A start
 request makes is refused as an aggregate's save is, with the 422.  A save for an
 event refuses a row of another tenant, so the delivery fails, and admits a row that
 no longer exists: an event may be about one that was just deleted.  A reference to
-shared data is stored as given, and `unchecked` opts a field out.  The reference
-backend renders this check.
+shared data is stored as given, and `unchecked` opts a field out.  A reference to an
+aggregate the deployable does not host cannot be checked and is
+`loom.tenancy-ref-unresolvable`, as on an aggregate.  The reference backend renders
+this check.
 
 ```ddd
 workflow Review {
@@ -1356,6 +1359,7 @@ two decisions, and the time between them is the operator's.
 | The tenant's delivery rows, dead letters included | Deleted |
 | The lineage of its `provenanced` fields ([`provenance.md`](provenance.md#how-long-lineage-is-kept)) | Deleted |
 | Uploaded files those rows hold, and the tenant's uploads no row holds | Deleted, unless a row that stays holds the file too |
+| By-id answers in a [cache](resources.md#the-by-id-read-cache--kind-cache) | Not touched: nobody is admitted to the closed tenant to read one, and each goes at its ttl |
 | Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
 | The registry row | Kept: it says the tenant is closed |
 | Another tenant's rows and shared data, also where they name the tenant (a partner link or a share that points to it) | Kept, and counted in the output |

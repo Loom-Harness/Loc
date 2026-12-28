@@ -18,11 +18,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.reprice.rule.dearer",
-        "detail": "Dearer",
+        "detail": "Not met: dearer",
         "errors": [
           {
             "code": "Shop.Product.reprice.rule.dearer",
-            "message": "Dearer",
+            "message": "Not met: dearer",
             "pointer": ""
           }
         ],
@@ -39,11 +39,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.reprice.rule.dearer",
-        "detail": "Dearer",
+        "detail": "Not met: dearer",
         "errors": [
           {
             "code": "Shop.Product.reprice.rule.dearer",
-            "message": "Dearer",
+            "message": "Not met: dearer",
             "pointer": ""
           }
         ],
@@ -60,11 +60,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.reprice.rule.dearer",
-        "detail": "Dearer",
+        "detail": "Not met: dearer",
         "errors": [
           {
             "code": "Shop.Product.reprice.rule.dearer",
-            "message": "Dearer",
+            "message": "Not met: dearer",
             "pointer": ""
           }
         ],
@@ -81,11 +81,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.reprice.rule.dearer",
-        "detail": "Dearer",
+        "detail": "Not met: dearer",
         "errors": [
           {
             "code": "Shop.Product.reprice.rule.dearer",
-            "message": "Dearer",
+            "message": "Not met: dearer",
             "pointer": ""
           }
         ],
@@ -115,11 +115,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.reprice.rule.dearer",
-        "detail": "Dearer",
+        "detail": "Not met: dearer",
         "errors": [
           {
             "code": "Shop.Product.reprice.rule.dearer",
-            "message": "Dearer",
+            "message": "Not met: dearer",
             "pointer": ""
           }
         ],
@@ -136,11 +136,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.reprice.rule.dearer",
-        "detail": "Dearer",
+        "detail": "Not met: dearer",
         "errors": [
           {
             "code": "Shop.Product.reprice.rule.dearer",
-            "message": "Dearer",
+            "message": "Not met: dearer",
             "pointer": ""
           }
         ],
@@ -157,11 +157,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.reprice.rule.dearer",
-        "detail": "Dearer",
+        "detail": "Not met: dearer",
         "errors": [
           {
             "code": "Shop.Product.reprice.rule.dearer",
-            "message": "Dearer",
+            "message": "Not met: dearer",
             "pointer": ""
           }
         ],
@@ -178,11 +178,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.reprice.rule.dearer",
-        "detail": "Dearer",
+        "detail": "Not met: dearer",
         "errors": [
           {
             "code": "Shop.Product.reprice.rule.dearer",
-            "message": "Dearer",
+            "message": "Not met: dearer",
             "pointer": ""
           }
         ],
@@ -279,11 +279,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.reprice.rule.dearer",
-        "detail": "Dearer",
+        "detail": "Not met: dearer",
         "errors": [
           {
             "code": "Shop.Product.reprice.rule.dearer",
-            "message": "Dearer",
+            "message": "Not met: dearer",
             "pointer": ""
           }
         ],
@@ -300,11 +300,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.reprice.rule.dearer",
-        "detail": "Dearer",
+        "detail": "Not met: dearer",
         "errors": [
           {
             "code": "Shop.Product.reprice.rule.dearer",
-            "message": "Dearer",
+            "message": "Not met: dearer",
             "pointer": ""
           }
         ],
@@ -321,11 +321,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.reprice.rule.dearer",
-        "detail": "Dearer",
+        "detail": "Not met: dearer",
         "errors": [
           {
             "code": "Shop.Product.reprice.rule.dearer",
-            "message": "Dearer",
+            "message": "Not met: dearer",
             "pointer": ""
           }
         ],

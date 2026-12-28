@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { expectEmitted } from "../../_helpers/emitted.js";
 import { generateBackendFromFile } from "../../_helpers/generate.js";
-import { nodeFile } from "../../_helpers/node-layout.js";
+import { nodeFile, workflowText } from "../../_helpers/node-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -29,7 +29,7 @@ describe("transactional outbox emission (retention: log)", () => {
     expect(schema).toContain('export const outbox = fulfillmentSchema.table("__outbox", {');
     expect(schema).toContain('dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),');
 
-    const wf = files.get("host/workflows.ts") ?? "";
+    const wf = workflowText(files);
     expect(wf).toContain(
       'export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set(["OrderPlaced", "ShipmentRequested"]);',
     );
@@ -72,7 +72,7 @@ describe("transactional outbox emission (retention: log)", () => {
     // `Lifecycle` carries: the model chose at-most-once, so no outbox tier.
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("_outbox");
-    expect(files.get("host/workflows.ts") ?? "").not.toContain("createOutboxDispatcher");
+    expect(workflowText(files)).not.toContain("createOutboxDispatcher");
     expect(files.get("host/boot.ts") ?? "").not.toContain("startOutboxRelay");
   });
 
@@ -145,7 +145,7 @@ describe("consumer inbox — Hono", () => {
   it("handlers claim in the consumer inbox; the relay threads the row id; no marker column", async () => {
     const files = await generate("test/fixtures/outbox-sample.ddd");
     expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("last_event_id");
-    const wf = files.get("host/workflows.ts") ?? "";
+    const wf = workflowText(files);
     expect(wf).toContain("const eventId = (p as { __eventId?: string }).__eventId;");
     expect(wf).not.toContain("lastEventId");
     expect(wf).toContain(
@@ -157,7 +157,7 @@ describe("consumer inbox — Hono", () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("last_event_id");
     // Delivered at most once, inline: there is no delivery to claim.
-    expect(files.get("host/workflows.ts") ?? "").not.toContain("const eventId = (p as");
+    expect(workflowText(files)).not.toContain("const eventId = (p as");
   });
 });
 

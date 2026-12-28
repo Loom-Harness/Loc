@@ -43,6 +43,8 @@ describe("runtime kit census", () => {
       if (f === "platform/batch.ts") continue;
       // The guarded fetch ships with a project that binds an adapter; checked below.
       if (f === "platform/fetch-outside.ts") continue;
+      // The comparison of a save with the stored rows ships with every project; checked below.
+      if (f === "platform/changes.ts") continue;
       // The test clock ships with a model whose tests move time; its
       // verbatim-copy check is in test/ir/test-clock.test.ts.
       if (f === "platform/test-clock.ts") continue;
@@ -61,6 +63,8 @@ describe("runtime kit census", () => {
       // The answer to a refused transaction ships with every project; its
       // verbatim-copy check is below.
       if (f === "platform/refused-commit.ts") continue;
+      // The reader of a database error's SQLSTATE ships with it.
+      if (f === "platform/sqlstate.ts") continue;
       // The recorded reads ship with a model that observes a read; its
       // verbatim-copy check is in test/generator/typescript/read-record.test.ts.
       if (f === "platform/recording-reads.ts") continue;
@@ -128,6 +132,12 @@ describe("runtime kit census", () => {
         "~/platform/",
         "./",
       ),
+    );
+    expect(files.get("d/platform/sqlstate.ts")).toBe(
+      readFileSync(join(root, "platform/sqlstate.ts"), "utf8"),
+    );
+    expect(files.get("d/platform/changes.ts")).toBe(
+      readFileSync(join(root, "platform/changes.ts"), "utf8"),
     );
     expect(files.get("d/platform/batch.ts")).toBe(
       readFileSync(join(root, "platform/batch.ts"), "utf8"),

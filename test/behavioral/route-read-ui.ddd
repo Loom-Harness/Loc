@@ -22,6 +22,10 @@
 //
 // `SeatRecords` reads routes that answer a response record: the aggregate's own,
 // one, as a list and as a page, and `SeatNote`, which no aggregate has.
+//
+// `SeatFees` reads a route that answers `money` and takes a number in its path,
+// `0` too, and calls its actions from lambdas: a button's, one that chooses
+// between two, and a component's.
 
 system RouteReadUiSystem {
   subdomain Desk {
@@ -69,6 +73,8 @@ system RouteReadUiSystem {
         let found = Seat.all(InRow(q.row))
         return found
       }
+      query RowFee { row: int  extra: money }
+      queryHandler RowFee(q: RowFee): money { return money("12.50") + q.extra }
       query SeatRecord { id: Seat id }
       queryHandler SeatRecord(q: SeatRecord): SeatResponse {
         let s = Seat.get(q.id)
@@ -90,6 +96,7 @@ system RouteReadUiSystem {
     route GET "/seat-count" send Seating.SeatsInRow
     route GET "/seat-pages" send Seating.SeatPages
     route GET "/row-seats" send Seating.RowSeats
+    route GET "/rows/{row}/fee" send Seating.RowFee
     route GET "/seat-records/{id}" send Seating.SeatRecord
     route GET "/seat-notes/{id}" send Seating.NoteOf
     route POST "/seats" send Seating.CreateSeat
@@ -133,7 +140,7 @@ system RouteReadUiSystem {
         Field { "Chosen", bind: chosen, testid: "seat-chosen" },
         Button { "By text", onClick: byText, testid: "seat-by-text" },
         Button { "By state", onClick: byState, testid: "seat-by-state" },
-        Table { rows: SeatApi.listSeats(page: 1, pageSize: 50), key: o => o.name, testid: "seat-table",
+        Table { rows: SeatApi.listSeats(page: 1, pageSize: 50), key: o => o.name, testid: "seat-table", striped: true, sticky: true,
           Column { "Name", o => Text { o.name } },
           Column { "Where", o => match { o.row == 0 => Badge { "front" }, else => Text { "back" } } },
           Column { "Side", o => o.row > 1 ? Badge { "far" } : Text { "near" } }
@@ -156,6 +163,20 @@ system RouteReadUiSystem {
           Text { n.label, testid: "note-label" }, Money { n.price, testid: "note-price" }, DateDisplay { n.at, testid: "note-at" }, DateDisplay { n.until, testid: "note-until" },
           Text { n.spot.block, testid: "note-block" }, Text { n.side == Side.Left ? "left" : "right", testid: "note-side" }
         } }
+      }
+    }
+    component Picker(onPick: action(string)) { body: Button { "Pick far", onClick: onPick("far"), testid: "fee-far" } }
+    page SeatFees {
+      route: "/seat-fees"
+      state { picked: string = "", extra: money = money("0.25") }
+      action near() { picked := "near" }
+      action pick(name: string) { picked := name }
+      body: Stack {
+        QueryView { of: SeatApi.rowFee(row: 0, extra: extra), data: fee => Money { fee, testid: "fee-front" } },
+        Button { "Near", onClick: e => near(), testid: "fee-near" },
+        Button { "Next", onClick: e => picked == "near" ? pick("middle") : near(), testid: "fee-next" },
+        Picker { onPick: name => pick(name) },
+        Text { picked, testid: "fee-picked" }
       }
     }
     page SeatFacts(id: Seat id) {

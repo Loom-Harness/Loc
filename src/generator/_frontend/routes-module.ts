@@ -15,11 +15,24 @@ import { PAGED_MAX_PAGE_SIZE } from "../../ir/stdlib/generics.js";
 import type { PageApiSent, TypeIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
-import { upperFirst } from "../../util/naming.js";
-import { declareLocals } from "../_imports/ts.js";
+import { lowerFirst, upperFirst } from "../../util/naming.js";
+import { mapUnmarked, ref } from "../_imports/symbol.js";
+import { refType, tsDefault, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import type { FrontendField } from "./aggregate-model.js";
 import { draftWriteHook, everyPage, unionMemberSchema, zodForResponse } from "./api-module.js";
-import { takeMoneyPropImport } from "./component-prop-type.js";
+import type { PropNames } from "./component-prop-type.js";
+import {
+  clientSlot,
+  finalizeFrontendModule,
+  queryHooks,
+  S,
+  schemaSlot,
+  writeSlot,
+} from "./ts-frontend-symbols.js";
+import { schemaRef } from "./zod-schemas.js";
+
+/** `Decimal` where a parameter's type names it. */
+const DECIMAL_TYPE = refType(tsDefault("decimal.js", "Decimal"));
 
 /** One route a page reads. */
 export interface RouteRead {
@@ -101,26 +114,47 @@ export interface RoutesModuleScope {
     name: string,
     context: string,
   ) => { readonly fields: readonly FrontendField[] } | undefined;
-  /** The TypeScript type of a request field, and the DTOs it names. */
-  readonly inputType?: (t: TypeIR, context: string, dtos: Map<string, string>) => string;
+  /** The TypeScript type of a request field, its imported names spelled by `names`. */
+  readonly inputType?: (t: TypeIR, context: string, names: PropNames) => string;
 }
 
-/** The schema names a module body spells, each imported from the module that
- *  exports it or declared once ahead of the hooks. */
-class SchemaNames {
+/** The schema names a module body spells: a reference to the module that exports
+ *  each, or a declaration ahead of the hooks. */
+class SchemaNames implements PropNames {
+  /** The names imported from each api module. */
   readonly imports = new Map<string, Set<string>>();
   readonly declared: string[] = [];
   private readonly placed = new Set<string>();
 
   constructor(private readonly scope: RoutesModuleScope) {}
 
-  use(schema: string, context: string | undefined, operationId: string): void {
-    for (const name of schema.match(
-      new RegExp(`\\b(?:[A-Z]\\w*(?:Schema|Response)|${AUDIT_ENTRY_TYPE})\\b`, "g"),
-    ) ?? []) {
+  /** The wire type of a record a request field holds. */
+  record(name: string): string {
+    const type = `${name}Response`;
+    const from = `./${lowerFirst(name)}`;
+    // Ordered after the module's schemas.
+    this.imports.set(from, (this.imports.get(from) ?? new Set()).add(`type ${type}`));
+    return refType(tsNamed(from.replace("./", "~@api/"), type));
+  }
+
+  money(): string {
+    return DECIMAL_TYPE;
+  }
+
+  /** `schema` with each exported name it spells as a reference. */
+  place(schema: string, context: string | undefined, operationId: string): string {
+    let out = schema;
+    for (const name of new Set(
+      schema.match(new RegExp(`\\b(?:[A-Z]\\w*(?:Schema|Response)|${AUDIT_ENTRY_TYPE})\\b`, "g")),
+    )) {
       const from = this.scope.exports.get(name);
       if (from) {
         this.imports.set(from, (this.imports.get(from) ?? new Set()).add(name));
+        const exported = ref(tsNamed(from.replace("./", "~@api/"), name));
+        out = mapUnmarked(
+          out.replaceAll(schemaRef(name.replace(/Schema$/, "")), exported),
+          (text) => text.replace(new RegExp(`\\b${name}\\b`, "g"), exported),
+        );
         continue;
       }
       if (this.placed.has(name)) continue;
@@ -128,9 +162,10 @@ class SchemaNames {
       if (!own)
         throw new Error(`internal: no api module exports '${name}' for route '${operationId}'`);
       this.placed.add(name);
-      this.use(own, context, operationId);
-      this.declared.push(`const ${name} = ${own};`);
+      const body = this.place(own, context, operationId);
+      this.declared.push(`const ${name} = ${body};`);
     }
+    return out;
   }
 }
 
@@ -156,30 +191,27 @@ export function buildRoutesApiModule(
   const body: string[] = [];
   const names = new SchemaNames(scope);
   const writes = options.writes ?? [];
-  let usesSeg = false;
-  let usesDecimal = false;
+  const hook = queryHooks(queryPackage);
   for (const r of reads) {
-    const schema = answerSchema(r.returnType, scope);
-    names.use(schema, undefined, r.operationId);
+    const schema = names.place(answerSchema(r.returnType, scope), undefined, r.operationId);
     const signatureOf = (params: RouteRead["params"]): string =>
       params
         .map((p) => {
           const held = heldAs(p.type);
-          const object = held === "Decimal" || held === "bigint" ? ` | ${held}` : "";
-          usesDecimal ||= held === "Decimal";
+          const type = held === "Decimal" ? DECIMAL_TYPE : held;
+          const object = held === "Decimal" || held === "bigint" ? ` | ${type}` : "";
           if (p.location === "query")
             return `${p.name}?: string | number | boolean${object} | null`;
-          return `${p.name}: string${held ? ` | ${held}` : ""} | undefined`;
+          return `${p.name}: string${held ? ` | ${type}` : ""} | undefined`;
         })
         .join(", ");
     const pathParams = r.params.filter((p) => p.location === "path");
     const queryParams = r.params.filter((p) => p.location === "query");
     const template = r.path.slice(API_BASE_PATH.length).replace(/\{([^}]+)\}/g, (_m, w: string) => {
       const p = pathParams.find((q) => q.wire === w);
-      usesSeg = true;
       const value = p ? p.name : w;
       const held = p && heldAs(p.type);
-      return `\${pathSegment(${held && held !== "number" ? `String(${value})` : value})}`;
+      return `\${${S.pathSegment}(${held && held !== "number" ? `String(${value})` : value})}`;
     });
     const enabled = pathParams.length > 0 ? pathParams.map(isGiven).join(" && ") : "true";
     const searchOf = (value: (name: string) => string): string =>
@@ -195,7 +227,7 @@ export function buildRoutesApiModule(
       body.push(
         `/** Every row the read finds, for a grid: it sorts and filters in the browser. */`,
         `export function ${routeRowsHookName(r.operationId)}(${signatureOf(own)}) {`,
-        `  return useQuery({`,
+        `  return ${hook.useQuery}({`,
         `    queryKey: [${["route", r.operationId, "rows"]
           .map((k) => JSON.stringify(k))
           .concat(own.map((p) => p.name))
@@ -217,7 +249,7 @@ export function buildRoutesApiModule(
     }
     if (!r.once) continue;
     body.push(`export function ${routeHookName(r.operationId)}(${signatureOf(r.params)}) {`);
-    body.push(`  return useQuery({`);
+    body.push(`  return ${hook.useQuery}({`);
     body.push(
       `    queryKey: ["route", ${JSON.stringify(r.operationId)}, ${r.params.map((p) => p.name).join(", ")}],`,
     );
@@ -226,67 +258,62 @@ export function buildRoutesApiModule(
     if (queryParams.length > 0) {
       body.push(`      const search = ${searchOf((name) => name)};`);
       body.push(
-        `      const response = await api.get(\`${template}\${search ? \`?\${search}\` : ""}\`);`,
+        `      const response = await ${S.api}.get(\`${template}\${search ? \`?\${search}\` : ""}\`);`,
       );
     } else {
-      body.push(`      const response = await api.get(\`${template}\`);`);
+      body.push(`      const response = await ${S.api}.get(\`${template}\`);`);
     }
     body.push(`      return ${schema}.parse(response);`);
     body.push(`    },`);
     body.push(`  });`);
     body.push(`}`, "");
   }
-  const dtos = new Map<string, string>();
   for (const w of writes) {
-    const lines = emitRouteWrite(w, scope, names, dtos);
-    if (w.sent.params.some((p) => p.location === "path")) usesSeg = true;
+    const lines = emitRouteWrite(w, scope, names);
     body.push(...lines, "");
   }
   const text = [...names.declared, ...body].join("\n");
-  usesDecimal = takeMoneyPropImport(dtos) || usesDecimal;
-  for (const [type, from] of dtos) {
-    const mod = from.replace("../api/", "./");
-    names.imports.set(mod, (names.imports.get(mod) ?? new Set()).add(`type ${type}`));
+  const slots = new Map([["../lib/schemas", schemaSlot("moneySchema")]]);
+  for (const [from, used] of names.imports) {
+    const sorted = [...used].sort();
+    slots.set(
+      from,
+      tsImportSlot(from.replace("./", "~@api/"), {
+        order: sorted.map((n) => n.replace("type ", "")),
+        inlineType: true,
+      }),
+    );
   }
-  if (/\bmoneySchema\b/.test(text)) names.imports.set("../lib/schemas", new Set(["moneySchema"]));
-  const client = ["api", ...(usesSeg ? ["pathSegment"] : [])];
   const lines = [
     "// Auto-generated.  Do not edit by hand.",
     ...(/\bz\./.test(text) ? [`import { z } from "zod";`] : []),
-    ...(reads.length > 0 ? [`import { useQuery } from "${queryPackage}";`] : []),
-    ...(writes.length > 0 ? [`import { useWrite } from "../lib/write";`] : []),
-    ...(usesDecimal ? [`import type Decimal from "decimal.js";`] : []),
-    `import { ${client.join(", ")} } from "./client";`,
+    tsImportSlot(queryPackage),
+    writeSlot(),
+    tsImportSlot("decimal.js"),
+    clientSlot(),
+    ...[...slots].sort(([a], [b]) => a.localeCompare(b)).map(([, slot]) => slot),
   ];
-  for (const [from, used] of [...names.imports].sort(([a], [b]) => a.localeCompare(b))) {
-    lines.push(`import { ${[...used].sort().join(", ")} } from "${from}";`);
-  }
   if (names.declared.length > 0) lines.push("", ...names.declared);
   lines.push("", ...body);
-  return declareLocals(lines.join("\n"), "src/api/routes.ts");
+  return finalizeFrontendModule(lines.join("\n"), "src/api/routes.ts");
 }
 
 /** `useSend<Id>()`: sends one write and answers what the route answers, an id
  *  as the id itself.  A handler may change any record, so every loaded query is
  *  read again. */
-function emitRouteWrite(
-  w: RouteWrite,
-  scope: RoutesModuleScope,
-  names: SchemaNames,
-  dtos: Map<string, string>,
-): string[] {
+function emitRouteWrite(w: RouteWrite, scope: RoutesModuleScope, names: SchemaNames): string[] {
   const { sent } = w;
   const at = (name: string): string => `input.${name}`;
   const inputs = sent.params.map((p) => {
     const optional = p.type.kind === "optional";
-    const type = scope.inputType?.(p.type, sent.context, dtos) ?? "unknown";
+    const type = scope.inputType?.(p.type, sent.context, names) ?? "unknown";
     return `${p.name}${optional ? "?" : ""}: ${type}`;
   });
   const template = w.path
     .slice(API_BASE_PATH.length)
     .replace(/\{([^}]+)\}/g, (_m, wire: string) => {
       const p = sent.params.find((q) => q.location === "path" && q.wire === wire);
-      return `\${pathSegment(${at(p?.name ?? wire)})}`;
+      return `\${${S.pathSegment}(${at(p?.name ?? wire)})}`;
     });
   const query = sent.params.filter((p) => p.location === "query");
   const fields = sent.params.filter((p) => p.location === "body");
@@ -308,20 +335,20 @@ function emitRouteWrite(
   const method = w.method.toUpperCase();
   const call =
     method === "POST"
-      ? `api.post(${url}, ${request}, headers)`
+      ? `${S.api}.post(${url}, ${request}, headers)`
       : method === "DELETE" && fields.length === 0
-        ? `api.delete(${url}, headers)`
-        : `api.send(${JSON.stringify(method)}, ${url}, ${request}, headers)`;
+        ? `${S.api}.delete(${url}, headers)`
+        : `${S.api}.send(${JSON.stringify(method)}, ${url}, ${request}, headers)`;
   if (sent.answer === undefined) body.push(`await ${call};`);
   else {
-    const schema = sent.idObject
+    const spelled = sent.idObject
       ? "z.object({ id: z.string() })"
       : sent.answer.kind === "union"
         ? `z.discriminatedUnion("type", [${sent.answer.variants
             .map((v) => unionMemberSchema(v, (n) => scope.errorRecord?.(n, sent.context)))
             .join(", ")}])`
         : answerSchema(sent.answer, scope);
-    names.use(schema, sent.context, w.operationId);
+    const schema = names.place(spelled, sent.context, w.operationId);
     body.push(`const response = await ${call};`);
     body.push(`return ${schema}.parse(response)${sent.idObject ? ".id" : ""};`);
   }

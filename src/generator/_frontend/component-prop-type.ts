@@ -46,6 +46,31 @@ export interface AggregateNames {
   has(name: string): boolean;
 }
 
+/** How a surface names what a prop's type imports: a record's wire type and
+ *  decimal.js's class. */
+export interface PropNames {
+  record(name: string): string;
+  money(): string;
+}
+
+/** The names of a frontend whose shell writes the import lines: spelled bare and
+ *  recorded into `dtoImports`. */
+const recordedNames = (dtoImports: Map<string, string>): PropNames => ({
+  record: (name) => {
+    dtoImports.set(`${name}Response`, `../api/${lowerFirst(name)}`);
+    return `${name}Response`;
+  },
+  // `money` is the ONE primitive whose wire form and its in-memory form
+  // differ: a decimal STRING on the wire, re-parsed by `moneySchema` into a
+  // decimal.js `Decimal`.  A prop carries the parsed value, so the file needs
+  // decimal.js in scope — requested through the SAME channel the shells use
+  // for a money `state {}` field, so the two cannot both bind the name.
+  money: () => {
+    dtoImports.set(MONEY_IMPORT_SENTINEL, MONEY_IMPORT_SENTINEL);
+    return "Decimal";
+  },
+});
+
 /** A value object a prop spells structurally: its fields. */
 export interface PropValueObject {
   readonly name: string;
@@ -108,8 +133,8 @@ function propTypeFloor(what: string): Error {
 
 /**
  * Map a Loom type to its component-prop TS spelling — the wire DTO for an
- * aggregate param (recorded into `dtoImports` so the caller can emit the
- * `import type` line), primitives / ids / enums to their TS equivalents.
+ * aggregate param (named by `names`: a reference, or a map the caller writes
+ * its `import type` lines from), primitives / ids / enums to their TS equivalents.
  * The spellings are `client-type.ts`'s, shared with extern signatures.
  *
  * Throws on a type with no meaningful prop spelling rather than silently
@@ -120,7 +145,7 @@ function propTypeFloor(what: string): Error {
 export function componentPropTsType(
   t: TypeIR,
   aggregatesByName: AggregateNames,
-  dtoImports: Map<string, string>,
+  names: PropNames | Map<string, string>,
   /** Declared value objects by name — see {@link valueObjectIndex}.  Optional
    *  so a caller with no VO in reach (a route-param list) need not build one;
    *  an absent entry is an emit-time floor, not a silent `unknown`. */
@@ -128,21 +153,10 @@ export function componentPropTsType(
   /** See `ClientTypeContext.absent`. */
   absent?: string,
 ): string {
+  const spelled = names instanceof Map ? recordedNames(names) : names;
   return clientTypeTs(t, {
-    entity: (name) => {
-      if (!aggregatesByName.has(name)) return "unknown";
-      dtoImports.set(`${name}Response`, `../api/${lowerFirst(name)}`);
-      return `${name}Response`;
-    },
-    // `money` is the ONE primitive whose wire form and its in-memory form
-    // differ: a decimal STRING on the wire, re-parsed by `moneySchema` into a
-    // decimal.js `Decimal`.  A prop carries the parsed value, so the file needs
-    // decimal.js in scope — requested through the SAME channel the shells use
-    // for a money `state {}` field, so the two cannot both bind the name.
-    money: () => {
-      dtoImports.set(MONEY_IMPORT_SENTINEL, MONEY_IMPORT_SENTINEL);
-      return "Decimal";
-    },
+    entity: (name) => (aggregatesByName.has(name) ? spelled.record(name) : "unknown"),
+    money: () => spelled.money(),
     fields: (name) => valueObjects.get(name)?.fields,
     floor: propTypeFloor,
     file: FILE_REF_TS,
@@ -180,7 +194,7 @@ export function takeMoneyPropImport(dtoImports: Map<string, string>): boolean {
 export function paramPropTsType(
   p: ParamIR,
   aggregatesByName: AggregateNames,
-  dtoImports: Map<string, string>,
+  names: PropNames | Map<string, string>,
   valueObjects: ReadonlyMap<string, PropValueObject> = new Map(),
 ): string {
   const t = p.type;
@@ -192,8 +206,8 @@ export function paramPropTsType(
         : undefined;
   if (action) {
     return action.arg
-      ? `(arg: ${componentPropTsType(action.arg, aggregatesByName, dtoImports, valueObjects)}) => void`
+      ? `(arg: ${componentPropTsType(action.arg, aggregatesByName, names, valueObjects)}) => void`
       : "() => void";
   }
-  return componentPropTsType(t, aggregatesByName, dtoImports, valueObjects);
+  return componentPropTsType(t, aggregatesByName, names, valueObjects);
 }

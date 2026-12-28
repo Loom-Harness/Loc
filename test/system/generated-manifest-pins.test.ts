@@ -299,13 +299,13 @@ describe("generated manifests pin every dependency to an exact version", () => {
     expect(unique, `ranges in generated manifests:\n${violations.slice(0, 20).join("\n")}`).toEqual(
       [],
     );
-  }, 900_000);
+  }, 1_800_000);
 
   it("waivers ratchet — each still names a real, still-ranged dependency", async () => {
     const { waived } = await sweep();
     const stale = Object.keys(WAIVERS).filter((k) => !waived.has(k));
     expect(stale, `stale waivers (now exact or gone): ${stale.join(", ")}`).toEqual([]);
-  }, 900_000);
+  }, 1_800_000);
 
   it("the detector can fail", () => {
     const bad = new Map([

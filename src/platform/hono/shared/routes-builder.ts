@@ -21,7 +21,6 @@ import {
 } from "../../../generator/typescript/codec-spelling.js";
 import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import {
-  authModule,
   barrel,
   inContext,
   NODE_MODULES,
@@ -55,7 +54,6 @@ import {
   servesDerivedRoute,
 } from "../../../ir/plan/index.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
-import { observerAppendTargets } from "../../../ir/plan/observers.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { serverDefaultedFields } from "../../../ir/plan/server-default.js";
 import {
@@ -100,13 +98,14 @@ import {
 } from "../../../ir/util/reachable-types.js";
 import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { sortableFields } from "../../../ir/util/sortable-fields.js";
-import { fieldFixedMessage, reasonPhrase } from "../../../ir/util/wire-policy.js";
+import { fieldFixedMessage } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
-import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
+import { errorLadderUse } from "./error-ladder.js";
+import { problemResponseLines } from "./problem-responses.js";
 import {
   enumSchemaDecls,
   PROVENANCE_LINEAGE_DECL,
@@ -130,12 +129,9 @@ import {
 // ---------------------------------------------------------------------------
 
 // ── Response-boundary read masking (`mask unless`, authorization.md §5) ──
-// A masked aggregate routes every RESPONSE serialization through
-// `repo.toWireMasked(x, __maskUser)` instead of `repo.toWire(x)`, redacting
-// masked fields the caller may not see.  `__maskUser` is a dedicated local
-// (never collides with a gate-bound `currentUser`) resolved fail-closed:
-// unauthenticated → null → redacted.  A mask-free aggregate keeps `toWire`
-// verbatim, so non-mask projects stay byte-identical.
+// The serializer of a masked aggregate takes the caller (`employeeWire(x, viewer)`)
+// and answers null for a masked field they may not see.  The caller is resolved
+// fail-closed: unauthenticated → null → redacted.
 
 // ── Entity history — `GET /<agg>/{id}/history` (docs/audit.md) ──────────────
 
@@ -168,19 +164,18 @@ function emitHistoryRoute(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: z.array(${T.AuditEntryResponse}) } } },`,
   );
-  for (const status of historyRouteStatuses(find, { structuralErrorStatuses: statuses })) {
-    out.push(
-      `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
-    );
-  }
+  out.push(
+    ...problemResponseLines(
+      "      ",
+      historyRouteStatuses(find, { structuralErrorStatuses: statuses }),
+    ),
+  );
   out.push(`    },`);
   out.push(`  }),`);
   out.push(`  async (c) => {`);
   out.push(`    const { id } = c.req.valid("param");`);
   if (findGateUsesCurrentUser(find)) {
-    out.push(
-      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
-    );
+    out.push(`    const currentUser = ${T.requestWork}(c).caller.user;`);
   }
   if (findGate) {
     // The history read is the derived find `history`, so its 403 `detail` is
@@ -587,19 +582,7 @@ export function buildRoutesFile(
 
   // The ladder every domain router shares (`error-ladder.ts`): each fault answers,
   // logs and counts alike wherever it is raised.
-  lines.push(
-    ...errorLadderLines({
-      aggregate: agg.name,
-      // A save of `agg` also writes the rows its observers append, so it
-      // raises what their writes raise (a unique key, a dangling reference).
-      aggregates: [
-        agg,
-        ...observerAppendTargets(agg).flatMap((t) => ctx.aggregates.filter((a) => a.name === t)),
-      ],
-      contexts: [ctx],
-      externBody: raisesNotImplemented([agg]),
-    }),
-  );
+  lines.push(errorLadderUse(agg.name));
   lines.push("");
   lines.push(`  return app;`);
   lines.push(`}`);
@@ -634,14 +617,14 @@ export function emitResponseDtoSchema(
   const name = `${ent.name}Response`;
   lines.push(`export const ${name} = z.object({`);
   // The rows of the declared response record (`responseWireFor`) — the read
-  // contract every backend's response DTO and the `toWire` serializer render,
+  // contract every backend's response DTO and the aggregate's serializer render,
   // so the schema, the OpenAPI spec and the wire agree by construction.
   for (const wf of responseWireFor(ctx.payloads, ent)) {
     if (wf.source === "id") {
       lines.push(`  ${wf.name}: ${responseKeyZod(wf.type)},`);
     } else {
       // A `mask unless` field is redacted to `null` for callers who fail the
-      // predicate (see `toWireMasked`), so its response schema admits null —
+      // predicate (`aggregate-wire.ts`), so its response schema admits null —
       // as `.nullish()`, the spelling every other nullable response field
       // takes, so the OpenAPI required set agrees with the other backends
       // (a nullable property is not required on any of them).

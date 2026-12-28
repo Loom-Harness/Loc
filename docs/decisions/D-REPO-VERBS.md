@@ -37,7 +37,9 @@ spellings (`delete` / `remove`).
   output of the migrated corpus is byte-identical to the pre-rename output.
 
 **Not changed.** `all` in a workflow body without `page:` stays the
-`loom.findall-no-page` warning it was for `findAll(C)` / `run(C)`. The issue
+`loom.findall-no-page` warning it was for `findAll(C)` / `run(C)`, raised where
+the workflow answers the list: a body that sums the rows or changes each needs
+every one, and a limit there would be a wrong result. The issue
 asks for `page:` to be required there, but migrating the corpus would mean
 inventing a limit for every existing unbounded read. That truncates results
 and changes the generated code. It is left for the owner to rule on.

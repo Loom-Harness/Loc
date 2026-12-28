@@ -121,6 +121,7 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
+import { columnOf } from "../../../ir/util/column-name.js";
 import { projectionSourceTable } from "../../../ir/util/inheritance.js";
 import { chainedJoinAlias, nullableSelectFields } from "../../../ir/util/join-read.js";
 import { declarerIn, mergedFrom } from "../../../ir/util/merge-contexts.js";
@@ -143,17 +144,12 @@ import {
 } from "../../../ir/util/projection-column.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { mapExprChildren, walkExprDeep } from "../../../ir/util/walk.js";
-import {
-  reasonPhrase,
-  wireCode,
-  wireFixedDetail,
-  wireStatus,
-  wireTitle,
-} from "../../../ir/util/wire-policy.js";
+import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { currentUserLine, names, WORK } from "./body-frame.js";
+import { problemResponseLines } from "./problem-responses.js";
 import {
   RESPONSE_PRIMITIVE,
   RESPONSE_UUID,
@@ -204,7 +200,7 @@ const N = DOMAIN_NAMES.ts;
 //             predicate→SQL renderer.
 //
 // The FOURTH shape (repository-sourced: `repo.<projName>()` + `findManyByIds`
-// joins + `toWire`) is adapter-neutral already — the mikro repository emitter
+// joins + the aggregate's serializer) is adapter-neutral already — the mikro repository emitter
 // synthesises the very same projection find (`synthProjectionFinds`), so those
 // route bodies are byte-identical between adapters and are not part of the seam.
 //
@@ -653,11 +649,7 @@ function emitQueryProjectionRoute(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${T}Response } } },`,
   );
-  for (const status of queryProjectionRouteStatuses(p, ctx)) {
-    out.push(
-      `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`,
-    );
-  }
+  out.push(...problemResponseLines("      ", queryProjectionRouteStatuses(p, ctx)));
   out.push(`    },`);
   out.push(`  }),`);
   const [gate] = ladderPredicates(projectionLadder(p));
@@ -852,9 +844,7 @@ function emitQueryProjectionRoute(
     if (gateParams.length > 0)
       out.push(`    const { ${gateParams.map((q) => q.name).join(", ")} } = args;`);
     if (gate && exprUsesCurrentUser(gate)) {
-      out.push(
-        `    const currentUser = (__c as unknown as { get(k: "currentUser"): ${TT.User} }).get("currentUser");`,
-      );
+      out.push(`    const currentUser = ${TS.requestWork}(__c).caller.user;`);
     }
     if (gate) {
       out.push(
@@ -1371,7 +1361,7 @@ function emitQueryProjectionRoute(
       const rendered = renderProjectionSelect(s.expr, aliasMap);
       const t = rowFieldType.get(s.field);
       // DOMAIN values (a hydrated aggregate, or a joined one) — so this is
-      // the aggregate's own `toWire` renderer, not the column table below.
+      // the aggregate's own wire renderer, not the column table below.
       // Grouped first: its wire form reads members off it, and of `c ? a : b`
       // would read the last branch's alone.
       const operand = groupOperand(rendered, s.expr, { parent: "postfix" });
@@ -1727,7 +1717,7 @@ function mikroAggregateColumn(arg: ExprIR, alias: string, col: ColumnOf): string
  *  makes Postgres accept the grouped select. */
 function mikroGroupKeySql(e: ExprIR, alias: string): string {
   const key = groupKeyOrThrow(e);
-  const col = `${alias}."${snake(key.column)}"`;
+  const col = `${alias}."${columnOf({ name: key.column, type: key.type })}"`;
   if (!key.transform) return col;
   const fn = MIKRO_GROUP_KEY_TRANSFORM_SQL[key.transform];
   if (!fn) {

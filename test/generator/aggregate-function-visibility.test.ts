@@ -37,6 +37,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `operation … when <function>()` — the route re-check + the `can_<op>` companion. */
@@ -157,7 +158,7 @@ describe("an aggregate `function` is callable from the code that calls it", () =
       expect(domain).toContain("public hasSkill(s: string): boolean");
       expect(domain).not.toContain("private hasSkill(");
 
-      const wf = await emitted(CROSS_AGGREGATE("node"), "host/workflows.ts");
+      const wf = workflowText(await generateSystemFiles(CROSS_AGGREGATE("node")));
       expect(wf).toContain('t.hasSkill("physio")');
     });
 

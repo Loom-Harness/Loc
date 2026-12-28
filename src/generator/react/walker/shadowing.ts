@@ -6,8 +6,8 @@
 // binding (or the second binding of the model's name) differently, and only
 // where the two actually meet — a file with no clash is returned as it is.
 
-import type { ExprIR } from "../../../ir/types/loom-ir.js";
-import { mapExprChildren } from "../../../ir/util/walk.js";
+import { mapMarkers, ref } from "../../_imports/symbol.js";
+import { R } from "../react-symbols.js";
 
 /** Every name the module binds at its top level, imports and declarations, one
  *  entry per binding. */
@@ -38,28 +38,40 @@ function moduleBindings(source: string): string[] {
 const bound = (names: readonly string[], name: string): number =>
   names.filter((n) => n === name).length;
 
-/** The user components whose import meets another binding of the file, each
- *  with the local name the file gives it instead. */
-export function componentAliases(
+/** The local name of each user component in a file: its own, or `<Name>View`
+ *  where `source`, the file without them, binds that name already. */
+export function componentTags(
   source: string,
-  components: Iterable<string>,
+  components: readonly string[],
 ): ReadonlyMap<string, string> {
-  const names = moduleBindings(source);
-  const aliases = new Map<string, string>();
-  for (const c of components) {
-    if (bound(names, c) > 1) aliases.set(c, `${c}View`);
-  }
-  return aliases;
+  const names = new Set(moduleBindings(source));
+  return new Map(components.map((c) => [c, names.has(c) ? `${c}View` : c]));
 }
 
-/** `body` with every invocation of an aliased component spelled by its alias. */
-export function aliasComponentCalls(body: ExprIR, aliases: ReadonlyMap<string, string>): ExprIR {
-  const walk = (e: ExprIR): ExprIR => {
-    const next = mapExprChildren(e, walk);
-    const alias = next.kind === "call" ? aliases.get(next.name) : undefined;
-    return alias && next.kind === "call" ? { ...next, name: alias } : next;
-  };
-  return walk(body);
+/** The view effects a model name can hide, with the name each takes then. */
+const EFFECTS = [
+  { effect: R.toast, name: "toast", as: "showToast" },
+  { effect: R.signOut, name: "signOut", as: "endSession" },
+  { effect: R.signIn, name: "signIn", as: "startSignIn" },
+] as const;
+
+/** `code`, not yet finalized, with each effect the model hides under its other
+ *  name. */
+export function aliasEffects(code: string, model: ModelNames): string {
+  return EFFECTS.reduce((text, { effect, name, as }) => {
+    if (!namesIt(model, name) || !text.includes(effect)) return text;
+    const local = freeName(as, model);
+    return mapMarkers(text, (sym) => ref(ref(sym) === effect ? { ...sym, alias: local } : sym));
+  }, code);
+}
+
+const namesIt = (model: ModelNames, name: string): boolean =>
+  model.values.has(name) || model.actions.has(name);
+
+function freeName(name: string, model: ModelNames): string {
+  let free = name;
+  while (namesIt(model, free)) free = `${free}_`;
+  return free;
 }
 
 /** The shell functions a model name can hide, with the import or declaration
@@ -67,8 +79,7 @@ export function aliasComponentCalls(body: ExprIR, aliases: ReadonlyMap<string, s
 const SHELL_FUNCTIONS = [
   { name: "t", as: "translate", from: /i18n"$/ },
   { name: "navigate", as: "goTo", from: undefined },
-  { name: "toast", as: "showToast", from: /lib\/toast"$/ },
-  { name: "signOut", as: "endSession", from: /auth\/session"$/ },
+  { name: "ariaSort", as: "ariaSortOf", from: /lib\/sort-header"$/ },
 ] as const;
 
 export interface ModelNames {
@@ -90,10 +101,17 @@ export function unshadowShell(source: string, moduleName: string, model: ModelNa
       `export default function ${moduleName}View(`,
     );
   }
-  for (const fn of SHELL_FUNCTIONS) {
-    if (!model.values.has(fn.name) && !model.actions.has(fn.name)) continue;
-    let next = fn.as as string;
-    while (model.values.has(next) || model.actions.has(next)) next = `${next}_`;
+  // The enum label functions the page imports (`lib/enums.ts`).
+  const enumLabels = [...out.matchAll(/^import \{ (.*) \} from "[^"]*lib\/enums";$/gm)]
+    .flatMap(([, list]) => list!.split(", "))
+    .filter((name) => name.endsWith("Label"));
+  const shellNames = [
+    ...SHELL_FUNCTIONS,
+    ...enumLabels.map((name) => ({ name, as: `${name}Of`, from: /lib\/enums"$/ })),
+  ];
+  for (const fn of shellNames) {
+    if (!namesIt(model, fn.name)) continue;
+    const next = freeName(fn.as, model);
     let renamed = out;
     if (fn.from) {
       renamed = out.replace(/^import \{ (.*) \} from ("[^"]*");$/gm, (line, list, path) =>

@@ -1917,45 +1917,50 @@ the conforming backends, and the fix that established it.
   wire-gated leg; the `$.detail` waiver on `transactional-workflow-event-rollback`
   is deleted.
 
-### RS-41 · A save is checked against the version its handle was loaded at — a `shape: document` row and a `persistedAs: eventLog` stream included
+### RS-41 · A save is checked against the version its copy was loaded at — a `shape: document` row and a `persistedAs: eventLog` stream included — and a body holds one copy of a row
 - **Guarantee.** Every save of an `optimisticallyConcurrent` aggregate is checked against the
-  version the saving handle was loaded at, whatever the saving shape. A
+  version the saved copy was loaded at, whatever the saving shape. A
   `shape: document` upsert is guarded on that version; an event-sourced
-  (`persistedAs: eventLog`) handle remembers the stream version it was folded
+  (`persistedAs: eventLog`) copy remembers the stream version it was folded
   to and its save appends the versions after it, so a stream some other append
   has moved past rejects the first re-used version on the `(stream_type,
   stream_id, version)` key. The losing save answers the RS-40 409 and keeps
-  nothing. One handle changed twice is never a conflict with itself.
-- **Trigger.** `workflow-two-handles-document-eventlog.ddd`: inside a
-  `transactional` workflow, load one document row twice and change both
-  handles; load one stream twice and withdraw through both. Both answer 409
-  and persist neither. The controls — only the second handle changed, one
-  handle changed twice — commit.
-- **The ruling (M-T6.98): expected-version appends.** Before it, all seven
-  event stores (node drizzle + MikroORM, python, java, .NET EF + Dapper,
-  elixir) read `max(version)` at append time, so two loads of one stream both
-  appended: two withdrawals that each passed `balance >= amount` against the
-  same balance both landed, and the account overdrew past its precondition.
-  The key caught only two appends racing between their read and their insert.
-  The stream is an event-sourced aggregate's own concurrency control — the
-  reason `versioned` is not spliced onto it — so it is checked against what the
-  handle saw, as a state row is. (java and .NET also assert invariants when
-  folding a stream, so an overdrawn stream would have become unloadable.)
+  nothing.
+- **One copy per body.** Two reads that answer the same row in one body (by id, a
+  `find`, a list, an `if let`, inside `with currentTenant` too) answer the same copy.
+  What each variable changes adds up, one save stores it, and a `precondition` judges
+  the row with the changes made before it. With two copies the later save would undo
+  the earlier one where the aggregate has no version, and be a conflict with the
+  request's own write where it has one. Three limits:
+  - a query still asks the database, so a filter does not see a change that is not
+    saved yet;
+  - a handler a workflow sends to is a body of its own. A read after the `send`
+    answers what the handler stored, and a row read before it stays as it was read;
+  - a row somebody else changed between the two reads is a new copy, and saving the
+    first is the RS-40 409.
+- **What a caller may do is asked per act, not per copy.** An act asks the write rules
+  for its own caller, whichever read made the copy, and a mask is applied for the
+  caller an answer goes to.
+- **Trigger.** `workflow-two-handles-document-eventlog.ddd`: load one document row
+  twice and change it through both variables, and one stream twice and withdraw
+  through both. Both changes are stored; two withdrawals that together pass the
+  balance are refused by the second one's `precondition` (422), and nothing is stored.
+  `row-read-twice.ddd` has the other shapes and ways to read.
 - **Per-backend shape.** The folded version lives on the ES root
   (`_streamVersion` node/java, `_stream_version` python, `_StreamVersion` .NET,
   `__stream_version__` elixir), set by the fold to the folded count and
-  advanced after the append. Document saves: java's upsert gained `where
-  <t>.version = ?` + `returning version` (M-T6.95); EF sets the concurrency
-  token's *original* value to the handle's version (or `If-Match`) instead of
-  bumping the re-read row.
-- **Not part of the guarantee (named).** Elixir: its store refuses both writes,
-  but a stale save inside a workflow answers 500 until M-T6.92 (#3247) adds the
-  `{:error, :conflict}` arm, and it persists each op call, so one handle changed
-  twice bumps `version` twice (M-T6.99). Elixir is a *target*, not conforming.
-- **Conforms.** node (+ MikroORM), dotnet (EF + Dapper), java, python. Target:
-  elixir.
-- **Provenance.** M-T6.95 + M-T6.98 (#3285). Tier: **behavioral** —
-  `test/behavioral/wire-golden/workflow-two-handles-document-eventlog.json`.
+  advanced after the append. Document saves: java's upsert has `where
+  <t>.version = ?` + `returning version`; EF sets the concurrency
+  token's *original* value to the copy's version (or `If-Match`). Node keeps the copies
+  of a body in `kit/node/platform/gate.ts`.
+- **Conforms.** node (+ MikroORM). **Targets:** dotnet (EF + Dapper), java, python, elixir:
+  every save is checked, but two loads in one handler are two handles, so a handler
+  that changes both answers 409 and stores neither. On elixir, besides, a stale save
+  inside a workflow names no aggregate or id, and each op call is persisted, so one
+  handle changed twice bumps `version` twice.
+- **Provenance.** M-T6.95 + M-T6.98 (#3285), #8862. Tier: **behavioral** —
+  `test/behavioral/wire-golden/workflow-two-handles-document-eventlog.json`,
+  `test/behavioral/wire-golden/row-read-twice.json`.
 
 ### RS-42 · A numeric wire value outside its type is refused AT ITS FIELD: one grammar, one range sentence
 - **Guarantee.** A request number that does not fit its declared type is a
@@ -2158,6 +2163,9 @@ the conforming backends, and the fix that established it.
     entry, `{ "pointer": "/title", "message": "title is required" }`, before the
     row loads (422, `Validation failed`);
   - any other value sets the field.
+
+  A workflow's `send Update<Agg> { … }` is the same patch: a field it leaves out
+  keeps the stored value, and one written `null` clears.
 
   The handler loads the row, passes the stored value for every absent key and
   calls the operation as before, so its gates, invariants, lifecycle stamps and

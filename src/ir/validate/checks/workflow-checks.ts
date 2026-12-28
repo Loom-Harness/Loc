@@ -32,6 +32,7 @@ import {
   isWorkflowSelfType,
   refsRead,
 } from "../../plan/index.js";
+import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import { pagedReturn } from "../../stdlib/generics.js";
@@ -667,16 +668,21 @@ export function validateHandlerStatements(ctx: BoundedContextIR, diags: LoomDiag
   });
 }
 
-/** What `Agg.create(…)` takes: the create-input fields, or, on an event-sourced
+/** What `Agg.create(…)` takes: the create-input fields and the params only the
+ *  create body reads, or, on an event-sourced
  *  aggregate, the create action's params (its factory runs that action). */
 function createCallInput(agg: AggregateIR): {
   inputFields: string[];
   omittable: ReadonlySet<string>;
 } {
   if (agg.persistedAs !== "eventLog") {
+    const bodyOnly = inputOnlyCreateParams(agg);
     return {
-      inputFields: createInputFields(agg).map((f) => f.name),
-      omittable: omittableCreateInputs(agg),
+      inputFields: [...createInputFields(agg), ...bodyOnly].map((f) => f.name),
+      omittable: new Set([
+        ...omittableCreateInputs(agg),
+        ...bodyOnly.filter((p) => p.type.kind === "optional").map((p) => p.name),
+      ]),
     };
   }
   const params = agg.creates?.[0]?.params ?? [];
@@ -1728,6 +1734,21 @@ const WRITE_EFFECTS: ReadonlySet<EffectKind> = new Set(
   (Object.keys(WRITE_EFFECT_KIND) as EffectKind[]).filter((k) => WRITE_EFFECT_KIND[k]),
 );
 
+/** The locals a workflow's `create` answers as a list.  A list the body only
+ *  works through (a sum, a change to each row) needs every row: a page there
+ *  would be a wrong result, so only an answered one is asked to be bounded. */
+function listsAnswered(ctx: BoundedContextIR, workflow: string): ReadonlySet<string> {
+  const names = new Set<string>();
+  eachContextBody(ctx, {}, (b) => {
+    if (b.kind !== "create-answer" || b.form !== "expr") return;
+    if (b.workflow?.name !== workflow || b.decl.returnType?.kind !== "array") return;
+    walkExprDeep(b.expr, (e) => {
+      if (e.kind === "ref") names.add(e.name);
+    });
+  });
+  return names;
+}
+
 function validateWorkflowBody(
   ctx: BoundedContextIR,
   wf: {
@@ -1751,6 +1772,7 @@ function validateWorkflowBody(
   // `mutated` accumulates across EVERY body — a `transactional` workflow whose
   // only effect lives in a reactor body still has an effect.
   let mutated = false;
+  const answered = listsAnswered(ctx, wf.name);
   for (const body of workflowBodies(wf)) {
     // Bindings are body-scoped: a `let` in one create is not in scope in
     // another create's body, nor in a reactor's.
@@ -1758,7 +1780,7 @@ function validateWorkflowBody(
     const arrayBindingAgg = new Map<string, string>(); // repo-run binding -> element aggName
     validateWorkflowStatements(
       ctx,
-      { ...wf, owner: `workflow '${wf.name}'` },
+      { ...wf, owner: `workflow '${wf.name}'`, answered },
       body,
       diags,
       aggsByName,
@@ -1854,6 +1876,8 @@ function validateWorkflowStatements(
     eventSourced?: boolean;
     isolation?: import("../../types/loom-ir.js").IsolationLevel;
     params: import("../../types/loom-ir.js").ParamIR[];
+    /** See {@link listsAnswered}. */
+    answered?: ReadonlySet<string>;
   },
   statements: import("../../types/loom-ir.js").WorkflowStmtIR[],
   diags: LoomDiagnostic[],
@@ -2390,7 +2414,7 @@ function validateWorkflowStatements(
             });
             break;
           }
-          if (!st.page) {
+          if (!st.page && wf.answered?.has(st.name)) {
             diags.push({
               severity: "warning",
               code: "loom.findall-no-page",

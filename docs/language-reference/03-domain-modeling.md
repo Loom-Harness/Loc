@@ -29,7 +29,7 @@ context Orders {
 }
 ```
 
-The implicit `id` is a branded/strongly-typed key (`guid` → UUID), the root gets a private constructor + a public `create(...)` factory + a `_create(state)` rehydrator, and a table is emitted with `id` as the primary key.
+The implicit `id` is a branded/strongly-typed key (`guid` → UUID), the root gets a private constructor + a public `create(...)` factory + a `_rehydrate(state)` the repository loads with, and a table is emitted with `id` as the primary key.
 
 **A public `create(...)` factory is not a public `POST` route.** Declaring an aggregate gets you a table, and `routes(of:)` prints its read routes; it does not get you a way to put a row in one. Unless something in the model actually constructs it — a declared `create`, `has crud`, an `Agg.create(…)` in a workflow or `commandHandler`, a `seed` row, or an `apply` fold — `POST /api/<plural>` answers `405` and the table can only ever be empty. That is legal (a table fed by a migration or an out-of-band importer is a real design), so it is reported as advice rather than a warning: `loom.aggregate-not-constructible`, under the `Suggestions:` heading, never affecting the exit code. Creating a SUBTYPE writes its base's row, so a base with a constructible subtype is not flagged.
 
@@ -259,7 +259,7 @@ An `entity` part is a child entity with its own identity that has no independent
 
 A part list has an order: it reads in the order its parts were added, on node and however the aggregate is stored, nested lists included. No position is stored: a part table is read by the parts' ids, and the app makes every one of them, as a UUIDv7 that increases within one process, also within a millisecond. Across several instances of an app the order follows their clocks.
 
-A body that writes a sorted list back is therefore refused (`loom.containment-order-lost`): `lines := lines.sortBy(l => l.sku)`, also with a filter around it. Sort the list where it is read. For an order the user picks, give the part a field such as `rank` and sort by that.
+A body that writes a sorted list back is therefore refused (`loom.containment-order-lost`): `lines := lines.sortBy(l => l.sku)`, also with a filter around it, and `lines := [b, a]`, where a part the list already holds stands behind another element. Not checked: new parts bound by `let` and listed in another order than they were made in, and an order that comes out of a function. Tables lose such an order, while the `embedded` and `document` shapes keep it. Sort the list where it is read. For an order the user picks, give the part a field such as `rank` and sort by that.
 
 A single containment without `?` holds a part from the moment the object exists, so every create of the aggregate, and every literal of a part, must set it. One that something sets later, such as `shipment` set by an operation `ship`, is written `Shipment?` (`loom.containment-required-unset`).
 
@@ -1099,9 +1099,7 @@ The generated `inspect` renders `email` as `<redacted>` while other fields show 
 ```ts
 // <context>/order.ts (excerpt of the inspect getter)
 get inspect(): string {
-  return "Order(" + "id: " + String(this._id) + ", "
-       + "reference: " + "'" + this._reference + "'" + ", "
-       + "email: " + "<redacted>" + ", " + /* … */ + ")";
+  return `Order(id: ${this._id}, reference: '${this._reference}', email: <redacted>, …)`;
 }
 ```
 == dotnet

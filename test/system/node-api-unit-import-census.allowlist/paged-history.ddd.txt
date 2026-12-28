@@ -1,3 +1,0 @@
-paged-history.ddd d/sales-api/routes.ts repository ordering/auditEntry.repository
-paged-history.ddd d/sales-api/routes.ts repository ordering/order.repository
-paged-history.ddd d/sales-api/routes.ts repository ordering/slip.repository

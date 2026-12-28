@@ -7,6 +7,8 @@
 //     and a bare literal among a container's children;
 //   - a form input's `error:`, and the message of a `toast(…)`, in a page, a
 //     store action or an `on <Event>` handler;
+//   - the options a `SelectField` writes out (`options: ["Small", "Large"]`),
+//     each under a label of its own beside the value it stores;
 //   - a literal that a page `state` field, a `derived` value, a `let` or a
 //     component parameter carries to one of these (`m := "Saved"`, `Text { m }`).
 //
@@ -36,6 +38,8 @@ import { USER_VISIBLE_SLOTS, type UserVisibleSlot } from "../../util/user-visibl
 import { isWalkerPrimitive, WALKER_PRIMITIVE_SLOTS } from "../../util/walker-primitive-names.js";
 import { frameKeyPrefix, subframeKeyPrefix } from "../_frontend/frame-key.js";
 import { componentKeyPrefix, messageKey, pageKeyPrefix } from "./i18n-extract.js";
+import { OPTION_LABELS_ARG } from "./model-text-sites.js";
+import { namedArgValue } from "./shared/args.js";
 
 /** A literal the screen shows that has no catalog entry. */
 export interface UntranslatedText {
@@ -79,6 +83,8 @@ interface FoundText {
   readonly holes: readonly { readonly name: string; readonly expr: ExprIR }[];
 }
 
+/** The key role of a `SelectField`'s written option. */
+const OPTION_ROLE = "option";
 /** The key roles of the texts no user-visible slot names. */
 const INPUT_ERROR_ROLE = "inputError";
 const TOAST_ROLE = "toast";
@@ -93,6 +99,9 @@ export function withScreenTexts(ui: UiIR): {
 } {
   /** Literal / concatenation node → its catalog entry. */
   let found = new Map<ExprIR, FoundText>();
+  /** `SelectField` → the catalog entry of each option it writes out.  The
+   *  option itself stays as it is: it is the value the field stores. */
+  const optionTexts = new Map<ExprIR, { value: string; text: FoundText }[]>();
   const untranslated: UntranslatedText[] = [];
   const carriers: Carrier[] = [];
 
@@ -297,6 +306,21 @@ export function withScreenTexts(ui: UiIR): {
     const rich = richTextMessage(e);
     for (const hole of rich?.holes ?? []) shown(hole.expr, site, CHILD_ROLE);
     if (rich) return;
+    const options = e.name === "SelectField" ? namedArgValue(e, "options") : undefined;
+    if (options?.kind === "list") {
+      const written = options.elements.flatMap((o) => {
+        const text = literalString(o);
+        return text !== undefined && hasLetters(text) ? [text] : [];
+      });
+      if (written.length > 0)
+        optionTexts.set(
+          e,
+          [...new Set(written)].map((value) => ({
+            value,
+            text: { key: messageKey(site.prefix, OPTION_ROLE, value), text: value, holes: [] },
+          })),
+        );
+    }
     let position = 0;
     e.args.forEach((arg, i) => {
       const name = e.argNames?.[i];
@@ -503,9 +527,25 @@ export function withScreenTexts(ui: UiIR): {
   }
   found = written;
 
-  if (found.size === 0) return { ui, untranslated };
+  if (found.size === 0 && optionTexts.size === 0) return { ui, untranslated };
 
   const rewrite = (e: ExprIR): ExprIR => {
+    const options = optionTexts.get(e);
+    if (options && e.kind === "call") {
+      const labels: ExprIR = {
+        kind: "object",
+        fields: options.map(({ value, text }) => ({
+          name: value,
+          value: { kind: "modelText", key: text.key, defaultText: text.text },
+        })),
+      };
+      const names = e.argNames ?? e.args.map(() => undefined);
+      return {
+        ...e,
+        args: [...e.args.map(rewrite), labels],
+        argNames: [...names, OPTION_LABELS_ARG],
+      };
+    }
     const text = found.get(e);
     if (text) {
       const origin = (e as { origin?: OriginRef }).origin;

@@ -19,6 +19,7 @@
 // must consult the read gate on both `index` and `show`.
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { withLegacyPyPaths } from "../_helpers/python-layout.js";
@@ -54,7 +55,7 @@ async function fileEndingWith(
   generated?: Map<string, string>,
 ): Promise<string> {
   const files = generated ?? (await generateSystemFiles(src));
-  for (const [path, content] of files) if (path.endsWith(suffix)) return content;
+  for (const [path, content] of files) if (path.endsWith(suffix)) return writeOutRefusals(content);
   throw new Error(`no generated file ending with ${suffix}`);
 }
 
@@ -216,11 +217,11 @@ describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () 
   }
 
   it("node: the ungated LIST read is denied too, and both routes declare 403", async () => {
-    const out = await refusedFileEndingWith(
-      withAuth(system("node"), "denyByDefault"),
-      "sales-api/routes.ts",
+    const model = withAuth(system("node"), "denyByDefault");
+    const out = await refusedFileEndingWith(model, "sales-api/routes.ts");
+    expect(await refusedFileEndingWith(model, "/dispatch.ts")).toContain(
+      'if (!(false)) throw new ForbiddenError("Forbidden: find all");',
     );
-    expect(out).toContain('if (!(false)) throw new ForbiddenError("Forbidden: find all");');
     expect(sliceFrom(out, 'operationId: "getOrderById"', "}),")).toContain("403:");
     expect(sliceFrom(out, 'operationId: "listOrders"', "}),")).toContain("403:");
   });

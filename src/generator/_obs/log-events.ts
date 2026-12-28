@@ -184,6 +184,12 @@ export const LogEvents = {
   /** An event found no instance of its own tenant, while a row stored before
    *  instances carried a tenant holds its correlation key: that row is not
    *  resumed, so the event is dropped or starts a new instance. */
+  // A start event for a key that already has an instance.
+  instanceStartSkipped: {
+    event: "workflow_start_skipped",
+    level: "info",
+    fields: ["workflow", "event_type", "key"],
+  },
   instanceUnresumed: {
     event: "workflow_instance_unresumed",
     level: "warn",

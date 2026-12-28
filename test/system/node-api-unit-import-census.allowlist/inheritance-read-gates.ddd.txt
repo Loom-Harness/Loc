@@ -1,4 +1,0 @@
-inheritance-read-gates.ddd d/fleet-api/crew.routes.ts repository fleet/crew.repository
-inheritance-read-gates.ddd d/fleet-api/routes.ts repository fleet/car.repository
-inheritance-read-gates.ddd d/fleet-api/routes.ts repository fleet/truck.repository
-inheritance-read-gates.ddd d/fleet-api/vehicle.routes.ts repository fleet/vehicle.repository

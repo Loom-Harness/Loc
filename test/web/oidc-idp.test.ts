@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createLocalJWKSet, type JSONWebKeySet, jwtVerify } from "jose";
 import { beforeEach, describe, expect, it } from "vitest";
+import { createOidcProvider } from "../../src/emulation/oidc.js";
 import { jwtPayload, oidcSetup, personaSubject } from "../../web/src/backend/oidc-personas.js";
 import { bootPlan } from "../../web/src/build/boot-plan.js";
 import { composeServiceEnv } from "../../web/src/build/deployables.js";
@@ -95,6 +96,37 @@ describe("oidcSetup — the realm and personas a boot hands the identity provide
     // `id: guid` reads `sub`, which the verifier accepts only as a UUID.
     expect(String(admin?.claims.sub)).toMatch(UUID);
     expect(personaSubject("demo")).not.toBe(personaSubject("demo-admin"));
+  });
+
+  it("mints the audience in the claim the realm's mapper names", async () => {
+    const files = await generateSystemFiles(`
+system Shop {
+  user { id: string }
+  auth { provider: cognito  enforcement: opt }
+  subdomain D { context C has handlers { aggregate Item is optimisticallyConcurrent { name: string } } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+}`);
+    const list = [...files].map(([path, content]) => ({ path, content }));
+    const setup = oidcSetup(list, ["api"], () => ({ OIDC_ISSUER: ISSUER }))!;
+    expect(setup.realms).toEqual([
+      {
+        issuer: ISSUER,
+        clientId: "shop-app",
+        audience: "shop-app",
+        audienceClaim: "client_id",
+        tokenUse: "access",
+      },
+    ]);
+    const provider = createOidcProvider();
+    provider.configure(setup);
+    const tokens = await provider.mint({ persona: "demo" });
+    const access = jwtPayload(tokens.access_token);
+    expect(access).toMatchObject({ client_id: "shop-app", token_use: "access" });
+    expect(access).not.toHaveProperty("aud");
+    expect(jwtPayload(tokens.id_token)).toMatchObject({ aud: "shop-app", token_use: "id" });
   });
 
   it("is null for a system without a dev realm", () => {

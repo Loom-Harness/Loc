@@ -1,2 +1,0 @@
-event-stream.ddd d/banking-api/routes.ts repository banking/account.repository
-event-stream.ddd d/banking-api/routes.ts repository banking/card.repository

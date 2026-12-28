@@ -22,6 +22,7 @@
 // unconditionally would satisfy every positive assertion.
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -54,7 +55,7 @@ async function fileEndingWith(platform: string, gate: string, suffix: string): P
   const files = await generateSystemFiles(withPlurals(system(platform, gate)));
   {
     const text = dotnetFile(files, suffix);
-    if (text !== undefined) return text;
+    if (text !== undefined) return writeOutRefusals(text);
   }
   throw new Error(`no generated file ending with ${suffix} (platform ${platform})`);
 }
@@ -138,9 +139,8 @@ const NODE_GUARD =
 
 describe("folded projection `requires` gate", () => {
   it("node: gates BOTH read-model routes, each before its read", async () => {
-    const routes = await fileEndingWith("node", GATE, "sales-api/routes.ts");
     const dispatch = await fileEndingWith("node", GATE, "orders/dispatch.ts");
-    const list = routes.slice(routes.indexOf('operationId: "listOrderBook"'));
+    const list = dispatch.slice(dispatch.indexOf("export async function pageListOrderBook("));
     expect(list.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
     expect(list.indexOf("await readOrderBookPage(work, ")).toBeGreaterThan(
       list.indexOf(NODE_GUARD),

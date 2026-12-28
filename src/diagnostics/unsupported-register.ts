@@ -126,15 +126,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#7261",
   },
   {
-    code: "loom.disclosure-dead-letter-unsupported",
-    kind: "gap",
-    site: "src/ir/validate/checks/read-observe-checks.ts#validateDisclosures",
-    what:
-      "a disclosure-audited context that opens its dead letters while a parked event holds a " +
-      "`sensitive(…)` field: a read of a dead letter's `payload` is not recorded",
-    mission: "#8376",
-  },
-  {
     code: "loom.datasource-several-databases-unsupported",
     kind: "gap",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",
@@ -892,8 +883,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     code: "loom.auth-provider-unsupported",
     kind: "scope",
     site: "src/language/validators/auth.ts#checkAuthBlock",
-    what: "`provider: cognito` (its access token names the client in `client_id`, not `aud`) and `provider: google` (an opaque access token)",
-    mission: "#8760",
+    what: "`provider: google`: its access token is opaque, so no server can check it",
     verified: true,
   },
 ];

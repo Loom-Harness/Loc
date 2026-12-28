@@ -1,3 +1,0 @@
-ref-collection-service.ddd d/matching-api/routes.ts repository matching/match.repository
-ref-collection-service.ddd d/matching-api/routes.ts repository matching/provider.repository
-ref-collection-service.ddd d/matching-api/routes.ts repository matching/speciality.repository

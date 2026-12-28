@@ -28,6 +28,7 @@ import {
 } from "../render-module-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { T } from "../ts-symbols.js";
+import { tsAndOperand, tsNot } from "../ts-syntax.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
 
 // ---------------------------------------------------------------------------
@@ -119,8 +120,8 @@ function renderValueObject(
   // taxonomy (400), never as an unclassified 500.
   const invariants = v.invariants.map((inv) => {
     const check = inv.guard
-      ? `if ((${expr(inv.guard)}) && !(${expr(inv.expr)}))`
-      : `if (!(${expr(inv.expr)}))`;
+      ? `if (${tsAndOperand(expr(inv.guard), inv.guard)} && ${tsNot(expr(inv.expr))})`
+      : `if (${tsNot(expr(inv.expr))})`;
     const text = ruleText(inv);
     // The rule carries the same `code` the wire rung does (its identity key, or
     // the generic key of an unnamed rule), and a named one the values it read,

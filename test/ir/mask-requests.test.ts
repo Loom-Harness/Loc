@@ -57,4 +57,42 @@ describe("field rules follow a request through every body it runs", () => {
     const block = statements.find((s) => s.kind === "with-user")!;
     expect(gatesIn("", block.body)).toEqual([`<Row${shape!.i}x.paz`]);
   });
+
+  // The handler a workflow sends to may stand in another context, under that context's names.
+  const acrossContexts = (sends: string) => `system X {
+    roles { hr staff }  user { id: guid  role: string }  auth { provider: keycloak  enforcement: opt }
+    subdomain D {
+      context C has handlers {
+        aggregate Emp is optimisticallyConcurrent {
+          n: int  pay: int mask unless currentUser.role == hr
+          create(n: int, pay: int) { }
+          operation setN(k: int) { n := k }
+          operation copy() { pay := n }
+        }
+        published command SetN { emp: Emp id  k: int }
+        published command Copy { emp: Emp id }
+        commandHandler SetN(c: SetN) { let e = Emp.get(c.emp)  e.setN(c.k) }
+        commandHandler Copy(c: Copy) { let e = Emp.get(c.emp)  e.copy() }
+      }
+      context F has handlers { workflow Flow { create(emp: C.Emp id, k: int) { ${sends} } } }
+    }
+    storage pg { type: postgres }
+    resource st { for: C, kind: state, use: pg }
+    resource sf { for: F, kind: state, use: pg }
+    deployable d {
+      platform: node  contexts: [C, F]  dataSources: [st, sf]  serves: none  port: 4000
+      auth: required
+    }
+  }`;
+
+  it.each([
+    ["one command", "send C.SetN { emp: emp, k: k }", []],
+    ["two commands", "send C.SetN { emp: emp, k: k }  send C.Copy { emp: emp }", ["Flow<Emp.pay"]],
+  ])("a workflow that sends %s to another context", async (_, sends, gates) => {
+    const loaded = await loadMigratableSource(acrossContexts(sends));
+    if ("error" in loaded) throw new Error(JSON.stringify(loaded.error));
+    const flow = loaded.loom.systems[0]!.subdomains[0]!.contexts.find((c) => c.name === "F")!
+      .workflows[0]!;
+    expect(gatesIn("Flow", flow.creates[0]!.statements)).toEqual(gates);
+  });
 });

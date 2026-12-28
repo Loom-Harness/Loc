@@ -89,10 +89,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "a shipped pack's field template binds its path or test id through a site the row binder does not rewrite; every shipped pack's dynamic rows render in the form-spec census and the walker suites, so only a new pack template shape reaches it",
   },
 
-  "src/generator/_frontend/form-text-runtime.ts#withFormTextImports": {
-    invariant:
-      'Every schema module it is applied to (the React/Vue/Svelte api and workflows modules) opens with the `import { z } from "zod";` line it inserts after; no .ddd input reaches the throw.',
-  },
   "src/generator/_frontend/gate-expr.ts#renderGateExpr": {
     guardedBy: ["loom.page-gate-not-client-evaluable"],
     note: "firstNonUiGateNode mirrors the renderer arm-for-arm and every renderGateExpr call site renders a page.requires, which validatePageGates checks for every page of every ui.",
@@ -123,7 +119,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every other expression kind (enumerated explicitly) is rejected by toastMessageProblem, which mirrors renderMessageExpr arm for arm.",
   },
 
-  "src/generator/_frontend/routes-module.ts#use": {
+  "src/generator/_frontend/routes-module.ts#place": {
     invariant:
       "Every schema a route's answer spells is an `<Entity>Response`, a value-object or enum `<Name>Schema` or the audit-entry schema.  Each is exported by the api module of the aggregate that owns it, or declared from the contract's enums, value objects and records (`routesModuleScope`): a handler's return type is a declared record, value object or scalar of a served context.",
   },
@@ -281,6 +277,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_imports/ts.ts#expandDeclSlots$2": {
     invariant:
       "A module offers every enum and value object its contexts can name, and `zodFor` spells a schema only through `wireSchemaRef`, so a local reference always has a declaration; an emitter that offers too little, or one name twice, is an authoring mistake the corpus diff and emitted-symbol-binding.test.ts reach.",
+  },
+  "src/generator/_imports/ts.ts#plainSymbol": {
+    invariant:
+      "The plain names of a slot are the import clauses a design pack or a walker primitive declares, never text from the model; every shipped pack's clauses are rendered by the corpus diff.",
   },
   "src/generator/_imports/ts.ts#render": {
     invariant:
@@ -1557,11 +1557,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`withAttemptKeys` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
   },
-  "src/generator/react/from-contract.ts#generateReactFromContract": {
+  "src/generator/react/from-contract.ts#reactProject": {
     guardedBy: ["loom.web-deployable-missing-ui"],
     note: "A react deployable without ui:/hosts: is rejected (verified: parse reports the error).",
   },
-  "src/generator/react/from-contract.ts#generateReactFromContract$2": {
+  "src/generator/react/from-contract.ts#reactProject$2": {
     invariant:
       "uiName comes from a resolved Langium cross-reference (an unresolved ui name is a linking error), a project has exactly one system, and the Frontend Contract carries every ui of the system, so the ui is always in the contract's uis. (src/ir/lower/lower-deployment.ts:34-35)",
   },
@@ -1805,15 +1805,23 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive `never` default over the authz-filter discriminated union; tsc guarantees every variant is handled. (src/generator/typescript/repository-find-predicate.ts:222-225)",
   },
 
+  "src/generator/typescript/request-caller.ts#assertCallerFromWork": {
+    invariant:
+      "Where a generated module takes the caller from is the emitter's choice, never the model's; every corpus project is written through the rule, and `request-caller-refusal.test.ts` fires it.",
+  },
   "src/generator/typescript/restricted-imports.ts#assertAllowedImports": {
     invariant:
       "The emitters write every import by a literal path; the migrator, which loads two packages by a computed one, is the named exception.  An operation a model calls `import` or `require` is a declaration, not a call (`restricted-imports.test.ts`).",
   },
   "src/generator/typescript/restricted-imports.ts#assertAllowedImports$2": {
     invariant:
-      "Which module an emitter writes an import into is the emitter's choice, never the model's: a restricted import outside its kinds of module is a generator bug.",
+      "What a repository, a route or the workflow routes may not import is the emitter's choice, never the model's; every corpus project is written through the rule, and `restricted-imports.test.ts` fires it.",
   },
   "src/generator/typescript/restricted-imports.ts#assertAllowedImports$3": {
+    invariant:
+      "Which module an emitter writes an import into is the emitter's choice, never the model's: a restricted import outside its kinds of module is a generator bug.",
+  },
+  "src/generator/typescript/restricted-imports.ts#assertAllowedImports$4": {
     invariant:
       "No emitter exports a restricted name but the barrels of the tables, which the rule admits; the model's own exports are declarations.",
   },
@@ -1824,6 +1832,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/typescript/ts-output.ts#spellingOf": {
     invariant:
       "An emitter defect, not an input: the source map asks only for modules the same emission wrote.",
+  },
+  "src/generator/typescript/typed-bodies.ts#assertTypedBodies": {
+    invariant:
+      "How a body binds an answer is the emitter's choice, never the model's; every corpus project is written through the rule, and `typed-bodies-refusal.test.ts` fires it.",
   },
   "src/generator/vue/from-contract.ts#generateVueFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],
@@ -1872,10 +1884,13 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "A caller passes a literal control name or one `writtenPageControls` lists, and that list holds the four cases of the switch.",
   },
   "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler": {
+    guardedBy: ["loom.handler-one-record", "loom.handler-duplicate"],
+  },
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler$2": {
     invariant:
       "The aggregate is the one the handler's own `X.history(id)` statement names, which lowering resolved in this context; no .ddd input reaches it.",
   },
-  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler$2": {
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler$3": {
     invariant:
       "The paged route is emitted only for a handler `routedPagedRun` names, which is either a row read — an event stream or an audit trail (rendered above the throw) — or a paged run; no .ddd input reaches it.",
   },

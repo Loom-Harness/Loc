@@ -1,2 +1,0 @@
-keyword-named-members.ddd d/words-api/routes.ts repository lexicon/origins.repository
-keyword-named-members.ddd d/words-api/routes.ts repository lexicon/verbs.repository

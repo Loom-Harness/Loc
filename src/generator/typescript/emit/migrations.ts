@@ -3,6 +3,7 @@ import { type ChainPass, chainPasses, passHistories } from "../../../ir/plan/mig
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { MigrationStep, MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
+import { columnNamed } from "../../../ir/util/column-name.js";
 import { splitTransactionalSteps } from "../../../ir/util/migration-steps.js";
 import { refusesAlways } from "../../../ir/util/save-preconditions.js";
 import { builtinDescriptor } from "../../../util/builtin-aggregates.js";
@@ -226,7 +227,7 @@ function renderRuntimeGrants(
           schema: table.schema ?? "public",
           table: table.name,
           revoke,
-          ...(moved ? { columns: moved.map(snake) } : {}),
+          ...(moved ? { columns: moved.map((f) => columnNamed(agg.fields, f)) } : {}),
         });
       }
     }

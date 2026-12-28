@@ -23,7 +23,5 @@ export const aggregateWireRef = (agg: string): string =>
  *  that contains it declares. */
 export const partWireRef = (agg: string, part: string): string =>
   ref(tsNamed(aggregateWireModule(agg), aggregateWireName(part)));
-export const aggregateSnapshotRef = (agg: string): string =>
-  ref(tsNamed(aggregateWireModule(agg), aggregateSnapshotName(agg)));
 export const aggregateShownRef = (agg: string): string =>
   ref(tsNamed(aggregateWireModule(agg), aggregateShownName(agg)));

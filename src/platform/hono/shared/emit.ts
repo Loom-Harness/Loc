@@ -1,4 +1,5 @@
 import { requiredAuth } from "../../../generator/_auth/required-auth.js";
+import { rabbitConsumerQueues } from "../../../generator/_channels/auth.js";
 import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
@@ -18,7 +19,7 @@ import {
   systemHasCrossOrgEmits,
   partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
-import { deliveryRows } from "../../../ir/plan/delivery.js";
+import { deliveryRows, listenerRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
@@ -52,6 +53,7 @@ import {
   systemPrincipalIdValue,
   systemSlots,
 } from "../../../ir/plan/principal-copy.js";
+import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences, stateReferences, workflowHolders } from "../../../ir/plan/ref-scope.js";
 import {
@@ -68,6 +70,7 @@ import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import { projectPackageName } from "../../../util/system-namespace.js";
 import { nodeHasDomainFloorMessages } from "./domain-floor.js";
+import { REFUSAL_TITLES } from "./problem-responses.js";
 // This orchestrator (project assembly: which files, framework wiring,
 // package.json/Dockerfile) is backend-specific, so it lives with the
 // Hono platform surface and drives the shared neutral emitter library
@@ -89,6 +92,7 @@ import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
 import type { SourceMapRecorder } from "../../../generator/_trace/sourcemap.js";
 import { buildAggregateWireFile } from "../../../generator/typescript/aggregate-wire.js";
 import {
+  buildBaseQueryFile,
   buildBaseReaderFile,
   buildBaseRoutesFile,
   buildBaseUnionFile,
@@ -178,9 +182,12 @@ import {
   resourceModule,
   routesApiOf,
   schedulerFile,
+  workflowModule,
 } from "../../../generator/typescript/layout.js";
 import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
 import {
+  integerFunctions,
+  renderIntegers,
   renderStoredNumbers,
   storedNumberFunctions,
   TS_NUMERIC,
@@ -191,7 +198,6 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
-import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
 import { buildEmbeddedRepositoryFile } from "../../../generator/typescript/repository-embedded-builder.js";
@@ -247,7 +253,8 @@ import {
   workflowNotices,
 } from "../../../ir/plan/read-model-notices.js";
 import { hasReadObservers } from "../../../ir/plan/read-observers.js";
-import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
+import { reachedWorkflowStarts, sentHandler } from "../../../ir/plan/route-handler.js";
 import { mountRounds } from "../../../ir/plan/route-order.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { servicePrincipals, usesWithUser } from "../../../ir/plan/service-principals.js";
@@ -364,7 +371,7 @@ import { bindTenantStatesLine, renderClosedOrgDelivery } from "./closed-org-buil
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { renderEffectKeys } from "./effect-key-builder.js";
-import { raisesNotImplemented } from "./error-ladder.js";
+import { raisesNotImplemented, renderErrorAnswers } from "./error-ladder.js";
 import {
   buildContextBusFile,
   buildContextDispatchFile,
@@ -404,8 +411,13 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
-import { buildWorkflowsFile, type SentRecord, startKeys } from "./workflow-builder.js";
-import { answerRecords, resultRevival, structuralResultTs } from "./workflow-send-builder.js";
+import {
+  buildWorkflowsFile,
+  type SentRecord,
+  startKeys,
+  workflowBodiesFile,
+} from "./workflow-builder.js";
+import { answerShapes, resultInDomain } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
 /** The member of the principal naming the tenant it works in: the operating
@@ -683,7 +695,13 @@ export class ForbiddenError extends Error {
  *  HTTP 409 (Conflict — the request is well-formed and authorized,
  *  but the aggregate's current state disallows it). */
 export class DisallowedError extends Error {
-  constructor(message: string) { super(message); this.name = "DisallowedError"; }
+  /** The refusal's wire code: the state gate's, or a more exact one. */
+  readonly problemCode: string;
+  constructor(message: string, problemCode: string = ${JSON.stringify(wireCode("state-gate"))}) {
+    super(message);
+    this.name = "DisallowedError";
+    this.problemCode = problemCode;
+  }
 }
 ${
   emitNotImplemented
@@ -822,6 +840,25 @@ export const ProblemDetails = z.object({
   params: z.record(z.string(), z.unknown()).nullish(),
   errors: z.array(z.object({ pointer: z.string(), message: z.string(), code: z.string().nullish(), params: z.record(z.string(), z.unknown()).nullish() })).nullish(),
 }).openapi("ProblemDetails");
+
+const REFUSALS = {
+${REFUSAL_TITLES.map(([status, title]) => `  ${status}: ${JSON.stringify(title)},`).join("\n")}
+} as const;
+
+interface ProblemResponse {
+  description: string;
+  content: { "application/problem+json": { schema: typeof ProblemDetails } };
+}
+
+/** The refusals a route declares beside its success, each with a problem body:
+ *  \`...problems(404, 422)\` in its \`responses\`. */
+export function problems<Status extends keyof typeof REFUSALS>(...statuses: Status[]): Record<Status, ProblemResponse> {
+  const content = { "application/problem+json": { schema: ProblemDetails } };
+  const responses = statuses.map(
+    (status): [Status, ProblemResponse] => [status, { description: REFUSALS[status], content }],
+  );
+  return Object.fromEntries(responses) as Record<Status, ProblemResponse>;
+}
 
 /** RFC 6901 JSON pointer from a Zod issue path.  Empty path → empty
  *  pointer (\`""\`, "the whole document").  Segments are slash-joined;
@@ -1085,6 +1122,10 @@ ${limits ? LIMIT_BODY_TS : ""}${rawBody ? RAW_BODY_TS : ""}`;
 
 /** The ceiling every request body stands under (`src/ir/plan/body-limit.ts`). */
 const LIMIT_BODY_TS = `
+/** A size as a person reads it: whole or tenths of a megabyte, else bytes. */
+const sizeOf = (bytes: number): string =>
+  bytes < 104858 ? \`\${bytes} bytes\` : \`\${Math.round(bytes / 104857.6) / 10} MB\`;
+
 /** Refuses a body over \`maxFor(path)\` bytes with ${RAW_BODY_TOO_LARGE}: by its Content-Length, or by
  *  counting where it has none, and then no more than the maximum is held.
  *  It stands before every reader of the body, the ones ahead of sign-in included. */
@@ -1094,7 +1135,7 @@ export function limitBody(maxFor: (path: string) => number): MiddlewareHandler {
     if (raw.body === null) return next();
     const max = maxFor(c.req.path);
     const tooLarge = (): HTTPException =>
-      new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The request body is larger than \${max} bytes.\` });
+      new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The request body is larger than \${sizeOf(max)}.\` });
     const length = raw.headers.get("Content-Length");
     if (length !== null) {
       if (Number(length) > max) throw tooLarge();
@@ -1579,6 +1620,14 @@ export function generateTypeScriptForContexts(
           (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
         ),
   );
+  // Plus the listener rows the broker consumer writes: the listeners' guards
+  // and the outbox module read the one table.
+  for (const ev of usingMikro ? [] : chPlan.queuedFromBroker) {
+    delivery.set(ev, [
+      ...(delivery.get(ev) ?? []),
+      ...listenerRows(chPlan, contexts, system.sys, ev),
+    ]);
+  }
   // Some hosted event is durable (a hosted channel carries it, or a listener
   // consumes it): the deployable maps the outbox table.
   const durableEvents = chPlan.hostedDurable.size > 0;
@@ -1696,19 +1745,20 @@ export function generateTypeScriptForContexts(
     return database === undefined ? {} : { database };
   };
   const sentRecords = new Map<string, SentRecord>();
-  /** The contexts with the records their answers are spelled by. */
-  const answerContexts = contexts.map((c) => ({ ...c, payloads: answerRecords(c) }));
+  const answers = answerShapes(contexts);
   const recordEntry = (ctx: EnrichedBoundedContextIR, record: string, fn: string): void => {
     const payload = ctx.payloads.find((p) => p.name === record);
     const returnType = handlerFor(ctx, record)?.returnType;
+    const sent = sentHandler(ctx, record);
+    const patched = sent?.kind === "command" ? handlerPatchedFields(ctx, sent.handler) : undefined;
     sentRecords.set(`${ctx.name}.${record}`, {
       module: dispatchModule(ctx.name),
       fn,
       fields: payload?.fields ?? [],
+      ...(patched?.size ? { patched } : {}),
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
-      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx, answerRecords(ctx)) } : {}),
-      ...resultRevival(returnType, answerContexts),
+      ...resultInDomain(returnType, answers),
     });
   };
   for (const ctx of contexts)
@@ -1731,19 +1781,12 @@ export function generateTypeScriptForContexts(
     const ctx = contexts.find((c) => c.name === start.context)!;
     const answer = startAnswer(start);
     sentRecords.set(`${start.context}.${start.record}`, {
-      module: NODE_MODULES.workflows,
+      module: workflowModule(start.context, start.workflow.name),
       fn: `dispatch${start.record}`,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
       ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
       ...databaseOfRecord(start.context),
-      ...(answer.kind === "result"
-        ? {
-            resultTs: structuralResultTs(answer.type, ctx, answerRecords(ctx)),
-            ...resultRevival(answer.type, answerContexts),
-          }
-        : answer.kind === "instance-id"
-          ? { resultTs: renderModuleType(answer.type) }
-          : {}),
+      ...(answer.kind === "result" ? resultInDomain(answer.type, answers) : {}),
     });
   }
   // A start is keyed when its body keys an outside effect (an api call, a port
@@ -1766,15 +1809,12 @@ export function generateTypeScriptForContexts(
   // `http/workflows.ts` also carries the outbox machinery, so a deployable
   // with an outbox tier and no workflow still emits it.
   if (merged.workflows.length > 0 || chPlan.hasOutbox) {
-    // Only collected when a recorder is actually threaded in — a
+    // Fragments are only collected when a recorder is actually threaded in — a
     // no-sourcemap run pays no per-statement bookkeeping cost.
-    // `http/workflows.ts` pools every workflow, so it never gets a
-    // whole-file region — only these fragment-only statement regions.
-    const workflowOpFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
-    const workflowsContent = buildWorkflowsFile(
+    const workflowFiles = buildWorkflowsFile(
       merged,
       systemTables,
-      workflowOpFragments,
+      sourcemap !== undefined,
       resolveStreamContext,
       usingMikro,
       authRequired,
@@ -1788,8 +1828,24 @@ export function generateTypeScriptForContexts(
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
       settles,
+      chPlan.queuedFromBroker,
     );
-    out.set(NODE_FILES.workflows, workflowsContent);
+    out.set(NODE_FILES.workflows, workflowFiles.host);
+    for (const bodies of workflowFiles.bodies) {
+      const path = contextFiles(bodies.context).workflow(bodies.workflow);
+      out.set(path, workflowBodiesFile(bodies));
+      if (!sourcemap || !bodies.fragments) continue;
+      const spelling = out.spellingOf(path);
+      for (const frag of bodies.fragments)
+        sourcemap.fragment(
+          path,
+          spelling.reserved,
+          spellMarkers(frag.fragmentText),
+          frag.subRegions,
+          undefined,
+          spelling,
+        );
+    }
     // The instances a workflow's own routes answer, where no record says the same.
     const wires = merged.workflows
       .filter((wf) => answersInstance(wf, merged) && !instanceRecord(wf, merged))
@@ -1807,21 +1863,8 @@ export function generateTypeScriptForContexts(
         `// Auto-generated.  Do not edit by hand.\n${wires.join("\n\n")}\n`,
       );
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
-    if (workflowsContent.includes("export function startOutboxRelay(")) {
+    if (workflowFiles.host.includes("export function startOutboxRelay(")) {
       out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
-    }
-    if (sourcemap && workflowOpFragments) {
-      const spelling = out.spellingOf(NODE_FILES.workflows);
-      for (const frag of workflowOpFragments) {
-        sourcemap.fragment(
-          NODE_FILES.workflows,
-          spelling.reserved,
-          spellMarkers(frag.fragmentText),
-          frag.subRegions,
-          undefined,
-          spelling,
-        );
-      }
     }
   }
   // A store module, and the vocabulary it is opened with once per project.
@@ -1946,6 +1989,7 @@ export function generateTypeScriptForContexts(
   for (const { ctx, dispatch } of dispatchFiles) {
     if (!dispatch) continue;
     out.set(dispatch.path, dispatch.content);
+    if (dispatch.entries.length === 0) continue;
     const bus = buildContextBusFile(ctx, dispatch.entries);
     out.set(bus.path, bus.content);
   }
@@ -2250,6 +2294,9 @@ export function generateTypeScriptForContexts(
         usingMikro,
         admits: admission?.membership !== undefined,
         seats: membershipSeats,
+        cached: cachedReads.find(
+          (r) => r.aggregate === membership.aggregate.name && r.context === membership.context.name,
+        ),
       }),
     );
   }
@@ -2641,9 +2688,17 @@ export function generateTypeScriptForContexts(
       if (routedPolymorphicRead(base, ctx)) {
         place(
           ctx.name,
+          "base-query",
+          base.name,
+          buildBaseQueryFile(base, masked, ctx),
+          base.origin,
+          baseConstruct,
+        );
+        place(
+          ctx.name,
           "http-routes",
           base.name,
-          buildBaseRoutesFile(base, read, masked, ctx),
+          buildBaseRoutesFile(base, read, ctx),
           base.origin,
           baseConstruct,
         );
@@ -2688,9 +2743,17 @@ export function generateTypeScriptForContexts(
       if (routedPolymorphicRead(base, ctx)) {
         place(
           ctx.name,
+          "base-query",
+          base.name,
+          buildBaseQueryFile(base, masked, ctx),
+          base.origin,
+          baseConstruct,
+        );
+        place(
+          ctx.name,
           "http-routes",
           base.name,
-          buildBaseRoutesFile(base, read, masked, ctx),
+          buildBaseRoutesFile(base, read, ctx),
           base.origin,
           baseConstruct,
         );
@@ -2750,7 +2813,8 @@ export function generateTypeScriptForContexts(
         apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
       }),
   );
-  // The multi-row writes a drizzle save makes.
+  // What a save writes, compared with the stored rows, and the multi-row writes of a drizzle one.
+  out.set(NODE_FILES.changes, kitFile("node", NODE_FILES.changes));
   if (system.deployable.persistence !== "mikroorm") {
     out.set(NODE_FILES.batch, kitFile("node", NODE_FILES.batch));
   }
@@ -3003,6 +3067,23 @@ export function generateTypeScriptForContexts(
   if ([...out.values()].some((text) => text.includes(isolationModule)))
     out.set(NODE_FILES.routeIsolation, kitFile("node", NODE_FILES.routeIsolation));
 
+  // The error answers ship where a router uses them.
+  if (
+    [...out.values()].some((text) =>
+      text.includes(`${NODE_FILES.errorAnswers.replace(/\.ts$/, "")}"`),
+    )
+  ) {
+    out.set(
+      NODE_FILES.errorAnswers,
+      renderErrorAnswers({
+        contexts,
+        externBody: emitNotImplemented,
+        referencedDelete: handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
+        rateLimited: contexts.some((c) => rateLimitsOf(c).length > 0),
+      }),
+    );
+  }
+
   // The write-only marks ship where a schema has such a member, the `json` schema
   // where a request carries one, the reply writer where a route has a `reply { … }`
   // block, `serve()` where there is a route, and the refused commit's answer where an
@@ -3013,6 +3094,7 @@ export function generateTypeScriptForContexts(
     NODE_FILES.reply,
     NODE_FILES.route,
     NODE_FILES.refusedCommit,
+    NODE_FILES.sqlState,
   ]) {
     const module = `/${file.replace(/\.ts$/, "")}"`;
     if ([...out.values()].some((text) => text.includes(module)))
@@ -3077,7 +3159,9 @@ export function generateTypeScriptForContexts(
         orglessEventNames(system.sys),
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
+        usingMikro ? undefined : chPlan.queuedFromBroker,
         merged,
+        rabbitConsumerQueues(system.sys),
       ),
     );
   }
@@ -3100,6 +3184,8 @@ export function generateTypeScriptForContexts(
 
   const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));
   if (storedNumbers.size > 0) out.set(NODE_FILES.storedNumbers, renderStoredNumbers(storedNumbers));
+  const integers = new Set([...out.values()].flatMap(integerFunctions));
+  if (integers.size > 0) out.set(NODE_FILES.integers, renderIntegers(integers));
 
   // A `long` has its JSON form from this module, so the app loads it first.
   if ([...contexts, system.sys.user].some(holdsLong)) {
@@ -3193,6 +3279,7 @@ export function generateTypeScriptForContexts(
     // reactor or fold consumes (in any hosted context), or a wired binding
     // carries (the relay publishes it).  Persistence-neutral.
     outboxRelay: chPlan.hasOutbox,
+    queuesConsumed: !usingMikro && chPlan.queuedFromBroker.size > 0,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
     sendResultPurge,
@@ -3726,14 +3813,16 @@ function renderHonoBootMigrate(
     "// carries (`code`, `detail`, `constraint`).  drizzle's message is",
     "// `Failed query: <sql>: <reason>`; the detail — e.g. `Key (number)=(T-1) is",
     "// duplicated` on a unique index over existing rows — lives on the wrapped",
-    "// driver error, so the migration_failed line must walk to it.",
+    "// driver error, so the migration_failed line must walk to it.  It quotes the",
+    "// row's values, so only the columns are named.",
     "function bootMigrationError(err: unknown): string {",
     "  const parts: string[] = [];",
     "  for (let cause: unknown = err; cause instanceof Error; cause = cause.cause) {",
     "    const pg = cause as { code?: unknown; detail?: unknown; constraint?: unknown };",
     "    let part = cause.message;",
     '    if (typeof pg.code === "string") part += ` [${pg.code}]`;',
-    '    if (typeof pg.detail === "string") part += ` detail: ${pg.detail}`;',
+    '    const key = typeof pg.detail === "string" ? /^Key \\((.*?)\\)=/.exec(pg.detail)?.[1] : undefined;',
+    "    if (key !== undefined) part += ` key: (${key})`;",
     '    if (typeof pg.constraint === "string") part += ` constraint: ${pg.constraint}`;',
     "    parts.push(part);",
     "  }",
@@ -3817,6 +3906,8 @@ interface ProjectEntryConfig {
   readonly hasRealtime: boolean;
   readonly hasTimers: boolean;
   readonly hasChannels: boolean;
+  /** The broker consumer writes listener rows (`queueConsumedDelivery`). */
+  readonly queuesConsumed: boolean;
   /** The replicas pass completion notices over this binding (`noticeBackplane`). */
   readonly noticeBackplane?: { csName: string; subject: string };
   readonly hasChannelConsumers: boolean;
@@ -3876,6 +3967,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     hasTimers,
     hasChannels,
     hasChannelConsumers,
+    queuesConsumed,
     noticeBackplane: backplane,
     timerTicksOverBroker,
     inProcessDispatcherEmitted,
@@ -4092,9 +4184,14 @@ ${
   hasChannelConsumers
     ? // Awaited before `bootApp` resolves, so before `serve()`: the port
       // opens — and /ready answers 200 — only once every binding is
-      // subscribed.  An envelope published into the gap is dropped by the
+      // subscribed, or its broker found to be away (it is then subscribed when
+      // the broker is back).  An envelope published into the gap is dropped by the
       // broker on an ephemeral channel and never redelivered.
-      `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar});\n`
+      `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar}${
+        queuesConsumed
+          ? `, (event, id) => ${ref(tsNamed(NODE_MODULES.workflows, "queueConsumedDelivery"))}(db, event, id)`
+          : ""
+      });\n`
     : ""
 }${
   outboxRelay

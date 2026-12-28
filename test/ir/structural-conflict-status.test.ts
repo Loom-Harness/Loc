@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -65,39 +66,36 @@ describe("structural-conflict status — app-wide fold (enrichment)", () => {
 });
 
 describe("structural-conflict status — Hono route translation", () => {
-  const orderRoutes = async (apiBody: string) => {
+  const errorAnswers = async (apiBody: string) => {
     const files = await generateSystemFiles(SYS(apiBody));
-    return [...files.entries()].find(([p]) => p.endsWith("order.routes.ts"))?.[1] ?? "";
+    return [...files.entries()].find(([p]) => p.endsWith("platform/error-answers.ts"))?.[1] ?? "";
   };
 
   const apiRoutes = async (apiBody: string) => {
     const files = await generateSystemFiles(SYS(apiBody));
-    return [...files.entries()].find(([p]) => p.endsWith("sales-api/routes.ts"))?.[1] ?? "";
+    const routes = [...files.entries()].find(([p]) => p.endsWith("sales-api/routes.ts"))?.[1];
+    return writeOutRefusals(routes ?? "");
   };
 
   it("emits the hardcoded 409 for the unique + when arms with no override (byte-identical default)", async () => {
-    const routes = await orderRoutes("");
+    const routes = await errorAnswers("");
     expect(routes).toContain(
       'return problem(409, "Conflict", "A resource with these values already exists.", "problem.unique-conflict");',
     );
-    expect(routes).toContain(
-      'return problem(409, "Disallowed", err.message, "problem.state-gate");',
-    );
+    expect(routes).toContain('return problem(409, "Disallowed", err.message, err.problemCode);');
     // The when-gated operation route declares 409 in OpenAPI (unchanged default).
     expect(await apiRoutes("")).toMatch(/409: \{ description: "Conflict"/);
   });
 
   it("retargets both the runtime arm and the OpenAPI declaration under an override", async () => {
-    const routes = await orderRoutes(
+    const routes = await errorAnswers(
       "{ httpStatus UniquenessConflict -> 422 httpStatus Disallowed -> 423 }",
     );
     // Runtime arms move to the overridden status.
     expect(routes).toContain(
       'return problem(422, "Conflict", "A resource with these values already exists.", "problem.unique-conflict");',
     );
-    expect(routes).toContain(
-      'return problem(423, "Disallowed", err.message, "problem.state-gate");',
-    );
+    expect(routes).toContain('return problem(423, "Disallowed", err.message, err.problemCode);');
     // The `problem` helper's status union widens to exactly the emitted set.
     // Versioning is default-on (M-T3.4), so the update path's ConcurrencyConflict
     // arm keeps 409 in the union (only Uniqueness/Disallowed were overridden).

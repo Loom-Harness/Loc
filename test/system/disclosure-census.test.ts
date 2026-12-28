@@ -190,12 +190,14 @@ describe("disclosure census", () => {
             }
           }
           for (const ctx of contexts) {
-            const answered = maskedAnswers(ctx);
+            const answered = maskedAnswers(ctx, contexts);
             copies += answered.length;
             expectListed(
               `${id} ${ctx.name} copies`,
               answered.map((a) => `${a.unit}<${a.via}`),
-              new Set(copiedDisclosures(ctx).map((c) => `${c.unit}<${c.owner}.${c.field}`)),
+              new Set(
+                copiedDisclosures(ctx, contexts).map((c) => `${c.unit}<${c.owner}.${c.field}`),
+              ),
             );
           }
         }

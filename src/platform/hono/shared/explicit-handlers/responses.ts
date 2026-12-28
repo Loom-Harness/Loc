@@ -11,7 +11,7 @@ import {
   unionMemberObjects,
   unionMembers,
 } from "../../../../generator/_payload/union-wire.js";
-import { authModule, routesModule } from "../../../../generator/typescript/layout.js";
+import { routesModule } from "../../../../generator/typescript/layout.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { eventStreamUnionAggregate } from "../../../../ir/plan/event-stream.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
@@ -29,6 +29,7 @@ import {
 import { EVENT_STREAM_META_FIELDS } from "../../../../util/event-stream.js";
 import { UndeclaredNameError } from "../../../../util/undeclared-name.js";
 import { MASK_USER } from "../handler-answer.js";
+import { problemResponseLines, refusalLine } from "../problem-responses.js";
 import {
   type EntitySchemaName,
   RESPONSE_UUID,
@@ -38,16 +39,9 @@ import {
 import { pathParamZod } from "./request.js";
 import type { Handler } from "./shared.js";
 
-/** The principal a masked answer is redacted for, bound where the body runs: read
- *  off the request in a route, the entry's own `currentUser` in a dispatch. */
-export function maskBind(masked: boolean, host: "route" | "dispatch"): string[] {
-  if (!masked) return [];
-  const user =
-    host === "dispatch"
-      ? "currentUser"
-      : `(__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`;
-  return [`    const ${MASK_USER} = ${user} ?? null;`];
-}
+/** The principal a masked answer is redacted for, bound where the body runs. */
+export const maskBind = (masked: boolean): string[] =>
+  masked ? [`    const ${MASK_USER} = currentUser ?? null;`] : [];
 
 /** The workflow instance read a handler returns, if it returns one. */
 export function returnedInstanceRead(
@@ -226,13 +220,21 @@ export function routedProblemResponseLines(
   route: RouteIR,
   h: Handler,
   ctx: EnrichedBoundedContextIR,
+  /** The statuses an error arm answers with a body of its own. */
+  declared: ReadonlySet<number> = new Set(),
 ): string[] {
+  const statuses = routedErrorStatuses(route, h, ctx).filter((s) => !declared.has(s));
   const notFound = wireStatus("not-found", ctx.structuralErrorStatuses);
-  return routedErrorStatuses(route, h, ctx).map((s) => {
-    const description =
-      s === notFound ? wireTitle("not-found", ctx.structuralErrorStatuses) : reasonPhrase(s);
-    return `      ${s}: { description: ${JSON.stringify(description)}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`;
-  });
+  const title = wireTitle("not-found", ctx.structuralErrorStatuses);
+  if (!statuses.includes(notFound) || title === reasonPhrase(notFound))
+    return problemResponseLines("      ", statuses);
+  return [
+    refusalLine("      ", notFound, title),
+    ...problemResponseLines(
+      "      ",
+      statuses.filter((s) => s !== notFound),
+    ),
+  ];
 }
 
 /** The kit's reply writer of a plan (`platform/reply.ts`), and what it is told, as a

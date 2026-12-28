@@ -1,1 +1,0 @@
-resources.ddd d/a/routes.ts repository sales/order.repository

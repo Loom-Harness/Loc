@@ -42,8 +42,9 @@ async function enriched(wf: string, extra = "") {
   return enrichLoomModel(lowerModel(model));
 }
 
-async function codes(wf: string, extra = ""): Promise<string[]> {
-  const { model } = await parseString(SYS(wf, extra), { validate: false });
+async function codes(wf: string, extra = "", answers = ""): Promise<string[]> {
+  const source = SYS(wf, extra).replace("create(c: C)", `create(c: C)${answers}`);
+  const { model } = await parseString(source, { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => /findall/.test(d.code ?? ""))
     .map((d) => `${d.severity}:${d.code}`);
@@ -88,13 +89,18 @@ describe("Repo.findAll(<Criterion>) — lowering + enrich", () => {
 });
 
 describe("Repo.findAll(<Criterion>) — validation", () => {
-  it("a bounded (paged) findAll is clean; an unbounded one warns", async () => {
-    expect(await codes(`let xs = Order.all(ActiveOrder, page: { offset: 0, limit: 10 })`)).toEqual(
+  it("an answered list warns unless it is paged", async () => {
+    const answered = (page: string) =>
+      codes(`let xs = Order.all(ActiveOrder${page}) return xs`, "", ": Order[]");
+    expect(await answered(", page: { offset: 0, limit: 10 }")).toEqual([]);
+    expect(await answered("")).toEqual(["warning:loom.findall-no-page"]);
+  });
+
+  it("a list the body works through itself needs every row, so it does not warn", async () => {
+    expect(await codes(`let xs = Order.all(ActiveOrder)`)).toEqual([]);
+    expect(await codes(`let xs = Order.all(ActiveOrder) return xs.count()`, "", ": int")).toEqual(
       [],
     );
-    expect(await codes(`let xs = Order.all(ActiveOrder)`)).toEqual([
-      "warning:loom.findall-no-page",
-    ]);
   });
 
   it("rejects an unknown criterion, a non-aggregate candidate, and arity mismatch", async () => {
@@ -124,7 +130,7 @@ describe("Repo.findAll(<Criterion>) — Hono emission", () => {
   it("emits the reified predicate fn, the run method, and the workflow call", async () => {
     const files = await generateSystemFiles(SYS(`let regional = Order.all(InRegion(c.region))`));
     const repo = [...files].find(([k]) => /order\.repository\.ts$/.test(k))?.[1] ?? "";
-    const wf = [...files].find(([k]) => /workflows\.ts$/.test(k))?.[1] ?? "";
+    const wf = [...files].find(([k]) => /\.workflow\.ts$/.test(k))?.[1] ?? "";
     expect(repo).toContain("const inRegionCriterion = (rgn: string) =>");
     expect(repo).toContain("async findInRegion(rgn: string, page?:");
     expect(repo).toContain(".where(inRegionCriterion(rgn))");

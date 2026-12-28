@@ -44,11 +44,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.raise.rule.above",
-        "detail": "Above",
+        "detail": "Not met: above",
         "errors": [
           {
             "code": "Shop.Product.raise.rule.above",
-            "message": "Above",
+            "message": "Not met: above",
             "pointer": ""
           }
         ],
@@ -65,11 +65,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.raise.rule.above",
-        "detail": "Above",
+        "detail": "Not met: above",
         "errors": [
           {
             "code": "Shop.Product.raise.rule.above",
-            "message": "Above",
+            "message": "Not met: above",
             "pointer": ""
           }
         ],
@@ -86,11 +86,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Cap.rule.small",
-        "detail": "Small",
+        "detail": "Not met: small",
         "errors": [
           {
             "code": "Shop.Cap.rule.small",
-            "message": "Small",
+            "message": "Not met: small",
             "pointer": ""
           }
         ],
@@ -107,11 +107,11 @@
       "status": 422,
       "body": {
         "code": "Shop.FewThere.rule.few",
-        "detail": "Few",
+        "detail": "Not met: few",
         "errors": [
           {
             "code": "Shop.FewThere.rule.few",
-            "message": "Few",
+            "message": "Not met: few",
             "pointer": ""
           }
         ],
@@ -128,7 +128,7 @@
       "status": 422,
       "body": {
         "code": "problem.domain-floor",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "instance": "/api/rate-in",
         "status": 422,
         "title": "Unprocessable Entity",
@@ -142,11 +142,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.raise.rule.above",
-        "detail": "Above",
+        "detail": "Not met: above",
         "errors": [
           {
             "code": "Shop.Product.raise.rule.above",
-            "message": "Above",
+            "message": "Not met: above",
             "pointer": ""
           }
         ],
@@ -172,11 +172,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.raise.rule.above",
-        "detail": "Above",
+        "detail": "Not met: above",
         "errors": [
           {
             "code": "Shop.Product.raise.rule.above",
-            "message": "Above",
+            "message": "Not met: above",
             "params": {
               "price": 40,
               "to": 5
@@ -201,11 +201,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.raise.rule.above",
-        "detail": "Above",
+        "detail": "Not met: above",
         "errors": [
           {
             "code": "Shop.Product.raise.rule.above",
-            "message": "Above",
+            "message": "Not met: above",
             "params": {
               "price": 40,
               "to": 5
@@ -230,11 +230,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Product.raise.rule.above",
-        "detail": "Above",
+        "detail": "Not met: above",
         "errors": [
           {
             "code": "Shop.Product.raise.rule.above",
-            "message": "Above",
+            "message": "Not met: above",
             "params": {
               "price": 50,
               "to": 45

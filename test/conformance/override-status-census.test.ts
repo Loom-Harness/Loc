@@ -65,6 +65,7 @@
 // bottom of this file for what deliberately stays literal on all five.
 
 import { describe, expect, it } from "vitest";
+import { withRefusalsWrittenOut } from "../_helpers/declared-refusals.js";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -191,7 +192,7 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "the AggregateNotFound arm of the aggregate router's onError",
-      file: "/a/routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof AggregateNotFoundError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
@@ -204,31 +205,31 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "Disallowed",
       what: "the `when` state-gate arm of the aggregate router's onError",
-      file: "/a/routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof DisallowedError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
       rung: "UniquenessConflict",
       what: "the 23505 arm of the aggregate router's onError",
-      file: "/a/routes.ts",
+      file: "platform/error-answers.ts",
       at: /=== "23505"\)[\s\S]{0,900}?return problem\((\d+),/,
     },
     {
       rung: "ConcurrencyConflict",
       what: "the optimistic-lock arm of the aggregate router's onError",
-      file: "/a/routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof ConcurrencyError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
       rung: "Referenced",
       what: "the ReferencedInUseError arm of the aggregate router's onError",
-      file: "/a/routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof ReferencedInUseError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
       rung: "Forbidden",
       what: "the `requires` arm of the aggregate router's onError",
-      file: "/a/routes.ts",
+      file: "platform/error-answers.ts",
       at: /err instanceof ForbiddenError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
@@ -468,7 +469,9 @@ function emit(platform: Platform, overridden: boolean): Promise<Map<string, stri
   const key = `${platform}:${overridden}`;
   let p = emitted.get(key);
   if (!p) {
-    p = generateSystemFiles(SOURCE(platform, overridden ? API_BODY : ""));
+    p = generateSystemFiles(SOURCE(platform, overridden ? API_BODY : "")).then(
+      withRefusalsWrittenOut,
+    );
     emitted.set(key, p);
   }
   return p;

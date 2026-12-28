@@ -1,2 +1,0 @@
-scaffold-get-find.ddd d/a/routes.ts repository shop/item.repository
-scaffold-get-find.ddd d/a/routes.ts repository shop/order.repository

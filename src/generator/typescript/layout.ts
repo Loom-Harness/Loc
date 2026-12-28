@@ -52,6 +52,8 @@ export const NODE_FILES = {
   idempotency: "host/idempotency.ts",
   routeIsolation: "platform/route-isolation.ts",
   refusedCommit: "platform/refused-commit.ts",
+  errorAnswers: "platform/error-answers.ts",
+  sqlState: "platform/sqlstate.ts",
   recordingReads: "platform/recording-reads.ts",
   projections: "host/projections.ts",
   projectionWires: "host/projections.wire.ts",
@@ -61,6 +63,7 @@ export const NODE_FILES = {
   queryProjectionStore: "host/query-projections.store.ts",
   queryProjectionWires: "host/query-projections.wire.ts",
   batch: "platform/batch.ts",
+  changes: "platform/changes.ts",
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",
   realtimeWire: "host/realtime.wire.ts",
@@ -136,6 +139,7 @@ export const NODE_FILES = {
   decimalSetup: "platform/lib/decimal-setup.ts",
   errors: "kernel/errors.ts",
   storedNumbers: "kernel/stored-numbers.ts",
+  integers: "kernel/integers.ts",
   problemParamsType: "kernel/problem-params.ts",
   kernelEvents: "kernel/events.ts",
   kernelIds: "kernel/ids.ts",
@@ -202,6 +206,9 @@ export const contextFiles = (context: string) => {
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
     historyWire: (a: string) => agg(a, `.history${SERIALIZER_SUFFIX}`),
     historyQuery: (a: string) => agg(a, ".history.query.ts"),
+    baseQuery: (a: string) => agg(a, ".query.ts"),
+    /** The bodies of workflow `w`: what an event, a send or a request runs. */
+    workflow: (w: string) => agg(w, ".workflow.ts"),
     eventStreamWire: (a: string) => agg(a, `.events${SERIALIZER_SUFFIX}`),
     aggregateGates: (a: string) => agg(a, GATES_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
@@ -241,6 +248,8 @@ export const contextModules = (context: string) => {
     aggregateGates: (a: string) => mod(f.aggregateGates(a)),
     historyWire: (a: string) => mod(f.historyWire(a)),
     historyQuery: (a: string) => mod(f.historyQuery(a)),
+    baseQuery: (a: string) => mod(f.baseQuery(a)),
+    workflow: (w: string) => mod(f.workflow(w)),
     eventStreamWire: (a: string) => mod(f.eventStreamWire(a)),
     recordWires: mod(f.recordWires),
     readRecorder: mod(f.readRecorder),
@@ -303,6 +312,7 @@ export type HonoArtifactCategory =
   | "aggregate-wire"
   | "history-wire"
   | "history-query"
+  | "base-query"
   | "event-stream-wire"
   | "aggregate-gates"
   | "http-routes";
@@ -335,6 +345,8 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.historyWire(a.aggregateName);
     case "history-query":
       return ctx.historyQuery(a.aggregateName);
+    case "base-query":
+      return ctx.baseQuery(a.aggregateName);
     case "event-stream-wire":
       return ctx.eventStreamWire(a.aggregateName);
     case "aggregate-gates":
@@ -422,6 +434,8 @@ export const aggregateGatesModule = (name: string): string => `~@aggregate-gates
 export const historyWireModule = (name: string): string => `~@history-wire/${name}`;
 /** The virtual module of the reads of aggregate `name`'s history. */
 export const historyQueryModule = (name: string): string => `~@history-query/${name}`;
+/** The virtual module of the polymorphic reads of abstract base `name`. */
+export const baseQueryModule = (name: string): string => `~@base-query/${name}`;
 /** The virtual module of aggregate `name`'s event-stream serializer. */
 export const eventStreamWireModule = (name: string): string => `~@event-stream-wire/${name}`;
 /** The virtual module of aggregate `name`'s derived routes, in the api unit
@@ -430,6 +444,9 @@ export const routesModule = (name: string): string => `~@routes/${name}`;
 /** The virtual module of `context`'s extern handler implementation `slug`. */
 export const handlerImplModule = (context: string, slug: string): string =>
   `~@handler-impl/${context}/${slug}`;
+/** The virtual module of the bodies of `context`'s workflow `name`. */
+export const workflowModule = (context: string, name: string): string =>
+  `~@workflow/${context}/${name}`;
 /** `text` with each module of a built-in several contexts can hold
  *  (`BuiltinAggregate.perContext`) named as `context`'s own: `~@repository/AuditEntry`
  *  → `~@repository/AuditEntry/Sales`.  Code outside every context folder that
@@ -482,6 +499,7 @@ const AGGREGATE_MODULE = {
   "aggregate-gates": "aggregateGates",
   "history-wire": "historyWire",
   "history-query": "historyQuery",
+  "base-query": "baseQuery",
   "event-stream-wire": "eventStreamWire",
 } as const;
 
@@ -541,6 +559,10 @@ export function nodeModuleResolver(
         if (type === undefined) throw new Error(`context layout: resource '${name}' has no client`);
         return resourceModule(type);
       }
+      case "workflow": {
+        const [ctx, workflow] = name!.split("/");
+        return contextModules(ctx!).workflow(workflow!);
+      }
       case "handler-impl": {
         const [ctx, slug] = name!.split("/");
         return contextModules(ctx!).handlerImpl(slug!);
@@ -553,6 +575,7 @@ export function nodeModuleResolver(
       case "aggregate-gates":
       case "history-wire":
       case "history-query":
+      case "base-query":
       case "event-stream-wire": {
         const h = held(name!, fromFile);
         return contextModules(h.context)[AGGREGATE_MODULE[kind]](h.name);

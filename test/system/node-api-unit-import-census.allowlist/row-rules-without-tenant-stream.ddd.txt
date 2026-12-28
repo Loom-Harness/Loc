@@ -1,2 +1,0 @@
-row-rules-without-tenant-stream.ddd d/shop-api/routes.ts repository journal/entry.repository
-row-rules-without-tenant-stream.ddd d/shop-api/routes.ts repository journal/secret.repository

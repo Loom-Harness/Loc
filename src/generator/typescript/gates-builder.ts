@@ -43,6 +43,7 @@ import type {
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { disallowedDetail } from "../../ir/util/denial-detail.js";
+import { errorTags } from "../../ir/util/entry-result.js";
 import { existsReadsIn } from "../../ir/util/in-app-exists.js";
 import { isMergePatchUpdate, provenancedPatchFields } from "../../ir/util/merge-patch.js";
 import {
@@ -61,6 +62,7 @@ import { aggregateGatesModule, aggregateModule, barrel } from "./layout.js";
 import { openOnWork, repositoryRef } from "./open-repository.js";
 import { renderModuleExpr, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
+import { tsNot } from "./ts-syntax.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -79,6 +81,8 @@ export interface GateNames {
   readonly mayDestroyRow: string;
   /** Tells a row of the aggregate from any other value. */
   readonly is: string;
+  /** The row in any state, which no other module reads. */
+  readonly any: string;
   /** Per operation: the function that runs it, its early check, its patch. */
   readonly operation: ReadonlyMap<
     string,
@@ -136,6 +140,7 @@ export function gateNames(
     mayDestroy: take(`mayDestroy${A}`),
     mayDestroyRow: take(`mayDestroy${A}Row`),
     is: take(`is${A}`),
+    any: take(`Any${A}`),
   };
   const ops = bodyOperations(agg);
   const run = new Map(ops.map((op) => [op.name, take(`${lowerFirst(op.name)}${A}`)]));
@@ -232,9 +237,9 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   const own = N.binding(lowerFirst(A));
   const row = FRAME.includes(own) ? `${own}Row` : own;
   const held = `${names.loaded} | ${names.changed}`;
-  const anyRow = `${held} | ${names.fresh}`;
-  // No model name holds a `$`, so the type parameter hides none.
-  const taken = "Row$";
+  const model = modelNames(ctx);
+  // No model name holds a `$`, so there the type parameter hides none.
+  const taken = [A, ...model.types, ...model.services].includes("Row") ? "Row$" : "Row";
   const acted = `${TT.Acted}<${taken}, ${names.fresh}, ${names.changed}>`;
   /** The work the act belongs to, which its mark on the row names.  One that reads no user takes any caller's,
    *  one that is nobody included. */
@@ -349,7 +354,11 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     `export const ${names.is} = (value: unknown): value is ${names.loaded} => value instanceof ${A};`,
   );
   if (ops.length > 0) {
-    body.push(`const writable = (${row}: ${anyRow}): ${A} => ${row} as unknown as ${A};`);
+    body.push(
+      "",
+      `type ${names.any} = ${held} | ${names.fresh};`,
+      `const writable = (${row}: ${names.any}): ${A} => ${row} as unknown as ${A};`,
+    );
   }
 
   // An event-sourced aggregate has a factory only through its `create` action.
@@ -398,12 +407,15 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       );
     }
     const pauses = pausesBeforeAct(op);
+    const errors = errorTags(op.returnType);
     const run = [
       ...admits(own.run),
       ...(patch
-        ? op.params.map(
-            (p) =>
-              `const ${local(p.name)} = patch.${N.field(p.name)} === undefined ? writable(${row}).${N.field(p.name)} : patch.${N.field(p.name)};`,
+        ? patched(
+            op.params.map((p) => {
+              const [field, name] = [N.field(p.name), local(p.name)];
+              return `${field === name ? name : `${field}: ${name}`} = writable(${row}).${field}`;
+            }),
           )
         : []),
       ...all.map((g) =>
@@ -419,13 +431,13 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       // Announced once it is allowed: a refused act was not invoked.
       renderHonoStoreLogCall(
         "operationInvoked",
-        `aggregate: ${JSON.stringify(A)}, op: ${JSON.stringify(op.name)}, id: ${row}.id as string`,
+        `aggregate: ${JSON.stringify(A)}, op: ${JSON.stringify(op.name)}, id: ${row}.id`,
         T.requestLog,
       ),
       `${T.recordDomainOperation}(${JSON.stringify(A)}, ${JSON.stringify(op.name)});`,
       ...(state
         ? [
-            `if (!(${renderModuleExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
+            `if (${tsNot(renderModuleExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork }))}) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
       `${op.returnType ? "const result = " : ""}${T.change}(${row}, ${JSON.stringify(own.run)}, () => writable(${row}).${N.method(lowerFirst(op.name))}(${[
@@ -435,7 +447,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         ...(carried.length > 0
           ? [`{ ${carried.map((n) => `${n}: patch.${N.field(n)} !== undefined`).join(", ")} }`]
           : []),
-      ].join(", ")}));`,
+      ].join(", ")})${errors.length > 0 ? `, ${JSON.stringify(errors)}` : ""});`,
       op.returnType
         ? `return { row: ${row} as unknown as ${acted}, result };`
         : `return ${row} as unknown as ${acted};`,
@@ -455,7 +467,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       ...(pauses
         ? ["/** `onAllowed` runs between the gates and the act: an entry's version check. */"]
         : []),
-      `export function ${own.run}<${taken} extends ${anyRow}>(${sig}): Promise<${answer}> {`,
+      `export function ${own.run}<${taken} extends ${names.any}>(${sig}): Promise<${answer}> {`,
       `  return ${T.gatedAsync}(work, ${row}, ${JSON.stringify(own.run)}, async () => {`,
       ...run.map((l) => `    ${l}`),
       "  });",
@@ -473,6 +485,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     body.push(
       "",
       `export type ${names.removed} = ${TT.Removed}<${readOnly}>;`,
+      "",
       `export async function ${names.destroy}(${[
         frame(reads),
         `${row}: ${held}`,
@@ -496,6 +509,13 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     "",
     ...body,
   )}\n`;
+}
+
+/** The statement that reads a patch: a field left out takes the default beside it. */
+function patched(entries: readonly string[]): string[] {
+  if (entries.length === 0) return [];
+  const line = `const { ${entries.join(", ")} } = patch;`;
+  return line.length <= 96 ? [line] : ["const {", ...entries.map((e) => `  ${e},`), "} = patch;"];
 }
 
 /** The members of the class that run an operation, as a union of names. */

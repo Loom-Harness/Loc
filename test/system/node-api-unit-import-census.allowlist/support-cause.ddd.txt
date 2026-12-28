@@ -1,5 +1,0 @@
-support-cause.ddd d/shop-api/routes.ts repository directory/accessRecord.repository
-support-cause.ddd d/shop-api/routes.ts repository directory/org.repository
-support-cause.ddd d/shop-api/routes.ts repository sales/member.repository
-support-cause.ddd d/shop-api/routes.ts repository sales/memberErasure.repository
-support-cause.ddd d/shop-api/routes.ts repository sales/order.repository

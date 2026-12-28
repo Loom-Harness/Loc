@@ -1,3 +1,0 @@
-datetime-wire.ddd d/booking-api/routes.ts repository booking/roster.repository
-datetime-wire.ddd d/booking-api/routes.ts repository booking/slot.repository
-datetime-wire.ddd d/booking-api/routes.ts repository booking/venue.repository

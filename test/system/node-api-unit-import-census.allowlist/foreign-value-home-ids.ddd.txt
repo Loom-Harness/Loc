@@ -1,2 +1,0 @@
-foreign-value-home-ids.ddd d/shop-api/routes.ts repository catalog/item.repository
-foreign-value-home-ids.ddd d/shop-api/routes.ts repository catalog/shelf.repository

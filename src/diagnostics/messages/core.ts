@@ -209,6 +209,8 @@ export const messages = {
     `Loom resolves a bare value from the SITE's type (a field or parameter default, a ':=' target, ` +
     `either side of a comparison); nothing here supplies one, and guessing would compile to a ` +
     `comparison between two different enums.`,
+  "loom.ambiguous-ui-type": (p: { name: unknown; contexts: unknown; spellings: unknown }) =>
+    `'${p.name}' is a type of several contexts (${p.contexts}). Name the context: ${p.spellings}.`,
   "loom.ambiguous-value-object": (p: { name: unknown; contexts: unknown; spellings: unknown }) =>
     `'${p.name}' is a value object of several contexts (${p.contexts}). ` +
     `Name the context: ${p.spellings}.`,
@@ -561,6 +563,9 @@ export const messages = {
     "and read through the aggregate in a body: `<Aggregate>.find(<Name>(…))` for one row, " +
     "`<Aggregate>.all(<Name>(…))` for many; a `queryHandler` serves it. A `repository` block holding " +
     "the `find` is deleted with it.",
+  "loom.parse-error#projection-clause-order": (p: { clause: unknown; later: unknown }) =>
+    `'${p.clause}' goes before '${p.later}': a projection's clauses are written in the order ` +
+    "`from … as`, `where`, `ignoring`, `join`, `group by`, `select`.",
   "loom.parse-error#access-modifier-after-default": (p: { modifier: unknown; fixed: unknown }) =>
     `The access modifier '${p.modifier}' goes before the default: \`${p.fixed}\`.`,
 } satisfies Record<string, MessageEntry>;

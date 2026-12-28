@@ -29,7 +29,11 @@
 // function over a referenced row, a read through a resource or a domain
 // service — cannot be keyed by principal inputs alone: a write to the other
 // row would change the answer without evicting it.  Such an aggregate is not
-// cached, and `loom.cache-read-uncached` says so.  Event-sourced aggregates
+// cached, and `loom.cache-read-uncached` says so.  Neither is one whose scope,
+// mask or derived field reads the clock (`now()`): the answer changes with no
+// write at all.  Nor is one that holds an `X id[]` list: deleting the target
+// takes its row out of the join table, past the owner's repository.
+// Event-sourced aggregates
 // and inheritance hierarchies are not cached either (the same diagnostic).
 //
 // HANDLERS.  A query handler is the same read when its body is exactly the
@@ -46,12 +50,14 @@
 // EVICTION.  Every write of an aggregate reaches its repository's `save` (a
 // create, an update, an operation, a workflow / handler / reactor write, a
 // soft delete — which is an update) or `delete`.  Both evict the whole entry
-// for that id, so every fingerprint's answer goes at once.
+// for that id, so every fingerprint's answer goes at once.  On node that follows
+// the commit, and `CACHE_MARK` keeps out an answer read before it.
 //
 // The prefix carries a hash of the aggregate's wire shape and of the read's
-// stance — which restrictions apply (the tenancy floor, `softDeletable`, a
-// deny) and which fields are masked — so an entry written under one model or
-// stance is never read under another.
+// stance — the predicates of its restrictions (the tenancy floor,
+// `softDeletable`, a deny) and masks, its derived expressions, and the functions
+// these call — so an entry written under one model or stance is never read under
+// another: a build that tightens a rule reads nothing an earlier one stored.
 
 import { snake } from "../../util/naming.js";
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
@@ -70,9 +76,11 @@ import type {
   EntityPartIR,
   ExprIR,
   FieldIR,
+  FunctionIR,
   PayloadIR,
   QueryHandlerIR,
   SystemIR,
+  TypeIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
 import { loweredDataSource } from "../types/lowered.js";
@@ -80,8 +88,9 @@ import { declaredResponseFor } from "../util/declared-response.js";
 import { fieldMask } from "../util/mask-of.js";
 import { aggregateIsEventSourced } from "../util/resolve-datasource.js";
 import { responseWireFor } from "../util/response-wire.js";
-import { walkExprDeep } from "../util/walk.js";
+import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
 import { recordedRow } from "./disclosures.js";
+import { outsideCallClass } from "./ports.js";
 
 /** The response header a cached by-id read sets: `hit` when the answer came
  *  from the cache, `miss` when it was read from the database and stored.  The
@@ -108,11 +117,48 @@ export const DEFAULT_CACHE_TTL_SECONDS = 60;
  * miss's write replaces the unreadable value (a whole entry that does not
  * parse is replaced by a fresh one).  An unreadable entry never fails a
  * request.
+ *
+ * A node backend adds two fields that another backend leaves alone: `mark`
+ * (`CACHE_MARK`) and `until`, the epoch milliseconds the answer expires at.  The
+ * entry's own ttl starts again whenever any scope's answer is stored, so it says
+ * nothing about the age of the others.
  */
 export const CACHE_ENTRY = {
   body: "body",
   etag: "etag",
+  mark: "mark",
+  until: "until",
 } as const;
+
+/**
+ * How a node backend keeps an old answer from coming back.  Dropping the entry on
+ * a write is not enough: a read that loaded the row before the write committed
+ * may store its answer after the drop.  So each id has a MARK, a value of its own
+ * under `<markPrefix><id><suffix>` that every write replaces once it has committed.  The
+ * key leaves out the hash of the model, so while two builds run side by side a write by
+ * one puts an end to the other's answers as well.  A
+ * read takes the mark before it loads the row and stores it in its answer; an
+ * answer counts only while its mark is the id's.  A mark is never used twice, and an
+ * id without one gets a new one from the read that finds it missing: whatever the
+ * server dropped, or when, an answer from before the drop has no mark to match.  It
+ * is kept `ttlFactor` times the ttl.  An answer without the field, as another
+ * backend stores it, never counts.
+ *
+ * When the repository has written, before the commit, the mark is set to `closed`: no
+ * answer counts and none is stored until the commit replaces it.  A process that dies
+ * in between leaves the id closed, and its reads go to the database, until the mark
+ * expires.
+ */
+export const CACHE_MARK = { suffix: ":mark", ttlFactor: 2, closed: "closed" } as const;
+
+/** How long a node backend waits for the cache server to answer a command.  One
+ *  that is frozen or cut off is then treated like one that is away. */
+export const CACHE_COMMAND_TIMEOUT_MS = 500;
+
+/** How long a node backend leaves the cache server alone after a command failed or
+ *  was not answered in time.  Without it every row of a transaction would wait for
+ *  a frozen server while the transaction holds its locks. */
+export const CACHE_PAUSE_MS = 5000;
 
 /** The response header a hit replays a stored non-null tag on. */
 export const CACHE_ETAG_HEADER = "etag";
@@ -155,6 +201,8 @@ export interface CachedByIdRead {
   ttlSeconds: number;
   /** The entry key is this prefix followed by the id. */
   entryPrefix: string;
+  /** The key of an id's mark is this prefix, the id and `CACHE_MARK.suffix`. */
+  markPrefix: string;
   /** The fingerprint inputs, in order.  Empty: every caller shares one answer. */
   scope: readonly CacheScopeInput[];
   /** Repository writes that evict the id's entry. */
@@ -166,6 +214,10 @@ export type CacheSkipReason =
   | "event-sourced"
   | "inheritance"
   | "scope-reads-other-rows"
+  // The answer changes with time alone, which evicts nothing.
+  | "reads-the-clock"
+  // Deleting a target of an `X id[]` list changes the answer, past the owner's writes.
+  | "holds-a-list-of-ids"
   // A hit answers a stored body, which no observer sees.
   | "reads-recorded";
 
@@ -220,82 +272,152 @@ function wireShapeOf(payloads: readonly PayloadIR[], agg: AggregateIR): string {
   return JSON.stringify([rows(agg), agg.parts.map((p) => [p.name, rows(p)])]);
 }
 
-/** The read's stance: which restrictions apply (the tenancy floor, a
- *  `softDeletable` filter, a deny, …) and which fields are masked.  These carry
- *  no principal input, so they are constant per model — they go into the
- *  prefix, so an entry written under one stance is never read under another. */
-function stanceOf(restrictions: readonly ReadRestriction[], masked: readonly string[]): string {
-  return JSON.stringify([restrictions.map((r) => [r.kind, r.capability ?? null]), masked]);
+/** The read's stance: everything that decides the answer to a caller besides the row
+ *  and the fingerprint — the restrictions and masks with their predicates, the
+ *  derived fields, the value objects the answer holds, and the functions these call.
+ *  It goes into the prefix, so an entry written under one stance is never read under
+ *  another.  Where an expression was written is left out: a blank line in the model
+ *  empties no cache. */
+function stanceOf(stance: {
+  restrictions: readonly ReadRestriction[];
+  masks: readonly MaskedField[];
+  owners: readonly (AggregateIR | EntityPartIR | ValueObjectIR)[];
+  functions: readonly FunctionIR[];
+}): string {
+  const { restrictions, masks, owners, functions } = stance;
+  return JSON.stringify(
+    [
+      restrictions,
+      masks,
+      owners.map((o) => [
+        o.name,
+        o.fields.map((f) => [f.name, f.type, f.optional, f.access ?? null]),
+        o.derived.map((d) => [d.name, d.expr]),
+      ]),
+      functions.map((f) => [f.name, f.params, f.body]),
+    ],
+    (key, value) => (key === "origin" ? undefined : value),
+  );
 }
 
-function entryPrefixFor(sys: SystemIR, ds: DataSourceIR, agg: AggregateIR, stance: string): string {
+/** Where the keys of one aggregate's rows start: the marks right there, which every
+ *  build shares, the entries under the hash of the model. */
+function keyPrefixesFor(
+  sys: SystemIR,
+  ds: DataSourceIR,
+  agg: AggregateIR,
+  stance: string,
+): Pick<CachedByIdRead, "entryPrefix" | "markPrefix"> {
   const base = loweredDataSource(ds).keyPrefix ?? `${snake(sys.name)}:${snake(ds.contextName)}:`;
   const sep = base.length === 0 || base.endsWith(":") ? "" : ":";
   const home = sys.subdomains.flatMap((sd) => sd.contexts).find((c) => c.name === ds.contextName);
   const shape = wireShapeOf(home?.payloads ?? [], agg);
-  return `${base}${sep}${snake(agg.name)}:${shapeHash(shape + stance)}:`;
+  const markPrefix = `${base}${sep}${snake(agg.name)}:`;
+  return { markPrefix, entryPrefix: `${markPrefix}${shapeHash(shape + stance)}:` };
 }
 
-/** Every `mask unless` predicate the aggregate's wire answer applies. */
-function maskPredicates(agg: AggregateIR, valueObjects: readonly ValueObjectIR[]): ExprIR[] {
-  const fromFields = (fs: readonly FieldIR[]) => fs.flatMap((f) => fieldMask(f) ?? []);
-  return [
-    ...fromFields(agg.fields),
-    ...agg.parts.flatMap((p) => fromFields(p.fields)),
-    ...valueObjects.flatMap((vo) => fromFields(vo.fields)),
-  ];
+/** `<owner>.<field>` of a masked field, and the predicate that shows it. */
+type MaskedField = readonly [field: string, seenWhen: ExprIR];
+
+/** Every `mask unless` the aggregate's wire answer applies. */
+function maskedFields(
+  agg: AggregateIR,
+  valueObjects: ReadonlySet<ValueObjectIR>,
+): readonly MaskedField[] {
+  return [agg, ...agg.parts, ...valueObjects].flatMap((o) =>
+    o.fields.flatMap((f) => {
+      const seenWhen = fieldMask(f);
+      return seenWhen ? [[`${o.name}.${f.name}`, seenWhen] as const] : [];
+    }),
+  );
 }
 
-/** `<owner>.<field>` of every masked field the wire answer carries. */
-function maskedFields(agg: AggregateIR, valueObjects: readonly ValueObjectIR[]): string[] {
-  const of = (owner: string, fs: readonly FieldIR[]) =>
-    fs.filter(fieldMask).map((f) => `${owner}.${f.name}`);
-  return [
-    ...of(agg.name, agg.fields),
-    ...agg.parts.flatMap((p) => of(p.name, p.fields)),
-    ...valueObjects.flatMap((vo) => of(vo.name, vo.fields)),
-  ];
+/** The value objects the aggregate's wire answer holds, through its parts and
+ *  through one another. */
+function heldValueObjects(
+  agg: AggregateIR,
+  valueObjects: readonly ValueObjectIR[],
+): ValueObjectIR[] {
+  const held = new Set<ValueObjectIR>();
+  const enter = (type: TypeIR): void => {
+    if (type.kind === "optional") enter(type.inner);
+    if (type.kind === "array") enter(type.element);
+    const vo =
+      type.kind === "valueobject" ? valueObjects.find((v) => v.name === type.name) : undefined;
+    if (!vo || held.has(vo)) return;
+    held.add(vo);
+    for (const f of [...vo.fields, ...vo.derived]) enter(f.type);
+  };
+  for (const owner of [agg, ...agg.parts])
+    for (const f of [...owner.fields, ...owner.derived]) enter(f.type);
+  return [...held];
 }
 
-/** True when the answer of `e` can depend on rows other than the one read. */
-function readsOtherRows(e: ExprIR): boolean {
-  let found = false;
-  walkExprDeep(e, (x) => {
-    if (found) return;
-    if (x.kind === "exists") found = true;
-    else if (
-      x.kind === "call" &&
-      (x.callKind === "resource-op" ||
-        x.callKind === "remote-api-op" ||
-        x.callKind === "domain-service")
-    )
-      found = true;
-    // A member read through an `X id` follows the reference to another row.
-    else if (x.kind === "member" && x.receiverType.kind === "id") found = true;
-  });
-  return found;
+/** Every expression `roots` evaluate: their own, and those of the functions of
+ *  `owners` they call.  A function is matched by name alone: one too many costs
+ *  hit rate, one too few serves an old answer. */
+function evaluated(
+  roots: readonly ExprIR[],
+  owners: readonly { functions: readonly FunctionIR[] }[],
+): { exprs: ExprIR[]; functions: FunctionIR[] } {
+  const exprs: ExprIR[] = [];
+  const entered = new Set<FunctionIR>();
+  const visit = (x: ExprIR): void => {
+    exprs.push(x);
+    const called =
+      x.kind === "call" && x.callKind === "function"
+        ? x.name
+        : x.kind === "method-call"
+          ? x.member
+          : undefined;
+    if (called === undefined) return;
+    for (const fn of owners.flatMap((o) => o.functions)) {
+      if (fn.name !== called || entered.has(fn)) continue;
+      entered.add(fn);
+      if ("expr" in fn.body) walkExprDeep(fn.body.expr, visit);
+      else for (const s of fn.body.stmts) walkStmtExprsDeep(s, visit);
+    }
+  };
+  for (const root of roots) walkExprDeep(root, visit);
+  // In their own order, not the one `roots` reach them in.
+  const functions = owners.flatMap((o) => o.functions).filter((fn) => entered.has(fn));
+  return { exprs, functions };
 }
 
-/** The principal inputs `exprs` read, in first-read order, de-duplicated. */
+/** True when the value of `x` can depend on rows other than the one read. */
+function readsOtherRows(x: ExprIR): boolean {
+  if (x.kind === "exists") return true;
+  if (outsideCallClass(x)) return true;
+  if (x.kind === "call") return x.callKind === "repo-read" || x.callKind === "domain-service";
+  // A member read through an `X id` follows the reference to another row.
+  return x.kind === "member" && x.receiverType.kind === "id";
+}
+
+/** An `X id[]` field, whose join rows go with their target.  An `unchecked` list names
+ *  its targets without a constraint, so nothing takes an id out of it. */
+function linksToDeletable({ type }: FieldIR): boolean {
+  const list = type.kind === "optional" ? type.inner : type;
+  return list.kind === "array" && list.element.kind === "id" && !list.element.unchecked;
+}
+
+function readsTheClock(x: ExprIR): boolean {
+  return x.kind === "literal" && x.lit === "now";
+}
+
+/** The principal inputs the `evaluated` expressions read, in first-read order,
+ *  de-duplicated. */
 function principalInputs(exprs: readonly ExprIR[]): CacheScopeInput[] {
   const claims: string[] = [];
-  let whole = false;
   const memberReceivers = new Set<ExprIR>();
-  for (const e of exprs) {
-    walkExprDeep(e, (x) => {
-      if (
-        x.kind === "member" &&
-        x.receiver.kind === "ref" &&
-        x.receiver.refKind === "current-user"
-      ) {
-        memberReceivers.add(x.receiver);
-        if (!claims.includes(x.member)) claims.push(x.member);
-      }
-    });
-    walkExprDeep(e, (x) => {
-      if (x.kind === "ref" && x.refKind === "current-user" && !memberReceivers.has(x)) whole = true;
-    });
+  for (const x of exprs) {
+    if (x.kind === "member" && x.receiver.kind === "ref" && x.receiver.refKind === "current-user") {
+      memberReceivers.add(x.receiver);
+      if (!claims.includes(x.member)) claims.push(x.member);
+    }
   }
+  const whole = exprs.some(
+    (x) => x.kind === "ref" && x.refKind === "current-user" && !memberReceivers.has(x),
+  );
   if (whole) return [{ kind: "principal" }];
   return claims.map((claim) => ({ kind: "claim" as const, claim }));
 }
@@ -324,11 +446,19 @@ function decide(
   if (agg.isAbstract || agg.extendsAggregate !== undefined) return skip("inheritance");
   if (recordedRow(agg, ctx)) return skip("reads-recorded");
   const restrictions = readFilterRestrictions(readScopeFor(agg, ctx.aggregates, opts));
-  const masks = maskPredicates(agg, ctx.valueObjects);
-  const masked = maskedFields(agg, ctx.valueObjects);
-  const derived = agg.derived.map((d) => d.expr);
-  const inputs = [...restrictions.map((r) => r.predicate), ...masks, ...derived];
+  const whole = readFilterRestrictions(readScopeFor(agg, ctx.aggregates));
+  // One published by another context is held the same way.
+  const held = heldValueObjects(agg, [...ctx.valueObjects, ...(ctx.siblingValueObjects ?? [])]);
+  const masks = maskedFields(agg, new Set([...ctx.valueObjects, ...held]));
+  const owners = [agg, ...agg.parts, ...held];
+  const derived = owners.flatMap((o) => o.derived.map((d) => d.expr));
+  const { exprs: inputs, functions } = evaluated(
+    [...restrictions.map((r) => r.predicate), ...masks.map(([, seenWhen]) => seenWhen), ...derived],
+    owners,
+  );
+  if (agg.fields.some(linksToDeletable)) return skip("holds-a-list-of-ids");
   if (inputs.some(readsOtherRows)) return skip("scope-reads-other-rows");
+  if (inputs.some(readsTheClock)) return skip("reads-the-clock");
   return {
     aggregate: agg.name,
     context: ctx.name,
@@ -336,7 +466,9 @@ function decide(
     storage: ds.storageName,
     storageType,
     ttlSeconds: loweredDataSource(ds).ttl ?? DEFAULT_CACHE_TTL_SECONDS,
-    entryPrefix: entryPrefixFor(sys, ds, agg, stanceOf(restrictions, masked)),
+    // Of the whole row scope, whether the backend renders it split or not: a write by
+    // either then drops the one entry.
+    ...keyPrefixesFor(sys, ds, agg, stanceOf({ restrictions: whole, masks, owners, functions })),
     scope: principalInputs(inputs),
     evictOn: CACHE_EVICTING_WRITES,
   };

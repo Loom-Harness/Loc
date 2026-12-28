@@ -28,7 +28,6 @@ import { collectionReceiver, jsCollectionRenderers } from "../_expr/js-collectio
 import { jsIntrinsicRenderers } from "../_expr/js-intrinsics.js";
 import {
   JS_LONG_INTRINSICS,
-  jsCheckedInt,
   jsLongConvert,
   jsLongLiteral,
   jsLongOperands,
@@ -60,6 +59,7 @@ import {
 import { openOnWork, openRepository } from "./open-repository.js";
 import { domainTypeRef, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
+import { tsEntry, tsTemplate } from "./ts-syntax.js";
 
 // ---------------------------------------------------------------------------
 // Expression renderer for the TypeScript backend.
@@ -899,7 +899,7 @@ function renderNew(
       ? `id: ${T.Ids}.${e.partName}Id(this._foldPartId() ?? ${T.Ids}.new${e.partName}Id())`
       : `id: ${T.Ids}.new${e.partName}Id()`,
     ...(e.nested ? [] : [`parentId: ${parentRef}`]),
-    ...fields.map((f) => `${f.name}: ${f.value}`),
+    ...fields.map((f) => tsEntry(f.name, f.value)),
   ];
   return `${ctx.className?.(e.partName) ?? e.partName}._create({ ${inits.join(", ")} })`;
 }
@@ -1015,7 +1015,9 @@ function renderBinary(
   }
   // Equality comparisons in TS: prefer === / !==
   const opPrint = e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op;
-  return tsCheckedInt(`${left} ${opPrint} ${right}`, checkedBinaryKind(e));
+  return (
+    tsTemplate(left, right, e) ?? tsCheckedInt(`${left} ${opPrint} ${right}`, checkedBinaryKind(e))
+  );
 }
 
 const MONEY_ORDERING: Readonly<Record<string, string>> = {
@@ -1062,11 +1064,13 @@ function renderMoneyOp(left: string, right: string, op: MoneyOp, ctx: TsRenderCo
   }
 }
 
-/** Range-check an integer `+ - *` result (RS-48).  It throws the `DomainError`
- *  every generated router already catches, carrying the arithmetic-overflow
- *  class code its answer names. */
+/** Range-check an integer `+ - *` result (RS-48), at int32 for an `int` and at
+ *  int64 for a `long`.  `kernel/integers.ts` holds the checks; they throw the
+ *  `DomainError` every generated router already catches, carrying the
+ *  arithmetic-overflow class code its answer names. */
 function tsCheckedInt(expr: string, kind: IntegralKind | null): string {
-  return kind === null ? expr : jsCheckedInt(expr, kind, `${T.DomainError}.arithmeticOverflow()`);
+  if (kind === null) return expr;
+  return `${kind === "int" ? T.checkedInt : T.checkedLong}(${expr})`;
 }
 
 /** `datetime ==/!= datetime` by instant (B-13), or null to fall through.

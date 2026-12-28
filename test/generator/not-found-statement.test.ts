@@ -7,6 +7,7 @@ import { workflowCanAnswerNotFound } from "../../src/ir/types/loom-ir.js";
 import { notFoundStmtDetail } from "../../src/ir/util/wire-policy.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // `notFound` / `notFound "detail"` — the statement that lets an `else` answer
@@ -66,11 +67,12 @@ describe("notFound — per-backend emission raises the by-id miss's own error", 
     expect(handlers).toMatch(
       /import \{[^}]*AggregateNotFoundError[^}]*\} from "\.\.\/kernel\/errors"/,
     );
-    const routes = fileWith(files, "serve(app,");
-    expect(routes).toMatch(
+    expect(fileWith(files, "serve(app,")).toContain("answerErrors(");
+    const answers = [...files].find(([p]) => p.endsWith("platform/error-answers.ts"))?.[1];
+    expect(answers).toMatch(
       /if \(err instanceof AggregateNotFoundError\) \{[\s\S]*?return problem\(404/,
     );
-    const wf = [...files.entries()].find(([p]) => p.endsWith("d/host/workflows.ts"))?.[1];
+    const wf = workflowText(files);
     expect(wf).toContain('throw new AggregateNotFoundError("Ticket not found");');
   });
 });

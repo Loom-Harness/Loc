@@ -62,9 +62,14 @@ export interface BrokerTopology {
   readonly namespace: string;
   /** The RabbitMQ virtual host (a path segment, no leading slash). */
   readonly vhost: string;
-  /** The direct exchange dead letters and retries route through. */
+  /** Prefix of a service's dead-letter exchange: `<prefix><deployable>`. */
+  readonly deadLetterExchangePrefix: string;
+  /** Prefix of every dead-letter queue: `<prefix><deployable>.<address>`. */
+  readonly deadLetterPrefix: string;
+  /** The direct exchange this deployable's dead letters and retries route
+   *  through.  Every consumer has its own. */
   readonly deadLetterExchange: string;
-  /** Prefix of a channel's dead-letter queue: `<prefix><address>`. */
+  /** Prefix of this deployable's dead-letter queue: `<prefix><address>`. */
   readonly deadLetterQueuePrefix: string;
   /** Prefix of a consumer queue's retry routing key: `<prefix><queue>`. */
   readonly retryPrefix: string;
@@ -72,12 +77,16 @@ export interface BrokerTopology {
   readonly sourcePrefix: string;
 }
 
-export function brokerTopology(namespace: string): BrokerTopology {
+export function brokerTopology(namespace: string, deployableName: string): BrokerTopology {
+  const deadLetterExchangePrefix = `${namespace}.dlx.`;
+  const deadLetterPrefix = `${namespace}.dlq.`;
   return {
     namespace,
     vhost: namespace,
-    deadLetterExchange: `${namespace}.dlx`,
-    deadLetterQueuePrefix: `${namespace}.dlq.`,
+    deadLetterExchangePrefix,
+    deadLetterPrefix,
+    deadLetterExchange: `${deadLetterExchangePrefix}${deployableName}`,
+    deadLetterQueuePrefix: `${deadLetterPrefix}${deployableName}.`,
     retryPrefix: `${namespace}.retry.`,
     sourcePrefix: `/${namespace}`,
   };

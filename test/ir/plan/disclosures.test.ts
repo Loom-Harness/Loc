@@ -53,7 +53,9 @@ system Clinic {
       abstract aggregate Staff { badge: string }
       aggregate Nurse extends Staff has crud { phone: string sensitive(pii) of this ${M} }
       event Admitted { patient: Patient id, reason: string }
-      event Issued { card: Card id, pin: string sensitive(pii) of this ${M} }
+      event Issued { card: Card id, pin: string sensitive(pii) of this ${M}, sentTo: Address? ${M} }
+      channel Mailbox { carries: Issued  delivery: queue  retention: work }
+      workflow Mail { card: Card id  create(e: Issued) by e.card { } }
       aggregate Card persistedAs: eventLog {
         label: string
         create issue(label: string, pin: string) { emit Issued { card: id, pin: pin } }
@@ -190,7 +192,18 @@ describe("what an entry discloses", () => {
   });
 
   it("a stored event's field, on the stream of the row that raised it", () => {
-    expect(at("/cards/{id}/events")).toEqual(["Card: Issued.pin[pin]=row"]);
+    expect(at("/cards/{id}/events")).toEqual([
+      "Card: Issued.pin[pin]=row",
+      "Card: Address.street[sentTo]=row",
+    ]);
+  });
+
+  it("a dead letter's, whichever event of the context it holds", () => {
+    for (const path of ["/dead_letters/wards", "/dead_letters/wards/{id}"])
+      expect(at(path)).toEqual([
+        "DeadLetter: Issued.pin[pin]=row",
+        "DeadLetter: Address.street[sentTo]=row",
+      ]);
   });
 
   it("an abstract base's read, through each concrete it can answer", () => {

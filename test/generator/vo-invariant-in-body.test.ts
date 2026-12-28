@@ -40,7 +40,7 @@ describe("M-T5.1 — a value object refused inside a body answers 422 with error
   it("node: the constructor raises ValueObjectInvariantError and every body router answers it", async () => {
     const fs = await files("node");
     expect(find(fs, "orders/value-objects.ts")).toContain(
-      'throw new ValueObjectInvariantError("Qty", "Quantity must be positive", "Orders.Qty.rule.quantityPositive", { "value": this.value })',
+      'throw new ValueObjectInvariantError("Qty", "Quantity must be positive", "Orders.Qty.rule.quantityPositive", { value: this.value })',
     );
     expect(find(fs, "orders/value-objects.ts")).toContain(
       'throw new ValueObjectInvariantError("Label", "Invalid value", "field.rule")',
@@ -53,7 +53,7 @@ describe("M-T5.1 — a value object refused inside a body answers 422 with error
     expect(pd).toContain("export function domainFloorProblem(");
     expect(pd).toContain('const entry = { pointer: "", message: err.message, code');
     const answer = 'domainFloorProblem(c, err, 422, "Unprocessable Entity") ?? problem(422';
-    expect(find(fs, "/order.routes.ts")).toContain(answer);
+    expect(find(fs, "platform/error-answers.ts")).toContain(answer);
     expect(find(fs, "host/workflows.ts")).toContain(answer);
   });
 

@@ -417,7 +417,7 @@ describe("debug/sourcemap.json", () => {
           if (!targetCol) continue;
           const row = rows[target[0] - 1]!;
           const text = row.slice(targetCol[0] - 1, targetCol[1] - 1);
-          if (/\b(Ids|DomainError)\./.test(row)) after++;
+          if (/\b(?:(?:Ids|DomainError)\.|checkedInt\()/.test(row)) after++;
           const count = (ch: string): number => text.split(ch).length;
           const whole =
             text.length === targetCol[1] - targetCol[0] &&
@@ -836,7 +836,7 @@ describe("debug/sourcemap.json", () => {
      *  none). */
     wholeFile: boolean;
   }[] = [
-    { platform: "node", file: "host/workflows.ts", wholeFile: false },
+    { platform: "node", file: "orders/confirmOrder.workflow.ts", wholeFile: false },
     { platform: "dotnet", file: "Application/Workflows/ConfirmOrderHandler.cs", wholeFile: true },
     { platform: "python", file: "app/host/workflow_routes.py", wholeFile: false },
     {
@@ -895,9 +895,7 @@ describe("debug/sourcemap.json", () => {
 
     // A pooled file (node/python/java) carries ONLY statement regions — no
     // whole-file region exists to layer onto — though for every workflow the
-    // fixture declares (confirmOrder + the transactional archiveOrder +,
-    // node-only, the notifyPlaced reactor sharing node's pooled
-    // host/workflows.ts — Milestone 12), so every region must be
+    // fixture declares (confirmOrder + the transactional archiveOrder), so every region must be
     // workflow-construct-tagged rather than exactly the confirmOrder set.
     // .NET's handler file is not pooled, so it keeps its whole-file region
     // alongside its own workflow's statement regions.
@@ -978,7 +976,7 @@ describe("debug/sourcemap.json", () => {
     },
     {
       platform: "node",
-      file: "host/workflows.ts",
+      file: "orders/notifyPlaced.workflow.ts",
       construct: "Orders.notifyPlaced",
       wholeFile: false,
     },
@@ -1080,7 +1078,7 @@ describe("debug/sourcemap.json", () => {
   // `archiveOrder transactional` pins that replay on both backends.
   it.each([
     { platform: "dotnet", file: "Application/Workflows/ArchiveOrderHandler.cs" },
-    { platform: "node", file: "host/workflows.ts" },
+    { platform: "node", file: "orders/archiveOrder.workflow.ts" },
   ])("transactional workflow bodies anchor through the re-indent on $platform", async ({
     platform,
     file,

@@ -1,3 +1,4 @@
+import { withLiveRuleTexts } from "../../../generator/_i18n/rule-text.js";
 import { judgeHandWritten } from "../../../generator/typescript/hand-written.js";
 import { NODE_FILES } from "../../../generator/typescript/layout.js";
 import { databaseEnvs, databaseOf, databasesOf } from "../../../ir/util/databases.js";
@@ -69,11 +70,13 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
       // edge points package → shared, never the reverse.  The deployable's
       // resolved style adapter is forwarded straight through into the
       // generator's EmitCtx.
-      return generateTypeScriptForContexts(
-        contexts,
-        pins,
-        { deployable, sys, migrations, styleAdapter },
-        { emitTrace, sourcemap },
+      return withLiveRuleTexts(true, () =>
+        generateTypeScriptForContexts(
+          contexts,
+          pins,
+          { deployable, sys, migrations, styleAdapter },
+          { emitTrace, sourcemap },
+        ),
       );
     },
     operations: {

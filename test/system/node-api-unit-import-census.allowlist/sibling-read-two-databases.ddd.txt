@@ -1,5 +1,0 @@
-sibling-read-two-databases.ddd d/sales-api/routes.ts repository accounts/org.repository
-sibling-read-two-databases.ddd d/sales-api/routes.ts repository customers/customer.repository
-sibling-read-two-databases.ddd d/sales-api/routes.ts repository customers/dossier.repository
-sibling-read-two-databases.ddd d/sales-api/routes.ts repository customers/vault.repository
-sibling-read-two-databases.ddd d/sales-api/routes.ts repository orders/order.repository

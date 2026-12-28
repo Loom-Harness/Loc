@@ -1,2 +1,0 @@
-exists-read-gate.ddd d/halls-api/routes.ts repository halls/booking.repository
-exists-read-gate.ddd d/halls-api/routes.ts repository halls/desk.repository

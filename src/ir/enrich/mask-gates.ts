@@ -292,23 +292,29 @@ export function applyMaskWriteGates<A extends AggregateIR>(
   return changed ? { ...agg, operations } : agg;
 }
 
+const appliersIn = (ctx: Bodies) => (name: string) =>
+  ctx.aggregates.find((a) => a.name === name)?.appliers ?? [];
+
 /** `body`, a handler or a workflow `create` of `ctx`, with the write gate of each masked
  *  field that what it calls writes something the caller sent into, and that no call is
  *  gated for by itself: one request is one body, however many operations it is made of.  The
  *  gate leads the body, or the block for another principal the write stands in, where that
- *  principal passes it.  Idempotent. */
+ *  principal passes it.  `reached` are the contexts it may send to.  Idempotent. */
 function withRequestGates<B extends RequestBody & { statements: WorkflowStmtIR[] }>(
   body: B,
   owner: string | undefined,
   ctx: Bodies,
   names: WriteNames,
+  reached: readonly Bodies[] = [ctx],
 ): B {
-  const appliersOf = (name: string) => ctx.aggregates.find((a) => a.name === name)?.appliers ?? [];
+  const entities = reached.flatMap((c) => c.aggregates.flatMap((a) => [a, ...a.parts]));
   const owed = new Map<WorkflowStmtIR | undefined, Map<string, WorkflowStmtIR>>();
-  for (const w of requestWrites(body, owner, appliersOf, names)) {
-    const entity = ctx.aggregates.flatMap((a) => [a, ...a.parts]).find((e) => e.name === w.owner);
-    const declared = entity?.fields.find((f) => f.name === w.field);
-    const mask = declared && fieldMask(declared);
+  for (const w of requestWrites(body, owner, appliersIn(ctx), names)) {
+    // The write names its row alone: of several contexts that declare it, each mask counts.
+    const declared = entities
+      .filter((e) => e.name === w.owner)
+      .flatMap((e) => e.fields.filter((f) => f.name === w.field));
+    const mask = conjoinPredicates(declared.flatMap((f) => fieldMask(f) ?? []));
     if (!mask || conjunctsOf(mask).every((t) => w.held.has(exprKey(t)))) continue;
     const key = partMemberKey(w.owner, w.field);
     const at = owed.get(w.block) ?? new Map<string, WorkflowStmtIR>();
@@ -342,15 +348,20 @@ function withRequestGates<B extends RequestBody & { statements: WorkflowStmtIR[]
 
 /** `w` with the request gates of each `create` a caller's own route runs.  One an event
  *  starts runs for the system principal. */
-function withStartGates(w: WorkflowIR, ctx: Bodies, names: WriteNames): WorkflowIR {
-  const creates = w.creates.map((c) =>
-    c.triggerKind === "command" ? withRequestGates(c, w.name, ctx, names) : c,
-  );
+function withStartGates(
+  w: WorkflowIR,
+  ctx: Bodies,
+  names: WriteNames,
+  reached: readonly Bodies[],
+): WorkflowIR {
+  const gated = <B extends RequestBody & { statements: WorkflowStmtIR[] }>(body: B): B =>
+    withRequestGates(body, w.name, ctx, names, reached);
+  const creates = w.creates.map((c) => (c.triggerKind === "command" ? gated(c) : c));
   if (creates.every((c, i) => c === w.creates[i])) return w;
   const primary = w.creates.find((c) => c.name === null) ?? w.creates[0];
   const listed =
     primary?.triggerKind === "command"
-      ? withRequestGates({ ...primary, statements: w.statements }, w.name, ctx, names).statements
+      ? gated({ ...primary, statements: w.statements }).statements
       : w.statements;
   return { ...w, creates, statements: listed };
 }
@@ -823,7 +834,7 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
   )
     return contexts;
   const lookups = gateLookups(contexts);
-  return contexts.map((ctx) => {
+  const handled = contexts.map((ctx) => {
     const gates = readGatesOf(contexts, ctx);
     const rows = rowsOf(contexts, ctx);
     const repositories = withFindGates(ctx.repositories, rows, gates, lookups);
@@ -832,13 +843,23 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
     const commandHandlers = withHandlerGates(ctx.commandHandlers, scope, "returned").map((h) =>
       h.extern ? h : withRequestGates(h, undefined, ctx, names),
     );
-    // What a workflow sends runs in its request, behind the gates of its own handler.
-    const sent = { ...ctx, commandHandlers };
-    const starting: WriteNames = {
-      ...names,
-      handlerOf: (context, record) =>
-        context === ctx.name ? caughtRecord(sent, record) : undefined,
-    };
+    return { ctx: { ...ctx, commandHandlers }, rows, repositories, scope, names };
+  });
+  // What a workflow sends runs in its request, behind the gates of its own handler and under
+  // the names of the context that catches it.
+  const caughtBy: WriteNames["caughtBy"] = (context, record) => {
+    const home = handled.find((h) => h.ctx.name === context);
+    const body = home && caughtRecord(home.ctx, record);
+    return (
+      body && {
+        body,
+        names: { ...home.names, caughtBy },
+        appliersOf: appliersIn(home.ctx),
+      }
+    );
+  };
+  const reached = handled.map((h) => h.ctx);
+  return handled.map(({ ctx, rows, repositories, scope, names }) => {
     const projected = ctx.projections.map((p) => ({
       p,
       masks: projectionReadMasks(p, ctx, contexts),
@@ -856,9 +877,8 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
       repositories,
       projections: projected.map(({ p, masks }) => withReadMasks(p, masks)),
       queryHandlers: withHandlerGates(readers, scope, "all"),
-      commandHandlers,
       workflows: withWorkflowGates(ctx.workflows, scope).map((w) =>
-        withStartGates(w, ctx, starting),
+        withStartGates(w, ctx, { ...names, caughtBy }, reached),
       ),
     };
   });

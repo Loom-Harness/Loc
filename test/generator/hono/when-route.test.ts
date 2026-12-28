@@ -6,6 +6,7 @@
 // `GET /{id}/can_<op>` companion returns `{ allowed }` for UI enablement.
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../../_helpers/declared-refusals.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
@@ -26,10 +27,6 @@ async function emitted(): Promise<Map<string, string>> {
   return generateBackendFiles(withPlurals(SRC), "node");
 }
 
-async function routes(): Promise<string> {
-  return nodeFile(await generateBackendFiles(withPlurals(SRC), "node"), "http/order.routes.ts")!;
-}
-
 describe("hono routes — when canCommand gate", () => {
   it("gates the operation with DisallowedError before the body", async () => {
     const files = await emitted();
@@ -39,7 +36,7 @@ describe("hono routes — when canCommand gate", () => {
     );
     // The route declares the 409 outcome.
     const api = [...files].find(([k]) => k.endsWith("-api/routes.ts"))![1];
-    expect(api).toContain(
+    expect(writeOutRefusals(api)).toContain(
       '409: { description: "Conflict", content: { "application/problem+json": { schema: ProblemDetails } } },',
     );
   });
@@ -55,10 +52,10 @@ describe("hono routes — when canCommand gate", () => {
     );
   });
 
-  it("maps DisallowedError to a 409 Disallowed ProblemDetails in onError", async () => {
-    const r = await routes();
+  it("maps DisallowedError to a 409 Disallowed ProblemDetails in the error answers", async () => {
+    const r = [...(await emitted())].find(([k]) => k.endsWith("platform/error-answers.ts"))![1];
     expect(r).toContain("if (err instanceof DisallowedError) {");
-    expect(r).toContain('return problem(409, "Disallowed", err.message, "problem.state-gate");');
+    expect(r).toContain('return problem(409, "Disallowed", err.message, err.problemCode);');
   });
 
   it("an ungated operation emits no gate, can-route, or 409", async () => {

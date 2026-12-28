@@ -188,6 +188,7 @@ export function tsBackingSlot(name: string): string {
  *  class names them. */
 const TS_CLASS_SLOTS: ReadonlySet<string> = new Set([
   "adoptStreamTenant",
+  "raise",
   "apply",
   "events",
   "foldOrdinal",
@@ -366,8 +367,6 @@ const REPOSITORY_MEMBERS: ReadonlySet<string> = new Set([
   "readEventStream",
   "remove",
   "save",
-  "toWire",
-  "toWireMasked",
   "work",
 ]);
 

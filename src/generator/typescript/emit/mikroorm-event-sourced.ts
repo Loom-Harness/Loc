@@ -5,7 +5,6 @@
 // -------------------------------------------------------------------------
 
 import { eventStreamReadAggregates } from "../../../ir/plan/index.js";
-import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
   EnrichedAggregateIR,
@@ -36,7 +35,6 @@ import {
 } from "../repository-document-builder.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
-import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "../stream-row-filter.js";
 import { T, TT } from "../ts-symbols.js";
 import { eventRowClassOf } from "./mikroorm-entities.js";
@@ -230,7 +228,7 @@ export function renderMikroEventSourcedRepository(
         "    try {",
         "      await em.flush();",
         "    } catch (err) {",
-        '      if (err && typeof err === "object" && ((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505") {',
+        `      if (${T.sqlState}(err) === "23505") {`,
         `        throw new ${T.ConcurrencyError}("${agg.name}", streamId);`,
         "      }",
         "      throw err;",
@@ -275,18 +273,6 @@ export function renderMikroEventSourcedRepository(
     ...findMethods.flatMap((m) => ["", m]),
     ...eventLogRunMethods(agg, ctx, () => "", WORK_USER).flatMap((m) => ["", m]),
     ...(readsStream ? ["", ...mikroEventStreamMethod(agg.name, eventRow, streamMasked)] : []),
-    "",
-    toWireMethod(agg, ctx),
-    // Response-boundary read masking (`mask unless`) — the SAME sibling
-    // serializer the drizzle repository emits (`repository-builder.ts`).  The
-    // route handlers call `repo.toWireMasked(row, currentUser)` unconditionally
-    // for a masked aggregate, on BOTH persistence adapters, so a mikroorm
-    // repository that emitted only `toWire` shipped a call to a method that did
-    // not exist: TypeError → 500 on every read of a masked aggregate, which is
-    // the crash-shaped failure of the one feature whose quiet failure is a leak.
-    // Invisible until `field-mask` got its first runtime caller (#2468).
-    // Mask-free aggregates emit nothing here and stay byte-identical.
-    ...(aggregateWireMasked(agg) ? ["", toWireMaskedMethod(agg, ctx)] : []),
     "}",
     "",
     `function eventToData(ev: ${TT.Events}.DomainEvent): Record<string, unknown> {`,

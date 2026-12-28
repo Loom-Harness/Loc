@@ -92,10 +92,9 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
     expect(inspectLine, "TS inspect getter not emitted on Person").toBeDefined();
 
     // Top-level sensitive field: ssn → "<redacted>", no `this._ssn`.
-    expect(inspectLine).toContain('"<redacted>"');
+    // The structural slot stays so log readers see the field name.
+    expect(inspectLine).toContain("ssn: <redacted>,");
     expect(inspectLine).not.toContain("this._ssn");
-    // Structural slot stays so log readers see the field name.
-    expect(inspectLine).toContain('"ssn: "');
 
     // A value object's fields are reached normally.  One that holds a tagged
     // value is redacted whole, through the field that must protect it
@@ -121,7 +120,9 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
       return labels.map((l) => l.slice(1, -3));
     };
 
-    const tsLabels = extractLabels(ts.split("\n").find((l) => l.includes("get inspect()"))!);
+    // TypeScript prints one template literal, so a label is its bare text.
+    const tsInspect = ts.split("\n").find((l) => l.includes("get inspect()"))!;
+    const tsLabels = [...tsInspect.matchAll(/(\w+): /g)].map((m) => m[1]);
     const csLabels = extractLabels(
       cs.split("\n").find((l) => l.includes("public string Inspect"))!,
     );

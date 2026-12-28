@@ -12,21 +12,20 @@ import {
   type AggregateNames,
   componentPropTsType,
   type PropValueObject,
-  takeMoneyPropImport,
 } from "../_frontend/component-prop-type.js";
 import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
 import { type PositionTable, renderAt } from "../_type/position.js";
 import type { WalkContext } from "../_walker/walker-core.js";
+import { R, RecordTypes, recordSlots } from "./react-symbols.js";
 
 /** A cell may hold `null` as well: an optional one initialised `= null`, and a
  *  file input that was cleared. */
 export const ABSENT = " | null | undefined";
 
 /** The cell and payload types of one page, component or store file on a live
- *  pack, and the imports they need. */
+ *  pack. */
 export class StateTypes {
-  readonly dtos = new Map<string, string>();
-  private usesDecimal = false;
+  readonly names = new RecordTypes();
 
   constructor(
     private readonly aggregates: AggregateNames,
@@ -37,9 +36,7 @@ export class StateTypes {
   value(t: TypeIR): string {
     // `unknown` admits nothing yet by itself.
     if (t.kind === "optional" && isJson(t.inner)) return "unknown";
-    const out = componentPropTsType(t, this.aggregates, this.dtos, this.valueObjects, ABSENT);
-    if (takeMoneyPropImport(this.dtos)) this.usesDecimal = true;
-    return out;
+    return componentPropTsType(t, this.aggregates, this.names, this.valueObjects, ABSENT);
   }
 
   /** The type of a cell: a value, or nothing yet where the type has no value
@@ -51,16 +48,9 @@ export class StateTypes {
     return `${this.value(field.type)}${startsEmpty(field.type) && !filled ? ABSENT : ""}`;
   }
 
-  get decimal(): boolean {
-    return this.usesDecimal;
-  }
-
-  /** `import type` lines of the records spelled so far; `prefix` leads to `src/`. */
-  imports(prefix: string): string {
-    return [...this.dtos]
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([type, mod]) => `import type { ${type} } from "${mod.replace("../", prefix)}";\n`)
-      .join("");
+  /** The import slots of the records spelled so far. */
+  slots(): string[] {
+    return recordSlots([...this.names.records].sort());
   }
 }
 
@@ -120,7 +110,7 @@ const VALUE: Row = {
   int: number,
   long: () => "bigint",
   decimal: number,
-  money: () => "Decimal",
+  money: () => R.Decimal,
   bool: () => "boolean",
   date: string,
   datetime: string,

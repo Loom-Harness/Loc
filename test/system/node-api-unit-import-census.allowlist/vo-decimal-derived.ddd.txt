@@ -1,1 +1,0 @@
-vo-decimal-derived.ddd d/catalog-api/routes.ts repository catalog/product.repository

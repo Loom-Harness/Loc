@@ -9,7 +9,7 @@
 import type { ReadOrderTerm } from "../../../ir/enrich/read-scope.js";
 import { clientSortTieBreak, singleReadOrder } from "../../../ir/plan/index.js";
 import type { FindIR } from "../../../ir/types/loom-ir.js";
-import { snake } from "../../../util/naming.js";
+import { valueColumn } from "../../../ir/util/column-name.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { barrel } from "../layout.js";
@@ -19,18 +19,6 @@ import { T } from "../ts-symbols.js";
  *  type of that name imports the entity under an alias. */
 export const rowRef = (cls: string): string => ref(tsNamed(barrel("entities"), cls));
 
-/**
- * The `User` type-only import a `mask unless` aggregate's repository needs.
- *
- * Every MikroORM repository variant emits `toWireMaskedMethod(agg, ctx)` when the
- * aggregate carries a `mask unless` field, and that method's signature is
- * `toWireMasked(root: T, currentUser: User | null)` — so the file names `User`
- * and must import it.  All four variants emitted the method without the import,
- * which made `mask unless` × `persistence: mikroorm` fail `tsc` with TS2304
- * (M-T9.29 finding F3; the drizzle relational builder has always applied this
- * rule — `typescript/repository-builder.ts`).  One helper rather than four
- * inline conditions, so the next variant cannot forget it independently.
- */
 /** `orderBy: { col: "asc", … }` — an `em.find` option over the row's own
  *  columns. */
 export function mikroOrderBy(
@@ -55,7 +43,7 @@ export function mikroOrderTerms(
   return terms
     .map((t) =>
       codePoint.has(t.field)
-        ? `{ [${T.raw}(${JSON.stringify(`${snake(t.field)} collate "C"`)})]: "${t.direction}" }`
+        ? `{ [${T.raw}(${JSON.stringify(`${valueColumn(t.field)} collate "C"`)})]: "${t.direction}" }`
         : `{ ${t.field}: "${t.direction}" }`,
     )
     .join(", ");
@@ -75,7 +63,7 @@ export function mikroClientSortEntry(
   const collated = fields.filter((f) => codePoint.has(f));
   if (collated.length === 0) return `{ [${sortField}]: ${dir} }`;
   const columns = collated
-    .map((f) => `${JSON.stringify(f)}: ${JSON.stringify(snake(f))}`)
+    .map((f) => `${JSON.stringify(f)}: ${JSON.stringify(valueColumn(f))}`)
     .join(", ");
   return `(((c: Record<string, string>) => Object.hasOwn(c, ${sortField}) ? { [${T.raw}(\`\${c[${sortField}]} collate "C"\`)]: ${dir} } : { [${sortField}]: ${dir} })({ ${columns} }))`;
 }

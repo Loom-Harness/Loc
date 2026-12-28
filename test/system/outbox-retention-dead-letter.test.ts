@@ -98,7 +98,7 @@ const SHAPES: Record<string, RelayShape> = {
     deadLog: 'event: "event_dead_lettered", id: row.id',
   },
   mikroorm: {
-    poll: "{ dispatchedAt: null, deadAt: null }",
+    poll: "{ dispatchedAt: null, deadAt: null, type:",
     stalePoll: "attempts: { $lt",
     purge: "em.nativeDelete(LoomOutboxRow, { dispatchedAt: { $lt: cutoff } })",
     dead: "deadAt: dead ? new Date() : null",

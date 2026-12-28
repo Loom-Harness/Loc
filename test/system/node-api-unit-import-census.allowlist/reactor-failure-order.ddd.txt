@@ -1,2 +1,0 @@
-reactor-failure-order.ddd d/desk-api/routes.ts repository desk/survey.repository
-reactor-failure-order.ddd d/desk-api/routes.ts repository desk/ticket.repository

@@ -10,7 +10,7 @@
 //      producer's outbox, published by the relay (design §5), and consumed
 //      by exactly one replica of the competing-consumer fleet;
 //   2. DLQ parking — a poisoned (malformed) message published straight to
-//      the channel exchange parks in `acme.dlq.<address>`;
+//      the channel exchange parks in `acme.dlq.shipApi.<address>`;
 //   3. redelivery dedupe — one envelope id delivered twice, sequentially or
 //      to both replicas at once, runs the `Fulfil` starter once
 //      (`support/redelivery-witness.ts`).
@@ -342,7 +342,9 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics — dotnet${SUFFIX} leg`, ()
     );
     await waitFor(
       async () => {
-        const out = sh(`docker exec ${MQ} rabbitmqadmin get messages --queue acme.dlq.${ADDRESS}`);
+        const out = sh(
+          `docker exec ${MQ} rabbitmqadmin get messages --queue acme.dlq.shipApi.${ADDRESS}`,
+        );
         return out.includes("not-json{{");
       },
       20_000,

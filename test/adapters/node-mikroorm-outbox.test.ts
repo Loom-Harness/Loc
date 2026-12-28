@@ -15,13 +15,15 @@
 // the generated tree (LOOM_TS_BUILD).
 
 import { NodeFileSystem } from "langium/node";
-import { describe, expect, it } from "vitest";
+import ts from "typescript";
+import { describe, expect, it, vi } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { parseHelper } from "../_helpers/versioned.js";
 
 async function emit(src: string): Promise<Map<string, string>> {
@@ -83,15 +85,13 @@ describe("MikroORM transactional outbox", () => {
     const entities = (await emit(sys("mikroorm"))).get("api/host/entities.ts")!;
     expect(entities).toContain("export class OrderFulfillmentRow {");
     expect(entities).not.toContain("lastEventId");
-    const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
-    expect(wf).toContain(
-      "const state: OrderFulfillmentState = (await run.load(key)) ?? { orderId: key, attempts: 0 };",
-    );
+    const wf = workflowText(await emit(sys("mikroorm")));
+    expect(wf).toContain("const state: OrderFulfillmentState = { orderId: key, attempts: 0 };");
     expect(wf).not.toContain("lastEventId");
   });
 
   it("captures durable events on the EntityManager, not drizzle", async () => {
-    const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
+    const wf = workflowText(await emit(sys("mikroorm")));
     expect(wf).toMatch(
       /import \{\s*type EntityManager,\s*LockMode,?\s*\} from "@mikro-orm\/postgresql";/,
     );
@@ -112,11 +112,11 @@ describe("MikroORM transactional outbox", () => {
   });
 
   it("drains undispatched rows oldest-first and threads the row id onto redelivery", async () => {
-    const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
+    const wf = workflowText(await emit(sys("mikroorm")));
     expect(wf).toContain("export function startOutboxRelay(\n  db: EntityManager,");
     // A FRESH fork per drain — the relay outlives every request.
     expect(wf).toContain("const em = db.fork();");
-    expect(wf).toContain("{ dispatchedAt: null, deadAt: null },");
+    expect(wf).toContain("{ dispatchedAt: null, deadAt: null, type:");
     expect(wf).toContain(
       '{ orderBy: { occurredAt: "asc" }, limit: batchSize, lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE },',
     );
@@ -134,6 +134,76 @@ describe("MikroORM transactional outbox", () => {
     expect(wf).toMatch(
       /\n {4}\} catch \(err\) \{\n {6}baseLogger\.warn\(\{ event: "outbox_relay_error"[^\n]*\n {6}return false;\n {4}\} finally \{\n {6}draining = false;/,
     );
+  });
+
+  it("steps around an event no queue takes, and tries it again later", async () => {
+    const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
+    const from = wf.indexOf("export function startOutboxRelay(");
+    const code = ts.transpileModule(
+      wf.slice(from, wf.indexOf("\n}\n", from) + 3).replace("export ", ""),
+      { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+    ).outputText;
+    type Row = { id: string; type: string; dispatchedAt: Date | null; attempts: number };
+    const row = (id: string, type: string): Row => ({ id, type, dispatchedAt: null, attempts: 0 });
+    const rows = [row("s1", "Stuck"), row("s2", "Stuck"), row("o1", "Other"), row("o2", "Other")];
+    const em = {
+      fork: () => em,
+      transactional: (body: (tx: unknown) => Promise<void>) => body(em),
+      find: async (_: unknown, where: { type: { $nin: string[] } }, { limit }: { limit: number }) =>
+        rows.filter((r) => !r.dispatchedAt && !where.type.$nin.includes(r.type)).slice(0, limit),
+      nativeUpdate: async (_: unknown, { id }: { id: string }, set: Partial<Row>) =>
+        Object.assign(rows.find((r) => r.id === id)!, set),
+    };
+    let queue = false;
+    const asked: string[] = [];
+    const inner = {
+      dispatch: async ({ type, __eventId }: { type: string; __eventId: string }) => {
+        asked.push(__eventId);
+        if (type === "Stuck" && !queue)
+          throw Object.assign(new Error("no queue is bound"), { name: "UnroutedEventError" });
+      },
+    };
+    let drain!: () => Promise<boolean>;
+    const names = {
+      outboxRetentionDays: () => 30,
+      reviveRelayed: () => ({}),
+      runAsEventOrigin: (_: unknown, body: () => unknown) => body(),
+      settling: (_: unknown, body: () => unknown) => body(),
+      LoomOutboxRow: {},
+      LockMode: {},
+      baseLogger: { warn() {}, info() {} },
+      startRelayLoop: (pass: () => Promise<boolean>) => {
+        drain = pass;
+        return () => {};
+      },
+    };
+    vi.useFakeTimers();
+    try {
+      const typed = {
+        dispatch: (e: { type?: string; __eventId: string }) =>
+          inner.dispatch({ ...e, type: rows.find((r) => r.id === e.__eventId)!.type }),
+      };
+      new Function(...Object.keys(names), `${code}\nreturn startOutboxRelay;`)(
+        ...Object.values(names),
+      )(em, typed, { batchSize: 2 });
+      // The batch of two holds only events that wait: the pass still reaches the others.
+      expect(await drain()).toBe(true);
+      expect(asked).toEqual(["s1", "o1", "o2"]);
+      expect(rows.map((r) => [r.dispatchedAt !== null, r.attempts])).toEqual([
+        [false, 0],
+        [false, 0],
+        [true, 0],
+        [true, 0],
+      ]);
+      await drain();
+      expect(asked).toHaveLength(3);
+      queue = true;
+      vi.advanceTimersByTime(5000);
+      await drain();
+      expect(asked.slice(3)).toEqual(["s1", "s2"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("wraps createApp's dispatcher and starts the relay at boot", async () => {
@@ -160,16 +230,14 @@ describe("MikroORM transactional outbox", () => {
 
   it("leaves the drizzle adapter's outbox byte-identical", async () => {
     const files = await emit(sys("drizzle"));
-    const wf = files.get("api/host/workflows.ts")!;
+    const wf = workflowText(files);
     expect(wf).toContain("db: NodePgDatabase<typeof schema>,");
     expect(wf).toContain("if (rows.length > 0) await db.insert(schema.outbox).values(rows);");
     expect(wf).not.toContain("EntityManager");
     expect(wf).not.toContain("LoomOutboxRow");
     // The nullable marker column is optional in drizzle's $inferInsert, so the
     // allocate literal omits it (the mikro Row class cannot).
-    expect(wf).toContain(
-      "const state: OrderFulfillmentState = (await run.load(key)) ?? { orderId: key, attempts: 0 };",
-    );
+    expect(wf).toContain("const state: OrderFulfillmentState = { orderId: key, attempts: 0 };");
   });
 
   it("no longer refuses to generate (the honest gate it replaced)", async () => {

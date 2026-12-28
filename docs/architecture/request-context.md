@@ -109,7 +109,7 @@ there. Previously both were silently lost — the per-operation route flushed
 inline and never drained their lineage nor staged their audit rows. Now the
 workflow flushes each saved aggregate's provenance, and an inline `audited`
 op-call stages an `audit_records` row bracketed by before/after wire snapshots
-(`repo.toWire`), exactly like the route. Both Hono tables carry the `parent_id`
+(the aggregate's unmasked serializer), exactly like the route. Both Hono tables carry the `parent_id`
 column, and a workflow's rows chain to the workflow frame.
 
 On **.NET** the picture is asymmetric by construction. The workflow handler is

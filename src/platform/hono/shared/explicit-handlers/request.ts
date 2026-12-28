@@ -106,6 +106,4 @@ export type Materialised =
       kind: "record";
       name: string;
       fields: { field: string; type: TypeIR; patched?: boolean; default?: ExprIR }[];
-      /** Filling a server-sourced default reads the principal. */
-      readsPrincipal: boolean;
     };

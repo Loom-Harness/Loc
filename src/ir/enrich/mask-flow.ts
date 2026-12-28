@@ -72,6 +72,9 @@ export const revealsToNobody = (pred: ExprIR): boolean =>
 export interface FlowScope {
   /** The label of one member read off `owner`. */
   memberLabel: (owner: string | undefined, member: string) => Label;
+  /** What a read redacts in that member before a body holds it, for the principal
+   *  the read runs as: hidden from anybody else (a dead letter's `payload`). */
+  redactedLabel?: (owner: string, member: string) => Label;
   functionOf: (owner: string | undefined, name: string) => FunctionIR | undefined;
   /** The expression of a `derived` member, read like the body of a function.  Absent
    *  where `memberLabel` answers for a derived member whole. */
@@ -82,6 +85,14 @@ export interface FlowScope {
   /** Set where `exposed(…)` hides nothing, in any body entered too: the asker
    *  records that a value left, and a waiver accepts that it does. */
   unwaived?: true;
+}
+
+/** A handler, or a workflow start: a body that answers a value. */
+export interface AnsweringUnit {
+  statements: readonly WorkflowStmtIR[];
+  returnValue?: ExprIR;
+  returnTags?: readonly ReturnTag[];
+  params?: readonly ParamIR[];
 }
 
 /** What a routed body's names resolve against on top of that. */
@@ -107,6 +118,13 @@ export interface BodyScope extends FlowScope {
    *  undefined when none does.  The row is computed for the principal that
    *  reads it. */
   rowOf: (projection: string) => ReadonlyMap<string, Label> | undefined;
+  /** The one handler of the record `record` of `context`, with what its names
+   *  resolve against; `forOthers` as in `maskScope`. */
+  handlerOf: (
+    context: string,
+    record: string,
+    forOthers: boolean,
+  ) => { unit: AnsweringUnit; scope: BodyScope } | undefined;
 }
 
 /** Where a body puts a value that outlives the call, for somebody else to
@@ -158,12 +176,21 @@ export interface RequestBody {
   returnValue?: ExprIR;
 }
 
+/** What the names of a frame resolve against. */
+type Home = Pick<Frame, "scope" | "body" | "storedPart" | "written">;
+
+/** The body a sent record runs in, and the names it runs under. */
+interface CaughtBody {
+  body: RequestBody;
+  home: Home;
+}
+
 /** What follows a write into a field the same body reads later. */
 interface Written {
   /** An event the body raises in `f`, by field: its fold writes the state. */
   raise: (event: string, fields: ReadonlyMap<string, Flow>, f: Frame) => void;
   /** The handler that a record sent from here runs in, in this same request. */
-  handlerOf?: (context: string, record: string) => RequestBody | undefined;
+  caughtBy?: (context: string, record: string) => CaughtBody | undefined;
   /** A row of `owner` is saved in `f`: its stamps write. */
   saved: (owner: string, f: Frame) => void;
   /** How many fields are known to hold something the caller sent.  It only grows. */
@@ -257,7 +284,11 @@ interface Flow {
   fields?: ReadonlyMap<string, Flow>;
   /** The fields of the parts built into it, nested ones included. */
   built?: readonly BuiltField[];
+  /** Where the names of its rows resolve, when another context answered it. */
+  rows?: FlowScope;
 }
+
+type Fields = ReadonlyMap<string, Flow>;
 
 const NONE: Label = new Map();
 const CLEAN: Flow = { own: NONE };
@@ -301,13 +332,18 @@ const distinctFields = (built: readonly BuiltField[]): BuiltField[] => [
 
 const plus = (v: Flow, l: Label): Flow => ({ ...v, own: union(v.own, l) });
 
-/** The value of either of two branches. */
+/** The value of either of two branches.  One that carries nothing leaves the names of
+ *  the other's rows where they resolve. */
 function either(a: Flow, b: Flow): Flow {
+  // The new row of one branch is not the row the other one may be.
+  if (a === b) return a;
+  if (a === CLEAN || b === CLEAN) return { ...(a === CLEAN ? b : a), row: undefined };
   const inside = union(a.inside ?? NONE, b.inside ?? NONE);
   const v: Flow = {
     own: union(a.own, b.own),
     ...(inside.size > 0 ? { inside } : {}),
     ...(a.row && a.row === b.row ? { row: a.row } : {}),
+    ...(a.rows && a.rows === b.rows ? { rows: a.rows } : {}),
   };
   if (!a.fields && !b.fields) return withBuilt(v, a, b);
   const fields = new Map(a.fields);
@@ -319,7 +355,8 @@ function either(a: Flow, b: Flow): Flow {
  *  answer into a record would otherwise add a level on every reading. */
 function shallow(v: Flow, depth = 4): Flow {
   if (!v.fields) return v;
-  if (depth === 0) return withBuilt(withInside({ own: whole(v) }, v), v);
+  const rows = v.rows ? { rows: v.rows } : {};
+  if (depth === 0) return withBuilt(withInside({ own: whole(v), ...rows }, v), v);
   const fields = new Map([...v.fields].map(([k, x]) => [k, shallow(x, depth - 1)] as const));
   return { ...v, fields };
 }
@@ -489,9 +526,8 @@ function store(f: Frame, to: Omit<MaskStore, "carried" | "at">, v: Flow, taken?:
  *  each recorded input, a list or part with everything inside it. */
 function namedIn(e: ExprIR, f: Frame): Label {
   const asked: Frame = { ...f, raw: true, sinks: undefined, echo: undefined };
-  return union(
-    ...lineageInputs(e).map((x) => union(whole(flowOf(x, asked)), contentTaken(x, asked))),
-  );
+  const inputs = lineageInputs(e, (name) => f.scope.functionOf(f.owner, name));
+  return union(...inputs.map((x) => union(whole(flowOf(x, asked)), contentTaken(x, asked))));
 }
 
 /** What is hidden inside an entity handed over whole: no response serializer
@@ -564,6 +600,7 @@ const hiddenFlow = (f: Frame, v: Flow): Flow => ({
     ? { fields: new Map([...v.fields].map(([k, x]) => [k, hiddenFlow(f, x)] as const)) }
     : {}),
   ...(v.built ? { built: v.built } : {}),
+  ...(v.rows ? { rows: v.rows } : {}),
 });
 
 /** The frame of an expression asked about on its own. */
@@ -991,12 +1028,20 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       const receiver = flowOf(e.receiver, f);
       const owner = holderNameOf(e.receiverType);
       // Which row it is read of shows in whether reading it fails.
+      const at = { ...inBranch(f, receiver.own), scope: receiver.rows ?? f.scope };
+      const redacted =
+        f.judgesOther && owner ? at.scope.redactedLabel?.(owner, e.member) : undefined;
       const read =
         owner === undefined
           ? CLEAN
-          : memberOf(onRowOf(inBranch(f, receiver.own), receiver), owner, e.member, e.memberType);
+          : plus(
+              memberOf(onRowOf(at, receiver), owner, e.member, e.memberType),
+              hidden(f, redacted ?? NONE),
+            );
+      const rows = receiver.rows ? { rows: receiver.rows } : {};
       const field = receiver.fields?.get(e.member);
-      if (field) return withInside(plus(field, union(whole(read), receiver.own)), read);
+      if (field)
+        return { ...rows, ...withInside(plus(field, union(whole(read), receiver.own)), read) };
       // What the caller sent into a part the body built, read off it again.
       const sent = receiver.built?.some(
         (b) => b.labelled && b.owner === owner && b.field === e.member,
@@ -1012,7 +1057,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         ...(read.inside ? { inside: read.inside } : {}),
         ...(read.row ? { row: read.row } : {}),
       };
-      return holds ? withBuilt(v, receiver, read) : v;
+      return holds ? withBuilt({ ...v, ...rows }, receiver, read) : v;
     }
     case "method-call": {
       const receiver = flowOf(e.receiver, f);
@@ -1544,6 +1589,33 @@ function stops(s: WorkflowStmtIR): boolean {
   return ends;
 }
 
+/** What `s` answers.  The present caller gets it as its handler answers them,
+ *  redacted and behind its gates, and so carries only what was sent.  Anybody
+ *  else, who reads it later or for whom a block ran as another principal, reads
+ *  what the handler computed it from; so does who records what left (`unwaived`). */
+function answerOf(f: Frame, s: Extract<WorkflowStmtIR, { kind: "send" }>, sent: Fields): Flow {
+  const given: Flow = { own: union(...[...sent.values()].map(whole)) };
+  const forOthers = f.held === undefined || f.judgesOther === true || f.scope.unwaived === true;
+  const target = f.body?.handlerOf(s.context, s.record, forOthers);
+  if (!target) return given;
+  const from = { ...given, rows: target.scope };
+  const key = `${s.context}.${s.record}()`;
+  if (!forOthers) return from;
+  const { unit, scope } = target;
+  const params = unit.params ?? [];
+  const outer: Frame = { ...alone(scope), body: scope, entered: f.entered };
+  const brought = params.map((p) => received(p, sent));
+  const answer = enter(outer, key, undefined, params, brought, undefined, (inner) => {
+    let failed: Label = NONE;
+    const fail = (l: Label): void => {
+      failed = union(failed, l);
+    };
+    const value = unitFlow(unit, { ...inner, fail });
+    return plus(value, failed);
+  });
+  return hiddenFlow(f, { ...answer, rows: scope });
+}
+
 /** `f` after `stmts`: the names they bind and the gates they passed. */
 function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
   let f = outer;
@@ -1619,34 +1691,32 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         break;
       }
       case "send": {
-        const fields = new Map<string, Label>();
+        const fields = new Map<string, Flow>();
         if (s.fields.length === 0) store(f, { exit: "send", owner: s.record }, CLEAN);
         for (const x of s.fields) {
           const to = { exit: "send", owner: s.record, field: x.name } as const;
           const v = flowOf(x.value, f);
           store(f, to, v, x.value);
-          fields.set(x.name, whole(v));
+          fields.set(x.name, v);
         }
         const decidedBy = union(f.decidedBy, f.passed ?? NONE);
         if (f.judgesOther || decidedBy.size > 0) {
           const [held, other] = [f.held ?? new Set<string>(), f.judgesOther === true];
-          f.rules?.sent(s.context, s.record, { held, other, decidedBy, fields });
+          const labels = new Map([...fields].map(([name, v]) => [name, whole(v)] as const));
+          f.rules?.sent(s.context, s.record, { held, other, decidedBy, fields: labels });
         }
-        const handler = f.written?.handlerOf?.(s.context, s.record);
-        if (handler) {
-          const sent: Flow = {
-            own: NONE,
-            fields: new Map(s.fields.map((x) => [x.name, flowOf(x.value, f)] as const)),
-          };
-          // A handler takes the record as its one parameter, or field by field.
-          const params = handler.params ?? [];
-          const given = params.map((p) => sent.fields?.get(p.name) ?? sent);
-          enter(f, `${handler.name}()`, undefined, params, given, undefined, (inner) => {
-            afterWorkflow(handler.statements, inner);
+        const caught = f.written?.caughtBy?.(s.context, s.record);
+        if (caught) {
+          const { body, home } = caught;
+          const params = body.params ?? [];
+          const given = params.map((p) => received(p, fields));
+          const key = `${s.context}.${body.name}()`;
+          enter(f, key, undefined, params, given, undefined, (inner) => {
+            afterWorkflow(body.statements, { ...inner, ...home });
             return CLEAN;
           });
         }
-        if (s.result) bind(s.result.name, args(s.fields.map((x) => x.value)));
+        if (s.result) bind(s.result.name, answerOf(f, s, fields));
         break;
       }
       case "resource-call":
@@ -1780,35 +1850,26 @@ export function operationAnswer(op: OperationIR, owner: string, scope: BodyScope
 
 /** What a handler or a workflow `create` answers: its `returnValue`, in the
  *  names and gates of its statements, and the value of each early `fail`. */
-export function workflowAnswer(
-  unit: {
-    statements: readonly WorkflowStmtIR[];
-    returnValue?: ExprIR;
-    returnTags?: readonly ReturnTag[];
-  },
-  scope: BodyScope,
-): AnswerFlow {
-  return answered(scope, undefined, (start) => {
-    const f = afterWorkflow(unit.statements, start);
-    const value = unit.returnValue;
-    if (!value) return CLEAN;
-    return value.kind === "match" ? matchFlow(value, f, unit.returnTags) : flowOf(value, f);
-  });
+export function workflowAnswer(unit: AnsweringUnit, scope: BodyScope): AnswerFlow {
+  return answered(scope, undefined, (start) => unitFlow(unit, start));
 }
+
+/** The value `unit` answers, entered at `start`. */
+function unitFlow(unit: AnsweringUnit, start: Frame): Flow {
+  const f = afterWorkflow(unit.statements, start);
+  const value = unit.returnValue;
+  if (!value) return CLEAN;
+  return value.kind === "match" ? matchFlow(value, f, unit.returnTags) : flowOf(value, f);
+}
+
+/** What a parameter of a handler that catches a record holds: the whole record, or the
+ *  field it names. */
+const received = (p: ParamIR, fields: Fields): Flow => fields.get(p.name) ?? { own: NONE, fields };
 
 // ── What a refusal tells ─────────────────────────────────────────────────────
 
 /** One body that may refuse its caller. */
-export type RefusingBody =
-  | { operation: OperationIR; owner: string }
-  | {
-      unit: {
-        statements: readonly WorkflowStmtIR[];
-        returnValue?: ExprIR;
-        returnTags?: readonly ReturnTag[];
-        params?: readonly ParamIR[];
-      };
-    };
+export type RefusingBody = { operation: OperationIR; owner: string } | { unit: AnsweringUnit };
 
 /** What the refusals in one body, the asked one or one it calls, are decided
  *  by. */
@@ -1837,18 +1898,13 @@ export function refusalLabels(
   const into = (of: Map<string, Label>) => (l: Label, through: string) => {
     of.set(through, union(of.get(through) ?? NONE, l));
   };
-  const locals = new Map<string, Flow>();
-  // A handler that catches a record takes it as its one parameter, or field by field.
-  for (const p of (from && "unit" in body && body.unit.params) || []) {
-    const field = from?.fields.get(p.name);
-    const fields = new Map([...(from?.fields ?? [])].map(([k, own]) => [k, { own }] as const));
-    locals.set(p.name, field ? { own: field } : { own: NONE, fields });
-  }
+  const params = (from && "unit" in body && body.unit.params) || [];
+  const fields = new Map([...(from?.fields ?? [])].map(([k, own]) => [k, { own }] as const));
   const f: Frame = {
     scope,
     body: scope,
     owner: "operation" in body ? body.owner : undefined,
-    locals,
+    locals: new Map(params.map((p) => [p.name, received(p, fields)] as const)),
     entered: new Map(),
     decidedBy: from?.decidedBy ?? NONE,
     parts: new Map(),
@@ -1860,12 +1916,7 @@ export function refusalLabels(
     seek: into(sought),
   };
   if ("operation" in body) operationFlow(body.operation, f);
-  else {
-    const { statements, returnValue, returnTags } = body.unit;
-    const after = afterWorkflow(statements, f);
-    if (returnValue?.kind === "match") matchFlow(returnValue, after, returnTags);
-    else if (returnValue) flowOf(returnValue, after);
-  }
+  else unitFlow(body.unit, f);
   // A key refuses the call too, so every body in `sought` is in `decided`.
   return [...decided].map(([through, decidedBy]) => ({
     through,
@@ -1883,11 +1934,21 @@ export type WriteNames = Pick<
   /** What each save of a stored row of `owner` stamps. */
   stampsOf?: (owner: string) => readonly { field: string; value: ExprIR }[];
   /** As in `Written`. */
-  handlerOf?: Written["handlerOf"];
+  caughtBy?: (context: string, record: string) => SentBody | undefined;
   /** The fields of the part `part`, and of the parts inside it. */
   fieldsOfPart: (part: string) => readonly FieldRef[];
   derivedOf: (owner: string, member: string) => ExprIR | undefined;
 };
+
+type AppliersOf = (owner: string) => readonly ApplyIR[];
+
+/** The body a sent record runs in, with what its writes are looked up in: the names of the
+ *  context it belongs to. */
+export interface SentBody {
+  body: RequestBody;
+  names: WriteNames;
+  appliersOf: AppliersOf;
+}
 
 /** The fields `op`, of `owner`, writes, whatever it writes into them. */
 export function writtenFields(
@@ -2039,7 +2100,7 @@ export interface RequestWrite extends FieldRef {
 export function requestWrites(
   body: RequestBody,
   owner: string | undefined,
-  appliersOf: (owner: string) => readonly ApplyIR[],
+  appliersOf: AppliersOf,
   names: WriteNames,
 ): RequestWrite[] {
   const out: RequestWrite[] = [];
@@ -2079,7 +2140,7 @@ interface Asked {
 function following(
   owner: string | undefined,
   params: readonly ParamIR[],
-  appliersOf: (owner: string) => readonly ApplyIR[],
+  appliersOf: AppliersOf,
   names: WriteNames,
   decidedBy: Label,
   asked?: Asked,
@@ -2094,7 +2155,7 @@ function following(
   // The fields of a new row, of a part added beside the others, and of a workflow: nothing
   // is written over, and what reads them answers what the caller sent.
   const added = new Set<string>();
-  const scope: BodyScope = {
+  const scopeOf = (names: WriteNames): BodyScope => ({
     ...names,
     derivedOf: (o, member) => names.derivedOf(o ?? owner ?? "", member),
     // A field written earlier in the body answers what was written.
@@ -2105,24 +2166,64 @@ function following(
     contentOf: () => NONE,
     isError: () => false,
     rowOf: () => undefined,
-  };
+    handlerOf: () => undefined,
+  });
   const folding = new Set<ApplyIR>();
+  /** The part of a frame that resolves names. */
+  const homeOf = (names: WriteNames, appliersOf: AppliersOf): Home => {
+    const scope = scopeOf(names);
+    return {
+      scope,
+      body: scope,
+      storedPart: (o, member) => {
+        const part = names.partOf(o ?? owner ?? "", member);
+        const stored = key(o, member);
+        return part === undefined
+          ? []
+          : names.fieldsOfPart(part).map((x) => ({ ...x, labelled: false, stored }));
+      },
+      written: {
+        count: () => written.size + added.size,
+        raise(event, fields, at) {
+          if (at.owner === undefined) return;
+          for (const a of appliersOf(at.owner).filter((x) => x.event === event)) {
+            // A fold raises nothing (`loom.applier-emits`), and one that does is read once.
+            if (folding.has(a)) continue;
+            folding.add(a);
+            blockFlow(a.statements, {
+              ...at,
+              locals: new Map([[a.param, { own: NONE, fields }]]),
+              parts: new Map(),
+            });
+            folding.delete(a);
+          }
+        },
+        saved(of, at) {
+          const on: Frame = {
+            ...at,
+            owner: of,
+            locals: new Map(),
+            parts: new Map(),
+            decidedBy: NONE,
+          };
+          for (const { field, value } of names.stampsOf?.(of) ?? [])
+            store(on, { exit: "field", owner: of, field }, flowOf(value, on));
+        },
+        caughtBy(context, record) {
+          const sent = names.caughtBy?.(context, record);
+          return sent && { body: sent.body, home: homeOf(sent.names, sent.appliersOf) };
+        },
+      },
+    };
+  };
   const f: Frame = {
-    scope,
-    body: scope,
+    ...homeOf(names, appliersOf),
     owner,
     locals: new Map(params.map((p) => [p.name, { own: SENT }] as const)),
     entered: new Map(),
     decidedBy,
     parts: new Map(),
     callerSent: true,
-    storedPart: (o, member) => {
-      const part = names.partOf(o ?? owner ?? "", member);
-      const stored = key(o, member);
-      return part === undefined
-        ? []
-        : names.fieldsOfPart(part).map((x) => ({ ...x, labelled: false, stored }));
-    },
     sinks: {
       accept: () => {},
       ...(asked ? { unseen: asked.unseen } : {}),
@@ -2145,35 +2246,6 @@ function following(
         if (s.exit === "field" || s.exit === "newRow" || s.exit === "state")
           put({ owner: s.owner, field: s.field });
       },
-    },
-    written: {
-      count: () => written.size + added.size,
-      raise(event, fields, at) {
-        if (at.owner === undefined) return;
-        for (const a of appliersOf(at.owner).filter((x) => x.event === event)) {
-          // A fold raises nothing (`loom.applier-emits`), and one that does is read once.
-          if (folding.has(a)) continue;
-          folding.add(a);
-          blockFlow(a.statements, {
-            ...at,
-            locals: new Map([[a.param, { own: NONE, fields }]]),
-            parts: new Map(),
-          });
-          folding.delete(a);
-        }
-      },
-      saved(of, at) {
-        const on: Frame = {
-          ...at,
-          owner: of,
-          locals: new Map(),
-          parts: new Map(),
-          decidedBy: NONE,
-        };
-        for (const { field, value } of names.stampsOf?.(of) ?? [])
-          store(on, { exit: "field", owner: of, field }, flowOf(value, on));
-      },
-      ...(names.handlerOf ? { handlerOf: names.handlerOf } : {}),
     },
   };
   return { f, fields: written };

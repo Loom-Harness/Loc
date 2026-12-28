@@ -87,6 +87,7 @@ const SLOT_ROLES: Readonly<Record<string, string>> = {
   dividerLabel: "SlotDividerLabel",
   modalTitle: "SlotModalTitle",
   fileLinkLabel: "SlotFileLinkLabel",
+  chartLabel: "SlotChartLabel",
   iconLabel: "SlotIconLabel",
   codeBlockTitle: "SlotCodeBlockTitle",
   inputLabel: "SlotFieldLabel",
@@ -173,8 +174,8 @@ const dropdownRenders = (t: FrontendTarget): boolean =>
   uiCapabilityOfFrameworkOrPlatform(t.framework ?? t.platform, "primitive:Dropdown@body")
     .verdict === "supported";
 
-/** A `Nav` with a section and a link — the frame's menu slots — and a `FileLink`'s
- *  `label:`.  Rendered by the
+/** A `Nav` with a section and a link — the frame's menu slots — and the `label:`
+ *  of a `FileLink` and a `Chart`.  Rendered by the
  *  reference pair only (React with shadcn); every other target is frozen and
  *  refuses them (`loom.target-frozen-unsupported`). */
 const NAV_PROBE = `,
@@ -182,7 +183,17 @@ const NAV_PROBE = `,
           label: "SlotNavAria",
           NavSection { "SlotNavSection", NavLink { Home(), label: "SlotNavLink" } }
         },
-        FileLink { doc, label: "SlotFileLinkLabel" }`;
+        FileLink { doc, label: "SlotFileLinkLabel" },
+        Chart { kind: "bar", of: ShopApi.listPerName(), x: r => r.name, y: r => r.many, label: "SlotChartLabel" }`;
+/** What that `Chart` plots. */
+const PER_NAME = `
+      projection PerName {
+        name: string
+        many: int
+        from Product as p
+        group by p.name
+        select name = p.name, many = count()
+      }`;
 /** React on the shadcn pack: the one target that renders a page's api calls —
  *  reads, forms and scaffolded pages — and the frame menu. */
 const isReferencePair = (t: FrontendTarget): boolean =>
@@ -324,7 +335,7 @@ function frontendSystem(t: FrontendTarget): string {
   const user = SIGN_OUT_FRAMEWORKS.has(t.framework ?? "")
     ? "\n  user { id: string  role: string }\n  auth { provider: keycloak  enforcement: opt }"
     : "";
-  return bindUiApis(`system Shop { roles { agent }${user}${DOMAIN}${uiBlock(t)}
+  return bindUiApis(`system Shop { roles { agent }${user}${isReferencePair(t) ? DOMAIN.replace("aggregate Review", `${PER_NAME.trim()}\n      aggregate Review`) : DOMAIN}${uiBlock(t)}
     ${deployables}
   }`);
 }

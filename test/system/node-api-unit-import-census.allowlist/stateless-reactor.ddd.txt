@@ -1,2 +1,0 @@
-stateless-reactor.ddd d/sales-api/routes.ts repository sales/order.repository
-stateless-reactor.ddd d/sales-api/routes.ts repository sales/shipment.repository

@@ -1,8 +1,10 @@
 d: concurrency on GET /api/orgs/{id} :: no claim values satisfy false
 d: requires on POST /api/after :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/after looks for
+d: requires on POST /api/answered :: POST /api/answered runs the gate only on the row it looks for, and the probe does not know which rows there are
 d: requires on POST /api/arms :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/arms looks for
 d: requires on POST /api/either :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/either looks for
 d: requires on POST /api/loops :: POST /api/loops runs the gate only in a loop, once per row it finds, and the probe does not know which rows
+d: requires on POST /api/narrowed :: POST /api/narrowed runs the gate only on the row it looks for, and the probe does not know which rows there are
 d: requires on POST /api/orgs :: no claim values satisfy false
 d: requires on POST /api/param :: POST /api/param runs the gate only in a loop, once per row it finds, and the probe does not know which rows
 d: requires on POST /api/remove :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/remove looks for

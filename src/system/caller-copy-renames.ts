@@ -1,8 +1,8 @@
 import { DELIVERY_COLUMNS } from "../ir/plan/delivery.js";
 import { PRINCIPAL_COPY_RENAMES } from "../ir/plan/principal-copy.js";
 import type { SchemaSnapshot, TableShape } from "../ir/types/migrations-ir.js";
+import { valueColumn } from "../ir/util/column-name.js";
 import { AUDIT_STORE } from "../util/builtin-aggregates.js";
-import { snake } from "../util/naming.js";
 
 // ---------------------------------------------------------------------------
 // Renamed fields of the caller's copy (`src/ir/plan/principal-copy.ts`).
@@ -18,7 +18,7 @@ import { snake } from "../util/naming.js";
 // Only a live backend writes the copy; a frozen one stores the declared claims.
 // ---------------------------------------------------------------------------
 
-const AUDIT_COLUMNS = AUDIT_STORE.fields.map((f) => snake(f.column));
+const AUDIT_COLUMNS = AUDIT_STORE.fields.map((f) => valueColumn(f.column));
 
 const renameKey = (r: (typeof PRINCIPAL_COPY_RENAMES)[number]): string =>
   `caller-copy:${r.from}->${r.to}`;

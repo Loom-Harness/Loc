@@ -22,7 +22,7 @@ import {
   type RowScopePolicy,
   rowScope,
 } from "../util/row-scope.js";
-import { scopesOf } from "./mask-scope.js";
+import { maskScope } from "./mask-scope.js";
 
 /** A part of a row scope that compares a masked field. */
 export interface MaskedRowPredicate {
@@ -103,16 +103,14 @@ export function maskedRowPredicates(
   contexts: readonly BoundedContextIR[],
   sys: SystemIR | undefined,
 ): MaskedRowPredicates {
-  const scopeOf = scopesOf(ctx, contexts);
+  const names = maskScope(ctx, contexts);
   const found = new Map<string, MaskedRowPredicate>();
   const waived = new Map<ExprIR, readonly string[]>();
   for (const agg of ctx.aggregates) {
     const scope = {
-      memberLabel: (o: string | undefined, m: string): Label =>
-        scopeOf(o ?? agg.name).memberLabel(o ?? agg.name, m),
-      functionOf: (o: string | undefined, n: string) =>
-        scopeOf(o ?? agg.name).functionOf(o ?? agg.name, n),
-      insideOf: (name: string): Label => scopeOf(name).insideOf?.(name) ?? new Map(),
+      memberLabel: (o: string | undefined, m: string): Label => names.memberLabel(o ?? agg.name, m),
+      functionOf: (o: string | undefined, n: string) => names.functionOf(o ?? agg.name, n),
+      insideOf: names.insideOf,
     };
     for (const access of ["read", "write"] as const) {
       for (const { rule, generated, e } of partsOf(agg, access, ctx, sys)) {

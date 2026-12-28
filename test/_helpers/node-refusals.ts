@@ -71,7 +71,7 @@ function bodiesOf(ctx: BoundedContextIR): Stated[] {
   const out: Stated[] = [];
   for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
     const record = h.params.map((p) => requestRecordFor(p.type, ctx)?.name).find((n) => n);
-    const names = [`dispatch${record}`, lowerFirst(h.name)];
+    const names = [`dispatch${record}`, `page${record}`, lowerFirst(h.name)];
     out.push({
       name: `${ctx.name}.${h.name}`,
       statements: h.statements,
@@ -205,7 +205,10 @@ function baseReads(ctx: BoundedContextIR): Owing[] {
       });
       return polymorphicReadOperations(base, ctx).map((route) => ({
         name: `${ctx.name}.${route.id}`,
-        emittedAs: (b: Body) => b.label === route.id,
+        // The base's query module answers it: its rows, a page of them, or one by its id.
+        emittedAs: (b: Body) =>
+          b.file.endsWith(`/${lowerFirst(base.name)}.query.ts`) &&
+          b.label === (route.path.endsWith("}") ? `read${base.name}` : `read${base.name}Page`),
         owes,
         enters: false,
       }));

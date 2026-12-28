@@ -68,6 +68,12 @@ system DeliverySys {
             let ghost = Account.get(e.ghost)
           }
         }
+        on(e: Posted) by e.account {
+          send CreateEntry { account: e.account, label: e.label }
+          if e.poison {
+            let ghost = Account.get(e.ghost)
+          }
+        }
       }
     }
   }
