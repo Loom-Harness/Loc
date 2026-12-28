@@ -149,10 +149,13 @@ class NodeDomainError extends Error {
 }
 
 /** The emitted `kernel/integers.ts`, with its annotations dropped so it runs as plain JS. */
-function nodeIntegers(): Record<"checkedInt" | "checkedLong", (value: number) => number> {
+function nodeIntegers(): {
+  checkedInt: (value: number) => number;
+  checkedLong: (value: bigint) => bigint;
+} {
   const js = spellMarkers(renderIntegers(new Set(["checkedInt", "checkedLong"])))
     .replaceAll("export function", "function")
-    .replaceAll("(value: number): number", "(value)");
+    .replace(/\(value: (number|bigint)\): \1/g, "(value)");
   return new Function("DomainError", `${js}\nreturn { checkedInt, checkedLong };`)(NodeDomainError);
 }
 

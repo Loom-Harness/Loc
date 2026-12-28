@@ -103,6 +103,7 @@ import {
   reactTypeSlot,
   routeParamsSlot,
   routerSlot,
+  sessionSlot,
   visitSlot,
 } from "../react-symbols.js";
 import { routeParamPlan } from "../route-params.js";
@@ -766,7 +767,6 @@ function renderPageModule(
   const toastImport = usesToastEffect(body, actions, externFunctions)
     ? `import { toast } from "${srcImportPrefix}lib/toast";\n`
     : "";
-  const sessionEffectImport = renderSessionEffectImport(actions, srcImportPrefix);
   // Module-scope declarations a primitive hoisted out of the body (DataGrid's
   // generated child component + its column defs).  They sit between the
   // imports and the page component: a hook-bearing component cannot be
@@ -791,18 +791,9 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
   );
   return finalizeFrontendModule(
     `// Auto-generated.  Do not edit by hand.
-${slotLines([authSlot(), reactSlot(belowImports, usesFragment === true, bodyReactSpecifiers)])}${decimalImportFor(belowImports, decimalImport)}${slotLines([routerSlot(usesRouterLink), visitSlot(), ...packImports, ...apiHookImports])}${cells?.imports(srcImportPrefix) ?? ""}${slotLines([...actionWiring.imports, ...store.slots])}${toastImport}${sessionEffectImport}${userComponentImports}${externFunctionImports}${slotLines([routeParamsSlot()])}${belowImports}`,
+${slotLines([authSlot(), reactSlot(belowImports, usesFragment === true, bodyReactSpecifiers)])}${decimalImportFor(belowImports, decimalImport)}${slotLines([routerSlot(usesRouterLink), visitSlot(), ...packImports, ...apiHookImports])}${cells?.imports(srcImportPrefix) ?? ""}${slotLines([...actionWiring.imports, ...store.slots])}${toastImport}${slotLines([sessionSlot(sessionEffectsOf(actions))])}${userComponentImports}${externFunctionImports}${slotLines([routeParamsSlot()])}${belowImports}`,
     emitPath,
   );
-}
-
-/** `signOut()` and `signIn()` in an `action` body render as bare calls into the
- *  session module the `auth: ui` shell emits. */
-function renderSessionEffectImport(actions: readonly ActionIR[], srcImportPrefix: string): string {
-  const called = [...sessionEffectsOf(actions)].sort();
-  return called.length === 0
-    ? ""
-    : `import { ${called.join(", ")} } from "${srcImportPrefix}auth/session";\n`;
 }
 
 /** Import slots as the lines they stand on. */
@@ -1607,7 +1598,6 @@ function renderComponentModule(
   const toastImport = usesToastEffect(body, actions, externFunctions)
     ? `import { toast } from "../lib/toast";\n`
     : "";
-  const sessionEffectImport = renderSessionEffectImport(actions, "../");
   // Module-scope hoists (DataGrid's child component) — same contract as the
   // page shell above; a user `component` can host a DataGrid too.
   const moduleDecls = (hoistedModuleDecls ?? []).join("\n");
@@ -1631,7 +1621,7 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
   );
   return finalizeFrontendModule(
     `// Auto-generated.  Do not edit by hand.
-${slotLines([authSlot(), reactSlot(belowImports, usesFragment === true, bodyReactSpecifiers)])}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${slotLines([reactTypeSlot(), routerSlot(usesRouterLink), visitSlot(), ...packImports, ...apiHookImports])}${dtoImportLines}${slotLines([...actionWiring.imports, ...store.slots])}${toastImport}${sessionEffectImport}${userComponentImports}${externFunctionImports}${belowImports}`,
+${slotLines([authSlot(), reactSlot(belowImports, usesFragment === true, bodyReactSpecifiers)])}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${slotLines([reactTypeSlot(), routerSlot(usesRouterLink), visitSlot(), ...packImports, ...apiHookImports])}${dtoImportLines}${slotLines([...actionWiring.imports, ...store.slots])}${toastImport}${slotLines([sessionSlot(sessionEffectsOf(actions))])}${userComponentImports}${externFunctionImports}${belowImports}`,
     `src/components/${name}.tsx`,
   );
 }
