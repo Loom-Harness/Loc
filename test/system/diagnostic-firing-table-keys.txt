@@ -30,6 +30,7 @@ loom.assign-type-mismatch
 loom.async-effect-subject-unsupported
 loom.audit-entry-position
 loom.auth-block-required
+loom.auth-audience-claim-invalid
 loom.auth-provider-unsupported
 loom.auth-ui-missing
 loom.bare-statement-invalid

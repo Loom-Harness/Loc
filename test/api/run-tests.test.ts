@@ -74,6 +74,15 @@ describe("planTestRun", () => {
     expect(plan.apiSkipped).toMatch(reason);
   });
 
+  it("boots no app that stores through MikroORM, and still runs its unit suites", async () => {
+    const source = FAST_RUN.replace("platform: node", "platform: node { persistence: mikroorm }");
+    expect(source).not.toBe(FAST_RUN);
+    const { plan } = await planned(source);
+    expect(plan.api).toBeUndefined();
+    expect(plan.apiSkipped).toMatch(/MikroORM/);
+    expect(plan.units).toHaveLength(1);
+  });
+
   it("boots no app of a model with two node deployables", async () => {
     const source = FAST_RUN.replace(
       "  api OrderingApi",

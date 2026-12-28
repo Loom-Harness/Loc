@@ -14,7 +14,7 @@ import "./globals.css";
 import App from "./App";
 import { ApiError } from "./api/client";
 import { ErrorBoundary } from "./ErrorBoundary";
-
+import { getLocale, subscribe, t } from "./i18n";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -36,11 +36,19 @@ const basename =
     ? (window as { __APP_BASENAME__?: string }).__APP_BASENAME__
     : undefined) ?? undefined;
 
+/** The notification area, named for screen readers in the page's language. */
+function Toasts() {
+  React.useSyncExternalStore(subscribe, getLocale, getLocale);
+  return (
+    <Toaster position="top-right" richColors containerAriaLabel={t("chrome.notifications", "Notifications")} />
+  );
+}
+
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
-      <Toaster position="top-right" richColors />
+      <Toasts />
       <BrowserRouter basename={basename}>
         <App />
       </BrowserRouter>

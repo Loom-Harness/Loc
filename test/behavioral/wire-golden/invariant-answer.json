@@ -9,11 +9,11 @@
       "status": 422,
       "body": {
         "code": "Carts.Cart.rule.feeNotNegative",
-        "detail": "Fee not negative",
+        "detail": "Not met: fee not negative",
         "errors": [
           {
             "code": "Carts.Cart.rule.feeNotNegative",
-            "message": "Fee not negative",
+            "message": "Not met: fee not negative",
             "params": {
               "fee": "-5.0000"
             },
@@ -36,11 +36,11 @@
       "status": 422,
       "body": {
         "code": "Carts.Cart.rule.freightCap",
-        "detail": "Freight cap",
+        "detail": "Not met: freight cap",
         "errors": [
           {
             "code": "Carts.Cart.rule.freightCap",
-            "message": "Freight cap",
+            "message": "Not met: freight cap",
             "params": {
               "freight": 60
             },
@@ -63,11 +63,11 @@
       "status": 422,
       "body": {
         "code": "Carts.Cart.rule.totalCap",
-        "detail": "Total cap",
+        "detail": "Not met: total cap",
         "errors": [
           {
             "code": "Carts.Cart.rule.totalCap",
-            "message": "Total cap",
+            "message": "Not met: total cap",
             "params": {
               "total": 130
             },
@@ -99,11 +99,11 @@
       "status": 422,
       "body": {
         "code": "Carts.Cart.rule.totalCap",
-        "detail": "Total cap",
+        "detail": "Not met: total cap",
         "errors": [
           {
             "code": "Carts.Cart.rule.totalCap",
-            "message": "Total cap",
+            "message": "Not met: total cap",
             "params": {
               "total": 130
             },

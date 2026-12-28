@@ -57,11 +57,11 @@
       "status": 422,
       "body": {
         "code": "Desk.Ticket.rule.inTime",
-        "detail": "In time",
+        "detail": "Not met: in time",
         "errors": [
           {
             "code": "Desk.Ticket.rule.inTime",
-            "message": "In time",
+            "message": "Not met: in time",
             "params": {
               "openedAt": "<timestamp>",
               "runsOut": "<timestamp>"
@@ -130,11 +130,11 @@
       "status": 422,
       "body": {
         "code": "Desk.Ticket.rule.deskIsKnown",
-        "detail": "Desk is known",
+        "detail": "Not met: desk is known",
         "errors": [
           {
             "code": "Desk.Ticket.rule.deskIsKnown",
-            "message": "Desk is known",
+            "message": "Not met: desk is known",
             "params": {
               "desk": "west"
             },

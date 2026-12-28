@@ -69,13 +69,11 @@ interface Case {
 
 /** A case per LEGAL and OWNED site — required (asserted below). */
 const POSITIVE_CASES: Record<string, Case> = {
-  "WorkflowIR.statements": {
-    body: `workflow keep { create(name: string) { salesFiles.put("k/" + name, name) } }`,
-  },
-  // An EVENT-triggered starter — rendered by each backend's dispatcher, not
-  // its workflow service, so it is its own position.
+  // A command-triggered starter, which each backend's workflow service renders,
+  // and an EVENT-triggered one, which its dispatcher renders.
   "CreateIR.statements": {
-    body: `workflow track {
+    body: `workflow keep { create(name: string) { salesFiles.put("k/" + name, name) } }
+    workflow track {
       orderRef: Order id
       create(e: OrderPlaced) by e.orderRef {
         orderRef := e.orderRef

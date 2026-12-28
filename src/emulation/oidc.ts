@@ -50,6 +50,11 @@ export interface OidcRealm {
   /** What the realm's audience mapper puts in an access token's `aud`; the
    *  client id when the realm maps none.  Empty: the token carries no `aud`. */
   audience: string;
+  /** The access-token claim that carries `audience`; `aud` when absent. */
+  audienceClaim?: string;
+  /** What `token_use` says on an access token, for a provider that sets it (its
+   *  ID tokens then say `id`); neither carries the claim when absent. */
+  tokenUse?: string;
   /** A confidential client's secret: the token endpoint then requires it
    *  (`client_secret_basic` or `client_secret_post`).  Absent: a public client. */
   clientSecret?: string;
@@ -90,7 +95,7 @@ export interface OidcPersona {
    *  the persona in when unset. */
   password?: string;
   /** The claims the realm's mappers put in an access token for this user
-   *  (everything except `iss` / `aud` / `iat` / `exp` / `azp`). */
+   *  (everything except `iss` / `iat` / `exp` / `azp` and the audience). */
   claims: Record<string, unknown>;
 }
 
@@ -422,7 +427,10 @@ export function createOidcProvider(options: OidcProviderOptions = {}): OidcProvi
       {
         ...persona.claims,
         ...common,
-        ...((params.audience ?? realm.audience) ? { aud: params.audience ?? realm.audience } : {}),
+        ...((params.audience ?? realm.audience)
+          ? { [realm.audienceClaim ?? "aud"]: params.audience ?? realm.audience }
+          : {}),
+        ...(realm.tokenUse ? { token_use: realm.tokenUse } : {}),
         typ: "Bearer",
         scope: "openid profile email",
         ...params.claims,
@@ -442,6 +450,7 @@ export function createOidcProvider(options: OidcProviderOptions = {}): OidcProvi
         ]),
         ...common,
         aud: realm.clientId,
+        ...(realm.tokenUse ? { token_use: "id" } : {}),
         typ: "ID",
       },
       sign,

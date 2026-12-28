@@ -519,6 +519,31 @@ Field reads inside a body may be written bare (`subtotal`) or `this`-qualified (
 
 A call to a sibling `function` or `private operation` is a bare `recompute()` in the source and lowers to `this.recompute()` (TS/.NET/Java) or `self._recompute()` (Python); see [Behavior](06-behavior-and-statements.md#operation--a-mutating-method).
 
+An `X id` names a row and does not load it, so a member is never read through one: `owner.name` on `owner: Owner id` is `loom.member-through-id` in every body of a context.
+
+```ddd
+aggregate Folder is optimisticallyConcurrent {
+  owner: Owner id
+  derived ownerName: string = owner.name      // error: loom.member-through-id
+}
+
+// A handler loads the row by naming the aggregate.
+commandHandler Greet(cmd: Greet): Greeting {
+  let folder = Folder.get(cmd.folder)
+  let owner = Owner.get(folder.owner)
+  return Greeting { text: owner.name }
+}
+
+// A projection joins it.
+projection FolderList {
+  ownerName: string
+  from Folder as f join Owner as o on f.owner
+  select ownerName = o.name
+}
+```
+
+A derived value, an invariant, a function and an operation with its gates see their own row only: the handler that loads the other row passes the value in as a parameter. A fold of a projection takes it from the event.
+
 ### Named call arguments
 
 A call to a `function`, an `operation` or a domain-service operation binds its arguments to the callee's parameters by position, or by name when written `name: value`. Names may come in any order; the call means the same as the positional spelling:

@@ -2486,6 +2486,13 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
         expr.fields.map((f) => ({ name: f.name, value: emitExpr(f.value, ctx) })),
       )})`;
     case "action-ref": {
+      // `x => ship(x.id)`: a lambda's body calls the action.  A handler slot
+      // binds a call with arguments itself, so one here is always a lambda's.
+      if (expr.callArgs && !expr.storeName) {
+        ctx.usedActions?.add(expr.actionName);
+        const args = expr.callArgs.map((a) => emitArgument(a, ctx)).join(", ");
+        return `${targetIdent(ctx, expr.actionName)}(${args})`;
+      }
       // A bare handler reference in VALUE position (`onClick: myAction`).  The
       // primitives that take a handler slot resolve this themselves; reaching
       // here means it is being used as a value, so emit the bound local — the

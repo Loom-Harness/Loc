@@ -1095,35 +1095,28 @@ const CLOSED_GATE_FRAMEWORKS: ReadonlySet<string> = frameworksOwned(
  *  INNER refusals (a non-`currentUser`/enum ref, and any method other than
  *  collection `contains`), which throw from inside an arm the switch does
  *  list. */
-function pageGateProblem(e: ExprIR): { kind: string; detail: string } | undefined {
+function pageGateProblem(e: ExprIR): string | undefined {
   switch (e.kind) {
     case "literal":
       return GATE_LITERAL_KINDS.has(e.lit)
         ? undefined
-        : {
-            kind: `${e.lit} literal`,
-            detail: `uses a \`${e.lit}\` literal, which has no client-side gate form`,
-          };
+        : `uses a \`${e.lit}\` literal, which has no client-side gate form`;
     case "ref":
       if (e.refKind === "current-user" || e.refKind === "enum-value") return undefined;
-      return {
-        kind: "ref",
-        detail:
-          `reads '${e.name}' (${e.refKind}), which is not evaluable client-side — ` +
-          `a gate may only touch \`currentUser\` and constants`,
-      };
+      return (
+        `reads '${e.name}' (${e.refKind}), which is not evaluable client-side — ` +
+        `a gate may only touch \`currentUser\` and constants`
+      );
     case "member":
       return pageGateProblem(e.receiver);
     case "method-call":
       if (e.isCollectionOp && e.member === "contains" && e.args.length === 1) {
         return pageGateProblem(e.receiver) ?? pageGateProblem(e.args[0]!);
       }
-      return {
-        kind: "method-call",
-        detail:
-          `calls '.${e.member}(…)' — the only method a gate admits is ` +
-          `collection membership (\`currentUser.<claim>.contains(x)\`)`,
-      };
+      return (
+        `calls '.${e.member}(…)' — the only method a gate admits is ` +
+        `collection membership (\`currentUser.<claim>.contains(x)\`)`
+      );
     case "paren":
       return pageGateProblem(e.inner);
     case "unary":
@@ -1135,7 +1128,7 @@ function pageGateProblem(e: ExprIR): { kind: string; detail: string } | undefine
     case "coalesce":
       return pageGateProblem(e.left) ?? pageGateProblem(e.fallback);
     default:
-      return { kind: e.kind, detail: `uses a \`${e.kind}\` expression` };
+      return `uses a \`${e.kind}\` expression`;
   }
 }
 
@@ -1158,8 +1151,7 @@ export function validatePageGateExprs(sys: DeclaredSystemIR, diags: LoomDiagnost
           code: "loom.ui-gate-expr-unsupported",
           message: diagMessage("loom.ui-gate-expr-unsupported", {
             where: `ui '${ui.name}': page '${page.name}' \`requires\` gate`,
-            kind: problem.kind,
-            detail: problem.detail,
+            detail: problem,
             fw,
           }),
           source: `${ui.name}/${page.name}`,

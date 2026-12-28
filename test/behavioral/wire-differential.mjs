@@ -160,7 +160,7 @@ export async function gateWireRecording({ backend, caseName, entries, effects, w
   }
 
   const oracle = FROZEN_LEGS.has(backend)
-    ? core.goldenForFrozenLists(golden.entries, entries)
+    ? core.goldenForFrozenLists(core.goldenForFrozenRuleTexts(golden.entries), entries)
     : golden.entries;
   const divergences = core.diffRecording(oracle, entries);
   const split = core.applyWaivers(divergences, backend, caseName, core.WIRE_WAIVERS);

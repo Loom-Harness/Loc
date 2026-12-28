@@ -69,9 +69,12 @@ describe("typescript generator — domainService", () => {
     );
     const services = nodeFile(files, "domain/services.ts")!;
     const load = new Function(
+      "checkedInt",
       `${ts.transpile(services.replace(/^import .*$/gm, "").replaceAll("export const", "const"))}; return { Rating, Tax, TaxRate };`,
-    ) as () => Record<string, Record<string, (x: number) => number>>;
-    const { Rating, Tax, TaxRate } = load();
+    ) as (
+      checkedInt: (value: number) => number,
+    ) => Record<string, Record<string, (x: number) => number>>;
+    const { Rating, Tax, TaxRate } = load((value) => value);
     expect(Rating!.quote!(1)).toBe(2);
     expect([Tax!.rateAll!(1), TaxRate!.all!(1)]).toEqual([11, 21]);
   });

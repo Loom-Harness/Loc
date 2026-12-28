@@ -25,6 +25,8 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { nearestName } from "../../../util/edit-distance.js";
+import { upperFirst } from "../../../util/naming.js";
 import { dispatchedRecord, handlersOf, sentRecord } from "../../plan/command-bus.js";
 import { isQuerySend, querySendCycles } from "../../plan/context-reads.js";
 import { type SendIR, sendDelivery, sendStores, sendsIn } from "../../plan/workflow-sends.js";
@@ -40,6 +42,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
+import { declaredOperationCommandFor } from "../../util/declared-request.js";
 import { contextView } from "../../util/tenancy-view.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { writtenName } from "../../util/written-name.js";
@@ -224,6 +227,23 @@ function refuseCommandInHandler(
     });
 }
 
+/** The record a `send` of an undeclared name most likely means: the one that
+ *  carries the operation the name spells (`TakeOutSlot` for `takeOut`, whose
+ *  record is `TakeOut`), else the nearest name. */
+function sentRecordMeant(ctx: BoundedContextIR, name: string): string | undefined {
+  for (const agg of ctx.aggregates)
+    for (const op of agg.operations) {
+      const short = upperFirst(op.name);
+      if (name !== short && name !== `${short}${agg.name}`) continue;
+      const record = declaredOperationCommandFor(ctx.payloads, agg, op.name);
+      if (record) return record.name;
+    }
+  return nearestName(
+    name,
+    ctx.payloads.filter((p) => p.kind === "command" || p.kind === "query").map((p) => p.name),
+  );
+}
+
 function checkSend(
   send: SendIR,
   owner: string,
@@ -245,6 +265,7 @@ function checkSend(
         owner,
         record: record$,
         context: send.context,
+        suggestion: target && sentRecordMeant(target, record$),
       }),
     });
     return;

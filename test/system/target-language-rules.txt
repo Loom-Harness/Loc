@@ -96,7 +96,7 @@ nothing to write @ 20-observability-provenance.md#provenanced-fields <= On a par
 nothing to write @ 03-domain-modeling.md#valueobject <= A value object is stored as columns on every backend and adapter, one schema for all;
 loom.collection-mutation-non-collection @ 06-behavior-and-statements.md#counting-in-a-number <= In an operation the number has to be there: an optional one is refused, and the message names `n := (n ?? 0) + …`.
 loom.assign-into-value-object @ 06-behavior-and-statements.md#assignment----- <= A value object never changes: a write into one of its fields or lists is refused, and the model replaces the value:
-loom.containment-order-lost @ 03-domain-modeling.md#entity-parts--contains <= No position is stored, so setting a part list to a sorted one is refused; sort where the list is read, or by a field of its own.
+loom.containment-order-lost @ 03-domain-modeling.md#entity-parts--contains <= No position is stored, so setting a part list to its parts in another order (a sort, or a list written out) is refused; sort where the list is read, or by a field of its own.
 nothing to write @ 03-domain-modeling.md#valueobject <= Loading trusts the store: value-object and part invariants are not re-run when a row is read.
 loom.valueobject-no-required-field @ 03-domain-modeling.md#valueobject <= An optional value object stored as columns is absent when all of its required columns are empty, on every backend; a value object with no required field gets a hint, since it can never read as absent.
 nothing to write @ 05-expressions.md#money-arithmetic-closed <= Plain `decimal` arithmetic and `Money` round half-even on node; the frozen backends keep their half-away SQL `round`, a listed known difference.
@@ -176,7 +176,6 @@ loom.effect-in-transaction @ 13-workflows.md#resource-consumption <= Allowed in 
 run time @ 13-workflows.md#resource-consumption <= Inside a reaction, which is a durable listener, the call carries that generated idempotency key, retries with backoff under the one retry policy (network errors, 5xx and 429 are retried with the same key; any other 4xx is final), then the dead letters.
 loom.workflow-step-cross-storage @ 13-workflows.md#transactional--isolation <= A send that cannot join its transaction is refused (`loom.workflow-step-cross-storage`).
 nothing to write @ none <= today
-nothing to write @ none <= coming
 nothing to write @ 13-workflows.md#returning-a-result <= A read inside a workflow body sees the rows as the body has already changed them.
 nothing to write @ none <= In the block's single write a newly created aggregate is written before any row that references it.
 loom.effect-in-transaction @ 13-workflows.md#resource-consumption <= The `loom.effect-in-transaction` hint fires for an outside call that runs before a commit: in a command handler, an `on` body, or a workflow `create` that writes something, `transactional` or not; it is never an error, and reads are never flagged.
@@ -195,7 +194,6 @@ loom.ui-listener-uncarried loom.ui-event-single-replica @ 15-ui-pages-structure.
 loom.cross-tenant-event-ui @ 15-ui-pages-structure.md#live-events--on-contextevent <= A ui may listen to a tenant-less event on a `delivery: broadcast` channel: one message reaches every signed-in browser, and a masked field on such an event is an error.
 nothing to write @ 13-workflows.md#delivery-retries-and-dead-letters <= A listener sees only the event's declared fields; there is no `EventMeta` in `version 1`.
 loom.mask-flow @ 07-invariants-derived-functions.md#mask-unless--field-read-redaction <= A masked state field folded from an unmasked event field is an error unless the applier writes the value as `exposed(…)`: a caller could rebuild the value from the event stream.
-loom.mask-flow @ 17-auth.md#mask-unless--field-read-redaction <= A capability `filter` or a policy rule reads such a field only through `exposed(…)`; otherwise it is a compile-time error.
 loom.field-mask-event-broker @ 07-invariants-derived-functions.md#mask-unless--field-read-redaction <= A masked event field on a channel a broker carries is an error unless every `emit` of the event writes it as `exposed(…)`: it would be published in clear, and the receiving deployable applies its own rules; delivery inside one deployable is unaffected.
 loom.mask-exposed @ 07-invariants-derived-functions.md#mask-unless--field-read-redaction <= `exposed(…)` accepts the one exit it is written at, and warns on every build.
 nothing to write @ 13-workflows.md#delivery-retries-and-dead-letters <= The built-in aggregate `DeadLetter`, read model-side with `DeadLetter.all()`, with automatic list, retry and discard routes (runtime infrastructure, section 3), all gated by ordinary `policy` (`read DeadLetter requires …`, `write DeadLetter requires …`).
@@ -224,12 +222,13 @@ loom.channel-consumer-unwired loom.channel-duplicate-carrier loom.channel-produc
 loom.removed-repository @ 10-repositories-and-queries.md#reads-go-through-the-aggregate <= Reads go through the aggregate's own name; there is no `repository` declaration (`repository X for Y` is an error).
 loom.unknown-method @ 10-repositories-and-queries.md#the-repository-verbs <= The receiver is the aggregate's name, like `Order.create(…)`, `P.all()` and `W.instances()`; this is not active record: there is no `order.save()` and no instance-side load, the unit of work still saves at exit and `remove` is the only explicit write.
 nothing to write @ 10-repositories-and-queries.md#criterion <= Named, reusable, pushable.
-nothing to write @ none <= The compiler plans a bulk load or a join; a hand-written by-ids read is two queries, not N+1.
+loom.member-through-id @ 05-expressions.md#member-access--calls <= `owner.name` on an `Owner id` is an error in every body.
 nothing to write @ 10-repositories-and-queries.md#query-time--from--select- <= Aggregated in SQL.
 loom.migration-projection-fill @ 10-repositories-and-queries.md#folded--key--one-event <= A folded projection added in a generation, over events already stored, must state its initial fill or the generation is refused: a migration step `OrderBoard := select o.id, o.total from Order as o` over the current rows, or `OrderBoard empty`, and `migrate add` refuses without one.
 loom.event-stream-field-reserved @ 13-workflows.md#body-vocabulary <= `Account.events(id)` returns a typed union per event-sourced aggregate (`AccountEvent`, here `Deposited or Withdrawn`), flat on the wire like every union: each element carries the event's declared fields plus `occurredAt` and `version`, so an event such an aggregate folds may not declare a field of either name.
 loom.history-read-unpaged loom.instance-read-unpaged loom.projection-read-unpaged @ 13-workflows.md#body-vocabulary <= All list reads are paged: history returns `paged AuditEntry`, and `W.instances()` and `P.all()` are legal only in a handler returning `paged`.
 run time @ 07-invariants-derived-functions.md#mask-unless--field-read-redaction <= For a caller a mask hides a field from, selecting the field answers it masked, and filtering or ordering by it is refused with 403.
+loom.mask-flow @ 17-auth.md#mask-unless--field-read-redaction <= A capability `filter` or a policy rule reads such a field only through `exposed(…)`; otherwise it is a compile-time error.
 loom.workflow-send-outbox-unsupported @ 13-workflows.md#send <= To another deployable: refused.
 loom.query-send-cycle @ 13-workflows.md#send <= Query cycles between contexts: refused.
 nothing to write @ 10-repositories-and-queries.md#a-source-in-another-context <= The cross-deployable answer.

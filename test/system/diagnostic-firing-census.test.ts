@@ -1001,6 +1001,11 @@ system S {
   "loom.audit-entry-position":
     repoOnly(`    aggregate Order has crud { code: string  trail: AuditEntry[] }
    `),
+  "loom.auth-audience-claim-invalid": `
+system S {
+  user { id: string }
+  auth { provider: custom  oidc { audienceClaim: "client id" } }
+}`,
   // `auth: required` + a `user { … }` block with no `auth` block: no identity
   // provider to sign its callers in.
   "loom.auth-block-required": `

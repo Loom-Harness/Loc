@@ -9,6 +9,9 @@ const SORTED = [
    *  named anywhere in a context or a page: its reader and its operations'
    *  runtime effects render on the live targets only. */
   "aggregate:builtin@context",
+  /** `Chart { …, label: … }`: the chart's name for screen readers, in place of
+   *  the one made of its fields' labels. */
+  "arg:chartLabel@ui",
   /** `CreateForm { of: …, then: … }`: what the page does after a create,
    *  in place of opening the new record. */
   "arg:createFormThen@ui",
@@ -23,6 +26,11 @@ const SORTED = [
    *  written after that save (`queuedAuditSubjects`,
    *  `src/ir/plan/handler-audit.ts`). */
   "audit:nestedCall@commandHandler",
+  /** The audience in another access-token claim than `aud` (`audienceClaim:`,
+   *  or a provider that names it elsewhere): the verifier reads that claim, and
+   *  the provider's `token_use` (`tokenAudienceLines`,
+   *  `src/generator/_auth/audience.ts`). */
+  "auth:audienceClaim@system",
   /** A `send` route's binding block (`{ payload: raw body, signature: header
    *  "X-Signature" }`): the route reads the bound fields off the raw body and
    *  the headers (`routedParamSource`, `src/ir/util/routed-handler.ts`). */

@@ -2159,6 +2159,9 @@ the conforming backends, and the fix that established it.
     row loads (422, `Validation failed`);
   - any other value sets the field.
 
+  A workflow's `send Update<Agg> { … }` is the same patch: a field it leaves out
+  keeps the stored value, and one written `null` clears.
+
   The handler loads the row, passes the stored value for every absent key and
   calls the operation as before, so its gates, invariants, lifecycle stamps and
   `If-Match` check (RS-46) run unchanged.  A `requires` that reads a parameter
