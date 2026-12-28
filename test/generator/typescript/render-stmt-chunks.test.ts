@@ -274,7 +274,7 @@ describe("statementExprMarks", () => {
     const [chunk] = renderTsStatementChunks([stmt]);
     // The error class is a symbol; the chunk is read as the module spells it.
     expect(spellMarkers(chunk!)).toBe(
-      '    if (!(this._isActive)) throw new DomainError("Business rule violated", "precondition");',
+      '    if (!this._isActive) throw new DomainError("Business rule violated", "precondition");',
     );
     const marks = statementExprMarks(stmt, chunk!);
     expect(marks).toHaveLength(1);
