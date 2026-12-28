@@ -19,10 +19,12 @@ export interface DiffCommandReport extends DiffReport {
 }
 
 /** The exit code `ddd diff` answers with: 0 compatible, 1 breaking, 2 when it
- *  could not diff at all (a gate never reads "compatible" off a failure). */
+ *  could not tell: nothing was diffed, or nothing found breaks but the wire was
+ *  not compared (a gate never reads "compatible" off a missing comparison). */
 export function diffExitCode(report: DiffReport): 0 | 1 | 2 {
   if (!report.ok) return 2;
-  return report.breaking ? 1 : 0;
+  if (report.breaking) return 1;
+  return report.wireCompared ? 0 : 2;
 }
 
 /** The baseline as one phrase, e.g. `HEAD~1:app.ddd`. */
@@ -59,10 +61,21 @@ export function renderDiffReport(report: DiffCommandReport): string {
     }
   }
   if (report.wireChanges.length === 0 && report.migrations.length === 0) {
-    out.push("  no wire or schema changes");
+    out.push(report.wireCompared ? "  no wire or schema changes" : "  no schema changes");
+  }
+  if (!report.wireCompared) {
+    const why =
+      report.baseline.kind === "chain"
+        ? "the migration chain records the schema, not the wire contract; pass --baseline <old.ddd> or --git <ref> to compare it"
+        : "the baseline and the model do not declare the same system";
+    out.push(`  the wire was NOT compared: ${why}`);
   }
   if (!report.breaking) {
-    out.push("Compatible: no breaking change.");
+    out.push(
+      report.wireCompared
+        ? "Compatible: no breaking change."
+        : "Undecided: no change that breaks data, but a change that breaks clients would not show.",
+    );
   } else {
     const who = [
       report.breakingForClients ? "clients" : undefined,

@@ -109,17 +109,26 @@ export interface WireChangeView {
 /** Result of an evolution diff — the migration + wire-contract delta a change
  *  implies.  `breaking` is true on ANY breaking wire change OR destructive
  *  migration (the single red-flag the human dock surfaces as a red dot);
- *  `breakingForClients` / `breakingForData` split it by who breaks. */
+ *  `breakingForClients` / `breakingForData` split it by who breaks.  A verdict
+ *  the diff could not reach is `null`, never `false`: with no wire baseline
+ *  (`wireCompared: false`) a renamed served field would go unseen. */
 export interface DiffReport {
   ok: boolean;
   /** False when no usable baseline was supplied/loadable — every shape reads
    *  "Initial" and the wire diff is skipped as all-new noise. */
   hasBaseline: boolean;
+  /** Whether the wire contract was compared.  False without a baseline model:
+   *  a migration chain records the schema only.  Also false when the baseline
+   *  has a system the current model does not (removed or renamed), whose
+   *  contract nothing is compared with. */
+  wireCompared: boolean;
   migrations: MigrationView[];
   wireChanges: WireChangeView[];
-  breaking: boolean;
-  /** Any wire change is `breaking-for-clients`. */
-  breakingForClients: boolean;
+  /** `null` when nothing found breaks but the wire was not compared. */
+  breaking: boolean | null;
+  /** Any wire change is `breaking-for-clients`; `null` when the wire was not
+   *  compared. */
+  breakingForClients: boolean | null;
   /** Any migration is `breaking-for-data`. */
   breakingForData: boolean;
   diagnostics: JsonDiagnostic[];
@@ -130,10 +139,11 @@ function emptyReport(ok: boolean, hasBaseline: boolean, diagnostics: JsonDiagnos
   return {
     ok,
     hasBaseline,
+    wireCompared: false,
     migrations: [],
     wireChanges: [],
-    breaking: false,
-    breakingForClients: false,
+    breaking: ok ? null : false,
+    breakingForClients: ok ? null : false,
     breakingForData: false,
     diagnostics,
   };
@@ -405,7 +415,7 @@ export async function loadMigratableSource(
  * wire diff skipped).  `migrations` — the files of a committed `migrations/`
  * directory — makes the chain's heads the schema baseline instead, so the
  * migrations reported are exactly what `ddd migrate add` would record (the
- * wire diff still needs `baseline`).  A broken `current` source, a `baseline`
+ * wire diff still needs `baseline`; without it `wireCompared` is false).  A broken `current` source, a `baseline`
  * that does not load, or a chain that does not read returns `ok: false` with
  * diagnostics: a gate must never answer `breaking: false` against nothing.
  */
@@ -520,14 +530,19 @@ export function diffModels(
     ]);
   }
 
-  const breakingForClients = wireChanges.some((c) => c.breaking);
+  const currentNames = new Set(current.systems.map((s) => s.name));
+  const wireCompared =
+    baseSystemsByName.size > 0 && [...baseSystemsByName.keys()].every((n) => currentNames.has(n));
+  const unseen = wireCompared ? false : null;
+  const breakingForClients = wireChanges.some((c) => c.breaking) || unseen;
   const breakingForData = migrations.some((m) => m.destructive);
   return {
     ok: true,
     hasBaseline,
+    wireCompared,
     migrations,
     wireChanges,
-    breaking: breakingForClients || breakingForData,
+    breaking: breakingForClients || breakingForData || unseen,
     breakingForClients,
     breakingForData,
     diagnostics: [],
