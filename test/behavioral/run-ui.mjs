@@ -35,6 +35,7 @@
 // Exit code is non-zero if any case errors, any UI test fails, or any
 // requirement is FAILING in the Definition-of-Done rollup.
 
+import { actionProbe } from "./action-ui.mjs";
 import { applyFrontend } from "./frontend-fixture.mjs";
 import { build } from "esbuild";
 import { execFileSync, spawn } from "node:child_process";
@@ -45,6 +46,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromiumLaunchOptions, playwrightFallbackArgs } from "./browser-fallback.mjs";
 import { copyLocales, localesBeside } from "./case-source.mjs";
+import { pagePerPathProbe } from "./page-per-path-ui.mjs";
+import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
 import { uploadTimeProbe } from "./upload-time-ui.mjs";
 import {
   driveAddRider,
@@ -83,11 +86,12 @@ import { reactCompileProbe } from "./react-compile-ui.mjs";
 import { stateTypesProbe } from "./state-types-ui.mjs";
 import { orgSwitchProbe } from "./org-switch-ui.mjs";
 import { scaffoldFrameProbe } from "./scaffold-frame-ui.mjs";
+import { plainPageProbe } from "./plain-page-ui.mjs";
 import { signOutProbe } from "./sign-out-ui.mjs";
+import { visitorProbe } from "./visitor-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE } from "./sort-order-ui.mjs";
 import { judgeStringUnits, STRING_UNITS_ROUTE } from "./string-units-ui.mjs";
-import { NUMERIC_FIELDS, numericSeedBody } from "./numeric-ui-contract.mjs";
 import { startLoginIssuer, startMockIssuer } from "./oidc-mock.mjs";
 import {
   buildFrontend,
@@ -135,115 +139,6 @@ async function rollup(genDir, workDir, outcomes) {
 
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const npx = process.platform === "win32" ? "npx.cmd" : "npx";
-
-/**
- * The LIST half of a case's numeric round-trip (M-T9.15), for a case that
- * declares `numericList` in corpus.json.
- *
- * The emitted `*.ui.spec.ts` covers CREATE (through the real form) and the
- * DETAIL read, but all it asks of a list page is that the list container
- * mounted — `ListPage.goto()` waits for `<slug>-list`, which renders before
- * (and whether or not) the list's own read resolves.  So a paged envelope the
- * client cannot decode, a column reading the wrong wire key, or a column the
- * emitter dropped would leave every emitted test green.  This probe closes
- * that: seed one row over `/api` with the numeric half taken from
- * `numeric-ui-contract.mjs` (the table the fast-suite ratchet holds this case
- * to), check the backend spells it the way the contract says — so a red probe
- * names WHICH side broke — then load the app's own list page and require that
- * row's cells to read exactly the contract's rendered text for this frontend
- * (`cfg.render` names the contract column).
- *
- * Exact cell equality, not substring: a bare number is found inside a UUID
- * often enough to matter, and a cell is the unit a dropped column removes.
- */
-async function numericListProbe(origin, cfg) {
-  const name = `numeric list probe: ${cfg.route} renders every numeric host type as the '${cfg.render}' contract column spells it`;
-  const why = [];
-  const seedRes = await fetch(`${origin}${cfg.api}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...cfg.seed, ...numericSeedBody() }),
-  });
-  const seedText = await seedRes.text();
-  if (seedRes.status >= 300) {
-    return {
-      tier: "ui-probe",
-      name,
-      status: "fail",
-      error: `seed POST ${cfg.api} -> ${seedRes.status}: ${seedText}`,
-    };
-  }
-  const id = JSON.parse(seedText).id;
-
-  // The backend half first: when the WIRE is wrong, say so, instead of letting
-  // the browser half report a rendering failure that is not the frontend's.
-  const wire = await fetch(`${origin}${cfg.api}/${id}`).then((r) => r.json());
-  for (const f of NUMERIC_FIELDS) {
-    const v = wire[f.field];
-    const type = f.wire === "string" ? "string" : "number";
-    if (typeof v !== type || String(v) !== String(f.seed)) {
-      why.push(
-        `backend wire ${f.field}=${JSON.stringify(v)} (contract: ${type} ${JSON.stringify(f.seed)})`,
-      );
-    }
-  }
-
-  // The browser build THIS harness's playwright expects — the emitted e2e dir
-  // installed its own, possibly a different revision (run-ui-flutter.mjs does
-  // the same).  A no-op once cached.
-  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
-    cwd: HERE,
-    stdio: "pipe",
-  });
-  const { chromium } = await import("playwright");
-  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
-  try {
-    const page = await browser.newPage();
-    const api = [];
-    const errors = [];
-    page.on("response", (r) => {
-      const u = new URL(r.url());
-      if (u.pathname.startsWith("/api/")) {
-        api.push(`${r.request().method()} ${u.pathname} -> ${r.status()}`);
-      }
-    });
-    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
-    await page.goto(`${origin}${cfg.route}`);
-    const row = page.getByTestId(`${cfg.row}${id}`);
-    try {
-      await row.waitFor({ timeout: 30_000 });
-      const cells = (await row.locator("td").allInnerTexts()).map((t) => t.trim());
-      // Column-aware: each value must sit under ITS OWN header.  A bare
-      // "does some cell read 4242" passes a list whose `stock` and `weight`
-      // cells read each other's wire keys — the swapped-alias defect this
-      // probe exists for.  Headers are the humanised field name ("List
-      // Price"), compared letters-only so sort arrows and case do not matter.
-      const headers = (
-        await page.locator("table").filter({ has: row }).locator("thead th").allInnerTexts()
-      ).map((t) => t.toLowerCase().replace(/[^a-z]/g, ""));
-      for (const f of NUMERIC_FIELDS) {
-        const want = f[cfg.render];
-        const col = headers.indexOf(f.field.toLowerCase());
-        if (col < 0) why.push(`${f.field}: the list has no '${f.field}' column`);
-        else if (cells[col] !== want) {
-          why.push(`${f.field}: its column reads ${JSON.stringify(cells[col])}, contract ${JSON.stringify(want)}`);
-        }
-      }
-      if (why.length) why.push(`headers ${JSON.stringify(headers)}, row cells ${JSON.stringify(cells)}`);
-    } catch (err) {
-      why.push(`row ${cfg.row}${id} never rendered (${String(err?.message ?? err).split("\n")[0]})`);
-      const shown = await page.locator("body").innerText().catch(() => "");
-      why.push(`page text: ${JSON.stringify(shown.slice(0, 300))}`);
-    }
-    if (!api.some((a) => a.startsWith(`GET ${cfg.api} -> 2`))) {
-      why.push(`the app's own list read never answered 2xx (saw: ${api.join(", ") || "nothing"})`);
-    }
-    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
-  } finally {
-    await browser.close().catch(() => {});
-  }
-  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
-}
 
 /**
  * The rows of a scaffolded list page, for a case that declares `listRows` in
@@ -528,6 +423,42 @@ async function signOutUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "action"` — `match await` arms and a repeated click on the
+ *  built app (`action-ui.mjs`). */
+async function actionUiProbe(origin) {
+  const name = "action probe: an arm runs only for its failure, and an awaiting action starts once";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await (await browser.newContext()).newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await actionProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "plain-page"` — how a page written without layout looks and
+ *  whether it can be operated (`plain-page-ui.mjs`). */
+async function plainPageUiProbe(origin) {
+  const name = "plain page probe: a page with no layout of its own looks finished and can be operated";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await plainPageProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 async function uploadTimeUiProbe(origin) {
   const name =
     "upload-time probe: a picked file is stored and downloaded, and a typed time keeps its zone";
@@ -537,6 +468,58 @@ async function uploadTimeUiProbe(origin) {
   let why;
   try {
     why = await uploadTimeProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "page-per-path"`: one route opened on two records, on the pages
+ *  of `page-per-path-ui.ddd`. */
+async function pagePerPathUiProbe(origin) {
+  const name = "page-per-path probe: what was typed for one record stays with it";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await pagePerPathProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "reopened-dialog"` — the operation dialogs of
+ *  `reopened-dialog-ui.ddd`, opened more than once on one page. */
+async function reopenedDialogUiProbe(origin) {
+  const name = "reopened-dialog probe: a dialog opens on the record as it is now";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
+    cwd: HERE,
+    stdio: "pipe",
+  });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await reopenedDialogProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "visitor"` — what a German visitor reads when a record is
+ *  missing, the server is down or a write is refused (`visitor-ui.mjs`). */
+async function visitorUiProbe(origin) {
+  const name =
+    "visitor probe: a missing record, a server that does not answer, one toaster, and every text translated";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await visitorProbe(browser, origin);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -711,8 +694,9 @@ async function runCase(c) {
     const e2eDir = join(frontendDir, "e2e");
     const uiSpecs = walk(e2eDir, (p) => p.endsWith(".ui.spec.ts"));
     // A probe-only case (no `test e2e … against <frontend>`) still boots: its
-    // probe IS the assertion.
-    if (uiSpecs.length === 0 && !c.textProbe) return { skipped: "no .ui.spec.ts emitted" };
+    // probe IS the assertion.  A `smoke` case (static pages) runs the emitted smoke
+    // spec.
+    if (uiSpecs.length === 0 && !c.textProbe && !c.smoke) return { skipped: "no .ui.spec.ts emitted" };
     const deplDir = findNodeDeployable(genDir);
 
     // 1. Build the generated frontend via ITS OWN build script (react/vue →
@@ -752,7 +736,7 @@ async function runCase(c) {
     server = await startServer({ distDir, port });
     process.stdout.write(`    stack on :${server.port}\n`);
 
-    if (uiSpecs.length === 0) {
+    if (uiSpecs.length === 0 && !c.smoke) {
       const results = [];
       if (c.textProbe === "form-spec") {
         results.push(
@@ -824,6 +808,16 @@ async function runCase(c) {
           })),
         );
       }
+      if (c.textProbe === "plain-page") {
+        results.push(
+          await plainPageUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "plain page probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
       if (c.textProbe === "upload-time") {
         results.push(
           await uploadTimeUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
@@ -834,11 +828,51 @@ async function runCase(c) {
           })),
         );
       }
+      if (c.textProbe === "page-per-path") {
+        results.push(
+          await pagePerPathUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "page-per-path probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "reopened-dialog") {
+        results.push(
+          await reopenedDialogUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "reopened-dialog probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
       if (c.textProbe === "scaffold-frame") {
         results.push(
           await scaffoldFrameUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "scaffold-frame probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "action") {
+        results.push(
+          await actionUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "action probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "visitor") {
+        results.push(
+          await visitorUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "visitor probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
@@ -897,20 +931,10 @@ async function runCase(c) {
       workDir,
       results.map((r) => ({ name: r.name, status: r.status })),
     );
-    // The list half of the numeric round-trip, for a case that declares it —
+    // The list rows of a case that declares `listRows`,
     // after the emitted suite, on the same live stack.  Kept OUT of the rollup
     // above: it verifies no `.ddd` requirement, it is the harness's own probe
     // of a surface the emitted page objects cannot address.
-    if (c.numericList) {
-      results.push(
-        await numericListProbe(`http://127.0.0.1:${server.port}`, c.numericList).catch((err) => ({
-          tier: "ui-probe",
-          name: "numeric list probe",
-          status: "fail",
-          error: String(err?.message ?? err),
-        })),
-      );
-    }
     if (c.listRows) {
       results.push(
         await listRowsProbe(`http://127.0.0.1:${server.port}`, c.listRows).catch((err) => ({

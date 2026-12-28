@@ -914,7 +914,7 @@ function sentenceText(translate: boolean, name: string): string {
 /** Build the `FlutterFormSpec` for a `CreateForm(of: <aggName>)`: the fields
  *  of the aggregate's create request (`WalkerModel.createRequestFields`),
  *  validated against the request's rules (`WalkerModel.createInvariants`). */
-export function flutterCreateForm(
+function flutterCreateForm(
   aggName: string,
   model: WalkerModel,
   text?: FlutterFormText,
@@ -2414,7 +2414,7 @@ function submitButton(spec: FlutterFormSpec): string {
 }
 
 /** Emit one form widget class (a `StatefulWidget` + its `State`). */
-export function renderFormWidget(spec: FlutterFormSpec, invalidates = false): string {
+function renderFormWidget(spec: FlutterFormSpec, invalidates = false): string {
   const w = spec.widgetName;
   // A session-prefilled input's value, passed in by the hosting page.
   const prefillParams = spec.fields

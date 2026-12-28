@@ -7,6 +7,7 @@
 system UngatedAccessRecords {
   roles { support agent }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org
@@ -22,7 +23,7 @@ system UngatedAccessRecords {
 
       criterion ForReason(why: string) of AccessRecord = this.reason == why
       domainService Peek {
-        operation noAccess(why: string): bool { return AccessRecords.find(ForReason(why)) == null }
+        operation noAccess(why: string): bool { return AccessRecord.find(ForReason(why)) == null }
       }
       query AccessedViaService { id: string }
       queryHandler AccessedViaService(q: AccessedViaService): bool {

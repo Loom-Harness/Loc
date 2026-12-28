@@ -532,6 +532,11 @@ The act asks the write row rules (`allow write own on Order`) as well, however t
 the row: `findById`, `all` and an `ignoring` find answer rows the caller may only read, and
 `shipOrder` answers 404 for those, as the generated route does.
 
+Call an `ignoring tenantOwned` find before the body's first write. After one it would also
+answer the rows this transaction has not committed; in a `.ddd` body that order is
+[refused](tenancy.md#ignoring-and-the-tenant-filter), and in hand-written code nothing
+checks it.
+
 A `queryHandler` reads: its repositories have their reads alone, and its `ctx` has no
 `work`, so it can neither act on a row nor store one. A body that writes does not compile
 there, and belongs in a `commandHandler`:
@@ -671,11 +676,11 @@ it kept from its first call.
 
 A query handler that answers `T paged` builds the page itself, so its request also
 carries what the caller asked for: `page` and `pageSize` (bounded and defaulted as on
-a generated paged route), `sort` (any text, `""` by default) and `dir` (`"asc"`,
-`"desc"` or `""`). The route parses and publishes them as query parameters, and the
-page goes out as the body returned it. A field of one of those names that the handler
-or its record declares is the author's own. Only `platform: node` renders it; the
-frozen backends refuse such a handler (`loom.target-frozen-unsupported`).
+a generated paged route), `sortKey` (any text, `""` by default) and `sortDir` (`"asc"`,
+`"desc"` or `""`). The route parses and publishes them as query parameters, the last two
+as `sort` and `dir`, which a model does not write (`loom.paged-param-reserved`), and the
+page goes out as the body returned it. One of the four that the handler or its record
+declares is the author's own. Only `platform: node` renders it; the frozen backends refuse such a handler (`loom.target-frozen-unsupported`).
 
 ```ddd
 query QuotesUpTo { most: int }
@@ -683,7 +688,7 @@ queryHandler QuoteList(q: QuotesUpTo): Quote paged extern;
 ```
 
 ```ts
-export type QuoteListRequest = { most: number; page: number; pageSize: number; sort: string; dir: string };
+export type QuoteListRequest = { most: number; page: number; pageSize: number; sortKey: string; sortDir: string };
 ```
 
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote

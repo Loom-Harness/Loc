@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "b11645a75411e8552ef76de654d0166d1aec87d7b79bebc6041246f0fba80577"
+  "kind": "byte-identical",
+  "why": "Two helpers no other file imports lose their export; the emitted Dart is unchanged.",
+  "reviewUntil": "2027-01-24",
+  "hash": "4c1709bebdfedd12fc311b39587ed0e78f5511ee83a4ac7f73d35decb2446f92"
 }

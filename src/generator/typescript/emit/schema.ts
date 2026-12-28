@@ -4,16 +4,21 @@ import {
   partTableName,
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
-import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
+import {
+  eventLogTenantMetadata,
+  isTenantScopedStream,
+  type StreamTenantMetadataField,
+} from "../../../ir/enrich/stream-tenancy.js";
 import {
   DELIVERY_COLUMNS,
   DELIVERY_KEY_INDEX,
   type DeliveryColumn,
 } from "../../../ir/plan/delivery.js";
+import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, hasStateRow } from "../../../ir/plan/index.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
-import { tableReadsByTenant } from "../../../ir/plan/tenant-index.js";
+import { tableTenantReadField } from "../../../ir/plan/tenant-index.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import type {
   AggregateIR,
@@ -44,7 +49,7 @@ import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-typ
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ResolvedDataSource } from "../../../ir/util/resolve-datasource.js";
 import { effectiveSavingShape } from "../../../ir/util/resolve-datasource.js";
-import { TENANT_OWNED_TENANT_ID_FIELD } from "../../../ir/util/tenant-stance.js";
+import { tenantField } from "../../../ir/util/tenant-field.js";
 import {
   isValueCollectionType,
   type ValueCollectionIR,
@@ -61,9 +66,15 @@ import { OUTBOX_PENDING_PREDICATE } from "../../../util/channels.js";
 import { lines as joinLines } from "../../../util/code-builder.js";
 import { lowerFirst, nestedKey, snake, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
-import { TS_RUNTIME, tsPgSchemaConst, tsTableConst } from "../../_symbols/plan.js";
+import {
+  TS_RUNTIME,
+  tsHeldTableConst,
+  tsPgSchemaConst,
+  tsTableConst,
+} from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
 import { authModule, NODE_MODULES } from "../layout.js";
 import { tsProvSibling } from "../prov-names.js";
@@ -167,6 +178,7 @@ export function renderSchema(
       tables.push(
         emitBuiltinTable(
           agg,
+          ctx,
           runtimeStore,
           ctx.events,
           opts.systemTables,
@@ -263,6 +275,7 @@ export function renderSchema(
     tables.push(
       emitTable(agg.name, agg.fields, undefined, ctx, enumValues, indexed, {
         table: aggregateTableName(agg, ctx.aggregates),
+        constant: tsHeldTableConst(agg, ctx),
         schema,
         prefix,
         uniqueOf: agg,
@@ -306,17 +319,19 @@ export function renderSchema(
   // table shared by every `persistedAs: eventLog` aggregate and every
   // `eventSourced` workflow of the context, discriminated by `stream_type`.
   // An aggregate's binding fixes the schema, else the workflow schema resolver.
-  let eventLog: { schema?: string; prefix?: string; tenant?: boolean } | undefined;
+  let eventLog:
+    | { schema?: string; prefix?: string; tenant?: readonly StreamTenantMetadataField[] }
+    | undefined;
   for (const agg of ctx.aggregates) {
     if (agg.persistedAs !== "eventLog") continue;
     eventLog ??= { schema: schemaFor(agg), prefix: prefixFor(agg) };
     // A tenant-scoped stream puts the tenant metadata columns on its log.
-    if (isTenantScopedStream(agg)) eventLog.tenant = true;
+    if (isTenantScopedStream(agg)) eventLog.tenant = eventLogTenantMetadata(ctx);
   }
   for (const wf of ctx.workflows) {
     if (!wf.eventSourced) continue;
     eventLog ??= { schema: registerSchema(opts.resolveWorkflowSchema?.(wf)) };
-    if (wf.instanceTenancy) eventLog.tenant = true;
+    if (wf.instanceTenancy) eventLog.tenant = eventLogTenantMetadata(ctx);
   }
   if (eventLog) tables.push(emitEventLogTable(ctx.name, eventLog));
   // Persisted workflow-correlation state (workflow-and-applier.md A2-S2):
@@ -343,10 +358,10 @@ export function renderSchema(
   // query-time projection is aggregated from its source tables at read time
   // and has no table, exactly as in the migration chain.  Shares the workflow
   // saga schema resolution (a projection is a context member like a workflow).
-  for (const proj of ctx.projections) {
-    if (!isMaterializedProjection(proj)) continue;
+  for (const proj of ctx.projections.filter(isMaterializedProjection)) {
     const projSchema = registerSchema(opts.resolveProjectionSchema?.(proj));
-    tables.push(emitProjectionTable(proj, ctx, enumValues, projSchema));
+    for (const part of foldTables([proj]))
+      tables.push(emitProjectionTable(part, ctx, enumValues, projSchema));
   }
   const schemaDecls = schemaNames.map(
     (name) => `export const ${tsPgSchemaConst(name)} = ${T.pgSchema}("${name}");`,
@@ -576,6 +591,7 @@ ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColu
  *  table is the runtime's. */
 function emitBuiltinTable(
   agg: AggregateIR,
+  ctx: BoundedContextIR,
   b: Extract<BuiltinStore, { kind: "outbox" }>,
   events: readonly EventIR[],
   systemTables: SystemTables,
@@ -590,12 +606,13 @@ function emitBuiltinTable(
     datetime: "datetime",
     json: "json",
   };
-  const tenant = agg.fields.some((f) => f.name === "tenantId")
+  const held = tenantField(agg);
+  const tenant = held
     ? // Typed non-null: the tenant floor reads only rows of the caller's tenant.
-      [`  tenantId: ${column("text", b.tenantColumn, true)},`]
+      [`  ${held.name}: ${column("text", b.tenantColumn, true)},`]
     : [];
   return [
-    `export const ${tsTableConst(agg.name)} = ${factory}("${systemTables.name[b.table]}", {`,
+    `export const ${tsHeldTableConst(agg, ctx)} = ${factory}("${systemTables.name[b.table]}", {`,
     `  id: ${drizzleIdColumn("id")}.primaryKey(),`,
     ...tenant,
     ...descriptor.fields.map((f) =>
@@ -639,7 +656,7 @@ function provenanceTable(name: string, tableFactory: string): string {
   scopeId: ${T.text}("scope_id"),
   actorId: ${T.text}("actor_id"),
   parentId: ${T.text}("parent_id"),
-  tenantId: ${T.text}("tenant_id"),
+  ${RUNTIME_ROW_TENANT}: ${T.text}("tenant_id"),
 }, (t) => [
   ${T.index}("provenance_records_target_idx").on(t.targetType, t.field),
   ${T.index}("provenance_records_correlation_idx").on(t.correlationId),
@@ -695,6 +712,15 @@ function idColumnKeys(fields: readonly FieldIR[], ctx: BoundedContextIR): Set<st
   return out;
 }
 
+/** The table `agg` owns with the tenant field its reads compare, if they do. */
+function tenantReadsOf(
+  agg: AggregateIR,
+  ctx: Pick<BoundedContextIR, "aggregates">,
+): { of: AggregateIR; field: string } | undefined {
+  const field = tableTenantReadField(agg, ctx.aggregates);
+  return field === undefined ? undefined : { of: agg, field };
+}
+
 /** The index entries the migration creates beyond the FK covering ones: the
  *  tenant read index and the binding's manual `resource index:` entries for this table's entity.  Names follow
  *  the migration (`<table>_<cols>_idx`) and an entry whose name the table
@@ -704,14 +730,14 @@ function extraIndexEntries(args: {
   tableName: string;
   declared: Set<string>;
   manual: readonly ManualIndexIR[] | undefined;
-  /** The aggregate whose table this is, when its reads compare the tenant
-   *  column (`tableReadsByTenant`): it carries the tenant read index. */
-  tenantReadsOf?: AggregateIR;
+  /** The aggregate whose table this is and the tenant field its reads compare
+   *  (`tableTenantReadField`): a table with one carries the tenant read index. */
+  tenantReads?: { of: AggregateIR; field: string };
   /** Whether a manual index's column names a column of this table: a
    *  relational reference collection lives in a join table, not a column. */
   isColumn: (name: string) => boolean;
 }): string[] {
-  const { entity, tableName, declared, manual, tenantReadsOf, isColumn } = args;
+  const { entity, tableName, declared, manual, tenantReads, isColumn } = args;
   const out: string[] = [];
   const push = (cols: readonly string[], keys: readonly string[]): void => {
     const name = `${tableName}_${cols.join("_")}_idx`;
@@ -722,11 +748,10 @@ function extraIndexEntries(args: {
   };
   // A unique `(tenant_id)` admits one row per tenant, so a page needs no
   // ordered index.
-  const oneRowPerTenant = tenantReadsOf?.uniqueKeys?.some(
-    (uk) => uniqueKeyFields(tenantReadsOf, uk).join() === TENANT_OWNED_TENANT_ID_FIELD,
+  const oneRowPerTenant = tenantReads?.of.uniqueKeys?.some(
+    (uk) => uniqueKeyFields(tenantReads.of, uk).join() === tenantReads.field,
   );
-  if (tenantReadsOf && !oneRowPerTenant)
-    push(["tenant_id", "id"], [TENANT_OWNED_TENANT_ID_FIELD, "id"]);
+  if (tenantReads && !oneRowPerTenant) push(["tenant_id", "id"], [tenantReads.field, "id"]);
   for (const m of manual ?? []) {
     if (m.entity !== entity || !m.columns.every(isColumn)) continue;
     push(
@@ -791,7 +816,7 @@ function emitEmbeddedTable(
       tableName,
       declared: new Set([...indexedColumns].map((c) => `${tableName}_${snake(c)}_idx`)),
       manual: options.manual,
-      tenantReadsOf: tableReadsByTenant(agg, ctx.aggregates) ? agg : undefined,
+      tenantReads: tenantReadsOf(agg, ctx),
       isColumn: (c) => c === "id" || agg.fields.some((f) => f.name === c),
     }),
   );
@@ -861,7 +886,7 @@ function emitWorkflowStateTable(
  *  the MVP — `(stream_id, version)` ordering is all fold-from-zero needs. */
 function emitEventLogTable(
   name: string,
-  options: { schema?: string; prefix?: string; tenant?: boolean } = {},
+  options: { schema?: string; prefix?: string; tenant?: readonly StreamTenantMetadataField[] } = {},
 ): string {
   const baseTable = eventLogTable(name);
   const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
@@ -884,9 +909,7 @@ function emitEventLogTable(
     // `tenantOwned` stream shares this log; null on every other stream's rows.
     // Property names match the aggregate's `tenantOwned` fields, so the
     // tenancy read restriction lowers over this table unchanged.
-    ...(options.tenant
-      ? STREAM_TENANT_METADATA.map((m) => `  ${m.field}: ${T.text}("${m.column}"),`)
-      : []),
+    ...(options.tenant ?? []).map((m) => `  ${m.field}: ${T.text}("${m.column}"),`),
     `}, (table) => ({`,
     `  ${constName}Pk: ${T.primaryKey}({ columns: [table.streamType, table.streamId, table.version] }),`,
     // The replay cursor's index, as the migration creates it.
@@ -966,7 +989,7 @@ function emitTphTable(
       tableName,
       declared: new Set(idColumns.map((c) => `${tableName}_${snake(c)}_idx`)),
       manual: options.manual,
-      tenantReadsOf: tableReadsByTenant(base, ctx.aggregates) ? base : undefined,
+      tenantReads: tenantReadsOf(base, ctx),
       isColumn: (c) => c === "id" || seen.has(c),
     }),
   );
@@ -1035,9 +1058,11 @@ function emitTable(
   ctx: BoundedContextIR,
   enums: EnumValues,
   indexedColumns: Set<string>,
-  /** `table` is the row's table (`aggregateTableName` / `partTableName`). */
+  /** `table` is the row's table (`aggregateTableName` / `partTableName`),
+   *  `constant` the name it is declared under when that is not `name`'s own. */
   options: {
     table: string;
+    constant?: string;
     schema?: string;
     prefix?: string;
     uniqueOf?: AggregateIR;
@@ -1053,7 +1078,9 @@ function emitTable(
   // `pgTable(...)` — same shape on the database side, Drizzle
   // qualifies the SQL with the schema name.
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
-  lines.push(`export const ${tsTableConst(name)} = ${tableFactory}("${tableName}", {`);
+  lines.push(
+    `export const ${options.constant ?? tsTableConst(name)} = ${tableFactory}("${tableName}", {`,
+  );
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
   if (parentName) {
     // `.references()` mirrors the migration's `FOREIGN KEY … REFERENCES …
@@ -1104,10 +1131,7 @@ function emitTable(
       tableName,
       declared,
       manual: options.manual,
-      tenantReadsOf:
-        options.uniqueOf && tableReadsByTenant(options.uniqueOf, ctx.aggregates)
-          ? options.uniqueOf
-          : undefined,
+      tenantReads: options.uniqueOf && tenantReadsOf(options.uniqueOf, ctx),
       isColumn: (c) =>
         c === "id" || fields.some((f) => f.name === c && !isRefCollectionType(f.type)),
     }),

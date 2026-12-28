@@ -22,11 +22,17 @@ const SYS = (handlers: string, routes: string) => `
         aggregate Order {
           code: string
           status: string
+          level: int
           operation cancel() { status := "cancelled" }
+          operation mark(n: int) { level := n }
         }
         aggregate Customer {
           status: string
+          level: int
           operation deactivate() { status := "inactive" }
+          operation bump(): int { level := level + 1  return level }
+          create(status: string, level: int) { }
+          destroy { }
         }
         ${handlers}
       }
@@ -309,6 +315,71 @@ describe("explicit api handlers — layering gates", () => {
       }`;
     const codes = await codesFor(bad, `route POST "/transfer" send Ordering.TransferThing`);
     expect(codes).toContain("loom.command-handler-multi-aggregate");
+  });
+
+  // A handler reads any aggregate of its context and changes one: what counts is a
+  // write of the second, by whatever path it is reached.
+  const LOADS = "let o = Order.get(cmd.oid)  let c = Customer.get(cmd.cid)";
+  const SECOND_WRITES: Record<string, string> = {
+    "an operation": `${LOADS}  o.cancel()  c.deactivate()`,
+    "an operation in a branch": `${LOADS}  o.cancel()  if o.code == "" { c.deactivate() }`,
+    "an operation in an `if let`": `let o = Order.get(cmd.oid)  o.cancel()  if let c = Customer.find(cmd.cid) { c.deactivate() }`,
+    "an operation in a loop": `let o = Order.get(cmd.oid)  o.cancel()  let cs = Customer.all(Active)  for c in cs { c.deactivate() }`,
+    "a create": `let o = Order.get(cmd.oid)  o.cancel()  let c = Customer.create(status: "new", level: 0)`,
+    "a delete": `${LOADS}  o.cancel()  Customer.remove(c)`,
+    "an operation in an argument": `${LOADS}  o.mark(c.bump())`,
+    "an operation in a condition": `${LOADS}  o.cancel()  precondition c.bump() == 1`,
+    "an operation in a lambda": `${LOADS}  o.cancel()  let n = [1].map(i => c.bump())`,
+    "an operation on a row with no name": `let o = Order.get(cmd.oid)  o.cancel()  let cs = Customer.all(Active)  let n = cs.first.bump()`,
+    "an operation in the answer": `${LOADS}  o.cancel()  return c.bump()`,
+  };
+  for (const [what, body] of Object.entries(SECOND_WRITES)) {
+    it(`loom.command-handler-multi-aggregate — a second aggregate changed by ${what}`, async () => {
+      const ret = body.includes("return ") ? ": int" : "";
+      const codes = await codesFor(
+        `criterion Active of Customer = status == "active"
+         command Both { oid: Order id  cid: Customer id }
+         commandHandler Both(cmd: Both)${ret} { ${body} }`,
+        "",
+      );
+      expect(codes).toContain("loom.command-handler-multi-aggregate");
+    });
+  }
+
+  it("a commandHandler reads other aggregates of its context, by every read form", async () => {
+    const codes = await codesFor(
+      `criterion Active of Customer = status == "active"
+       command Copy { oid: Order id  cid: Customer id }
+         commandHandler Copy(cmd: Copy) {
+         let o = Order.get(cmd.oid)
+         let c = Customer.get(cmd.cid)
+         let cs = Customer.all(Active)
+         if let d = Customer.find(cmd.cid) { o.mark(d.level) }
+         for x in cs { o.mark(x.level) }
+         o.mark(c.level + cs.count)
+       }`,
+      "",
+    );
+    expect(codes).toEqual([]);
+  });
+
+  it("the read policy of a second aggregate gates the handler that reads it", async () => {
+    const { model } = await parseString(
+      SYS(
+        `policy { read Customer requires currentUser.id == "x" }
+         command Copy { oid: Order id  cid: Customer id }
+         commandHandler Copy(cmd: Copy) {
+           let o = Order.get(cmd.oid)
+           let c = Customer.get(cmd.cid)
+           o.mark(c.level)
+         }`,
+        "",
+      ).replace("system Shop {", "system Shop {\n    user { id: string }"),
+      { validate: false },
+    );
+    const ctx = allContexts(enrichLoomModel(lowerModel(model))).find((c) => c.name === "Ordering")!;
+    const [gate] = ctx.commandHandlers.find((h) => h.name === "Copy")!.statements;
+    expect(gate).toMatchObject({ kind: "requires", source: expect.stringContaining("Customer") });
   });
 
   it("loom.route-send-record — a route sending a record nothing declares", async () => {

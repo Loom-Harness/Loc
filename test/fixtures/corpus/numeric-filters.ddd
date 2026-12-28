@@ -15,6 +15,8 @@ system NumericFilters {
       criterion RatioOver(x: decimal) of Item = ratio > x
       criterion PriceIs(x: money) of Item = price == x
       criterion PriceOver(x: money) of Item = price > x
+      // Two conditions on one column.
+      criterion PriceBetween(lo: money, hi: money) of Item = price > lo && price < hi && label != "ten"
       criterion RatioIsMaybe(x: decimal?) of Item = ratio == x
 
       query ByRatio { x: decimal }
@@ -25,6 +27,8 @@ system NumericFilters {
       queryHandler ByPrice(q: ByPrice): Item paged { let r = Item.all(PriceIs(q.x))  return r }
       query OverPrice { x: money }
       queryHandler OverPrice(q: OverPrice): Item paged { let r = Item.all(PriceOver(q.x))  return r }
+      query BetweenPrice { lo: money  hi: money }
+      queryHandler BetweenPrice(q: BetweenPrice): Item paged { let r = Item.all(PriceBetween(q.lo, q.hi))  return r }
       query MaybeRatio { x: decimal? }
       queryHandler MaybeRatio(q: MaybeRatio): Item paged { let r = Item.all(RatioIsMaybe(q.x))  return r }
     }
@@ -35,6 +39,7 @@ system NumericFilters {
     route GET "/over-ratio" send Shop.OverRatio
     route GET "/by-price" send Shop.ByPrice
     route GET "/over-price" send Shop.OverPrice
+    route GET "/between-price" send Shop.BetweenPrice
     route GET "/maybe-ratio" send Shop.MaybeRatio
   }
   storage primary { type: postgres }
@@ -59,6 +64,9 @@ system NumericFilters {
 
     expect(ShopApi.byPrice(x: "9.00").total).toBe(1)
     expect(ShopApi.overPrice(x: "9.00").total).toBe(2)
+
+    // Under 100 and over 1: nine and ten, and ten is left out by its label.
+    expect(ShopApi.betweenPrice(lo: "1.00", hi: "100.00").total).toBe(1)
 
     // Left out, the optional argument matches the rows whose ratio is null.
     expect(ShopApi.maybeRatio(x: null).total).toBe(0)

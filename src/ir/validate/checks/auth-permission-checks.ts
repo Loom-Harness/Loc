@@ -5,7 +5,11 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { PRINCIPAL_CAUSED_BY, PRINCIPAL_IS_SYSTEM } from "../../../util/principal.js";
+import {
+  PRINCIPAL_CAUSED_BY,
+  PRINCIPAL_IS_SYSTEM,
+  PRINCIPAL_OPERATING_TENANT,
+} from "../../../util/principal.js";
 import type { DeclaredSystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -57,6 +61,20 @@ export function validateAuth(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): vo
           source: `${sys.name}/user`,
         });
       }
+      // In a system with tenancy, `operatingTenant` is what `currentTenant`
+      // reads: the principal carries it itself, so a claim cannot.  Without
+      // tenancy nothing adds it, and the name is an ordinary claim.
+      if (sys.tenancies.length > 0 && f.name === PRINCIPAL_OPERATING_TENANT) {
+        diags.push({
+          severity: "error",
+          code: "loom.user-reserved-field",
+          message: diagMessage("loom.user-reserved-field#operating-tenant", {
+            name: sys.name,
+            fName: f.name,
+          }),
+          source: `${sys.name}/user`,
+        });
+      }
     }
   }
   // (2) `auth: required` deployables MUST have a user block.  Without
@@ -68,24 +86,6 @@ export function validateAuth(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): vo
         severity: "error",
         code: "loom.auth-no-user-block",
         message: diagMessage("loom.auth-no-user-block", { name: d.name, sysName: sys.name }),
-        source: `${sys.name}/${d.name}`,
-        origin: d.origin,
-      });
-    }
-  }
-  // (3) `auth: required` + a `user { … }` block but no `auth { oidc }`: the
-  // generated verifier is the dev stub — a development login that answers
-  // only under DEV_AUTH=1, lets the caller forge any principal through
-  // `x-dev-claims`, and leaves default-deny enforcement unchecked (it
-  // needs the `auth { }` block).  Legitimate while building, never deployable,
-  // so a warning that says so.
-  if (sys.user && !sys.auth) {
-    for (const d of sys.deployables) {
-      if (!d.auth?.required) continue;
-      diags.push({
-        severity: "warning",
-        code: "loom.auth-dev-login-only",
-        message: diagMessage("loom.auth-dev-login-only", { name: d.name }),
         source: `${sys.name}/${d.name}`,
         origin: d.origin,
       });

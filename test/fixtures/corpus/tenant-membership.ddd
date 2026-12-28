@@ -35,6 +35,7 @@ system Mem {
     viewer
   }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
@@ -100,7 +101,7 @@ system Mem {
       criterion AboutRow(row: string) of AuditEntry = targetId == row
       query TrailQuery { row: string }
       queryHandler Trail(query: TrailQuery): AuditEntryResponse paged {
-        let r = AuditEntries.all(AboutRow(query.row))
+        let r = AuditEntry.all(AboutRow(query.row))
         return r
       }
     }

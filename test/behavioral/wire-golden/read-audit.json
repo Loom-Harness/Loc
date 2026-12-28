@@ -124,12 +124,12 @@
     {
       "seq": 5,
       "method": "GET",
-      "path": "/api/audit_entries",
+      "path": "/api/audit_entries/wards",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/audit_entries",
+        "instance": "/api/audit_entries/wards",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"

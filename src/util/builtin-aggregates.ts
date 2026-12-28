@@ -17,15 +17,15 @@
 
 import {
   ACCESS_RECORD,
+  ACCESS_RECORD_REPOSITORY,
   ACCESS_RECORD_RESPONSE,
-  ACCESS_RECORDS,
-  AUDIT_ENTRIES,
   AUDIT_ENTRY_AGGREGATE,
+  AUDIT_ENTRY_REPOSITORY,
   AUDIT_ENTRY_RESPONSE,
   AUDIT_KIND,
   DEAD_LETTER,
+  DEAD_LETTER_REPOSITORY,
   DEAD_LETTER_RESPONSE,
-  DEAD_LETTERS,
 } from "./builtin-type-names.js";
 
 /** A field's type: a scalar, as the `.ddd` type keyword, or `enum` — a
@@ -97,7 +97,8 @@ export type BuiltinStore =
  *  until a `write <Name> requires …`. */
 export interface BuiltinAggregate {
   readonly name: string;
-  /** The ambient repository a handler reads it through. */
+  /** The repository its reads lower to.  No source spells it: a read is written
+   *  `DeadLetter.all()`. */
   readonly repository: string;
   /** Its read record, `<Name>Response`. */
   readonly response: string;
@@ -105,9 +106,16 @@ export interface BuiltinAggregate {
   readonly seenBy: string;
   /** Where its rows live. */
   readonly store: BuiltinStore;
+  /** Whether several contexts of a project can hold it, each with its own rows and
+   *  its own read gate.  Its served names and paths then say whose rows they are:
+   *  `GET /audit_entries/<context>`, `List<Context>AuditEntries`. */
+  readonly perContext: boolean;
   /** Capabilities its declaration carries (prelude names): `appendOnly` makes
    *  its save refuse every update and delete. */
   readonly capabilities: readonly string[];
+  /** Set where a stored row is a record nobody may alter, yet the runtime moves some
+   *  of its fields: these, and nothing else of the row.  The database holds it. */
+  readonly movedFields?: readonly string[];
   readonly fields: readonly BuiltinField[];
   readonly operations: readonly BuiltinOperation[];
 }
@@ -116,7 +124,7 @@ export interface BuiltinAggregate {
  *  policy was spent (or written before the row had a destination). */
 export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
   name: DEAD_LETTER,
-  repository: DEAD_LETTERS,
+  repository: DEAD_LETTER_REPOSITORY,
   response: DEAD_LETTER_RESPONSE,
   seenBy: "a context that declares a durable channel (`retention: log` or `work`)",
   store: {
@@ -126,6 +134,7 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
     eventField: "type",
     tenantColumn: "tenant",
   },
+  perContext: true,
   capabilities: [],
   fields: [
     {
@@ -202,9 +211,9 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
  *  changed field names. */
 export const AUDIT_STORE: BuiltinAggregate = {
   name: AUDIT_ENTRY_AGGREGATE,
-  repository: AUDIT_ENTRIES,
+  repository: AUDIT_ENTRY_REPOSITORY,
   response: AUDIT_ENTRY_RESPONSE,
-  seenBy: "a context that names `AuditEntry` or `AuditEntries`",
+  seenBy: "a context that names `AuditEntry`",
   store: {
     kind: "context",
     indexes: [
@@ -212,6 +221,7 @@ export const AUDIT_STORE: BuiltinAggregate = {
       ["subjectType", "subjectId"],
     ],
   },
+  perContext: true,
   capabilities: ["appendOnly"],
   fields: [
     {
@@ -324,12 +334,14 @@ export const AUDIT_STORE: BuiltinAggregate = {
  *  repeat. */
 export const ACCESS_RECORD_AGGREGATE: BuiltinAggregate = {
   name: ACCESS_RECORD,
-  repository: ACCESS_RECORDS,
+  repository: ACCESS_RECORD_REPOSITORY,
   response: ACCESS_RECORD_RESPONSE,
   seenBy:
     "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant",
   store: { kind: "context", indexes: [["actor", "reason"]] },
+  perContext: false,
   capabilities: [],
+  movedFields: ["lastSeen", "count"],
   fields: [
     {
       name: "actor",
@@ -419,6 +431,17 @@ export function builtinDescriptor(name: string): BuiltinAggregate {
   const b = builtinAggregate(name);
   if (!b) throw new Error(`'${name}' is marked built-in but no built-in aggregate is named so`);
   return b;
+}
+
+/** Whether several contexts can hold `agg` (`BuiltinAggregate.perContext`): it is
+ *  served at each holder's own address by written routes alone, since the address
+ *  an aggregate's routes are derived from (`/audit_entries`) names no one
+ *  context's rows. */
+export function servedPerContext(agg: {
+  readonly name: string;
+  readonly builtin?: boolean;
+}): boolean {
+  return agg.builtin === true && builtinDescriptor(agg.name).perContext;
 }
 
 /** The indexes a built-in aggregate with a table of its own declares, as the

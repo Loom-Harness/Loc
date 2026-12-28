@@ -6,7 +6,6 @@
 // `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts` fails on a
 // key filed under the wrong family.
 
-import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import { didYouMean, type MessageEntry } from "./_shared.js";
 
 export const segments = ["e2e"] as const;
@@ -79,10 +78,10 @@ export const messages = {
     "`toBeVisible()` on the field that should or should not be there. To pin the WIRE " +
     "spelling, move the assertion to a block targeting a BACKEND deployable, where a real " +
     "response body carries one.",
-  "loom.e2e-principal-claim-not-carried": (p: { name: unknown }) =>
-    `A 'test e2e' principal travels in the dev-stub '${RUNTIME_HEADERS.devClaims}' header, which ` +
-    `carries only 'string' and 'string[]' claims (optional or not) — '${p.name}' would be ` +
-    `dropped by the backend and the block would run with its dev-stub value.`,
+  "loom.e2e-principal-without-auth": (p: { test: unknown; system: unknown }) =>
+    `'test e2e' '${p.test}' runs as a named caller (\`as { … }\`), but system '${p.system}' has no ` +
+    `\`auth\` block, so its backends sign nobody in and would answer every caller alike.  Add ` +
+    `\`auth { provider: keycloak }\`, or drop the clause.`,
   "loom.e2e-advance-placement": (p: { test: unknown }) =>
     `test '${p.test}': 'advance' moves a running backend's clock: write it in a 'test e2e' against one.`,
   "loom.e2e-principal-member": (p: { missing: unknown; aggregate: unknown }) =>
@@ -111,6 +110,9 @@ export const messages = {
     `the conversions it may call (money(…), decimal(…), string(…)) are ` +
     `built in. Emitting it verbatim would ship an undefined identifier in the ` +
     `generated test.`,
+  "loom.e2e-unresolved-call#settle": (p: { testName: unknown }) =>
+    `e2e test '${p.testName}': 'settle()' resolves to no function. Waiting for the listeners is ` +
+    `the bare statement 'settle'.`,
   "loom.e2e-unknown-workflow": (p: { method: unknown; known: unknown }) =>
     `e2e: unknown workflow 'ui.workflows.${p.method}' on this deployable. ` +
     `Available workflows: ${p.known}.`,
@@ -195,6 +197,14 @@ export const messages = {
     `e2e: '${p.call}(…)' sends ${p.got} for '${p.key}', declared '${p.declared}'. ` +
     `A test sends JSON, so the literal has to be the JSON form of the declared type — the ` +
     `backend refuses anything else (422).`,
+  "loom.e2e-body-type-mismatch#composite": (p: {
+    call: unknown;
+    key: unknown;
+    declared: unknown;
+    got: unknown;
+  }) =>
+    `e2e: '${p.call}(…)' sends ${p.got} for '${p.key}', declared '${p.declared}'. ` +
+    `Write one value: '${p.key}: …'.`,
   "loom.e2e-body-type-mismatch#record": (p: {
     call: unknown;
     key: unknown;

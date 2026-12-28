@@ -9,6 +9,16 @@
 //
 // `PriorityBadge` is a hand-written component nobody has written: the page shows
 // the stub `ddd scaffold` writes for it.
+//
+// `SeatApi` writes its four routes by hand, with no `has routes(of: …)`: the
+// create form and the `match await` over the context's own error work on them as
+// on generated ones.  `SeatBoard` reads that api straight into a `Table`, a
+// `DataGrid` and a `For`, with columns whose whole body is a `match` of
+// elements, and its actions navigate to addresses built at run time.
+//
+// `SeatFacts` and `SeatHandle` read what the api answers as values: through a
+// `use` handle, and straight from the call; `SeatFacts` makes one call twice, with
+// different arguments.
 
 system RouteReadUiSystem {
   subdomain Desk {
@@ -24,9 +34,40 @@ system RouteReadUiSystem {
     }
   }
 
+  subdomain Hall {
+    context Seating has handlers {
+      error Taken { why: string }
+      aggregate Seat {
+        name: string
+        row: int
+        create(name: string, row: int) { name := name row := row }
+        operation claim(): Seat or Taken {
+          if row == 0 { fail Taken { why: "front row is kept" } }
+          name := "claimed"
+          return this
+        }
+      }
+      criterion InRow(row: int) of Seat = this.row == row
+      query SeatsInRow { row: int }
+      queryHandler SeatsInRow(q: SeatsInRow): int {
+        let found = Seat.all(InRow(q.row))
+        return found.count
+      }
+    }
+  }
+
   api DeskApi has routes(of: Desk)
+  api SeatApi {
+    httpStatus Taken -> 409
+    route GET "/seats" send Seating.ListSeats
+    route GET "/seats/{id}" send Seating.GetSeatById
+    route GET "/seat-count" send Seating.SeatsInRow
+    route POST "/seats" send Seating.CreateSeat
+    route POST "/seats/{id}/claim" send Seating.ClaimSeat
+  }
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
+  resource seatingState { for: Seating, kind: state, use: primary }
 
   ui Web has pages(of: [DeskApi]), home {
     framework: react
@@ -35,25 +76,94 @@ system RouteReadUiSystem {
       route: "/priority"
       body: PriorityBadge { score: 3 }
     }
+    page SeatNew {
+      route: "/seat-new"
+      body: CreateForm { SeatApi.createSeat, testid: "seat-new" }
+    }
+    page SeatPage(id: Seat id) {
+      route: "/seat/:id"
+      state { outcome: string = "" }
+      action claim() {
+        match await SeatApi.claimSeat(id: id) {
+          Seat s => { outcome := s.name }
+          Taken t => { outcome := t.why }
+        }
+      }
+      body: Stack {
+        Button { "Claim", onClick: claim, testid: "seat-claim" },
+        Text { outcome, testid: "seat-outcome" }
+      }
+    }
+    page SeatBoard {
+      route: "/seat-board"
+      state { chosen: string = "", path: string = "/priority" }
+      action byText() { navigate("/seat/" + chosen) }
+      action byState() { navigate(path) }
+      body: Stack {
+        Field { "Chosen", bind: chosen, testid: "seat-chosen" },
+        Button { "By text", onClick: byText, testid: "seat-by-text" },
+        Button { "By state", onClick: byState, testid: "seat-by-state" },
+        Table { rows: SeatApi.listSeats(page: 1, pageSize: 50), key: o => o.name, testid: "seat-table",
+          Column { "Name", o => Text { o.name } },
+          Column { "Where", o => match { o.row == 0 => Badge { "front" }, else => Text { "back" } } },
+          Column { "Side", o => o.row > 1 ? Badge { "far" } : Text { "near" } }
+        },
+        DataGrid { rows: SeatApi.listSeats(page: 1, pageSize: 50), testid: "seat-grid",
+          Column { "Name", o => o.name },
+          Column { "Where", o => match { o.row == 0 => Badge { "front" }, else => Text { "back" } } },
+          Column { "Next", o => o.row + 1 }
+        },
+        Stack { testid: "seat-list", For { each: SeatApi.listSeats(page: 1, pageSize: 50), o => Text { o.name } } }
+      }
+    }
+    page SeatFacts(id: Seat id) {
+      route: "/seat-facts/:id"
+      state { picked: string = "" }
+      use seat = SeatApi.getSeatById(id: id)
+      action pick(name: string) { picked := name }
+      body: Stack {
+        Text { seat.data.name, testid: "facts-name" },
+        Stack { testid: "facts-place", seat.data.row == 0 ? Badge { "front" } : Badge { "back" } },
+        Text { match { seat.isLoading => "loading", else => seat.data.name }, testid: "facts-waited" },
+        Text { SeatApi.seatsInRow(row: 41), testid: "facts-count" },
+        Text { SeatApi.seatsInRow(row: 42), testid: "facts-other-count" },
+        Text { `{SeatApi.seatsInRow(row: 42)} of {SeatApi.seatsInRow(row: 41)}`, testid: "facts-both" },
+        Button { "Pick", onClick: pick(seat.data.name), testid: "facts-pick" },
+        Text { picked, testid: "facts-picked" }
+      }
+    }
+    page SeatHandle {
+      route: "/seat-handle"
+      use seats = SeatApi.listSeats(page: 1, pageSize: 50)
+      body: Stack {
+        Stack { testid: "handle-list", For { each: seats.data, empty: Text { "no seats" }, s => Text { s.name } } },
+        Table { rows: seats.data, testid: "handle-table",
+          Column { "Name", s => s.name },
+          Column { "Of", s => s.row < seats.data.total ? "few" : "many" }
+        },
+        Text { `{seats.data.total} seats`, testid: "handle-total" }
+      }
+    }
   }
 
   deployable api {
     platform: node
-    contexts: [Support]
-    dataSources: [supportState]
-    serves: DeskApi
+    contexts: [Support, Seating]
+    dataSources: [supportState, seatingState]
+    serves: [DeskApi, SeatApi]
     port: 3000
   }
   deployable web {
     platform: web
     design: shadcn
     targets: api
-    ui: Web { DeskApi: api }
+    ui: Web { DeskApi: api, SeatApi: api }
     port: 3001
   }
 }
 
 language Domain {
   term Ticket { plural: Tickets }
+  term Seat { plural: Seats }
   term TicketTotals { plural: TicketTotalses }
 }

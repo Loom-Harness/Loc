@@ -31,7 +31,9 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 /** Auth (or no-auth) Phoenix LiveView app with two pages — one gated by a
  *  currentUser-only `requires`, one ungated — both sidebar links. */
 function system(opts: { auth: boolean; gate?: string }): string {
-  const authBits = opts.auth ? `  user { id: string  role: string }\n` : "";
+  const authBits = opts.auth
+    ? `  user { id: string  role: string }\n  auth { provider: keycloak  enforcement: opt }\n`
+    : "";
   const deployAuth = opts.auth ? "    auth: required\n" : "";
   const gateClause = opts.gate ?? "requires currentUser.role == agent";
   return bindUiApis(`
@@ -43,8 +45,8 @@ ${authBits}  subdomain Sales {
     }
   }
   ui Web {
-    page Admin { route: "/admin" ${gateClause} body: Stack { Heading("Admin", level: 1) } }
-    page Public { route: "/public" body: Stack { Heading("Public", level: 1) } }
+    page Admin { route: "/admin" ${gateClause} body: Stack { Heading { "Admin", level: 1 } } }
+    page Public { route: "/public" body: Stack { Heading { "Public", level: 1 } } }
   }
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }

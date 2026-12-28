@@ -48,6 +48,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { loweredWorkflow } from "../../types/lowered.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects } from "../../util/effects.js";
@@ -66,6 +67,7 @@ import {
   facadeCreate,
   workflowBodyUsesOwnState,
 } from "../../util/workflow-own-state.js";
+import { writtenName } from "../../util/written-name.js";
 import { validateWorkflowEffectVocabulary } from "./body-effect-vocabulary.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { isBadIfLetSource } from "./optional-binding-checks.js";
@@ -357,7 +359,7 @@ function validateHandlerUnboundNames(
           });
           return;
         }
-        const where = st.kind === "expr-let" ? `let '${st.name}'` : st.kind;
+        const where = st.kind === "expr-let" ? `let '${writtenName(st)}'` : st.kind;
         walkWorkflowStmtChildren(st, { expr: (root) => walkExprDeep(root, visitIn(where)) });
       });
     }
@@ -1024,7 +1026,7 @@ function validateWorkflowUnresolvedNames(
               if (declaredNames.has(e.name)) return;
               if (flagged.has(e.name)) return;
               flagged.add(e.name);
-              const kind = st.kind === "expr-let" ? `let '${st.name}'` : st.kind;
+              const kind = st.kind === "expr-let" ? `let '${writtenName(st)}'` : st.kind;
               diags.push({
                 severity: "error",
                 code: "loom.workflow-unknown-name",
@@ -1313,7 +1315,7 @@ function validateWorkflowCorrelation(
         }),
       });
     }
-    if (wf.instanceReadGate) {
+    if (loweredWorkflow(wf).instanceReadGate) {
       diags.push({
         ...base,
         code: "loom.workflow-gate-not-current-user",
@@ -2079,7 +2081,7 @@ function validateWorkflowStatements(
                 code: "loom.workflow-foreach-unknown-binding",
                 message: diagMessage(
                   "loom.workflow-foreach-unknown-binding#workflow-in-if-references",
-                  { owner: wf.owner, target: inner.target, op: inner.op },
+                  { owner: wf.owner, target: writtenName(inner), op: inner.op },
                 ),
                 source: `${ctx.name}/${wf.name}`,
                 origin: wf.origin,
@@ -2092,7 +2094,7 @@ function validateWorkflowStatements(
                 code: "loom.workflow-foreach-unknown-binding",
                 message: diagMessage(
                   "loom.workflow-foreach-unknown-binding#workflow-in-with-references",
-                  { owner: wf.owner, target: inner.target, op: inner.op },
+                  { owner: wf.owner, target: writtenName(inner), op: inner.op },
                 ),
                 source: `${ctx.name}/${wf.name}`,
                 origin: wf.origin,
@@ -2105,7 +2107,7 @@ function validateWorkflowStatements(
                 code: "loom.workflow-foreach-unknown-binding",
                 message: diagMessage(
                   "loom.workflow-foreach-unknown-binding#workflow-in-match-references",
-                  { owner: wf.owner, var: loopVar, target: inner.target, op: inner.op },
+                  { owner: wf.owner, var: loopVar, target: writtenName(inner), op: inner.op },
                 ),
                 source: `${ctx.name}/${wf.name}`,
                 origin: wf.origin,
@@ -2119,11 +2121,11 @@ function validateWorkflowStatements(
                 nesting === "for"
                   ? diagMessage(
                       "loom.workflow-foreach-unknown-binding#workflow-in-for-references",
-                      { owner: wf.owner, var: loopVar, target: inner.target, op: inner.op },
+                      { owner: wf.owner, var: loopVar, target: writtenName(inner), op: inner.op },
                     )
                   : diagMessage(
                       "loom.workflow-foreach-unknown-binding#workflow-in-if-let-references",
-                      { owner: wf.owner, var: loopVar, target: inner.target, op: inner.op },
+                      { owner: wf.owner, var: loopVar, target: writtenName(inner), op: inner.op },
                     ),
               source: `${ctx.name}/${wf.name}`,
               origin: wf.origin,
@@ -2138,11 +2140,11 @@ function validateWorkflowStatements(
         // the same way, with its variable bound for it — the top-level arms
         // reach only the first level, and every backend renders deeper ones.
         case "for-each":
-          nestedWith(inner.body, inner.var, inner.varAggName, inner.var, "for");
+          nestedWith(inner.body, inner.var, inner.varAggName, writtenName(inner), "for");
           break;
         case "if-let":
-          nestedWith(inner.thenBody, inner.var, inner.aggName, inner.var, "if-let");
-          nestedWith(inner.elseBody ?? [], undefined, inner.aggName, inner.var, "if-let");
+          nestedWith(inner.thenBody, inner.var, inner.aggName, writtenName(inner), "if-let");
+          nestedWith(inner.elseBody ?? [], undefined, inner.aggName, writtenName(inner), "if-let");
           break;
         case "if":
           nestedWith(inner.thenBody, undefined, "", "", "if");
@@ -2494,13 +2496,16 @@ function validateWorkflowStatements(
           diags.push({
             severity: "error",
             code: "loom.workflow-foreach-source",
-            message: diagMessage("loom.workflow-foreach-source", { owner: wf.owner, var: st.var }),
+            message: diagMessage("loom.workflow-foreach-source", {
+              owner: wf.owner,
+              var: writtenName(st),
+            }),
             source: `${ctx.name}/${wf.name}`,
             origin: wf.origin,
           });
         }
         bindingAgg.set(st.var, st.varAggName);
-        checkNestedBodyOpCalls(st.body, st.var, "for");
+        checkNestedBodyOpCalls(st.body, writtenName(st), "for");
         break;
       }
       case "if-let": {
@@ -2514,7 +2519,10 @@ function validateWorkflowStatements(
           diags.push({
             severity: "error",
             code: "loom.iflet-bad-source",
-            message: diagMessage("loom.iflet-bad-source", { owner: wf.owner, var: st.var }),
+            message: diagMessage("loom.iflet-bad-source", {
+              owner: wf.owner,
+              var: writtenName(st),
+            }),
             source: `${ctx.name}/${wf.name}`,
             origin: wf.origin,
           });
@@ -2526,7 +2534,7 @@ function validateWorkflowStatements(
         // `find(<Criterion>) ignoring …` is still `select-one`, and its
         // criterion is checked like any other.
         const checkBranchOpCalls = (body: WorkflowStmtIR[]): void => {
-          checkNestedBodyOpCalls(body, st.var, "if-let");
+          checkNestedBodyOpCalls(body, writtenName(st), "if-let");
         };
         if (st.op !== "select-one") {
           bindingAgg.set(st.var, st.aggName);
@@ -2606,7 +2614,7 @@ function validateWorkflowStatements(
             code: "loom.workflow-unknown-binding",
             message: diagMessage("loom.workflow-unknown-binding", {
               owner: wf.owner,
-              target: st.target,
+              target: writtenName(st),
               op: st.op,
             }),
             source: `${ctx.name}/${wf.name}`,

@@ -4,6 +4,7 @@
 // outbox, `Flashed` in process (its channel is `ephemeral`).
 system AnonymousListenerTenancy {
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Desk {
     tenancy using Org

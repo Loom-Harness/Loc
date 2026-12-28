@@ -2,13 +2,12 @@
 // page macros (`scaffold(…)`): the line `loom.removed-scaffold` quotes, its
 // quick fix writes and `scripts/codemod-scaffold-pages.mjs` applies.
 
-import { type AstNode, AstUtils } from "langium";
-import { apiCoveredSubdomain } from "./api-subdomain.js";
+import { AstUtils } from "langium";
+import { apiContexts } from "./api-subdomain.js";
 import { projectNodes } from "./composed-roots.js";
 import { headerCalls } from "./decl-header.js";
 import {
   type Aggregate,
-  type Api,
   type BoundedContext,
   isAggregate,
   isApi,
@@ -22,28 +21,8 @@ import {
   type Workflow,
 } from "./generated/ast.js";
 
-/** The contexts an api routes: the subdomain its `has routes(of: S)` names, plus the context of
- *  every explicit route it declares. */
-export function apiContexts(api: Api): BoundedContext[] {
-  const out: BoundedContext[] = [...(apiCoveredSubdomain(api)?.contexts ?? [])];
-  const named = new Set((api.routes ?? []).map((r) => r.sends?.context?.$refText).filter(Boolean));
-  if (named.size === 0) return out;
-  for (const node of AstUtils.streamAllContents(AstUtils.findRootNode(api))) {
-    if (isBoundedContext(node) && named.has(node.name) && !out.includes(node)) out.push(node);
-  }
-  return out;
-}
-
-/** Every api of the document that routes `ctx`, in declaration order. */
-export function apisRouting(root: AstNode, ctx: BoundedContext): Api[] {
-  return AstUtils.streamAllContents(root)
-    .filter(isApi)
-    .filter((a) => apiContexts(a).includes(ctx))
-    .toArray();
-}
-
-/** The macros `pages(of: [...])` and `home` replace on a ui whose pages call apis. */
-const REPLACED_PAGE_MACROS: ReadonlySet<string> = new Set([
+/** The macros `pages(of: [...])` and `home` replace. */
+export const REPLACED_PAGE_MACROS: ReadonlySet<string> = new Set([
   "scaffold",
   "scaffoldSubdomain",
   "scaffoldContext",

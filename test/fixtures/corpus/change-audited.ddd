@@ -19,11 +19,12 @@
 //     oldest first, each folded into the fields that moved;
 //   - a criterion `of AuditEntry` filters the store: `bump` also appends a
 //     `disclosure` entry, and `GET /audit/disclosures` reads the entries that
-//     are not changes through `AuditEntries.all(DisclosuresOf(…))`; the
+//     are not changes through `AuditEntry.all(DisclosuresOf(…))`; the
 //     scaffold `disclosuresHandler(of: Order)` writes the same read as a
 //     handler and `disclosuresRoute(of: Order)` its route.
 system ChangeAuditedSys {
   user { id: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     permissions { manage }
 
@@ -80,13 +81,13 @@ system ChangeAuditedSys {
 
       query DisclosuresQuery { row: string }
       queryHandler Disclosures(query: DisclosuresQuery): AuditEntryResponse paged {
-        let r = AuditEntries.all(DisclosuresOf(query.row))
+        let r = AuditEntry.all(DisclosuresOf(query.row))
         return r
       }
 
       query Trail { }
       queryHandler Trail(q: Trail): AuditEntryResponse paged {
-        let r = AuditEntries.all()
+        let r = AuditEntry.all()
         return r
       }
     }

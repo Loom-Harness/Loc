@@ -1,5 +1,6 @@
 import { fansOutToReplicas } from "../../../ir/plan/channel-plan.js";
 import { ref } from "../../_imports/symbol.js";
+
 // Generated `http/channels.ts` — the broker transport module (M-T4.4
 // slices 2–4, design §4–5).  Emitted only when the deployable wires at
 // least one broker-bound channelSource via `channels:`; channel-less
@@ -25,7 +26,11 @@ import { ref } from "../../_imports/symbol.js";
 // so consumer-side idempotency markers dedup broker redeliveries.
 
 import { DELIVERY_ENVELOPE } from "../../../ir/plan/delivery.js";
-import type { EventIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
+import type {
+  EnrichedBoundedContextIR,
+  EventIR,
+  ValueObjectIR,
+} from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
@@ -37,8 +42,10 @@ import {
 import { CHANNEL_CONSUMER, CHANNEL_RECONNECT } from "../../_channels/delivery-policy.js";
 import { decodeField, type WireValueObjectFields } from "../../_channels/wire-codec.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed, tsPrivate } from "../../_imports/ts.js";
+import { LogEvents } from "../../_obs/log-events.js";
 import { TS_RUNTIME } from "../../_symbols/plan.js";
 import { tsEnvelopeInstant } from "../codec-spelling.js";
+import { eventWireEncoders } from "../event-wire.js";
 import { authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { T, TT } from "../ts-symbols.js";
 import { TS_WIRE_DECODE } from "../wire-codec.js";
@@ -88,6 +95,9 @@ export function renderChannelsModule(
   /** The events the deployable streams to browsers
    *  (`channelPlan(...).streamedFromBroker`). */
   streamed: ReadonlySet<string> = new Set(),
+  /** The deployable's merged context: the records and value objects the
+   *  envelope's `data` is encoded through. */
+  ctx?: EnrichedBoundedContextIR,
 ): string {
   const topo = topologyOf(bindings);
   const sharedCarried = carriedEvents
@@ -129,6 +139,15 @@ export function renderChannelsModule(
     .filter((b) => b.retention === "ephemeral" && b.events.some((ev) => captured.has(ev)))
     .map((b) => b.address);
   const carried = carriedEvents.filter((e) => routed.has(e.name));
+  const dataEncoders = ctx
+    ? eventWireEncoders(
+        { ...ctx, valueObjects: [...valueObjects] },
+        carried.map((e) => e.name).sort(),
+        {},
+        carried,
+        "data",
+      )
+    : [];
   const consumedType = tsPrivate(TS_RUNTIME.consumedEvent);
   return (
     lines(
@@ -174,6 +193,7 @@ export function renderChannelsModule(
             "  /** The raising principal's tenant (ruling D1) — this deployable's",
             "   * reactor runs as the system principal OF this tenant. */",
             "  tenantid?: string;",
+            "  sentfrom?: string;",
             "  /** The originating user id — audit and logs only. */",
             `  ${DELIVERY_ENVELOPE.attr.causedBy}?: string;`,
           ]
@@ -699,19 +719,40 @@ export function renderChannelsModule(
             " * is omitted, never sent as null (CloudEvents extensions are strings). */",
             "function originAttributes(",
             `  origin: ${TT.EventOrigin} | null,`,
-            `): Pick<EventEnvelope, "${DELIVERY_ENVELOPE.attr.tenant}" | "${DELIVERY_ENVELOPE.attr.causedBy}"> {`,
+            `): Pick<EventEnvelope, "${DELIVERY_ENVELOPE.attr.tenant}" | "${DELIVERY_ENVELOPE.attr.causedBy}" | "${DELIVERY_ENVELOPE.attr.sentFrom}"> {`,
             "  if (origin === null) return {};",
             "  return {",
-            "    ...(origin.tenant === null ? {} : { tenantid: origin.tenant }),",
+            "    // Named on every tenant event: a consumer that finds none does not guess it.",
+            `    ...(origin.tenant === null ? {} : { tenantid: origin.tenant }),`,
+            "    // An unknown sender stays unknown to the next consumer.",
+            `    ...(origin.tenant === null || origin.sentFrom === "" ? {} : { ${DELIVERY_ENVELOPE.attr.sentFrom}: origin.sentFrom ?? origin.tenant }),`,
             `    ...(origin.causedBy === null ? {} : { ${DELIVERY_ENVELOPE.attr.causedBy}: origin.causedBy }),`,
             "  };",
             "}",
             "",
+            "/** The sources whose envelopes named no sending tenant, already logged. */",
+            `const unnamedSenders = new ${jsGlobal("Set")}<string>();`,
+            "",
             "/** The inverse: the origin a received envelope names, or null when it",
             " * names none (a producer without auth, a timer-raised event). */",
             `function originOf(envelope: EventEnvelope): ${TT.EventOrigin} | null {`,
-            `  const { tenantid, ${DELIVERY_ENVELOPE.attr.causedBy} } = envelope;`,
+            `  const { tenantid, ${DELIVERY_ENVELOPE.attr.causedBy}, ${DELIVERY_ENVELOPE.attr.sentFrom} } = envelope;`,
             `  if (tenantid === undefined && ${DELIVERY_ENVELOPE.attr.causedBy} === undefined) return null;`,
+            "  if (tenantid !== undefined) {",
+            "    // Sender unknown: no user of the envelope's is taken on trust.",
+            `    if (${DELIVERY_ENVELOPE.attr.sentFrom} === undefined) {`,
+            "      // Counted every time, logged once for each source: a mixed system would fill its log.",
+            `      ${ref(tsNamed(obsModule("metrics"), "recordDomainFault"))}("${LogEvents.envelopeSenderUnknown.event}");`,
+            "      if (!unnamedSenders.has(envelope.source)) {",
+            "        unnamedSenders.add(envelope.source);",
+            `        ${ref(tsNamed(obsModule("log"), "baseLogger"))}.${LogEvents.envelopeSenderUnknown.level}({ event: "${LogEvents.envelopeSenderUnknown.event}", tenant_context: tenantid, source: envelope.source, type: envelope.type, id: envelope.id });`,
+            "      }",
+            '      // "" is the unknown sender: no tenant has that id, so it is nobody\'s own.',
+            `      return { tenant: tenantid, causedBy: null, sentFrom: "" };`,
+            "    }",
+            "    // Between two tenants only the system and the sending one cross.",
+            `    if (${DELIVERY_ENVELOPE.attr.sentFrom} !== tenantid) return { tenant: tenantid, causedBy: null, actor: null, cause: null, sentFrom: ${DELIVERY_ENVELOPE.attr.sentFrom} };`,
+            "  }",
             `  return { tenant: tenantid ?? null, causedBy: ${DELIVERY_ENVELOPE.attr.causedBy} ?? null };`,
             "}",
             "",
@@ -728,6 +769,14 @@ export function renderChannelsModule(
       "): EventEnvelope {",
       `  const { type, ${DELIVERY_ENVELOPE.eventIdKey}, ${DELIVERY_ENVELOPE.destinationKey}: _destination, ${DELIVERY_ENVELOPE.frameKey}: _frame, ...fields } = event;`,
       "  const data: Record<string, unknown> = fields;",
+      ...(dataEncoders.length === 0
+        ? []
+        : [
+            "  // A datetime and a money cross the broker as a REST read spells them.",
+            "  switch (event.type) {",
+            ...dataEncoders,
+            "  }",
+          ]),
       hasKafka
         ? "  const binding = CHANNEL_BINDINGS.find((b) => b.address === address);"
         : '  const context = CHANNEL_BINDINGS.find((b) => b.address === address)?.context ?? "";',

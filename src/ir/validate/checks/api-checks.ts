@@ -9,14 +9,13 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
-import { API_BASE_PATH } from "../../../util/api-base.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
-import { lowerFirst } from "../../../util/naming.js";
+import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
-import { entrySurface, httpEntries } from "../../plan/entry-surface.js";
 import {
   routeContext,
+  routedStart,
   routeHandler,
   routeHandlerName,
   startedWorkflow,
@@ -31,12 +30,13 @@ import type {
   EnrichedLoomModel,
   QueryHandlerIR,
   RouteIR,
-  SystemIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
+import { type AggregateOpResolver, aggregateOpResolver } from "../../util/domain-service-tier.js";
+import { bodyEffects } from "../../util/effects.js";
 import { wholeRecordName } from "../../util/request-record.js";
 import { routePathTokens } from "../../util/route-path.js";
 import {
@@ -45,6 +45,7 @@ import {
   routeFormBody,
 } from "../../util/routed-handler.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { writtenName } from "../../util/written-name.js";
 import { handlerWrites, validateHandlerEffectVocabulary } from "./body-effect-vocabulary.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { isBadIfLetSource } from "./optional-binding-checks.js";
@@ -58,69 +59,19 @@ function forEachStmtDeep(stmts: WorkflowStmtIR[], fn: (s: WorkflowStmtIR) => voi
   for (const s of stmts) walkWorkflowStmtsDeep(s, fn);
 }
 
-/** The distinct set of aggregates a handler body touches — every aggregate it
- *  loads, creates, mutates, or iterates.  A `commandHandler` may touch at most
- *  one (else it must be a `workflow`). */
-function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
+/** The aggregates a handler body changes: each one it creates, deletes, saves, or
+ *  calls an operation of, at any depth and in expression position.  Reading one
+ *  is no change.  Nothing else changes an aggregate from here: a handler sends
+ *  queries only (`loom.workflow-send-placement`), and a domain service changes
+ *  nothing (`loom.domain-service-changes-aggregate`). */
+function aggregatesChanged(h: CommandHandlerIR, resolveAggOp: AggregateOpResolver): Set<string> {
   const aggs = new Set<string>();
-  for (const s of h.savesAtExit) aggs.add(s.aggName);
-  forEachStmtDeep(h.statements, (s) => {
-    switch (s.kind) {
-      case "factory-let":
-      case "repo-let":
-      case "repo-run":
-      case "op-call":
-      case "repo-delete":
-      case "if-let":
-      case "history-let":
-      case "event-stream-let":
-        aggs.add(s.aggName);
-        break;
-      // A loop over no rows binds no aggregate: `loom.workflow-foreach-source`
-      // names that mistake.
-      case "for-each":
-        if (s.varAggName !== "Unknown") aggs.add(s.varAggName);
-        break;
-      // A `match` arm that binds an aggregate variant touches that aggregate.
-      case "variant-match":
-        for (const arm of s.arms) {
-          if (arm.varType.kind === "entity" && arm.savesInArm.length > 0) {
-            for (const save of arm.savesInArm) aggs.add(save.aggName);
-          }
-        }
-        break;
-      // The kinds that name no aggregate: the two guards, a pure `let`, an
-      // own-state write, an event, a resource call, a domain-service call
-      // (whose aggregates are reached through its argument expressions, not a
-      // statement field), an `if` (whose branches are visited on their own)
-      // and an `as tenant` block (whose row is a binding the body already
-      // loaded, and whose body is visited on its own).  Named rather than left
-      // to a fall-through so a new `WorkflowStmtIR` kind that DOES carry one is
-      // a `tsc` error here.
-      case "precondition":
-      case "requires":
-      case "expr-let":
-      case "instance-let":
-      case "projection-let":
-      case "assign":
-      case "emit":
-      case "resource-call":
-      case "domain-service-call":
-      case "not-found":
-      case "fail":
-      case "if":
-      case "send":
-      case "with-user":
-      case "with-tenant":
-        break;
-      default: {
-        const _exhaustive: never = s;
-        void _exhaustive;
-      }
-    }
-  });
-  // A loop over no row list, or a read of no aggregate, lowers with a
-  // placeholder name; its own check reports it.
+  for (const e of bodyEffects(h, resolveAggOp)) {
+    if (e.kind === "create" || e.kind === "delete" || e.kind === "persist") aggs.add(e.aggName);
+    if (e.kind === "mutate" && e.target.kind === "aggregate") aggs.add(e.target.aggName);
+  }
+  // A call on a name that is no aggregate lowers with a placeholder name; its own
+  // check reports it.
   aggs.delete("");
   aggs.delete("Unknown");
   return aggs;
@@ -129,8 +80,8 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
 /** Per-context: the layering contracts on the two explicit handler kinds
  *  (unfoldable-api-derivation.md, Layer 3 — "why three handler kinds"):
  *    - `loom.query-handler-saves` — a `queryHandler` must not mutate/save.
- *    - `loom.command-handler-multi-aggregate` — a `commandHandler` may touch
- *      only ONE aggregate; a cross-aggregate orchestration must be a workflow.
+ *    - `loom.command-handler-multi-aggregate` — a `commandHandler` changes only
+ *      ONE aggregate, and reads any; changing several is a workflow's.
  *    - `loom.iflet-bad-source` — an `if let` source must be an optional read
  *      (`Repo.find(<Criterion>)`, `findById`, `findBy`, a declared optional
  *      find) or an optional binding, the forms every backend renders.
@@ -153,7 +104,7 @@ export function validateApplicationHandlers(ctx: BoundedContextIR, diags: LoomDi
             message: diagMessage("loom.iflet-bad-source#handler", {
               kind,
               name: h.name,
-              var: s.var,
+              var: writtenName(s),
             }),
             source: `${ctx.name}/${h.name}`,
             origin: ctx.origin,
@@ -165,19 +116,20 @@ export function validateApplicationHandlers(ctx: BoundedContextIR, diags: LoomDi
   // `loom.query-handler-saves` and `loom.workflow-mutation-unsaved`: each body
   // against its position's effect vocabulary.
   validateHandlerEffectVocabulary(ctx, diags);
+  const resolveAggOp = aggregateOpResolver(ctx);
   for (const c of ctx.commandHandlers ?? []) {
     // Extern: no DSL body, so the single-aggregate gate has nothing to count.
     if (c.extern) continue;
-    const touched = aggregatesTouched(c);
-    if (touched.size > 1) {
+    const changed = aggregatesChanged(c, resolveAggOp);
+    if (changed.size > 1) {
       diags.push({
         severity: "error",
         code: "loom.command-handler-multi-aggregate",
         message: diagMessage("loom.command-handler-multi-aggregate", {
           name: ctx.name,
           cName: c.name,
-          size: touched.size,
-          touched: [...touched].sort().join(", "),
+          size: changed.size,
+          changed: [...changed].sort().join(", "),
         }),
         source: `${ctx.name}/${c.name}`,
         origin: ctx.origin,
@@ -831,45 +783,39 @@ function routeTarget(route: RouteIR, contexts: ReadonlyMap<string, BoundedContex
   return (ctx && routeHandlerName(route, ctx)) ?? `${routeContext(route)}:${route.path}`;
 }
 
-/** `loom.route-path-builtin`: a route of a served api at a path the deployable
- *  serves itself.  Under the api's base (the session routes, the live stream, the
- *  file store) it is never reached; the names beside it (`/health`)
- *  are reserved. */
-export function validateRouteBuiltinPaths(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const all = sys.subdomains.flatMap((sd) => sd.contexts);
-  for (const d of sys.deployables) {
-    if (descriptorFor(d.platform).isFrontend) continue;
-    const contexts = all.filter((c) => d.contextNames.includes(c.name));
-    const builtin = new Set(
-      httpEntries(entrySurface({ deployable: d, contexts, sys }))
-        .filter((e) => e.role !== "api")
-        .map((e) => mountKey(e.trigger)),
-    );
-    for (const api of sys.apis) {
-      if (!d.serves.includes(api.name)) continue;
-      for (const route of api.routes) {
-        const under = builtin.has(mountKey({ ...route, path: `${API_BASE_PATH}${route.path}` }));
-        if (!under && !builtin.has(mountKey(route))) continue;
-        diags.push({
-          severity: "error",
-          code: "loom.route-path-builtin",
-          message: under
-            ? diagMessage("loom.route-path-builtin", {
-                method: route.method,
-                path: route.path,
-                deployable: d.name,
-              })
-            : diagMessage("loom.route-path-builtin#beside", {
-                method: route.method,
-                path: route.path,
-                deployable: d.name,
-              }),
-          source: `${sys.name}/${api.name}`,
-        });
-      }
-    }
-  }
+/** The operation a route publishes: its operationId and what it reaches. */
+interface ServedOperation {
+  readonly id: string;
+  readonly context: string;
+  /** `'Sales.SettleOrder'`, or `the start of workflow 'Sales.Settling'`. */
+  readonly reaches: string;
+  readonly starts: boolean;
 }
+
+function servedOperation(route: RouteIR, ctx: BoundedContextIR): ServedOperation | undefined {
+  const b = route.binding;
+  const own = startedWorkflow(route, ctx);
+  // The workflow's own route is named by the record it sends; a start routed
+  // anywhere else by its workflow, as `routeHandlerName` answers.
+  const name = own && b.kind === "send" ? b.record : routeHandlerName(route, ctx);
+  if (name === undefined) return undefined;
+  const started = own ?? routedStart(route, ctx)?.workflow;
+  return {
+    id: camelId(opHandler(name)),
+    context: ctx.name,
+    reaches: own
+      ? `workflow '${ctx.name}.${own.name}' at its own path`
+      : started
+        ? `the start of workflow '${ctx.name}.${started.name}'`
+        : `'${ctx.name}.${name}'`,
+    starts: started !== undefined,
+  };
+}
+
+/** Same-named handlers of two hosted contexts: `loom.hosted-type-name-collision`
+ *  reports the names. */
+const namesakeHandlers = (a: ServedOperation, b: ServedOperation): boolean =>
+  !a.starts && !b.starts && a.context !== b.context;
 
 /** `loom.serves-route-duplicate`: a backend deployable mounts every route of
  *  the apis it serves on one router, so two routes with the same method and
@@ -887,9 +833,10 @@ export function validateServedRouteDuplicates(
   for (const d of sys.deployables) {
     if (descriptorFor(d.platform).isFrontend) continue;
     const owner = new Map<string, { api: string; context: string; handler: string }>();
-    // The served document names an operation by the handler its route reaches,
-    // so one handler behind two routes publishes one operationId twice.
-    const operations = new Map<string, { mount: string; label: string }>();
+    // The served document names an operation by the handler its route reaches
+    // (a workflow's own route by the record its create catches), so one handler behind
+    // two routes, or a handler named like a start, publishes one operationId twice.
+    const operations = new Map<string, ServedOperation & { mount: string; label: string }>();
     const shared = new Map<string, { first: string; second: string; labels: string[] }>();
     for (const apiName of new Set(d.serves)) {
       const api = sys.apis.find((a) => a.name === apiName);
@@ -903,23 +850,33 @@ export function validateServedRouteDuplicates(
         };
         const seen = owner.get(key);
         const ctx = contexts.get(mount.context);
-        const name = ctx && !startedWorkflow(route, ctx) && routeHandlerName(route, ctx);
-        if (name) {
-          const operation = `${mount.context}.${name}`;
+        const operation = ctx && servedOperation(route, ctx);
+        if (operation) {
           const label = `${route.method} ${route.path}`;
-          const first = operations.get(operation);
-          if (first === undefined) operations.set(operation, { mount: key, label });
-          else if (first.mount !== key) {
+          const first = operations.get(operation.id);
+          if (first === undefined)
+            operations.set(operation.id, { ...operation, mount: key, label });
+          else if (first.mount !== key && !namesakeHandlers(first, operation)) {
             diags.push({
               severity: "error",
               code: "loom.route-operation-duplicate",
-              message: diagMessage("loom.route-operation-duplicate", {
-                name: d.name,
-                first: first.label,
-                second: label,
-                handler: operation,
-                operationId: lowerFirst(name),
-              }),
+              message:
+                first.reaches === operation.reaches
+                  ? diagMessage("loom.route-operation-duplicate", {
+                      name: d.name,
+                      first: first.label,
+                      second: label,
+                      handler: operation.reaches,
+                      operationId: operation.id,
+                    })
+                  : diagMessage("loom.route-operation-duplicate#start", {
+                      name: d.name,
+                      first: first.label,
+                      second: label,
+                      handler: operation.reaches,
+                      operationId: operation.id,
+                      other: first.reaches,
+                    }),
               source: `${sys.name}/${d.name}`,
             });
           }

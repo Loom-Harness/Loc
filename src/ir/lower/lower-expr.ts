@@ -70,6 +70,7 @@ import {
   isWithExpr,
   type TemplateStr,
 } from "../../language/generated/ast.js";
+import { literalSlot } from "../../language/literal-slot.js";
 import {
   contextsReadBy,
   type ModelTextIndex,
@@ -471,20 +472,11 @@ function recordUnresolved(node: AstNode, cause: string): TypeIR {
 /** The type the single typing pass recorded for `node` — a postfix suffix (the
  *  receiver type AFTER it), an assignment target, or any expression — copied
  *  into the IR.  Lowering infers nothing itself: it reads the pass's answer
- *  and nothing else.  A ui element keeps the IR's representation (design
- *  §D7): the `entity{<primitive>}` marker a builder always carried, and a
- *  `match` the type of its first arm.  A node the pass left `unknown` (or never
- *  reached) is recorded, and the model it sits in fails validation. */
+ *  and nothing else.  A node the pass left `unknown` (or never reached) is
+ *  recorded, and the model it sits in fails validation. */
 export function passType(node: AstNode | undefined, env?: Env): TypeIR {
   if (!node) return UNRESOLVED_PLACEHOLDER;
   const t = passSynth(node, env);
-  if (t?.kind === "slot") {
-    if (isBuilderCall(node)) return { kind: "entity", name: node.type, declKind: "synthetic" };
-    if (isMatchExpr(node)) {
-      const first = node.arms[0]?.value ?? node.varArms[0]?.value ?? node.elseExpr;
-      return first ? passType(first, env) : UNRESOLVED_PLACEHOLDER;
-    }
-  }
   if (!t) return recordUnresolved(node, "unreached");
   // `not-a-value` is a declaration's NAME read where a chain starts
   // (`Orders` in `Orders.getById(…)`): no value, nothing to type.
@@ -1855,6 +1847,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (!expr) return lit("null", "null");
   if (isStringLit(expr)) return lit("string", expr.value);
   if (isTemplateStr(expr)) return lowerTemplateString(expr, env);
+  const declared = declaredNumber(expr);
+  if (declared) return declared;
   if (isIntLit(expr)) return lit("int", String(expr.value));
   if (isDecLit(expr)) return lit("decimal", expr.value);
   if (isPrimitiveConversion(expr)) {
@@ -2702,7 +2696,11 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
       kind: "call",
       callKind: "page-api-op",
       name: probe.id,
-      args,
+      args: sentNumbers(
+        args,
+        passed.map((a) => a.name),
+        probe.params,
+      ),
       argNames: passed.map((a) => a.name),
       pageApiOp: {
         apiName: receiver.name,
@@ -2948,7 +2946,8 @@ function uiEnumOwnersFor(name: string, node: AstNode | undefined): readonly stri
   const local = (root ? uiEnumIndexFor(root).get(name) : undefined) ?? [];
   if (local.length > 0) return local;
   const ambient = findAmbientEnumForValue(name)?.name;
-  return ambient ? [ambient] : [];
+  // A built-in enum (`Currency`) is declared in no model file.
+  return ambient ? [ambient] : projectEnumOwnersFor(name);
 }
 
 // ── Contextual resolution of a bare enum value (F-022) ────────────────────
@@ -3371,7 +3370,7 @@ export function remoteApiCall(
     kind: "call",
     callKind: "remote-api-op",
     name: operationId,
-    args,
+    args: sentNumbers(args, argNames, opDef.params),
     ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     remoteApiOp: {
       resourceName,
@@ -3538,7 +3537,13 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   const handlerParam = local?.type.kind === "action" && env.actions?.has(name) === true;
   if (local && !handlerParam) {
     const refKind = local.kind;
-    return { kind: "ref", name, refKind, type: local.type };
+    return {
+      kind: "ref",
+      name: local.irName ?? name,
+      refKind,
+      type: local.type,
+      ...(local.written === undefined ? {} : { written: local.written }),
+    };
   }
   // Ambient resource handle (`files`, `jobs`, …) — a `resource X { for:
   // <thisCtx>, … }` declaration in scope, unless an inner name shadows it
@@ -3828,8 +3833,9 @@ export function lowerExprInContext(
   expected: TypeIR,
   env: Env,
 ): ExprIR {
-  if (expr && expected.kind === "primitive") {
-    const promoted = tryPromoteNumericLit(expr, expected.name);
+  const slot = expected.kind === "optional" ? expected.inner : expected;
+  if (expr && slot.kind === "primitive") {
+    const promoted = tryPromoteNumericLit(expr, slot.name);
     if (promoted) return promoted;
   }
   // The same seam carries the OTHER contextual resolution: a bare enum value
@@ -3940,6 +3946,35 @@ function tryPromoteNumericLit(expr: Expression, target: PrimitiveName): ExprIR |
     if (isIntLit(expr)) return lit("decimal", String(expr.value));
   }
   return null;
+}
+
+/** A number written straight into a call argument or a `return`, as a literal of the type
+ *  declared there. */
+function declaredNumber(expr: Expression): ExprIR | null {
+  if (!isIntLit(expr) && !isDecLit(expr) && !(isUnaryExpr(expr) && expr.op === "-")) return null;
+  const slot = literalSlot(expr);
+  return slot?.kind === "primitive" ? tryPromoteNumericLit(expr, slot.name) : null;
+}
+
+/** The arguments of a call on an api, each bare number of a `money` parameter written as a
+ *  `money`: the parameters are the api's derived operation set, which has no declaration to
+ *  ask at the number (`declaredNumber`). */
+function sentNumbers(
+  args: ExprIR[],
+  argNames: readonly (string | undefined)[],
+  params: readonly { name: string; type?: TypeIR }[],
+): ExprIR[] {
+  return args.map((arg, i) => {
+    const name = argNames[i];
+    const declared = (name === undefined ? params[i] : params.find((p) => p.name === name))?.type;
+    const type = declared?.kind === "optional" ? declared.inner : declared;
+    if (type?.kind !== "primitive" || type.name !== "money") return arg;
+    const sign = arg.kind === "unary" && arg.op === "-" ? "-" : "";
+    const number = arg.kind === "unary" && sign ? arg.operand : arg;
+    return number.kind === "literal" && (number.lit === "int" || number.lit === "decimal")
+      ? { ...number, lit: "money", value: `${sign}${number.value}` }
+      : arg;
+  });
 }
 
 /** Wrap a value-IR in a `convert` IR with target=string so backends
@@ -4189,6 +4224,7 @@ export function provSiteFor(
   valueNode: Expression | undefined,
   stmt: AstNode,
   env: Env,
+  exprText = cstText(valueNode),
 ): ProvSite | undefined {
   const hit = resolveProvenancedProperty(path, env);
   if (!hit) return undefined;
@@ -4196,7 +4232,6 @@ export function provSiteFor(
   const start = cst?.offset ?? 0;
   const span = { start, end: start + (cst?.length ?? 0) };
   const docPath = AstUtils.getDocument(stmt).uri.path;
-  const exprText = cstText(valueNode);
   return {
     snapshotId: snapshotIdFor({ type: hit.type, field: hit.prop.name, exprText }),
     target: { type: hit.type, field: hit.prop.name },
@@ -4236,7 +4271,7 @@ function routeOpCall(
     kind: "call",
     callKind: "page-api-op",
     name: route.id,
-    args,
+    args: sentNumbers(args, argNames, route.params),
     ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     pageApiOp: {
       apiName: api,
@@ -4272,7 +4307,7 @@ export function pageApiOpCall(
     kind: "call",
     callKind: "page-api-op",
     name: operationId,
-    args,
+    args: sentNumbers(args, argNames, opDef.params),
     ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     pageApiOp: {
       apiName: api,

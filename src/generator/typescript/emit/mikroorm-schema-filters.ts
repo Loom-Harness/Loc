@@ -45,6 +45,7 @@ import {
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { NODE_MODULES } from "../layout.js";
+import { T } from "../ts-symbols.js";
 import { whereToMikroFilter } from "./mikroorm-filter.js";
 
 /** Filter names a restriction without a capability provenance takes. */
@@ -150,7 +151,7 @@ export const FILTER_USER = "filterUser(em)";
 export const FILTER_USER_FN: readonly string[] = [
   "/** Who a row filter compares with: the caller of the repository that asks, or the",
   " *  ambient user for a reader that names none. */",
-  `const filterUser = (em: { getFilterParams(name: string): unknown }) => ${ref(tsNamed(NODE_MODULES.callerFilters, "userOf"))}(em, requireCurrentUser);`,
+  `const filterUser = (em: { getFilterParams(name: string): unknown }) => ${ref(tsNamed(NODE_MODULES.callerFilters, "userOf"))}(em, ${T.requireCurrentUser});`,
   "",
 ];
 

@@ -31,6 +31,7 @@ import type { AstNode, LangiumDocument } from "langium";
 import { AstUtils, DocumentState } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { diagMessage } from "../diagnostics/messages.js";
+import { redecideBuiltins } from "../language/builtin-libraries.js";
 import { composedFor } from "../language/composed-roots.js";
 import { callWord, headerCalls, hostHeader, wordedCalls } from "../language/decl-header.js";
 import {
@@ -73,6 +74,7 @@ import {
 } from "../language/generated/ast.js";
 import { projectLanguage } from "../language/language-terms.js";
 import { originOf } from "../language/macro-origin.js";
+import { REPLACED_PAGE_MACROS } from "../language/scaffold-api.js";
 import {
   boundAggregate,
   type DeclaredTenancy,
@@ -94,6 +96,7 @@ import {
   NOT_BLANK_SHAPE,
 } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
+import { DEFAULT_TENANT_CLAIM } from "../util/tenant-names.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type {
   MacroDefinition,
@@ -122,7 +125,6 @@ import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
-import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
 import { writeRegistrySearch } from "./stdlib/registry-search.js";
 import { setNamingScope } from "./stdlib/scaffold/_operation-names.js";
 import { tenancyFacts } from "./tenancy-facts.js";
@@ -227,7 +229,7 @@ export function registerMacroExpander(shared: LangiumSharedServices): void {
       const finish = inLanguageOf(projectLanguage(root), () => expandModel(root, doc, shared));
       late.push(() => inLanguageOf(projectLanguage(root), finish));
     }
-    // A `late` macro (`routes(of: S)`, `scaffold(…)`) reads what the other
+    // A `late` macro (`routes(of: S)`, `home`) reads what the other
     // clauses wrote, which may sit in a document listed after its own.
     for (const run of late) run();
   });
@@ -237,7 +239,7 @@ export function registerMacroExpander(shared: LangiumSharedServices): void {
 // Per-document named-declaration inventory.
 //
 // Macro args of kind `ref` / `refList` reference declarations by
-// name (`has scaffold(aggregates: [Order, Customer])`).  By the
+// name (`has pages(of: [SalesApi, StockApi])`).  By the
 // IndexedContent phase — where the expander runs — Langium's
 // linker hasn't resolved cross-references yet, so `ref.ref` is
 // undefined.  We do our own lookup against this inventory built
@@ -347,7 +349,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
   };
   // A later scan wins a name collision: the rest of the workspace first, then
   // the import closure, then this document.  Scanning the closure lets a macro
-  // ref-list argument (e.g. `scaffold(subdomains: [Sales])`) resolve a
+  // ref-list argument (e.g. `pages(of: [SalesApi])`) resolve a
   // `subdomain` declared in another file, which the implicit-system composition
   // then folds into the one project system.  A file outside the closure is no
   // part of the project, so it contributes no fact: a copy of the model would
@@ -423,6 +425,7 @@ function expandModel(
     else if (isApi(node)) expandHost(node, "api", doc, inv, buildRef);
     else if (isEventDecl(node)) checkEventHeader(node, doc, inv);
   }
+  redecideContextBuiltins(model);
   return () => expandLate(model, doc, inv);
 }
 
@@ -456,8 +459,6 @@ function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
     if (kind === "context" && !hasSyntaxErrors(doc)) {
       const unions = eventStreamUnions(node as BoundedContext);
       if (unions.length > 0) spliceIntoTarget(node, unions);
-      const stats = queueStatsRecords(node as BoundedContext);
-      if (stats.length > 0) spliceIntoTarget(node, stats);
     }
   }
   // Aggregates a macro spliced in (siblings) are read through their own name too.
@@ -465,7 +466,13 @@ function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
     spliceAggregateRepositories(model);
     rewriteAggregateReads(model);
   }
+  redecideContextBuiltins(model);
   void isSystem; // imported for symmetry with future system-level macros
+}
+
+function redecideContextBuiltins(model: Model): void {
+  for (const node of AstUtils.streamAllContents(model))
+    if (isBoundedContext(node)) redecideBuiltins(node);
 }
 
 /** Give every aggregate that has none its repository node. */
@@ -936,6 +943,9 @@ function expandOneCall(
       });
       return;
     }
+    // `loom.removed-scaffold` (`validators/removed-scaffold.ts`) names the line
+    // to write for the whole header.
+    if (hostKind === "ui" && REPLACED_PAGE_MACROS.has(name)) return;
     const replacement = RETIRED_MACRO_NAMES[name];
     if (replacement) {
       recordDiagnostic(doc, {
@@ -1345,7 +1355,7 @@ function resolveTenancyAnchor(root: AstNode, claim: string | undefined, tenancy:
         first &&
         isMemberSuffix(first) &&
         node.head.name === "currentUser" &&
-        first.member === "tenantId"
+        first.member === DEFAULT_TENANT_CLAIM
       ) {
         first.member = claim;
       }
@@ -1358,7 +1368,7 @@ function resolveTenancyAnchor(root: AstNode, claim: string | undefined, tenancy:
     const container = node.$container;
     const prop = node.$containerProperty;
     if (!container || !prop) continue;
-    const repl = memberAccess(nameRef("currentUser"), "tenantId");
+    const repl = memberAccess(nameRef("currentUser"), DEFAULT_TENANT_CLAIM);
     Reflect.set(repl, "$container", container);
     Reflect.set(repl, "$containerProperty", prop);
     const idx = node.$containerIndex;
@@ -1864,7 +1874,7 @@ export function getMacroRefDeps(document: LangiumDocument): MacroRefDeps | undef
  * The expansion pass runs once at IndexedContent — before sibling files may
  * have loaded — and therefore stays silent about unresolved refs.  This runs
  * from the validator on every (re)validation with a workspace-aware inventory,
- * so a cross-file `has scaffold(subdomains: [...])` clears the moment its
+ * so a cross-file `has pages(of: [...])` clears the moment its
  * target file is indexed and a genuinely unknown ref keeps erroring.  The
  * captured `MacroRefDeps` let `ddd-module.ts`'s `isAffected` re-validate a host
  * precisely — when it is still unresolved, or when a file it resolved into
@@ -1900,26 +1910,13 @@ export function collectUnresolvedMacroRefs(
   _macroDepsByDoc.set(AstUtils.getDocument(model), { unresolved, providers });
 }
 
-/** `servedByLiveTargets` over the declared deployables: the ones that list
- *  `context`, and every ui they mount or that targets one of them. */
+/** `servedByLiveTargets` over the declared deployables that list `context`. */
 function servedLive(inv: Inventory, context: string): boolean {
-  const all = [...inv.deployables.values()];
-  const hosts = all.filter((d) => d.contextRefs.some((r) => r.$refText === context));
-  const uiNames = (d: Deployable): string[] =>
-    [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].flatMap((r) => (r ? [r.$refText] : []));
-  const readers = all.filter(
-    (d) => hosts.includes(d) || hosts.some((h) => h.name === d.targets?.$refText),
+  return servedByLiveTargets(
+    [...inv.deployables.values()]
+      .filter((d) => d.contextRefs.some((r) => r.$refText === context))
+      .map((d) => d.platform ?? ""),
   );
-  return servedByLiveTargets({
-    backends: hosts.map((d) => d.platform ?? ""),
-    uis: readers.flatMap((d) =>
-      uiNames(d).map((ui) => ({
-        platform: d.platform ?? "",
-        framework: inv.uiFrameworks.get(ui),
-        design: d.design,
-      })),
-    ),
-  });
 }
 
 /** The workspace facts a macro on `host` reads (`ExpandContext.facts`). */

@@ -1,6 +1,10 @@
 import { unionMembers } from "../../../generator/_payload/union-wire.js";
 import type { SourceMapSubRegion } from "../../../generator/_trace/sourcemap.js";
-import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
+import {
+  isTenantScopedStream,
+  type StreamTenantMetadataField,
+  streamTenantMetadata,
+} from "../../../ir/enrich/stream-tenancy.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import {
   createInputFields,
@@ -42,7 +46,7 @@ import {
   operationBody,
   operationBodyUsesCurrentUser,
 } from "../../../ir/util/op-gates.js";
-import { stmtHasProv } from "../../../ir/util/prov-id.js";
+import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
@@ -66,10 +70,9 @@ import {
   ownValue,
   ownValueOf,
   readOnlyListType,
-  renderTsType,
   type TsRenderContext,
 } from "../render-expr.js";
-import { MODULE_BODY, renderModuleExpr, renderModuleType } from "../render-module-expr.js";
+import { renderModuleExpr, renderModuleType } from "../render-module-expr.js";
 import {
   declarationSubRegion,
   renderTsStatementChunks,
@@ -161,10 +164,10 @@ interface EntityShape {
   /** True when the aggregate is `persistedAs: eventLog` — gates the
    *  fold/rehydrate emission and flips `emit` to push-and-apply. */
   eventSourced?: boolean;
-  /** True when the event-sourced stream carries tenant metadata
+  /** The tenant metadata the event-sourced stream carries
    *  (`stream-tenancy.ts`) — the repository adopts it onto the folded
    *  instance's `tenantOwned` fields. */
-  streamTenant?: boolean;
+  streamTenant?: readonly StreamTenantMetadataField[];
   /** Explicit `create` lifecycle actions (root only).  On an event-sourced
    *  aggregate the (single) create's emit-only body drives an event-sourced
    *  `create(...)` factory — construct an empty shell, run the body so it
@@ -267,7 +270,7 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     operations: a.operations,
     appliers: a.appliers,
     eventSourced: a.persistedAs === "eventLog",
-    streamTenant: isTenantScopedStream(a),
+    streamTenant: isTenantScopedStream(a) ? streamTenantMetadata(a) : undefined,
     creates: a.creates,
     versionField: rowVersionGuarded(a)
       ? a.fields.find((f) => f.name === ROW_VERSION_FIELD)?.name
@@ -376,7 +379,7 @@ function isGuid(t: TypeIR): boolean {
 export function renderOperationReturnType(
   returnType: TypeIR,
   ctx: BoundedContextIR,
-  typeText: (t: TypeIR) => string = renderTsType,
+  typeText: (t: TypeIR) => string,
 ): string {
   if (returnType.kind !== "union") return typeText(returnType);
   const members = unionMembers(returnType.variants, ctx).map((m) => {
@@ -453,8 +456,7 @@ function renderEntity(
   // (the append-only history buffer drained by the route handler) is
   // emitted only where domain logic actually writes a provenanced field.
   const provFields = emitProvenance ? e.fields.filter((f) => f.provenanced) : [];
-  const hasOwnProvWrite =
-    emitProvenance && e.operations.some((op) => op.statements.some(stmtHasProv));
+  const hasOwnProvWrite = emitProvenance && e.operations.some(opHasProvSite);
 
   // A NESTED part (contained by a sibling, not the root) has no parent id at
   // construction — its FK is stamped from tree position on save — so `parentId`
@@ -634,8 +636,10 @@ function renderEntity(
 
   // An event-sourced root's applier may build a part through a `function`, so
   // both render their part mints fold-aware.
-  const foldCtx: TsRenderContext =
-    e.isRoot && e.eventSourced ? { ...MODULE_BODY, foldPartIds: true } : MODULE_BODY;
+  const foldCtx: TsRenderContext = {
+    thisName: "this",
+    ...(e.isRoot && e.eventSourced ? { foldPartIds: true } : {}),
+  };
   const fns = e.functions.flatMap((fn) => {
     const params = fn.params
       .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderModuleType(p.type)}`)
@@ -751,7 +755,7 @@ function renderEntity(
           domainFloorCodes: ctx,
           owner: e,
         },
-        MODULE_BODY,
+        undefined,
       );
       if (checkBody.length > 0) ops.push(checkBody);
       ops.push("  }");
@@ -841,15 +845,13 @@ function renderEntity(
           }
         : {}),
     };
-    const chunks = renderTsStatementChunks(opBody, emitProvenance, bodyCtx, MODULE_BODY).map(
-      (chunk, i) => {
-        const s = opBody[i]!;
-        const field = s.kind === "assign" ? s.target.segments[0] : undefined;
-        return field !== undefined && patched.includes(field)
-          ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
-          : chunk;
-      },
-    );
+    const chunks = renderTsStatementChunks(opBody, emitProvenance, bodyCtx).map((chunk, i) => {
+      const s = opBody[i]!;
+      const field = s.kind === "assign" ? s.target.segments[0] : undefined;
+      return field !== undefined && patched.includes(field)
+        ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
+        : chunk;
+    });
     const body = chunks.join("\n");
     if (opFragments && chunks.length > 0) {
       // Expression-level marks (span-tracking-emission.md)
@@ -1122,7 +1124,7 @@ function renderEntity(
               op: esCreate.name,
               eventSourced: true,
             },
-            MODULE_BODY,
+            undefined,
           ),
           `  }`,
         ]
@@ -1232,7 +1234,7 @@ function renderEntity(
                     domainFloorCodes: ctx,
                     owner: e,
                   },
-                  MODULE_BODY,
+                  undefined,
                 ),
                 "  }",
               ]
@@ -1308,8 +1310,8 @@ function renderEntity(
           ...(e.streamTenant
             ? [
                 "  /** @internal Adopt the stream's tenant metadata (stored-event metadata, never an event payload). */",
-                `  _adoptStreamTenant(meta: { ${STREAM_TENANT_METADATA.map((m) => `${m.field}: string | null`).join("; ")} }): void {`,
-                ...STREAM_TENANT_METADATA.map(
+                `  _adoptStreamTenant(meta: { ${e.streamTenant.map((m) => `${m.field}: string | null`).join("; ")} }): void {`,
+                ...e.streamTenant.map(
                   (m) => `    this.${tsBackingSlot(m.field)} = meta.${m.field} as string;`,
                 ),
                 "  }",

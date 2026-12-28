@@ -17,14 +17,14 @@ system Gw {
   subdomain Catalog { context Catalog has handlers {
     aggregate Product has crud { sku: string }
   } }
-  ui Back has scaffold(subdomains: [Catalog]) { }
-  ui Ops has scaffold(subdomains: [Catalog]) { }
+  ui Back has pages(of: [CatalogApi]), home { }
+  ui Ops has pages(of: [CatalogApi]), home { }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   api CatalogApi has routes(of: Catalog)
   deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: CatalogApi }
-  deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
-  deployable ops { platform: web design: mantine targets: admin ui: Ops port: 3002 }
+  deployable back { platform: web design: shadcn targets: admin ui: Back { CatalogApi: admin } port: 3001 }
+  deployable ops { platform: web design: shadcn targets: admin ui: Ops { CatalogApi: admin } port: 3002 }
   deployable site {
     platform: gateway
     port: 8088
@@ -121,13 +121,13 @@ describe("gateway apps — `Apps {}` in a React frame", () => {
     // `./lib/apps`; the page-relative `../lib/apps` does not resolve there.
     const src = model("")
       .replace(
-        "  ui Back has scaffold(subdomains: [Catalog]) { }",
+        "  ui Back has pages(of: [CatalogApi]), home { }",
         `  ui Back has pages(of: [CatalogApi]), home {
     frame: Frame { banner: { start: Apps {} } }
   }`,
       )
       .replace(
-        "deployable back { platform: web design: mantine",
+        "deployable back { platform: web design: shadcn",
         "deployable back { platform: web design: shadcn",
       )
       .replace("ui: Back port", "ui: Back { CatalogApi: admin } port");

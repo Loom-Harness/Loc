@@ -30,6 +30,7 @@
 // an unordered read answers differently from run to run and backend to backend.
 // Where ids are UUIDv7 (node), `id` order also tracks creation order.
 
+import { RUNTIME_ROW_TENANT } from "../../util/tenant-names.js";
 import type { AggregateIR, ExprIR, SortTermIR, TypeIR } from "../types/loom-ir.js";
 import { exprUsesCurrentUser } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
@@ -53,7 +54,6 @@ import {
   isDenyFilter,
   TENANCY_SELF_SCOPE_ORIGIN,
   TENANT_OWNED_CAPABILITY,
-  TENANT_OWNED_TENANT_ID_FIELD,
 } from "../util/tenant-stance.js";
 import { walkExprDeep } from "../util/walk.js";
 
@@ -303,7 +303,7 @@ export function foldRowReadScope(
     left: {
       kind: "member",
       receiver: { kind: "this" },
-      member: TENANT_OWNED_TENANT_ID_FIELD,
+      member: RUNTIME_ROW_TENANT,
       receiverType: { kind: "entity", name: projection, declKind: "projection" },
       memberType: str,
     },

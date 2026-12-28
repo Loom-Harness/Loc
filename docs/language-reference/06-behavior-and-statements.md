@@ -12,7 +12,7 @@ Every aggregate body lowers through one shared `lowerStatement`, so an `operatio
 |---|---|
 | `precondition [name:] e`, `requires e` (handler / workflow body, after a binding) | [Guards](#guards--requires-403-vs-when-409-vs-precondition-422) |
 | `let x = e`, `let x: T = e`, `emit E { … }` | [`let` & `emit`](#let--emit) |
-| `lhs := e`, `coll += v`, `coll -= v` | [Assignment](#assignment-----) |
+| `lhs := e`, `n += v`, `n -= v`, `coll += v`, `coll -= v` | [Assignment](#assignment-----) |
 | `helper(args)`, `this.op(args)` (a `function` or `private operation` of the aggregate) | [`operation`](#operation--a-mutating-method) |
 | `return e` | [`return`](#return--the-exception-less-outcome); in a workflow `create(…): T`, [returning a result](../workflow.md#returning-a-result--create-t) |
 | `fail E { … }`, `notFound` | [`fail`](#fail--the-declared-error), [`notFound`](#notfound--the-not-found-answer) |
@@ -359,7 +359,7 @@ async def confirm_appointment(id: …, body: Annotated[ConfirmAppointmentRequest
 
 ### `when` also auto-exposes `GET /{id}/can_<op>`
 
-A `when`-gated operation gets a free, side-effect-free companion route returning `{ allowed }` so a UI can enable/disable the action without invoking it (the canCommand pattern), on all five backends (`can_confirmOrder` / `CanConfirmQuery` / `canConfirm` / `can_confirm_order` / `can_confirm_order/1`). This permission query exists only when none of the operation's gates reads a parameter: a `requires` over a parameter has no answer before the arguments exist, so such an operation has no companion, its button stays enabled, and its submit answers 403 or 409 itself. On `node` the same holds for a gate that looks up other rows (`when exists Badge as b where …`): the query answers from the row alone. Under `has handlers` the companion is the scaffolded `can<Op><Agg>` handler, which `routes` routes at the same path ([Macros](22-macros.md#scaffold-family--application--transport)). That companion route takes **no arguments**, so a `when` predicate may only read the aggregate's own state — referencing an operation parameter is `loom.when-references-op-param`. Move an argument-aware check into a `precondition` in the body, or express it as `from <Criterion>(args)`.
+A `when`-gated operation gets a free, side-effect-free companion route returning `{ allowed }` so a UI can enable/disable the action without invoking it (the canCommand pattern), on all five backends (`can_confirmOrder` / `CanConfirmQuery` / `canConfirm` / `can_confirm_order` / `can_confirm_order/1`). This permission query exists only when none of the operation's gates reads a parameter: a `requires` over a parameter has no answer before the arguments exist, so such an operation has no companion, its button stays enabled, and its submit answers 403 or 409 itself. On `node` the same holds for a gate that looks up other rows (`when exists Badge as b where …`): the query answers from the row alone. Under `has handlers` the companion is the scaffolded `can<Op><Agg>` handler, which `routes` routes at the same path ([Macros](22-macros.md#handler-and-route-macros)). That companion route takes **no arguments**, so a `when` predicate may only read the aggregate's own state — referencing an operation parameter is `loom.when-references-op-param`. Move an argument-aware check into a `precondition` in the body, or express it as `from <Criterion>(args)`.
 
 For `operation confirm() when status == Status.Draft`:
 
@@ -508,7 +508,7 @@ loom.unused-let: 'let maybe' in commandHandler Touch is never read.  Read it, or
 
 ## Assignment — `:=`, `+=`, `-=`
 
-`target := Expr` is scalar assignment; `target += Expr` / `target -= Expr` are collection append / remove (`add` / `remove` in the IR). The target is an `LValue` — a field name, optionally rooted with an explicit `this.` (`this.name`). Assigning to a `derived` member is an error (`Cannot assign to derived property …`). A numeric/decimal literal flowing into a `money` target is elaborated to the precise money constructor at lowering (`subtotal := 0.50` → `money("0.50")`).
+`target := Expr` is scalar assignment; `target += Expr` / `target -= Expr` append to / remove from a collection (`add` / `remove` in the IR), or [count in a number](#counting-in-a-number). The target is an `LValue` — a field name, optionally rooted with an explicit `this.` (`this.name`). Assigning to a `derived` member is an error (`Cannot assign to derived property …`). A numeric/decimal literal flowing into a `money` target is elaborated to the precise money constructor at lowering (`subtotal := 0.50` → `money("0.50")`).
 
 **A path does not go into a value object or a part.** A value object is immutable, so writing one of its fields or lists is refused (`loom.assign-into-value-object`). Replace the value, and its invariants run:
 
@@ -603,6 +603,34 @@ changeset =
 ::: end
 
 A collection `-=` removes **every** element equal to the value, not only the first, on every backend and in every body that has it: an operation, an event-sourced `apply`, a projection fold and page state.
+
+### Counting in a number
+
+On an `int`, `long`, `decimal` or `money` field, `n += v` is `n := n + (v)` and `n -= v` is `n := n - (v)`: the same assignment, with the same range check, and the same meaning in an operation, a workflow, a fold, page state and a store. The right side is one operand, so `stock -= taken - returned` subtracts the difference.
+
+```ddd
+aggregate Meter is optimisticallyConcurrent {
+  count: int
+  paid: money
+  operation add(n: int, fee: money) {
+    count += n
+    paid  += fee
+  }
+}
+```
+
+::: tabs backend
+== node
+```ts
+// `count` is checked against the range of an int, as `count := count + n` is
+this._count = checkedInt(this._count + n);
+this._paid = this._paid.plus(fee);
+```
+::: end
+
+An operation refuses both on any other type (`loom.collection-mutation-non-collection`): text and dates take `:=`, and an optional number has no value to start from, so the model says what an absent one counts as: `count := (count ?? 0) + n`.
+
+### Collections of parts and references
 
 `+=` / `-=` on a `contains` collection append/remove an entity part; on an `X id[]` reference collection they attach/detach a target id (the join-table row is written on save).
 
@@ -790,7 +818,7 @@ Java (`Wallet.create(...)` behind `WalletService.createWallet` + a `@DeleteMappi
 
 ## `apply(e: Event)` — the event-sourcing fold
 
-On a `persistedAs: eventLog` aggregate, `apply(e: SomeEvent) { body }` is the fold that turns an emitted event into state. Applier bodies are **pure folds** — `:=` / `+=` / `-=`, `let` and `if` only: an `emit` is `loom.applier-emits`, a guard is `loom.applier-guard`, a call is `loom.applier-impure-call`, and a `return` or a bare call statement is `loom.applier-stmt-invalid` (an applier yields nothing and calls nothing for its effect). Every emitted event needs an applier (`loom.emitted-event-no-applier` / `loom.emitted-event-unhandled`). The command bodies decide and `emit`; the appliers own the actual state transition. (`apply` lowers to its own `ApplyIR` and never joins `agg.operations`.)
+On a `persistedAs: eventLog` aggregate, `apply(e: SomeEvent) { body }` is the fold that turns an emitted event into state. Applier bodies are **pure folds** — `:=` / `+=` / `-=`, `let` and `if` only: an `emit` is `loom.applier-emits`, a guard is `loom.applier-guard`, a call is `loom.applier-impure-call`, and a `return` or a bare call statement is `loom.applier-stmt-invalid` (an applier yields nothing and calls nothing for its effect). Every emitted event needs an applier (`loom.emitted-event-no-applier` / `loom.emitted-event-unhandled`). The command bodies decide and `emit`; the appliers own the actual state transition. A field holds its default, `null` for `T?`, or its type's zero until an event assigns it. A required field whose type has no zero (a `datetime`, an enum, an id, a value object) must be assigned by an applier of what every `create` emits, outside a branch (`loom.applier-field-no-start`). (`apply` lowers to its own `ApplyIR` and never joins `agg.operations`.)
 
 ```ddd
 aggregate Account persistedAs: eventLog {
@@ -1050,7 +1078,7 @@ await db.transaction(async (tx) => {
 `match SUBJECT { Variant [b] => stmt | { stmts }, …, else => … }` (`MatchStmt` / `VariantStmtArm`) is the **statement** twin of the variant-match expression: its arms run statements rather than yield a value, and each arm may bind the narrowed variant. It lowers to the `variant-match` statement and is legal in two families of body:
 
 - **Backend bodies** — an aggregate `operation`, `create` or `destroy`, a domain-service operation, a workflow `create` / `on`, and a `commandHandler` / `queryHandler`. The subject is a value the body already holds — a union-typed `let` (an `or`-returning operation or domain-service call, a remote api call) or a `T?` (a param, a field, a `find…` read) — and must be a name or a member read, not a call (`loom.match-subject-not-simple`; bind the call with `let` first). A `T?` subject is a presence check: the `T` arm runs when there is a value (its binding *is* the narrowed value) and `else` when there is none.
-- **A page / component / store `action`** — `match await <api>.<Agg>.<op>(…)` over the remote operation's result (below).
+- **A page / component `action`** — `match await <Api>.<operation>(…)` over the remote operation's result (below).
 
 It is refused (`loom.variant-match-placement`, phase ④) in the **pure** bodies — an event-sourced `apply` fold, a projection `on` fold and a `function` — which have no statement form of it: a fold is a straight-line state transition and a function computes a value, so the value form `let x = match r { … }` is the one that fits there ([D-FOR-IN-DOMAIN](../decisions/D-FOR-IN-DOMAIN.md)). Every variant of an `or`-union must be covered or an `else` supplied (`loom.match-non-exhaustive`).
 
@@ -1263,7 +1291,7 @@ Vue / Svelte / Angular / Feliz / Flutter emit the same try-match shape through t
 
 ## Handler bodies — `commandHandler` / `queryHandler`
 
-`commandHandler Name(cmd: Record) [: Return] [extern] { … }` and `queryHandler Name(q: Record): Return [extern] { … }` are context-level, application-layer handlers — the named entry points of a context, routable from an `api { route POST "/…" send Ctx.Record }` body. Their body is the **workflow vocabulary** (`lower-workflow.ts`, see [Workflows](13-workflows.md#body-vocabulary)): `let x = Agg.get(id)` / a single non-nullable `find`, an optional read bound as `T?` (`let c = Agg.find(<Criterion>)`, `Agg.find(id)`, `findBy`, a `T?` find), `if let x = <optional read or binding> { … } else { … }`, a statement `match` over a union or `T?` value, an operation call on the binding, `Agg.remove(x)`, `precondition` / `requires`, `emit`, `return`, `fail`. A loaded aggregate is saved automatically when an operation was invoked on it — you don't write the save. Gates: a non-`extern` handler needs a body (`loom.handler-missing-body`) and an `extern` one is bodyless `;` or holds only `requires` gates (`loom.extern-handler-has-body`); a parameter named `id` shadows the implicit entity id inside that handler, so `Order.get(id)` reads the parameter; an optional binding is not dereferenced until a null test or an `if let` narrows it (`loom.nullable-receiver`); a `queryHandler` may not mutate (`loom.query-handler-saves`) and a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`). A handler does not start a workflow by name, and neither does a workflow's `on` body; another workflow's `create` may, by sending its start command (a `queryHandler` reads a workflow's instances with `W.instances()` / `W.instance(k)`, see [Workflows](13-workflows.md#body-vocabulary)): a caller starts a workflow by emitting an event the workflow's event-started `create(e: …) by …` reacts to, after the caller commits. A body that names a workflow is `loom.handler-starts-workflow`. A handler answers once, after its body has run, so its `return` is the last top-level statement — or the whole then-branch of a final `if let x = <lookup> { return x } else { …; notFound }` (or `fail`), the single-row read [`getHandler`](22-macros.md) emits; a `return` anywhere else is `loom.handler-return-not-last`. A `commandHandler` that ends in `return` declares its result type (`commandHandler H(…): T`); one without it is `loom.handler-return-untyped`. A `commandHandler` with no `return` declares none and answers 204 No Content.
+`commandHandler Name(cmd: Record) [: Return] [extern] { … }` and `queryHandler Name(q: Record): Return [extern] { … }` are context-level, application-layer handlers — the named entry points of a context, routable from an `api { route POST "/…" send Ctx.Record }` body. Their body is the **workflow vocabulary** (`lower-workflow.ts`, see [Workflows](13-workflows.md#body-vocabulary)): `let x = Agg.get(id)` / a single non-nullable `find`, an optional read bound as `T?` (`let c = Agg.find(<Criterion>)`, `Agg.find(id)`, `findBy`, a `T?` find), `if let x = <optional read or binding> { … } else { … }`, a statement `match` over a union or `T?` value, an operation call on the binding, `Agg.remove(x)`, `precondition` / `requires`, `emit`, `return`, `fail`. A loaded aggregate is saved automatically when an operation was invoked on it — you don't write the save. The save runs before the `return` is evaluated, so an operation called in the `return` is refused (`loom.workflow-mutation-unsaved`): bind it first, `let r = o.close()  return r`. Gates: a non-`extern` handler needs a body (`loom.handler-missing-body`) and an `extern` one is bodyless `;` or holds only `requires` gates (`loom.extern-handler-has-body`); a parameter named `id` shadows the implicit entity id inside that handler, so `Order.get(id)` reads the parameter; an optional binding is not dereferenced until a null test or an `if let` narrows it (`loom.nullable-receiver`); a `queryHandler` may not mutate (`loom.query-handler-saves`) and a `commandHandler` reads any aggregate of its context and changes one (`loom.command-handler-multi-aggregate`): creating, deleting, or calling an operation of a second one is refused, wherever the call stands. A read in a handler takes the gates, row rules, masks and tenant scope of any other read. A handler does not start a workflow by name, and neither does a workflow's `on` body; another workflow's `create` may, by sending its start command (a `queryHandler` reads a workflow's instances with `W.instances()` / `W.instance(k)`, see [Workflows](13-workflows.md#body-vocabulary)): a caller starts a workflow by emitting an event the workflow's event-started `create(e: …) by …` reacts to, after the caller commits. A body that names a workflow is `loom.handler-starts-workflow`. A handler answers once, after its body has run, so its `return` is the last top-level statement — or the whole then-branch of a final `if let x = <lookup> { return x } else { …; notFound }` (or `fail`), the single-row read [`getHandler`](22-macros.md) emits; a `return` anywhere else is `loom.handler-return-not-last`. A `commandHandler` that ends in `return` declares its result type (`commandHandler H(…): T`); one without it is `loom.handler-return-untyped`. A `commandHandler` with no `return` declares none and answers 204 No Content.
 
 ```ddd
 context Accounts {
@@ -1451,6 +1479,26 @@ for (const t of readTicketRepository) {
 }
 ```
 
+The variable of a `for`, an `if let` or a `match` arm may reuse a name: inside its block it hides the row the name stood for, and after the block the name is that row again (or free for a `let`). `if let n = n { … }` narrows an optional row under its own name. The generated code gives such a binding a name of its own:
+
+```ddd
+command MarkFound { t: string }
+commandHandler MarkFound(cmd: MarkFound) {
+  let n = Note.find(Texted(cmd.t))
+  if let n = n { n.mark(1) }
+}
+```
+
+```ts
+// node
+const n = (await notes.findTexted(t, { limit: 1 }))[0] ?? null;
+const n2 = n;
+if (n2 !== null) {
+  const changedN2 = await markNote(work, n2, 1);
+  await notes.save(changedN2);
+}
+```
+
 Anywhere else both are refused (`src/language/validators/stmt-placement.ts`):
 
 ```ddd
@@ -1498,11 +1546,11 @@ Pick by *what the body must be allowed to touch*, not by what feels natural to w
 | `domainService` `operation` | Cross-aggregate calculation or decision | Nothing (it may read) | None | No | No | No | `operation withTax(base: int): int { return base + base.divTrunc(5) }` |
 | workflow `create` | Use-case that spans aggregates | Its own state; aggregates only through the commands it sends (`loom.workflow-changes-aggregate`) | One transaction over the whole block | `POST /api/workflows/<wf>…` | Yes, anywhere; an effect inside a transaction gets the `loom.effect-in-transaction` suggestion | Yes (orchestration-level `emit`) | `create(target: Order id) by target { … }` |
 | workflow `on(e: Event)` | React to an event (saga step) | As `create` | One transaction over the whole reaction | No — driven by the event | As `create` | Yes | `on(paid: PaymentReceived) by paid.order { … }` |
-| `commandHandler` | One-aggregate use-case without a workflow | One aggregate (`loom.command-handler-multi-aggregate`); save is implied | One transaction over the whole body | Only through an explicit `api { route … send Ctx.Record }` | Yes; an effect gets the `loom.effect-in-transaction` suggestion | Yes | `command PlaceExistingOrder { orderId: Order id }  commandHandler PlaceExistingOrder(cmd: PlaceExistingOrder): Order { … }` |
+| `commandHandler` | One-aggregate use-case without a workflow | Reads any aggregate of the context, changes one (`loom.command-handler-multi-aggregate`); save is implied | One transaction over the whole body | Only through an explicit `api { route … send Ctx.Record }` | Yes; an effect gets the `loom.effect-in-transaction` suggestion | Yes | `command PlaceExistingOrder { orderId: Order id }  commandHandler PlaceExistingOrder(cmd: PlaceExistingOrder): Order { … }` |
 | `queryHandler` | One-aggregate read with a typed result | No (`loom.query-handler-saves`) | None | Only through an explicit `route` | Yes | No | `query GetOrder { orderId: Order id }  queryHandler GetOrder(q: GetOrder): Order { … }` |
 | page / component `action` | Client-side event handler | Page `state` / `store` only | None — it runs in the browser | No (it *calls* routes, via `match await`) | No | No (UI effects such as `navigate` / `toast`) | `action bump() { count += 1 }` |
 
-Rules of thumb: a rule about one aggregate's own state belongs in its `operation`; a calculation that reads two aggregates but writes none is a `domainService`; the moment a use-case needs a second aggregate, a resource, an inbound event or an explicit transaction it is a `workflow`; a single-aggregate endpoint that needs a custom route or a resource is a `commandHandler` / `queryHandler`. Everything the table calls pure can be called from anywhere; everything that mutates is reachable only from the kinds that may mutate. All the kinds below parse and validate together:
+Rules of thumb: a rule about one aggregate's own state belongs in its `operation`; a calculation that reads two aggregates but writes none is a `domainService`; the moment a use-case changes a second aggregate, or needs a resource, an inbound event or an explicit transaction it is a `workflow`; a single-aggregate endpoint that needs a custom route or a resource is a `commandHandler` / `queryHandler`. Everything the table calls pure can be called from anywhere; everything that mutates is reachable only from the kinds that may mutate. All the kinds below parse and validate together:
 
 ```ddd
 system Shop {

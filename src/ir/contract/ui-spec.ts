@@ -109,6 +109,8 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
   id: { origin: drop },
   ref: {
     name: keep,
+    // Only a workflow or handler body names a binding apart.
+    written: drop,
     type: typeRule,
     refKind: keep,
     enumName: keep,
@@ -227,7 +229,12 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
   convert: { target: keep, from: keep, value: expr, origin: drop },
   duration: { unit: keep, amount: expr, origin: drop },
   i18nFormat: { inner: expr, format: keep, origin: drop },
-  modelText: { key: keep, defaultText: keep, origin: drop },
+  modelText: {
+    key: keep,
+    defaultText: keep,
+    values: deny("the frontend that renders it finds a text's placeholders itself"),
+    origin: drop,
+  },
   match: {
     arms: list(record<MatchArm>("MatchArm", { cond: expr, value: expr })),
     otherwise: expr,
@@ -238,6 +245,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       record<VariantArm>("VariantArm", {
         varType: typeRule,
         binding: keep,
+        written: drop,
         value: expr,
         isError: keep,
         ok: keep,
@@ -310,6 +318,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
       record<VariantStmtArm>("VariantStmtArm", {
         varType: typeRule,
         binding: keep,
+        written: drop,
         body: stmts,
         isError: keep,
         ok: keep,

@@ -25,7 +25,7 @@ public sealed class OrdersWorkflowsController : ControllerBase
     [ProducesResponseType(typeof(ProblemResponse), 404, "application/problem+json")]
     [ProducesResponseType(typeof(ProblemResponse), 415, "application/problem+json")]
     [ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]
-    public async Task<IActionResult> PlaceOrderWorkflow([FromBody] PlaceOrderRequest request)
+    public async Task<IActionResult> StartPlaceOrder([FromBody] PlaceOrderRequest request)
     {
         var command = new PlaceOrderCommand(
             request.CustomerId,

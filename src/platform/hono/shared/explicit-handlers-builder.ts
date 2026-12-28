@@ -50,6 +50,7 @@ import {
   apiFiles,
   barrel,
   dispatchModule,
+  inContext,
   NODE_MODULES,
 } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
@@ -57,6 +58,7 @@ import type { HatchHost } from "../../../ir/plan/handler-hatch.js";
 import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
 import { resolveRoute } from "../../../ir/plan/route-handler.js";
+import { inMatchOrder } from "../../../ir/plan/route-order.js";
 import { routeSuccess } from "../../../ir/plan/route-success.js";
 import type {
   ApiIR,
@@ -90,6 +92,12 @@ export { pathParamZod } from "./explicit-handlers/request.js";
 export { routedProblemResponseLines } from "./explicit-handlers/responses.js";
 export type { CacheHost } from "./explicit-handlers/shared.js";
 
+/** One exported router of an api's file, and the round it is mounted in. */
+export interface ExplicitRouter {
+  readonly fn: string;
+  readonly round: number;
+}
+
 /** Build the per-api router file (`http/<api>-routes.ts`) for an api whose
  *  `route` list resolves to at least one hosted handler.  Returns `undefined`
  *  when no route resolves (all targets non-hosted / unresolved) so the caller
@@ -111,9 +119,12 @@ export function buildExplicitRoutesFile(
   sentRecords: ReadonlyMap<string, SentRecord> = new Map(),
   /** The database of a context, on a deployable with several. */
   databaseOf: (context: string) => string | undefined = () => undefined,
-): string | undefined {
+  /** The mount round of each route (`mountRounds`); a round is a router of its
+   *  own. */
+  roundOf: (route: RouteIR) => number = () => 0,
+): { readonly content: string; readonly routers: readonly ExplicitRouter[] } | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
-  const routeBlocks: string[][] = [];
+  const rounds = new Map<number, string[][]>();
   // The schemas the routes may name beside the model's own.  Each is written iff
   // a route reaches it, so a route offers every one its handler could need.
   const offered = new Map<string, TsDeclaration>();
@@ -121,7 +132,8 @@ export function buildExplicitRoutesFile(
   const offer = (...decls: readonly TsDeclaration[]): void => {
     for (const d of decls) if (!offered.has(d.name)) offered.set(d.name, d);
   };
-  for (const r of routes) {
+  // The router takes the first route that fits a request.
+  for (const r of inMatchOrder(routes, (route) => route)) {
     const resolved = resolveRoute(r, byName);
     if (!resolved) continue;
     const ctx = resolved.context;
@@ -147,7 +159,9 @@ export function buildExplicitRoutesFile(
     if (routedStart && !startDispatch) {
       throw new Error(`route ${r.method} ${r.path}: workflow start has no dispatch entry`);
     }
-    routeBlocks.push(
+    const round = roundOf(r);
+    if (!rounds.has(round)) rounds.set(round, []);
+    rounds.get(round)!.push(
       emitRouteHandler(
         api,
         r,
@@ -168,42 +182,53 @@ export function buildExplicitRoutesFile(
           : undefined,
         sentRecords,
         databaseOf(ctx.name),
-      ),
+        contexts,
+      ).map((l) => inContext(l, ctx.name)),
     );
   }
-  if (routeBlocks.length === 0) return undefined;
+  if (rounds.size === 0) return undefined;
 
-  const fn = `${DOMAIN_NAMES.ts.stem(api.name)}Routes`;
+  const routers = [...rounds.keys()]
+    .sort((a, b) => a - b)
+    .map((round) => ({
+      fn: `${DOMAIN_NAMES.ts.stem(api.name)}Routes${round === 0 ? "" : round + 1}`,
+      round,
+    }));
   const body: string[] = [];
-  body.push(`export function ${fn}(): ${T.OpenAPIHono} {`);
-  body.push(`  const app = ${T.newApp}();`);
-  body.push("");
-  for (const block of routeBlocks) {
-    body.push(...block.map((l) => `  ${l}`));
+  for (const { fn, round } of routers) {
+    const routeBlocks = rounds.get(round)!;
+    body.push(`export function ${fn}(): ${T.OpenAPIHono} {`);
+    body.push(`  const app = ${T.newApp}();`);
+    body.push("");
+    for (const block of routeBlocks) {
+      body.push(...block.map((l) => `  ${l}`));
+      body.push("");
+    }
+    // The ladder every domain router shares (`error-ladder.ts`).  This file
+    // serves routes of possibly several contexts, and every context carries the
+    // same app-wide status fold, so the first is representative.  An unfilled
+    // extern handler stub, or an extern operation a handler calls, throws
+    // `NotImplementedError`: the implementation is absent (501), not a server
+    // fault.
+    const ladderAggregates = contexts.flatMap((c) => c.aggregates);
+    body.push(
+      ...errorLadderLines({
+        aggregates: ladderAggregates,
+        contexts,
+        externBody: raisesNotImplemented(
+          ladderAggregates,
+          contexts.flatMap((c) => [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])]),
+        ),
+        referencedDelete: handlersDeleteRows(contexts),
+        rateLimited: contexts.some((c) => rateLimitsOf(c).length > 0),
+      }),
+    );
+    body.push("");
+    body.push(`  return app;`);
+    body.push(`}`);
     body.push("");
   }
-  // The ladder every domain router shares (`error-ladder.ts`).  This file
-  // serves routes of possibly several contexts, and every context carries the
-  // same app-wide status fold, so the first is representative.  An unfilled
-  // extern handler stub, or an extern operation a handler calls, throws
-  // `NotImplementedError`: the implementation is absent (501), not a server
-  // fault.
-  const ladderAggregates = contexts.flatMap((c) => c.aggregates);
-  body.push(
-    ...errorLadderLines({
-      aggregates: ladderAggregates,
-      contexts,
-      externBody: raisesNotImplemented(
-        ladderAggregates,
-        contexts.flatMap((c) => [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])]),
-      ),
-      referencedDelete: handlersDeleteRows(contexts),
-      rateLimited: contexts.some((c) => rateLimitsOf(c).length > 0),
-    }),
-  );
-  body.push("");
-  body.push(`  return app;`);
-  body.push(`}`);
+  body.pop();
   // Every name another module declares is a reference: the finalizer writes each
   // slot's import from the ones that survive, and each schema a route reaches.
   const lines = [
@@ -227,5 +252,10 @@ export function buildExplicitRoutesFile(
     "",
     ...body,
   ];
-  return dropUnusedModuleDecls(declareLocals(`${lines.join("\n")}\n`, apiFiles(api.name).routes));
+  return {
+    content: dropUnusedModuleDecls(
+      declareLocals(`${lines.join("\n")}\n`, apiFiles(api.name).routes),
+    ),
+    routers,
+  };
 }

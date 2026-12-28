@@ -9,6 +9,7 @@
 // `requires currentUser` guard).
 system OpGuard {
   user { id: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     permissions { manageOrders }
     context Selling has handlers {

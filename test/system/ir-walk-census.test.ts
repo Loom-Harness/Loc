@@ -802,14 +802,11 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/typescript/render-expr.ts#renderUnionVariantTs": TYPE_POSITION,
   "src/generator/typescript/repository-document-builder.ts#deserializeField": TYPE_POSITION,
   "src/generator/typescript/repository-document-builder.ts#serializeField": TYPE_POSITION,
-  "src/generator/typescript/repository-imports-builder.ts#visit": TYPE_IMPORT_COLLECTOR,
-  "src/generator/typescript/repository-imports-builder.ts#visit$2": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/repository-save-builder.ts#projectValueEntries": TYPE_POSITION,
   "src/generator/typescript/filter-operand.ts#mayBeNull": SHAPE_PREDICATE,
   "src/generator/typescript/instance-wire.ts#storedValue": TYPE_POSITION,
   "src/generator/typescript/record-wire.ts#wireType": TYPE_POSITION,
   "src/platform/hono/shared/adapters/api-client.ts#tsParamType": TYPE_POSITION,
-  "src/platform/hono/shared/auth-emit.ts#stubValueForType": TYPE_POSITION,
   "src/platform/hono/shared/auth-emit.ts#systemValueFor": SOUND_FALLBACK_DISPATCH,
   "src/platform/hono/shared/explicit-handlers/request.ts#paramParse": TYPE_POSITION,
   "src/platform/hono/shared/projection-query-routes-builder.ts#zodForRow": TYPE_POSITION,
@@ -849,6 +846,10 @@ const WAIVERS: Record<string, Waiver> = {
   "src/ir/util/row-scope.ts#substituteSystem": {
     standing:
       "closed substitution over the boolean skeleton of an `authzTruth` result (paren / ! / && / || and the `isSystem` / presence atoms it builds); any other kind is an atom left as written, which keeps the fold undecided — fail closed",
+  },
+  "src/ir/util/row-scope.ts#serviceReading": {
+    standing:
+      "closed substitution over the boolean skeleton of a gate (paren / ! / && / ||) and the tests of the principal a model decides; any other kind is an atom left as written, which keeps the fold undecided, so the gate is not refused at compile time and still runs",
   },
   "src/ir/util/row-scope.ts#foldConst": {
     standing:

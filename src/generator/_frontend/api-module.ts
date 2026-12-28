@@ -22,6 +22,8 @@ import {
   type ScopeEnum,
 } from "../../ir/util/reachable-types.js";
 import { AUDIT_ENTRY_TYPE, AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
+import { builtinAggregate } from "../../util/builtin-aggregates.js";
+import { FROZEN_FILE_REF_ZOD } from "../../util/file-ref.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
@@ -57,6 +59,11 @@ import {
 // validated data — no `as never` casts.
 // ---------------------------------------------------------------------------
 
+/** A write marks every cached read stale and refetches the ones on the page.  The
+ *  promise is not returned: the write is done, and the page need not wait for
+ *  the reads (a deleted record's own read answers 404). */
+export const REFRESH_ALL = `    onSuccess: () => void queryClient.invalidateQueries(),`;
+
 /** Per-framework knobs for the shared api-module emitter. */
 export interface ApiModuleOptions {
   /** TanStack Query package the hooks import from —
@@ -79,6 +86,13 @@ export interface ApiModuleOptions {
   /** The writes a page calls on a record it names at call time (`<Aggregate>.<operation>`):
    *  each also gets `use<Op><Agg>At()`. */
   perCallOps?: ReadonlySet<string>;
+  /** An update's rules skip a masked field the form leaves out.  A frozen target
+   *  judges them against the missing value, which refuses the form. */
+  rulesSkipLeftOut?: boolean;
+  /** A write refreshes every cached read, since what it changes is not only its
+   *  own record: a handler saves other aggregates, and projections fold its
+   *  events.  A frozen target refreshes the aggregate's own reads. */
+  refreshesAll?: boolean;
 }
 
 /** One field of a create request: its wire type, and the default the server
@@ -100,7 +114,25 @@ export function historyHookName(aggName: string): string {
   return hookFnName(aggName, AUDIT_HISTORY_FIND);
 }
 
+/** The module of a built-in aggregate each holding context serves at its own
+ *  address: the response record the written routes answer with, and no hook,
+ *  since the hooks of `routes.ts` read it. */
+function recordModule(agg: FrontendAggregate, options: ApiModuleOptions): string {
+  const lines = [
+    "// Auto-generated.  Do not edit by hand.",
+    `import { z } from "zod";`,
+    "",
+    ...agg.enums.flatMap(emitEnumSchema),
+    ...agg.valueObjects.flatMap(emitValueObjectSchema),
+    ...agg.parts.flatMap((part) => emitResponseSchema(part, options.responses)),
+    ...emitResponseSchema(agg.name, options.responses),
+    "",
+  ];
+  return declareLocals(lines.join("\n"), `src/api/${lowerFirst(agg.name)}.ts`);
+}
+
 export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions): string {
+  if (builtinAggregate(agg.name)?.perContext) return recordModule(agg, options);
   const contractOps = options.operations.filter((o) => o.aggregate === agg.name);
   const sendsIfMatch = (opName: string): boolean =>
     contractOps.some((o) => o.kind === "operation" && o.opName === opName && o.ifMatch === true);
@@ -236,6 +268,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         // `.ddd` text is not part of the contract.
         (op.invariants ?? []).map((inv) => ({ ...inv, source: "" })),
         new Set(body.map((p) => p.name)),
+        options.rulesSkipLeftOut ? optional : undefined,
       ),
     );
     lines.push(`export type ${base}Request = z.infer<typeof ${base}Request>;`);
@@ -357,6 +390,9 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // ---------------------------------------------------------------------
   const tag = routeSegmentFor(agg.name);
   const aggKey = `["${tag}"]`;
+  const onWritten = options.refreshesAll
+    ? REFRESH_ALL
+    : `    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`;
   const detailKey = `["${tag}", id]`;
 
   // use<Agg>List — paged-by-default (M-T2.6): the implicit `all` returns the
@@ -436,7 +472,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     lines.push(`      const response = await api.post(\`/${tag}\`, input);`);
     lines.push(`      return z.object({ id: z.string() }).parse(response);`);
     lines.push(`    },`);
-    lines.push(`    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`);
+    lines.push(onWritten);
     lines.push(`  });`);
     lines.push(`}`);
     lines.push("");
@@ -454,7 +490,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     lines.push(`    mutationFn: async (id: string) => {`);
     lines.push(`      await api.delete(\`/${tag}/\${pathSegment(id)}\`);`);
     lines.push(`    },`);
-    lines.push(`    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`);
+    lines.push(onWritten);
     lines.push(`  });`);
     lines.push(`}`);
     lines.push("");
@@ -508,10 +544,14 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         );
       }
       lines.push(`    },`);
-      lines.push(perCall ? `    onSuccess: (_data, vars) => {` : `    onSuccess: () => {`);
-      lines.push(`      queryClient.invalidateQueries({ queryKey: ["${tag}", ${hookId}] });`);
-      lines.push(`      queryClient.invalidateQueries({ queryKey: ${aggKey} });`);
-      lines.push(`    },`);
+      if (options.refreshesAll) {
+        lines.push(REFRESH_ALL);
+      } else {
+        lines.push(perCall ? `    onSuccess: (_data, vars) => {` : `    onSuccess: () => {`);
+        lines.push(`      queryClient.invalidateQueries({ queryKey: ["${tag}", ${hookId}] });`);
+        lines.push(`      queryClient.invalidateQueries({ queryKey: ${aggKey} });`);
+        lines.push(`    },`);
+      }
       lines.push(`  });`);
       lines.push(`}`);
       lines.push("");
@@ -795,7 +835,7 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   date: "z.string()",
   guid: "z.string()",
   json: "z.unknown()",
-  File: "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() })",
+  File: FROZEN_FILE_REF_ZOD,
   // The entry schema the module defines when it serves a history read.
   AuditEntry: AUDIT_ENTRY_TYPE,
 };
@@ -838,6 +878,20 @@ export function dualTypeAliases(name: string): string[] {
   ];
 }
 
+/** The lines that read a paged route to its last page and return every row: the
+ *  body of a query function.  `path` holds the `${page}` of the walk.  A page
+ *  that fails throws, so the caller never holds part of the rows. */
+export function everyPage(rows: string, envelope: string, path: string): string[] {
+  return [
+    `      const rows: ${rows} = [];`,
+    `      for (let page = 1; ; page++) {`,
+    `        const batch = ${envelope}.parse(await api.get(\`${path}\`));`,
+    `        rows.push(...batch.items);`,
+    `        if (page >= batch.totalPages) return rows;`,
+    `      }`,
+  ];
+}
+
 /** `use<Plural>Options()` — every row of the aggregate, for a form's reference
  *  picker.  A paged list read is walked page by page at the largest page size
  *  the list route accepts, so a picker offers row 21 and row 2,001 alike; a
@@ -858,14 +912,11 @@ export function pickerOptionsHook(
     `    queryFn: async () => {`,
   ];
   const body = pagedName
-    ? [
-        `      const rows: ${aggName}Response[] = [];`,
-        `      for (let page = 1; ; page++) {`,
-        `        const batch = ${pagedName}.parse(await api.get(\`/${tag}?page=\${page}&pageSize=${PAGED_MAX_PAGE_SIZE}\`));`,
-        `        rows.push(...batch.items);`,
-        `        if (page >= batch.totalPages) return rows;`,
-        `      }`,
-      ]
+    ? everyPage(
+        `${aggName}Response[]`,
+        pagedName,
+        `/${tag}?page=\${page}&pageSize=${PAGED_MAX_PAGE_SIZE}`,
+      )
     : [`      return ${SCHEMA_NAMES.listResponse(aggName)}.parse(await api.get(\`/${tag}\`));`];
   return [...head, ...body, `    },`, `  ${close}`, `}`];
 }

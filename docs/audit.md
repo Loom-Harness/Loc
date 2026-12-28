@@ -51,7 +51,17 @@ nothing records nothing: its `change` entries answer **what changed**, never who
 tried. An [`override` entry](#entries-into-another-tenant) is kept either way.
 The store is read as ordinary data (`AuditEntry.all()`), gated by
 `policy { read AuditEntry requires … }`. Under a tenancy an entry belongs to
-the tenant of the row it is about, and a tenant reads its own entries only. `persistence: mikroorm` renders no
+the tenant of the row it is about, and a tenant reads its own entries only.
+
+Each context that uses the store has its own table, its own gate and its own
+address. The context is always in the address: a context `Sales` serves
+`GET /api/audit_entries/sales` (`listSalesAuditEntries`) and
+`GET /api/audit_entries/sales/{id}` (`getSalesAuditEntryById`), and every
+context answers the one record `AuditEntryResponse`. On `persistence: mikroorm`,
+which names tables without their schema, one context of a deployable can use the
+store (`loom.audit-store-persistence-unsupported`).
+
+`persistence: mikroorm` renders no
 observer and refuses the capability
 (`loom.observe-persistence-unsupported`).
 
@@ -367,7 +377,7 @@ refused, since the client hook would never have been emitted.
 
 #### The scaffolded History section
 
-The page scaffold (`pages(of: …)`) grows an audited aggregate's **Detail** page a History
+`has pages(of: …)` grows an audited aggregate's **Detail** page a History
 section — a framed `Timeline` over `history(id)`, wrapped in a `QueryView` so
 the trail gets the same loading / error / empty arms every other scaffolded read
 has (an audit trail that silently renders nothing while in flight reads as

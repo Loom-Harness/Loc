@@ -34,12 +34,13 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { pagesHistoryOf } from "../../../ir/util/paged-run.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
+import { tenantField } from "../../../ir/util/tenant-field.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { lines } from "../../../util/code-builder.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../_obs/render-hono.js";
-import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { DOMAIN_NAMES, tsHeldTableConst } from "../../_symbols/plan.js";
 import { gateNames } from "../gates-builder.js";
 import {
   aggregateGatesModule,
@@ -101,7 +102,7 @@ function overrideLines(
   const handle = usingMikro
     ? `${kit("sqlOf")}<${TT.EntityManager}>(db).fork()`
     : `${kit("sqlOf")}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(db)`;
-  const held = store.fields.some((f) => f.name === "tenantId");
+  const held = tenantField(store) !== undefined;
   return [
     "/** Record that the running command entered the tenant of the current frame.  The",
     " *  entry is kept when the command rolls back. */",
@@ -228,7 +229,7 @@ function trailLines(
     db: "conn",
     eq: T.eq,
     id: "String(row.id)",
-    schema: T.schema,
+    table: `${T.schema}.${tsHeldTableConst({ name: AUDIT_ENTRY_AGGREGATE, builtin: true }, ctx)}`,
   };
   const rowType = `${history("AuditHistoryRow")}[]`;
   const select = (page?: HistoryPageSpelling): string[] => {

@@ -122,7 +122,7 @@ test("deleting an aggregate on the model canvas requires the confirm", async ({ 
 const BUILDER_SOURCE = asRoot(`system S {
   ui U {
     page Home {
-      body: Heading("Original heading")
+      body: Heading { "Original heading" }
     }
   }
 }`);

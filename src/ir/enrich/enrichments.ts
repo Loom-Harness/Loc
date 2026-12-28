@@ -72,14 +72,19 @@ import type {
 } from "../types/loom-ir.js";
 import { isShorthandProjection, PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
 import type { LoweredAggregateIR } from "../types/lowered.js";
-import { loweredAggregate, loweredUniqueKey } from "../types/lowered.js";
+import {
+  loweredAggregate,
+  loweredFind,
+  loweredUniqueKey,
+  loweredWorkflow,
+} from "../types/lowered.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { isTpcConcrete, isTphConcrete } from "../util/inheritance.js";
 import { fieldMask } from "../util/mask-of.js";
-import { MEMBERSHIP_ACTIVE_KEY, membershipAggregateOf } from "../util/membership-aggregate.js";
+import { membershipActiveKey, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
@@ -113,7 +118,7 @@ import { type BypassRead, synthesizeBypassReadFinds } from "./bypass-read-finds.
 import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
 import { applyExistsDerivations } from "./exists-reads.js";
-import { foldTenancyVerdict } from "./fold-tenancy.js";
+import { foldTenancyVerdict, sharedFoldEvents } from "./fold-tenancy.js";
 import { inheritBaseCapabilities } from "./inherited-capabilities.js";
 import { type KeyLookupRead, synthesizeKeyLookupFinds } from "./key-lookup-finds.js";
 import { applyMaskReadGates, applyMaskWriteGates } from "./mask-gates.js";
@@ -393,10 +398,14 @@ function enrichSystem(
   const systemEnums = dedupeEnumsByName(
     subdomains.flatMap((m) => m.contexts.flatMap((c) => c.enums)),
   );
+  const everyContext = subdomains.flatMap((m) => m.contexts);
   const subdomainsWithSiblings: EnrichedSubdomainIR[] = subdomains.map((m) => ({
     ...m,
     contexts: m.contexts.map((c) =>
-      withSiblingEnums(withSiblingValueObjects(c, systemValueObjects), systemEnums),
+      withSiblingEvents(
+        withSiblingEnums(withSiblingValueObjects(c, systemValueObjects), systemEnums),
+        everyContext,
+      ),
     ),
   }));
   // Derive the registry's self-scope filter from the tenancy.  See `applyRegistrySelfScope` below.
@@ -626,7 +635,9 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
     contexts: m.contexts.map((c) => ({
       ...c,
       projections: c.projections.map((p) =>
-        foldTenancyVerdict(p, sys) === "scoped" ? { ...p, foldTenantClaim: tenancy.claimField } : p,
+        foldTenancyVerdict(p, sys) === "scoped"
+          ? { ...p, foldTenantClaim: tenancy.claimField, ...sharedFoldEvents(p, sys) }
+          : p,
       ),
     })),
   };
@@ -655,7 +666,10 @@ function applyWorkflowTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSu
             workflows: c.workflows.map((w) => ({
               ...w,
               instanceTenancy: {
-                tenantlessReadable: readsTokenPermissionsOnly(w.instanceReadGate, sys),
+                tenantlessReadable: readsTokenPermissionsOnly(
+                  loweredWorkflow(w).instanceReadGate,
+                  sys,
+                ),
               },
             })),
           },
@@ -738,7 +752,7 @@ function applyMembershipActiveKey(m: EnrichedSubdomainIR, sys: SystemIR): Enrich
             ...c,
             aggregates: c.aggregates.map((a) =>
               a.name === membership.aggregate.name
-                ? { ...a, activeUniqueKey: MEMBERSHIP_ACTIVE_KEY }
+                ? { ...a, activeUniqueKey: membershipActiveKey(a) }
                 : a,
             ),
           },
@@ -903,7 +917,9 @@ function attachSiblingValueObjects(
 ): EnrichedBoundedContextIR[] {
   const pool = dedupeValueObjectsByName(contexts.flatMap((c) => c.valueObjects));
   const enumPoolAll = dedupeEnumsByName(contexts.flatMap((c) => c.enums));
-  return contexts.map((c) => withSiblingEnums(withSiblingValueObjects(c, pool), enumPoolAll));
+  return contexts.map((c) =>
+    withSiblingEvents(withSiblingEnums(withSiblingValueObjects(c, pool), enumPoolAll), contexts),
+  );
 }
 
 /** First-declaration-wins de-dup of a VO list by name — the same rule the
@@ -933,6 +949,18 @@ function withSiblingValueObjects(
   const siblings = systemValueObjects.filter((v) => !own.has(v.name));
   const { siblingValueObjects: _previous, ...rest } = ctx;
   return siblings.length > 0 ? { ...rest, siblingValueObjects: siblings } : rest;
+}
+
+/** Attach the events of the other contexts of the same system.  All of them,
+ *  same names included: a reader joins what each declaration says
+ *  (`eventsNamed`). */
+function withSiblingEvents(
+  ctx: EnrichedBoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): EnrichedBoundedContextIR {
+  const siblings = contexts.filter((c) => c.name !== ctx.name).flatMap((c) => c.events);
+  const { siblingEvents: _previous, ...rest } = ctx;
+  return siblings.length > 0 ? { ...rest, siblingEvents: siblings } : rest;
 }
 
 /** First-declaration-wins de-dup of an enum list by name — the enum twin of
@@ -2530,7 +2558,9 @@ function ensureHistoryFind(
     // place must not rewrite the other).
     const history = buildHistoryFind(
       agg,
-      conjoinPredicates([listRead?.requires, trail].filter((g) => g !== undefined)),
+      conjoinPredicates(
+        [listRead && loweredFind(listRead).requires, trail].filter((g) => g !== undefined),
+      ),
     );
     if (listRead?.bypassAll) history.bypassAll = true;
     if (listRead?.bypassCaps) history.bypassCaps = [...listRead.bypassCaps];

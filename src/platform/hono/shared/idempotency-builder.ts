@@ -53,7 +53,7 @@ export function renderIdempotencyStore(
           .filter((x): x is { p: string } => typeof x !== "string")
           .map((x) => x.p)
           .join(", ")}], "all", conn.getTransactionContext())) as unknown[]`
-      : `(await conn.execute(sql\`${parts.map((x) => (typeof x === "string" ? x : `\${${x.p}}`)).join("")}\`)).rows as unknown[]`;
+      : `(await conn.execute(${T.sql}\`${parts.map((x) => (typeof x === "string" ? x : `\${${x.p}}`)).join("")}\`)).rows as unknown[]`;
   // A statement: the query run for its effect only.
   const run = (parts: Query): string =>
     rows(parts).replace(/^\((await .*)\)(?:\.rows)? as unknown\[\]$/s, "$1");
@@ -61,7 +61,6 @@ export function renderIdempotencyStore(
   return [
     `// The request keys: one row per claimed key, naming its caller by digest.  Keys`,
     `// are kept ${IDEMPOTENCY_KEY_TTL_HOURS} hours.`,
-    ...(mikro ? [] : [`import { sql } from "drizzle-orm";`]),
     ``,
     `interface Row {`,
     `  request_hash: string;`,
@@ -212,7 +211,8 @@ export function renderIdempotencyModule(
     `          ${T.holdWork}(c, outer);`,
     `        }`,
     `        const res = c.res;`,
-    `        if (res.status >= 500) throw undo;`,
+    `        // Nothing was stored, and the same request may pass when it is sent again.`,
+    `        if (res.status >= 500 || res.status === 429 || ${T.wasRefused}(c)) throw undo;`,
     `        const body = res.body === null ? null : await res.clone().text();`,
     `        const contentType = res.headers.get("content-type");`,
     `        takenOver = !(await work.run((db) => ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(db, ${store("systemScope")}("request keys")).answer(scope, key, token, res.status, contentType, body)));`,

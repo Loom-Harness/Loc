@@ -9,6 +9,7 @@
 // pointed at another closed one.
 system RefInProcessTarget {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     tenancy using Org
     context Directory has handlers {

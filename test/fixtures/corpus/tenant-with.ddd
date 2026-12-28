@@ -25,6 +25,7 @@
 // The deployable platform is substituted per leg.
 system TenantWith {
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin auditor }
   user Janitor { role: admin }
 
@@ -59,7 +60,7 @@ system TenantWith {
       policy { read AuditEntry requires currentUser.role == auditor }
       query Trail { }
       queryHandler Trail(q: Trail): AuditEntryResponse paged {
-        let r = AuditEntries.all()
+        let r = AuditEntry.all()
         return r
       }
       aggregate Invoice is optimisticallyConcurrent has handlers {

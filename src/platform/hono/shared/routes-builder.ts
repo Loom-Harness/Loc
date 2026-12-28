@@ -23,6 +23,7 @@ import { historyReaderRef } from "../../../generator/typescript/emit/history-que
 import {
   authModule,
   barrel,
+  inContext,
   NODE_MODULES,
   obsModule,
   repositoryModule,
@@ -101,6 +102,7 @@ import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { sortableFields } from "../../../ir/util/sortable-fields.js";
 import { fieldFixedMessage, reasonPhrase } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
+import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
@@ -554,6 +556,10 @@ export function buildRoutesFile(
   // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/validation-error-extension.md.
   lines.push("");
 
+  // Its reads and acts are written routes, which take their schemas from here.
+  if (servedPerContext(agg))
+    return dropUnusedModuleDecls(inContext(`${lines.join("\n")}\n`, ctx.name));
+
   lines.push(`export function ${lowerFirst(agg.name)}Routes(): ${T.OpenAPIHono} {`);
   // `newApp()` from `./problem-details` constructs OpenAPIHono with the
   // shared validation `defaultHook` pre-wired — Zod parse failures emit
@@ -808,10 +814,11 @@ const queryMismatch = (kind: QueryParamMismatchKind): string =>
  *  query mismatch sentence. */
 const QUERY_DATE = `z.string().date(${queryMismatch("date")})`;
 
-/** A required `json` value.  `z.unknown()` alone accepts `undefined`, so a
- *  request that omits the field would pass, and the served document would call
- *  it optional.  An optional one adds `.nullish()` back. */
-const REQUIRED_JSON = "z.unknown().nonoptional()";
+/** A required `json` value the server answers.  `z.unknown()` alone accepts
+ *  `undefined`, so the served document would call it optional.  An optional one
+ *  adds `.nullish()` back.  A request's is the kit's `JsonValue`, which also
+ *  bounds how deep it nests. */
+const ANSWERED_JSON = "z.unknown().nonoptional()";
 
 /** A number read off a query or path value.  `Number("")` is `0`, so an empty
  *  value is turned into one that does not parse and refused as the mismatch it
@@ -838,7 +845,7 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   // A `guid` lands in a `uuid` column: a value that is none is a 422 here, not
   // a driver error.
   guid: T.UuidString,
-  json: REQUIRED_JSON,
+  json: T.JsonValue,
   File: FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
@@ -857,7 +864,7 @@ export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   datetime: BODY_DATETIME,
   date: BODY_DATE,
   guid: T.UuidString,
-  json: REQUIRED_JSON,
+  json: T.JsonValue,
   File: FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
@@ -882,7 +889,7 @@ export const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   datetime: "z.string()",
   date: "z.string()",
   guid: RESPONSE_UUID,
-  json: REQUIRED_JSON,
+  json: ANSWERED_JSON,
   File: FILE_REF_ZOD,
   // The entry schema the history route serves (`audit/history.ts`).
   AuditEntry: T.AuditEntryResponse,

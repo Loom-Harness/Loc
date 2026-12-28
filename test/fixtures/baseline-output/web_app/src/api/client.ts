@@ -207,12 +207,7 @@ export const pathSegment = (value: string | number | undefined): string =>
 
 // The wire shape a `File` field / FileUpload primitive round-trips (the
 // object-store reference the upload endpoint returns).
-export type FileRef = {
-  url: string;
-  key: string;
-  contentType: string;
-  size: number;
-};
+export type FileRef = { url: string; key: string; contentType: string; size: number; name?: string | undefined };
 
 /**
  * The `If-Match` optimistic-concurrency precondition for a record the client
@@ -235,10 +230,20 @@ export const ifMatch = (
 ): Record<string, string> | undefined =>
   version === undefined ? undefined : { "If-Match": `"${version}"` };
 
+// Names one submit attempt, so the server can tell a repeat of it apart.
+const attemptKey = (): string =>
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
 export const api = {
   get: (path: string) => request(path, { method: "GET" }),
   post: (path: string, body: unknown, headers?: Record<string, string>) =>
-    request(path, { method: "POST", body: JSON.stringify(body ?? {}), headers }),
+    request(path, {
+      method: "POST",
+      body: JSON.stringify(body ?? {}),
+      headers: { "idempotency-key": attemptKey(), ...headers },
+    }),
   upload: (path: string, form: FormData) => rawUpload(path, form),
   // Convenience for the FileUpload primitive: wraps a single File in a
   // FormData (the browser sets the multipart boundary) and POSTs it to the
@@ -250,5 +255,5 @@ export const api = {
     form.append("file", file);
     return rawUpload("/files", form) as Promise<FileRef>;
   },
-  delete: (path: string) => request(path, { method: "DELETE" }),
+  delete: (path: string) => request(path, { method: "DELETE", headers: { "idempotency-key": attemptKey() } }),
 };

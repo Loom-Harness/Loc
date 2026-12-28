@@ -27,16 +27,18 @@
 // failure, so recovery has to clear it too") — so a nightly failure could hold
 // the `ci-red` issue SHUT while never being able to open it.
 //
-// `workflow_run.workflows` takes literal names (no expressions, no globs), so
-// the list has to be spelled out in the YAML; this test is what keeps that
-// spelling honest. Adding a main gate without alarming on it now fails the
-// fast suite, in the same audit→gate ratchet `merge-queue-readiness.test.ts`
-// applies to the merge queue.
+// `workflow_run.workflows` takes glob patterns, and one entry per gate keeps the
+// list readable, so it is spelled out in the YAML with special characters escaped;
+// this test is what keeps that spelling honest. Adding a main gate without alarming
+// on it now fails the fast suite, in the same audit→gate ratchet
+// `merge-queue-readiness.test.ts` applies to the merge queue.
 
 import { readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { UNWATCHED } from "../../scripts/ci-red-alarm.mjs";
+import { nameOfPattern } from "../_helpers/workflow-name-pattern.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const workflowsDir = path.resolve(here, "../../.github/workflows");
@@ -130,7 +132,8 @@ function watchlist(source: string): string[] {
   for (const line of lines.slice(start + 1)) {
     const m = line.match(/^ {6}- (.+)$/);
     if (!m) break;
-    out.push(stripQuotes(m[1].trim()));
+    // A double-quoted YAML string: `\\\\` is one backslash.
+    out.push(nameOfPattern(stripQuotes(m[1].trim()).replaceAll("\\\\", "\\")));
   }
   return out;
 }
@@ -191,6 +194,10 @@ describe("main-red alarm coverage", () => {
     expect(stale, "watchlist entries matching no workflow `name:`").toEqual([]);
   });
 
+  it("the script leaves out the same scheduled workflows", () => {
+    expect([...UNWATCHED].sort()).toEqual(Object.keys(UNWATCHED_SCHEDULES).sort());
+  });
+
   it("lists each watched workflow once", () => {
     const list = watchlist(read(ALARM));
     expect(list.length).toBe(new Set(list).size);
@@ -203,31 +210,34 @@ describe("main-red alarm coverage", () => {
   });
 });
 
-// The recovery job closes the `ci-red` issue only when the latest run of every
-// unattended workflow on main is non-failing.  `workflow_run` runs (PR gate's
+// The recovery job closes an issue only when no unattended workflow's latest run on
+// main fails in it.  `workflow_run` runs (PR gate's
 // re-evaluations, the alarm's own) also carry head_branch=main and arrive by the
 // hundred, so an unfiltered "newest N runs on main" window held no nightly at
 // all and read a red nightly as green — the issue closed itself while
 // Schemathesis, pairwise and SAST were still failing.  Measured 2026-11-02: 494
 // of the newest 500 main runs were `workflow_run`, spanning 3.5 hours.
 describe("main-red alarm recovery reads the unattended runs", () => {
-  const src = readFileSync(path.join(workflowsDir, ALARM), "utf8");
-  const recovered = src.slice(src.indexOf("\n  recovered:"));
+  const src = readFileSync(path.resolve(here, "../../scripts/ci-red-alarm.mjs"), "utf8");
+
+  it("the workflow's two jobs run the script's two modes", () => {
+    const yml = read(ALARM);
+    expect(yml).toContain("run: node scripts/ci-red-alarm.mjs red\n");
+    expect(yml).toContain("run: node scripts/ci-red-alarm.mjs recovered\n");
+  });
 
   it("queries main's runs per unattended event, never an unfiltered window", () => {
-    expect(recovered.length, "the recovered job exists").toBeGreaterThan(20);
-    const calls = recovered.split("listWorkflowRunsForRepo(").slice(1);
-    expect(calls.length).toBeGreaterThan(0);
-    for (const call of calls) {
-      const args = call.slice(0, call.indexOf("})"));
-      expect(args, "every recovery query filters by event").toMatch(/\bevent\b/);
+    const queries = [...src.matchAll(/`(\/actions\/runs\?[^`]*)`/g)].map((m) => m[1]);
+    expect(queries.length).toBeGreaterThan(0);
+    for (const q of queries) {
+      expect(q, "every recovery query filters by event").toContain("event=${event}");
     }
   });
 
   it("the event set covers both watchlist triggers and excludes workflow_run", () => {
-    const m = recovered.match(/for \(const event of \[([^\]]*)\]\)/);
+    const m = src.match(/for \(const event of \[([^\]]*)\]\)/);
     expect(m, "recovery iterates an explicit event list").not.toBeNull();
-    const events = [...m![1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+    const events = [...m![1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
     // The watchlist rule above is "push: main gates AND schedule: ones".
     expect(events).toEqual(expect.arrayContaining(["push", "schedule"]));
     expect(events).not.toContain("workflow_run");

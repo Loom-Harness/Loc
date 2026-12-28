@@ -17,15 +17,16 @@ import {
   opProjection,
   opProjectionGet,
   opProjectionList,
-  opWorkflow,
   opWorkflowInstanceById,
   opWorkflowInstances,
   SCHEMA_NAMES,
 } from "../../generator/_symbols/plan.js";
+import { workflowStartOperation } from "../../ir/plan/command-bus.js";
 import { projectionQueryParams } from "../../ir/plan/projection-params.js";
 import { routedRequestSlot } from "../../ir/plan/request-slot.js";
 import { routeConcurrency } from "../../ir/plan/route-concurrency.js";
 import { resolveRoute } from "../../ir/plan/route-handler.js";
+import { inMatchOrder } from "../../ir/plan/route-order.js";
 import { routeSuccess } from "../../ir/plan/route-success.js";
 import { workflowRequestParams } from "../../ir/plan/workflow-request.js";
 import { commandCreateReturnsSelf } from "../../ir/plan/workflow-result.js";
@@ -635,7 +636,7 @@ export function buildMockExplicitRoutesFile(
 ): MockRouterFile | undefined {
   const blocks: string[] = [];
   const named = new Map<string, string>();
-  for (const r of api.routes) {
+  for (const r of inMatchOrder(api.routes, (route) => route)) {
     const resolved = resolveRoute(r, [ctx]);
     if (!resolved) continue;
     const h = resolved.routed.handler;
@@ -686,7 +687,7 @@ export function buildMockWorkflowsFile(ctx: EnrichedBoundedContextIR): MockRoute
         '      method: "post",',
         `      path: "${workflowRunPath(wf).slice("/workflows".length)}",`,
         '      tags: ["workflows"],',
-        `      operationId: "${camelId(opWorkflow(wf.name, beside))}",`,
+        `      operationId: "${camelId(workflowStartOperation(wf))}",`,
         "      request: {",
         `        body: { content: { "application/json": { schema: ${reqName} } }${workflowRequestParams(wf, ctx).length === 0 ? ", required: false" : ""} },`,
         "      },",

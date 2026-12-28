@@ -13,6 +13,7 @@
 system ReadAuditTenant {
   roles { clerk auditor janitor }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   user Janitor { role: janitor }
   subdomain Shop {
     tenancy using Org
@@ -77,7 +78,7 @@ system ReadAuditTenant {
       criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
       query Trail { row: string }
       queryHandler Trail(q: Trail): AuditEntryResponse paged {
-        let r = AuditEntries.all(ReadsOf(q.row))
+        let r = AuditEntry.all(ReadsOf(q.row))
         return r
       }
     }

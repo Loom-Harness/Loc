@@ -1,0 +1,19 @@
+Kept: a save-time precondition's `capabilityOrigin` is absent on a
+hand-written one (only a capability splice has an origin), the `builtin`
+mark, absent on every aggregate a model declares, and an aggregate's
+`derivedSurface`, absent outside a deployable's view of it.  An
+observer's `guard` is absent without a `when`, its `capabilityOrigin` on a
+hand-written one, as for a precondition, and an
+`in { … }` test line's `tenant` and `reason` (each absent when the line omits it).
+A `fail send` test line's `context` is absent when the author writes the
+record unqualified.  An aggregate's `readObservers` are absent when it
+declares none, and a read observer's `tags` (every tag), `guard` and
+`capabilityOrigin` as for an observer.
+A stamp assignment's `capability` is absent on one an aggregate's own
+`stamp` block writes.  An aggregate's `activeUniqueKey` is absent on every
+aggregate but the system's membership table.  An aggregate's
+`rowScopeSplit` is absent where no level rule narrows its rows, and each of
+its two halves where none narrows that access.  Its `reachSlot` is absent
+where the reach has a tenant floor to sit on, or no rule narrows a read.
+`derivedSurface.writtenRoutes` is absent on a frozen backend's view, which
+derives every route.

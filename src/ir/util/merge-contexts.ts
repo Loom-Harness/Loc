@@ -24,7 +24,12 @@
 // ---------------------------------------------------------------------------
 
 import { dedupeByName } from "../../util/dedupe.js";
-import type { EnrichedBoundedContextIR, EnrichedValueObjectIR, EnumIR } from "../types/loom-ir.js";
+import type {
+  EnrichedBoundedContextIR,
+  EnrichedValueObjectIR,
+  EnumIR,
+  EventIR,
+} from "../types/loom-ir.js";
 
 /** A synthetic context standing for several.  The mark lets a fact that holds
  *  of a declaring context alone refuse the merge. */
@@ -129,6 +134,7 @@ export function mergeContexts(contexts: EnrichedBoundedContextIR[]): MergedConte
     // member but is declared by another member is now local, so it must not
     // appear twice.
     siblingEnums: mergeSiblingEnums(contexts),
+    siblingEvents: mergeSiblingEvents(contexts),
   };
 }
 
@@ -213,4 +219,13 @@ function mergeDerivedSurface(
   return contexts.length > 0 && contexts.every((c) => c.derivedSurface === "unmounted")
     ? "unmounted"
     : undefined;
+}
+
+/** The sibling events no merged context declares.  Same names stay apart
+ *  (`eventsNamed`); one declaration pooled by several contexts is kept once. */
+function mergeSiblingEvents(contexts: EnrichedBoundedContextIR[]): EventIR[] | undefined {
+  const own = new Set(contexts.flatMap((c) => c.events.map((e) => e.name)));
+  const pooled = new Set(contexts.flatMap((c) => c.siblingEvents ?? []));
+  const out = [...pooled].filter((e) => !own.has(e.name));
+  return out.length > 0 ? out : undefined;
 }

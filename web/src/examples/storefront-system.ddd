@@ -82,11 +82,14 @@ system StorefrontSystem {
       // Banking-style aggregate: a balance with a non-negative
       // invariant and deposit/withdraw-shaped operations.
       aggregate Wallet is optimisticallyConcurrent, has crud {
+        // What a person picks the wallet by in the Checkout form.
+        name: string check nameIsRequired: name.trim().length > 0
         ownerId: Customer id
         status: WalletStatus
         balance: Money
         openedAt: datetime
         closedAt: datetime?
+        derived display: string = name
 
         function isMutable(): bool = status == Open
 
@@ -209,7 +212,7 @@ system StorefrontSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Storefront], api: [StorefrontApi]) {
+  ui WebApp has pages(of: [StorefrontApi]), home {
   }
 
   // A criterion has no route of its own: the two owner-scoped reads the e2e
@@ -226,7 +229,7 @@ system StorefrontSystem {
     platform: node, contexts: [Storefront],
     dataSources: [storefrontState], serves: StorefrontApi, port: 3000
   }
-  deployable webApp { platform: web design: mantine targets: api ui: WebApp { StorefrontApi: api } port: 3001 }
+  deployable webApp { platform: web design: shadcn targets: api ui: WebApp { StorefrontApi: api } port: 3001 }
 
   // System e2e tests.  `against api` (Hono) lowers to vitest + fetch.
   test e2e "create a product and read it back" against api {
@@ -281,7 +284,7 @@ system StorefrontSystem {
   test e2e "top up a wallet then check out an order" against api verifies TC-002 {
     let cust = StorefrontApi.createCustomer(name: "Buyer", email: "buyer@acme.test")
     let prod = StorefrontApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD })
-    let wallet = StorefrontApi.createWallet(ownerId: cust.id,
+    let wallet = StorefrontApi.createWallet(name: "Everyday", ownerId: cust.id,
       status: Open,
       balance: { amount: money("0.0"), currency: USD },
       openedAt: "2024-01-01T00:00:00Z")
@@ -311,11 +314,11 @@ system StorefrontSystem {
 
     // Wallet: the update input spans an id reference, an enum, a value object,
     // a timestamp AND an unset optional (`closedAt`) in one body.
-    let wallet = StorefrontApi.createWallet(ownerId: cust.id,
+    let wallet = StorefrontApi.createWallet(name: "Everyday", ownerId: cust.id,
       status: Open,
       balance: { amount: money("10.0"), currency: USD },
       openedAt: "2024-01-01T00:00:00Z")
-    StorefrontApi.updateWallet(id: wallet.id, ownerId: cust.id,
+    StorefrontApi.updateWallet(id: wallet.id, name: "Everyday", ownerId: cust.id,
       status: Open,
       balance: { amount: money("25.0"), currency: USD },
       openedAt: "2024-03-03T09:00:00Z")
@@ -397,7 +400,7 @@ system StorefrontSystem {
   test e2e "checkout charges the wallet for every unit" against api {
     let cust = StorefrontApi.createCustomer(name: "Three Units", email: "three@acme.test")
     let prod = StorefrontApi.createProduct(sku: "WIDGET-3", price: { amount: money("5.00"), currency: USD })
-    let wallet = StorefrontApi.createWallet(ownerId: cust.id,
+    let wallet = StorefrontApi.createWallet(name: "Everyday", ownerId: cust.id,
       status: Open,
       balance: { amount: money("50.0"), currency: USD },
       openedAt: "2024-01-01T00:00:00Z")

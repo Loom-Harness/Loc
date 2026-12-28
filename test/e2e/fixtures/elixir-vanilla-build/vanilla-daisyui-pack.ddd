@@ -1,8 +1,6 @@
-// daisyui design pack + scaffold + shape: embedded on the vanilla foundation —
-// relocated from the former daisyui-pack fixture (it was already
-// `foundation: vanilla` there; moved here so it survives the ash-build directory
-// deletion).  Exercises `design: daisyui`, scaffolded LiveView pages, a derived
-// field, a value object, and a `shape: embedded` containment array.
+// The daisyui design pack on a LiveView host: the shell the pack owns, over a
+// context with a derived field, a value object and a `shape: embedded`
+// containment array.  The page is static, because LiveView renders no api call.
 system DaisyuiPack {
   subdomain Sales {
     context Sales has handlers {
@@ -35,7 +33,9 @@ system DaisyuiPack {
   }
   api SalesApi has routes(of: Sales)
   api ShoppingApi has routes(of: Shopping)
-  ui SalesAdmin has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui SalesAdmin {
+    page Home { route: "/" body: Heading { "SalesAdmin", level: 1 } }
+  }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   resource shoppingState { for: Shopping, kind: state, use: primary, shape: { Wishlist: embedded } }
@@ -45,7 +45,7 @@ system DaisyuiPack {
     contexts: [Sales, Shopping]
     dataSources: [salesState, shoppingState]
     serves: [SalesApi, ShoppingApi]
-    ui: SalesAdmin { SalesApi: phoenixApp }
+    ui: SalesAdmin
     port: 4000
   }
 }

@@ -34,7 +34,7 @@ import {
 import { chainFolder } from "../generator/_persistence/chain-folders.js";
 import { renderPgStep, splitPgStatements } from "../generator/sql-pg.js";
 import { migrationTag } from "../generator/typescript/emit/migrations.js";
-import { chainHistories } from "../ir/plan/migration-chains.js";
+import { chainPasses } from "../ir/plan/migration-chains.js";
 import type { DeclaredSystemIR, EnrichedSystemIR, SystemIR } from "../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../ir/types/migrations-ir.js";
 import { splitTransactionalSteps } from "../ir/util/migration-steps.js";
@@ -208,7 +208,8 @@ export function renderSkeleton(input: SkeletonInput): Map<string, string> {
 }
 
 /** Form C's shell, from the bundle's contract, briefs and schema manifest.
- *  Throws a `SkeletonTargetError` when the deployable's platform builds none. */
+ *  Throws a `SkeletonTargetError` when the deployable's platform builds none, or
+ *  none for its contract. */
 function renderShell(input: SkeletonInput, bundle: ReadonlyMap<string, string>): SkeletonShell {
   const { sys, deployable } = input;
   const refusal = skeletonFormRefusal(sys, deployable);
@@ -229,6 +230,11 @@ function renderShell(input: SkeletonInput, bundle: ReadonlyMap<string, string>):
     briefs,
     ...(bundle.has(SKELETON_SCHEMA_MANIFEST) ? { schemaManifest: SKELETON_SCHEMA_MANIFEST } : {}),
   });
+  if ("refusal" in shell) {
+    throw new SkeletonTargetError(
+      `skeleton form C has no type for a part of deployable ${deployable}'s contract: ${shell.refusal}; form A (the default) carries the contract as it is`,
+    );
+  }
   for (const p of shell.files.keys()) {
     if (bundle.has(p)) throw new Error(`skeleton form C: the shell writes ${p}, a bundle file`);
   }
@@ -247,7 +253,7 @@ function shellReadme(entry: string): string[] {
     "| `src/routes.ts` | Yours: one body per operation. |",
     "| `src/contract.ts` | The contract's types, one zod schema per record, and each operation's inputs and answers. Regenerated. |",
     "| `src/http.ts` | Mounting: sign-in, request validation (422), the answer shaped by its type, and `problem(c, …)` for a refusal in the contract's shape. |",
-    "| `src/auth.ts` | Sign-in: the bearer token verified against `OIDC_ISSUER`, `currentUser` from its claims. |",
+    "| `src/auth.ts` | Sign-in: the bearer token verified against `OIDC_ISSUER` and `OIDC_AUDIENCE`, `currentUser` from its claims. |",
     "| `src/db.ts` | The `pg` pool for `DATABASE_URL`, and the start-up step that runs `schema/` in order. |",
     "| `src/server.ts`, `src/config.ts` | Start-up: `PORT`, `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_AUDIENCE`; `GET /ready`. |",
     "",
@@ -271,7 +277,8 @@ const SKELETON_SCHEMA_MANIFEST = "schema/manifest.json";
  * (`contexts/<Context>`, `deployables/<deployable>`), one file per
  * generation's unit, every statement `;`-terminated, no runner's markers.
  * `manifest.json` lists the chains in apply order, each with the schema its
- * history table lives in and its files in order; a file with
+ * history table lives in and its files in order (a chain whose tables another
+ * chain takes over or refers to in between is listed once per run of files); a file with
  * `"transaction": false` (a `CREATE INDEX CONCURRENTLY` unit) is applied
  * outside a transaction, one statement at a time.  The statements and the
  * file names are the ones node's migration files carry.
@@ -281,10 +288,10 @@ function renderSchema(sys: SystemIR, migrations: readonly MigrationsIR[]): Map<s
   const sql = (statements: readonly string[]) => `${statements.join("\n\n")}\n`;
   const statementsOf = (steps: Parameters<typeof renderPgStep>[0][]) =>
     steps.flatMap((step) => splitPgStatements(renderPgStep(step)));
-  const chains = chainHistories(sys, migrations).map((h) => {
+  const chains = chainPasses(sys, migrations).map(({ history: h, migrations: generations }) => {
     const folder = chainFolder(h);
     const files: { file: string; transaction: boolean }[] = [];
-    for (const m of h.migrations) {
+    for (const m of generations) {
       const tag = migrationTag(m.version, m.module, m.name);
       const { transactional, nonTransactional } = splitTransactionalSteps(m.steps);
       if (transactional.length > 0) {
@@ -315,12 +322,18 @@ function renderHarnessExample(deployable: string, shell: boolean): string {
           DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:5432/postgres",
           OIDC_ISSUER: "{issuer}",
           OIDC_CLIENT_ID: "{clientId}",
+          OIDC_AUDIENCE: "{audience}",
         },
         readyPath: "/ready",
       }
     : {
         command: "./bin/server",
-        env: { PORT: "4000", OIDC_ISSUER: "{issuer}", OIDC_CLIENT_ID: "{clientId}" },
+        env: {
+          PORT: "4000",
+          OIDC_ISSUER: "{issuer}",
+          OIDC_CLIENT_ID: "{clientId}",
+          OIDC_AUDIENCE: "{audience}",
+        },
         readyPath: "/ready",
       };
   return `${JSON.stringify(

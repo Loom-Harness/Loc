@@ -22,9 +22,13 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "`routedPolymorphicRead(base, ctx)` draws its variants from `ctx.aggregates`, so every variant names an aggregate of that ctx; no .ddd input reaches the throw.",
   },
 
-  "src/generator/_auth/dev-stub-id.ts#devStubIdExpr": {
+  "src/generator/_auth/required-auth.ts#requiredAuth": {
+    guardedBy: ["loom.auth-block-required"],
+  },
+
+  "src/generator/_auth/zero-id.ts#zeroIdExpr": {
     invariant:
-      "Exhaustive `never` default over the closed dev-stub language union; tsc proves no other value. (src/generator/_auth/dev-stub-id.ts:88)",
+      "Exhaustive `never` default over the closed language union; tsc proves no other value.",
   },
 
   "src/generator/_channels/wire-codec.ts#decodeValue": {
@@ -127,11 +131,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Chrome names are hard-coded string literals at every call site, all present in APP_SHELL_CHROME. (src/generator/svelte/index.ts:436-454; src/generator/elixir/vanilla/shell-emit.ts:233)",
   },
-  "src/generator/_frontend/workflows-module.ts#contextOf": {
-    invariant:
-      "A workflows module is handed only `clientWorkflows(contract, contexts)` — the contract's workflows whose owning context is one of the served `contexts` the scope was built from — so every name it resolves is in the scope.",
-  },
-
   "src/generator/_frontend/workflows-module.ts#typeScope": {
     invariant:
       "A workflows module is handed only `clientWorkflows(contract, contexts)` — the contract's workflows whose owning context is one of the served `contexts` the scope's homes were built from — so every context it resolves has a home.",
@@ -629,7 +628,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/generator/dotnet/emit/dapper.ts#renderDapperRepository": {
     invariant:
-      "writeScopeFilter is only synthesized by enrichment as a scope/deny authz-filter sentinel or `this.tenantId == currentUser.<claim>`, all of which whereToSql renders. (src/ir/enrich/enrichments.ts:680-684,759 + src/ir/util/tenant-stance.ts:369-455 (writeScopeFilter is only ever buildDeepScopeFilter / buildTenantFloorFilter / buildDenyFilter))",
+      "writeScopeFilter is only synthesized by enrichment as a scope/deny authz-filter sentinel or `this.tenantId == currentUser.<claim>`, all of which whereToSql renders. (src/ir/enrich/enrichments.ts:680-684,759 + src/ir/util/tenant-stance.ts:369-455 (writeScopeFilter is only ever buildDeepScopeFilter / buildDenyFilter))",
   },
   "src/generator/dotnet/emit/dapper.ts#scalarColumn": {
     invariant:
@@ -1689,6 +1688,18 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "A unit-test statement outside let/expression/call/expect/expect-throws — refused since #3133 (the test-tier statement vocabulary).",
   },
 
+  "src/generator/typescript/layout.ts#entityModule": {
+    invariant:
+      "The name comes from a type lowering resolved in this context, and an entity-shaped type is an aggregate, a part, an event, a record or a projection of its own context; a reference across contexts is an id or a declared value object, which the caller names from another module.",
+  },
+  "src/generator/typescript/layout.ts#held": {
+    invariant:
+      "Emitters name `~@aggregate/<Name>` / `~@repository/<Name>` / `~@routes/<Name>` only for aggregates and parts of the contexts the deployable hosts, which the resolver is built from. (src/platform/hono/shared/emit.ts TsOutputMap)",
+  },
+  "src/generator/typescript/layout.ts#held$2": {
+    invariant:
+      "Only a built-in with `perContext` is held by two contexts, and code outside their folders that reads one is written through `inContext`, which names the context. (src/platform/hono/shared/explicit-handlers-builder.ts, src/platform/hono/shared/routes-builder.ts)",
+  },
   "src/generator/typescript/layout.ts#nodeModuleResolver": {
     invariant:
       "A body reaches a resource's verbs through a declared `resource`, whose `use:` links to a declared storage (an unknown one is a linking error), and the caller's table holds every declared resource. (src/generator/typescript/layout.ts)",
@@ -1696,10 +1707,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/typescript/layout.ts#nodeModuleResolver$2": {
     invariant:
       "Every `~@<kind>` an emitter spells comes from the layout module's own constructors (`barrel`, `aggregateModule`, …), whose kinds the resolver lists. (src/generator/typescript/layout.ts)",
-  },
-  "src/generator/typescript/layout.ts#owner": {
-    invariant:
-      "Emitters name `~@aggregate/<Name>` / `~@repository/<Name>` / `~@routes/<Name>` only for aggregates and parts of the contexts the deployable hosts, which the resolver is built from. (src/platform/hono/shared/emit.ts TsOutputMap)",
   },
   "src/generator/typescript/layout.ts#pathFor": {
     invariant:
@@ -1792,7 +1799,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The name comes off a create, call, delete or save of the body, which lowering resolved in the body's own context; a cross-context one is refused before generation.",
   },
-  "src/platform/hono/shared/body-acts.ts#save": {
+  "src/platform/hono/shared/body-acts.ts#changedRow": {
     invariant:
       "The caller renders only a save with a write behind it, and a write is the row's create or an operation on it: the create is found among the save's writes, and an operation leaves a result here.",
   },
@@ -1835,7 +1842,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",
   },
-  "src/platform/hono/shared/handler-history.ts#saveLines": {
+  "src/platform/hono/shared/handler-history.ts#savesLines": {
     invariant:
       "`parentFirstSaves` saves a row that a statement of the list created or changed since its last save, which `announcementPlan` records as a write of that save, or a created row a domain service was handed since, which `handedOnly` names and this function leaves out.",
   },

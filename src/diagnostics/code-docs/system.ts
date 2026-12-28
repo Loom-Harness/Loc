@@ -9,6 +9,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.deployable-channel-unrelated": "../channels.md#listing-errors",
   "loom.resource-api-args": "../resources.md#rules",
   "loom.resource-index-no-column": "14-apis-storage-resources-channels.md#manual-indexes",
+  "loom.api-answer-out-of-place": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unmatched": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-use-not-a-call": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unknown-operation": "../page-metamodel.md#calling-an-api-operation",
@@ -40,7 +41,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.resource-op-unlisted": "13-workflows.md#resource-consumption",
   "loom.resource-verb-invalid": "13-workflows.md#resource-consumption",
   "loom.resource-read-gate-placement": "13-workflows.md#resource-consumption",
-  "loom.queue-stats-name-reserved": "13-workflows.md#resource-consumption",
 
   // --- src/language/validators/deployable.ts (M-T9.56 drain) ---------------
   "loom.targets-misplaced": "02-systems-and-topology.md#frontend-platforms--targets",

@@ -312,7 +312,7 @@ const corpus = [...(await featureCases("python", "python", WORK, "python")), ...
 
 // One issuer for the run, if any case signs callers in.
 if (corpus.some((c) => /\bauth:\s*required\b/.test(c.source))) {
-  oidc = await startMockIssuer();
+  oidc = await startMockIssuer({ malformedId: true });
 }
 
 // Cross-backend runtime wire differential (M-T9.11): every request this tier

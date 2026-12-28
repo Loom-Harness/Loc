@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
+import { nodeDatabaseEnv } from "./support/node-roles.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import {
   assertAccessRecord,
@@ -109,7 +110,10 @@ const BOOTS: Record<string, { env: string; tool?: string; readyMs: number; boot:
         cwd: appDir,
         env: {
           ...process.env,
-          DATABASE_URL: `postgres://${pg.user}:${pg.password}@${pg.host}:${pg.port}/${pg.db}`,
+          ...nodeDatabaseEnv(
+            appDir,
+            `postgres://${pg.user}:${pg.password}@${pg.host}:${pg.port}/${pg.db}`,
+          ),
           PORT: String(port),
         },
         stdio: ["ignore", "pipe", "pipe"],

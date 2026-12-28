@@ -3,6 +3,7 @@
 // works in another; `nest` enters a second tenant inside the first.
 system ParkStamp {
   user { id: string  tenantId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

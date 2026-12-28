@@ -17,6 +17,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { withChangeAuditAsAudited } from "../../src/ir/plan/frozen-change-audit.js";
 import { snapshotMembers } from "../../src/ir/plan/snapshot.js";
 import type { EnrichedBoundedContextIR, RepositoryIR } from "../../src/ir/types/loom-ir.js";
+import { loweredFind } from "../../src/ir/types/lowered.js";
 import {
   aggServesHistory,
   historyDiffFields,
@@ -33,6 +34,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `system S {
   roles { hr }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C has handlers {
@@ -162,8 +164,8 @@ describe("entity history — the diff boundary (security)", () => {
 describe("entity history — read gate", () => {
   const text = (gate: unknown) => JSON.stringify(gate, (k, v) => (k === "origin" ? undefined : v));
   const gates = (ctx: EnrichedBoundedContextIR) => ({
-    history: text(repoFor(ctx, "Employee").historyFind?.requires),
-    list: text(repoFor(ctx, "Employee").finds.find((f) => f.name === "all")?.requires),
+    history: text(loweredFind(repoFor(ctx, "Employee").historyFind)?.requires),
+    list: text(loweredFind(repoFor(ctx, "Employee").finds.find((f) => f.name === "all"))?.requires),
   });
   const READ_ROW = "read Employee requires currentUser.role == hr";
   const READ_TRAIL =
@@ -222,7 +224,7 @@ describe("entity history — a trail nobody may read", () => {
 
 describe("entity history — denyByDefault", () => {
   const withEnforcement = (src: string) =>
-    src.replace("  user {", "  auth { enforcement: denyByDefault }\n  user {");
+    src.replace("enforcement: opt", "enforcement: denyByDefault");
 
   const codesFor = async (src: string): Promise<string[]> => {
     const { model } = await parseString(src, { validate: false });

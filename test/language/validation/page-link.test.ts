@@ -39,6 +39,29 @@ describe("typed page links — validation", () => {
         } action go() { navigate(Admin.Users()) } }`),
     ).toEqual([]);
   });
+  it("links to a page that shares an element's name", async () => {
+    const model = await parseValid(
+      sys(`page Empty { route: "/e"  body: Text { "e" } }
+        page P { route: "/p"  body: Anchor { "x", to: Empty() } }`),
+    );
+    const page = toLoomModel(model).systems[0]!.uis[0]!.pages.find((p) => p.name === "P")!;
+    const strings: string[] = [];
+    walkExprDeep(page.body!, (e: ExprIR) => {
+      if (e.kind === "literal" && e.lit === "string") strings.push(e.value);
+    });
+    expect(strings).toContain("/e");
+  });
+  it("links to a page that shares an enum value's name", async () => {
+    const { errors } = await parseString(
+      sys(`page Home { route: "/"  body: Text { "h" } }
+        page P { route: "/p"  body: Anchor { "x", to: Home() } }`).replace(
+        "aggregate Thing",
+        "enum Kind { Home, Work }  aggregate Thing",
+      ),
+      { validate: true },
+    );
+    expect(errors).toEqual([]);
+  });
   it("refuses a wrong argument count and a wrong argument type", async () => {
     expect(
       await codes(`${DETAIL} page P { route: "/p"  body: Anchor { "x", to: Detail() } }`),
@@ -95,5 +118,48 @@ describe("typed page links — lowering", () => {
       left: { kind: "literal", value: "/things/" },
       right: { kind: "convert", target: "string", value: { kind: "ref", name: "id" } },
     });
+  });
+});
+
+describe("typed page links — a page named like a primitive or a component", () => {
+  const PAGES = `component Panel() { body: Text { "c" } }
+    page Button { route: "/button"  body: Text { "b" } }
+    page Panel { route: "/panel"  body: Text { "p" } }`;
+
+  it("is the page where a link target is written, and the primitive elsewhere", async () => {
+    const model = await parseValid(
+      sys(`${PAGES}
+        page Board { route: "/board"
+          action go() { navigate(Button()) }
+          body: Stack { Anchor { "a", to: Panel() }, Button { "b", onClick: go }, Panel() } }`),
+    );
+    const board = toLoomModel(model).systems[0]!.uis[0]!.pages.find((p) => p.name === "Board")!;
+    expect(board.actions[0]!.body[0]).toMatchObject({
+      name: "navigate",
+      args: [{ kind: "literal", value: "/button" }],
+    });
+    const calls: string[] = [];
+    const targets: ExprIR[] = [];
+    walkExprDeep(board.body!, (e) => {
+      if (e.kind !== "call") return;
+      calls.push(e.name);
+      const i = e.argNames?.indexOf("to") ?? -1;
+      if (i >= 0) targets.push(e.args[i]!);
+    });
+    expect(calls).toEqual(expect.arrayContaining(["Button", "Panel"]));
+    expect(targets).toMatchObject([{ kind: "literal", value: "/panel" }]);
+  });
+
+  it("is refused where no page has the name", async () => {
+    for (const link of [
+      'action go() { navigate(Card()) } body: Text { "x" }',
+      'body: Anchor { "x", to: Card() }',
+    ]) {
+      const model = sys(`page P { route: "/p"  ${link} }`);
+      const { diagnostics } = await parseString(model, { validate: true });
+      expect(lspCodes(diagnostics).filter((c) => /link|element/.test(c))).toEqual([
+        "loom.link-unknown-page",
+      ]);
+    }
   });
 });

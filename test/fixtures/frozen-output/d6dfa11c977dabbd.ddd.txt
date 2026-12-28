@@ -1,6 +1,7 @@
 system S {
   roles { hr }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C has handlers {
@@ -16,7 +17,9 @@ system S {
       policy { read Employee requires currentUser.role == hr }
     }
   }
-  ui W has scaffold(contexts: [C]) { }
+  ui W {
+    page Home { route: "/" body: Heading { "W", level: 1 } }
+  }
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
