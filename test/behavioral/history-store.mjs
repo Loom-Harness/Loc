@@ -44,11 +44,13 @@ import { Account } from ${J(join(dir, "people/account.ts"))};
 import { AccountRepository } from ${J(join(dir, "people/account.repository.ts"))};
 import { Tariff } from ${J(join(dir, "people/tariff.ts"))};
 import { TariffRepository } from ${J(join(dir, "people/tariff.repository.ts"))};
+import { Rating } from ${J(join(dir, "people/rating.ts"))};
+import { RatingRepository } from ${J(join(dir, "people/rating.repository.ts"))};
 import { runCommand } from ${J(join(dir, "platform/obs/command.ts"))};
 import { ambientWork } from ${J(join(dir, "platform/ambient-work.ts"))};
 import { pass as mark } from ${J(join(dir, "platform/gate.ts"))};
 import { unboundedWork } from ${J(join(dir, "platform/work.ts"))};
-import { openAccountHistory, openTariffHistory } from ${J(join(dir, "people/history.store.ts"))};
+import { openAccountHistory, openRatingHistory, openTariffHistory } from ${J(join(dir, "people/history.store.ts"))};
 
 const A1 = ${J(A1)}, B1 = ${J(B1)};
 
@@ -147,6 +149,22 @@ export async function run() {
     }));
     const [tariff] = await openTariffHistory(db).trail(shared);
     check("owner: a row no tenant owns keeps its actor as stored", tariff.actor.id === "sam", tariff);
+
+    // Three calls: one that writes nothing, one through each branch.
+    await as("carol", A1, A1, "assess", () => db.transaction(async (tx) => {
+      const ratings = new RatingRepository(ambientWork(tx, NoopDomainEventDispatcher));
+      const r = Rating.create({ title: "R" });
+      await ratings.insert(pass(r, "new"));
+      for (const [high, low] of [[20, 5], [5, 50], [20, 30]]) {
+        r.assess(high, low);
+        await ratings.save(pass(r, "changed"));
+        await openRatingHistory(tx).lineage(r);
+      }
+    }));
+    const scored = (await lineages()).filter((l) => l.field === "score").sort((a, b) => a.computed_value - b.computed_value);
+    check("lineage: a write inside a branch is stored with the inputs of the branch that ran",
+      scored.map((l) => [l.computed_value, ...l.inputs.map((i) => i.path).sort()].join(" ")).join() === "6 high,600 high low" &&
+        scored[0].snapshot_id !== scored[1].snapshot_id, scored);
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

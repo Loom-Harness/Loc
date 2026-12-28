@@ -8,7 +8,7 @@ import { renderCsExpr } from "../../src/generator/dotnet/render-expr.js";
 import { renderExpr as renderExUnspelled } from "../../src/generator/elixir/render-expr.js";
 import { renderJavaExpr } from "../../src/generator/java/render-expr.js";
 import { renderPyExpr } from "../../src/generator/python/render-expr.js";
-import { renderTsExpr } from "../../src/generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../src/generator/typescript/render-expr.js";
 import type { ExprIR, TypeIR } from "../../src/ir/types/loom-ir.js";
 
 const STRING: TypeIR = { kind: "primitive", name: "string" };
@@ -27,7 +27,7 @@ const exCtx = { thisName: "record", contextModule: "MyApp" };
 const renderEx = (e: ExprIR): string => spellMarkers(renderExUnspelled(e, exCtx));
 
 const targets: Array<[string, (e: ExprIR) => string, RegExp]> = [
-  ["ts", (e) => renderTsExpr(e), /lookupNick/g],
+  ["ts", (e) => renderModuleExpr(e), /lookupNick/g],
   ["dotnet", (e) => renderCsExpr(e), /LookupNick/g],
   ["java", (e) => spellMarkers(renderJavaExpr(e)), /lookupNick/g],
   ["python", (e) => spellMarkers(renderPyExpr(e)), /lookup_nick/g],
@@ -52,7 +52,7 @@ describe("coalesce renders the left operand once", () => {
 describe("coalesce per-backend shape", () => {
   const e = coalesce(call("lookupNick"), str("anon"));
   it("ts / c# use ??", () => {
-    expect(renderTsExpr(e)).toContain(" ?? ");
+    expect(renderModuleExpr(e)).toContain(" ?? ");
     expect(renderCsExpr(e)).toBe('(this.LookupNick() ?? ("anon"))');
   });
   it("java keeps the fallback lazy", () => {

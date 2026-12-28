@@ -1356,6 +1356,17 @@ export type StoringBody =
   | { workflow: readonly WorkflowStmtIR[]; answers?: ExprIR }
   | { expr: ExprIR };
 
+const storing = (scope: BodyScope, owner: string | undefined, sinks: MaskSinks): Frame => ({
+  scope,
+  body: scope,
+  owner,
+  locals: new Map(),
+  entered: new Set(),
+  decidedBy: NONE,
+  parts: new Map(),
+  sinks,
+});
+
 /** Report to `sinks` every labelled value a body of `owner` writes where
  *  somebody else reads it.  No gate clears one: it judges the present caller,
  *  not whoever reads the value later. */
@@ -1365,20 +1376,28 @@ export function followStores(
   scope: BodyScope,
   sinks: MaskSinks,
 ): Label {
-  const f: Frame = {
-    scope,
-    body: scope,
-    owner,
-    locals: new Map(),
-    entered: new Set(),
-    decidedBy: NONE,
-    parts: new Map(),
-    sinks,
-  };
+  const f = storing(scope, owner, sinks);
   if ("stmts" in body) return whole(blockFlow(body.stmts, f));
   if ("expr" in body) return whole(flowOf(body.expr, f));
   const after = afterWorkflow(body.workflow, f);
   return body.answers ? whole(flowOf(body.answers, after)) : NONE;
+}
+
+/** `followStores` for the fold of one event, each of whose fields arrives with
+ *  the label `arrives` gives it. */
+export function followFold(
+  fold: Pick<ApplyIR, "param" | "statements">,
+  owner: string,
+  arrives: ReadonlyMap<string, Label>,
+  scope: BodyScope,
+  sinks: MaskSinks,
+): void {
+  const fields = new Map([...arrives].map(([name, own]) => [name, { own }] as const));
+  const event: Flow = { own: NONE, fields };
+  blockFlow(fold.statements, {
+    ...storing(scope, owner, sinks),
+    locals: new Map([[fold.param, event]]),
+  });
 }
 
 // ── What the caller sent ─────────────────────────────────────────────────────

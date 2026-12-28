@@ -26,6 +26,7 @@
 // restores access.
 
 import type { EnrichedSubdomainIR, QueryHandlerIR, SystemIR } from "../types/loom-ir.js";
+import { type LoweredFindIR, loweredFind } from "../types/lowered.js";
 import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
 import { writtenByMembershipEntry } from "../util/membership-aggregate.js";
 import { DEFAULT_DENY_GATE, defaultDenyGuardedContexts } from "../util/read-gates.js";
@@ -62,8 +63,12 @@ export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): En
               ...r,
               readsDefaultDenied: true as const,
               finds: r.finds.map((f) =>
-                f.name === "all" && !f.requires
-                  ? { ...f, requires: DEFAULT_DENY_GATE(), defaultDenied: true }
+                f.name === "all" && !loweredFind(f).requires
+                  ? ({
+                      ...f,
+                      requires: DEFAULT_DENY_GATE(),
+                      defaultDenied: true,
+                    } satisfies Partial<LoweredFindIR>)
                   : f,
               ),
             }

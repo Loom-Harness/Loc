@@ -404,12 +404,12 @@ commandHandler RetryDeadLetters(cmd: RetryDeadLettersCommand): Retried {
 }
 
 // in the api:
-route POST "/dead_letters/orders/retry" send Orders.RetryDeadLettersCommand {
+route POST "/ops/dead-letters/retry" send Orders.RetryDeadLettersCommand {
   type: query "type", destination: query "destination"
 }
 ```
 
-`POST /api/dead_letters/orders/retry?type=OrderPlaced` answers
+`POST /api/ops/dead-letters/retry?type=OrderPlaced` answers
 `{ "retried": 500, "more": true }`; call it again while `more` is true.  The
 caller needs both grants: `read DeadLetter` for the read and `write
 DeadLetter` for each `retry()`.  Only the caller's tenant's rows are read, and a

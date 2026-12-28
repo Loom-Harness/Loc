@@ -16,6 +16,7 @@ import { realtimeEventTypes } from "../util/channels.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance } from "../util/tenant-stance.js";
 import { admitsAnonymous } from "./anonymous-gates.js";
+import { instanceLadder, ladderPredicates } from "./gate-ladder.js";
 import {
   noticeGates,
   readModelNotices,
@@ -61,7 +62,7 @@ export function visitorStreamTypes(
         .map((a) => publicAggregates.has(a.name)),
       ...ctx.workflows
         .filter((w) => raisedByWorkflow(w).has(type))
-        .map((w) => open(w.instanceReadGate)),
+        .map((w) => admitsAnonymous(ladderPredicates(instanceLadder(w)))),
     ];
     if (sources.length === 0 || !sources.every(Boolean)) continue;
     out.set(

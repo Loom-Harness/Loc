@@ -9,7 +9,7 @@ import {
 // tenant, actor, reason and UTC day — must be the same in the lock and in the
 // UPDATE that finds the row to count up.
 describe("the access-record write keys one row per tenant, actor, reason and UTC day", () => {
-  const st = accessRecordStatements('"books"."access_records"');
+  const st = accessRecordStatements('"books"."access_records"', "tenantId");
 
   it("the UPDATE matches the tenant, the actor, the reason and the UTC day of first sight", () => {
     expect(st.update).toContain('"tenant_id" = {org}');

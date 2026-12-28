@@ -52,6 +52,14 @@ system CrossTenantWrite {
         if let j = found { with currentTenant = cmd.org { j.close() } }
         return 1
       }
+      // Counts every tenant's rows, then adds one.  The read stands first: it sees
+      // committed rows only, so the count never holds the row this body adds.
+      command AddCounted { c: string }
+      commandHandler AddCounted(cmd: AddCounted): int {
+        let js = Job.all(ByCode(cmd.c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
+        let j = Job.create(code: cmd.c)
+        return js.count
+      }
     }
   }
 
@@ -59,6 +67,7 @@ system CrossTenantWrite {
     route POST "/close_everywhere" send Desk.CloseEverywhere
     route POST "/close_as" send Desk.CloseAs
     route POST "/close_found_as" send Desk.CloseFoundAs
+    route POST "/add_counted" send Desk.AddCounted
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
@@ -103,6 +112,11 @@ system CrossTenantWrite {
     // The scoped routes keep to the caller's own tenant.
     expect(DeskApi.listJobs().total).toBe(2)
     expect(DeskApi.closeJob(id: a.id)).toThrow(404)
+
+    // A read across tenants before the body's own write.
+    expect(DeskApi.addCounted(c: "tally")).toBe(0)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(DeskApi.addCounted(c: "tally")).toBe(1)
   }
 }
 
