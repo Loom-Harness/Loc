@@ -57,6 +57,12 @@ export const zustandSlots = (): string[] => [
   tsImportSlot(ZUSTAND_MIDDLEWARE, { order: ["persist"] }),
 ];
 export const authSlot = (): string => tsImportSlot(AUTH_GATE);
+/** The session effects an `action` body calls (`signOut()`, `signIn()`), which
+ *  its statements spell as bare calls. */
+export const sessionSlot = (called: Iterable<string>): string => {
+  const plain = [...called].sort();
+  return tsImportSlot("~/src/auth/session", { order: plain, plain });
+};
 export const visitSlot = (): string => tsImportSlot(PAGE_PER_PATH);
 export const routeParamsSlot = (): string =>
   tsImportSlot(ROUTE_PARAMS, { order: ["RouteNotFound"] });

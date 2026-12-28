@@ -128,7 +128,7 @@
       "status": 422,
       "body": {
         "code": "problem.domain-floor",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "instance": "/api/rate-in",
         "status": 422,
         "title": "Unprocessable Entity",

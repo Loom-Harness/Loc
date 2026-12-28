@@ -72,7 +72,7 @@ describe("loom.member-through-id", () => {
   it("tells a projection to join, and a fold to read its event", async () => {
     const query = "projection List { x: string  from Folder as f select x = f.owner.name }";
     expect((await refused({ context: query }))[0]).toContain("`join Owner as row on …`");
-    const fold = `projection Seen keyed by folder { folder: Folder id  x: string
+    const fold = `projection Seen key: folder { folder: Folder id  x: string
       on(e: Moved) by e.folder { x := e.folder.note } }`;
     expect((await refused({ context: fold }))[0]).toContain("A fold reads its event only");
   });

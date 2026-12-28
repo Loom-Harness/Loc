@@ -45,11 +45,11 @@
       "status": 422,
       "body": {
         "code": "Accounts.Account.withdraw.rule.insufficientFunds",
-        "detail": "Not met: insufficient funds",
+        "detail": "Insufficient funds",
         "errors": [
           {
             "code": "Accounts.Account.withdraw.rule.insufficientFunds",
-            "message": "Not met: insufficient funds",
+            "message": "Insufficient funds",
             "params": {
               "amount": 50,
               "balance": 12

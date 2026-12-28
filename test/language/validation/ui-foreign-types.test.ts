@@ -41,7 +41,7 @@ system P {
   ui WebApp { ${ui} }
   ${
     together
-      ? "deployable one { platform: node contexts: [C, Two] dataSources: [st, st2] serves: CApi serves: TApi port: 4000 }"
+      ? "deployable one { platform: node contexts: [C, Two] dataSources: [st, st2] serves: [CApi, TApi] port: 4000 }"
       : `deployable one { platform: node contexts: [C] dataSources: [st] serves: CApi port: 4000 }
   deployable two { platform: node contexts: [Two] dataSources: [st2] serves: TApi port: 4001 }`
   }
