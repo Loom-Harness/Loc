@@ -14,6 +14,7 @@
 // `test/system/observer-plan-census.test.ts` forbids any generator, platform
 // package or the system composer from reading `readObservers` itself.
 
+import { storedEventField } from "../../util/builtin-aggregates.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -80,9 +81,14 @@ const effectOf = (o: ReadObserverIR): string =>
     key === "origin" ? undefined : value,
   );
 
+/** Whether a read of a row of `agg` fires `event`.  A built-in store's rows are the
+ *  runtime's record and fire none, so a read of the trail never adds to it.  A dead
+ *  letter holds an event of the context, and showing that is a disclosure. */
+const fires = (agg: AggregateIR, event: ReadEventIR): boolean =>
+  !agg.builtin || (event === "disclose" && storedEventField(agg) !== undefined);
+
 /** The read observers that fire at `event` for a row of `shape`, the context's
- *  first, each effect once.  A built-in store's rows are the runtime's record
- *  and fire none, so a read of the trail never adds to it. */
+ *  first, each effect once. */
 export function readObserversAt(
   ctx: DeclaringContext,
   shape: ServedShape,
@@ -91,7 +97,7 @@ export function readObserversAt(
   refuseMerged(ctx);
   const agg =
     shape.kind === "aggregate" ? ctx.aggregates.find((a) => a.name === shape.name) : undefined;
-  if (agg?.builtin) return [];
+  if (agg && !fires(agg, event)) return [];
   const seen = new Set<string>();
   return [...(ctx.readObservers ?? []), ...(agg?.readObservers ?? [])].filter((o) => {
     if (!o.events.includes(event)) return false;
@@ -108,6 +114,8 @@ export interface ReadObserverReach {
   readonly observer: ReadObserverIR;
   readonly event: ReadEventIR;
   readonly shapes: readonly string[] | "every";
+  /** Shapes among `every` it does not fire for. */
+  readonly except: readonly string[];
 }
 
 /** What the reads of `ctx` run: each observer once per event, with the shapes
@@ -115,6 +123,8 @@ export interface ReadObserverReach {
 export function readObserverReach(ctx: DeclaringContext): ReadObserverReach[] {
   refuseMerged(ctx);
   const out = new Map<string, { observer: ReadObserverIR; event: ReadEventIR; shapes: string[] }>();
+  const silent = (event: ReadEventIR): string[] =>
+    ctx.aggregates.filter((a) => fires(a, "disclose") && !fires(a, event)).map((a) => a.name);
   const every = new Set((ctx.readObservers ?? []).map(effectOf));
   const add = (observer: ReadObserverIR, event: ReadEventIR, shape?: string): void => {
     const key = `${event} ${effectOf(observer)}`;
@@ -127,8 +137,8 @@ export function readObserverReach(ctx: DeclaringContext): ReadObserverReach[] {
       continue;
     for (const event of observer.events) add(observer, event, aggregate?.name);
   }
-  return [...out.values()].map((r) => ({
-    ...r,
-    shapes: every.has(effectOf(r.observer)) ? "every" : r.shapes,
-  }));
+  return [...out.values()].map((r) => {
+    const all = every.has(effectOf(r.observer));
+    return { ...r, shapes: all ? "every" : r.shapes, except: all ? silent(r.event) : [] };
+  });
 }

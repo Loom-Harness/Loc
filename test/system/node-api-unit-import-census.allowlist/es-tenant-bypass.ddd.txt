@@ -1,2 +1,0 @@
-es-tenant-bypass.ddd d/orders-api/routes.ts repository accounts/organization.repository
-es-tenant-bypass.ddd d/orders-api/routes.ts repository orders/order.repository

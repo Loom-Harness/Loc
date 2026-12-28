@@ -548,19 +548,11 @@ function emitProjectionReaders(
     "",
     // The one place a row leaves by: the read routes and every handler answer
     // through it, as the caller.
-    ...exitOf(projectionWireName(p), rowSerializerName(p), recorded),
-    // What a body that only reads a row reads it through.
-    ...(recorded ? exitOf(projectionShownName(p), rowShownName(p), false) : []),
+    `export function ${projectionWireName(p)}(row: ${rowType}${masked ? `, work: ${STORE_WORK}` : ""}${recorded ? servedParam() : ""}) {`,
+    `  return ${ref(tsNamed(NODE_MODULES.projectionWires, rowSerializerName(p)))}(row${masked ? `, ${TS.userOf}(work.caller)` : ""}${recorded ? servedArg : ""});`,
+    "}",
+    "",
   ];
-
-  function exitOf(name: string, serializer: string, recorded: boolean): string[] {
-    return [
-      `export function ${name}(row: ${rowType}${masked ? `, work: ${STORE_WORK}` : ""}${recorded ? servedParam() : ""}) {`,
-      `  return ${ref(tsNamed(NODE_MODULES.projectionWires, serializer))}(row${masked ? `, ${TS.userOf}(work.caller)` : ""}${recorded ? servedArg : ""});`,
-      "}",
-      "",
-    ];
-  }
 }
 
 /** Whether the rows of the folded projection `p` are recorded when they are
@@ -573,7 +565,7 @@ export const recordsProjection = (
 /** `orderBoardRowWire`. */
 const rowSerializerName = (p: { name: string }): string => `${N.stem(p.name)}RowWire`;
 
-/** The same row, for a body that reads it and answers nothing of it. */
+/** The same row, before the serializer names it to an answer. */
 const rowShownName = (p: { name: string }): string => `${N.stem(p.name)}RowShown`;
 
 /** The serializer of one stored row: the declared fields and no column beside
@@ -597,15 +589,15 @@ function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[]
     return sees === undefined ? `${f.name}: ${value}` : `${f.name}: ${sees} ? ${value} : null`;
   });
   const recorded = recordsProjection(p, ctx);
-  const head = (name: string, served: readonly string[]): string[] => [
-    `export function ${name}(`,
+  const head = (name: string, served: readonly string[], exported = "export "): string[] => [
+    `${exported}function ${name}(`,
     `  r: ${storedProjectionRow(p)},`,
     ...(masks.size > 0 ? [`  currentUser: ${TT.User},`] : []),
     ...served,
     ") {",
   ];
   const shown = [
-    ...head(recorded ? rowShownName(p) : rowSerializerName(p), []),
+    ...(recorded ? head(rowShownName(p), [], "") : head(rowSerializerName(p), [])),
     `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({`,
     ...fields.map((f) => `    ${f},`),
     "  });",
@@ -653,26 +645,15 @@ export function projectionRowReaderName(p: { name: string }): string {
 
 type Row = Pick<ProjectionIR, "name" | "stateFields">;
 
-/** What becomes of a row's wire object: an answer, one the read is recorded for, or a
- *  value the body computes on. */
-export type RowAs = "answered" | "recorded" | "shown";
+/** What becomes of a row's wire object: an answer, one the read is recorded for. */
+export type RowAs = "answered" | "recorded";
 
 const rowWireCall = (p: Row, serializer: string, row: string, as: RowAs): string =>
   `${serializer}(${row}${projectionRowMasks(p).length > 0 ? `, ${WORK}` : ""}${as === "recorded" ? servedArg : ""})`;
 
 /** A row of `p` as its wire object, for the caller of the body's `work`. */
 export const projectionRowWire = (p: Row, row: string, as: RowAs): string =>
-  rowWireCall(
-    p,
-    ref(
-      tsNamed(
-        NODE_MODULES.projections,
-        as === "shown" ? projectionShownName(p) : projectionWireName(p),
-      ),
-    ),
-    row,
-    as,
-  );
+  rowWireCall(p, ref(tsNamed(NODE_MODULES.projections, projectionWireName(p))), row, as);
 
 /** The same, in the module that declares the serializer. */
 const rowWire = (p: Row, row: string, as: RowAs): string =>
@@ -681,12 +662,6 @@ const rowWire = (p: Row, row: string, as: RowAs): string =>
 /** `<p>Wire` — a row as the projection's wire object. */
 function projectionWireName(p: { name: string }): string {
   return `${N.stem(p.name)}Wire`;
-}
-
-/** `<p>Shown` — the same object, for a body that answers nothing of the row.
- *  Only a recorded projection has one. */
-function projectionShownName(p: { name: string }): string {
-  return `${N.stem(p.name)}Shown`;
 }
 
 /** The read routes — GET /<snake> (list) + /<snake>/{key} (by correlation id).

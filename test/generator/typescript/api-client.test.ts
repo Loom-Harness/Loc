@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { resourceEnvUrlVar } from "../../../src/util/resource-env.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { nodeFile } from "../../_helpers/node-layout.js";
+import { nodeFile, workflowText } from "../../_helpers/node-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
 async function emit(src: string) {
@@ -123,7 +123,7 @@ describe("Hono typed in-system api client", () => {
 
   it("wires the call site and its import into the workflow module", async () => {
     const files = await emit(SRC);
-    const wf = files.get("shipping_svc/host/workflows.ts") ?? "";
+    const wf = workflowText(files);
     expect(wf).toContain(
       `import {\n  beginEffectKeys,\n  orders$getOrderById,\n} from "../platform/resources/api-clients";`,
     );

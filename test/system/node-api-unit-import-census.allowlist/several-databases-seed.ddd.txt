@@ -1,2 +1,0 @@
-several-databases-seed.ddd shop/shop-api/routes.ts repository billing/bill.repository
-several-databases-seed.ddd shop/shop-api/routes.ts repository sales/order.repository

@@ -34,6 +34,7 @@ import {
 } from "../../src/util/naming.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
@@ -497,8 +498,8 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
     const svc = read("api/things/services.ts");
     expect(svc).toContain("function calcSum(new_: number, default_: number): number {");
     expect(uncheckedInt(svc)).toContain("const class_ = new_ + default_;");
-    const wf = read("api/host/workflows.ts");
-    expect(wf).toContain("const class_ = body.class;");
+    const wf = workflowText(files);
+    expect(wf).toContain("const class_ = record.class;");
     expect(read("api/things/dispatch.ts")).toContain("newThing(work, { class: ");
   });
 

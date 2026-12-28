@@ -65,6 +65,9 @@ export const revealsToNobody = (pred: ExprIR): boolean =>
 export interface FlowScope {
   /** The label of one member read off `owner`. */
   memberLabel: (owner: string | undefined, member: string) => Label;
+  /** What a read redacts in that member before a body holds it, for the principal
+   *  the read runs as: hidden from anybody else (a dead letter's `payload`). */
+  redactedLabel?: (owner: string, member: string) => Label;
   functionOf: (owner: string | undefined, name: string) => FunctionIR | undefined;
   /** The expression of a `derived` member, read like the body of a function.  Absent
    *  where `memberLabel` answers for a derived member whole. */
@@ -830,11 +833,13 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       const receiver = flowOf(e.receiver, f);
       const owner = holderNameOf(e.receiverType);
       // Which row it is read of shows in whether reading it fails.
-      const at = inBranch(f, receiver.own);
+      const at = { ...inBranch(f, receiver.own), scope: receiver.rows ?? f.scope };
+      const redacted =
+        f.judgesOther && owner ? at.scope.redactedLabel?.(owner, e.member) : undefined;
       const read =
         owner === undefined
           ? CLEAN
-          : memberOf(receiver.rows ? { ...at, scope: receiver.rows } : at, owner, e.member);
+          : plus(memberOf(at, owner, e.member), hidden(f, redacted ?? NONE));
       const rows = receiver.rows ? { rows: receiver.rows } : {};
       const field = receiver.fields?.get(e.member);
       if (field) return { ...rows, ...plus(field, union(whole(read), receiver.own)) };

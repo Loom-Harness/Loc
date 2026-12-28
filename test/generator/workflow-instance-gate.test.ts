@@ -27,6 +27,7 @@
 import { describe, expect, it } from "vitest";
 import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const READ_GATE = " requires currentUser.role == supervisor";
@@ -56,6 +57,7 @@ const system = (platform: string, gate: string) => `system Shop {
 
 async function fileEndingWith(platform: string, gate: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(system(platform, gate));
+  if (suffix.endsWith("host/workflows.ts")) return writeOutRefusals(workflowText(files));
   for (const [path, content] of files) if (path.endsWith(suffix)) return writeOutRefusals(content);
   throw new Error(`no generated file ending with ${suffix} (platform ${platform})`);
 }
@@ -105,9 +107,8 @@ const NODE_GUARD =
 
 describe("workflow instance-read gate", () => {
   it("node: gates BOTH instance routes, each before its read", async () => {
-    const routes = await fileEndingWith("node", READ_GATE, "sales-api/routes.ts");
     const dispatch = await fileEndingWith("node", READ_GATE, "orders/dispatch.ts");
-    const list = routes.slice(routes.indexOf('operationId: "listFulfilmentInstances"'));
+    const list = dispatch.slice(dispatch.indexOf("export async function pageList"));
     expect(list.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
     expect(list.indexOf("readFulfilmentInstancePage(work, ")).toBeGreaterThan(
       list.indexOf(NODE_GUARD),

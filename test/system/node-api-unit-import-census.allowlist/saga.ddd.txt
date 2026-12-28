@@ -1,2 +1,0 @@
-saga.ddd d/fulfillment-api/routes.ts repository fulfillment/order.repository
-saga.ddd d/fulfillment-api/routes.ts repository fulfillment/shipment.repository

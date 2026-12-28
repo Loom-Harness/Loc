@@ -1,2 +1,0 @@
-anonymous-listener.ddd d/desk-api/routes.ts repository front/entry.repository
-anonymous-listener.ddd d/desk-api/routes.ts repository front/request.repository

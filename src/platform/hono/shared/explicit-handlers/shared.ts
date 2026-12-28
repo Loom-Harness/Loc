@@ -1,5 +1,5 @@
 // What every part of a context's route and dispatch emission names: the handler,
-// its file and dispatch spellings, the caller bind.
+// its file and dispatch spellings.
 
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
@@ -25,9 +25,7 @@ import type {
 import { commandedOperation, handlerAction } from "../../../../ir/util/handler-action.js";
 import { handlesVisitors } from "../../../../ir/util/principal-presence.js";
 import { snake } from "../../../../util/naming.js";
-
-/** A route handler body's binding of the request principal. */
-export const CURRENT_USER_BIND = `    const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
+import { currentUserLine, names, WORK } from "../body-frame.js";
 
 export type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -36,7 +34,7 @@ export type Handler = CommandHandlerIR | QueryHandlerIR;
  *  reads as null: `undefined` would pass the test `currentUser != null`.  A body
  *  that hands it on as the writer of a row, or has no test, keeps the caller's
  *  type. */
-export function boundUser(h: Handler, passesOn: boolean): { type: string; orNull: string } {
+function boundUser(h: Handler, passesOn: boolean): { type: string; orNull: string } {
   const user = `import("${authModule("user-types")}").User`;
   const tests = handlesVisitors(h);
   const open = h.statements.some((s) => s.kind === "requires" && admitsAnonymous([s.expr]));
@@ -44,12 +42,16 @@ export function boundUser(h: Handler, passesOn: boolean): { type: string; orNull
   return { type: tests && !passesOn ? `${user} | null` : user, orNull: " ?? null" };
 }
 
-/** The `currentUser` binding of `h`'s route body. */
-export function handlerUserBind(h: Handler, passesOn: boolean): string {
+/** The user of `h`'s caller, bound where `body` names one (`boundUser`). */
+export function callerLine(
+  h: Handler,
+  passesOn: boolean,
+  body: readonly string[],
+  pad: string,
+): string[] {
   const { type, orNull } = boundUser(h, passesOn);
-  if (orNull === "") return CURRENT_USER_BIND;
-  const read = `(__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`;
-  return `    const currentUser = (${read}${orNull}) as ${type};`;
+  if (orNull === "" || !names(body, "currentUser")) return currentUserLine(body, pad);
+  return [`${pad}const currentUser = (${WORK}.caller.user${orNull}) as ${type};`];
 }
 
 // --- Extern handler (bodyless) — scaffold-once user impl file --------------
@@ -121,10 +123,11 @@ export function handlerEntryKey(
   };
 }
 
-/** Whether a `dispatch<Record>` entry runs `h`: it is the one catcher of its
- *  record, and it answers no page (a page is read at a route only). */
-export function hasDispatchEntry(h: Handler, ctx: EnrichedBoundedContextIR): boolean {
-  return (
-    !(h.returnType && pagedReturn(h.returnType)) && dispatchedRecord(ctx, h.name) !== undefined
-  );
-}
+/** Whether `h` answers a page: a route alone reads one, so its entry is
+ *  `page<Record>` and the bus has none for it. */
+export const answersPage = (h: Handler): boolean => !!h.returnType && !!pagedReturn(h.returnType);
+
+/** Whether an entry of the context's dispatch module runs `h`: it is the one catcher
+ *  of its record. */
+export const hasDispatchEntry = (h: Handler, ctx: EnrichedBoundedContextIR): boolean =>
+  dispatchedRecord(ctx, h.name) !== undefined;

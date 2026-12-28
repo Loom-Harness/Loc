@@ -89,10 +89,13 @@ describe("paged queryHandler — Hono emission", () => {
     // synthesized find is NOT auto-exposed → no `/orders/in_region`).
     expect(joined).toContain('path: "/orders/projections/in_region"');
     expect(joined).not.toContain('path: "/orders/in_region"');
-    // Calls the paged repo method with page/pageSize/sort/dir and wraps the
-    // envelope, wire-projecting items.
-    expect(joined).toMatch(/pageInRegion\([^)]*page[^)]*pageSize[^)]*sort[^)]*dir/);
-    expect(joined).toMatch(/answer\(c, wirePage\(result, \(item\) => \w+Wire\(item\)\), 200\)/);
+    expect(joined).toMatch(/const result = await page\w+\(work, /);
+    expect(joined).toContain("return answer(c, result, 200);");
+    // The context's own function calls the paged repo method with page/pageSize/sort/dir
+    // and wraps the envelope, wire-projecting items.
+    const dispatch = [...files].find(([p]) => p.endsWith("/dispatch.ts"))![1];
+    expect(dispatch).toMatch(/pageInRegion\([^)]*page[^)]*pageSize[^)]*sort[^)]*dir/);
+    expect(dispatch).toMatch(/return wirePage\(result, \(item\) => \w+Wire\(item\)\);/);
   });
 });
 

@@ -367,8 +367,6 @@ const REPOSITORY_MEMBERS: ReadonlySet<string> = new Set([
   "readEventStream",
   "remove",
   "save",
-  "toWire",
-  "toWireMasked",
   "work",
 ]);
 

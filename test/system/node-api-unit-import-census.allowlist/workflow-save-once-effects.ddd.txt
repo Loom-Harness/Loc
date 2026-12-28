@@ -1,3 +1,0 @@
-workflow-save-once-effects.ddd d/shop-api/routes.ts repository shop/auditEntry.repository
-workflow-save-once-effects.ddd d/shop-api/routes.ts repository shop/counter.repository
-workflow-save-once-effects.ddd d/shop-api/routes.ts repository shop/tally.repository

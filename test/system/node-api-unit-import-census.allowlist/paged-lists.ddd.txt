@@ -1,2 +1,0 @@
-paged-lists.ddd d/sales-api/routes.ts repository selling/order.repository
-paged-lists.ddd d/sales-api/routes.ts repository selling/shop.repository

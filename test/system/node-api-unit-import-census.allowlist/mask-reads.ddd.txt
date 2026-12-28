@@ -1,2 +1,0 @@
-mask-reads.ddd d/people-api/routes.ts repository staff/employee.repository
-mask-reads.ddd d/people-api/routes.ts repository staff/ticket.repository

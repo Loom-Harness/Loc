@@ -105,3 +105,15 @@ export function nodeFile(files: ReadonlyMap<string, string>, legacy: string): st
   const paths = nodePaths(files, legacy);
   return paths.length === 0 ? undefined : paths.map((p) => files.get(p)!).join("\n");
 }
+
+/** What a deployable's workflows run as: its routes and dispatcher (`host/workflows.ts`),
+ *  then each workflow's own module.  `folder` names the deployable where there are several. */
+export function workflowText(files: ReadonlyMap<string, string>, folder = ""): string {
+  const host = [...files.keys()].find((p) =>
+    p.endsWith(`${folder}/host/workflows.ts`.slice(folder ? 0 : 1)),
+  );
+  if (host === undefined) throw new Error("no host/workflows.ts was generated");
+  const root = host.slice(0, -"host/workflows.ts".length);
+  const own = [...files.keys()].filter((p) => p.startsWith(root) && p.endsWith(".workflow.ts"));
+  return [host, ...own.sort()].map((p) => files.get(p)!).join("\n");
+}

@@ -324,20 +324,18 @@ commandHandler CloseOrder(cmd: CloseOrder): Order or Unsettled {
 ```
 == generated (node)
 ```ts
-// http/shopApi-routes.ts — POST /orders/{id}/close
+// <context>/dispatch.ts — dispatchCloseOrder, which POST /orders/{id}/close calls
 switch (r.type) {
   case "Order": {
     const v = r;
-    handlerResult = { type: "Order", ...(orderRepo.toWire(await orderRepo.getById(Ids.OrderId(String(v.id)))) as Record<string, unknown>) };
-    break;
+    return wireArm("Order", orderWire(await orders.getById(Ids.OrderId(String(v.id)))));
   }
   case "Unsettled": {
     const v = r;
-    handlerResult = { type: "Unsettled", ...(v as Record<string, unknown>) };
-    break;
+    refused = { ...v, type: "Unsettled" };
+    throw rollback;                       // 409 problem+json, nothing written
   }
 }
-if (handlerResult.type === "Unsettled") throw rollback;   // 409 problem+json, nothing written
 ```
 ::: end
 

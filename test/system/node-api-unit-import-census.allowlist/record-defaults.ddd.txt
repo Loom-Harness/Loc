@@ -1,1 +1,0 @@
-record-defaults.ddd d/shop-api/routes.ts repository sales/parcel.repository

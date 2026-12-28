@@ -139,9 +139,8 @@ const NODE_GUARD =
 
 describe("folded projection `requires` gate", () => {
   it("node: gates BOTH read-model routes, each before its read", async () => {
-    const routes = await fileEndingWith("node", GATE, "sales-api/routes.ts");
     const dispatch = await fileEndingWith("node", GATE, "orders/dispatch.ts");
-    const list = routes.slice(routes.indexOf('operationId: "listOrderBook"'));
+    const list = dispatch.slice(dispatch.indexOf("export async function pageListOrderBook("));
     expect(list.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
     expect(list.indexOf("await readOrderBookPage(work, ")).toBeGreaterThan(
       list.indexOf(NODE_GUARD),

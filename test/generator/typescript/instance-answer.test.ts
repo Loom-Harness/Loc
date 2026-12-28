@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { errorsIn } from "../../_helpers/generated-tsc.js";
+import { workflowText } from "../../_helpers/node-layout.js";
 
 const model = (context: string, body: string, api: string): string => `
 system S {
@@ -70,7 +71,7 @@ describe("a workflow's own routes answer its instance", () => {
     expect(path).toBe(module);
     for (const field of ["door", "since", "code"])
       expect(text.includes(`${field}:`), field).toBe(fields.includes(field));
-    expect(files.get(WORKFLOWS)).toContain("watchInstanceWire(");
+    expect(workflowText(files)).toContain("watchInstanceWire(");
     expect(errorsIn(files, [WORKFLOWS, module]).filter((e) => /Wire/.test(e))).toEqual([]);
   });
 });

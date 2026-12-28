@@ -1,3 +1,0 @@
-ports.ddd d/billing-api/routes.ts repository billing/deadLetter.repository
-ports.ddd d/billing-api/routes.ts repository billing/order.repository
-ports.ddd d/billing-api/routes.ts repository billing/receipt.repository

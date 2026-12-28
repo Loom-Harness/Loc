@@ -42,7 +42,7 @@ export const TS_NUMERIC: NumericTarget = {
     // instance) for an aggregate select or a GROUP BY key — re-wrap before
     // formatting to the same fixed scale the per-row `dto-map` path uses
     // (#2549: an aggregate/grouped read must not disagree with the
-    // aggregate's own `toWire`).
+    // aggregate's own serializer).
     "projection-read": (e) =>
       `new ${T.Decimal}(${e}).toFixed(${MONEY_WIRE_SCALE}, ${T.Decimal}.ROUND_HALF_EVEN)`,
   },

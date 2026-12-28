@@ -1,1 +1,0 @@
-domain-services.ddd d/accounts-api/routes.ts repository accounts/account.repository

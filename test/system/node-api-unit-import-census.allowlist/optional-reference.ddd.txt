@@ -1,2 +1,0 @@
-optional-reference.ddd d/booking-api/routes.ts repository booking/cargo.repository
-optional-reference.ddd d/booking-api/routes.ts repository booking/location.repository

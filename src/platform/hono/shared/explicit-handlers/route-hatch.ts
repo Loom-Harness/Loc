@@ -26,18 +26,12 @@ import {
   renderHatchWrapper,
 } from "../hatch-wrapper.js";
 import { countLines, takeLine } from "../workflow-builder.js";
-import { dispatchFunction, dispatchRef, entryArg } from "./dispatch.js";
+import { dispatchFunction, entryArg, entryRef } from "./dispatch.js";
 import type { Materialised } from "./request.js";
 import { maskBind } from "./responses.js";
 import { type AnsweredBody, exitLines, type RouteAnswers } from "./route-answers.js";
 import type { RequestLocals } from "./route-registration.js";
-import {
-  externImplRef,
-  type Handler,
-  handlerKebab,
-  handlerUserBind,
-  hasDispatchEntry,
-} from "./shared.js";
+import { externImplRef, type Handler, handlerKebab, hasDispatchEntry } from "./shared.js";
 
 /** An extern handler's route body: no DSL body — no workflow statements.  The
  *  generated wrapper (`handlerHatch`: gates, unit of work, call, commit, events)
@@ -54,7 +48,7 @@ export function hatchBody(at: {
   readonly answers: RouteAnswers;
 }): AnsweredBody {
   const { h, ctx, hatchHost, materialised, answers } = at;
-  const { paramExprs, principalAtDoor } = at.locals;
+  const { paramExprs } = at.locals;
   const { hasReturn, success } = answers;
   const out: string[] = [];
   const hatch = handlerHatch(h, ctx, hatchHost)!;
@@ -71,7 +65,7 @@ export function hatchBody(at: {
   /** The serialized `__result`, and the lines ahead of it. */
   const writtenAnswer = (t: TypeIR): HatchAnswer => {
     if (success.body === "id-object") return { pre: [], value: "__result" };
-    const mask = maskBind(answersMasked(t, ctx, "written"), dispatched ? "dispatch" : "route");
+    const mask = maskBind(answersMasked(t, ctx, "written"));
     const own = inTx
       ? answeredInTransaction(t, "__result", ctx, h.name, declaredErrors, ctx.name, "written")
       : undefined;
@@ -110,7 +104,7 @@ export function hatchBody(at: {
   });
   if (dispatched && only?.kind === "record" && record?.kind === "entity") {
     const dispatch = dispatchFunction(h, ctx, record.name, only, wrapper);
-    const call = `${dispatchRef(ctx.name, record.name)}(${WORK}, ${DOMAIN_NAMES.ts.binding(only.name)}${entryArg(h, ctx)})`;
+    const call = `${entryRef(ctx.name, h, record.name)}(${WORK}, ${DOMAIN_NAMES.ts.binding(only.name)}${entryArg(h, ctx)})`;
     if (hasReturn) {
       // The entry rolled a declared error back and returned it.
       out.push(
@@ -124,7 +118,6 @@ export function hatchBody(at: {
     }
     return { lines: out, dispatch };
   }
-  if (hatch.ctx.principal && !principalAtDoor) out.push(handlerUserBind(h, false));
   out.push(...wrapper);
   return { lines: out };
 }

@@ -14,6 +14,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { workflowText } from "../_helpers/node-layout.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(here, "..", "e2e", "fixtures", "elixir-vanilla-build", "key-lookup.ddd");
@@ -50,7 +51,7 @@ describe("node", () => {
     expect(repo).toContain("async findBySku(sku: string): Promise<LoadedProduct | null>");
     const any = repo.slice(repo.indexOf("async getBySkuIgnoringAll("));
     expect(any.slice(0, any.indexOf("\n  }"))).not.toContain("not(eq(schema.products.isDeleted");
-    expect(file("node_api/host/workflows.ts")).toContain("await products.getBySku(sku)");
+    expect(workflowText(files, "node_api")).toContain("await products.getBySku(sku)");
     expect(file("node_api/catalog/services.ts")).toContain(
       "(await products.findBySku(sku)) !== null",
     );

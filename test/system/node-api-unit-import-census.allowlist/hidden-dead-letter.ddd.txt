@@ -1,2 +1,0 @@
-hidden-dead-letter.ddd d/halls-api/routes.ts repository halls/deadLetter.repository
-hidden-dead-letter.ddd d/halls-api/routes.ts repository halls/note.repository

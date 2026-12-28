@@ -43,7 +43,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
-import { settleOnPaid } from ${J(join(deplDir, "host/workflows.ts"))};
+import { settleOnPaid } from ${J(join(deplDir, "ledger/settle.workflow.ts"))};
 import { NoopDomainEventDispatcher } from ${J(join(deplDir, "host/events.ts"))};
 import { reacting } from ${J(join(deplDir, "host/reactions.ts"))};
 

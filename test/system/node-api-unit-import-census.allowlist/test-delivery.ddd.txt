@@ -1,2 +1,0 @@
-test-delivery.ddd api/shop-api/routes.ts repository sales/order.repository
-test-delivery.ddd api/shop-api/routes.ts repository sales/stock.repository

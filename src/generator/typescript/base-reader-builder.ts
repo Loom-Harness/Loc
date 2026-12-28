@@ -59,6 +59,7 @@ import {
   aggregateModule,
   authModule,
   barrel,
+  baseQueryModule,
   NODE_MODULES,
   repositoryModule,
   routesModule,
@@ -443,20 +444,76 @@ export function buildMikroBaseReaderFile(
   return lines("// Auto-generated.  Do not edit by hand.", ...READER_SLOTS, "", body, "");
 }
 
-/** `http/<base>.routes.ts` — `GET /api/<bases>?page=&pageSize=`, the paged
- *  polymorphic read.  Each item is the tagged union of the concretes' own
- *  response DTOs (`{ type: "Car", …CarResponse }`), so a client reads a row's
- *  subtype off `type` exactly as it reads any tagged union. */
-export function buildBaseRoutesFile(
+/** `read<Base>Page`, `read<Base>`: the reads of an abstract base. */
+const pageReader = (B: string): string => `read${B}Page`;
+const oneReader = (B: string): string => `read${B}`;
+const readerRef = (B: string, reader: string): string => ref(tsNamed(baseQueryModule(B), reader));
+
+/** Which reads of `base` a route answers.  A base read is served where the api writes it
+ *  (`plan/base-reads.ts`); any other explicit route on its slot is mounted first and
+ *  answers it. */
+const mountedReads = (base: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => {
+  const ops = polymorphicReadOperations(base, ctx);
+  return (kind: "find" | "getById"): boolean =>
+    ops.some((o) => o.kind === kind && servesDerivedRoute(ctx, o.method, o.path));
+};
+
+/** `<context>/<base>.query.ts` — the polymorphic reads for the caller of `work`: the
+ *  gates, the repository's read and the serializer. */
+export function buildBaseQueryFile(
   base: EnrichedAggregateIR,
-  read: PolymorphicRead,
   masked: ReadonlySet<string>,
   ctx: EnrichedBoundedContextIR,
 ): string {
   const B = base.name;
   // Every concrete's list-read gate, checked before the load (`readLadder`): a
   // caller who fails any of them gets that concrete's own pre-load 403.
-  const handlerHead = baseReadHandlerHead(readLadderGates(readLadder(base, ctx)), masked, "      ");
+  const head = baseReadHead(readLadderGates(readLadder(base, ctx)), masked);
+  const mounts = mountedReads(base, ctx);
+  const wireArgs = `${masked.size > 0 ? ", currentUser" : ""}${recordsRow(base, ctx) ? servedArg : ""}`;
+  const answered = (value: string, kind: "find" | "getById"): string =>
+    recordedAnswer(value, `${B}.${kind}`, "work");
+  return lines(
+    "// Auto-generated.  Do not edit by hand.",
+    tsImportSlot(barrel("ids")),
+    tsImportSlot(NODE_MODULES.errors),
+    "",
+    ...(mounts("find")
+      ? [
+          `/** One page of every ${B}, each serialized as the subtype it is. */`,
+          `export async function ${pageReader(B)}(work: ${STORE_WORK}, page: number, pageSize: number) {`,
+          ...head,
+          `  const result = await ${openOnWork(repositoryRef(B))}.findPage(page, pageSize);`,
+          `  return ${answered(`${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs}))`, "find")};`,
+          "}",
+          "",
+        ]
+      : []),
+    ...(mounts("getById")
+      ? [
+          `/** The ${B} of \`id\`, serialized as the subtype it is. */`,
+          `export async function ${oneReader(B)}(work: ${STORE_WORK}, id: ${TT.Ids}.${B}Id) {`,
+          ...head,
+          `  const found = await ${openOnWork(repositoryRef(B))}.findById(id);`,
+          `  if (!found) ${tsNotFoundThrow(B, "id")}`,
+          `  return ${answered(`${aggregateWireRef(B)}(found${wireArgs})`, "getById")};`,
+          "}",
+          "",
+        ]
+      : []),
+  );
+}
+
+/** `<api>/<base>.routes.ts` — `GET /api/<bases>?page=&pageSize=`, the paged
+ *  polymorphic read.  Each item is the tagged union of the concretes' own
+ *  response DTOs (`{ type: "Car", …CarResponse }`), so a client reads a row's
+ *  subtype off `type` exactly as it reads any tagged union. */
+export function buildBaseRoutesFile(
+  base: EnrichedAggregateIR,
+  read: PolymorphicRead,
+  ctx: EnrichedBoundedContextIR,
+): string {
+  const B = base.name;
   // Each route declares the 403 its derived operation answers.
   const forbidden = wireStatus("forbidden", ctx.structuralErrorStatuses);
   const ops = polymorphicReadOperations(base, ctx);
@@ -466,14 +523,7 @@ export function buildBaseRoutesFile(
           `        ${forbidden}: { description: ${JSON.stringify(reasonPhrase(forbidden))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
         ]
       : [];
-  const recorded = recordsRow(base, ctx);
-  const wireArgs = `${masked.size > 0 ? ", currentUser" : ""}${recorded ? servedArg : ""}`;
-  const readName = (kind: "find" | "getById"): string => `${B}.${kind}`;
-  const list = `${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs}))`;
-  // A base read is served where the api writes it (`plan/base-reads.ts`); any
-  // other explicit route on its slot is mounted first and answers it.
-  const mounts = (kind: "find" | "getById"): boolean =>
-    ops.some((o) => o.kind === kind && servesDerivedRoute(ctx, o.method, o.path));
+  const mounts = mountedReads(base, ctx);
   const members = read.variants.map(
     (v) =>
       `${ref(tsNamed(routesModule(v.aggregate), SCHEMA_NAMES.response(v.aggregate)))}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
@@ -505,18 +555,14 @@ export function buildBaseRoutesFile(
           `      },`,
           `    }),`,
           `    async (c) => {`,
-          ...handlerHead,
-          `      const params = c.req.valid("query");`,
-          `      const result = await ${requestRepository(B)}.findPage(params.page, params.pageSize);`,
-          `      return ${kit("answer")}(c, ${recordedAnswer(list, readName("find"), `${T.requestWork}(c)`)}, 200);`,
+          `      const { page, pageSize } = c.req.valid("query");`,
+          `      return ${kit("answer")}(c, await ${readerRef(B, pageReader(B))}(${T.requestWork}(c), page, pageSize), 200);`,
           `    },`,
           `  );`,
           "",
         ]
       : []),
-    ...(mounts("getById")
-      ? byIdRouteLines(B, handlerHead, forbiddenResponse("getById"), wireArgs, readName("getById"))
-      : []),
+    ...(mounts("getById") ? byIdRouteLines(B, forbiddenResponse("getById")) : []),
     `  return app;`,
     `}`,
   );
@@ -532,24 +578,19 @@ export function buildBaseRoutesFile(
   );
 }
 
-/** The repository of base `B`, on the request's `work`. */
-const requestRepository = (B: string): string =>
-  openOnWork(repositoryRef(B), `${T.requestWork}(c)`);
-
-/** The base-read handler's opening lines: bind the principal when a gate or a
+/** A base read's opening lines: bind the principal when a gate or a
  *  mask reads it, then every concrete's list-read gate, each with the
  *  `Forbidden: find <name>` label that concrete's own route answers. */
-function baseReadHandlerHead(
+function baseReadHead(
   gates: readonly PolymorphicReadGate[],
   masked: ReadonlySet<string>,
-  pad: string,
 ): string[] {
   if (gates.length === 0 && masked.size === 0) return [];
   return [
-    `${pad}const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
+    `  const currentUser = work.caller.user ?? null;`,
     ...gates.map(
       (g) =>
-        `${pad}if (!currentUser || !(${renderModuleExpr(ladderPredicates(findLadder(g.find))[0])})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
+        `  if (!currentUser || !(${renderModuleExpr(ladderPredicates(findLadder(g.find))[0])})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
     ),
   ];
 }
@@ -557,13 +598,7 @@ function baseReadHandlerHead(
 /** `GET /api/<bases>/{id}` — TPH only: the shared table carries one identity,
  *  so a base id names exactly one row.  (TPC ids are per concrete.)  The same
  *  restrictions as the list read apply; a row they hide is a 404. */
-function byIdRouteLines(
-  B: string,
-  handlerHead: readonly string[],
-  forbiddenResponse: readonly string[],
-  wireArgs: string,
-  read: string,
-): string[] {
+function byIdRouteLines(B: string, forbiddenResponse: readonly string[]): string[] {
   return [
     `  ${T.serve}(app,`,
     `    createRoute({`,
@@ -580,11 +615,8 @@ function byIdRouteLines(
     `      },`,
     `    }),`,
     `    async (c) => {`,
-    ...handlerHead,
     `      const { id } = c.req.valid("param");`,
-    `      const found = await ${requestRepository(B)}.findById(${T.Ids}.${B}Id(id));`,
-    `      if (!found) ${tsNotFoundThrow(B, "id")}`,
-    `      return ${kit("answer")}(c, ${recordedAnswer(`${aggregateWireRef(B)}(found${wireArgs})`, read, `${T.requestWork}(c)`)}, 200);`,
+    `      return ${kit("answer")}(c, await ${readerRef(B, oneReader(B))}(${T.requestWork}(c), ${T.Ids}.${B}Id(id)), 200);`,
     `    },`,
     `  );`,
     "",

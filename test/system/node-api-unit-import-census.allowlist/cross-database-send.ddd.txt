@@ -1,2 +1,0 @@
-cross-database-send.ddd shop/shop-api/routes.ts repository billing/bill.repository
-cross-database-send.ddd shop/shop-api/routes.ts repository sales/order.repository

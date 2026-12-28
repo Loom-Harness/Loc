@@ -1,5 +1,0 @@
-auth-simple.ddd d/support-api/routes.ts repository tickets/budget.repository
-auth-simple.ddd d/support-api/routes.ts repository tickets/memo.repository
-auth-simple.ddd d/support-api/routes.ts repository tickets/note.repository
-auth-simple.ddd d/support-api/routes.ts repository tickets/ticket.repository
-auth-simple.ddd d/support-api/routes.ts repository tickets/vault.repository

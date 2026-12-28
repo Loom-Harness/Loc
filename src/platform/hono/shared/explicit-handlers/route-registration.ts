@@ -10,17 +10,9 @@ import { routesModule } from "../../../../generator/typescript/layout.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { commandHandlerKey } from "../../../../ir/plan/effect-key.js";
 import { type HatchHost, handlerHatch } from "../../../../ir/plan/handler-hatch.js";
-import {
-  bodyIsolation,
-  bodyPorts,
-  handlerNeedsCurrentUser,
-  handlerScope,
-} from "../../../../ir/plan/index.js";
+import { bodyIsolation, bodyPorts, handlerScope } from "../../../../ir/plan/index.js";
 import { handlerPatchedTypes, routedRequestSlot } from "../../../../ir/plan/request-slot.js";
-import {
-  serverDefaultedFields,
-  serverDefaultsReadPrincipal,
-} from "../../../../ir/plan/server-default.js";
+import { serverDefaultedFields } from "../../../../ir/plan/server-default.js";
 import type {
   ApiIR,
   EnrichedBoundedContextIR,
@@ -30,7 +22,6 @@ import type {
 } from "../../../../ir/types/loom-ir.js";
 import { bytesType } from "../../../../ir/util/bytes-type.js";
 import { requestRecordFor } from "../../../../ir/util/handler-contracts.js";
-import { bodyCreatesNeedCurrentUser } from "../../../../ir/util/op-gates.js";
 import { writtenPageControls } from "../../../../ir/util/paged-run.js";
 import {
   claimsDerivedCreate,
@@ -53,7 +44,7 @@ import {
   wireKey,
 } from "./request.js";
 import { type RouteAnswers, routeResponses } from "./route-answers.js";
-import { CURRENT_USER_BIND, type Handler, handlerEntryKey, handlerUserBind } from "./shared.js";
+import { type Handler, handlerEntryKey } from "./shared.js";
 
 /** One wire slot of a route: a scalar param, or a field of a request record.
  *  `wire` is the name its binding gives it (`routedWireName`), else its own.
@@ -175,7 +166,6 @@ export function bindRouteRequest(at: {
           patched: patchedTypes.has(f.name),
           default: doorDefaults.get(f.name),
         })),
-        readsPrincipal: serverDefaultsReadPrincipal(rec.fields),
       });
     } else {
       addSlot(p.name, p.type);
@@ -317,13 +307,11 @@ export function routeRegistration(at: {
 }
 
 /** The lines a route's handler opens with: each request value bound to a
- *  local, and the caller when the body reads it. */
+ *  local. */
 export interface RequestLocals {
   readonly lines: readonly string[];
   /** The handler param → the local that holds it. */
   readonly paramExprs: Map<string, string>;
-  /** The caller is bound already, for a default the door fills. */
-  readonly principalAtDoor: boolean;
 }
 
 export function requestLocals(at: {
@@ -331,13 +319,9 @@ export function requestLocals(at: {
   readonly ctx: EnrichedBoundedContextIR;
   readonly request: RouteRequest;
   readonly hatchHost: HatchHost | undefined;
-  /** Whether the route's caller is resolved. */
-  readonly hostPrincipal: boolean;
-  /** The route reaches a workflow start, which binds its own caller. */
-  readonly starts: boolean;
   readonly emitTrace: boolean;
 }): RequestLocals {
-  const { h, ctx, request, hatchHost, hostPrincipal, starts, emitTrace } = at;
+  const { h, ctx, request, hatchHost, emitTrace } = at;
   const { pathSlots, querySlots, bodySlots, headerSlots, formSlots, rawBodySlot, formBody } =
     request;
   const { materialised, bodylessCommand } = request;
@@ -420,10 +404,7 @@ export function requestLocals(at: {
     return wireToDomainExpr(wireSrc(name), type, ctx, true);
   };
   // A server-sourced default (`now()` / `currentUser.*`) is filled HERE, where
-  // the record is built: the request door, as on the derived create route.  A
-  // `currentUser.*` default reads the principal, so it is bound first.
-  const principalAtDoor = materialised.some((m) => m.kind === "record" && m.readsPrincipal);
-  if (principalAtDoor) out.push(CURRENT_USER_BIND);
+  // the record is built: the request door, as on the derived create route.
   for (const m of materialised) {
     if (m.kind === "scalar") {
       const { type } = slotOf.get(m.name)!;
@@ -447,11 +428,5 @@ export function requestLocals(at: {
     }
     paramExprs.set(m.name, DOMAIN_NAMES.ts.binding(m.name));
   }
-  // A body that reads `currentUser` (a `requires` gate — `getHandler` splices
-  // the aggregate's read gate in — or an expression) needs it bound, exactly as
-  // the workflow and aggregate routes bind it.
-  const passesOn = !h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx);
-  if (!starts && hostPrincipal && (handlerNeedsCurrentUser(h, ctx) || passesOn) && !principalAtDoor)
-    out.push(handlerUserBind(h, passesOn));
-  return { lines: out, paramExprs, principalAtDoor };
+  return { lines: out, paramExprs };
 }

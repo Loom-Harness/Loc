@@ -8,7 +8,7 @@ import type { Model } from "../../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../../src/platform/hono/v5/pins.js";
 import { writeOutRefusals } from "../../_helpers/declared-refusals.js";
 import { generateBackendFromFile, generateBackendFromSource } from "../../_helpers/generate.js";
-import { nodeFile } from "../../_helpers/node-layout.js";
+import { nodeFile, workflowText } from "../../_helpers/node-layout.js";
 import { theSystem } from "../../_helpers/system-view.js";
 
 /** The api unit's router (`<api>/routes.ts`): where the scaffolded routes live. */
@@ -657,7 +657,7 @@ language Domain { term Order { plural: Orders } }
     expect(pkg.dependencies["@hono/zod-openapi"]).toBeTruthy();
   });
 
-  it("emits a full wire-shape OrderResponse + findAll route + repo serializer", async () => {
+  it("emits a full wire-shape OrderResponse + findAll route + the repository's page read", async () => {
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
     const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
     // Response carries every aggregate field + parts + derived.
@@ -667,9 +667,7 @@ language Domain { term Order { plural: Orders } }
     expect(orderRoutes).toMatch(/total: MoneySchema/);
     // GET /orders  (the scaffolded list read).
     expect(apiRoutes(files)).toMatch(/path: "\/orders",[\s\S]+?operationId: "listOrders"/);
-    // Repository emits a serializer used by route handlers.
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
-    expect(repo).toMatch(/toWire\(order: ReadOnlyOrder\): unknown/);
     expect(repo).toMatch(
       /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: LoadedOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
@@ -933,7 +931,7 @@ language Domain { term Order { plural: Orders } }
 language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
 `;
     const files = await generateBackendFromSource(src, "node");
-    const wf = files.get("host/workflows.ts")!;
+    const wf = workflowText(files);
 
     // Zod schema for params.
     expect(wf).toMatch(/PlaceOrderRequest = z\.object\(\{[\s\S]+?customerId: UuidString/);
@@ -977,7 +975,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
 language Domain { term Customer { plural: Customers } }
 `;
     const files = await generateBackendFromSource(src, "node");
-    const wf = files.get("host/workflows.ts")!;
+    const wf = workflowText(files);
     expect(wf).toMatch(/await work\.transaction\(async \(work\) => \{/);
     // The command runs on the transaction.
     const send = wf.indexOf("dispatchAddCredit(work,");
@@ -1032,7 +1030,7 @@ language Domain { term Customer { plural: Customers } }
     
 language Domain { term Account { plural: Accounts } }
 `;
-    const wf = (await generateBackendFromSource(src, "node")).get("host/workflows.ts")!;
+    const wf = workflowText(await generateBackendFromSource(src, "node"));
     // The Cost schema is declared as a local const, with the
     // openapi("Cost") tag so it appears in /openapi.json.  Invariant
     // refinements stay outside the openapi name (see emitWireSchema).
@@ -1093,7 +1091,7 @@ language Domain { term Account { plural: Accounts } }
     
 language Domain { term Customer { plural: Customers } }
 `;
-    const wf = (await generateBackendFromSource(src, "node")).get("host/workflows.ts")!;
+    const wf = workflowText(await generateBackendFromSource(src, "node"));
     expect(wf).toMatch(/\}, "serializable"\);/);
     expect(wf).toMatch(/\}, "repeatable read"\);/);
     expect(wf).toMatch(/\}, "read uncommitted"\);/);
@@ -1269,17 +1267,12 @@ language Domain { term Order { plural: Orders } }
       expect(mw).toMatch(/return user as User;/);
     });
 
-    it("aggregate operation referencing currentUser gains a User parameter and the route threads currentUser into the call", async () => {
+    it("aggregate operation referencing currentUser gains a User parameter, which its gated function reads off the work", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
       const order = nodeFile(files, "domain/order.ts")!;
       expect(order).toMatch(/cancel\([^)]*currentUser: User[^)]*\)/);
       expect(order).toMatch(/currentUser\.role/);
-      const route = apiRoutes(files);
       const dispatch = [...files].find(([p]) => p.endsWith("orders/dispatch.ts"))![1];
-      // The context's Variables map doesn't declare `currentUser`, so the
-      // read goes through a cast (`(c as unknown as { get(k: "currentUser") … })`)
-      // — a bare `c.get("currentUser")` fails to type-check (key never).
-      expect(route).toMatch(/const currentUser = \(c as unknown as \{ get\(k: "currentUser"\)/);
       expect(dispatch).toMatch(/cancelOrder\(work, order/);
     });
 
@@ -1338,7 +1331,7 @@ language Domain { term Order { plural: Orders } }
       // the request-scoped user — mirroring the per-operation route — so a
       // failed guard raises ForbiddenError, which onError maps to 403.
       const files = await generateBackendFromSource(SRC_WORKFLOW_GUARD, "node");
-      const wf = files.get("host/workflows.ts")!;
+      const wf = workflowText(files);
       expect(wf).toContain("const currentUser = work.caller.user;");
       expect(wf).toMatch(
         /if \(!\(\(!currentUser\.isSystem\) && \(currentUser\.role === "admin"\)\)\) throw new ForbiddenError\(/,
