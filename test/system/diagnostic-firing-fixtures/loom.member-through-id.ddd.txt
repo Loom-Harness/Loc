@@ -1,0 +1,11 @@
+system S {
+  subdomain D {
+    context C {
+      aggregate Owner is optimisticallyConcurrent has crud { name: string }
+      aggregate Folder is optimisticallyConcurrent has crud {
+        owner: Owner id
+        derived ownerName: string = owner.name
+      }
+    }
+  }
+}
