@@ -680,9 +680,12 @@ function renderPartRowEntity(
  *  version)` — one opaque jsonb blob + a concurrency counter.  Mirrors the
  *  drizzle `emitDocumentTable`; no per-field / containment / pivot columns. */
 
-function documentColumnsOf(): MikroColumn[] {
+function documentColumnsOf(agg: EnrichedAggregateIR): MikroColumn[] {
+  const tenant = tenantField(agg);
   return [
     { prop: "id", mikroType: "string", tsType: "string", nullable: false, primary: true },
+    // The row's tenant stands beside the document, where SQL compares it.
+    ...(tenant ? [{ ...TENANT(tenant.name), fieldName: columnOf(tenant) }] : []),
     {
       prop: "data",
       mikroType: "json",
@@ -782,6 +785,12 @@ const TEXT = (prop: string, opts: { primary?: boolean; nullable?: boolean } = {}
   nullable: opts.nullable ?? false,
   primary: opts.primary ?? false,
 });
+
+/** A `tenant_id` column the runtime writes: the registry's id. */
+const TENANT = (
+  prop: string,
+  opts: { primary?: boolean; nullable?: boolean } = {},
+): MikroColumn => ({ ...TEXT(prop, opts), mikroType: "uuid" });
 
 const TIMESTAMPTZ = (prop: string, opts: { nullable?: boolean } = {}): MikroColumn => ({
   prop,
@@ -935,7 +944,7 @@ function builtinRowEntity(
     [
       TEXT("id", { primary: true }),
       ...(tenantField(agg)
-        ? [{ ...TEXT(tenantFieldName(agg)), fieldName: store.tenantColumn }]
+        ? [{ ...TENANT(tenantFieldName(agg)), fieldName: store.tenantColumn }]
         : []),
       ...fields,
       ...effectColumns,
@@ -997,7 +1006,7 @@ function provenanceRecordEntity(pgSchema: string | undefined): {
       TEXT("scopeId", { nullable: true }),
       TEXT("actorId", { nullable: true }),
       TEXT("parentId", { nullable: true }),
-      TEXT(RUNTIME_ROW_TENANT, { nullable: true }),
+      TENANT(RUNTIME_ROW_TENANT, { nullable: true }),
     ],
     pgSchema,
   );
@@ -1067,7 +1076,7 @@ function projectionStateColumns(proj: ProjectionIR, ctx: EnrichedBoundedContextI
   // columns and is keyed by `(tenantId, <key>)` — a composite primary key.
   const tenancy = foldTenancyFor(proj);
   if (tenancy) {
-    for (const m of tenancy.metadata) cols.push(TEXT(m.field, { primary: true }));
+    for (const m of tenancy.metadata) cols.push(TENANT(m.field, { primary: true }));
   }
   return cols;
 }
@@ -1210,7 +1219,7 @@ export function renderMikroEntities(
     const cols = tph
       ? tphRootColumns(agg, ctx, discriminated)
       : document
-        ? documentColumnsOf()
+        ? documentColumnsOf(agg)
         : embedded
           ? embeddedColumnsOf(agg, ctx)
           : columnsOf(agg, ctx);

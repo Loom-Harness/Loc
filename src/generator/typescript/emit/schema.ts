@@ -45,6 +45,7 @@ import {
   columnOf,
   ownerKeyColumn,
   referenceColumn,
+  tenantColumnType,
   valueColumn,
 } from "../../../ir/util/column-name.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
@@ -75,7 +76,7 @@ import { OUTBOX_PENDING_PREDICATE } from "../../../util/channels.js";
 import { lines as joinLines } from "../../../util/code-builder.js";
 import { lowerFirst, nestedKey, snake, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
+import { RUNTIME_ROW_TENANT, TENANT_COLUMN } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import {
@@ -256,12 +257,7 @@ export function renderSchema(
     // Document (`shape: document`): the whole aggregate is one opaque
     // jsonb blob (`id, data, version`).  No part/join tables.
     if (shape === "document") {
-      tables.push(
-        emitDocumentTable(agg.name, {
-          table: aggregateTableName(agg, ctx.aggregates),
-          schema,
-        }),
-      );
+      tables.push(emitDocumentTable(agg, ctx, { schema }));
       continue;
     }
     // Embedded (`shape: embedded`): queryable root row + one jsonb column
@@ -491,7 +487,8 @@ function emitProjectionTable(
     lines.push(`});`);
     return lines.join("\n");
   }
-  for (const m of tenancy.metadata) lines.push(`  ${m.field}: ${T.text}("${m.column}").notNull(),`);
+  for (const m of tenancy.metadata)
+    lines.push(`  ${m.field}: ${tenantColumn(m.column)}.notNull(),`);
   const keyCols = [
     ...tenancy.metadata.map((m) => `table.${m.field}`),
     `table.${proj.correlationField}`,
@@ -602,7 +599,7 @@ function emitBuiltinTable(
   const held = tenantField(agg);
   const tenant = held
     ? // Typed non-null: the tenant floor reads only rows of the caller's tenant.
-      [`  ${held.name}: ${column("text", b.tenantColumn, true)},`]
+      [`  ${held.name}: ${tenantColumn(b.tenantColumn)}.notNull(),`]
     : [];
   return [
     `export const ${tsHeldTableConst(agg, ctx)} = ${factory}("${systemTables.name[b.table]}", {`,
@@ -649,7 +646,7 @@ function provenanceTable(name: string, tableFactory: string): string {
   scopeId: ${T.text}("scope_id"),
   actorId: ${T.text}("actor_id"),
   parentId: ${T.text}("parent_id"),
-  ${RUNTIME_ROW_TENANT}: ${T.text}("tenant_id"),
+  ${RUNTIME_ROW_TENANT}: ${tenantColumn(TENANT_COLUMN)},
 }, (t) => [
   ${T.index}("provenance_records_target_idx").on(t.targetType, t.field),
   ${T.index}("provenance_records_correlation_idx").on(t.correlationId),
@@ -896,20 +893,36 @@ function emitEventLogTable(
 }
 
 function emitDocumentTable(
-  name: string,
-  /** `table` is the aggregate's table (`aggregateTableName`). */
-  options: { table: string; schema?: string },
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+  options: { schema?: string },
 ): string {
-  const tableName = options.table;
+  const tableName = aggregateTableName(agg, ctx.aggregates);
+  const tenant = tenantField(agg);
+  const indexes = extraIndexEntries({
+    entity: agg.name,
+    tableName,
+    declared: new Set(),
+    manual: undefined,
+    tenantReads: tenantReadsOf(agg, ctx),
+    fields: tenant ? [tenant] : [],
+  });
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   return [
-    `export const ${tsTableConst(name)} = ${tableFactory}("${tableName}", {`,
+    `export const ${tsTableConst(agg.name)} = ${tableFactory}("${tableName}", {`,
     `  id: ${drizzleIdColumn("id")}.primaryKey(),`,
+    // The row's tenant stands beside the document, where SQL compares it.
+    tenant && `  ${tenant.name}: ${tenantColumn(columnOf(tenant))}.notNull(),`,
     `  data: ${T.jsonb}("data").notNull(),`,
     `  ${ROW_VERSION_FIELD}: ${T.integer}("${ROW_VERSION_COLUMN}").notNull(),`,
-    `});`,
-  ].join("\n");
+    ...(indexes.length > 0 ? [`}, (table) => ({`, ...indexes, `}));`] : [`});`]),
+  ]
+    .filter((l) => l !== undefined)
+    .join("\n");
 }
+
+/** A `tenant_id` column the runtime writes, of the registry id's type. */
+const tenantColumn = (name: string): string => drizzleRuntimeColumn(tenantColumnType(), name);
 
 /** TPH shared table (aggregate-inheritance.md, sharedTable): one table for
  *  the whole hierarchy.  Columns are `id`, the `kind` discriminator, the

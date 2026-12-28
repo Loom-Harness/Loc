@@ -25,6 +25,8 @@
 import { factsFor } from "../../platform/metadata.js";
 import { snake } from "../../util/naming.js";
 import type { TypeIR } from "../types/loom-ir.js";
+import type { ColumnType } from "../types/migrations-ir.js";
+import { idColumn } from "./codec.js";
 
 /** A stored field as far as its column's name depends on it. */
 export interface ColumnField {
@@ -61,7 +63,8 @@ export function withColumnNaming<T>(as: ColumnNaming, derive: () => T): T {
   }
 }
 
-function currentNaming(): ColumnNaming {
+/** How the tables being derived name their columns. */
+export function columnNamingInForce(): ColumnNaming {
   if (naming === undefined)
     throw new Error(
       "internal: a column is named outside withColumnNaming, so its owner is unknown",
@@ -71,9 +74,15 @@ function currentNaming(): ColumnNaming {
 
 /** The column of `field`. */
 export function columnOf(field: ColumnField): string {
-  currentNaming();
+  columnNamingInForce();
   const type = field.type.kind === "optional" ? field.type.inner : field.type;
   return type.kind === "id" ? referenceColumn(field.name) : valueColumn(field.name);
+}
+
+/** The type of a `tenant_id` column the runtime declares itself: the registry's
+ *  id where a live backend owns the table, text where a frozen one does. */
+export function tenantColumnType(): ColumnType {
+  return columnNamingInForce() === "field-name" ? { kind: "text" } : idColumn();
 }
 
 /** The column of the field `name` of a declaration with `fields`.  Every row
@@ -90,7 +99,7 @@ export function columnNamed(fields: readonly ColumnField[], name: string): strin
  *  `customerId: Customer id` is `customer_id`, as `customer: Customer id` is,
  *  never `customer_id_id`. */
 export function referenceColumn(name: string): string {
-  if (currentNaming() === "field-name" || name === "id") return snake(name);
+  if (columnNamingInForce() === "field-name" || name === "id") return snake(name);
   return `${snake(name).replace(/(?<=.)_id$/, "")}_id`;
 }
 

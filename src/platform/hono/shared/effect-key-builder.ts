@@ -10,6 +10,7 @@ import { T } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE } from "../../../ir/plan/delivery.js";
 import { EFFECT_KEY_HEADER, effectKeyBase, type KeyedBase } from "../../../ir/plan/effect-key.js";
 import { lines } from "../../../util/code-builder.js";
+import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
 
 /** The base of a body a request runs: `handler` is the plan's name for it, `c`
  *  the request's context. */
@@ -54,6 +55,12 @@ export function renderEffectKeys(): string {
     `export function callerDigest(c: ${context}): string {`,
     '  const principal = (c as unknown as { get(k: "currentUser"): unknown }).get("currentUser") ?? null;',
     "  return digest(JSON.stringify(principal));",
+    "}",
+    "",
+    "/** The tenant the request's caller works in. */",
+    `export function callerTenant(c: ${context}): string | null {`,
+    `  const principal = (c as unknown as { get(k: "currentUser"): { ${PRINCIPAL_OPERATING_TENANT}?: string | null } | undefined }).get("currentUser");`,
+    `  return principal?.${PRINCIPAL_OPERATING_TENANT} ?? null;`,
     "}",
     "",
     "/** For a body a request runs: its key, told apart by handler and caller, so a",

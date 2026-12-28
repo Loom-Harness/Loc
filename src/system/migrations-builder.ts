@@ -112,10 +112,12 @@ import type {
 } from "../ir/types/migrations-ir.js";
 import {
   columnNamed,
+  columnNamingInForce,
   columnNamingOf,
   columnOf,
   leafColumn,
   ownerKeyColumn,
+  tenantColumnType,
   valueColumn,
   withColumnNaming,
 } from "../ir/util/column-name.js";
@@ -152,6 +154,7 @@ import {
 import { sqlLiteralColumnDefault, sqlRenderableExpr } from "../ir/util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../ir/util/table-step-target.js";
 import { contextView, deployableView } from "../ir/util/tenancy-view.js";
+import { tenantField } from "../ir/util/tenant-field.js";
 import {
   isValueCollectionType,
   type ValueCollectionIR,
@@ -177,6 +180,7 @@ import {
 } from "../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
 import { fieldTableName } from "../util/storage-names.js";
+import { TENANT_COLUMN } from "../util/tenant-names.js";
 import { callerCopyRenames } from "./caller-copy-renames.js";
 import { systemForSchema } from "./deployable-view.js";
 import {
@@ -371,7 +375,7 @@ export function schemaFromModule(
       return [
         withLineageColumns(
           agg,
-          documentTableForAggregate(aggregateTableName(agg, pool), module.name),
+          documentTableForAggregate(agg, aggregateTableName(agg, pool), module.name),
         ),
       ];
     }
@@ -788,8 +792,9 @@ function outboxTableShape(ownerModule: string, t: SystemTables): TableShape {
       // defaulted, so an existing `_outbox` reaches this shape by added
       // columns alone.
       ...DELIVERY_COLUMNS.map((c) => ({
-        name: c.name,
-        type: { kind: c.type } as ColumnType,
+        ...(c.name === TENANT_COLUMN
+          ? outboxTenantColumn(t)
+          : { name: c.name, type: { kind: c.type } as ColumnType }),
         nullable: c.nullable,
       })),
     ],
@@ -816,6 +821,14 @@ function outboxTableShape(ownerModule: string, t: SystemTables): TableShape {
       },
     ],
   };
+}
+
+/** The outbox's tenant column: a frozen backend keeps the `tenant` text its relay
+ *  spells. */
+function outboxTenantColumn(t: SystemTables): Pick<ColumnShape, "name" | "type"> {
+  return t === FROZEN_SYSTEM_TABLES
+    ? { name: "tenant", type: { kind: "text" } }
+    : { name: TENANT_COLUMN, type: idColumnType() };
 }
 
 /** The results of sends to another database: one row per effect key
@@ -950,7 +963,7 @@ function auditTableShape(ownerModule: string): TableShape {
     ownerModule,
     columns: AUDIT_RECORD_COLUMNS.map((c) => ({
       name: c.column,
-      type: { kind: c.type } as ColumnShape["type"],
+      type: c.column === TENANT_COLUMN ? tenantColumnType() : ({ kind: c.type } as ColumnType),
       nullable: c.nullable,
     })),
     primaryKey: [AUDIT_RECORDS_PK],
@@ -1002,7 +1015,7 @@ function provenanceTableShape(ownerModule: string): TableShape {
       { name: "parent_id", type: { kind: "text" }, nullable: true },
       // The tenant that owns the written row, null for a row no tenant owns.  The
       // frozen backends' writers leave it null (a listed difference).
-      { name: "tenant_id", type: { kind: "text" }, nullable: true },
+      { name: TENANT_COLUMN, type: tenantColumnType(), nullable: true },
     ],
     primaryKey: ["trace_id"],
     foreignKeys: [],
@@ -1094,7 +1107,7 @@ function projectionTableShape(
   const tenancy = foldTenancyFor(proj);
   if (tenancy) {
     for (const m of tenancy.metadata)
-      columns.push({ name: m.column, type: { kind: "text" }, nullable: false });
+      columns.push({ name: m.column, type: tenantColumnType(), nullable: false });
   }
   const tenantKey = tenancy?.metadata.map((m) => m.column) ?? [];
   return {
@@ -1264,18 +1277,26 @@ function embeddedTableForAggregate(
 
 /** Document-shaped aggregate (`shape: document`): the whole aggregate
  *  tree is one JSON document, so the table is the canonical document
- *  triple — `id` (PK), `data` (the serialised tree, JSONB), and `row_version`
+ *  triple — `id` (PK), the row's `tenant_id` on tenant data, `data` (the serialised tree, JSONB), and `row_version`
  *  (the `versioned` optimistic-concurrency counter, `ROW_VERSION_COLUMN`; invariant §2.2#1 —
  *  the document is written and concurrency-checked as one unit).  No part
  *  or join tables: contained parts live inside `data`, and cross-aggregate
  *  `X id` / `X id[]` references stay references but ride inside `data` as
  *  id strings / arrays. */
-function documentTableForAggregate(tableName: string, ownerModule: string): TableShape {
+function documentTableForAggregate(
+  agg: AggregateIR,
+  tableName: string,
+  ownerModule: string,
+): TableShape {
+  const tenant = columnNamingInForce() === "field-name" ? undefined : tenantField(agg);
   return {
     name: tableName,
     ownerModule,
     columns: [
       { name: "id", type: idColumnType(), nullable: false },
+      // The row's tenant stands beside the document, where SQL compares it; a
+      // frozen backend keeps it inside.
+      ...(tenant ? [{ name: columnOf(tenant), type: idColumnType(), nullable: false }] : []),
       { name: "data", type: { kind: "json" }, nullable: false },
       // Seeded at 1 like every other table's counter, so an insert path that
       // omits it (a raw seed row) does not violate NOT NULL.

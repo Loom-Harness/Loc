@@ -90,7 +90,7 @@ describe("the tenant purge", () => {
       ),
     );
     expect(p!.columns.get("listings")).toContain("tenant_id");
-    expect(names(p!.purged)).toEqual(["invoices"]);
+    expect(names(p!.purged)).toEqual(["__idempotency_key", "invoices"]);
     expect(names(p!.kept)).toEqual(expect.arrayContaining(["listings", "orgs", "audit_records"]));
     // An author's own `AuditRecord` is not the audit trail.
     expect(p!.aged).not.toContain("audit_records");

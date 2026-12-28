@@ -60,6 +60,7 @@
 import { OUTBOX_RETENTION_DEFAULT_DAYS, OUTBOX_RETENTION_ENV } from "../../util/channels.js";
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import { SYSTEM_TABLE_PLACEMENT } from "../../util/system-table-placement.js";
+import { TENANT_COLUMN } from "../../util/tenant-names.js";
 import type { DeployableIR, ExprIR, SystemIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { apiResourceBindings } from "../util/api-resource-binding.js";
 import { walkWorkflowStmtExprsDeep } from "../util/walk.js";
@@ -232,7 +233,7 @@ export const IDEMPOTENCY_PURGE_MS = 10 * 60_000;
 /** One column of `_idempotency_key`. */
 export interface IdempotencyColumn {
   readonly name: string;
-  readonly type: "text" | "int" | "datetime";
+  readonly type: "text" | "uuid" | "int" | "datetime";
   readonly nullable: boolean;
   readonly default?: string;
 }
@@ -242,6 +243,8 @@ export const IDEMPOTENCY_COLUMNS: readonly IdempotencyColumn[] = [
   /** A hash of the caller's principal: two users or tenants never share a key. */
   { name: "scope", type: "text", nullable: false },
   { name: "key", type: "text", nullable: false },
+  /** The tenant the request worked in; null outside one. */
+  { name: TENANT_COLUMN, type: "uuid", nullable: true },
   /** A hash of the method, the path and the body. */
   { name: "request_hash", type: "text", nullable: false },
   /** The stored answer; null while the first request runs. */

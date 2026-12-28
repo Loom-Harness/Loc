@@ -51,8 +51,6 @@ function tenantPredicate(t: TenantTable): string {
   switch (t.tenant.kind) {
     case "column":
       return is(`${quoted(t.tenant.column)}::text`);
-    case "document":
-      return is(`"data"->>'${t.tenant.field}'`);
     case "owner":
       return `${quoted(t.tenant.column)} IN (SELECT "id" FROM ${tableSql(t.tenant.owner)} WHERE ${tenantPredicate(t.tenant.owner)})`;
   }
@@ -513,7 +511,7 @@ export function renderParkedStore(outbox: string): string {
     `  reason: string | null;`,
     `}`,
     ``,
-    `const UNOWNED = "tenant IS NULL AND dead_at IS NOT NULL";`,
+    `const UNOWNED = "tenant_id IS NULL AND dead_at IS NOT NULL";`,
     ``,
     `export async function listParked(conn: ${db}): Promise<Parked[]> {`,
     `  const found = await ${on}.execute(${sql}\`select id::text as id, type as event, destination as listener, attempts, occurred_at, last_error as reason from \${${table}} where \${${sql}.raw(UNOWNED)} order by occurred_at, id\`);`,

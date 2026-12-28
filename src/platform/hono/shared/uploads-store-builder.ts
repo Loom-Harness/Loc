@@ -19,6 +19,7 @@ import {
   UPLOAD_RECHECK_HOURS,
 } from "../../../ir/plan/upload-records.js";
 import { lines } from "../../../util/code-builder.js";
+import { TENANT_COLUMN } from "../../../util/tenant-names.js";
 
 /** A query: literal SQL chunks and the parameters between them. */
 type Query = readonly (string | { readonly p: string })[];
@@ -50,7 +51,7 @@ export function renderUploadStore(usingMikro: boolean, tables: SystemTables): st
     "/** Record an upload, before its bytes are stored. */",
     `export async function recordUpload(db: ${TT.Db}, key: string, tenant: string | null): Promise<void> {`,
     `  ${conn}`,
-    `  await ${run([`insert into ${t} (key, tenant) values (`, { p: "key" }, ", ", { p: "tenant" }, ")"])};`,
+    `  await ${run([`insert into ${t} (key, ${TENANT_COLUMN}) values (`, { p: "key" }, ", ", { p: "tenant" }, ")"])};`,
     "}",
     "",
     `/** Is \`key\` an upload older than ${UPLOAD_ATTACH_HOURS} hours that no look saw a row hold? */`,

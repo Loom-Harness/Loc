@@ -5,7 +5,7 @@
 
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { persistedTablesOf } from "../../src/ir/validate/checks/table-name-checks.js";
+import { persistedTablesOf } from "../../src/ir/plan/context-tables.js";
 import { RUNTIME_TABLES } from "../../src/util/runtime-tables.js";
 import { loadExampleModel, repoRoot, toLoomModel } from "../_helpers/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";

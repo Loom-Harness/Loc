@@ -22,6 +22,7 @@
 // `derivedFileTables` for the rest.
 
 import { SYSTEM_TABLE_PLACEMENT } from "../../util/system-table-placement.js";
+import { TENANT_COLUMN } from "../../util/tenant-names.js";
 import type { BoundedContextIR, DeployableIR, SystemIR } from "../types/loom-ir.js";
 import { servesFiles } from "./file-columns.js";
 
@@ -34,7 +35,7 @@ export const UPLOAD_RECHECK_HOURS = 1;
 
 export interface UploadColumn {
   readonly name: string;
-  readonly type: "text" | "datetime";
+  readonly type: "text" | "uuid" | "datetime";
   readonly nullable: boolean;
   readonly default?: string;
 }
@@ -43,7 +44,7 @@ export interface UploadColumn {
 export const UPLOAD_COLUMNS: readonly UploadColumn[] = [
   { name: "key", type: "text", nullable: false },
   /** The tenant that uploaded it; null outside tenancy. */
-  { name: "tenant", type: "text", nullable: true },
+  { name: TENANT_COLUMN, type: "uuid", nullable: true },
   { name: "uploaded_at", type: "datetime", nullable: false, default: "now()" },
   /** The look that found no row holding it. */
   { name: "unheld_at", type: "datetime", nullable: true },

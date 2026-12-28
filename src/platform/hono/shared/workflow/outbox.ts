@@ -30,6 +30,7 @@ import {
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../../util/channels.js";
+import { RUNTIME_ROW_TENANT } from "../../../../util/tenant-names.js";
 import { pgIsolationLevel } from "../command-entry.js";
 import { reviveTs } from "../json-revive.js";
 import { OUTBOX, renderExprWithParams, settlingUnit } from "./shared.js";
@@ -367,7 +368,7 @@ function emitDeliveryTable(
   out.push(`      destination: t.destination,`);
   out.push(`      orderKey: key === undefined || key === null ? null : String(key),`);
   if (carriesOrigin) {
-    out.push(`      tenant: origin?.tenant ?? null,`);
+    out.push(`      ${RUNTIME_ROW_TENANT}: origin?.tenant ?? null,`);
     out.push(`      origin,`);
   }
   out.push(`    };`);
@@ -534,14 +535,14 @@ function emitDeliveryRelay(
   if (entersTenants) {
     out.push(
       `      const refused = err as { refusedTenant?: string; refusedState?: string } | null;`,
-      `      const named = refused?.refusedTenant === undefined ? error : ${T.sql}\`case when \${${T.schema}.${OUTBOX}.tenant} is null then \${error + " (tenant " + JSON.stringify(refused.refusedTenant) + ")"} else \${error} end\`;`,
+      `      const named = refused?.refusedTenant === undefined ? error : ${T.sql}\`case when \${${T.schema}.${OUTBOX}.${RUNTIME_ROW_TENANT}} is null then \${error + " (tenant " + JSON.stringify(refused.refusedTenant) + ")"} else \${error} end\`;`,
     );
   }
   if (stamps) {
     out.push(
       `      const bound = TENANT_BOUND.get(row.destination);`,
       `      const own = bound !== undefined && refused?.refusedTenant === String(row.payload[bound]);`,
-      `      const parkedUnder = dead && own && refused?.refusedState === "closed" ? { tenant: ${T.sql}\`coalesce(\${${T.schema}.${OUTBOX}.tenant}, \${refused.refusedTenant})\` } : {};`,
+      `      const parkedUnder = dead && own && refused?.refusedState === "closed" ? { ${RUNTIME_ROW_TENANT}: ${T.sql}\`coalesce(\${${T.schema}.${OUTBOX}.${RUNTIME_ROW_TENANT}}, \${refused.refusedTenant})\` } : {};`,
     );
   }
   out.push(

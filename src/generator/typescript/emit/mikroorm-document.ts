@@ -24,10 +24,12 @@ import { removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderModuleType } from "../render-module-expr.js";
 import {
-  docType,
   docTypeAlias,
   documentCapabilityBody,
+  documentFromRow,
+  documentInsert,
   documentRunMethods,
+  documentUpdate,
   entityFromDocFn,
   entityToDocFn,
   findPredicate,
@@ -35,6 +37,7 @@ import {
   inMemoryPagedTailLines,
   PAGED_TAIL_PARAMS,
   pagedReturnType,
+  storedDocumentFn,
 } from "../repository-document-builder.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
@@ -96,10 +99,7 @@ export function renderMikroDocumentRepository(
   const emitsDelete = !!canonicalDestroy(agg);
   // Root rehydrate — a versioned root takes the authoritative `version` COLUMN
   // (the blob copy lags a write), matching the drizzle document path.
-  const fromDocOf = (rowVar: string): string =>
-    versioned
-      ? `${N.stem(agg.name)}FromDoc(this.#work, ${rowVar}.data as ${docType(agg.name)}, ${rowVar}.${ROW_VERSION_FIELD})`
-      : `${N.stem(agg.name)}FromDoc(this.#work, ${rowVar}.data as ${docType(agg.name)})`;
+  const fromDocOf = (rowVar: string): string => documentFromRow(agg, rowVar);
   // In-app capability predicate over a rehydrated aggregate (soft-delete /
   // tenancy).  On `shape: document` the filter CANNOT be pushed into the query
   // — the row is one opaque jsonb blob — so it is evaluated over the
@@ -234,10 +234,14 @@ export function renderMikroDocumentRepository(
   // failed while drizzle passed.
   // Property SHORTHAND when unaudited (`data`, not `data: data`) so an
   // aggregate with no lifecycle stamps emits byte-identically to before.
-  const docData = docAudited ? `data: ${stampInsertCall(agg, "data", workStamp())}` : "data";
-  const updateData = stampsOnUpdate(agg)
-    ? `data: ${stampDocumentUpdateData(agg, "data", workStamp())}`
-    : "data";
+  const docData = documentInsert(
+    agg,
+    docAudited ? stampInsertCall(agg, "data", workStamp()) : "data",
+  );
+  const updateData = documentUpdate(
+    agg,
+    stampsOnUpdate(agg) ? stampDocumentUpdateData(agg, "data", workStamp()) : "data",
+  );
   const saveLines = versioned
     ? [
         `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
@@ -338,6 +342,7 @@ export function renderMikroDocumentRepository(
     ...agg.parts.flatMap((p) => [docTypeAlias(p, false, agg.name, ctx), ""]),
     entityToDocFn(agg, agg, ctx),
     "",
+    ...storedDocumentFn(agg),
     ...agg.parts.flatMap((p) => [entityToDocFn(agg, p, ctx), ""]),
     entityFromDocFn(agg, agg, agg.name, ctx),
     "",

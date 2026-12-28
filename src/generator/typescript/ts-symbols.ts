@@ -144,6 +144,7 @@ const TS_SYM = {
   openOrgs: tsNamed(NODE_MODULES.orgStore, "openOrgs"),
   openInbox: tsNamed(NODE_MODULES.inboxStore, "openInbox"),
   callerDigest: tsNamed(NODE_MODULES.effectKeys, "callerDigest"),
+  callerTenant: tsNamed(NODE_MODULES.effectKeys, "callerTenant"),
   requestKeyBase: tsNamed(NODE_MODULES.effectKeys, "requestKeyBase"),
   messageKeyBase: tsNamed(NODE_MODULES.effectKeys, "messageKeyBase"),
   runSent: tsNamed(NODE_MODULES.effectKeys, "runSent"),

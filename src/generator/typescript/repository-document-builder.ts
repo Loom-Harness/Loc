@@ -19,6 +19,7 @@ import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { directParentName } from "../../ir/util/containment-parent.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
+import { tenantField } from "../../ir/util/tenant-field.js";
 import { lines } from "../../util/code-builder.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { desugarAuthzFilterInApp } from "../_expr/authz-filter-inapp.js";
@@ -125,16 +126,14 @@ export function buildDocumentRepositoryFile(
   // Lifecycle stamps land on the doc payload at INSERT — see the save()
   // comment below for why only the insert branch stamps.
   const audited = aggregateIsAudited(agg);
-  const updateData = stampsOnUpdate(agg)
-    ? `data: ${stampDocumentUpdateData(agg, "data", STAMP)}`
-    : "data";
+  const updateData = documentUpdate(
+    agg,
+    stampsOnUpdate(agg) ? stampDocumentUpdateData(agg, "data", STAMP) : "data",
+  );
   const emitsDelete = !!canonicalDestroy(agg);
   // Root rehydrate call — a versioned root takes the authoritative `version`
   // COLUMN (`<rowVar>.version`), not the stale blob copy (see entityFromDocFn).
-  const fromDocOf = (rowVar: string): string =>
-    versioned
-      ? `${N.stem(agg.name)}FromDoc(this.#work, ${rowVar}.data as ${docType(agg.name)}, ${rowVar}.${ROW_VERSION_FIELD})`
-      : `${N.stem(agg.name)}FromDoc(this.#work, ${rowVar}.data as ${docType(agg.name)})`;
+  const fromDocOf = (rowVar: string): string => documentFromRow(agg, rowVar);
 
   // Declared finds PLUS the query-time projections sourced from this aggregate.
   // A query-time projection route calls `repo.<projName>()` by name, and it does
@@ -236,7 +235,7 @@ export function buildDocumentRepositoryFile(
       // tenant and was invisible to every principal INCLUDING ITS CREATOR — the
       // read filter is correct, and `"" === currentUser.tenantId` is false, so a
       // 201 create was followed by a 404 on every read, update and destroy.
-      `        await tx.insert(${T.schema}.${tableName}).values({ id: aggregate.id as string, ${audited ? `data: ${stampInsertCall(agg, "data", STAMP)}` : "data"}, ${ROW_VERSION_FIELD}: 1 });`,
+      `        await tx.insert(${T.schema}.${tableName}).values({ id: aggregate.id as string, ${documentInsert(agg, audited ? stampInsertCall(agg, "data", STAMP) : "data")}, ${ROW_VERSION_FIELD}: 1 });`,
       versioned && savedVersionOnInsert("        "),
       `      } else {`,
       ...(versioned
@@ -291,6 +290,7 @@ export function buildDocumentRepositoryFile(
     ...agg.parts.flatMap((p) => [docTypeAlias(p, false, agg.name, ctx), ""]),
     entityToDocFn(agg, agg, ctx),
     "",
+    ...storedDocumentFn(agg),
     ...agg.parts.flatMap((p) => [entityToDocFn(agg, p, ctx), ""]),
     entityFromDocFn(agg, agg, agg.name, ctx),
     "",
@@ -317,6 +317,45 @@ export function buildDocumentRepositoryFile(
 }
 
 // --- find methods (in-memory over rehydrated documents) -------------------
+
+/** The aggregate of a stored row: its document, with the tenant and the version its
+ *  own columns hold. */
+export function documentFromRow(agg: EnrichedAggregateIR, row: string): string {
+  const type = docType(agg.name);
+  const tenant = tenantField(agg)?.name;
+  const data = tenant
+    ? `{ ...(${row}.data as Omit<${type}, ${JSON.stringify(tenant)}>), ${tenant}: ${row}.${tenant} } as ${type}`
+    : `${row}.data as ${type}`;
+  const version = rowVersionGuarded(agg) ? `, ${row}.${ROW_VERSION_FIELD}` : "";
+  return `${N.stem(agg.name)}FromDoc(this.#work, ${data}${version})`;
+}
+
+const storedDocument = (agg: AggregateIR): string => `${N.stem(agg.name)}StoredDoc`;
+
+/** The members an insert writes for the document `data`: the tenant of the row
+ *  goes to its own column and is not repeated in the document. */
+export function documentInsert(agg: AggregateIR, data: string): string {
+  if (tenantField(agg)) return `...${storedDocument(agg)}(${data})`;
+  return data === "data" ? "data" : `data: ${data}`;
+}
+
+/** The members an update writes: a row never changes its tenant. */
+export function documentUpdate(agg: AggregateIR, data: string): string {
+  if (tenantField(agg)) return `data: ${storedDocument(agg)}(${data}).data`;
+  return data === "data" ? "data" : `data: ${data}`;
+}
+
+/** `<agg>StoredDoc`: the tenant and the document as the row stores them. */
+export function storedDocumentFn(agg: AggregateIR): string[] {
+  const tenant = tenantField(agg)?.name;
+  if (!tenant) return [];
+  return [
+    `function ${storedDocument(agg)}({ ${tenant}, ...data }: ${docType(agg.name)}) {`,
+    `  return { ${tenant}, data };`,
+    "}",
+    "",
+  ];
+}
 
 /** One `run<Retrieval>` per context retrieval over a `shape: document`
  *  aggregate, on either adapter — `loadLines` is the adapter's id-ordered
@@ -614,7 +653,7 @@ function documentFindMethod(
     // everywhere else — caught by the wire golden, not by any assertion.  `id`
     // is the primary key, so this is an index scan, not a sort.
     `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).orderBy(${T.schema}.${tableName}.id));`,
-    `    const all = rows.map((r) => ${N.stem(agg.name)}FromDoc(this.#work, r.data as ${docType(agg.name)}${rowVersionGuarded(agg) ? `, r.${ROW_VERSION_FIELD}` : ""}));`,
+    `    const all = rows.map((r) => ${documentFromRow(agg, "r")});`,
   ];
   // `find … paged` — the route is built for the paged contract, so the
   // repository has to answer it (F2-CB-C1).  The match set is the same
