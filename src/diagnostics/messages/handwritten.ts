@@ -1,5 +1,6 @@
 // The `handwritten` family of the diagnostic-message catalog: what a hand-written
-// `extern` implementation of a node project may not do (`docs/extern.md`).
+// `extern` implementation of a node project may not do, and where `extern` may stand
+// in the model (`docs/extern.md`).
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -7,7 +8,7 @@
 // key filed under the wrong family.
 
 /** The code first-segments this family owns. */
-export const segments = ["handwritten"] as const;
+export const segments = ["handwritten", "extern"] as const;
 
 export interface Taken {
   /** The name taken, `*` when the file takes the module whole. */
@@ -46,4 +47,20 @@ export const messages = {
     `imports '${p.from}': an answer written through it is not serialized or masked. Return the value; the generated route answers it. For a type alone, \`import type\` is allowed.`,
   "loom.handwritten-cast-refused": (p: { readonly type: string; readonly calls: string }) =>
     `casts a row to \`${p.type}\`: only a generated function makes one, after its gate. Save what the function returns${listed(": ", p.calls)}.`,
+
+  // ----------------------------------------------------------------------
+  // src/language/validators — `extern` in the model
+  // ----------------------------------------------------------------------
+  "loom.extern-handler-has-body": (p: { kind: unknown; name: unknown }) =>
+    `extern ${p.kind} '${p.name}': it has no body — the implementation is a scaffold-once, user-owned file the generated wrapper calls after the header's 'requires' gates pass. Move this statement into that file (a gate into the header: 'extern requires <expr>;'), or drop 'extern' to write the handler in Loom.`,
+  "loom.extern-on-private-operation": (p: { name: unknown; opName: unknown }) =>
+    `aggregate '${p.name}' operation '${p.opName}': 'extern' isn't valid on a private operation. ` +
+    `Private operations are callable only from inside the aggregate, so there's nowhere for an external handler to plug in. Make the operation public, or drop 'extern'.`,
+  "loom.extern-body-not-precondition": (p: { name: unknown; opName: unknown; kind: unknown }) =>
+    `aggregate '${p.name}' operation '${p.opName}': an 'extern' body may only contain 'precondition' statements (found '${p.kind}'). ` +
+    `The user-supplied handler owns mutation, emit, and any other logic — leave the .ddd body to the checks that run before it, and write a 'requires' gate in the header.`,
+  "loom.extern-component-has-body": (p: { name: unknown; externPath: unknown }) =>
+    `Extern component '${p.name}' must not declare a 'body:' — its rendering is owned by the hand-written module at '${p.externPath}'. Remove the body, or drop 'extern from' to make it a normal component.`,
+  "loom.extern-function-shadows-stdlib": (p: { name: unknown }) =>
+    `extern function '${p.name}' shadows a walker-stdlib primitive.  Pick a different name.`,
 };

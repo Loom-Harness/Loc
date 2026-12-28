@@ -38,11 +38,13 @@ describe("this-relative op-form seeding", () => {
     const tsx = files.get("web/src/components/OrderPanel.tsx");
     expect(tsx, "OrderPanel component generated").toBeDefined();
     // The dialog takes the typed record prop…
-    expect(tsx!).toMatch(/function ConfirmOrderDialog\(\{ mutation, record \}/);
+    expect(tsx!).toMatch(/function ConfirmOrderDialog\(\{ mutation, id, record \}/);
     expect(tsx!).toMatch(/record:\s*OrderResponse/);
     // …seeds defaultValues from it, and the call site passes the instance.
     expect(tsx!).toMatch(/defaultValues:\s*\{[^}]*memo:\s*record\.customerId/);
-    expect(tsx!).toMatch(/<ConfirmOrderDialog mutation=\{ confirm \} record=\{ order \} \/>/);
+    expect(tsx!).toMatch(
+      /<ConfirmOrderDialog mutation=\{ confirm \} id=\{ order\.id \} record=\{ order \} \/>/,
+    );
     // Response type imported.
     expect(tsx!).toMatch(
       /import (?:type )?\{[^}]*\bOrderResponse\b[^}]*\} from "\.\.\/api\/order"/,
@@ -93,7 +95,7 @@ describe("this-relative op-form seeding", () => {
     // The call site passes the RENDERED lambda binding (non-null-asserted), not the
     // raw source name `o` (undefined in the emitted scope).
     expect(tsx!).toMatch(
-      /<ConfirmOrderDialog mutation=\{ confirm \} record=\{ order\.data! \} \/>/,
+      /<ConfirmOrderDialog mutation=\{ confirm \} id=\{ id \?\? "" \} record=\{ order\.data! \} \/>/,
     );
     // The Response type the record prop is typed as is imported (the shell
     // imports it for component params only, not data-lambda bindings).

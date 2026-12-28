@@ -11,7 +11,8 @@
 //               declared status, a body matching its schema.  Binding.
 //   convention  Loom conventions a foreign server need not follow (the
 //               problem `code` naming the rule, a problem `code` on a
-//               framework fault).  Reported only.
+//               framework fault; an OpenAPI document of its own that
+//               describes every success answer).  Reported only.
 //
 // A probe that fails for a reason already filed is listed as an expected
 // failure with its issue; one that passes again is a stale expectation and
@@ -22,6 +23,7 @@
 import { type PromiseId, promiseDef } from "../ir/plan/promises.js";
 import type { NotProbed, OpenApiDoc, ProbeSet, Unprobed } from "./probes.js";
 import { type Exchange, type ProbeResult, type RunEnv, runProbes } from "./run.js";
+import { servedDocumentGaps } from "./served-document.js";
 import { type Finding, findingKey, type SweepReport, type SweepRule } from "./sweep.js";
 import { checkExchange, type WireViolation } from "./wire.js";
 
@@ -191,7 +193,12 @@ export interface GateArgs {
   readonly openapi: OpenApiDoc;
   readonly env: RunEnv;
   readonly expected?: readonly ExpectedFailure[];
+  /** The server's own OpenAPI document, when it serves one. */
+  readonly served?: OpenApiDoc;
 }
+
+/** What a convention note about the server's own document starts with. */
+export const SERVED_DOCUMENT_NOTE = "served document: ";
 
 export async function runGate(args: GateArgs): Promise<GateReport> {
   const exchanges: Exchange[] = [];
@@ -235,6 +242,9 @@ export async function runGate(args: GateArgs): Promise<GateReport> {
         (x) =>
           `${x.probe} ${x.method} ${x.path}: a ${x.status} that is not application/problem+json`,
       ),
+    ...(args.served ? servedDocumentGaps(args.served, args.openapi) : []).map(
+      (gap) => `${SERVED_DOCUMENT_NOTE}${gap}`,
+    ),
   ];
   const summary = (tier: "model" | "oracle"): TierSummary => {
     const own = counted.filter((r) => r.tier === tier);

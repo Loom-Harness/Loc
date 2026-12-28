@@ -59,20 +59,22 @@ const STAGE2 = `
 `;
 
 describe("React variant-`match await` (MVU Stage 2)", () => {
-  it("emits an async submit handler that awaits, reifies the error, and switches on result.type", async () => {
+  it("emits an async submit handler that awaits, reifies the error, and switches on the result", async () => {
     const files = await generateSystemFiles(STAGE2);
     const tsx = files.get("web/src/pages/order-detail.tsx")!;
     expect(tsx).toBeDefined();
 
-    // The handler is async so it can `await`.
+    // The handler is async so it can `await`, and its control waits with it.
     expect(tsx).toContain("const submit = useAction(async () =>");
-    // The mutation is hoisted off the route id and awaited.
-    expect(tsx).toContain('const placeOrder = usePlaceOrder(id ?? "");');
-    expect(tsx).toContain("result = await placeOrder.mutateAsync({});");
-    // A caught ApiError is reified into the error variant (its `type` re-stamped
-    // to the statically-known error tag — the backend overwrote it with the URI).
+    expect(tsx).toContain("disabled={submit.busy} aria-busy={submit.busy}");
+    // The mutation is hoisted, and names the route's record when it is pressed.
+    expect(tsx).toContain("const placeOrder = usePlaceOrder();");
+    expect(tsx).toContain('result = await placeOrder.press({ id: id ?? "" }).send({});');
+    // A caught ApiError is reified into the error variant its problem `type` names;
+    // any other failure is shown and matches no arm.
     expect(tsx).toContain('if (problem?.type === "/errors/failed") {');
     expect(tsx).toContain('type: "Failed" } as PlaceOrderResponse;');
+    expect(tsx).toContain("showRefusalToast(e);");
     // Discriminant switch with a case per variant, each binding the narrowed value.
     expect(tsx).toContain("switch (result?.type) {");
     expect(tsx).toContain('case "Order": {');
@@ -84,7 +86,7 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
     // The page imports ApiError + the union response type, and binds the route id.
     expect(tsx).toContain('import { ApiError } from "../api/client";');
     expect(tsx).toContain('import { PlaceOrderResponse } from "../api/order";');
-    expect(tsx).toContain("const { id } = useParams");
+    expect(tsx).toContain('const { id = "" } = useParams');
   });
 
   it("mutation hook returns the parsed union; the api module emits the discriminated DTO", async () => {
@@ -93,7 +95,7 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
     expect(api).toBeDefined();
 
     // The union-returning op hook parses + RETURNS the discriminated union.
-    expect(api).toContain("export function usePlaceOrder(id: string) {");
+    expect(api).toContain("export function usePlaceOrder() {");
     expect(api).toContain("return PlaceOrderResponse.parse(response);");
     // The discriminated-union DTO: success variant extends its response schema,
     // the error variant is its own tagged object.
@@ -165,12 +167,10 @@ describe("React variant-`match await` — multiple error variants", () => {
 
     // The reify inspects the ProblemDetails `type` URI and selects the tag — NOT
     // a single blind re-stamp — so both error arms route correctly.
-    expect(tsx).toMatch(
-      /problem\?\.type === "\/errors\/failed"\) \{\s*result = \{ \.\.\.problem, type: "Failed" \} as ConfirmOrderResponse;/,
-    );
-    expect(tsx).toMatch(
-      /problem\?\.type === "\/errors\/declined"\) \{\s*result = \{ \.\.\.problem, type: "Declined" \} as ConfirmOrderResponse;/,
-    );
+    expect(tsx).toContain('if (problem?.type === "/errors/failed") {');
+    expect(tsx).toContain('type: "Failed" } as ConfirmOrderResponse;');
+    expect(tsx).toContain('} else if (problem?.type === "/errors/declined") {');
+    expect(tsx).toContain('type: "Declined" } as ConfirmOrderResponse;');
     // Every variant (success + both errors) gets a switch case.
     expect(tsx).toContain('case "Order": {');
     expect(tsx).toContain('case "Failed": {');

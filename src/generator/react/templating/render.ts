@@ -53,8 +53,7 @@ interface SessionBinding {
   readonly line: string;
 }
 
-/** Render `src/App.tsx` — routing + provider chain + sidebar — and say whether it
- *  imports `src/lib/page-per-path.tsx`. */
+/** Render `src/App.tsx` — routing + provider chain + sidebar. */
 export function renderAppShell(
   aggs: readonly import("./preparers/app-shell.js").AppShellAggregate[],
   workflows: readonly { readonly name: string }[],
@@ -147,7 +146,7 @@ export function renderAppShell(
   /** Set on a ui with public pages; `shell` when one of them renders in the
    *  generated shell. */
   publicPages: { shell: boolean; liveVisitors: boolean } | undefined = undefined,
-): { app: string; importsPagePerPath: boolean } {
+): string {
   const shellVisitors = uiFrame === undefined && (publicPages?.shell ?? false);
   const vm = prepareAppShellVM(
     aggs,
@@ -168,7 +167,6 @@ export function renderAppShell(
     localeSwitchable,
     subframes?.routes ?? [],
     shellVisitors,
-    !isBuiltinFrozenPack(pack.manifest?.name),
   );
   // Each layout binds `currentUser` when its markup reads it.  The generated
   // shell under a public page always does: it offers Sign in or Sign out.
@@ -193,6 +191,8 @@ export function renderAppShell(
   ].flatMap((s) => s.hook ?? []);
   const app = pack.render("app-shell", {
     hasRealtimeHandlers,
+    // `page-per-path.ts`; a frozen pack keeps a page mounted across records.
+    pagesPerPath: !isBuiltinFrozenPack(pack.manifest?.name),
     ...vm,
     ...(tenantSwitchable
       ? {
@@ -243,13 +243,10 @@ export function renderAppShell(
       (subframes?.layouts ?? []).some((l) => l.usesNavigate),
     routerPackage: ROUTER_PACKAGE,
   });
-  return {
-    app: unshadowPages(
-      app,
-      vm.lazyPages.map((p) => p.specifier),
-    ),
-    importsPagePerPath: vm.importsPagePerPath ?? false,
-  };
+  return unshadowPages(
+    app,
+    vm.lazyPages.map((p) => p.specifier),
+  );
 }
 
 /** Render `src/main.tsx` — provider chain + React-Query client.

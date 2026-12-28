@@ -1,0 +1,26 @@
+system S {
+  subdomain D { context Seats has handlers {
+    valueObject Place { row: string }
+    aggregate Seat has crud { at: Place }
+  } }
+  subdomain E { context Shelves has handlers {
+    valueObject Place { shelf: string }
+    aggregate Shelf has crud { at: Place }
+  } }
+  api SeatApi has routes(of: D)
+  api ShelfApi has routes(of: E)
+  storage pg { type: postgres }
+  resource st { for: Seats, kind: state, use: pg }
+  resource sh { for: Shelves, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Seats], dataSources: [st], serves: SeatApi, port: 3000 }
+  deployable other { platform: node, contexts: [Shelves], dataSources: [sh], serves: ShelfApi, port: 3002 }
+  ui WebApp {
+    page Now {
+      route: "/now"
+      state { place: Seats.Place = Place { row: "A" } }
+      body: Text { place.row }
+    }
+  }
+  deployable web { platform: web, design: shadcn, targets: api, ui: WebApp, port: 3001 }
+}
+language Domain { term Seat { plural: Seats } term Shelf { plural: Shelves } }

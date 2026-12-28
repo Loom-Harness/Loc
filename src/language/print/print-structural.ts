@@ -54,7 +54,7 @@ import type {
   ValueObject,
   Workflow,
 } from "../generated/ast.js";
-import { printExpr, withIndent } from "./print-expr.js";
+import { printCond, printExpr, withIndent } from "./print-expr.js";
 import { printStmt } from "./print-stmt.js";
 import { printTypeAtom, printTypeRef } from "./print-type.js";
 
@@ -761,7 +761,7 @@ function printSavePrecondition(node: import("../generated/ast.js").SavePrecondit
 
 /** `observe <event>, … [when <expr>] { ... }` — the observe lifecycle verb. */
 function printObserveDecl(node: import("../generated/ast.js").ObserveDecl): string {
-  const guard = node.guard ? ` when ${printExpr(node.guard)}` : "";
+  const guard = node.guard ? ` when ${printCond(node.guard)}` : "";
   const tags = node.tags.length > 0 ? `(${node.tags.join(", ")})` : "";
   return block(`observe ${node.events.join(", ")}${tags}${guard}`, () =>
     (node.body ?? []).map((st) => printStmt(st)),
@@ -1062,7 +1062,7 @@ function printWorkflow(node: Workflow): string {
   }
   // The instance-read gate rides the header, after the modifiers and before the
   // body — the same position `projection … requires` prints in.
-  if (node.gate) head += ` requires ${printExpr(node.gate)}`;
+  if (node.gate) head += ` requires ${printCond(node.gate)}`;
   return declBlock(head, () => node.members.map(printWorkflowMember));
 }
 
@@ -1148,7 +1148,7 @@ function printProjection(node: import("../generated/ast.js").Projection): string
   // `requires <gate>` — the authorization gate rides the DECLARATION HEADER
   // (after `key:`), like every other gate in the language, so it prints
   // there rather than among the query clauses.
-  const gate = node.gate ? ` requires ${printExpr(node.gate)}` : "";
+  const gate = node.gate ? ` requires ${printCond(node.gate)}` : "";
   return declBlock(`projection ${node.name}${params}${keyed}${gate}`, () => items);
 }
 
@@ -1245,8 +1245,8 @@ function callableGates(node: {
   when?: import("../generated/ast.js").Expression;
   limits: readonly import("../generated/ast.js").RateLimit[];
 }): string {
-  const gate = node.gates.map((g) => ` requires ${printExpr(g)}`).join("");
-  const when = node.when ? ` when ${printExpr(node.when)}` : "";
+  const gate = node.gates.map((g) => ` requires ${printCond(g)}`).join("");
+  const when = node.when ? ` when ${printCond(node.when)}` : "";
   const limits = printLimits(node.limits);
   return `${gate}${when}${limits}`;
 }

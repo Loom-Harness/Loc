@@ -643,7 +643,8 @@ describe("frontend render degradation — the emitted page must not give up", ()
   it("react: read-bearing user component — the api handle resolves", async () => {
     const files = await generateSystemFiles(readBearingComponent);
     const component = [...files].find(([k]) => k.endsWith("components/RecentOrders.tsx"))?.[1];
-    expect(component, "the component reads the api").toContain("useOrderList(");
+    // It repeats the rows, so it reads every one of them.
+    expect(component, "the component reads the api").toContain("useOrderOptions(");
     const re = SENTINELS.find((s) => s.label === "unresolved name")!.re;
     const hits = [...files.entries()]
       .filter(([, v]) => new RegExp(re.source).test(v))

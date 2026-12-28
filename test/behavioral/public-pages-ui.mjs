@@ -60,6 +60,16 @@ export async function publicPagesProbe(browser, origin) {
     await shown(page, "fair on sunday").waitFor();
     await page.getByRole("banner").getByTestId("sign-in").waitFor();
   });
+  const jot = async () => {
+    await shown(page, "memo blank").waitFor();
+    await page.getByRole("button", { name: "Jot", exact: true }).click();
+    await shown(page, "memo jotted").waitFor();
+  };
+  await check("signed out: a kept store is the visitor's own, and outlives a reload", async () => {
+    await jot();
+    await page.reload();
+    await shown(page, "memo jotted").waitFor();
+  });
   await check("signed out: a component of a public page knows nobody is there", () =>
     shown(page, "greeting for nobody").waitFor(),
   );
@@ -128,6 +138,12 @@ export async function publicPagesProbe(browser, origin) {
     await page.getByText(/^greeting for (?!nobody)./).waitFor();
     await signOut.waitFor();
   });
+  await check("signed in: a kept store starts without what the visitor left, and outlives a reload", async () => {
+    await jot();
+    await page.reload();
+    await page.getByText(/^hello (?!visitor)./).waitFor();
+    await shown(page, "memo jotted").waitFor();
+  });
   await check("signed in: the area's frame knows the user", async () => {
     await page.goto(`${origin}/kiosk`);
     await shown(page, "kiosk staff").waitFor();
@@ -175,6 +191,7 @@ export async function publicPagesProbe(browser, origin) {
     await page.getByTestId("notices-list").getByText("fair on sunday", { exact: true }).waitFor();
     await page.goBack();
     await page.getByText(/^hello (?!visitor)./).waitFor();
+    await shown(page, "memo jotted").waitFor();
     await expire();
     // The page asks again as nobody: the dead cookie is gone from the request.
     const again = page.waitForResponse(
@@ -188,6 +205,12 @@ export async function publicPagesProbe(browser, origin) {
     await shown(page, "hello visitor").waitFor();
     await shown(page, "fair on sunday").waitFor();
     await page.getByTestId("sign-in").waitFor();
+    // The user's kept store is off the screen too, before and after a reload.
+    await shown(page, "memo blank").waitFor();
+    await gone(page, "memo jotted");
+    await page.reload();
+    await shown(page, "hello visitor").waitFor();
+    await shown(page, "memo blank").waitFor();
   });
   await check("what the ended session had read is not shown to the visitor", async () => {
     // No answer comes for the list, so rows on it would be the ones read before.
@@ -224,6 +247,8 @@ export async function publicPagesProbe(browser, origin) {
       await page.locator("#kc-login").click();
     }
     await page.getByText(/^hello (?!visitor)./).waitFor();
+    // The user finds their own copy of the kept store again.
+    await shown(page, "memo jotted").waitFor();
   });
   await check("signing out lands on the public page, as nobody", async () => {
     await signOut.click();

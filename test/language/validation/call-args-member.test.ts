@@ -105,3 +105,42 @@ system Demo {
     expect(await svcCodes("Scoring.byId()")).toContain(COUNT);
   });
 });
+
+// A port's operation and a domain service's are called with the declaration as
+// receiver, as a value and as a statement of their own.
+describe("port and domain-service operation args", () => {
+  const model = (stmt: string) => `
+system Demo {
+  subdomain S {
+    context C {
+      port Bank { read quote(m: money, n: int): money  effect ping(m: money) }
+      domainService Svc { operation s(m: int): int { return m } }
+      aggregate H has crud { amt: money }
+      commandHandler Run(h: H id): int { ${stmt}  return 1 }
+    }
+  }
+}
+language Domain { term H { plural: Hs } }`;
+  const argCodes = async (stmt: string) =>
+    lspCodes((await parseString(model(stmt), { validate: true })).diagnostics).filter((c) =>
+      c.startsWith("loom.call-arg"),
+    );
+
+  it.each([
+    ['let z = Bank.quote("x", 1)', TYPE],
+    ["let z = Bank.quote(1)", COUNT],
+    ["let z = Bank.quote(q: 1, n: 2)", "loom.call-arg-unknown"],
+    ['Bank.ping("x")', TYPE],
+    ["Bank.ping()", COUNT],
+    ['Svc.s("x")', TYPE],
+    ["Svc.s()", COUNT],
+  ])("refuses `%s`", async (stmt, code) => {
+    expect(await argCodes(stmt)).toEqual([code]);
+  });
+
+  it("admits arguments of the declared types, by position and by name", async () => {
+    expect(
+      await argCodes("let z = Bank.quote(n: 2, m: 1)  Bank.ping(z)  Bank.ping(1)  Svc.s(2)"),
+    ).toEqual([]);
+  });
+});

@@ -59,6 +59,7 @@ import {
   typeOf,
   typeToString,
 } from "../type-system.js";
+import { contextValueObjects, homeContextName, inFrontendDecl } from "../ui-value-object.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
 import { canPromoteLiteralTo } from "./_shared.js";
 import { misfit } from "./branch-values.js";
@@ -318,29 +319,6 @@ export function checkRecordTypeCalls(model: Model, accept: ValidationAcceptor): 
 // arg surfaces and are skipped.
 // ---------------------------------------------------------------------------
 
-/** True when `node` sits inside a FRONTEND declaration — a `ui` block (which
- *  encloses its areas, pages, components and stores) or a model-level
- *  `component` (the one frontend declaration that may also live at the root of
- *  a document, so the `ui` container check alone misses it).
- *
- *  This is the POSITION half of walker-primitive resolution.  `Money`, `Card`,
- *  `Table`, `Stack`, `Badge`, `Field`, … are walker primitives only where the
- *  walker runs: in a page/component body.  In an aggregate `operation`, a
- *  `derived` / `invariant`, a value-object body, a workflow or a domain
- *  service, a `Money { … }` is an ordinary record construction, and treating it
- *  as a primitive there silently disables every construction check on it
- *  (`loom.unknown-construction-field`, `loom.construction-missing-field`,
- *  `loom.create-field-type`) — 18 of the 56 primitive names are plausible
- *  domain records, so the hole is wide.  Erring toward "primitive" INSIDE the
- *  frontend subtree keeps page bodies exactly as they were: `Money { p.price }`
- *  on a page is still the formatter, and still reports nothing. */
-function inFrontendDecl(node: AstNode): boolean {
-  return (
-    AstUtils.getContainerOfType(node, isUi) !== undefined ||
-    AstUtils.getContainerOfType(node, isComponent) !== undefined
-  );
-}
-
 /** Resolve a `BuilderCall` to the RECORD declaration it constructs — a value
  *  object, an entity part, or a record payload (`error`/`payload`/… with fields,
  *  not a `= A | B` union) — mirroring `checkBuilderCallType`'s record branches.
@@ -370,7 +348,8 @@ export function resolveRecordDecl(
     if (isValueObject(m) && m.name === name) return m;
     if (isRecordPayload(m)) return m;
   }
-  return undefined;
+  const inContexts = contextValueObjects(bc);
+  return inContexts.length === 1 ? inContexts[0] : undefined;
 }
 
 /** The constructible field names of a record decl.  For a value object / entity
@@ -877,6 +856,19 @@ export function checkBuilderCallType(
     //    reference, so a record at another document's root is not constructible by
     //    bare name, as in the lowering (`findValueObjectByName`, `findPayloadByName`).
     if (resolveRecordDecl(bc, model)) continue;
+    const homes = contextValueObjects(bc).map(homeContextName);
+    if (homes.length > 1) {
+      accept(
+        "error",
+        diagMessage("loom.ambiguous-value-object", {
+          name,
+          contexts: homes.map((c) => `'${c}'`).join(", "),
+          spellings: homes.map((c) => `\`${c}.${name} { … }\``).join(" or "),
+        }),
+        { node: bc, property: "type", code: "loom.ambiguous-value-object" },
+      );
+      continue;
+    }
     // 3. User-defined component in enclosing UI (ui-scope wins on
     //    name collision with a top-level component declared in the
     //    same workspace).

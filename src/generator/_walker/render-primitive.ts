@@ -8,6 +8,7 @@
 import type { ImportSpec } from "../_packs/loader.js";
 import { PACK_CHROME_T_CALL } from "../_packs/pack-chrome.js";
 import type { FormFieldVM } from "../react/templating/view-models.js";
+import { fieldTemplate } from "./render-form-field.js";
 import type { ImportMap, WalkContext } from "./walker-core.js";
 
 export type { ImportMap };
@@ -155,7 +156,7 @@ export function addImportsForPrimitive(ctx: WalkContext, name: string): void {
  *  imports `Select`, `SelectTrigger`, … from
  *  `@/components/ui/select`). */
 export function registerFormFieldImports(ctx: WalkContext, vm: FormFieldVM): void {
-  addImportsForPrimitive(ctx, vm.template);
+  addImportsForPrimitive(ctx, fieldTemplate(vm, ctx.pack));
   if (vm.children) {
     for (const c of vm.children) registerFormFieldImports(ctx, c);
   }

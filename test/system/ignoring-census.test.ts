@@ -45,9 +45,10 @@ const MAX_DEFERRAL_DAYS = 180;
 
 type Waiver = { deferred: string; reviewUntil: string; blockedBy: string };
 
-/** An emitter deciding `ignoring` membership itself. */
+/** An emitter deciding `ignoring` membership itself, over a read's clause or the list an
+ *  `exists` carries.  A line that starts with a backtick is emitted text. */
 const DECIDES =
-  /bypassCaps[^\n;]*\.(includes|has)\(|new Set\([^)\n]*bypassCaps|bypassAll\s*(\|\||&&)|(\|\||&&)\s*!?[\w.?]*bypassAll\b|bypassCaps\??\.length|bypassCaps \?\? \[\]\)\.length|if \(!?[\w.?]*bypassAll\)|\bfunction (bypassDrops|isBypassedBy)\b/;
+  /bypassCaps[^\n;]*\.(includes|has)\(|new Set\([^)\n]*bypassCaps|bypassAll\s*(\|\||&&)|(\|\||&&)\s*!?[\w.?]*bypassAll\b|bypassCaps\??\.length|bypassCaps \?\? \[\]\)\.length|if \(!?[\w.?]*bypassAll\)|new Set\([^)\n]*\.ignoring\b|^(?!\s*`)[^\n]*\.ignoring\b[^\n;]*\.(includes|has)\(/m;
 
 /** `file` → its deferral for the `single` rule. */
 const SINGLE_WAIVERS: Readonly<Record<string, Waiver>> = {};

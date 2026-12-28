@@ -72,7 +72,8 @@ const SHELL_FUNCTIONS = [
 ] as const;
 
 export interface ModelNames {
-  /** Parameters, state cells and derived values: never called. */
+  /** Parameters, state cells, derived values and the names bound inside the body
+   *  and the actions: never called. */
   readonly values: ReadonlySet<string>;
   /** Actions, which the file calls under their own names. */
   readonly actions: ReadonlySet<string>;

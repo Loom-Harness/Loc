@@ -25,7 +25,7 @@ import { defaultInitForJs } from "../_walker/js-target-helpers.js";
 
 /** Render a store-field `= <init>` as JS.  The admitted set is exactly
  *  `storeInitNonConstant`'s (literals, lists, parentheses, operators,
- *  ternaries, enum values, a conversion to string — trees that reference
+ *  ternaries, enum values, a conversion to string, value objects of those — trees that reference
  *  nothing, so they are safe to evaluate when the store is constructed), and
  *  the IR check `loom.store-init-not-constant` has already refused the rest;
  *  reaching another kind here throws that same code rather than booting the
@@ -33,14 +33,17 @@ import { defaultInitForJs } from "../_walker/js-target-helpers.js";
  *
  *  No per-frontend renderer is needed: this subset is plain JS operator syntax,
  *  identical on react / vue / svelte / angular. */
-function renderStoreInit(e: ExprIR, field: string): string {
-  const r = (x: ExprIR): string => renderStoreInit(x, field);
+function renderStoreInit(e: ExprIR, field: string, inRecord = false): string {
+  const r = (x: ExprIR): string => renderStoreInit(x, field, inRecord);
   switch (e.kind) {
     case "literal":
       if (e.lit === "string") return JSON.stringify(e.value);
       if (e.lit === "null") return "null";
       if (e.lit === "now") break;
       if (e.lit === "long") return jsLongLiteral(e.value);
+      // The caller constructs a money field's value; one inside a value object is
+      // constructed here.
+      if (e.lit === "money" && inRecord) return `new Decimal(${JSON.stringify(e.value)})`;
       return e.value;
     case "list":
       return `[${e.elements.map(r).join(", ")}]`;
@@ -64,13 +67,17 @@ function renderStoreInit(e: ExprIR, field: string): string {
       if (e.target === "string") return `String(${r(e.value)})`;
       if (e.target === "long") return jsLongConvert(r(e.value), e) ?? r(e.value);
       break;
+    case "call": {
+      if (e.callKind !== "value-object-ctor") break;
+      const value = (a: ExprIR): string => renderStoreInit(a, field, true);
+      return `{ ${e.args.map((a, i) => `${e.argNames?.[i]}: ${value(a)}`).join(", ")} }`;
+    }
     // Not constants: refused by `loom.store-init-not-constant`.
     case "exists":
     case "this":
     case "id":
     case "member":
     case "method-call":
-    case "call":
     case "lambda":
     case "new":
     case "object":

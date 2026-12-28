@@ -285,8 +285,8 @@ second before it is updated.
 
 This keeps the app's own queries, hand-written ones included, from changing those rows.
 The service signs in as the owner while it starts and keeps `MIGRATOR_DATABASE_URL` in
-its environment, so whoever controls the process has the owner too. `cron:` timers keep their queue in the `pgboss`
-schema, which the owner creates and the app's role works in.
+its environment, so whoever controls the process has the owner too. A `cron:` timer's mark table is created by the owner and
+written by the app's role.
 
 On `persistence: mikroorm` there is one role, `DATABASE_URL`, and nothing is revoked:
 the app itself refuses to change such a row, the database does not.

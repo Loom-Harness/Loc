@@ -109,7 +109,7 @@ describe("array-typed page state — React", () => {
       `action inc() { n := n + 1 }`,
     );
     expect(page).toMatch(/const \[note, setNote\] = useState<string>\(t\("[\w.]+", "hi"\)\);/);
-    expect(page).toContain("const [n, setN] = useState<number>(0);");
+    expect(page).toContain("const [n, setN, nNow] = useCell<number>(0);");
   });
 });
 

@@ -31,6 +31,9 @@ export function domainEventUnion(events: readonly { name: string }[]): string {
     : "export type DomainEvent = never;";
 }
 
+/** The no-op dispatcher `renderEventDispatch` declares. */
+export const NOOP_DISPATCHER = "NoopDomainEventDispatcher";
+
 /** The event boundary every context dispatches through, typed by the
  *  deployable's `DomainEvent` union: the pluggable dispatcher and its no-op. */
 export function renderEventDispatch(): string {
@@ -57,7 +60,7 @@ export function renderEventDispatch(): string {
       "  recordDurable?(events: readonly DomainEvent[], tx: unknown): Promise<DomainEvent[]>;",
       "}",
       "",
-      "export const NoopDomainEventDispatcher: DomainEventDispatcher = {",
+      `export const ${NOOP_DISPATCHER}: DomainEventDispatcher = {`,
       "  async dispatch(_event: DomainEvent): Promise<void> {",
       "    /* no-op */",
       "  },",

@@ -3,6 +3,7 @@ import { liveHostedContexts, withReadsBeforeWrites } from "../enrich/builtin-hos
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
+import { validateAbsentStateWrites } from "./checks/absent-state-write-checks.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
 import { validateAnonymousPrincipalReads } from "./checks/anonymous-principal-checks.js";
 import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
@@ -83,6 +84,7 @@ import { validateObservers } from "./checks/observe-checks.js";
 import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
 import { validateOrglessGates } from "./checks/orgless-gate-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
+import { validatePartListOrder } from "./checks/part-order-checks.js";
 import { validatePermissionRefs } from "./checks/permission-ref-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
 import { validatePlatformPaths } from "./checks/platform-path-checks.js";
@@ -557,6 +559,7 @@ function validateLoomModelIn(
     validatePersistedTableCollisions(c, diags);
     validateReservedTableNames(c, diags);
     validateEntityPartParams(c, diags);
+    validatePartListOrder(c, diags);
     validateResponseRecords(c, diags);
     validateAggregateTestBodies(c, diags);
     validateTestStatementVocabulary(c, diags);
@@ -725,6 +728,7 @@ function validateLoomModelIn(
   // archetype slot.  IR-level so it covers every frontend at once.
   validateUiPageIdentity(loom, diags);
   validateStores(loom, diags);
+  validateAbsentStateWrites(loom, diags);
   // `if` STATEMENT placement (M-FT.11): the four spine backends render it; an
   // elixir-hosted context and every ui body are refused here rather than
   // silently dropped by an emitter.

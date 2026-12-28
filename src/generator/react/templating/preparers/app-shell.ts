@@ -19,14 +19,7 @@ import {
   jsxChromeAttr as shellChromeAttr,
   jsxChromeText as shellChromeText,
 } from "../../../_frontend/shell-chrome.js";
-import type {
-  AppShellVM,
-  ImportVM,
-  LazyPageVM,
-  NavEntryVM,
-  NavSectionVM,
-  RouteVM,
-} from "../view-models.js";
+import type { AppShellVM, ImportVM, NavEntryVM, NavSectionVM, RouteVM } from "../view-models.js";
 
 function upperFirst(s: string): string {
   return s.length === 0 ? s : s[0]!.toUpperCase() + s.slice(1);
@@ -220,9 +213,6 @@ export function prepareAppShellVM(
   subframedRoutes: readonly ExtraPageRoute[] = [],
   /** A public page renders in the generated shell, so nobody may be signed in. */
   shellVisitors = false,
-  /** Mount a page anew when a parameter of its path changes
-   *  (`page-per-path.ts`).  A frozen pack keeps the page mounted. */
-  pagesPerPath: boolean = false,
 ): AppShellVM {
   /** Where the page filling `slot` actually landed, else the conventional
    *  path. */
@@ -235,10 +225,9 @@ export function prepareAppShellVM(
    *  template wraps each layout's `<Outlet />` in a `Suspense` whose fallback
    *  is the pack's loader.  Every page module default-exports its component,
    *  which is the shape `React.lazy` requires. */
-  const lazyPages: LazyPageVM[] = [];
-  const lazyPage = (specifier: string, from: string, route: string): void => {
-    const perPath = pagesPerPath && route.includes("/:");
-    lazyPages.push({ specifier, from, ...(perPath ? { perPath } : {}) });
+  const lazyPages: ImportVM[] = [];
+  const lazyPage = (specifier: string, from: string): void => {
+    lazyPages.push({ specifier, from });
   };
   const routes: RouteVM[] = [];
   // App.tsx sits at `src/App.tsx`, so the runtime shim is one hop away.
@@ -254,7 +243,7 @@ export function prepareAppShellVM(
   // no scaffold so the scaffold expander never synthesised Home.
   const userHasRootRoute = extraRoutes?.some((r) => r.route === "/") ?? false;
   if (!userHasRootRoute && hasScaffoldHome) {
-    lazyPage("Home", moduleFor("home", "./pages/home"), "/");
+    lazyPage("Home", moduleFor("home", "./pages/home"));
     routes.push({ path: "/", elementJsx: "<Home />" });
   }
 
@@ -268,34 +257,26 @@ export function prepareAppShellVM(
     // emitted.  Gate its import + route on the same fact, else App.tsx imports
     // a module that doesn't exist (tsc TS2307).
     const hasNew = agg.creatable;
-    const page = (kind: "List" | "New" | "Detail", path: string): void => {
-      const file = kind.toLowerCase();
-      const from = moduleFor(`agg:${agg.name}:${file}`, `./pages/${slug}/${file}`);
-      lazyPage(`${cap}${kind}`, from, path);
-      routes.push({ path, elementJsx: `<${cap}${kind} />` });
-    };
-    page("List", `/${slug}`);
-    if (hasNew) page("New", `/${slug}/new`);
-    page("Detail", `/${slug}/:id`);
+    lazyPage(`${cap}List`, moduleFor(`agg:${agg.name}:list`, `./pages/${slug}/list`));
+    if (hasNew) lazyPage(`${cap}New`, moduleFor(`agg:${agg.name}:new`, `./pages/${slug}/new`));
+    lazyPage(`${cap}Detail`, moduleFor(`agg:${agg.name}:detail`, `./pages/${slug}/detail`));
+    routes.push({ path: `/${slug}`, elementJsx: `<${cap}List />` });
+    if (hasNew) routes.push({ path: `/${slug}/new`, elementJsx: `<${cap}New />` });
+    routes.push({ path: `/${slug}/:id`, elementJsx: `<${cap}Detail />` });
   }
 
   // Per-workflow pages — index (only when the scaffold synthesised one)
   // + per-workflow form.
   if (workflows.length > 0) {
     if (hasWorkflowsIndex) {
-      lazyPage(
-        "WorkflowsIndex",
-        moduleFor("workflows-index", "./pages/workflows/index"),
-        "/workflows",
-      );
+      lazyPage("WorkflowsIndex", moduleFor("workflows-index", "./pages/workflows/index"));
       routes.push({ path: "/workflows", elementJsx: "<WorkflowsIndex />" });
     }
     for (const wf of workflows) {
       const slug = snake(wf.name);
       const cap = `${upperFirst(wf.name)}WorkflowPage`;
-      const path = `/workflows/${slug}`;
-      lazyPage(cap, moduleFor(`wf:${wf.name}:form`, `./pages/workflows/${slug}`), path);
-      routes.push({ path, elementJsx: `<${cap} />` });
+      lazyPage(cap, moduleFor(`wf:${wf.name}:form`, `./pages/workflows/${slug}`));
+      routes.push({ path: `/workflows/${slug}`, elementJsx: `<${cap} />` });
     }
   }
 
@@ -309,12 +290,10 @@ export function prepareAppShellVM(
     lazyPage(
       `${cap}InstancesList`,
       moduleFor(`wf:${wf.name}:instances`, `./pages/workflows/${slug}/instances`),
-      `/workflows/${slug}/instances`,
     );
     lazyPage(
       `${cap}InstanceDetail`,
       moduleFor(`wf:${wf.name}:instance-detail`, `./pages/workflows/${slug}/instance_detail`),
-      `/workflows/${slug}/instances/:id`,
     );
     routes.push({ path: `/workflows/${slug}/instances`, elementJsx: `<${cap}InstancesList />` });
     routes.push({
@@ -330,7 +309,7 @@ export function prepareAppShellVM(
   // doesn't dedupe — caller is responsible for not handing the
   // same component twice.
   for (const extra of extraRoutes ?? []) {
-    lazyPage(extra.componentName, extra.importFrom, extra.route);
+    lazyPage(extra.componentName, extra.importFrom);
     routes.push({
       path: extra.route,
       elementJsx: `<${extra.componentName} />`,
@@ -345,7 +324,7 @@ export function prepareAppShellVM(
   // both channels.
   const outOfShellRoutesVM: RouteVM[] = [];
   for (const extra of outOfShellRoutes ?? []) {
-    lazyPage(extra.componentName, extra.importFrom, extra.route);
+    lazyPage(extra.componentName, extra.importFrom);
     outOfShellRoutesVM.push({
       path: extra.route,
       elementJsx: `<${extra.componentName} />`,
@@ -376,10 +355,10 @@ export function prepareAppShellVM(
   }));
   for (const nl of namedLayouts ?? []) {
     for (const route of nl.routes) {
-      lazyPage(route.componentName, route.importFrom, route.route);
+      lazyPage(route.componentName, route.importFrom);
     }
   }
-  for (const route of subframedRoutes) lazyPage(route.componentName, route.importFrom, route.route);
+  for (const route of subframedRoutes) lazyPage(route.componentName, route.importFrom);
   // A frame slot may render what the shell already imports (`LocaleSwitcher`
   // in a banner): one binding, one import.
   const names = (specifier: string): string[] =>
@@ -442,7 +421,6 @@ export function prepareAppShellVM(
     systemNameHuman: humanize(systemName),
     imports,
     lazyPages,
-    importsPagePerPath: lazyPages.some((p) => p.perPath),
     routes,
     outOfShellRoutes: outOfShellRoutesVM,
     namedLayouts: namedLayoutsVM,

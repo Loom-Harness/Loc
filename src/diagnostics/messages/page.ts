@@ -391,6 +391,19 @@ export const messages = {
     `\`${p.name}\`'s \`style:\` takes an OBJECT LITERAL of CSS declarations ` +
     `(\`style: { padding: "1rem" }\`).  Any other expression is dropped during lowering, so ` +
     `the styling silently never reaches the rendered element on any frontend.`,
+  "loom.op-form-needs-route-id#component": (p: {
+    name: string;
+    what: string;
+    agg: string;
+    /** The operand that names a record of the component. */
+    instead?: string;
+  }) =>
+    `Component '${p.name}' does not say which record \`${p.what}\` is for: a component has no route ` +
+    `of its own to take the \`id\` from.  ` +
+    (p.instead
+      ? `Take the record as a parameter and write \`OperationForm { ${p.instead} }\`, or take `
+      : `Take `) +
+    `its id: \`component ${p.name}(id: ${p.agg} id)\`.`,
   "loom.op-form-needs-route-id": (p: {
     name: unknown;
     route: unknown;
@@ -428,8 +441,8 @@ export const messages = {
     `binding — the record comes from the page's \`:id\` route param.)`,
   "loom.datagrid-paged-read": (p: { read: unknown }) =>
     `\`${p.read}\` answers one page of rows and its route takes no \`page\` and \`pageSize\` query ` +
-    `parameters, so this \`DataGrid\` could never load the rest: it would sort and filter the first ` +
-    `page as if it were all.  Let the route take both, or show the rows in a paged \`Table\` ` +
+    `parameters, so this page could never load the rest: it would sort, filter, count or list the ` +
+    `first page as if it were all.  Let the route take both, or show the rows in a paged \`Table\` ` +
     `(\`serverPaged: true\`, \`totalPages: rows.totalPages\`).`,
   "loom.datagrid-selection-not-state": (p: { where: unknown; where2: unknown; label: unknown }) =>
     `DataGrid 'selection:' must name a \`string[]\` field declared in this ` +

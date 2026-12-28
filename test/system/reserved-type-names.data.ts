@@ -23,7 +23,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "AggregateNotFoundError",
     "Changed",
     "CreateInput",
-    "CronBoss",
     "DomainError",
     "HandedWork",
     "JsonValue",
@@ -45,6 +44,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // Skeleton form C's shell (`src/http.ts`): it declares no domain type, only
     // the contract's records.
     "Refused",
+    // The operator's job over parked deliveries (`ops-jobs-builder.ts`) binds no model name.
+    "Parked",
     // The partner rows (`platform/auth/middleware.ts`): the module binds no model name.
     "PartnerRows",
     // Where a `work` sends its events (`platform/delivery.ts`): binds no model name.
@@ -262,7 +263,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Partial",
     "Performance",
     "Permissions",
-    "PgBoss",
     "Pick",
     "PluralRules",
     "Pool",

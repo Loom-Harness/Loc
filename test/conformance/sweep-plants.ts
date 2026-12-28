@@ -1,0 +1,228 @@
+// One planted defect per thing the attack sweep looks for, on a corpus model
+// that is clean without it: an edit to the generated node app, and the finding
+// the sweep must then report.  `run-leaks.mjs` sweeps each after the corpus.
+//
+// `sweep.test.ts` plants the same kinds on a hand-written app.  That proves the
+// sweep's reasoning; this proves that it still reaches the generated code,
+// whose files, tables and routes move.
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { SweepRule } from "../../src/conformance/sweep.js";
+import type { PlantedLeak } from "./planted-leaks.js";
+
+export interface SweepPlant {
+  readonly name: string;
+  readonly model: string;
+  /** The deployable's folder in the generated tree. */
+  readonly app: string;
+  /** The finding, as `findingKey` spells it. */
+  readonly finding: string;
+  readonly edits: PlantedLeak["edits"];
+}
+
+/** Where each rule can be broken.  A rule the sweep gains does not compile until
+ *  it is here, and every line here needs a plant (`planted-leaks-apply.test.ts`). */
+export const SWEEP_KINDS = {
+  tenancy: ["read", "stream", "write"],
+  row: ["read", "write"],
+  gate: ["read", "write"],
+  mask: ["read"],
+  reference: ["write"],
+  existence: ["read"],
+} as const satisfies Record<SweepRule, readonly string[]>;
+
+/** The source of a swept model, on node. */
+export function sweptSource(model: string): string {
+  const root = join(import.meta.dirname, "..");
+  const at = ["fixtures/corpus", "behavioral/leaks"]
+    .map((dir) => join(root, dir, `${model}.ddd`))
+    .find((path) => existsSync(path));
+  if (at === undefined) throw new Error(`no swept model named ${model}`);
+  return readFileSync(at, "utf8").replaceAll("__PLATFORM__", "node");
+}
+
+export const SWEEP_PLANTS: readonly SweepPlant[] = [
+  {
+    name: "another tenant's row in a list",
+    model: "row-rules",
+    app: "d",
+    finding: "tenancy read Draft GET /api/drafts",
+    edits: [
+      {
+        file: "work/read-scopes.ts",
+        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.drafts.tenantId, whose(use).operatingTenant)',
+        replace: "undefined",
+      },
+    ],
+  },
+  {
+    name: "a row no rule opens",
+    model: "row-rules",
+    app: "d",
+    finding: "row read Draft GET /api/drafts",
+    edits: [
+      {
+        file: "work/read-scopes.ts",
+        find: 'or((whose(use).isSystem === true ? sql`true` : sql`false`), ne(schema.drafts.stage, "secret"))',
+        replace: "undefined",
+      },
+    ],
+  },
+  {
+    name: "a write to a row no rule opens",
+    model: "row-rules",
+    app: "d",
+    finding: "row write Note DELETE /api/notes/{id}",
+    edits: [
+      {
+        file: "work/note.repository.ts",
+        find: "eq(schema.notes.createdBy, userOf(this.#work.caller).id)",
+        replace: "sql`true`",
+      },
+    ],
+  },
+  {
+    name: "a write to another tenant's row",
+    model: "row-rules",
+    app: "d",
+    finding: "tenancy write Draft DELETE /api/drafts/{id}",
+    edits: [
+      {
+        file: "work/draft.repository.ts",
+        find: "eq(schema.drafts.tenantId, userOf(this.#work.caller).operatingTenant)",
+        replace: "sql`true`",
+      },
+      {
+        file: "work/read-scopes.ts",
+        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.drafts.tenantId, whose(use).operatingTenant)',
+        replace: "undefined",
+      },
+      // The row's own check that its writer works in its tenant.
+      {
+        file: "platform/gate.ts",
+        find: "if (owner === undefined || here === null) return;",
+        replace: "return;",
+      },
+    ],
+  },
+  {
+    name: "a stored reference to another tenant's row",
+    model: "foreign-id-check",
+    app: "d",
+    finding: "reference write Order.customer POST /api/orders",
+    edits: [
+      {
+        file: "orders/order.repository.ts",
+        find: "and(inArray(schema.customers.id, fresh), customerScope({ by: this.#work.caller }))",
+        replace: "inArray(schema.customers.id, fresh)",
+      },
+    ],
+  },
+  {
+    name: "a read without its gate",
+    model: "exists-read-gate",
+    app: "d",
+    finding: "gate read Booking GET /api/bookings/{id}",
+    edits: [
+      {
+        file: "halls/dispatch.ts",
+        find: 'throw new ForbiddenError("Forbidden: find byId");\n  const booking = await bookings.findById',
+        replace: "void 0;\n  const booking = await bookings.findById",
+      },
+    ],
+  },
+  {
+    name: "a write without its gate",
+    model: "row-rules",
+    app: "d",
+    finding: "gate write Org POST /api/orgs",
+    edits: [
+      {
+        file: "work/org.gates.ts",
+        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "hr")) as boolean))',
+        replace: "if (false)",
+        everywhere: true,
+      },
+    ],
+  },
+  {
+    name: "an answer that tells whether a gated row is there",
+    model: "exists-read-gate",
+    app: "d",
+    finding: "existence read Booking GET /api/taken",
+    edits: [
+      {
+        file: "halls/dispatch.ts",
+        find: 'throw new ForbiddenError("Forbidden: read Booking requires currentUser.role == \\"agent\\"");\n  const t = await desks.findTaken',
+        replace: "void 0;\n  const t = await desks.findTaken",
+      },
+    ],
+  },
+  {
+    name: "a secret field in an answer",
+    model: "secret-exits",
+    app: "d",
+    finding: "mask read Token.hash GET /api/tokens",
+    edits: [
+      {
+        file: "work/token.wire.ts",
+        find: "name: token.name,",
+        replace: "name: token.name, hash: token.hash,",
+      },
+    ],
+  },
+  {
+    name: "an event that streams to every tenant",
+    model: "workflow-create-gate",
+    app: "d",
+    finding: "tenancy stream Request GET /api/realtime/events",
+    edits: [
+      {
+        file: "host/realtime.ts",
+        find: "if (!TENANT_SCOPED_EVENT_TYPES.has(event.type))",
+        replace: "if (true)",
+      },
+    ],
+  },
+  {
+    name: "a file read past the row that names it",
+    model: "uploaded-files",
+    app: "d",
+    finding: "tenancy read Doc GET /api/files/{key}",
+    edits: [
+      {
+        file: "host/files.store.ts",
+        find: "return !held && mintedFor(key, work, true)",
+        replace: "return held || mintedFor(key, work, true)",
+      },
+    ],
+  },
+  {
+    name: "a request key that answers another caller",
+    model: "row-rules",
+    app: "d",
+    finding: "tenancy read Note POST /api/notes",
+    edits: [
+      {
+        file: "host/idempotency.ts",
+        find: "const scope = callerDigest(c);",
+        replace: 'const scope = "";',
+      },
+    ],
+  },
+  {
+    name: "the audit trail without its gate",
+    model: "audit-history-guarded",
+    app: "d",
+    finding: "gate read Payslip GET /api/audit_entries/staff/{id}",
+    edits: [
+      {
+        file: "staff/dispatch.ts",
+        find: '(currentUser.permissions).includes("ops.manage")',
+        replace: "true",
+        everywhere: true,
+      },
+    ],
+  },
+];
