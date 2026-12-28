@@ -305,7 +305,7 @@
         "parked": [
           {
             "destination": "Directory/create/take.Passed",
-            "error": "Forbidden: the tenant cannot be entered",
+            "error": "Forbidden: the tenant cannot be entered (tenant \"{id}\")",
             "type": "Passed"
           }
         ],
