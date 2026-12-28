@@ -342,7 +342,9 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics — dotnet${SUFFIX} leg`, ()
     );
     await waitFor(
       async () => {
-        const out = sh(`docker exec ${MQ} rabbitmqadmin get messages --queue acme.dlq.shipApi.${ADDRESS}`);
+        const out = sh(
+          `docker exec ${MQ} rabbitmqadmin get messages --queue acme.dlq.shipApi.${ADDRESS}`,
+        );
         return out.includes("not-json{{");
       },
       20_000,

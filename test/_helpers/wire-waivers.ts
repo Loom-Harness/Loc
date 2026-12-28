@@ -94,7 +94,10 @@ export const WIRE_WAIVERS: readonly WireWaiver[] = [
   // row names no destination.  Everything else of the dead letter agrees.
   ...(
     [
-      ["$.parked[*].destination", ["hidden-dead-letter", "dead-letters-two-contexts", "dead-letter-error"]],
+      [
+        "$.parked[*].destination",
+        ["hidden-dead-letter", "dead-letters-two-contexts", "dead-letter-error"],
+      ],
       ["$.items[*].destination", ["hidden-dead-letter", "dead-letters-two-contexts"]],
       ["$.destination", ["dead-letters-two-contexts"]],
     ] as const
