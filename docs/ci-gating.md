@@ -1441,7 +1441,8 @@ separate mission.
   is a glob pattern: escape a `+` as `\+`. A `workflow_run` event can fail to
   arrive, and a job cut off by its own
   `timeout-minutes` ends `cancelled`; so each alarm run also reports every
-  workflow whose latest run on `main` is red and is on no issue yet.
+  workflow whose latest run on `main` is red and is on no issue yet. A run older
+  than two weeks no longer counts.
 
   **Claim the repair before you make it.** The alarm names the breakage but
   nothing claims the fix, and a main-red repair is exactly the kind of small,
