@@ -62,6 +62,23 @@ system DeadLetterError {
     expect(constraint.letters).toBe(1)
     expect(constraint.mentioned).toBe(true)
     expect(HallsApi.errorMentions(type: "Tagged", text: "t-5521").mentioned).toBe(false)
+
+    // The delivery that came first did its work; the parked one did none.
+    expect(HallsApi.listTags().items.count()).toBe(1)
+    expect(HallsApi.listTaggerInstances().items.count()).toBe(1)
+    expect(HallsApi.getTaggerInstance(id: first.id).noteId).toBe(first.id)
+    expect(HallsApi.getTaggerInstance(id: second.id)).toThrow(404)
+  }
+
+  test e2e "the rows beside a dead letter stay in use" against d {
+    as { id: "o", role: "operator" }
+    let tag = HallsApi.createTag(code: "t-7703")
+    expect(HallsApi.getTagById(id: tag.id).id).toBe(tag.id)
+    let note = HallsApi.listNotes().items.first()
+    HallsApi.updateNote(id: note.id, text: "cellar")
+    expect(HallsApi.getNoteById(id: note.id).text).toBe("cellar")
+    HallsApi.destroyNote(id: note.id)
+    expect(HallsApi.getNoteById(id: note.id)).toThrow(404)
   }
 }
 

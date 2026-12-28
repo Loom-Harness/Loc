@@ -50,6 +50,8 @@ function fakeAmqp() {
     closeChannel: () => {},
     /** The queues there are, and whether this service may declare one. */
     queues: new Set<string>(),
+    /** Every queue a client declared, in order. */
+    declared: [] as string[],
     mayDeclare: true,
     /** Messages an exchange had a queue for. */
     kept: 0,
@@ -68,7 +70,11 @@ function fakeAmqp() {
           if (event === "return") sendBack = fn;
         },
         assertExchange: () => broker.declare(),
+        checkQueue: async (queue: string) => {
+          if (!broker.queues.has(queue)) throw Object.assign(new Error("NOT_FOUND"), { code: 404 });
+        },
         assertQueue: async (queue: string) => {
+          broker.declared.push(queue);
           if (!broker.mayDeclare) throw Object.assign(new Error("ACCESS_REFUSED"), { code: 403 });
           broker.queues.add(queue);
         },
@@ -247,6 +253,19 @@ describe("rabbitmq transport: an event whose consumer has never run", () => {
       "delivery: queue  retention: ephemeral",
     );
     expect(awaitedIn(await source(lossy))).toEqual({});
+  });
+});
+
+describe("rabbitmq transport: a consumer's queue", () => {
+  it("is declared when the broker has none, and used as it is when it has", async () => {
+    for (const there of [false, true]) {
+      const { broker, connect } = fakeAmqp();
+      if (there) broker.queues.add(QUEUE);
+      const transport = await transportOver(connect);
+      await transport.subscribe(ADDRESS, QUEUE, async () => {});
+      expect(broker.attached).toBe(1);
+      expect(broker.declared.includes(QUEUE)).toBe(!there);
+    }
   });
 });
 

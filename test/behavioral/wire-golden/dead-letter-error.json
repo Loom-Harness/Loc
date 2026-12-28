@@ -112,6 +112,154 @@
     },
     {
       "seq": 11,
+      "method": "GET",
+      "path": "/api/tags",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/workflows/tagger/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "noteId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/workflows/tagger/instances/{id}",
+      "status": 200,
+      "body": {
+        "noteId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/workflows/tagger/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Tagger {id} not found",
+        "instance": "/api/workflows/tagger/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/tags",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/tags/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "text": "hall"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "stairs"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "text": "cellar"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "DELETE",
+      "path": "/api/notes/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}",
+        "params": {
+          "type": "Halls.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
       "method": "PATCH",
       "path": "/api/notes",
       "status": 405,
@@ -125,7 +273,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 24,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -139,7 +287,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 25,
       "method": "POST",
       "path": "/api/notes",
       "status": 400,
@@ -153,7 +301,21 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/workflows/tagger/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Tagger {id} not found",
+        "instance": "/api/workflows/tagger/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -167,7 +329,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 28,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -177,7 +339,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 29,
       "method": "POST",
       "path": "/api/notes/{id}/tag",
       "status": 422,
@@ -198,7 +360,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 30,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -207,7 +369,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 31,
       "method": "GET",
       "path": "/api/dead_letters/halls",
       "status": 401,
@@ -221,7 +383,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 32,
       "method": "GET",
       "path": "/api/dead_letters/halls",
       "status": 403,
@@ -235,7 +397,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 33,
       "method": "GET",
       "path": "/api/dead_letters/halls",
       "status": 403,
@@ -249,7 +411,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 34,
       "method": "GET",
       "path": "/api/dead_letters/halls/{id}",
       "status": 401,
@@ -263,7 +425,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 35,
       "method": "GET",
       "path": "/api/dead_letters/halls/{id}",
       "status": 403,
@@ -277,7 +439,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 36,
       "method": "GET",
       "path": "/api/dead_letters/halls/{id}",
       "status": 403,
@@ -291,7 +453,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 37,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/retry",
       "status": 401,
@@ -305,7 +467,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 38,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/retry",
       "status": 403,
@@ -319,7 +481,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 39,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/retry",
       "status": 403,
@@ -333,7 +495,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 40,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/discard",
       "status": 401,
@@ -347,7 +509,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 41,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/discard",
       "status": 403,
@@ -361,7 +523,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 42,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/discard",
       "status": 403,
@@ -375,7 +537,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 43,
       "method": "GET",
       "path": "/api/error-mentions?text=x&type=Tagged",
       "status": 401,
@@ -389,7 +551,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 44,
       "method": "GET",
       "path": "/api/error-mentions?text=x&type=Tagged",
       "status": 403,
@@ -403,7 +565,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 45,
       "method": "GET",
       "path": "/api/error-mentions?text=x&type=Tagged",
       "status": 403,
