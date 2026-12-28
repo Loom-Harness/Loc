@@ -8,7 +8,6 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
 import { factsFor } from "../../../platform/metadata.js";
-import { TENANT_MEMBERSHIP_CAPABILITY } from "../../../util/principal.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -18,7 +17,8 @@ import type {
 } from "../../types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../types/loom-ir.js";
 import { loweredAggregate } from "../../types/lowered.js";
-import { macroNameOf, type OriginRef } from "../../types/origin.js";
+import type { OriginRef } from "../../types/origin.js";
+import { writtenByMembershipEntry } from "../../util/membership-aggregate.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import { TENANCY_SELF_SCOPE_ORIGIN, TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -155,7 +155,7 @@ interface BypassRead {
 }
 
 const fromMembership = (n: { origin?: OriginRef }): Pick<BypassRead, "fromMembership"> =>
-  macroNameOf(n.origin) === TENANT_MEMBERSHIP_CAPABILITY ? { fromMembership: true } : {};
+  writtenByMembershipEntry(n) ? { fromMembership: true } : {};
 
 /** Recursively collect inline `Repo.all(...)` reads that
  *  carry an `ignoring` clause from a workflow-statement body (descends into
