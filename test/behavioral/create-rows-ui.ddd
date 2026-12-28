@@ -1,0 +1,35 @@
+// A create form whose parameter is a list of records, in a browser: the rows a
+// user adds and removes are what the `create` body builds the aggregate from.
+// Booted by `run-ui.mjs` (`textProbe: "create-rows"`).
+system CreateRows {
+  subdomain Core {
+    context Ordering has handlers {
+      valueObject LineInput { product: string, units: int }
+
+      aggregate Order {
+        buyer: string
+        lineCount: int
+        contains lines: Line[]
+        entity Line { product: string  units: int }
+        invariant hasLines: lines.count > 0
+
+        create(buyer: string, items: LineInput[]) {
+          lineCount := items.count
+          if items.count > 0 {
+            lines += Line { product: items.first.product, units: items.first.units }
+          }
+        }
+      }
+    }
+  }
+  api OrderingApi has routes(of: Core)
+  ui WebApp has pages(of: [OrderingApi]), home { }
+
+  storage primary { type: postgres }
+  resource orderingState { for: Ordering, kind: state, use: primary }
+
+  deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], serves: OrderingApi, port: 3000 }
+  deployable web { platform: web, targets: api, ui: WebApp { OrderingApi: api }, port: 3001, design: shadcn }
+}
+
+language Domain { term Order { plural: Orders } }

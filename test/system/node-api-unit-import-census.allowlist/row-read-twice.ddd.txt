@@ -1,0 +1,5 @@
+row-read-twice.ddd d/stock-api/routes.ts repository directory/org.repository
+row-read-twice.ddd d/stock-api/routes.ts repository ledger/account.repository
+row-read-twice.ddd d/stock-api/routes.ts repository stock/bin.repository
+row-read-twice.ddd d/stock-api/routes.ts repository stock/memo.repository
+row-read-twice.ddd d/stock-api/routes.ts repository stock/rack.repository

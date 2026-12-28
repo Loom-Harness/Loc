@@ -18,7 +18,7 @@
 import type { AggregateIR, BoundedContextIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { commandAudited } from "../util/command-audited.js";
-import { opHasProvSite } from "../util/prov-id.js";
+import { aggregateHasProvSite, createHasProvSite, opHasProvSite } from "../util/prov-id.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { announcementPlan } from "./after-save.js";
 import { lookupOp } from "./operation-lookup.js";
@@ -133,10 +133,9 @@ export function writesAudited(stmts: readonly WorkflowStmtIR[], ctx: Scope): boo
 }
 
 /** Which saves of a body flush provenance lineage: those of a local the body
- *  calls a provenanced operation on, or hands to a domain service that may.  An
- *  operation with a provenance write-site leaves lineage on its aggregate for
- *  the save to flush, as a derived operation route's does; a create leaves
- *  none. */
+ *  calls a provenanced operation on, creates with a body that writes a
+ *  provenanced field, or hands to a domain service that may.  Such a write
+ *  leaves lineage on its aggregate for the save to flush. */
 export function leavesLineage(
   stmts: readonly WorkflowStmtIR[],
   ctx: Scope,
@@ -147,12 +146,16 @@ export function leavesLineage(
       if (st.kind === "op-call") {
         const op = lookupOp(ctx, st.aggName, st.op);
         if (op && opHasProvSite(op)) targets.add(st.target);
+      } else if (st.kind === "factory-let") {
+        const agg = aggregateOf(ctx, st.aggName);
+        if (agg && createHasProvSite(agg)) targets.add(st.name);
       } else if (st.kind === "domain-service-call" && st.call.kind === "call") {
         for (const a of st.call.args) if (a.kind === "ref") targets.add(a.name);
       }
     });
   }
-  return (save) =>
-    targets.has(save.name) &&
-    (aggregateOf(ctx, save.aggName)?.operations.some(opHasProvSite) ?? false);
+  return (save) => {
+    const agg = aggregateOf(ctx, save.aggName);
+    return targets.has(save.name) && agg !== undefined && aggregateHasProvSite(agg);
+  };
 }

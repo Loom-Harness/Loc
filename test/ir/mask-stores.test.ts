@@ -671,3 +671,256 @@ describe("one event name declared twice with different masks", () => {
     expect(refused.map((d) => d.source)).toEqual(["Views/View.on(Moved)"]);
   });
 });
+
+describe("the answer of a sent query", () => {
+  // A row the query answers keeps its masks for whoever asked: written where
+  // somebody else reads it, the value is in clear.
+  const PRODUCT = `aggregate Product {
+      title: string
+      cost: int ${MASK}
+      contains lines: Line[]
+      entity Line { n: int ${MASK}  z: int }
+      derived twice: int = cost * 2
+      create(title: string, cost: int) { title := title  cost := cost }
+    }
+    published query Info { product: Product id }
+    queryHandler InfoHandler(q: Info): ProductResponse { let p = Product.get(q.product)  return p }
+    published query Row { product: Product id }
+    queryHandler RowHandler(q: Row): Product { let p = Product.get(q.product)  return p }
+    published response Summary { title: string  c: int }
+    published query Cost { product: Product id }
+    queryHandler CostHandler(q: Cost): int requires currentUser.role == hr {
+      let p = Product.get(q.product)
+      return p.cost
+    }
+    published query Sum { product: Product id }
+    queryHandler SumHandler(q: Sum): Summary requires currentUser.role == hr {
+      let p = Product.get(q.product)
+      return Summary { title: p.title, c: p.cost }
+    }
+    published query Relay { product: Product id }
+    queryHandler RelayHandler(q: Relay): int requires currentUser.role == hr {
+      let c = send Cost { product: q.product }
+      return c
+    }
+    published query Echo { product: Product id  n: int }
+    queryHandler EchoHandler(q: Echo): int { return q.n }
+    published command Bump { product: Product id }
+    commandHandler BumpHandler(cmd: Bump): int requires currentUser.role == hr {
+      let p = Product.get(cmd.product)
+      return p.cost
+    }`;
+  const takes = (at: string, body: string, answers = "") => `event Noted { n: int }
+    error Bad { n: int }
+    command Copy { product: ${at}Product id }
+    commandHandler CopyHandler(cmd: Copy)${answers} { ${body} }`;
+  const refusedIn = async (src: string, views: string): Promise<string[]> => {
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr }
+      user { id: guid  role: string }
+      user Clerk { role: hr }
+      auth { provider: keycloak }
+      subdomain Core {
+        context Src has handlers { ${src} }
+        context Views has handlers { ${views} }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    return validateLoomModel(toLoomModel(ast))
+      .filter((d) => d.code === "loom.mask-flow")
+      .map((d) => `${d.source}: ${/field '([\w.]+)'/.exec(d.message)?.[1]}`);
+  };
+  const views = (body: string, answers?: string) =>
+    refusedIn(PRODUCT, takes("Src.", body, answers));
+  const read = "let p = send Src.Info { product: cmd.product }";
+
+  it.each([
+    ["a response record", `${read}  emit Noted { n: p.cost }`, "Product.cost"],
+    [
+      "a row",
+      "let p = send Src.Row { product: cmd.product }  emit Noted { n: p.cost }",
+      "Product.cost",
+    ],
+    ["a derived", `${read}  emit Noted { n: p.twice }`, "Product.cost"],
+    ["a branch on it", `${read}  if p.cost > 5 { emit Noted { n: 1 } }`, "Product.cost"],
+    ["a part", `${read}  for l in p.lines { emit Noted { n: l.n } }`, "Line.n"],
+    [
+      "a value a gated query answers",
+      "let c = send Src.Cost { product: cmd.product }  emit Noted { n: c }",
+      "Product.cost",
+    ],
+    [
+      "a record a gated query makes",
+      "let s = send Src.Sum { product: cmd.product }  emit Noted { n: s.c }",
+      "Product.cost",
+    ],
+    [
+      "a query that sends another",
+      "let c = send Src.Relay { product: cmd.product }  emit Noted { n: c }",
+      "Product.cost",
+    ],
+    [
+      "a query given it",
+      `${read}  let c = send Src.Echo { product: cmd.product, n: p.cost }  emit Noted { n: c }`,
+      "Product.cost",
+    ],
+  ])("is refused in an event when it is the masked field behind %s", async (_, body, via) => {
+    expect([...new Set(await views(body))]).toEqual([`Views/CopyHandler: ${via}`]);
+  });
+
+  it("is refused the same within one context", async () => {
+    const own = "let p = send Info { product: cmd.product }  emit Noted { n: p.cost }";
+    expect(await refusedIn(`${PRODUCT} ${takes("", own)}`, "event Other { n: int }")).toEqual([
+      "Src/CopyHandler: Product.cost",
+    ]);
+  });
+
+  it("is refused where a workflow passes on what a command answers", async () => {
+    const body = "let c = send Src.Bump { product: product }  emit Noted { n: c }";
+    const flow = `event Noted { n: int }  workflow Copy { create(product: Src.Product id) { ${body} } }`;
+    expect(await refusedIn(PRODUCT, flow)).toEqual(["Views/Copy.create(): Product.cost"]);
+  });
+
+  it("leaves the clear field of a record, and a value that was sent clear", async () => {
+    const sum = "let s = send Src.Sum { product: cmd.product }";
+    expect(await views(`${sum}  emit Noted { n: s.title.length }`)).toEqual([]);
+    const echo = "let c = send Src.Echo { product: cmd.product, n: 1 }";
+    expect(await views(`${echo}  emit Noted { n: c }`)).toEqual([]);
+  });
+
+  it("leaves a clear field, and one written `exposed(…)`", async () => {
+    expect(await views(`${read}  for l in p.lines { emit Noted { n: l.z } }`)).toEqual([]);
+    expect(await views(`${read}  emit Noted { n: exposed(p.cost) }`)).toEqual([]);
+  });
+
+  // A deployable hosts one context per name, so a second declaration is another
+  // deployable's; the bare name in the IR does not say which one is meant.
+  const PLAIN =
+    "aggregate Product { title: string  cost: int  contains lines: Line[]  entity Line { n: int  z: int } }";
+  const twoDeclare = async (
+    first: boolean,
+    body: string,
+    answers = "",
+    swapped = false,
+  ): Promise<string[]> => {
+    const [mine, theirs] = swapped
+      ? [PRODUCT.replaceAll(MASK, ""), PLAIN.replaceAll(": int", `: int ${MASK}`)]
+      : [PRODUCT, PLAIN];
+    const src = `context Src has handlers { ${mine} }`;
+    const other = `context Other has handlers { ${theirs} }`;
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr }
+      user { id: guid  role: string }
+      user Clerk { role: hr }
+      auth { provider: keycloak }
+      subdomain Core {
+        ${first ? `${other} ${src}` : `${src} ${other}`}
+        context Views has handlers { ${takes("Src.", body, answers)} }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 auth: required }
+      deployable o { platform: node contexts: [Other] serves: none port: 4001 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    const found = validateLoomModel(toLoomModel(ast));
+    expect(found.filter((d) => /name/.test(d.code ?? ""))).toEqual([]);
+    return found
+      .filter((d) => d.code === "loom.mask-flow")
+      .map((d) => `${d.source}: ${/field '([\w.]+)'/.exec(d.message)?.[1]}`);
+  };
+  it.each([
+    ["the other declaration first", true],
+    ["the named declaration first", false],
+  ])("keeps its mask where another deployable's context declares the name too: %s", async (_, first) => {
+    for (const [body, via] of [
+      [`${read}  emit Noted { n: p.cost }`, "Product.cost"],
+      ["let p = send Src.Row { product: cmd.product }  emit Noted { n: p.cost }", "Product.cost"],
+      [`${read}  for l in p.lines { emit Noted { n: l.n } }`, "Line.n"],
+    ] as const) {
+      expect(await twoDeclare(first, body), body).toEqual([`Views/CopyHandler: ${via}`]);
+    }
+    const fails = `with currentUser = Clerk { ${read}  if p.title == "x" { fail Bad { n: p.cost } } }  return 1`;
+    expect(await twoDeclare(first, fails, ": int or Bad")).toEqual([
+      "Views/CopyHandler: Product.cost",
+    ]);
+  });
+
+  it.each([
+    true,
+    false,
+  ])("is judged by the context it was sent to alone (first: %s)", async (first) => {
+    const mine = (await twoDeclare(first, `${read}  emit Noted { n: p.cost }`, "", true)).join();
+    expect(mine).toBe("");
+  });
+
+  it("cannot be of a name the body's own context declares: one deployable hosts both", async () => {
+    const { model: ast } = await parseString(`system S {
+      user { id: guid  role: string }
+      subdomain Core {
+        context Src has handlers { ${PRODUCT.replaceAll(MASK, "")} }
+        context Views has handlers { ${PLAIN.replace("Line[]", "Row[]").replace("entity Line", "entity Row")}  ${takes("Src.", `${read}  emit Noted { n: p.cost }`)} }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 }
+    }`);
+    const codes = validateLoomModel(toLoomModel(ast)).map((d) => d.code);
+    expect(codes).toContain("loom.hosted-type-name-collision");
+  });
+
+  it("is masked for the caller already, but not when a service principal asked", async () => {
+    const fails = `${read}  if p.title == "x" { fail Bad { n: p.cost } }`;
+    expect(await views(`${fails}  return 1`, ": int or Bad")).toEqual([]);
+    expect(await views(`with currentUser = Clerk { ${fails} }  return 1`, ": int or Bad")).toEqual([
+      "Views/CopyHandler: Product.cost",
+    ]);
+  });
+});
+
+describe("a provenanced write through a function", () => {
+  const written = (functions: string, value: string) =>
+    leaks(
+      "",
+      `total: int provenanced
+      ${functions}
+      operation order(q: int) { total := ${value} }`,
+    );
+
+  it.each([
+    ["a masked field the function reads", "function calc(q: int): int = q * pay", "calc(q)"],
+    [
+      "one read through a second function",
+      "function calc(q: int): int = q + base()  function base(): int = pay",
+      "calc(q)",
+    ],
+    ["one read behind `this`", "function calc(q: int): int = q * this.pay", "this.calc(q)"],
+  ])("is refused: %s", async (_, functions, call) => {
+    expect(await written(functions, `exposed(${call})`)).toEqual(["Emp.pay"]);
+  });
+
+  // A lineage records a list of parts whole, so every field of them is listed.
+  it.each([
+    ["masked", MASK],
+    ["internal", "internal = 0"],
+  ])("is refused where the parts a function reads hold a %s field", async (_, hidden) => {
+    const refused = await diagnostics(
+      "",
+      `total: int provenanced
+      contains rows: Row[]
+      entity Row { n: int  cost: int ${hidden} }
+      function sum(): int = rows.sum(r => r.n)
+      operation order() { total := sum() }`,
+    );
+    expect(refused.map((d) => d.code)).toEqual(["loom.mask-flow"]);
+  });
+
+  it("is admitted where the function reads nothing hidden, or through a `let`", async () => {
+    expect(await written("function calc(q: int): int = q * rate", "calc(q)")).toEqual([]);
+    expect(
+      await leaks(
+        "",
+        `total: int provenanced
+      function calc(q: int): int = q * pay
+      operation order(q: int) { let v = exposed(calc(q))  total := v }`,
+      ),
+    ).toEqual([]);
+  });
+});
