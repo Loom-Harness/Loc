@@ -61,7 +61,14 @@ import {
   type WalkContext,
 } from "../_walker/walker-core.js";
 import { emptyWalkerModel, type WalkerModel, walkerAggregatesOf } from "../_walker/walker-model.js";
-import { hookSlots, oneHopRef, plainSlots, R, zustandSlots } from "./react-symbols.js";
+import {
+  hookSlots,
+  oneHopRef,
+  plainSlots,
+  R,
+  storeHookRef,
+  zustandSlots,
+} from "./react-symbols.js";
 import { type StateTypes, stateType } from "./state-type.js";
 import { renderStoreWiring } from "./walker/page-shell.js";
 import { unshadowShell } from "./walker/shadowing.js";
@@ -168,7 +175,7 @@ function liveStoreTarget(own: string, i18nPrefix: string | undefined) {
         storeCallNow: {
           own,
           render: (store: string, name: string) =>
-            store === own ? `get().${name}` : `${storeHookName(store)}.getState().${name}`,
+            store === own ? `get().${name}` : `${storeHookRef(store)}.getState().${name}`,
         },
         ...(i18nPrefix === undefined ? {} : { i18nPrefix }),
       });

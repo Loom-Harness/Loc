@@ -58,6 +58,7 @@ import type {
   StateRef,
   VariantMatchSpec,
 } from "../../_walker/target.js";
+import { storeHookRef } from "../react-symbols.js";
 import {
   admitsBothAbsences,
   isJson,
@@ -204,7 +205,7 @@ export const tsxTarget: LiveWalkerTarget = {
 
   renderStateUpdate: (name, value) => `${reactStateSetter(name)}((${name}) => ${value})`,
 
-  renderStoreFieldNow: (ref) => `${storeHookName(ref.storeName)}.getState().${ref.field}`,
+  renderStoreFieldNow: (ref) => `${storeHookRef(ref.storeName)}.getState().${ref.field}`,
 
   /** Immutable nested update: build the spread inside-out, then call the
    *  root's setter — `setOrder({ ...order, shipping: { ...order.shipping,

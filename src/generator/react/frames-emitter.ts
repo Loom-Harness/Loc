@@ -321,8 +321,8 @@ function walkMarkup(
   return {
     name: layoutName(key, kind),
     key,
-    jsx: body.jsx,
-    notFoundJsx: notFoundSlot?.jsx ?? "",
+    jsx: spellMarkers(body.jsx),
+    notFoundJsx: spellMarkers(notFoundSlot?.jsx ?? ""),
     usesNavigate: body.usesNavigate || (notFoundSlot?.usesNavigate ?? false),
     // The not-found element mounts in `App`, outside the layout that binds the
     // session, so it renders ungated.

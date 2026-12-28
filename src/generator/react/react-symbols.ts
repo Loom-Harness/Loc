@@ -5,9 +5,11 @@
 // that uses it lives.
 // ---------------------------------------------------------------------------
 
+import { kebabFile, snake } from "../../util/naming.js";
 import { ref } from "../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
+import { storeHookName } from "../_walker/js-target-helpers.js";
 import type { ImportMap } from "../_walker/walker-core.js";
 
 const AUTH_GATE = "~/src/auth/AuthGate";
@@ -40,6 +42,10 @@ export const routeParamRef = (name: string): string => named(ROUTE_PARAMS, name)
 /** `name` from a project module the walker names from one hop under `src/`
  *  (`../api/order`). */
 export const oneHopRef = (from: string, name: string): string => named(rootModule(from), name);
+
+/** A store's hook. */
+export const storeHookRef = (store: string): string =>
+  oneHopRef(`../stores/${kebabFile(snake(store))}`, storeHookName(store));
 
 const rootModule = (from: string): string =>
   from.startsWith("../") ? `~/src/${from.slice(3)}` : from;
