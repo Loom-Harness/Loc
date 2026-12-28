@@ -140,7 +140,7 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
 
 /** Cap the MikroORM deployable's pool at `max`.  (The drizzle host reads
  *  `DATABASE_POOL_MAX`.) */
-function limitMikroPool(deployable, max) {
+export function limitMikroPool(deployable, max) {
   const config = join(deployable, "mikro-orm.config.ts");
   const find = "clientUrl: process.env.DATABASE_URL,";
   const source = readFileSync(config, "utf8");

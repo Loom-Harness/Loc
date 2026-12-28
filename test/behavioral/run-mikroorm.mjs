@@ -43,7 +43,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, featureCases, fileProbesOf, resetDatabase, awaitOutboxDrained, sharedSystemCases } from "./cases.mjs";
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
-import { reportKeyedIsolation } from "./keyed-isolation.mjs";
+import { limitMikroPool, reportKeyedIsolation } from "./keyed-isolation.mjs";
 import { reportLateStoreCalls } from "./late-store-calls.mjs";
 import { reportRequestTransaction } from "./request-transaction.mjs";
 import { reportSaveOrder } from "./save-order.mjs";
@@ -84,6 +84,9 @@ const PORT = Number(process.env.LOOM_BH_MIKRO_PORT ?? "8125");
 // LOOM_BH_MIKRO_BASE: dispatch against an ALREADY-running node/mikroorm backend
 // instead of booting one (skips npm install + tsx boot). The obs-style external
 // hook — used to run the tier against a manually-booted server.
+// LOOM_BH_MIKRO_POOL caps the connections of each booted app.  With 1, a request that waits
+// for a second connection while it holds one hangs, and its case fails.
+const POOL = Number(process.env.LOOM_BH_MIKRO_POOL ?? "0");
 const EXTERNAL_BASE = process.env.LOOM_BH_MIKRO_BASE;
 const BASE = EXTERNAL_BASE ?? `http://127.0.0.1:${PORT}`;
 
@@ -358,6 +361,7 @@ async function runCase(c) {
     if (!EXTERNAL_BASE) {
       // Install the generated project's deps (incl. @mikro-orm/*) then boot it.
       installDeps(deplDir);
+      if (POOL > 0) limitMikroPool(deplDir, POOL);
 
       // Clean DB per case (mikroorm schema.update is additive, so a stale table
       // from the previous case would otherwise linger), else the 2nd case sees
