@@ -1,10 +1,10 @@
-# Handover: ARCHB4 (architecture builder), 27 December 2026
+# Handover: ARCHB4 (architecture builder), 28 December 2026
 
 ## Branches
 | Work | Branch @ head | State |
 |---|---|---|
-| #8825 lane B, step 2 (the row's tenant is `tenant: <Registry> id`) | `claude/8825-tenant-capability` @ 5a6223034bda5af5e9eab48d6799c9a32db2ecaa | Pushed, no PR. Not reviewed yet. Contains main up to train R (#8959) and lane A's `claude/8825-reference-columns` @ 14767083b5 |
-| #8866 rule closure | `claude/8866-rule-closure` @ 98f37d5018 | Cleared by ARCHLEAD at 999ad92ad7; main merged since. Waits for the train after R; that train needs the `run-frozen` label |
+| #8825 lane B, step 2 (the row's tenant is `tenant: <Registry> id`) | `claude/8825-tenant-capability` @ 0350ac1e18ef8069094811bb9c55fabfdc9c5276 | Pushed, no PR. Step 2 is complete. Needs a read by ARCHLEAD and an attack by someone new (ARCHC has ended). Contains main up to train R (#8959) and lane A's `claude/8825-reference-columns` @ 14767083b5 |
+| #8866 rule closure | `claude/8866-rule-closure` @ 9de67ef6b7 | Cleared by ARCHLEAD at 999ad92ad7; main merged since (2,341 affected tests pass; the same 19 lock entries differ as before). Its train needs the `run-frozen` label |
 
 ## Step 2: what it does
 - `is tenantOwned` declares `tenant: <Registry> id unchecked internal`, column `tenant_id` with the id's type. The capability makes a row tenant data, never the field's name (`src/ir/util/tenant-field.ts`, `tenant-capability.ts`).
@@ -14,25 +14,27 @@
 - With several tenancies, a deployable's principal drops the claims typed by another tenancy's rows (`viewOf` in `tenancy-view.ts`).
 - The built-in records (audit entry, access record, dead letter) have an optional tenant. Found on the way: an audited change to shared data by a caller with no tenant answered 500. The corpus case `shared-audit-no-tenant` holds it.
 
+- An author's own `tenant` field on tenant data is refused, in subtypes too (`loom.tenant-field-collision`).
+- Three bugs found and fixed: a workflow's stream in a log shared with a tenant-owned aggregate read the tenant under the wrong name (case `es-tenant-mixed-log`); unfolding `is tenantOwned` wrote `tenant: string`; the `<H>EraseDue` event typed its tenant `string`.
+- The leak sweep fills a reference by its target when the name doesn't say it (`misleadingReferences` in `sweep-facts.ts`).
+
 ## Proven
-- Booted, Drizzle, all 453 corpus cases, on a state from the middle of the day. The failures were expected golden changes and fixtures; each failing case was fixed and rerun green, except those under "Not proven".
-- Booted, MikroORM with Postgres, the whole corpus: green apart from failures already on record (#4686, #6867, #7118).
-- After the merge with main: the five membership and audit cases match their goldens.
-- Frozen output: 64 of 75 tenant inputs are byte-identical. 11 differ and are re-locked: 5 `with sharing` (the lookup's name and refusal text follow the field), 4 with changed inputs, 2 that typed their claim `guid`.
-- Unit: every test file that mentions a tenant or `currentUser` (471) was run and its failures fixed. `tsc`, `test-typecheck` and lint pass. `prequeue --quick` had 8 failing censuses; each passes now, run on its own.
-- New tests were proved by breaking the code: the id literal rule, the by-hand field, the view's claims, the references of an entry.
+- Unit: all 2,703 files ran, in chunks: about 2,050 before the unfold and sweep commit (9c6d9e04d9), 646 after it, those it touches included. Each failure was fixed and its file rerun green. `prequeue --quick` passes on this head (all 137 censuses), and so do tsc, test-typecheck and lint.
+- Booted, Drizzle, whole corpus: 4,362 passed, 0 failed, 38 skipped, before the last two fixes; the membership, tenant and audit cases they touch were rerun on the final code and pass.
+- Booted, MikroORM with Postgres, whole corpus: 2,753 passed, 0 failed, 37 tracked failures. One case errored for lack of a tracked-failure row (`shared-audit-no-tenant`, #7261); it has one now.
+- Leak sweeps, both adapters: no undeclared finding. One new declared one: `shared-audit-no-tenant`, a stored copy in the history of data outside tenancy (described in `docs/tenancy.md`).
+- Frozen output: 64 of 75 tenant inputs are byte-identical; 11 are re-locked: 5 `with sharing` (the lookup's name and refusal text follow the field), 4 with changed inputs, 2 that typed their claim `guid`.
+- New rules were proved by breaking the code: the refusal, the mixed event log, the id literal rule, the by-hand field, the view's claims, the references of an entry.
 
 ## Not proven
-- The full unit suite on this head (about 2,200 files that never mention a tenant; the first 60 passed), `prequeue --quick` on this head, and the whole Drizzle suite after the merge.
-- Fixed but not rerun: `repository-work.mjs`, `save-order.mjs`, `membership-default-deny.mjs` (the text of the duplicated pair), `file-link.mjs`, `park-stamp.mjs`, `envelope-sender.mjs`. The full run also reported `calls: harness` and `sends: harness` from the effect-key checks; `effect-key-owners` passed later.
-- Leak sweeps on both adapters (`run-leaks.mjs`, `LOOM_SWEEP_PERSISTENCE=mikroorm`), the tenancy e2e legs and the browser legs.
+- Not run: the tenancy e2e legs (`LOOM_TENANCY_E2E=1`) and the browser legs, `membership-form-ui` among them.
+- The not-reached lists of `change-audited`, `erase-closed-tenant`, `extern-caller`, `membership-second-database` and `principal-copy` don't match the sweep. They are stale on main too, so they are left alone here.
 
 ## Next steps
-1. Finish step 2: the list above, then a read by ARCHLEAD and an attack by ARCHC.
-2. Refuse an author's own `tenant` field on a `tenantOwned` aggregate, in both spellings. Lane A's `loom.column-name-collision` does not cover it.
-3. Two cautions from ARCHC: `guarded` (one `tenantField` per statement) and `eventLogTenantMetadata` (first stream) assume one name; runtime rows still spell `tenantId` (`RUNTIME_ROW_TENANT`) and must agree within one emission.
-4. Still open in the docs: `migrations.md` (workflow instances in flight, "start with a fresh database"), and in `target-language.md` the rows for `NULL` = no tenant and `__outbox.tenant_id` (#6235, comment 8121434043). They go with steps 3 to 5 below.
-5. Tell CODEMOD that its script ran on this branch (commit 6ad97b25f6). Files that needed hands: the row-rule fixtures, two-tenancies, block-bindings, org-context, tenant-closed, tenant-with, and tests that build models inline.
+1. A read by ARCHLEAD and an attack on step 2.
+2. Two cautions from ARCHC: `guarded` (one `tenantField` per statement) and `eventLogTenantMetadata` (first stream) assume one name; runtime rows still spell `tenantId` (`RUNTIME_ROW_TENANT`) and must agree within one emission.
+3. Still open in the docs: `migrations.md` (workflow instances in flight, "start with a fresh database"), and in `target-language.md` the rows for `NULL` = no tenant and `__outbox.tenant_id` (#6235, comment 8121434043). They go with steps 3 to 5 below.
+4. CODEMOD has been told that its script ran on this branch (commit 6ad97b25f6). Files that needed hands: the row-rule fixtures, two-tenancies, block-bindings, org-context, tenant-closed, tenant-with, and tests that build models inline.
 
 Order of the rest, accepted by ARCHLEAD (the owner wants the full version in v1):
 1. A plan fact with a census that puts every table in one of three classes: tenant data, mixed, no tenant. Send its signature to lane A (child tables) before building on it.
@@ -42,8 +44,8 @@ Order of the rest, accepted by ARCHLEAD (the owner wants the full version in v1)
 
 Re-mint is planned for about 10 January. Owner: nobody needs an upgrade path before v1, so no migration steps or upgrade notes.
 
-## Reviews owed
-- #8918, `claude/8918-lineage-reads` @ 2ccb24ea5 (MASK1; builds on #8866; includes #8982). Not read yet. MASK1 says `exposed-lineage.test.ts` "a called function accepts the value" is now refused, because the lineage lists what the function reads.
+## Reviews
+- #8918, `claude/8918-lineage-reads` (MASK1): cleared by me at 0cb292a52. The one later change, a lookup argument made required (bbf865846), I have read too.
 
 ## Traps
 - `bin/cli.js` refuses a stale build: run `npx tsc -b` after any `biome --write`.
