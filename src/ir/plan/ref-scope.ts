@@ -65,7 +65,7 @@ import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { isTphConcrete } from "../util/inheritance.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
-import { homeOf } from "./declaration-home.js";
+import { aggregateAt } from "./declaration-home.js";
 import { findLadder, ladderPredicates } from "./gate-ladder.js";
 import { sharesStorage } from "./gathered-read.js";
 
@@ -272,8 +272,12 @@ export function foreignReferences(
   const out: ForeignReference[] = [];
   for (const ref of scopedReferences(agg, ctx.aggregates)) {
     if (ref.targetContext === undefined) continue;
-    const producer = homeOf({ context: ref.targetContext }, ctx as BoundedContextIR, contexts);
-    if (!producer?.aggregates.some((a) => a.name === ref.target)) continue;
+    const producer = aggregateAt(
+      { name: ref.target, context: ref.targetContext },
+      ctx as BoundedContextIR,
+      contexts,
+    )?.home;
+    if (!producer) continue;
     const { dep, sys } = deployment;
     const shares = dep.contextNames.includes(producer.name)
       ? sharesStorage(dep, sys, ctx.name, producer.name)

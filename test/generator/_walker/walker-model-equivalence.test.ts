@@ -64,7 +64,7 @@ function probes(contract: FrontendContract, contexts: readonly BoundedContextIR[
   const enums = [
     ...new Set([
       ...w.enums.map((e) => e.name),
-      ...contexts.flatMap((c) => [...c.enums, ...(c.siblingEnums ?? [])].map((e) => e.name)),
+      ...contexts.flatMap((c) => enumPool(c).map((e) => e.name)),
     ]),
   ].sort();
   // A walk looks a value object up only by a type it meets in a page body or
@@ -73,6 +73,9 @@ function probes(contract: FrontendContract, contexts: readonly BoundedContextIR[
   const valueObjects = w.valueObjects.map((v) => v.name).sort();
   return {
     enums,
+    // An enum of another context is met only through a type the home's own
+    // declarations name, so a home is asked about the ones it reaches.
+    reached: new Map(contexts.map((c) => [c.name, new Set(enumPool(c).map((e) => e.name))])),
     valueObjects,
     types: [
       ...new Set([
@@ -100,7 +103,9 @@ function serialize(
     // catalogue is keyed, so the set is what it reads.
     declaredEnums: home.enums.map((e) => e.name).sort(),
     enums: Object.fromEntries(
-      p.enums.map((n) => [n, enumPool(home).find((e) => e.name === n)?.values ?? null]),
+      p.enums
+        .filter((n) => p.reached.get(home.name)?.has(n) ?? true)
+        .map((n) => [n, enumPool(home).find((e) => e.name === n)?.values ?? null]),
     ),
     valueObjects: Object.fromEntries(
       p.valueObjects.map((n) => [

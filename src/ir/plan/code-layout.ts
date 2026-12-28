@@ -39,6 +39,7 @@ import type {
 } from "../types/loom-ir.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { namedTypes } from "../util/named-types.js";
+import { aggregateAt } from "./declaration-home.js";
 import { isPublishedDecl, type PublishableDeclIR } from "./published-part.js";
 
 export { namedTypes };
@@ -241,7 +242,7 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
   ): "own" | "root" | undefined => {
     switch (kind) {
       case "aggregate":
-        return c.aggregates.some((a) => a.name === name) ? "own" : undefined;
+        return aggregateAt({ name }, c, []) ? "own" : undefined;
       case "entity-part":
         return c.aggregates.some((a) => a.parts.some((p) => p.name === name)) ? "own" : undefined;
       case "event":

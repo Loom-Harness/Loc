@@ -1315,6 +1315,7 @@ export function generateTypeScriptForContexts(
     [...mergedSubscriptions.map((s) => s.event), ...channelBindings.flatMap((b) => b.events)],
     knownEventNames,
     system.sys,
+    mergedBase.foreignTypes,
   );
   // …and the value objects / enums those foreign events' fields — or the
   // hosted contexts' own declarations (D15: a sibling-context enum / VO) —

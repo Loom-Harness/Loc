@@ -39,20 +39,22 @@ import type {
 import { loweredProjection } from "../types/lowered.js";
 import { collectReachableTypes, orderValueObjectsByDependency } from "./reachable-types.js";
 
-/** Resolve foreign event NAMES to their declarations, system-wide — the first
- *  declaring context wins (event names are system-unique by validation).
+/** Resolve foreign event NAMES to their declarations: the one the hosted
+ *  contexts' own references reach (`reached`), else the first a context of the
+ *  system declares.
  *  Names in `known` (the deployable's own events) and names with no
  *  declaration anywhere are dropped. */
 export function resolveForeignEvents(
   names: Iterable<string>,
   known: ReadonlySet<string>,
   sys: SystemIR,
+  reached: readonly ForeignTypesIR[] = [],
 ): EventIR[] {
   const out: EventIR[] = [];
   for (const name of new Set(names)) {
     if (known.has(name)) continue;
-    let found: EventIR | undefined;
-    for (const sub of sys.subdomains) {
+    let found = reached.flatMap((f) => f.events).find((e) => e.name === name);
+    for (const sub of found ? [] : sys.subdomains) {
       for (const c of sub.contexts) {
         found = c.events.find((e) => e.name === name);
         if (found) break;
@@ -162,11 +164,18 @@ export function foreignValueTypes(
   hosted: {
     readonly valueObjects: readonly ValueObjectIR[];
     readonly enums: readonly EnumIR[];
+    /** What the hosted contexts' references reach, which a namesake declared
+     *  in a further context never answers for. */
+    readonly foreignTypes?: readonly ForeignTypesIR[];
   },
 ): ForeignValueTypes {
   if (seeds.length === 0) return { valueObjects: [], enums: [] };
   const voByName = new Map<string, ValueObjectIR>();
   const enumByName = new Map<string, EnumIR>();
+  for (const f of hosted.foreignTypes ?? []) {
+    for (const v of f.valueObjects) if (!voByName.has(v.name)) voByName.set(v.name, v);
+    for (const e of f.enums) if (!enumByName.has(e.name)) enumByName.set(e.name, e);
+  }
   for (const sub of sys.subdomains) {
     for (const c of sub.contexts) {
       for (const v of c.valueObjects) if (!voByName.has(v.name)) voByName.set(v.name, v);

@@ -100,6 +100,8 @@ interface ContextIndex {
    *  (an in-system api call returns the callee's record).  A name declared in
    *  two contexts maps to `undefined`: no claim is made about it. */
   modelWide: {
+    /** Every context by name, for a type that carries the context it is of. */
+    contexts: ReadonlyMap<string, BoundedContextIR>;
     aggregates: ReadonlyMap<string, AggregateIR | undefined>;
     /** The base each aggregate `extends`, looked up in its own context: a ui
      *  over several contexts has no context of its own to look in. */
@@ -139,6 +141,7 @@ function indexModel(model: LoomModel): ContextIndex["modelWide"] {
     }
   }
   return {
+    contexts: new Map(ctxs.map((c) => [c.name, c])),
     aggregates: uniqueByName(aggregates),
     bases,
     parts: uniqueByName(aggregates.flatMap((a) => a.parts)),
@@ -201,17 +204,28 @@ function aggregateMembers(agg: AggregateIR, index: ContextIndex): MemberSet {
 /** The members a receiver of type `t` exposes, when `t` names a declaration
  *  this index can see; `undefined` for every other type (no claim made). */
 function membersOfType(t: TypeIR, index: ContextIndex): MemberSet | undefined {
+  const context = "context" in t ? t.context : undefined;
+  const home = context === undefined ? undefined : index.modelWide.contexts.get(context);
   if (t.kind === "valueobject") {
-    const vo = index.valueObjects.get(t.name) ?? index.modelWide.valueObjects.get(t.name);
+    const vo =
+      home?.valueObjects.find((v) => v.name === t.name) ??
+      index.valueObjects.get(t.name) ??
+      index.modelWide.valueObjects.get(t.name);
     return vo ? memberSet(vo.fields, [], vo.derived) : undefined;
   }
   if (t.kind !== "entity") return undefined;
   if (t.declKind === "aggregate") {
-    const agg = index.aggregates.get(t.name) ?? index.modelWide.aggregates.get(t.name);
+    const agg =
+      home?.aggregates.find((a) => a.name === t.name) ??
+      index.aggregates.get(t.name) ??
+      index.modelWide.aggregates.get(t.name);
     return agg ? aggregateMembers(agg, index) : undefined;
   }
   if (t.declKind === "part") {
-    const part = index.parts.get(t.name) ?? index.modelWide.parts.get(t.name);
+    const part =
+      home?.aggregates.flatMap((a) => a.parts).find((p) => p.name === t.name) ??
+      index.parts.get(t.name) ??
+      index.modelWide.parts.get(t.name);
     return part ? memberSet(part.fields, part.contains, part.derived) : undefined;
   }
   return undefined;

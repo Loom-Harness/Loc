@@ -5,6 +5,7 @@ import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import type { BoundedContextIR, RouteIR } from "../types/loom-ir.js";
 import { handlerAction } from "../util/handler-action.js";
+import { aggregateAt } from "./declaration-home.js";
 import { resolveRoute } from "./route-handler.js";
 
 /** Whether `route` is the one Loom writes for a built-in: the action its handler
@@ -19,7 +20,7 @@ export function isBuiltinsOwnRoute(route: RouteIR, contexts: readonly BoundedCon
       (s) =>
         s.kind === "repo-let" &&
         builtinAggregate(s.aggName) &&
-        !context.aggregates.some((a) => a.name === s.aggName),
+        !aggregateAt({ name: s.aggName }, context, []),
     )
   )
     return true;

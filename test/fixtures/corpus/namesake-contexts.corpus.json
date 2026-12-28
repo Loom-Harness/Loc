@@ -1,0 +1,8 @@
+{
+  "title": "a declaration named through its context is the one used, whatever another context declares under that name: id, enum, value object and event",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "the foreign-id check is rendered on node only"
+}
