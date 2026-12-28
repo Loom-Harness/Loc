@@ -10,16 +10,17 @@
 //
 //   - a body refuses: a `precondition`, a `requires` or a `when` on the row, a
 //     `fail` or `notFound` a branch leads to, a returned error, the rule of a
-//     value object built there, `.first` of rows a masked value selected
-//     (`refusalLabels`, the label flow's);
+//     value object built there, `.first` of rows a masked value selected, a row
+//     or a part `get` finds by one (`refusalLabels`, the label flow's);
 //   - a rule of the entity refuses the save: an `invariant` or a save-time
 //     `precondition`.  An operation can break it by writing something the rule
 //     reads, a stamped field included; one that reads the clock or the caller
 //     can fail on any save.
 //
 // A new row is judged only for a value the body took from another row; the rest
-// whoever creates it chose.  A `secret` is not judged: comparing it in a rule is
-// how it is used, and `loom.mask-flow#secret-result` says so.
+// whoever creates it chose.  A `secret` in a rule is not judged: comparing it there is
+// how it is used, and `loom.mask-flow#secret-result` says so.  One that a row or a part
+// is found by is.
 //
 // What stays possible is listed in docs/auth.md, "What a mask does not
 // promise".
@@ -66,6 +67,8 @@ export interface MaskedRefusal {
   via: string;
   /** The rule of the entity, as written; absent where the body refuses. */
   rule?: string;
+  /** The field is a `secret`, and the body finds a row or a part by it. */
+  secretKey?: true;
 }
 
 export interface MaskedRefusals {
@@ -78,6 +81,9 @@ const NONE: Label = new Map();
 
 const masked = (l: Label): string[] =>
   [...l].filter(([, pred]) => !revealsToNobody(pred)).map(([via]) => via);
+
+const secrets = (l: Label): string[] =>
+  [...l].filter(([, pred]) => revealsToNobody(pred)).map(([via]) => via);
 
 /** A rule every save of an entity checks. */
 interface SavedRule {
@@ -357,8 +363,10 @@ export function maskedRefusals(
         }
       },
     };
-    for (const { through, decidedBy } of refusalLabels(body, scope, accept, rules, reached.from)) {
-      for (const via of masked(decidedBy)) addAt(inside(through), { unit, via });
+    for (const r of refusalLabels(body, scope, accept, rules, reached.from)) {
+      const through = inside(r.through);
+      for (const via of masked(r.decidedBy)) addAt(through, { unit, via });
+      for (const via of secrets(r.sought)) addAt(through, { unit, via, secretKey: true });
     }
   };
 

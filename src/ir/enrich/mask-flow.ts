@@ -37,6 +37,7 @@ import type {
   FunctionIR,
   OperationIR,
   ParamIR,
+  PathIR,
   ReturnTag,
   StmtIR,
   TypeIR,
@@ -158,6 +159,14 @@ export function entityNameOf(t: TypeIR | undefined): string | undefined {
   return cur?.kind === "entity" ? cur.name : undefined;
 }
 
+/** Whether a value typed `t` may hold a part, which no scalar does. */
+function holdsRecord(t: TypeIR | undefined): boolean {
+  let cur = t;
+  while (cur?.kind === "optional" || cur?.kind === "array")
+    cur = cur.kind === "optional" ? cur.inner : cur.element;
+  return cur?.kind !== "primitive" && cur?.kind !== "enum" && cur?.kind !== "id";
+}
+
 /** The record `t` names, an entity or a value object, through any optional. */
 function holderNameOf(t: TypeIR | undefined): string | undefined {
   let cur = t;
@@ -264,6 +273,9 @@ interface Frame {
   /** Told of what a refusal was decided by: a rule's condition, and every
    *  branch that led to it or past an earlier end of the body. */
   refuse?: (decidedBy: Label, through: string) => void;
+  /** Told of the key a row or a part is found by, where finding none refuses the
+   *  call: the answer tells whether the key is there. */
+  seek?: (key: Label, through: string) => void;
   rules?: RuleSinks;
   /** What decided that the body did not end before this statement. */
   passed?: Label;
@@ -277,6 +289,12 @@ function refusal(f: Frame, cond: Label = NONE): void {
   if (!f.refuse) return;
   const by = union(cond, f.decidedBy, f.passed ?? NONE);
   if (by.size > 0) f.refuse(by, throughOf(f));
+}
+
+/** Report that the body finds a row or a part by `key`, or refuses the call. */
+function found(f: Frame, key: Label): void {
+  refusal(f, key);
+  if (key.size > 0) f.seek?.(key, throughOf(f));
 }
 
 /** Report the rule `e`, which refuses the call where it does not hold. */
@@ -342,7 +360,9 @@ function contentTaken(e: ExprIR, f: Frame, outside = false): Label {
 
 /** The entity field an assignment path lands in: a member of the body's own
  *  entity, or of a contained part reached through it or through a local. */
-function landsIn(f: Frame, segments: readonly string[]): { owner: string; field: string } {
+function landsIn(f: Frame, target: PathIR): { owner: string; field: string } {
+  const { segments, into } = target;
+  if (into) return { owner: into.part, field: into.member };
   let owner = f.owner ?? "";
   let [field = "", ...rest] = segments;
   const local = f.parts.get(field);
@@ -358,6 +378,11 @@ function landsIn(f: Frame, segments: readonly string[]): { owner: string; field:
   }
   return { owner, field };
 }
+
+/** `f` where the target of a write is chosen: which part it is shows in the part that
+ *  changed, whatever is written into it. */
+const chosenPart = (f: Frame, target: PathIR): Frame =>
+  target.into ? inBranch(f, whole(flowOf(target.into.ref, f))) : f;
 
 /** `f` where `cond` has been found true. */
 function holding(f: Frame, cond: ExprIR): Frame {
@@ -668,12 +693,15 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         const by = mixed(args).own;
         // The first of no rows is no value: the call is refused.
         if (e.member === "first") refusal(f, receiver.own);
+        // Nor is there a part to go on with where none has the id.
+        if (e.member === PART_GET) found(f, by);
         if ((e.member === "map" || e.member === COPY_WITH) && args[0])
           return plus(args[0], receiver.own);
         const answer = KEEPS_ELEMENTS.has(e.member)
           ? plus(receiver, by)
           : { own: union(whole(receiver), by) };
-        return withBuilt(answer, receiver, ...args);
+        // A sum or a count holds none of the parts it was computed from.
+        return holdsRecord(e.resultType) ? withBuilt(answer, receiver, ...args) : answer;
       }
       const owner = e.receiver.kind === "this" ? f.owner : holderNameOf(e.receiverType);
       if (e.receiver.kind !== "this" && owner === undefined) {
@@ -1007,10 +1035,10 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
       case "add":
       case "remove":
         store(
-          f,
+          chosenPart(f, s.target),
           {
             exit: "field",
-            ...landsIn(f, s.target.segments),
+            ...landsIn(f, s.target),
             named: namedIn(s.value, f),
             ...(s.kind !== "assign" || appendsToItself(s) ? { adds: true } : {}),
           },
@@ -1066,7 +1094,7 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
   // call is refused.
   const one = (es: readonly ExprIR[]): Flow => {
     const row = args(es);
-    refusal(f, row.own);
+    found(f, row.own);
     return row;
   };
   for (const s of stmts) {
@@ -1182,7 +1210,7 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         break;
       }
       case "assign":
-        store(f, { exit: "state", ...landsIn(f, s.target.segments) }, flowOf(s.value, f));
+        store(f, { exit: "state", ...landsIn(f, s.target) }, flowOf(s.value, f));
         break;
       case "emit":
         for (const x of s.fields) {
@@ -1285,6 +1313,8 @@ export interface Refusal {
    *  separated by spaces.  Empty for the asked body itself. */
   through: string;
   decidedBy: Label;
+  /** What the keys it finds a row or a part by were computed from. */
+  sought: Label;
 }
 
 /** What `body`'s refusals are decided by that its caller may not read: whoever
@@ -1298,7 +1328,11 @@ export function refusalLabels(
   rules: RuleSinks,
   from?: SentFrom,
 ): Refusal[] {
-  const found = new Map<string, Label>();
+  const decided = new Map<string, Label>();
+  const sought = new Map<string, Label>();
+  const into = (of: Map<string, Label>) => (l: Label, through: string) => {
+    of.set(through, union(of.get(through) ?? NONE, l));
+  };
   const locals = new Map<string, Flow>();
   // A handler that catches a record takes it as its one parameter, or field by field.
   for (const p of (from && "unit" in body && body.unit.params) || []) {
@@ -1318,9 +1352,8 @@ export function refusalLabels(
     ...(from?.other ? { judgesOther: true } : {}),
     sinks: { accept, store: () => {} },
     rules,
-    refuse: (l, through) => {
-      found.set(through, union(found.get(through) ?? NONE, l));
-    },
+    refuse: into(decided),
+    seek: into(sought),
   };
   if ("operation" in body) operationFlow(body.operation, f);
   else {
@@ -1329,7 +1362,12 @@ export function refusalLabels(
     if (returnValue?.kind === "match") matchFlow(returnValue, after, returnTags);
     else if (returnValue) flowOf(returnValue, after);
   }
-  return [...found].map(([through, decidedBy]) => ({ through, decidedBy }));
+  // A key refuses the call too, so every body in `sought` is in `decided`.
+  return [...decided].map(([through, decidedBy]) => ({
+    through,
+    decidedBy,
+    sought: sought.get(through) ?? NONE,
+  }));
 }
 
 /** What the writes of a body are looked up in. */
@@ -1421,7 +1459,7 @@ interface BuiltField extends FieldRef {
 const SENT: Label = new Map([["caller", { kind: "literal", lit: "bool", value: "true" }]]);
 
 /** The fields of the row that `op`, of `owner`, writes something its caller
- *  sent into, in the order it reaches them.  An event `appliers` fold carries
+ *  sent into, or writes in a part its caller picked, in the order it reaches them.  An event `appliers` fold carries
  *  the value on to the state the fold writes.
  *
  *  A part put in the place of another writes its fields as an assignment to each would:
@@ -1447,13 +1485,18 @@ function fieldWrites(
   decidedBy: Label,
 ): FieldRef[] {
   const written: FieldRef[] = [];
+  // The fields of a part added beside the others: nothing is written over, and what
+  // reads them answers what the caller sent.
+  const added = new Set<string>();
   const raised = new Map<string, Map<string, Flow>>();
   const key = (o: string | undefined, field: string): string => partMemberKey(o ?? owner, field);
   const scope: BodyScope = {
     ...names,
     // A field written earlier in the body answers what was written.
     memberLabel: (o, member) =>
-      written.some((w) => key(w.owner, w.field) === key(o, member)) ? SENT : NONE,
+      added.has(key(o, member)) || written.some((w) => key(w.owner, w.field) === key(o, member))
+        ? SENT
+        : NONE,
     serviceOf: () => undefined,
     valueObjectOf: () => undefined,
     workflowFunctionOf: () => undefined,
@@ -1481,6 +1524,9 @@ function fieldWrites(
     sinks: {
       accept: () => {},
       store(s) {
+        if (s.exit === "field" && s.adds) {
+          for (const b of s.built ?? []) if (b.labelled) added.add(key(b.owner, b.field));
+        }
         if (s.exit === "field" && s.built && !s.adds) {
           const chosen = s.carried.size > 0;
           const into = key(s.owner, s.field ?? "");

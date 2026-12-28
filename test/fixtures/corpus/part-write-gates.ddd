@@ -1,0 +1,106 @@
+// A masked field of a contained part, and a part another one names by a masked id
+// (docs/auth.md → "Where a masked value flows"): writing the field of a part the caller
+// picked takes the gate a value of the caller's takes, a part is found by a masked id only
+// for a caller who may read it, and the 404 of a part that is not there names no id.
+// The deployable platform is substituted per leg.
+system PartWriteGates {
+  roles { hr staff }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain D {
+    context C has handlers {
+      aggregate Team is optimisticallyConcurrent has crud {
+        name: string
+        contains lines: Line[]
+        contains picks: Pick[]
+        entity Line { note: string  qty: int  sal: int mask unless currentUser.role == hr }
+        entity Pick { line: Line id mask unless currentUser.role == hr }
+        operation fill(note: string) {
+          lines += Line { note: note, qty: 1, sal: 50 }
+          lines += Line { note: "other", qty: 2, sal: 60 }
+        }
+        operation choose(line: Line id) requires currentUser.role == hr { picks += Pick { line: line } }
+
+        // A field without a mask of a part the caller picked: every caller.
+        operation count(line: Line id, qty: int) { let l = lines.get(line)  l.qty := qty }
+        // The masked field of it: the mask's callers, whatever is written.
+        operation set(line: Line id, sal: int) { let l = lines.get(line)  l.sal := sal }
+        operation clear(line: Line id) { let l = lines.get(line)  l.sal := 0 }
+
+        // The part a masked id names.
+        operation follow(pick: Pick id) requires currentUser.role == hr {
+          let p = picks.get(pick)
+          let l = lines.get(p.line)
+          l.sal := 7
+        }
+        operation recount(pick: Pick id) {
+          let p = picks.get(pick)
+          let l = lines.get(exposed(p.line))
+          l.qty := 9
+        }
+      }
+    }
+  }
+
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a caller the mask refuses writes no masked field of a part" against d {
+    as { id: "h", role: "hr" }
+    let t = A.createTeam(name: "Ada")
+    A.fillTeam(id: t.id, note: "mine")
+    let line = A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first()
+
+    as { id: "s", role: "staff" }
+    A.countTeam(id: t.id, line: line.id, qty: 5)
+    expect(A.setTeam(id: t.id, line: line.id, sal: 1)).toThrow(403)
+    expect(A.clearTeam(id: t.id, line: line.id)).toThrow(403)
+
+    as { id: "h", role: "hr" }
+    let read = A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first()
+    expect(read.qty).toBe(5)
+    expect(read.sal).toBe(50)
+    A.clearTeam(id: t.id, line: line.id)
+    expect(A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first().sal).toBe(0)
+  }
+
+  test e2e "a part a masked id names is found by the mask's callers, and a missing one by nobody" against d {
+    as { id: "h", role: "hr" }
+    let t = A.createTeam(name: "Ada")
+    A.fillTeam(id: t.id, note: "mine")
+    let line = A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first()
+    let u = A.createTeam(name: "Bo")
+    A.chooseTeam(id: t.id, line: line.id)
+    A.chooseTeam(id: u.id, line: line.id)
+    let here = A.getTeamById(id: t.id).picks.first()
+    let there = A.getTeamById(id: u.id).picks.first()
+    expect(here.line).toBe(line.id)
+
+    as { id: "s", role: "staff" }
+    expect(A.getTeamById(id: t.id).picks.first().line).toBeNull()
+    expect(A.followTeam(id: t.id, pick: here.id)).toThrow(403)
+    expect(A.recountTeam(id: u.id, pick: there.id)).toThrow(404)
+    A.recountTeam(id: t.id, pick: here.id)
+
+    as { id: "h", role: "hr" }
+    A.followTeam(id: t.id, pick: here.id)
+    expect(A.followTeam(id: u.id, pick: there.id)).toThrow(404)
+    let read = A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first()
+    expect(read.sal).toBe(7)
+    expect(read.qty).toBe(9)
+  }
+}
+
+language Domain {
+  term Team { plural: Teams }
+}

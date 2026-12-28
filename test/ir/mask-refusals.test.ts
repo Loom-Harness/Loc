@@ -180,6 +180,59 @@ describe("a body's refusal that a masked value decides", () => {
   });
 });
 
+describe("a part or a row found by a hidden id", () => {
+  const parts = (on: string) => ({
+    members: `contains slots: Slot[]  contains picks: Pick[]
+      entity Slot { n: int  tags: int[]  cost: int mask unless ${HR} }
+      entity Pick { slot: Slot id mask unless ${HR}  key: Slot id secret }
+      ${on}`,
+  });
+  const secretGet = (unit: string, via: string) =>
+    diagMessage("loom.mask-flow#secret-get", { unit, via });
+  const op = (key: string, body: string, gate = "") =>
+    parts(
+      `operation go(p: Pick id) ${gate} { let k = picks.get(p)  let l = slots.get(${key})  ${body} }`,
+    );
+
+  it.each(["l.n := 9", "l.tags += 1", "name := name"])("is refused before `%s`", async (body) => {
+    expect((await findings(op("k.slot", body))).refused).toContain(refused("P.go", "Pick.slot"));
+    expect((await findings(op("k.key", body))).refused).toContain(secretGet("P.go", "Pick.key"));
+  });
+
+  it("is accepted for a caller held to the mask, but not into a field others read", async () => {
+    const held = `requires ${HR}`;
+    expect(await findings(op("k.slot", "l.cost := 9", held))).toEqual(NOTHING);
+    expect((await findings(op("k.slot", "l.n := 9", held))).refused).toEqual([
+      expect.stringContaining("into 'Slot.n'"),
+    ]);
+    expect((await findings(op("k.key", "l.cost := 9", held))).refused).toContain(
+      secretGet("P.go", "Pick.key"),
+    );
+  });
+
+  it.each(["exposed(k.slot)", "exposed(k.key)"])("is accepted written `%s`", async (key) => {
+    const { refused: found, exposed } = await findings(op(key, "l.n := 9"));
+    expect(found).toEqual([]);
+    expect(exposed).toBe(1);
+  });
+
+  it("is refused through a private operation, once", async () => {
+    const shape = parts(`private operation put(s: Slot id) { let l = slots.get(s)  l.n := l.n }
+      operation go(p: Pick id) { let k = picks.get(p)  put(k.slot) }`);
+    const { refused: told } = await findings(shape);
+    expect(told.filter((m) => m.startsWith("Whether"))).toEqual([refused("P.go", "Pick.slot")]);
+  });
+
+  it("is refused in a handler that gets a row by a `secret`", async () => {
+    const shape = (key: string) => ({
+      members: "owner: Boss id secret",
+      ...handler(`let b = Boss.get(${key})`),
+    });
+    expect((await findings(shape("x.owner"))).refused).toEqual([secretGet("Q", "P.owner")]);
+    expect(await findings(shape("exposed(x.owner)"))).toEqual({ refused: [], exposed: 1 });
+  });
+});
+
 describe("a rule of the entity that a masked value decides", () => {
   const rule = "invariant above: price >= cost";
 

@@ -257,7 +257,8 @@ describe("mask write gate", () => {
   });
 
   // A part's masked field takes the gate a field of the aggregate takes, however the part is
-  // reached: the caller's own value is gated, the author's is not.
+  // reached: the caller's own value is gated, and so is any value put into a part the caller
+  // picked.
   describe("a part changed in place", () => {
     const parts = `contains slots: Slot[]  contains one: Slot?  contains spare: Bit?
       entity Slot { n: int  cost: int mask unless currentUser.role == hr
@@ -292,8 +293,19 @@ describe("mask write gate", () => {
         `${s} let o = slots.get(k)  s.n := x  pay := o.n`,
         ["pay"],
       ],
-      ["a constant", `${s} s.cost := 0`, []],
-      ["the row's own value", `${s} s.cost := draft`, []],
+      ["a constant into the part the caller picked", `${s} s.cost := 0`, ["Slot.cost"]],
+      ["the row's own value into it", `${s} s.cost := draft`, ["Slot.cost"]],
+      ["a constant into a single part", "if one != null { one.cost := 0 }", []],
+      [
+        "a new part beside the others, read back",
+        "slots += Slot { n: x, cost: 0, tags: [], bits: [] }  pay := slots.sum(o => o.n)",
+        ["pay"],
+      ],
+      [
+        "one with nothing of the caller's, read back",
+        "slots += Slot { n: 1, cost: 0, tags: [], bits: [] }  pay := slots.sum(o => o.n)",
+        [],
+      ],
       ["a field without a mask", `${s} s.n := x`, []],
       ["a new part in a list inside", `${s} s.bits += Bit { cost: x }`, []],
     ])("%s", async (_, body, gates) => {

@@ -478,10 +478,11 @@ export function assertKept(during: string, check: () => void): void {
 }
 `;
 
-const PART_OF_TS = `/** The part of \`parts\` with this id; none answers 404. */
+const PART_OF_TS = `/** The part of \`parts\` with this id; none answers 404,
+ *  whose text leaves the id out: the caller need not be the one who sent it. */
 export function partOf<Part extends { readonly id: string }>(parts: readonly Part[], name: string, id: Part["id"]): Part {
   const found = parts.find((part) => part.id === id);
-  if (found === undefined) throw new AggregateNotFoundError(${tsSentence("not-found", "${name} ${id}")});
+  if (found === undefined) throw new AggregateNotFoundError(${tsSentence("not-found", "${name}")});
   return found;
 }
 `;

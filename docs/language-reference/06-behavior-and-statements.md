@@ -523,7 +523,7 @@ operation move(street: string, t: string) {
 
 In a ui, `addr.zip := v` on a page's `state` stays legal: it renders as a replacement.
 
-**A contained part is changed in place, and keeps its id.** A single part is written through its path; a part of a list is reached by its id with `get`, which answers a reference to it. An id the list does not hold answers 404. The same holds one level down, through the reference:
+**A contained part is changed in place, and keeps its id.** A single part is written through its path; a part of a list is reached by its id with `get`, which answers a reference to it. An id the list does not hold answers 404, which names the part's type and not the id. The same holds one level down, through the reference:
 
 ```ddd
 aggregate Order has crud {
