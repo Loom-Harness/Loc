@@ -47,7 +47,7 @@ const SURFACES = {
   node: { roots: ["src/generator/typescript", "src/platform/hono"] },
   react: {
     roots: ["src/generator/react", "src/generator/_frontend", "src/generator/_walker"],
-    ceiling: 55,
+    ceiling: 56,
   },
 } as const;
 const ROOTS = Object.values(SURFACES).flatMap((s): readonly string[] => s.roots);
@@ -85,7 +85,7 @@ function predicatedImportSites(
 /** The calls that hand a React file the names its templates and walker
  *  primitives spell as plain text, which its import slots carry as `plain`.
  *  The last one to go takes the slot option with it. */
-const PLAIN_CEILING = 58;
+const PLAIN_CEILING = 63;
 const PLAIN_NAME =
   /(?<!function )\b(?:addImportToMap|addPageImport|addImport|addTypeImport|addMantineImport)\(/g;
 

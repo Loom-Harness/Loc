@@ -7,11 +7,17 @@
 
 import { lines } from "../../util/code-builder.js";
 import { modelTextDefaultOfKey } from "../../util/model-text-key.js";
+import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
 import { sourceText } from "../_i18n/source-text.js";
+import { ref } from "../_imports/symbol.js";
+import { tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { type NamedEnum, namedEnums } from "../_walker/enum-names.js";
 import type { WalkerModel } from "../_walker/walker-model.js";
 
 export const REACT_ENUMS_PATH = "src/lib/enums.ts";
+
+const I18N = "~/src/i18n";
+const T = ref(tsNamed(I18N, "t"));
 
 const WIDTH = 96;
 
@@ -50,7 +56,7 @@ function labelFunction(e: NamedEnum): string[] {
       const key = e.keys[i]!;
       const text = sourceText(key, modelTextDefaultOfKey(key));
       const name = /^[A-Za-z_$][\w$]*$/.test(v) ? v : JSON.stringify(v);
-      return `    ${name}: t(${JSON.stringify(key)}, ${JSON.stringify(text)}),`;
+      return `    ${name}: ${T}(${JSON.stringify(key)}, ${JSON.stringify(text)}),`;
     }),
     "  };",
     "  return labels[value] ?? value;",
@@ -69,13 +75,14 @@ export function renderEnumsModule(
       for (const name of clause!.split(", ")) used.add(name.split(" as ")[0]!);
   if (used.size === 0) return undefined;
   const enums = [...namedEnums(model).values()];
-  return lines(
+  const module = lines(
     "// Auto-generated.  Do not edit by hand.",
-    enums.some((e) => used.has(e.label)) && 'import { t } from "../i18n";',
+    tsImportSlot(I18N),
     enums.flatMap((e) => [
       ...(used.has(e.valueList) ? valueList(e) : []),
       ...(used.has(e.label) ? labelFunction(e) : []),
     ]),
     "",
   );
+  return finalizeFrontendModule(module, REACT_ENUMS_PATH);
 }
