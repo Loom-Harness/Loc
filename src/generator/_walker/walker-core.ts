@@ -103,6 +103,7 @@ import type {
   ChildSlot,
   DataBinding,
   InterpolationAbsence,
+  LiveWalkerSeams,
   RenderPosition,
   WalkerTarget,
   WalkScope,
@@ -477,6 +478,8 @@ export function walkBody(
   storeReserved: ReadonlySet<string> | undefined = undefined,
   /** See `WalkEnv.awaiting`. */
   awaiting: ReadonlyMap<string, string[]> = new Map(),
+  /** See `WalkEnv.visitors`. */
+  visitors = false,
 ): WalkResult {
   const apiParamNames = new Map<string, string>();
   for (const p of apiParams) apiParamNames.set(p.name, p.apiName);
@@ -492,6 +495,7 @@ export function walkBody(
     navGates,
     awaiting,
     authUi,
+    ...(visitors ? { visitors } : {}),
     i18nPrefix,
     usedParams: new Set(),
     usesNavigate: false,
@@ -660,6 +664,9 @@ export interface WalkEnv {
    *  operation's `requires` predicate is currentUser-only (the action-level
    *  mirror of the page `requires` guard).  False → no button is gated. */
   authUi: boolean;
+  /** Somebody who is not signed in can have this body on screen (`visitorReach`,
+   *  `src/ir/plan/public-pages.ts`): the `currentUser` its host binds may be null. */
+  visitors?: boolean;
   apiParamNames: ReadonlyMap<string, string>;
   /** Lambda params bound in the current sub-walk
    *  (source-side name → emitted JS name).  `Column("ID", o => o.id)`
@@ -1143,6 +1150,8 @@ export function walk(
       }
       if (expr.lit === "bool") return ctx.target.renderInterpolation(expr.value);
       if (expr.lit === "null") return ctx.target.renderInterpolation("null");
+      if (expr.lit === "now")
+        return ctx.target.renderInterpolation(ctx.target.exprLiteral(expr.lit, expr.value));
       return ctx.target.renderInterpolation(expr.value);
     case "ref":
       // Refs to a lambda-bound param resolve to its
@@ -1547,8 +1556,9 @@ function wireTsOfActionParam(action: ActionIR): string | undefined {
     case "guid":
       return "string";
     case "int":
-    case "long":
       return "number";
+    case "long":
+      return "bigint";
     case "bool":
       return "boolean";
     default:
@@ -2003,6 +2013,14 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
       // Last, after the name-scoped lookups above, so a state / param / shell
       // local of the same name still wins (lowering already shadows it too).
       if (expr.refKind === "enum-value") return ctx.target.exprLiteral("string", expr.name);
+      // The session user itself, as in `currentUser != null`.
+      if (expr.refKind === "current-user") {
+        const live = ctx.target as typeof ctx.target & Partial<LiveWalkerSeams>;
+        if (live.renderCurrentUser) {
+          ctx.usesCurrentUser = true;
+          return live.renderCurrentUser();
+        }
+      }
       return `/* unresolved: ${expr.name} */ undefined`;
     case "binary": {
       const left = emitExpr(expr.left, ctx);
@@ -2118,7 +2136,12 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
       // Implicit-string-concat in page bodies (`"Active: " + count`) injects a
       // `convert` IR node around the non-string operand; the leaf emits the
       // per-language cast (`String(x)` on JS, `string x` on F#).
-      return ctx.target.exprConvert(emitExpr(expr.value, ctx), expr.target, expr.from);
+      return ctx.target.exprConvert(
+        emitExpr(expr.value, ctx),
+        expr.target,
+        expr.from,
+        expr.optional,
+      );
     case "paren":
       // Explicit grouping — `(a + b) * c`.  Every walker target embeds a
       // language that groups with round brackets (JS, F#, Dart), so this needs

@@ -21,7 +21,7 @@ requirement AC-SALES-1 parent US-SALES-1 {
 }
 solution SOL-SALES-1 for US-SALES-1 {
   title: "SalesOrder aggregate tree + transactional placeOrder workflow"
-  entitles [
+  entitles: [
     Sales.Sales.SalesOrder.addLine,
     Sales.Sales.SalesOrder.confirm,
     Sales.Sales.placeOrder
@@ -29,7 +29,7 @@ solution SOL-SALES-1 for US-SALES-1 {
 }
 testCase TC-SALES-1 verifies AC-SALES-1 {
   title: "Add a line then confirm the order"
-  covers [
+  covers: [
     Sales.Sales.SalesOrder.addLine,
     Sales.Sales.SalesOrder.confirm
   ]
@@ -59,7 +59,7 @@ requirement AC-INV-1 parent US-INV-1 {
 }
 solution SOL-INV-1 for US-INV-1 {
   title: "StockItem receive/issue operations with an on-hand guard"
-  entitles [
+  entitles: [
     Inventory.Inventory.StockItem.receive,
     Inventory.Inventory.StockItem.issue,
     Inventory.Inventory.StockItem.onHand,
@@ -68,7 +68,7 @@ solution SOL-INV-1 for US-INV-1 {
 }
 testCase TC-INV-1 verifies AC-INV-1 {
   title: "Receive then over-issue is rejected"
-  covers [
+  covers: [
     Inventory.Inventory.StockItem.receive,
     Inventory.Inventory.StockItem.issue,
     Inventory.Inventory.StockItem.onHand,
@@ -89,7 +89,7 @@ requirement AC-PROC-1 parent US-PROC-1 {
 }
 solution SOL-PROC-1 for US-PROC-1 {
   title: "PurchaseOrder line capture + transactional receiveGoods workflow"
-  entitles [
+  entitles: [
     Procurement.Procurement.PurchaseOrder.addLine,
     Procurement.Procurement.PurchaseOrder.markReceived,
     Procurement.Procurement.receiveGoods
@@ -97,7 +97,7 @@ solution SOL-PROC-1 for US-PROC-1 {
 }
 testCase TC-PROC-1 verifies AC-PROC-1 {
   title: "Add a PO line then receive against it"
-  covers [
+  covers: [
     Procurement.Procurement.PurchaseOrder.addLine,
     Procurement.Procurement.receiveGoods
   ]
@@ -115,14 +115,14 @@ requirement AC-CRM-1 parent US-CRM-1 {
 }
 solution SOL-CRM-1 for US-CRM-1 {
   title: "Lead qualify/convert lifecycle"
-  entitles [
+  entitles: [
     Crm.Crm.Lead.qualify,
     Crm.Crm.Lead.convert
   ]
 }
 testCase TC-CRM-1 verifies AC-CRM-1 {
   title: "Qualify then convert a lead"
-  covers [
+  covers: [
     Crm.Crm.Lead.qualify,
     Crm.Crm.Lead.convert
   ]
@@ -140,14 +140,14 @@ requirement AC-FIN-1 parent US-FIN-1 {
 }
 solution SOL-FIN-1 for US-FIN-1 {
   title: "Event-sourced GeneralLedgerAccount with apply-fold balances"
-  entitles [
+  entitles: [
     Finance.Ledger.GeneralLedgerAccount.debit,
     Finance.Ledger.GeneralLedgerAccount.credit
   ]
 }
 testCase TC-FIN-1 verifies AC-FIN-1 {
   title: "Debit then credit reconstructs the expected balance"
-  covers [
+  covers: [
     Finance.Ledger.GeneralLedgerAccount.debit,
     Finance.Ledger.GeneralLedgerAccount.credit
   ]
@@ -165,14 +165,14 @@ requirement AC-HR-1 parent US-HR-1 {
 }
 solution SOL-HR-1 for US-HR-1 {
   title: "Employee.promote behind a `requires` authorization gate"
-  entitles [
+  entitles: [
     People.People.Employee.promote,
     People.People.Employee.terminate
   ]
 }
 testCase TC-HR-1 verifies AC-HR-1 {
   title: "A non-HR caller without the permission is refused (403)"
-  covers [
+  covers: [
     People.People.Employee.promote
   ]
 }

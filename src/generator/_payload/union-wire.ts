@@ -482,8 +482,9 @@ function jsonSchemaType(t: TypeIR): unknown {
     case "primitive":
       switch (info.primitive) {
         case "int":
-        case "long":
           return { type: "integer" };
+        case "long":
+          return { type: "string", format: "int64" };
         case "decimal":
           return { type: "number" };
         case "bool":

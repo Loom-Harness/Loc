@@ -18,6 +18,7 @@
 
 import { type AstNode, AstUtils, type Reference } from "langium";
 import { catalogueEntry } from "./catalogue.js";
+import { enumArmName, enumValueNamed, matchedEnum } from "./enum-match.js";
 import {
   type BaseType,
   type BinaryChain,
@@ -51,6 +52,8 @@ import {
   type TypeAtom,
   type TypeRef,
   type UnaryExpr,
+  type VariantArm,
+  type VariantStmtArm,
 } from "./generated/ast.js";
 import {
   callableInScope,
@@ -113,7 +116,7 @@ const EXPRESSION: Forms<Expression> = {
       "match",
       e.subject && expr(e.subject),
       ...e.arms.map((a) => say("when", expr(a.cond), expr(a.value))),
-      ...e.varArms.map((a) => say("is", typeAtom(a.varType), a.binding ?? "", expr(a.value))),
+      ...e.varArms.map((a) => say("is", armCase(a), a.binding ?? "", expr(a.value))),
       e.elseExpr && say("otherwise", expr(e.elseExpr)),
     ),
   Lambda: (e) => say("fn", e.param, e.body ? body(e.body) : block(e.stmts)),
@@ -183,7 +186,7 @@ const STATEMENT: Forms<Statement> = {
     say(
       "match",
       expr(s.subject),
-      ...s.varArms.map((a) => say("is", typeAtom(a.varType), a.binding ?? "", block(a.body))),
+      ...s.varArms.map((a) => say("is", armCase(a), a.binding ?? "", block(a.body))),
       say("otherwise", block(s.elseBody)),
     ),
   PreconditionStmt: (s) => say("precondition", expr(s.expr)),
@@ -437,6 +440,16 @@ function reference(ref: Reference<AstNode & { name?: string }>, from: AstNode): 
   return home && home !== AstUtils.getContainerOfType(from, isBoundedContext)
     ? `${home.name}.${target.name}`
     : target.name;
+}
+
+/** What an arm of a `match` stands for: a variant type, or, over an enum, the value it
+ *  names as a formula would (`Draft` and `Status.Draft` alike) or `null`. */
+function armCase(arm: VariantArm | VariantStmtArm): string {
+  if (arm.absent) return "null";
+  const matched = matchedEnum(arm.$container);
+  const written = matched && enumArmName(arm);
+  if (written) return say("enum", `${matched.name}.${enumValueNamed(written, matched.name)}`);
+  return arm.varType ? typeAtom(arm.varType) : (arm.valueName ?? "");
 }
 
 function typeAtom(t: Pick<TypeAtom, "base" | "array" | "optional" | "ctors">): string {

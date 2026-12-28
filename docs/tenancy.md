@@ -789,7 +789,7 @@ that a frozen backend and `node` both host is refused
 
 ## Folded projections — rows carry the event's tenant
 
-A folded projection (`projection P keyed by k { on(e: Ev) { … } }`) writes
+A folded projection (`projection P key: k { on(e: Ev) { … } }`) writes
 rows no tenant command owns. In a tenant system, a fold over tenant events
 (see [An event's tenant and shared data](#an-events-tenant-and-shared-data)) is
 **tenant-scoped**:
@@ -815,7 +815,7 @@ aggregate Acct is tenantOwned, optimisticallyConcurrent has crud {
   owner: string
   operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
 }
-projection Totals keyed by acct {
+projection Totals key: acct {
   acct: Acct id
   paid: int
   on(e: Paid) { paid := e.amount }
@@ -849,7 +849,7 @@ every tenant, in a table of its own, and each read lays it beside the tenant's r
 by key:
 
 ```ddd
-projection StockBoard keyed by product {
+projection StockBoard key: product {
   product: Catalogue.Product id
   units: int
   price: money

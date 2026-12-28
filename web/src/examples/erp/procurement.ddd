@@ -131,7 +131,7 @@ subdomain Procurement {
     // Transactional receipt: create the receipt row AND flip the PO to
     // Received atomically — if `markReceived` throws, the receipt rolls
     // back too.
-    workflow receiveGoods transactional {
+    workflow receiveGoods transactional: default {
       create(poId: PurchaseOrder id, warehouseRef: string) {
         send RecordReceipt { poId: poId, warehouseRef: warehouseRef }
         send ReceivePurchaseOrder { id: poId }

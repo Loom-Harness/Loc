@@ -85,7 +85,7 @@ system S {
         delivery: broadcast
         retention: ephemeral
       }
-      projection OrderBoard keyed by order {
+      projection OrderBoard key: order {
         order: Order id
         cost: Cost?
         on(e: OrderPlaced) { cost := Cost { amount: 0, currency: "USD" } }
@@ -170,7 +170,7 @@ describe("entity-typed read-model fields are unreachable (M-T6.36)", () => {
   const cases: [string, string][] = [
     [
       "projection row",
-      `      projection OrderBoard keyed by order {
+      `      projection OrderBoard key: order {
         order: Order id
         line: Line?
         on(e: OrderPlaced) { }

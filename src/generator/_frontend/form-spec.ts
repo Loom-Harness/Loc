@@ -453,7 +453,7 @@ function zeroOf(f: FormFieldSpec): FormZero {
   switch (f.kind) {
     case "int":
     case "decimal":
-      return 0;
+      return f.text === "long" ? "0" : 0;
     case "money":
       return "0";
     case "bool":

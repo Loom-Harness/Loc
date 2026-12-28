@@ -42,7 +42,7 @@ system RealtimeAuth {
       issuer: env("OIDC_ISSUER")
       clientId: env("OIDC_CLIENT_ID")
     }
-    claims: { role: "realm_access.roles" }
+    claims: { role: "access.role" }
   }
   subdomain Shipping {
   context Fulfillment has handlers {

@@ -52,6 +52,8 @@ export function walkBodyToTsx(
   storeReserved?: ReadonlySet<string>,
   /** See `WalkEnv.awaiting`. */
   awaiting?: ReadonlyMap<string, string[]>,
+  /** See `WalkEnv.visitors`. */
+  visitors = false,
 ): WalkResult {
   return walkBody(
     body,
@@ -75,5 +77,6 @@ export function walkBodyToTsx(
     navGates,
     storeReserved,
     awaiting,
+    visitors,
   );
 }

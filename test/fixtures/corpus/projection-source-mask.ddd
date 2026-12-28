@@ -46,7 +46,7 @@ system ProjectionSourceMask {
       event Hired { who: Emp id  start: int mask unless currentUser.role == hr }
       channel Hires { carries: Hired  delivery: broadcast  retention: ephemeral }
 
-      projection Starts keyed by who {
+      projection Starts key: who {
         who: Emp id
         start: int mask unless currentUser.role == hr
         on(h: Hired) { start := h.start }

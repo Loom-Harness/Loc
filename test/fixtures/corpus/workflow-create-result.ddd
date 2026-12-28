@@ -51,7 +51,7 @@ system WorkflowCreateResult {
         }
       }
 
-      workflow transfer transactional {
+      workflow transfer transactional: default {
         create(fromAccount: Account id, toAccount: Account id, amount: int): int {
           let source = Account.get(fromAccount)
           send WithdrawAccount { id: fromAccount, amount: amount }

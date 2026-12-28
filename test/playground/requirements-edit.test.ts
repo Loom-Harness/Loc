@@ -40,7 +40,7 @@ system Shop {
 
 solution SOL-001 for US-001 {
   title: "Login handled by the LoginSession aggregate"
-  entitles [
+  entitles: [
     Identity.Auth.LoginSession.start,
     AuthApi
   ]
@@ -48,7 +48,7 @@ solution SOL-001 for US-001 {
 
 testCase TC-001 verifies AC-001 {
   title: "Successful login"
-  covers [ Identity.Auth.LoginSession.start ]
+  covers: [ Identity.Auth.LoginSession.start ]
 }
 `;
 
@@ -90,7 +90,7 @@ describe("Requirements printer helpers", () => {
       }),
     ).toBe(`solution SOL-001 for US-001 {
   title: "Login via aggregate"
-  entitles [Identity.Auth.LoginSession.start, AuthApi]
+  entitles: [Identity.Auth.LoginSession.start, AuthApi]
 }`);
   });
 

@@ -108,7 +108,7 @@ const POSITIVE_CASES: Record<string, Case> = {
   },
   // OWNED by loom.projection-fold-impure — the census repro.
   "ProjectionOnIR.statements": {
-    body: `projection Overview keyed by orderRef {
+    body: `projection Overview key: orderRef {
       orderRef: Order id
       blob: json?
       on(e: OrderPlaced) { blob := salesFiles.get("x") }

@@ -8,6 +8,7 @@
 [call].stdlibSnapshot
 [call].style
 [call].withCopy — only where the author wrote `x with { … }`, which a frozen target refuses
+[convert].optional — only where an implicit widening keeps an absent value absent
 [exists].forWrite
 [exists].ignoring
 [exists].read
@@ -16,6 +17,7 @@
 [list].elementType
 [literal].origin
 [match].otherwise
+[match].overEnum — only a `match` written over an enum value, which a frozen target refuses
 [match].subject
 [method-call].isIntrinsicMatcher
 [method-call].throwKind

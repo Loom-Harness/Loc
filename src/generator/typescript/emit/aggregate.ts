@@ -54,6 +54,7 @@ import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { isLong } from "../../_expr/js-long.js";
 import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
 import { domainFloorCode, nodeRulePointer } from "../../_i18n/domain-floor.js";
@@ -368,7 +369,7 @@ function foldStartExpr(f: FieldIR): string | undefined {
     case "null":
       return "null";
     case "zero":
-      return FOLD_ZERO[start.zero]();
+      return isLong(f.type) ? "0n" : FOLD_ZERO[start.zero]();
   }
 }
 

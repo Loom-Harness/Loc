@@ -40,7 +40,7 @@ const N = DOMAIN_NAMES.elixir;
 //
 //   - `<App>.<Ctx>.Projections.<Proj>Row` — a plain `Ecto.Schema` over the
 //     read-model table the shared `MigrationsIR` already derives (PK = the
-//     `keyed by` correlation column, non-key columns nullable).  Enum fields
+//     `key:` correlation column, non-key columns nullable).  Enum fields
 //     map to `Ecto.Enum` exactly like the aggregate schema, so the fold's
 //     `%{state | status: :Placed}` atom round-trips to the declared string.
 //   - `<App>Web.<Api>.ProjectionsController` — ONE project-wide controller (mirrors

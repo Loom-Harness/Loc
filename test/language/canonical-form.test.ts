@@ -13,7 +13,7 @@ import { SYNTHETIC_NODES } from "../_helpers/synthetic-nodes.js";
 const model = (decl: string): string => `
 context C {
   enum Status { open closed }
-  enum Door { open shut }
+  enum Door { open shut user }
   valueObject Money2 { amount: int  currency: string  function twice(): int = amount * 2 }
   error Failed { code: int }
   policy Cheap(n: int): bool = n > 3
@@ -25,6 +25,7 @@ context C {
     name: string
     status: Status
     door: Door
+    maybe: Status?
     deal: Money2
     contains lines: Line[]
     entity Line { qty: int  derived cost: int = qty * 5 }
@@ -75,6 +76,12 @@ const FORMS: Record<string, string> = {
   "now()": "now",
   "days(3)": "call(days,int(3))",
   "match { a > 1 => 1, else => 0 }": "match(when(gt(local(a),int(1)),int(1)),otherwise(int(0)))",
+  "match status { open => 1, Status.closed => 2 }":
+    "match(member(this,Order.status),is(enum(Status.open),,int(1)),is(enum(Status.closed),,int(2)))",
+  "match door { user => 1, else => 0 }":
+    "match(member(this,Order.door),is(enum(Door.user),,int(1)),otherwise(int(0)))",
+  "match maybe { open => 1, null => 2, else => 3 }":
+    "match(member(this,Order.maybe),is(enum(Status.open),,int(1)),is(null,,int(2)),otherwise(int(3)))",
   "match r { Failed f => f.code, else => 0 }":
     "match(local(r),is(Failed,f,member(local(f),code)),otherwise(int(0)))",
   "`n {a} of {price}`": 'template("n ",hole(local(a))," of ",hole(member(this,Order.price)),"")',
@@ -97,6 +104,11 @@ const PAIRS: readonly (readonly [string, string, string])[] = [
   ["an argument of a service", "Rates.pick(a, 2)", "Rates.pick(r: 2, q: a)"],
   ["an enum's value", "status == open", "status == Status.open"],
   ["the same word in another enum", "door == open", "door == Door.open"],
+  [
+    "an enum's value in an arm",
+    "match door { shut => 1, open => 2, else => 3 }",
+    "match door { Door.shut => 1, Door.open => 2, else => 3 }",
+  ],
   ["a criterion", "Big ? 1 : 2", "Big() ? 1 : 2"],
   ["a collection's builtin", "lines.count", "lines.count()"],
   [

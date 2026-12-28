@@ -71,7 +71,7 @@ function walkerOperationOf(
     name: op.name,
     baseName: `${upperFirst(op.name)}${agg?.name ?? ""}`,
     visibility: op.visibility,
-    segment: snake(op.routeSlug ?? op.name),
+    segment: snake(op.name),
     ifMatch: op.name === "update" && !!agg && aggregateIsVersioned(agg),
     params: op.params,
     formParams: operationFormParams(op),

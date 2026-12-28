@@ -31,7 +31,7 @@ type Row = PositionTable<"clientType", ClientTypeContext, string>["value"];
 const VALUE: Row = {
   string,
   int: number,
-  long: number,
+  long: () => "bigint",
   decimal: number,
   money: (_t, cx) => cx.money(),
   bool: () => "boolean",

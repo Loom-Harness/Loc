@@ -124,7 +124,7 @@ system StorefrontPhoenix {
       // A `transactional` workflow lowers to a `Repo.transaction`, so a
       // failing precondition rolls both the order creation and the
       // wallet debit back.
-      workflow checkout transactional {
+      workflow checkout transactional: default {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }

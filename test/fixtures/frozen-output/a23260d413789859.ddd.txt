@@ -16,7 +16,7 @@ system Sales {
         }
         entity OrderLine { productId: Product id  quantity: int }
       }
-      workflow placeOrder transactional {
+      workflow placeOrder transactional: default {
         create(customerId: Customer id, productId: Product id, qty: int) {
           precondition qty > 0
           send CreateOrder { customerId: customerId }

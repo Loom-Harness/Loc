@@ -68,7 +68,7 @@ describe("workflowWritePoint", () => {
     }
   });
 
-  it("writes a durable emit's outbox row inside the transaction, whether or not the workflow is transactional", async () => {
+  it("writes a durable emit's outbox row inside the transaction, whether or not the workflow is transactional: default", async () => {
     const out: string[][] = [];
     for (const ctx of await contextsOf("channels-broker-workflow")) {
       for (const wf of commandWorkflowsOf(ctx)) {

@@ -70,6 +70,7 @@ import {
   isWithExpr,
   type TemplateStr,
 } from "../../language/generated/ast.js";
+import { intLiteralValue, isLongLiteral } from "../../language/int-literal.js";
 import { literalSlot } from "../../language/literal-slot.js";
 import {
   contextsReadBy,
@@ -152,6 +153,7 @@ import { snapshotIdFor } from "../util/prov-id.js";
 import type { RouteOperation } from "../util/route-operations.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../util/unresolved-lambda-param.js";
 import { mapExprChildren } from "../util/walk.js";
+import { enumArms } from "./lower-enum-match.js";
 import {
   catalogueString,
   permissionByRuntime,
@@ -176,7 +178,7 @@ import {
   inAggregate,
   inheritedFunction,
   isOkArm,
-  lowerAtom,
+  lowerArmType,
   lowerCandidate,
   lowerType,
   markUnchecked,
@@ -1850,7 +1852,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (isTemplateStr(expr)) return lowerTemplateString(expr, env);
   const declared = declaredNumber(expr);
   if (declared) return declared;
-  if (isIntLit(expr)) return lit("int", String(expr.value));
+  if (isIntLit(expr))
+    return lit(isLongLiteral(expr) ? "long" : "int", String(intLiteralValue(expr)));
   if (isDecLit(expr)) return lit("decimal", expr.value);
   if (isPrimitiveConversion(expr)) {
     // `money("10.50")` — the string-arg LITERAL form.  One grammar rule now
@@ -2013,6 +2016,27 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
         subject.kind === "ref" ? subject.type : passType(expr.subject, env),
         env,
       );
+      const overEnum = enumArms(
+        () => lowerExpr(expr.subject!, env),
+        subjectType,
+        cstText(expr.subject),
+        expr.varArms,
+        expr.elseExpr !== undefined,
+      );
+      if (overEnum) {
+        const last = overEnum.find((a) => a.cond === undefined);
+        return {
+          kind: "match",
+          overEnum: true,
+          arms: overEnum.flatMap(({ arm, cond }) =>
+            cond ? [{ cond, value: lowerExpr(arm.value, env) }] : [],
+          ),
+          variantArms: [],
+          otherwise: last
+            ? lowerExpr(last.arm.value, env)
+            : expr.elseExpr && lowerExpr(expr.elseExpr, env),
+        };
+      }
       // A subject bound to a repository union find carries the absence
       // runtime shape (bare aggregate-or-absent), not the tagged wire —
       // stamp it so backends render a presence check instead of a
@@ -2031,7 +2055,7 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
         arms: [],
         variantArms: expr.varArms.map((arm) => {
           const ok = isOkArm(arm.varType);
-          const varType: TypeIR = ok ? { kind: "none" } : lowerAtom(arm.varType, env);
+          const varType: TypeIR = ok ? { kind: "none" } : lowerArmType(arm.varType, env);
           // Absence subject: the binding is an alias of the subject itself,
           // narrowed to the matched variant — lower references to it as a
           // subject ref typed at `varType` (Env.refAliases), so backends see
@@ -3937,14 +3961,14 @@ function tryPromoteNumericLit(expr: Expression, target: PrimitiveName): ExprIR |
     return inner?.kind === "literal" ? { ...inner, value: `-${inner.value}` } : null;
   }
   if (target === "money") {
-    if (isIntLit(expr)) return lit("money", String(expr.value));
+    if (isIntLit(expr)) return lit("money", String(intLiteralValue(expr)));
     if (isDecLit(expr)) return lit("money", expr.value);
   }
   if (target === "long") {
-    if (isIntLit(expr)) return lit("long", String(expr.value));
+    if (isIntLit(expr)) return lit("long", String(intLiteralValue(expr)));
   }
   if (target === "decimal") {
-    if (isIntLit(expr)) return lit("decimal", String(expr.value));
+    if (isIntLit(expr)) return lit("decimal", String(intLiteralValue(expr)));
   }
   return null;
 }

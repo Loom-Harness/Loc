@@ -145,7 +145,8 @@ describe("zodForRequest / zodForResponse — where the two wire sides diverge", 
     expect(zodForRequest(prim("money"), NO_RECORD_SCHEMAS)).toBe("moneyText");
     expect(zodForResponse(prim("money"), false)).toBe("moneySchema");
     expect(zodForRequest(prim("int"), NO_RECORD_SCHEMAS)).toBe('formNumber("int")');
-    expect(zodForRequest(prim("long"), NO_RECORD_SCHEMAS)).toBe('formNumber("long")');
+    expect(zodForRequest(prim("long"), NO_RECORD_SCHEMAS)).toBe("longText");
+    expect(zodForResponse(prim("long"), false)).toBe("longSchema");
     expect(zodForRequest(prim("decimal"), NO_RECORD_SCHEMAS)).toBe('formNumber("decimal")');
   });
 

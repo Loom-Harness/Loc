@@ -37,7 +37,7 @@ system Dispatch {
       }
 
       // Mints `ScheduleWorkOrderRequest` by the workflow rule — the collision.
-      workflow scheduleWorkOrder transactional {
+      workflow scheduleWorkOrder transactional: default {
         create(note: string) {
           send CreateWorkOrder { title: note, scheduled: false }
         }
@@ -51,7 +51,7 @@ system Dispatch {
       // land on `create_work_order_request.ex` and one clobbers the other.
       // `label` vs the aggregate's `title` keeps the two shapes distinguishable
       // if they ever collapse back onto one module.
-      workflow createWorkOrder transactional {
+      workflow createWorkOrder transactional: default {
         create(label: string) {
           send CreateWorkOrder { title: label, scheduled: false }
         }

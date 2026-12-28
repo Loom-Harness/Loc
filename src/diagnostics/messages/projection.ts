@@ -270,9 +270,9 @@ export const messages = {
     `projection reads (and groups) an AGGREGATE source's table in SQL — ` +
     `add 'from <Aggregate>'.`,
   "loom.projection-groupby-keyed-invalid": (p: { name: unknown; correlationField: unknown }) =>
-    `projection '${p.name}' declares both 'keyed by ${p.correlationField}' and ` +
+    `projection '${p.name}' declares both 'key: ${p.correlationField}' and ` +
     `'group by'. A grouped projection's rows ARE the groups (one per distinct ` +
-    `key combination), not id-keyed entities — drop the 'keyed by'.`,
+    `key combination), not id-keyed entities — drop the 'key:'.`,
   "loom.projection-join-key-mismatch": (p: {
     name: unknown;
     aggregate: unknown;
@@ -379,15 +379,15 @@ export const messages = {
     `projection '${p.name}' folds '${p.event}', but that event has no ` +
     `'${p.correlationField}' field to route by.  Add the field to the event, ` +
     `or supply an explicit 'by <expr>' that extracts the key from '${p.param}'.`,
-  // The SINGLETON case — the projection declares no `keyed by` at all, so
+  // The SINGLETON case — the projection declares no `key:` at all, so
   // `correlationField` is absent.  The variant above used to be rendered here
   // too, interpolating the missing field as the literal text `undefined`
   // ("has no 'undefined' field to route by") and asking for a field no one can
   // name (audit finding F30).  A keyless fold has no key by construction; the
-  // fix is the `keyed by` clause, not a field on the event.
+  // fix is the `key:` setting, not a field on the event.
   "loom.projection-event-unkeyed#singleton": (p: { name: unknown; event: unknown }) =>
-    `projection '${p.name}' folds '${p.event}' but declares no 'keyed by' — a fold ` +
-    `writes one row per key, and there is no key to route to.  Add 'keyed by ` +
+    `projection '${p.name}' folds '${p.event}' but declares no 'key:' — a fold ` +
+    `writes one row per key, and there is no key to route to.  Add 'key: ` +
     `<id field>', or drop the 'on(...)' handlers and make it a query-time ` +
     `projection (a 'from'/'where'/'select' comprehension), which is what a keyless ` +
     `projection means.`,
@@ -453,7 +453,7 @@ export const messages = {
     `projection '${p.name}' keeps what events of '${p.aggregate}' carry, and ` +
     `\`policy { read ${p.aggregate} requires ${p.gate} }\` guards '${p.aggregate}'. The projection ` +
     `declares no \`requires\`, so its routes serve that data to callers the policy refuses. Repeat ` +
-    `the gate on the projection header (\`projection ${p.name} keyed by … requires …\`), or write ` +
+    `the gate on the projection header (\`projection ${p.name} key: … requires …\`), or write ` +
     `\`requires true\` to publish it on purpose.`,
   "loom.projection-skips-read-gate#gated-source": (p: {
     name: unknown;

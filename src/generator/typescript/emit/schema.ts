@@ -466,7 +466,7 @@ export function renderRuntimeSchema(opts: {
 }
 
 /** Drizzle read-model table for a projection (projection.md) — mirrors
- *  `emitWorkflowStateTable`: the `keyed by` correlation column is the PK, the
+ *  `emitWorkflowStateTable`: the `key:` correlation column is the PK, the
  *  remaining state fields are columns.  No idempotent marker in v1. */
 function emitProjectionTable(
   proj: ProjectionIR,

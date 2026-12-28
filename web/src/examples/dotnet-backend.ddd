@@ -71,7 +71,7 @@ system SalesBackend {
       // Transactional workflow — places a single-line order in
       // one DB transaction.  Mediator runs the FluentValidation
       // pipeline at the boundary; DomainException maps to 400.
-      workflow placeOrder transactional {
+      workflow placeOrder transactional: default {
         create(customerId: Customer id, productId: Product id, quantity: int) {
           precondition quantityMustBePositive: quantity > 0
           let customer = Customer.get(customerId)

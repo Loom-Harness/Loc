@@ -1,4 +1,4 @@
-// The `behavior` family of the diagnostic-message catalog: behavior bodies and statements: `match`, functions, callable modifiers, handlers, domain services, externs, `throw`, loops and statement placement.
+// The `behavior` family of the diagnostic-message catalog: behavior bodies and statements: functions, callable modifiers, handlers, domain services, externs, `throw`, loops and statement placement.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -13,7 +13,6 @@ export const segments = [
   "fail",
   "return",
   "statement",
-  "match",
   "can",
   "unused",
   "function",
@@ -139,9 +138,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/match.ts
   // ----------------------------------------------------------------------
-  "loom.match-subject-not-simple":
-    `A variant 'match' subject must be a simple reference or let-bound name — not a call. ` +
-    `Bind the result to a 'let' first, then match on that name (avoids double-evaluation).`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/seed.ts
@@ -263,27 +259,6 @@ export const messages = {
   // --- the M-T9.56 drain of `match.ts` ------------------------------------
   // The `match { … }` shape rules and the `expect(…).<matcher>(…)` vocabulary,
   // all of which used to arrive as `loom.unknown`.
-  "loom.match-empty": "Empty 'match { }' — must declare at least one arm or an 'else' branch.",
-  "loom.match-no-else":
-    "'match' expression has no 'else' arm — when no arm matches, the expression is undefined. Add 'else => …' for exhaustive coverage.",
-  "loom.match-non-union-subject": (p: { subjectType: unknown }) =>
-    `variant 'match' subject is not a union — its type is ${
-      p.subjectType
-    }. A variant match discriminates an 'or'-union value by variant.`,
-  "loom.match-unknown-variant": (p: { varType: unknown; variants: unknown }) =>
-    `variant 'match' arm names '${p.varType}', which is not a variant of the subject union {${p.variants}}.`,
-  "loom.match-unknown-variant#no-result": (p: { varType: unknown }) =>
-    `Variant 'match' arm names '${p.varType}', but the operation returns nothing, so no value of ` +
-    `any type is answered.  Write its success arm \`Ok => …\`.`,
-  "loom.match-unknown-variant#ok-binding": (p: { binding: unknown }) =>
-    `The \`Ok\` arm binds '${p.binding}', but the operation returns nothing.  Write \`Ok => …\`.`,
-  "loom.match-unknown-variant#ok-on-value": () =>
-    "`Ok => …` is the success arm of an operation that returns nothing.  This 'match' is on a " +
-    "value: name each arm by its type.",
-  "loom.match-duplicate-variant": (p: { varType: unknown }) =>
-    `variant 'match' matches '${p.varType}' more than once — each variant may appear in at most one arm.`,
-  "loom.match-non-exhaustive": (p: { missingTags: unknown }) =>
-    `variant 'match' does not cover ${p.missingTags} and has no 'else' arm — the expression is undefined for those variants. Add the missing arm(s) or an 'else => …'.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/toplevel-function.ts
@@ -487,33 +462,6 @@ export const messages = {
   // give-up-reporting pass these become ordinary reported diagnostics with
   // no change to the emitters.
   // --------------------------------------------------------------------
-  "loom.match-await-arg-mismatch": (p: {
-    where: unknown;
-    aggregate: unknown;
-    op: unknown;
-    length: unknown;
-    sig: unknown;
-    paramsLength: unknown;
-    length2: unknown;
-  }) =>
-    `\`match await ${p.aggregate}.${p.op}(…)\` passes ${p.length} ` +
-    `argument(s), but operation \`${p.op}(${p.sig})\` expects ${p.paramsLength} ` +
-    `(${p.length2} required).  The awaited call's ` +
-    `arguments build the request payload — a mismatch ships a broken request.  Pass one argument ` +
-    `per parameter, in order.`,
-  "loom.match-await-arg-type": (p: {
-    where: unknown;
-    aggregate: unknown;
-    op: unknown;
-    argFam: unknown;
-    value: unknown;
-    name: unknown;
-    type: unknown;
-    paramFam: unknown;
-  }) =>
-    `\`match await ${p.aggregate}.${p.op}(…)\` passes a ${p.argFam} ` +
-    `literal (\`${p.value}\`) for parameter \`${p.name}: ${p.type}\` ` +
-    `(a ${p.paramFam} type).  The argument encodes into the request payload — pass a ${p.paramFam} value.`,
   "loom.method-call-unresolved-receiver": (p: {
     where: unknown;
     receiver: unknown;

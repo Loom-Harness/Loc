@@ -28,7 +28,7 @@ system Acme {
       event OrderPlaced { order: Order id }
       event Noted { order: Order id }
       channel Lifecycle { carries: OrderPlaced delivery: queue retention: work }
-      projection Book keyed by order {
+      projection Book key: order {
         order: Order id
         n: int
         on(e: OrderPlaced) { n += 1 }

@@ -6,7 +6,7 @@
 //
 //   - "" is Empty; anything but the exact text form is Malformed (no spaces,
 //     no `+`, no grouping, no exponent, no `.5` or `5.`);
-//   - int is −2147483648…2147483647, long is ±9007199254740991, decimal has
+//   - int is −2147483648…2147483647, long is the int64 range, decimal has
 //     at most 28 significant digits; leading zeros do not count; `-0` is 0;
 //   - a date is `yyyy-MM-dd` naming a real calendar day of year 1 or later
 //     (`2026-02-29` and `2026-04-31` are OutOfRange).
@@ -16,7 +16,7 @@ system TextParsing {
       aggregate Reading is optimisticallyConcurrent, has crud {
         text: string
         asInt: int?
-        asLong: long?
+        asLong: string?
         asDecimal: decimal?
         asDate: date?
         whyInt: string
@@ -33,7 +33,7 @@ system TextParsing {
           }
           let l = raw.toLong()
           match l {
-            long n2 => { asLong := n2  whyLong := "" }
+            long n2 => { asLong := string(n2)  whyLong := "" }
             ParseError e => { asLong := null  whyLong := string(e.reason) }
           }
           let d = raw.toDecimal()
@@ -70,7 +70,7 @@ system TextParsing {
     ReadingsApi.readReading(id: r.id, raw: "123")
     let a = ReadingsApi.getReadingById(id: r.id)
     expect(a.asInt).toBe(123)
-    expect(a.asLong).toBe(123)
+    expect(a.asLong).toBe("123")
     expect(a.asDecimal).toBe(123)
     expect(a.whyDate).toBe("123 Malformed")
 
@@ -107,14 +107,22 @@ system TextParsing {
     ReadingsApi.readReading(id: r.id, raw: "2147483648")
     let big = ReadingsApi.getReadingById(id: r.id)
     expect(big.whyInt).toBe("Int:OutOfRange")
-    expect(big.asLong).toBe(2147483648)
+    expect(big.asLong).toBe("2147483648")
     ReadingsApi.readReading(id: r.id, raw: "-2147483648")
     expect(ReadingsApi.getReadingById(id: r.id).asInt).toBe(-2147483648)
     ReadingsApi.readReading(id: r.id, raw: "-2147483649")
     expect(ReadingsApi.getReadingById(id: r.id).whyInt).toBe("Int:OutOfRange")
     ReadingsApi.readReading(id: r.id, raw: "9007199254740991")
-    expect(ReadingsApi.getReadingById(id: r.id).asLong).toBe(9007199254740991)
-    ReadingsApi.readReading(id: r.id, raw: "9007199254740992")
+    expect(ReadingsApi.getReadingById(id: r.id).asLong).toBe("9007199254740991")
+    ReadingsApi.readReading(id: r.id, raw: "9007199254740993")
+    expect(ReadingsApi.getReadingById(id: r.id).asLong).toBe("9007199254740993")
+    ReadingsApi.readReading(id: r.id, raw: "09223372036854775807")
+    expect(ReadingsApi.getReadingById(id: r.id).asLong).toBe("9223372036854775807")
+    ReadingsApi.readReading(id: r.id, raw: "9223372036854775808")
+    expect(ReadingsApi.getReadingById(id: r.id).whyLong).toBe("OutOfRange")
+    ReadingsApi.readReading(id: r.id, raw: "-9223372036854775808")
+    expect(ReadingsApi.getReadingById(id: r.id).asLong).toBe("-9223372036854775808")
+    ReadingsApi.readReading(id: r.id, raw: "-9223372036854775809")
     expect(ReadingsApi.getReadingById(id: r.id).whyLong).toBe("OutOfRange")
     ReadingsApi.readReading(id: r.id, raw: "99999999999999999999")
     let huge = ReadingsApi.getReadingById(id: r.id)

@@ -823,6 +823,7 @@ export function matchStmt(
       mkVariantStmtArm({
         $type: "VariantStmtArm",
         varType,
+        absent: false,
         body: a.body,
         ...(a.binding !== undefined ? { binding: a.binding } : {}),
       }),
@@ -2377,7 +2378,6 @@ export function workflowDecl(
       $type: "Workflow",
       name,
       eventSourced: false,
-      transactional: false,
       members,
       ...(gate ? { gate } : {}),
     }),

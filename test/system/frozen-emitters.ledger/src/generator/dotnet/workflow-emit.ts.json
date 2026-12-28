@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "A workflow start's operationId is read from the shared command-bus plan (workflowStartOperation), as the reference contract does; only the name changes.",
-  "reviewUntil": "2027-01-25",
-  "hash": "0d0bbbe6e29927b7ff35dec223023c2038fed31d82d6d6c6f08bb2c8eb71b0ee"
+  "why": "A workflow start's operationId is read from the shared command-bus plan (workflowStartOperation), as the reference contract does; only the name changes. On top, comments name the header settings by their new spelling.",
+  "reviewUntil": "2027-01-26",
+  "hash": "4ae91319f06ff149581c4d65234312ef67742660426cee8a975982573c7fc305"
 }

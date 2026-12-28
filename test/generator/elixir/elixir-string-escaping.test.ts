@@ -202,7 +202,6 @@ const HOSTILE_AUTH = `system HostileAuth {
       issuer: "https://idp.example/#{:erlang.halt(7)}"
       clientId: "cid#{:erlang.halt(8)}"
     }
-    sessions: cookie
     claims: { role: "realm_access#{:erlang.halt(9)}.roles" }
   }
   subdomain Support {

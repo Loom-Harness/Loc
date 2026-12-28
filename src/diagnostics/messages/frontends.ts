@@ -36,8 +36,6 @@ export const messages = {
   // conversion vocabulary, not platform gaps.
   "loom.frontend-targets-invalid": (p: { name: unknown; targetName: unknown; backends: unknown }) =>
     `Frontend deployable '${p.name}' cannot target another frontend ('${p.targetName}'). Pick a backend deployable (${p.backends}).`,
-  "loom.frontend-contexts-ignored": (p: { name: unknown; targetName: unknown }) =>
-    `Frontend deployable '${p.name}' inherits contexts from its target '${p.targetName}'; the explicit 'contexts:' list is ignored.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the Flutter action-body

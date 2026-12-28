@@ -47,6 +47,9 @@ export interface PageApiCall {
   readonly matched?: true;
   /** The call is a whole statement, so its result is dropped. */
   readonly dropped?: true;
+  /** The arguments that read a name an enclosing lambda binds (`data: r => … Api.byPath(k: r.f)`),
+   *  each with that name. */
+  readonly rowArgs?: readonly { readonly arg: string; readonly row: string }[];
   /** The named `action` whose body holds the call. */
   readonly action?: string;
 }
@@ -144,6 +147,7 @@ function scanPageCalls(
           ...(e.pageApiOp.kind === "route" ? { linkOperand: linkOperands.has(e) } : {}),
           ...(matched.has(e) ? { matched: true as const } : {}),
           ...(dropped.has(e) ? { dropped: true as const } : {}),
+          ...rowArgsOf(e),
           ...(action ? { action } : {}),
         });
       } else if (e.kind === "ref" && e.refKind === "unknown" && e.name.startsWith("can ")) {
@@ -185,6 +189,21 @@ function scanPageCalls(
   for (const p of ui.pages) scan(p.route ? `page ${p.name} (${p.route})` : `page ${p.name}`, p);
   for (const c of ui.components) scan(`component ${c.name}`, { ...c, title: undefined });
   return { calls: out, links };
+}
+
+function rowArgsOf(call: PageApiCallExpr): Pick<PageApiCall, "rowArgs"> {
+  const rowArgs = call.args.flatMap((a, i) => {
+    const own = new Set<string>();
+    walkExprDeep(a, (e) => {
+      if (e.kind === "lambda") own.add(e.param);
+    });
+    let row: string | undefined;
+    walkExprDeep(a, (e) => {
+      if (e.kind === "ref" && e.refKind === "lambda" && !own.has(e.name)) row ??= e.name;
+    });
+    return row ? [{ arg: call.argNames?.[i] ?? String(i + 1), row }] : [];
+  });
+  return rowArgs.length > 0 ? { rowArgs } : {};
 }
 
 /** One argument an operation call takes, named after the request field it

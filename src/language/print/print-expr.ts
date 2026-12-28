@@ -4,8 +4,11 @@ import type {
   LoadPath,
   PostfixChain,
   PostfixSuffix,
+  VariantArm,
+  VariantStmtArm,
 } from "../generated/ast.js";
 import { isCallSuffix, isMemberSuffix } from "../generated/ast.js";
+import { intLiteralValue } from "../int-literal.js";
 
 // ---------------------------------------------------------------------------
 // AST → `.ddd` source printer for expressions.
@@ -146,7 +149,7 @@ export function printExpr(node: Expression): string {
       return `${out}\``;
     }
     case "IntLit":
-      return String(node.value);
+      return String(intLiteralValue(node));
     case "DecLit":
       return node.value;
     // No `MoneyLit` case: `money("10.50")` is a `PrimitiveConversion` over a
@@ -340,8 +343,7 @@ function printMatch(node: Extract<Expression, { $type: "MatchExpr" }>): string {
   if (node.subject) {
     const arms = withIndent(() => {
       const rows = node.varArms.map((arm) => {
-        const bind = arm.binding ? ` ${arm.binding}` : "";
-        return `${printTypeAtomLite(arm.varType)}${bind} => ${printExpr(arm.value)}`;
+        return `${printArmHead(arm)} => ${printExpr(arm.value)}`;
       });
       if (node.elseExpr) rows.push(`else => ${printExpr(node.elseExpr)}`);
       return rows;
@@ -360,11 +362,18 @@ function printMatch(node: Extract<Expression, { $type: "MatchExpr" }>): string {
   return `match {\n${indent(arms.join(",\n"))}\n}`;
 }
 
+/** What stands before an arm's `=>`: a variant type with its binding, or, over
+ *  an enum value, the value's name or `null`. */
+export function printArmHead(arm: VariantArm | VariantStmtArm): string {
+  if (!arm.varType) return arm.absent ? "null" : (arm.valueName ?? "");
+  return `${printTypeAtomLite(arm.varType)}${arm.binding ? ` ${arm.binding}` : ""}`;
+}
+
 /** Minimal `TypeAtom` printer for a variant-match arm's type — inlined here
  *  (rather than imported from print-structural) to avoid an import cycle.
  *  Variant atoms are named carriers / id refs / primitives plus the postfix
  *  ctor / array / optional markers, which is all a union variant may be. */
-export function printTypeAtomLite(node: import("../generated/ast.js").TypeAtom): string {
+function printTypeAtomLite(node: import("../generated/ast.js").TypeAtom): string {
   const base = node.base;
   let s: string;
   switch (base.$type) {

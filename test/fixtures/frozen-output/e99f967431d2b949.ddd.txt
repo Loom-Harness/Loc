@@ -57,7 +57,7 @@ system FoldStatementsSys {
         retention: ephemeral
       }
 
-      projection AccountBoard keyed by accountRef {
+      projection AccountBoard key: accountRef {
         accountRef: Account id
         status: BoardStatus?
         at: datetime?

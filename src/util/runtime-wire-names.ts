@@ -87,6 +87,9 @@ export const RUNTIME_ENV = {
   maxBodyBytes: "MAX_BODY_BYTES",
   /** The largest file upload in bytes. */
   maxUploadBytes: "MAX_UPLOAD_BYTES",
+  /** The internal hosts `fetchOutside` may call: comma-separated, each `host`
+   *  or `host:port`. */
+  outsideFetchAllow: "OUTSIDE_FETCH_ALLOW",
 } as const;
 
 /** The scrape token the generated compose stack sets on each live backend and

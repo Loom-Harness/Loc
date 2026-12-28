@@ -53,7 +53,9 @@ import { runTenantGateChecks } from "./tenant-gate.mjs";
 import { runTestMemberHookChecks } from "./test-member-hook.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runClosedOrgChecks } from "./closed-org.mjs";
+import { runPublicRoutesChecks } from "./public-routes.mjs";
 import { runRouteMatchChecks } from "./route-match.mjs";
+import { runUnknownInputChecks } from "./unknown-input.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
 import { runCallerCopyRenameChecks } from "./caller-copy-rename.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
@@ -877,11 +879,34 @@ if (runsCheck("closed-org")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// Who a `requires true` route takes its caller for (public-routes.mjs): every kind
+// of caller and credential, where a `test e2e` block has one principal.
+if (runsCheck("public-routes")) {
+  process.stdout.write("\n▶ public-routes\n");
+  const checks = await runPublicRoutesChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // Which route's rule a request is held to (route-match.mjs), with no token and
 // with one, which a `test e2e` block's one signed-in principal cannot tell.
 if (runsCheck("route-match")) {
   process.stdout.write("\n▶ route-match\n");
   const checks = await runRouteMatchChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// What a request may not carry (unknown-input.mjs): a typed client cannot send it.
+if (runsCheck("unknown-input")) {
+  process.stdout.write("\n▶ unknown-input\n");
+  const checks = await runUnknownInputChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

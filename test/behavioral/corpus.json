@@ -158,12 +158,29 @@
       "textProbe": "create-rows"
     },
     {
+      "name": "long-ui",
+      "ddd": "test/behavioral/long-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textAfter": "long-route"
+    },
+    {
       "name": "action-ui",
       "ddd": "test/behavioral/action-ui.ddd",
       "api": false,
       "unit": false,
       "ui": true,
       "textProbe": "action"
+    },
+    {
+      "name": "public-pages-ui",
+      "ddd": "test/behavioral/public-pages-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "public-pages",
+      "oidcLogin": true
     },
     {
       "name": "upload-time-ui",

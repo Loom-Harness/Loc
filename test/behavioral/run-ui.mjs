@@ -88,6 +88,7 @@ import { stateTypesProbe } from "./state-types-ui.mjs";
 import { orgSwitchProbe } from "./org-switch-ui.mjs";
 import { scaffoldFrameProbe } from "./scaffold-frame-ui.mjs";
 import { plainPageProbe } from "./plain-page-ui.mjs";
+import { publicPagesProbe } from "./public-pages-ui.mjs";
 import { signOutProbe } from "./sign-out-ui.mjs";
 import { visitorProbe } from "./visitor-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
@@ -245,6 +246,19 @@ const STATIC_TEXT_PROBES = {
     route: STRING_UNITS_ROUTE,
     done: /list-len=\d/,
     judge: judgeStringUnits,
+  },
+};
+
+/** The probe of a case that declares `"textAfter"`, read once the emitted suite has
+ *  stored its rows.  `long-route`: the page reads a `long` off its address, shows it and
+ *  hands it to a read, which answers the one row past it. */
+const TEXT_PROBES_AFTER = {
+  "long-route": {
+    name: "long route probe: a page keeps the digits of the long in its address",
+    route: "/seen/9007199254740993",
+    done: /Longer/,
+    judge: (text) =>
+      ["from 9007199254740993", "Longer"].filter((t) => !text.includes(t)).map((t) => `missing ${t}`),
   },
 };
 
@@ -468,6 +482,22 @@ async function plainPageUiProbe(origin) {
   let why;
   try {
     why = await plainPageProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "public-pages"` — the pages of an `auth: ui` app that show without
+ *  sign-in, behind the emulated provider's login (`public-pages-ui.mjs`). */
+async function publicPagesUiProbe(origin) {
+  const name = "public-pages probe: public pages show to a visitor, closed ones ask for sign-in";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await publicPagesProbe(browser, origin);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -740,6 +770,8 @@ async function runCase(c) {
       Object.assign(process.env, issuer.env, {
         OIDC_REDIRECT_URI: `http://127.0.0.1:${port}/api/auth/callback`,
         OIDC_POST_LOGIN_REDIRECT: `http://127.0.0.1:${port}/`,
+        // The app names the page to come back to by its full address.
+        OIDC_RETURN_ORIGINS: `http://127.0.0.1:${port}`,
         // Plain-http origin: the session cookies must not be `Secure`.
         SECURE_TRANSPORT: "off",
       });
@@ -913,6 +945,16 @@ async function runCase(c) {
           })),
         );
       }
+      if (c.textProbe === "public-pages") {
+        results.push(
+          await publicPagesUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "public-pages probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
       const staticProbe = STATIC_TEXT_PROBES[c.textProbe];
       if (staticProbe) {
         results.push(
@@ -965,6 +1007,17 @@ async function runCase(c) {
         await listRowsProbe(`http://127.0.0.1:${server.port}`, c.listRows).catch((err) => ({
           tier: "ui-probe",
           name: "list rows probe",
+          status: "fail",
+          error: String(err?.message ?? err),
+        })),
+      );
+    }
+    const after = TEXT_PROBES_AFTER[c.textAfter];
+    if (after) {
+      results.push(
+        await staticTextProbe(`http://127.0.0.1:${server.port}`, after).catch((err) => ({
+          tier: "ui-probe",
+          name: after.name,
           status: "fail",
           error: String(err?.message ?? err),
         })),

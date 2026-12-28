@@ -53,6 +53,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "LateStoreCall",
     // Nor does its record of a row (`platform/gate.ts`), which names the `work` it is for.
     "HandedWork",
+    // Nor does its route registration (`platform/route.ts`).
+    "KnownBeside",
     // The kit's reply writer (`platform/reply.ts`) binds no model name.
     "AnswerContext",
     "Wire",
@@ -95,6 +97,11 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // beside a domain type of the same name.
     "UpstreamFailed",
     "PortCallsOf",
+    // The guarded fetch (`platform/fetch-outside.ts`) binds no model name.
+    "AsyncIterable",
+    "HeadersInit",
+    "IncomingMessage",
+    "TextDecoder",
     // The `rateLimited` counter's refusal (`platform/rate-limit.store.ts`) binds
     // no model name; the error ladder imports it under an alias beside a domain
     // type of the same name.
