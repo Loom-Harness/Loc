@@ -31,6 +31,7 @@ import type {
   BoundedContextIR,
   EnumIR,
   EventIR,
+  ForeignTypesIR,
   SystemIR,
   TypeIR,
   ValueObjectIR,
@@ -199,15 +200,14 @@ export function valueObjectFieldTypes(vos: readonly ValueObjectIR[]): TypeIR[] {
 
 /** `ctx` with the foreign closure folded into its own `valueObjects` /
  *  `enums` (so the context's value-objects module DECLARES them), and dropped
- *  from its sibling pools (so `valueObjectPool` / `enumPool` do not list them
+ *  from its foreign types (so `valueObjectPool` / `enumPool` do not list them
  *  twice).  Returns `ctx` itself when the closure is empty — a model with no
  *  foreign value types stays byte-identical. */
 export function withForeignValueTypes<
   C extends {
     readonly valueObjects: ValueObjectIR[];
     readonly enums: EnumIR[];
-    readonly siblingValueObjects?: ValueObjectIR[];
-    readonly siblingEnums?: EnumIR[];
+    readonly foreignTypes?: ForeignTypesIR[];
   },
 >(ctx: C, extra: ForeignValueTypes): C {
   if (extra.valueObjects.length === 0 && extra.enums.length === 0) return ctx;
@@ -222,11 +222,14 @@ export function withForeignValueTypes<
     ...ctx,
     valueObjects,
     enums: [...ctx.enums, ...extra.enums],
-    ...(ctx.siblingValueObjects
-      ? { siblingValueObjects: ctx.siblingValueObjects.filter((v) => !voNames.has(v.name)) }
-      : {}),
-    ...(ctx.siblingEnums
-      ? { siblingEnums: ctx.siblingEnums.filter((e) => !enumNames.has(e.name)) }
+    ...(ctx.foreignTypes
+      ? {
+          foreignTypes: ctx.foreignTypes.map((f) => ({
+            ...f,
+            valueObjects: f.valueObjects.filter((v) => !voNames.has(v.name)),
+            enums: f.enums.filter((e) => !enumNames.has(e.name)),
+          })),
+        }
       : {}),
   };
 }

@@ -1,5 +1,11 @@
 import type { AggregateIR } from "./aggregate.js";
-import type { BoundedContextIR, EnumIR, PayloadIR, ValueObjectIR } from "./context.js";
+import type {
+  BoundedContextIR,
+  EnumIR,
+  ForeignTypesIR,
+  PayloadIR,
+  ValueObjectIR,
+} from "./context.js";
 import type { LoomInterface, NeedIR, SubdomainIR } from "./deployment.js";
 import type { ExprIR } from "./expr.js";
 import type { LanguageTermIR } from "./language.js";
@@ -354,15 +360,18 @@ export interface EventSubscriptionIR {
   projection?: string;
 }
 
+export type EnrichedForeignTypesIR = Omit<ForeignTypesIR, "valueObjects"> & {
+  valueObjects: EnrichedValueObjectIR[];
+};
+
 export type EnrichedBoundedContextIR = Omit<
   BoundedContextIR,
-  "aggregates" | "valueObjects" | "siblingValueObjects"
+  "aggregates" | "valueObjects" | "foreignTypes"
 > & {
   aggregates: EnrichedAggregateIR[];
   valueObjects: EnrichedValueObjectIR[];
-  /** Sibling-context value objects, enriched — see
-   *  `BoundedContextIR.siblingValueObjects`. */
-  siblingValueObjects?: EnrichedValueObjectIR[];
+  /** See `BoundedContextIR.foreignTypes`, its value objects enriched. */
+  foreignTypes?: EnrichedForeignTypesIR[];
   /** Channel-routed event subscriptions in this context (in-process dispatch
    *  slice).  Derived by `enrichContext`; empty when the context declares no
    *  channel that carries a subscribed event. */

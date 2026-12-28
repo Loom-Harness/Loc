@@ -6107,7 +6107,14 @@ function tableForAssociation(
       // An `unchecked` collection names its targets without a constraint.
       ...(assoc.unchecked
         ? []
-        : [{ column: assoc.targetFk, refTable: targetTable, onDelete: "cascade" as const }]),
+        : [
+            {
+              column: assoc.targetFk,
+              refTable: targetTable,
+              ...(assoc.targetContext !== undefined ? { refContext: assoc.targetContext } : {}),
+              onDelete: "cascade" as const,
+            },
+          ]),
     ],
     indexes: [
       {

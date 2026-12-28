@@ -26,6 +26,7 @@
 import { dedupeByName } from "../../util/dedupe.js";
 import type {
   EnrichedBoundedContextIR,
+  EnrichedForeignTypesIR,
   EnrichedValueObjectIR,
   EnumIR,
   EventIR,
@@ -123,54 +124,32 @@ export function mergeContexts(contexts: EnrichedBoundedContextIR[]): MergedConte
     derivedSurface: mergeDerivedSurface(contexts),
     // The order is the deployable's: every member of one deployable's view carries it.
     readsBeforeWrites: contexts.some((c) => c.readsBeforeWrites) ? true : undefined,
-    // Sibling-context value objects (the cross-context lookup pool).  The merge
-    // already unions every member's OWN `valueObjects` above, so a VO that was a
-    // "sibling" to one member but is declared by another member is now local and
-    // must not appear twice — the pool carries only the ones still declared
-    // OUTSIDE this deployable.  Undefined when nothing is left, so a
-    // single-deployable-spans-everything model's merged context is unchanged.
-    siblingValueObjects: mergeSiblingValueObjects(contexts),
-    // The enum twin, with the same rule: an enum that was a "sibling" to one
-    // member but is declared by another member is now local, so it must not
-    // appear twice.
-    siblingEnums: mergeSiblingEnums(contexts),
-    siblingEvents: mergeSiblingEvents(contexts),
+    // What the members reach in contexts OUTSIDE this deployable.  One another
+    // member declares is local now and must not appear twice.
+    foreignTypes: mergeForeignTypes(contexts),
   };
 }
 
-/** The still-external half of the merged contexts' sibling pools: every
- *  `siblingValueObjects` entry whose name is not declared by one of the merged
- *  contexts, de-duplicated first-wins. */
-function mergeSiblingValueObjects(
+/** The members' foreign types that no member declares, by declaring context. */
+function mergeForeignTypes(
   contexts: EnrichedBoundedContextIR[],
-): EnrichedValueObjectIR[] | undefined {
-  const local = new Set(contexts.flatMap((c) => c.valueObjects).map((v) => v.name));
-  const out: EnrichedValueObjectIR[] = [];
-  const seen = new Set<string>();
-  for (const c of contexts) {
-    for (const v of c.siblingValueObjects ?? []) {
-      if (local.has(v.name) || seen.has(v.name)) continue;
-      seen.add(v.name);
-      out.push(v);
-    }
+): EnrichedForeignTypesIR[] | undefined {
+  const members = new Set(contexts.map((c) => c.name));
+  const merged = new Map<string, EnrichedForeignTypesIR>();
+  for (const f of contexts.flatMap((c) => c.foreignTypes ?? [])) {
+    if (members.has(f.context)) continue;
+    const known = merged.get(f.context);
+    const join = <T>(a: readonly T[] | undefined, b: readonly T[]): T[] => [
+      ...new Set([...(a ?? []), ...b]),
+    ];
+    merged.set(f.context, {
+      context: f.context,
+      valueObjects: join(known?.valueObjects, f.valueObjects),
+      enums: join(known?.enums, f.enums),
+      events: join(known?.events, f.events),
+    });
   }
-  return out.length > 0 ? out : undefined;
-}
-
-/** The still-external half of the merged contexts' sibling ENUM pools — the
- *  twin of `mergeSiblingValueObjects`, same first-wins de-dup. */
-function mergeSiblingEnums(contexts: EnrichedBoundedContextIR[]): EnumIR[] | undefined {
-  const local = new Set(contexts.flatMap((c) => c.enums).map((e) => e.name));
-  const out: EnumIR[] = [];
-  const seen = new Set<string>();
-  for (const c of contexts) {
-    for (const e of c.siblingEnums ?? []) {
-      if (local.has(e.name) || seen.has(e.name)) continue;
-      seen.add(e.name);
-      out.push(e);
-    }
-  }
-  return out.length > 0 ? out : undefined;
+  return merged.size > 0 ? [...merged.values()] : undefined;
 }
 
 /** Per-subdomain `httpStatus` overrides folded across the contexts of one
@@ -219,13 +198,4 @@ function mergeDerivedSurface(
   return contexts.length > 0 && contexts.every((c) => c.derivedSurface === "unmounted")
     ? "unmounted"
     : undefined;
-}
-
-/** The sibling events no merged context declares.  Same names stay apart
- *  (`eventsNamed`); one declaration pooled by several contexts is kept once. */
-function mergeSiblingEvents(contexts: EnrichedBoundedContextIR[]): EventIR[] | undefined {
-  const own = new Set(contexts.flatMap((c) => c.events.map((e) => e.name)));
-  const pooled = new Set(contexts.flatMap((c) => c.siblingEvents ?? []));
-  const out = [...pooled].filter((e) => !own.has(e.name));
-  return out.length > 0 ? out : undefined;
 }

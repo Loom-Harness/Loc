@@ -55,6 +55,7 @@ import type {
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
 import { maskedHistoryFields } from "../ir/util/audit-history.js";
+import { valueObjectPool } from "../ir/util/reachable-types.js";
 import { valueObjectWire } from "../ir/util/response-wire.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
 import { printGateExpr } from "../ir/util/ui-gate.js";
@@ -632,9 +633,7 @@ class Generator {
   private valueObject(type: TypeIR | undefined): ValueObjectIR | undefined {
     const t = type && bare(type);
     if (t?.kind !== "valueobject") return undefined;
-    return this.a.contexts
-      .flatMap((c) => [...c.valueObjects, ...(c.siblingValueObjects ?? [])])
-      .find((v) => v.name === t.name);
+    return this.a.contexts.flatMap((c) => valueObjectPool(c)).find((v) => v.name === t.name);
   }
 
   /** What an answer holds of `value`, sent for a field of type `type`: a value

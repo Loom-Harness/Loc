@@ -991,9 +991,7 @@ function declaredTypeNames(
     add(c.aggregates);
     for (const a of c.aggregates) add(a.parts);
     add(c.valueObjects);
-    add(c.siblingValueObjects);
     add(c.enums);
-    add(c.siblingEnums);
     add(c.events);
     add(c.payloads);
     add(c.repositories);

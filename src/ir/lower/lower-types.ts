@@ -621,7 +621,10 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env, reader = env): TypeIR {
     // Tracked separately from the "genuinely unresolved" case
     // because the text is authoritative for synthesised refs.
     const targetName = target?.name ?? base.target?.$refText ?? "Unknown";
-    return { kind: "id", targetName, ...from(target) };
+    // Such a reference to another context's aggregate still carries its context.
+    const here = AstUtils.getContainerOfType(t, isBoundedContext) ?? env?.ctx;
+    const declared = target ?? findEntityByName({ ctx: here, locals: new Map() }, targetName);
+    return { kind: "id", targetName, ...from(declared) };
   }
   if (isNamedType(base)) {
     const target = base.target?.ref;

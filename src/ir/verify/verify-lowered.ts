@@ -59,6 +59,7 @@ import {
 } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 import type { DeclaredSystemIR } from "../types/system.js";
+import { foreignEnums, foreignValueObjects } from "../util/reachable-types.js";
 import { uiContextsByPrecedence } from "../util/ui-contexts.js";
 import {
   walkExprChildren,
@@ -154,14 +155,10 @@ function indexContext(
   const enums = new Map<string, Set<string>>();
   const addEnum = (e: EnumIR) => enums.set(e.name, new Set(e.values));
   for (const e of model.rootEnums) addEnum(e);
-  for (const e of ctx.siblingEnums ?? []) addEnum(e);
+  for (const e of foreignEnums(ctx)) addEnum(e);
   for (const e of ctx.enums) addEnum(e);
   const valueObjects = new Map<string, ValueObjectIR>();
-  for (const vo of [
-    ...model.rootValueObjects,
-    ...(ctx.siblingValueObjects ?? []),
-    ...ctx.valueObjects,
-  ])
+  for (const vo of [...model.rootValueObjects, ...foreignValueObjects(ctx), ...ctx.valueObjects])
     valueObjects.set(vo.name, vo);
   const aggregates = new Map(ctx.aggregates.map((a) => [a.name, a]));
   const parts = new Map<string, EntityPartIR>();
