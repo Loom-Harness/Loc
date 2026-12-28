@@ -42,6 +42,11 @@ export const UNWATCHED = ["pr-gate.yml", "cancel-dead-queue-runs.yml"];
 /** How long the run's own event has to report it before the catch-up does. */
 const GRACE_MS = 10 * 60_000;
 
+/** A run older than this says nothing about today's `main`.  The run lists reach back
+ *  a limited number of runs, not days: past their end an old failure can stand
+ *  without the green run that followed it.  Two weeks hold a weekly gate's last run. */
+const WINDOW_MS = 14 * 24 * 60 * 60_000;
+
 /** @typedef {"reference" | "frozen"} Kind */
 
 /** @type {Readonly<Record<Kind, { label: string, title: string, body: string }>>} */
@@ -196,7 +201,9 @@ export async function alarm(mode, run, { call, now = Date.now() }) {
     }
   }
   const latest = latestPerWorkflow(runs).filter(
-    (r) => !UNWATCHED.includes(r.path.split("@")[0].split("/").at(-1)),
+    (r) =>
+      !UNWATCHED.includes(r.path.split("@")[0].split("/").at(-1)) &&
+      now - Date.parse(r.created_at) < WINDOW_MS,
   );
   const suspects = latest.filter((r) =>
     ["failure", "cancelled", "timed_out", "startup_failure"].includes(r.conclusion),

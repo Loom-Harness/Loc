@@ -122,3 +122,72 @@ describe("a reference into another context the deployable reaches is checked on 
     ]);
   });
 });
+
+// What a workflow's state and a folded row hold is asked for on save as well
+// (`stateReferences`), so a target the deployable does not host is reported alike.
+const stateful = (enforcement: string, note: string, deployables: string): string => `
+system S {
+  user { id: string  tenantId: string }
+  auth { ${enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
+  subdomain M {
+    tenancy using Org
+    context D has handlers { aggregate Org has crud { name: string }  aggregate Region has crud { name: string } }
+    context A has handlers, multitenancy {
+      aggregate Note has crud { text: string }
+      published event Filed { note: Note id }
+      channel Files { carries: Filed  delivery: queue  retention: work }
+    }
+    context B has handlers, multitenancy {
+      workflow Review {
+        note: ${note}
+        region: D.Region id?
+        create(e: A.Filed) by e.note { }
+      }
+      projection Tally key: note {
+        note: ${note}
+        seen: int
+        on(e: A.Filed) { seen := seen + 1 }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  storage bus { type: rabbitmq }
+  channelSource files { for: Files, use: bus }
+  resource dState { for: D, kind: state, use: pg }
+  resource aState { for: A, kind: state, use: pg }
+  resource bState { for: B, kind: state, use: pg }
+  ${deployables}
+}`;
+
+describe("a reference a workflow's state or a folded row holds", () => {
+  const APART = `deployable one { platform: node  contexts: [D, A]  dataSources: [dState, aState]  channels: [files]  serves: none  port: 3000  auth: required tenant: user.tenantId }
+  deployable two { platform: node  contexts: [B]  dataSources: [bState]  channels: [files]  serves: none  port: 3001  auth: required }`;
+  const TOGETHER = `deployable one { platform: node  contexts: [D, A, B]  dataSources: [dState, aState, bState]  serves: none  port: 3000  auth: required tenant: user.tenantId }`;
+  const found = async (enforcement: string, note: string, deployables: string) => {
+    const { model: m } = await parseString(stateful(enforcement, note, deployables), {
+      validate: false,
+    });
+    return validateLoomModel(enrichLoomModel(lowerModel(m)))
+      .filter((d) => d.code === "loom.tenancy-ref-unresolvable")
+      .map((d) => [d.severity, d.source]);
+  };
+
+  it("is refused where the deployable does not host the target", async () => {
+    expect(await found("", "A.Note id", APART)).toEqual([
+      ["error", "B/workflow Review.note"],
+      ["error", "B/projection Tally.note"],
+    ]);
+  });
+
+  it("is a warning under enforcement: opt", async () => {
+    expect(await found("enforcement: opt", "A.Note id", APART)).toEqual([
+      ["warning", "B/workflow Review.note"],
+      ["warning", "B/projection Tally.note"],
+    ]);
+  });
+
+  it("is let through when the field says `unchecked` or the target is hosted", async () => {
+    expect(await found("", "A.Note id unchecked", APART)).toEqual([]);
+    expect(await found("", "A.Note id", TOGETHER)).toEqual([]);
+  });
+});

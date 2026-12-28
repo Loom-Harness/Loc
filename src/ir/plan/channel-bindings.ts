@@ -72,7 +72,7 @@ export function brokerChannelBindings(
   sys: DeclaredSystemIR,
 ): BrokerBinding[] {
   const storageType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
-  const topology = brokerTopology(systemNamespace(sys.name));
+  const topology = brokerTopology(systemNamespace(sys.name), deployable.name);
   const out: BrokerBinding[] = [];
   for (const csName of deployable.channelSourceNames ?? []) {
     const cs = sys.channelSources.find((c) => c.name === csName);
@@ -108,11 +108,11 @@ export function brokerChannelBindings(
 }
 
 /** The broker names a deployable's bindings share — every binding of one
- *  system carries the same topology.  A deployable with no binding renders no
+ *  deployable carries the same topology.  A deployable with no binding renders no
  *  broker code; its topology has an empty namespace, which no emitted name
  *  can reach. */
 export function topologyOf(bindings: readonly BrokerBinding[]): BrokerTopology {
-  return bindings[0]?.topology ?? brokerTopology("");
+  return bindings[0]?.topology ?? brokerTopology("", "");
 }
 
 /** One binding per channelSource — the set a broker client connects.  A

@@ -19,14 +19,16 @@ export interface BrokerAddress {
 const KAFKA_DLQ = ".dlq";
 
 /** The stack's broker names, from an address's namespace segment. */
-const topologyAt = (name: string) => brokerTopology(name.split(".")[0] ?? "");
+const topologyAt = (name: string) => brokerTopology(name.split(".")[0] ?? "", "");
 
 /** The address a rabbitmq dead-letter queue / kafka dead-letter topic parks
  *  messages for; null for every other queue / topic. */
 export function deadLetterOf(transport: "rabbitmq" | "kafka", name: string): string | null {
   if (transport === "rabbitmq") {
-    const prefix = topologyAt(name).deadLetterQueuePrefix;
-    return name.startsWith(prefix) ? name.slice(prefix.length) : null;
+    const { deadLetterPrefix, namespace } = topologyAt(name);
+    if (!name.startsWith(deadLetterPrefix)) return null;
+    // `<prefix><deployable>.<address>`, and an address starts with the namespace.
+    return name.slice(name.lastIndexOf(`.${namespace}.`) + 1);
   }
   return name.endsWith(KAFKA_DLQ) ? name.slice(0, -KAFKA_DLQ.length) : null;
 }
@@ -43,7 +45,7 @@ export function brokerAddresses(state: BrokerInspectResult): BrokerAddress[] {
     out.push({ transport, address });
   };
   for (const c of state.redis.channels) add("redis", c.name);
-  for (const e of state.rabbitmq.exchanges) if (e.name !== topologyAt(e.name).deadLetterExchange) add("rabbitmq", e.name);
+  for (const e of state.rabbitmq.exchanges) if (!`${e.name}.`.startsWith(topologyAt(e.name).deadLetterExchangePrefix)) add("rabbitmq", e.name);
   for (const t of state.kafka.topics) if (deadLetterOf("kafka", t.name) === null) add("kafka", t.name);
   for (const j of state.journal) {
     if (j.transport === "kafka" && deadLetterOf("kafka", j.address) !== null) continue;

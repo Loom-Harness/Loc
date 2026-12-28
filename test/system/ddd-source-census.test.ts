@@ -157,7 +157,7 @@ describe("`.ddd` source census — every tracked file, not a hand-kept list", ()
     // contention with coverage instrumentation attached — where the ~3s local
     // parse sweep is nowhere near the ~30s default, but the validate sweep
     // below was, and timed out at 30s on its first CI run.
-  }, 300_000);
+  }, 900_000);
 
   it("pins no file that parses fine (a stale pin is a lie)", () => {
     const stale = (UNPARSEABLE as readonly string[]).filter(
@@ -183,7 +183,7 @@ describe("`.ddd` source census — every tracked file, not a hand-kept list", ()
     ).toEqual([]);
     // ~15s locally for 339 files; the budget is the same one the parse sweep
     // carries, for the same reason.
-  }, 300_000);
+  }, 900_000);
 
   it("still rejects the deliberately-invalid fixture", async () => {
     // The negative control. Without it, a validator that stopped reporting
@@ -195,5 +195,5 @@ describe("`.ddd` source census — every tracked file, not a hand-kept list", ()
       );
     }
     // The pinned evaluation models are large; same budget as the sweeps.
-  }, 300_000);
+  }, 900_000);
 });

@@ -20,7 +20,11 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { factsFor } from "../../../platform/metadata.js";
 import { crossContextForeignKeys } from "../../plan/cross-context-fk.js";
-import { foreignReferences, scopedReferences } from "../../plan/ref-scope.js";
+import {
+  foreignReferences,
+  scopedReferences,
+  unreachableStateReferences,
+} from "../../plan/ref-scope.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -48,12 +52,13 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
   const seen = new Set<string>();
   const report = (
     ctx: BoundedContextIR,
-    agg: AggregateIR,
+    agg: Pick<AggregateIR, "name" | "origin">,
     ref: { part?: string; field: string; target: string },
     deployable?: string,
     severityOverride?: "error" | "warning",
+    kind: "aggregate" | "workflow" | "projection" = "aggregate",
   ): void => {
-    const where = `${ctx.name}/aggregate ${agg.name}.${ref.part ? `${ref.part}.` : ""}${ref.field}`;
+    const where = `${ctx.name}/${kind} ${agg.name}.${ref.part ? `${ref.part}.` : ""}${ref.field}`;
     if (seen.has(where)) return;
     seen.add(where);
     const owner = ref.part ?? agg.name;
@@ -126,6 +131,26 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
           // enforcement, unless the field says `unchecked`.
           report(ctx, agg, ref, dep.name, tenantScoped ? undefined : "error");
         }
+      }
+    }
+  }
+  // A workflow's state row, a stored event and a folded row ask for the rows of a
+  // tenant-scoped or level-narrowed target only, so only those are reported.
+  for (const ctx of contexts) {
+    for (const dep of sys.deployables) {
+      if (dep.targetName !== undefined || !dep.contextNames.includes(ctx.name)) continue;
+      if (factsFor(dep.platform)?.frozen !== false) continue;
+      for (const r of unreachableStateReferences(ctx, contexts, { sys, dep })) {
+        const tenantScoped = sys.tenancy !== undefined && hasTenantOwned(all.get(r.target)!);
+        const part = r.holder === r.owner.name ? undefined : r.holder;
+        report(
+          ctx,
+          { name: r.owner.name },
+          { ...(part ? { part } : {}), field: r.field, target: r.target },
+          dep.name,
+          tenantScoped ? undefined : "error",
+          r.owner.kind,
+        );
       }
     }
   }

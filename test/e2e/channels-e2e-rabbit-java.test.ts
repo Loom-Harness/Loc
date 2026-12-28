@@ -11,7 +11,7 @@
 //      (design §5), and consumed by exactly one replica of the
 //      competing-consumer fleet;
 //   2. DLQ parking — a poisoned (malformed) message published straight to
-//      the channel exchange parks in `acme.dlq.<address>`.
+//      the channel exchange parks in `acme.dlq.shipApi.<address>`.
 //
 // Opt-in: LOOM_CHANNELS_E2E_RABBIT_JAVA=1 (npm run
 // test:channels-rabbit-java).  Needs docker + `gradle` (9.1+) + JDK 25 on
@@ -324,7 +324,7 @@ describe.skipIf(!ENABLED)("rabbitmq queue semantics — java leg (M-T4.4 slice 7
     await waitFor(
       async () => {
         const out = sh(
-          `docker exec loom-channels-rbjv-mq rabbitmqadmin get messages --queue acme.dlq.${ADDRESS}`,
+          `docker exec loom-channels-rbjv-mq rabbitmqadmin get messages --queue acme.dlq.shipApi.${ADDRESS}`,
         );
         return out.includes("not-json{{");
       },
