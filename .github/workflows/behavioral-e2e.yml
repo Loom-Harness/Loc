@@ -93,9 +93,9 @@ jobs:
     runs-on: ubuntu-latest
     # Six runners, each a round-robin sixth of the name-sorted case list
     # (test/behavioral/shard.mjs): the cases ran strictly serially in one job for
-    # ~30 min.  Shard 0 also runs the run-level checks (delivery relay, dead
-    # letters, …); the last shard, which gets the fewest cases, runs the three
-    # acceptance scripts.  `behavioral-passed` below is the one check per run.
+    # ~30 min.  The shards share the run-level checks (delivery relay, dead
+    # letters, …) in turn; the last shard, which gets the fewest cases, runs the
+    # three acceptance scripts.  `behavioral-passed` below is the one check per run.
     name: behavioral (shard ${{ matrix.shard }}/6)
     strategy:
       fail-fast: false
