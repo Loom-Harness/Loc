@@ -67,12 +67,17 @@ import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
-  rowGone,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
-import { allOf, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
+import {
+  allOf,
+  drizzleDeleteLines,
+  drizzleStoredRow,
+  rowLost,
+  tenantOfDelete,
+} from "./stored-row.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -342,7 +347,7 @@ export function buildEmbeddedRepositoryFile(
               `        await tx.insert(${T.schema}.${tableName}).values(${inserted("rootRow")});`,
               `      } else {`,
               `        const updated = await tx.update(${T.schema}.${tableName}).set(${updated("rootRow")}).where(${allOf(stored)}).returning({ id: ${T.schema}.${tableName}.id });`,
-              rowGone("        ", "updated.length === 0", agg.name),
+              rowLost("        ", "updated.length === 0", agg, ctx),
               `      }`,
             ]),
     ]),
@@ -359,7 +364,14 @@ export function buildEmbeddedRepositoryFile(
           ? [...rowVersionDeleteMethod(agg, ctx, { idType: idVar, tableName }), ""]
           : [
               `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
-              `    await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${allOf(drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "delete"))}));`,
+              ...drizzleDeleteLines(
+                "    ",
+                agg,
+                ctx,
+                `${T.schema}.${tableName}`,
+                (rest) =>
+                  `await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${allOf(drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "delete"))})${rest})`,
+              ),
               `  }`,
               "",
             ]

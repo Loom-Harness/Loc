@@ -19,8 +19,7 @@ import {
   storedColumn,
   storedDocumentField,
 } from "./save-precondition-sql.js";
-import { rowGone } from "./saved-version.js";
-import { allOf, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
+import { allOf, drizzleStoredRow, rowLost, tenantOfDelete } from "./stored-row.js";
 import { DB, T } from "./ts-symbols.js";
 
 /** Where the root's scalars live: their own columns, or the `data` document. */
@@ -68,7 +67,7 @@ export function savePreconditionGuardedWrite(
     // need the UPDATE right the runtime role loses on such a table
     // (`renderRuntimeGrants`).
     `${i}  const existingRow = await ${db}.select({ id: ${t}.id }).from(${t}).where(${allOf(stored)})${refusesAlways(agg, "update") ? "" : `.for("update")`};`,
-    rowGone(`${i}  `, "existingRow.length === 0", agg.name),
+    rowLost(`${i}  `, "existingRow.length === 0", agg, ctx),
     `${i}  const updated = await ${db}.update(${t}).set(${opts.updateSet}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
     `${i}  if (updated.length === 0) {`,
     ...failureLines(

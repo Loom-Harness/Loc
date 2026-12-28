@@ -74,6 +74,10 @@ interface Unit {
   /** Whether a store has taken a row in this transaction (`noteStored`).  One record
    *  for a transaction and the savepoints in it, one that was rolled back included. */
   stored: { any: boolean };
+  /** The rows a store keeps for its own writes, by table and id (`keep`). */
+  readonly kept: Map<string, Map<string, unknown>>;
+  /** The transaction or savepoint this one is nested in. */
+  within?: Unit;
   /** Opens the transaction of a request, at its first store call (`Work.request`). */
   opens?: () => Promise<void>;
   /** Ends the transaction of a request that only reads (`Work.recording`). */
@@ -120,6 +124,7 @@ const unit = (
     raised: [],
     apart: [],
     stored: { any: false },
+    kept: new Map(),
     spoilt: false,
   };
   return Object.assign(made, { holder: made as Unit });
@@ -144,6 +149,13 @@ class Handed<out Caller> {
 /** `within`, and every unit it runs beside: when one of them has ended, so has it. */
 function* standing(within: Unit): Generator<Unit> {
   for (let u: Unit | undefined = now(within); u; u = u.beside && now(u.beside)) yield u;
+}
+
+/** `row` as what `u` keeps of `table` under `id`. */
+function hold(u: Unit, table: string, id: string, row: unknown): void {
+  let rows = u.kept.get(table);
+  if (rows === undefined) u.kept.set(table, (rows = new Map()));
+  rows.set(id, row);
 }
 
 /** `u`, or the transaction that took its place. */
@@ -228,6 +240,18 @@ class Work<out Caller> extends Handed<Caller> {
 
   static hasStored(work: Work<unknown>): boolean {
     return work.#unit.stored.any;
+  }
+
+  static keep(work: Work<unknown>, table: string, id: string, row: unknown): void {
+    if (work.#unit.level !== undefined) hold(work.#unit, table, id, row);
+  }
+
+  static kept(work: Work<unknown>, table: string, id: string): unknown {
+    for (let u: Unit | undefined = work.#unit; u; u = u.within && now(u.within)) {
+      const rows = u.kept.get(table);
+      if (rows?.has(id)) return rows.get(id);
+    }
+    return undefined;
   }
 
   static hasOpened(work: Work<unknown>): boolean {
@@ -317,7 +341,10 @@ class Work<out Caller> extends Handed<Caller> {
       throw new Error(`a transaction at ${level} cannot open inside one at ${outer.level ?? "the default level"}`);
     const beside = this.#at === outer ? outer.beside : this.#at;
     const inner = unit(outer.entry, outer.database, undefined, nested ? outer.level : (level ?? null), beside);
-    if (nested) inner.stored = outer.stored;
+    if (nested) {
+      inner.stored = outer.stored;
+      inner.within = outer;
+    }
     if (!begins) inner.holder = outer.holder;
     const running = this.run((db) => {
       const { entry } = outer;
@@ -352,6 +379,7 @@ class Work<out Caller> extends Handed<Caller> {
     if (nested) {
       outer.apart.push(...inner.apart);
       outer.raised.push(...inner.raised);
+      for (const [table, rows] of inner.kept) for (const [id, row] of rows) hold(outer, table, id, row);
       return value;
     }
     await this.#committed(inner);
@@ -650,6 +678,19 @@ export const noteStored = (work: Handed<unknown>): void => Work.noteStored(own(w
 /** Whether a store has taken a row in the transaction of `work`, which nobody else can read
  *  yet. */
 export const hasStored = (work: Handed<unknown>): boolean => Work.hasStored(own(work));
+
+/** Keeps `row`, as `table` holds it under `id`, for a later write of the same transaction;
+ *  `undefined` forgets it.  What a savepoint keeps goes when it is rolled back.  Outside a
+ *  transaction nothing is kept.
+ *
+ *  Only a store's own write may ask for it, as the rows it compares with: it never answers
+ *  a read, because it says nothing of who may see the row. */
+export const keep = (work: Handed<unknown>, table: string, id: string, row: unknown): void =>
+  Work.keep(own(work), table, id, row);
+
+/** What `keep` kept, or undefined. */
+export const kept = (work: Handed<unknown>, table: string, id: string): unknown =>
+  Work.kept(own(work), table, id);
 
 /** Whether the transaction of `work` is open.  What a request that only reads finds there
  *  is as old as its snapshot. */

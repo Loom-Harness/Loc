@@ -45,6 +45,8 @@ type Instead = "work" | "database" | "caller" | "act" | "answer" | "settled";
 /** Every name the table restricts; `hand-written-check.test.ts` holds it complete. */
 export const INSTEAD: Readonly<Record<string, Instead>> = {
   own: "work",
+  keep: "work",
+  kept: "work",
   withWork: "work",
   unboundedWork: "work",
   ambientWork: "work",
@@ -70,6 +72,7 @@ export const INSTEAD: Readonly<Record<string, Instead>> = {
   change: "act",
   asLoaded: "act",
   loadedTenant: "act",
+  LostRow: "act",
   admitted: "act",
   readingAside: "act",
   saved: "act",

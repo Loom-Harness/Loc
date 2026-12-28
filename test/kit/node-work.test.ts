@@ -12,6 +12,8 @@ import {
   type Delivery,
   type HandedWork,
   hasOpened,
+  keep,
+  kept,
   LateStoreCall,
   own,
   type Raised,
@@ -980,6 +982,52 @@ describe("the transaction of a request", () => {
       work.recording(() => Promise.reject(new Error("no record"))),
     );
     await expect(failing).rejects.toThrow("no record");
+  });
+});
+
+describe("the rows a store keeps for its own writes", () => {
+  const inTransaction = (body: (work: Work<unknown>) => Promise<void>) =>
+    withWork(fake([]), ann, quiet, (work) => work.request(body, { reads: false }));
+  const row = (work: Work<unknown>) => kept(work, "orders", "1");
+
+  it("are those of the transaction, whichever body kept them", async () => {
+    await inTransaction(async (work) => {
+      keep(work, "orders", "1", "loaded");
+      await work.join(async (inner) => {
+        expect(row(inner)).toBe("loaded");
+        keep(inner, "orders", "1", "written");
+      });
+      expect(row(work)).toBe("written");
+      expect(kept(work, "lines", "1")).toBeUndefined();
+      await work.transaction(async (inner) => {
+        expect(row(inner)).toBe("written");
+        keep(inner, "orders", "1", undefined);
+        expect(row(inner)).toBeUndefined();
+      });
+      expect(row(work)).toBeUndefined();
+    });
+  });
+
+  it("go with the savepoint that is rolled back", async () => {
+    await inTransaction(async (work) => {
+      keep(work, "orders", "1", "before");
+      const failed = work.transaction(async (outer) => {
+        await outer.transaction(async (inner) => keep(inner, "orders", "1", "half"));
+        expect(row(outer)).toBe("half");
+        throw new Error("no");
+      });
+      await expect(failed).rejects.toThrow("no");
+      expect(row(work)).toBe("before");
+    });
+  });
+
+  it("are none outside a transaction", async () => {
+    await withWork(fake([]), ann, quiet, async (work) => {
+      keep(work, "orders", "1", "loaded");
+      expect(row(work)).toBeUndefined();
+      await work.transaction(async (inner) => keep(inner, "orders", "1", "written"));
+      expect(row(work)).toBeUndefined();
+    });
   });
 });
 

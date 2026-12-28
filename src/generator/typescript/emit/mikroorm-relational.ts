@@ -68,12 +68,11 @@ import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js"
 import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
-  rowGone,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "../saved-version.js";
-import { mikroStoredRow, tenantOfDelete } from "../stored-row.js";
+import { mikroDeleteLines, mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
 import { T, TT } from "../ts-symbols.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./audit-stamp.js";
 import {
@@ -845,7 +844,7 @@ export function renderMikroRepository(
     `      await em.insert(${row}, ${audited ? stampInsertCall(agg, saveProjection, workStamp()) : saveProjection});`,
     `    } else {`,
     `      const affected = await em.nativeUpdate(${row}, { ${mikroStoredRow(agg, ctx, "aggregate")} }, ${audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate}, { filters: false });`,
-    rowGone("      ", "affected === 0", agg.name),
+    rowLost("      ", "affected === 0", agg, ctx),
     `    }`,
   ];
 
@@ -1048,7 +1047,12 @@ export function renderMikroRepository(
                 [
                   // The root goes first, as a save locks it first: the other order
                   // deadlocks with a save that is writing the parts.
-                  `    await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete")} }, { filters: false });`,
+                  ...mikroDeleteLines(
+                    "    ",
+                    agg,
+                    ctx,
+                    `await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete")} }, { filters: false })`,
+                  ),
                 ],
                 deleteCleanup(),
               ),
@@ -1057,7 +1061,12 @@ export function renderMikroRepository(
           : lines(
               `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
               ...queryLines([
-                `    await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete")} }, { filters: false });`,
+                ...mikroDeleteLines(
+                  "    ",
+                  agg,
+                  ctx,
+                  `await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete")} }, { filters: false })`,
+                ),
               ]),
               `  }`,
             )

@@ -22,7 +22,13 @@ commits it before the answer goes out.
   what they did before the call is undone with it.
 - **A cached by-id answer** is stored only when the cache was asked before the transaction
   opened: the snapshot may be older than the mark the cache gives.
-- **A root is written by id and tenant**, the tenant its row was loaded in.
+- **A root is written by id and tenant**, the tenant its row was loaded in.  A write that
+  matches no row answers 409.  Without a version it is `problem.concurrent-write`, the
+  answer to a transaction the database refused because a row was changed under it: the
+  request can be sent again, and then finds what is there.
+- **What a store keeps for its own writes** (`keep` in `platform/work.ts`) lives as long as
+  the transaction and goes with a savepoint that is rolled back.  It never answers a read:
+  one transaction can hold several callers.
 
 **Rationale.** A page and its total read in two transactions can disagree, and a request that
 fails halfway through several bodies must keep nothing.  A savepoint per repository call
@@ -32,4 +38,4 @@ costs two round trips and protects nobody when no one catches the error.
 transaction*: `D-FAILURE-MODEL` leaves that to the caller.  *One transaction over two
 databases*: PostgreSQL has none without a coordinator.
 
-**Enforced by:** `test/kit/node-work.test.ts`, `test/kit/node-request-transaction.test.ts`, `test/system/node-transaction-census.test.ts`, `test/ir/plan/outside-calls.test.ts`, `test/generator/typescript/by-id-cache-store.test.ts`
+**Enforced by:** `test/behavioral/request-transaction.mjs`, `test/kit/node-work.test.ts`, `test/kit/node-request-transaction.test.ts`, `test/system/node-transaction-census.test.ts`, `test/ir/plan/outside-calls.test.ts`, `test/generator/typescript/by-id-cache-store.test.ts`

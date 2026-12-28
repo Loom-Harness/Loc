@@ -45,6 +45,7 @@ import { AUTHZ_LADDERS, declaresE2e, featureCases, fileProbesOf, resetDatabase, 
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { reportKeyedIsolation } from "./keyed-isolation.mjs";
 import { reportLateStoreCalls } from "./late-store-calls.mjs";
+import { reportRequestTransaction } from "./request-transaction.mjs";
 import { reportSaveOrder } from "./save-order.mjs";
 import { reportPartBatches } from "./part-batches.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
@@ -609,6 +610,9 @@ const lateBad = only.length === 0 ? await reportLateStoreCalls(DATABASE_URL) : 0
 // Two requests at once that change the same rows, on both adapters.
 const saveOrderBad =
   !EXTERNAL_BASE && (only.length === 0 || only.includes("save-order")) ? await reportSaveOrder(DATABASE_URL) : 0;
+// What one transaction per request keeps, on both adapters.
+const requestsBad =
+  !EXTERNAL_BASE && (only.length === 0 || only.includes("request-transaction")) ? await reportRequestTransaction(DATABASE_URL) : 0;
 // The statements a save of many parts sends, on both adapters.
 const partsBad = !EXTERNAL_BASE && (only.length === 0 || only.includes("part-batches")) ? await reportPartBatches(DATABASE_URL) : 0;
 // The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
@@ -652,7 +656,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || partOrderBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || partsBad > 0
+  failed || worksBad || partOrderBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0
     ? 1
     : 0,
 );

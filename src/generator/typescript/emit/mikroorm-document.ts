@@ -42,12 +42,11 @@ import { implementedPorts } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import {
   applySavedVersion,
-  rowGone,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "../saved-version.js";
-import { mikroStoredRow, tenantOfDelete } from "../stored-row.js";
+import { mikroDeleteLines, mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
 import { T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
@@ -221,7 +220,12 @@ export function renderMikroDocumentRepository(
       : lines(
           `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
           ...queryLines([
-            `    await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete", "document")} });`,
+            ...mikroDeleteLines(
+              "    ",
+              agg,
+              ctx,
+              `await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete", "document")} })`,
+            ),
           ]),
           `  }`,
         );
@@ -267,7 +271,7 @@ export function renderMikroDocumentRepository(
         `    } else {`,
         `      const existing = await em.findOne(${row}, { id: aggregate.id as string });`,
         `      const affected = await em.nativeUpdate(${row}, { ${stored} }, { ${updateData}, ${ROW_VERSION_FIELD}: (existing?.${ROW_VERSION_FIELD} ?? 0) + 1 });`,
-        rowGone("      ", "affected === 0", agg.name),
+        rowLost("      ", "affected === 0", agg, ctx),
         `    }`,
       ];
 

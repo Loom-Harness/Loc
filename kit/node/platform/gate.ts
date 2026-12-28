@@ -387,6 +387,19 @@ export function onceSettled(row: object, body: () => Promise<void>): Promise<voi
  *  name.  Only a store may import it. */
 export const loadedTenant = <Tenant = string>(row: object): Tenant => records.get(row)!.owner!.stored as Tenant;
 
+/** A write matched no row: since `aggregate` was loaded, another request deleted it or
+ *  moved it to another tenant.  It carries the SQLSTATE of the refusal the database itself
+ *  gives a transaction whose row was changed under it, so it is answered as one
+ *  (`refused-commit.ts`). */
+export class LostRow extends Error {
+  readonly code = "40001";
+
+  constructor(aggregate: string, id: string) {
+    super(`${aggregate} ${id} was deleted or moved to another tenant by another request`);
+    this.name = "LostRow";
+  }
+}
+
 /** The new row is stored: the next act on it makes it a changed one. */
 export function stored(row: object): void {
   const record = records.get(row)!;

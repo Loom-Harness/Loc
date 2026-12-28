@@ -890,8 +890,20 @@ await work.join(async (work) => { … });                    // no savepoint of 
 <!-- gate: `test/kit/node-request-transaction.test.ts`, `test/system/node-transaction-census.test.ts` -->
 
 An `UPDATE` or a `DELETE` of an aggregate's root names the tenant its row was loaded in
-beside its id.  Where no such row is left it answers as for a changed one: 409 on a
-versioned aggregate.
+beside its id:
+
+```ts
+// node — ordering/order.repository.ts
+const updated = await tx.update(schema.orders).set(rootRow)
+  .where(and(eq(schema.orders.id, aggregate.id), eq(schema.orders.tenantId, loadedTenant(aggregate))))
+  .returning({ id: schema.orders.id });
+if (updated.length === 0) throw new LostRow("Order", aggregate.id as string);
+```
+
+Where another request has deleted the row or moved it to another tenant since, nothing is
+stored and the answer is 409: `problem.version-conflict` on a versioned aggregate,
+`problem.concurrent-write` on any other.  A row that belongs to no tenant can only have
+been deleted, and its save answers 404.
 
 ### Sequences and compensation
 

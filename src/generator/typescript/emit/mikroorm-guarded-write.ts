@@ -12,8 +12,7 @@ import {
   writeGuard,
 } from "../save-precondition-repo.js";
 import { mikroPrecondition, storedColumn } from "../save-precondition-sql.js";
-import { rowGone } from "../saved-version.js";
-import { mikroStoredRow, tenantOfDelete } from "../stored-row.js";
+import { mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
 import { T } from "../ts-symbols.js";
 import { deleteLines } from "./mikroorm-work.js";
 
@@ -49,7 +48,7 @@ export function mikroPreconditionGuardedWrite(
     // need the UPDATE right the runtime role loses on such a table
     // (`renderRuntimeGrants`).
     `      const existing = await em.findOne(${opts.tableRow}, { ${stored} }, { filters: false${refusesAlways(agg, "update") ? "" : `, lockMode: ${T.LockMode}.PESSIMISTIC_WRITE`} });`,
-    rowGone("      ", "existing === null", agg.name),
+    rowLost("      ", "existing === null", agg, ctx),
     `      const affected = await em.nativeUpdate(${opts.row}, ${where}, ${opts.updateSet}, { filters: false });`,
     `      if (affected === 0) {`,
     ...failureLines(

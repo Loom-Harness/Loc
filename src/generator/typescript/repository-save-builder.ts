@@ -58,12 +58,11 @@ import { crossOrgSaveCheck, rowTenantOf } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
-  rowGone,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
-import { allOf, drizzleStoredRow } from "./stored-row.js";
+import { allOf, drizzleStoredRow, rowLost } from "./stored-row.js";
 import { DB, T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -349,7 +348,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
     `      } else {`,
     `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: ${T.schema}.${tableName}.id });`,
-    rowGone("        ", "updated.length === 0", agg.name),
+    rowLost("        ", "updated.length === 0", agg, ctx),
     `      }`,
     ...containBlocks,
     ...assocBlocks,

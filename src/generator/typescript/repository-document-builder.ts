@@ -67,12 +67,17 @@ import { STAMP, saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import {
   applySavedVersion,
-  rowGone,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
-import { allOf, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
+import {
+  allOf,
+  drizzleDeleteLines,
+  drizzleStoredRow,
+  rowLost,
+  tenantOfDelete,
+} from "./stored-row.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -249,7 +254,7 @@ export function buildDocumentRepositoryFile(
         : [
             `        const existing = await tx.select({ ${ROW_VERSION_FIELD}: ${T.schema}.${tableName}.${ROW_VERSION_FIELD} }).from(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, aggregate.id));`,
             `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(${allOf(stored)}).returning({ id: ${T.schema}.${tableName}.id });`,
-            rowGone("        ", "updated.length === 0", agg.name),
+            rowLost("        ", "updated.length === 0", agg, ctx),
           ]),
       `      }`,
     ]),
@@ -265,7 +270,14 @@ export function buildDocumentRepositoryFile(
         ? [...rowVersionDeleteMethod(agg, ctx, { idType: idVar, tableName, shape: "document" }), ""]
         : [
             `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
-            `    await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${allOf(drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "delete", "document"))}));`,
+            ...drizzleDeleteLines(
+              "    ",
+              agg,
+              ctx,
+              `${T.schema}.${tableName}`,
+              (rest) =>
+                `await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${allOf(drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "delete", "document"))})${rest})`,
+            ),
             `  }`,
             "",
           ]

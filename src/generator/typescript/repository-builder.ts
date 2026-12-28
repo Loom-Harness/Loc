@@ -43,7 +43,7 @@ import { implementedPorts } from "./repository-port-builder.js";
 import { rootProjection, saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { rowTenantOf } from "./row-tenant.js";
-import { allOf, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
+import { allOf, drizzleDeleteLines, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -282,7 +282,16 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   return lines(
     `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
     ...(observe?.before ?? []),
-    ...onHandle(observe, [`    await tx.delete(${T.schema}.${tableName}).where(${filter});`]),
+    ...onHandle(
+      observe,
+      drizzleDeleteLines(
+        "    ",
+        agg,
+        ctx,
+        `${T.schema}.${tableName}`,
+        (rest) => `await tx.delete(${T.schema}.${tableName}).where(${filter})${rest}`,
+      ),
+    ),
     `  }`,
   );
 }

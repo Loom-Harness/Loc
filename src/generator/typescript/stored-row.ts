@@ -4,12 +4,13 @@
 //   … WHERE "id" = $1 AND "tenant_id" = $2
 //
 // The tenant comes from the record its load left (`kit/node/platform/gate.ts`), so it is
-// the stored row's and not what the object says by now.  A row that is not there any more
-// matches nothing, and the write is refused as one whose row is gone.
+// the stored row's and not what the object says by now.  A row that left the tenant since,
+// or was deleted, matches nothing, and the write is refused (`rowLost`).
 
 import { tenantWrites } from "../../ir/plan/tenant-writes.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
 import { T } from "./ts-symbols.js";
+import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 /** Where the root's scalars live: their own columns, or the `data` document. */
 type Shape = "columns" | "document";
@@ -85,4 +86,53 @@ export function mikroStoredRow(
   if (field === undefined) return byId;
   const own = `${field.name}: ${of === "aggregate" ? LOADED : "tenant"}`;
   return `${byId}, ${shape === "columns" ? own : `data: { ${own} }`}`;
+}
+
+/** The refusal of a write that matched no row: another request deleted it or moved it to
+ *  another tenant since it was loaded.  A row of a tenant answers 409, as a transaction
+ *  the database refuses does, because the write cannot tell the two apart; any other row
+ *  can only be deleted, and answers 404 as a load of it does. */
+export function rowLost(
+  indent: string,
+  when: string,
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+): string {
+  const refusal =
+    tenantField(agg, ctx) === undefined
+      ? tsNotFoundThrow(agg.name, "aggregate.id as string")
+      : `throw new ${T.LostRow}("${agg.name}", aggregate.id as string);`;
+  return `${indent}if (${when}) ${refusal}`;
+}
+
+/** What a DELETE that names the row's tenant does when it matched none.  A row of no
+ *  tenant is gone already then, which is what its DELETE wants. */
+const deleteLost = (indent: string, when: string, agg: EnrichedAggregateIR): string =>
+  `${indent}if (${when}) throw new ${T.LostRow}("${agg.name}", id as string);`;
+
+/** The DELETE of a row that keeps no version, on Drizzle.  `statement` writes it, with
+ *  what follows its `where(…)`. */
+export function drizzleDeleteLines(
+  indent: string,
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  table: string,
+  statement: (rest: string) => string,
+): string[] {
+  if (tenantField(agg, ctx) === undefined) return [`${indent}${statement("")};`];
+  return [
+    `${indent}const deleted = ${statement(`.returning({ id: ${table}.id })`)};`,
+    deleteLost(indent, "deleted.length === 0", agg),
+  ];
+}
+
+/** The same on MikroORM, whose `statement` answers how many rows went. */
+export function mikroDeleteLines(
+  indent: string,
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  statement: string,
+): string[] {
+  if (tenantField(agg, ctx) === undefined) return [`${indent}${statement};`];
+  return [`${indent}const deleted = ${statement};`, deleteLost(indent, "deleted === 0", agg)];
 }
