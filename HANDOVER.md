@@ -4,9 +4,9 @@ FIX2 combined finished bug-fix branches into trains that are green locally befor
 
 ## Train 11
 
-- **PR #8987**, branch `claude/fix2-train-11b`, head e49440211f, label `run-e2e`, opened 28 Dec 02:55Z on `main` ebccb4adb3 (with #8959). 53 fixes.
-- Open failures: none known when it opened. The local checks are in the PR body; the playground specs (#7098, #8962) run only in CI.
-- Next: wait for the whole CI round, fix its reds in one push, then turn on auto-merge (`ccr/auto_merge`; trains land as merge commits through the queue). One train in the queue at a time.
+- **PR #8987**, branch `claude/fix2-train-11b`, head a86b0e1a7d (second push), label `run-e2e`, opened 28 Dec 02:55Z on `main` ebccb4adb3 (with #8959). 53 fixes.
+- Round 1 had two causes, both fixed in the second push: unused imports in a generated `projections.ts` (`npm run test:biome-gen`), and two playground sign-in specs. Round 2 is running.
+- Next: wait for the whole CI round, fix its reds in one push, then turn on auto-merge (`ccr/auto_merge` with squash; the queue's own method is a merge commit). One train in the queue at a time.
 - #8811 stays open after the merge if a commit message closes it: check, and reopen it.
 
 - `claude/fix2-train-11` is obsolete: it holds #8943, which breaks five workflow fixtures, and the unreviewed #8345. Never build on it.
@@ -55,4 +55,5 @@ Not for this train: `long-bigint-4707`, `8797-nested-read`, `leak1-8699-sweep`, 
 - Emitted node code names imports through `T.…` (`src/generator/typescript/ts-symbols.ts`) since #8959. A branch from before it may still emit bare `schema.` or `eq(` and compiles anyway; the compile sweeps catch it.
 - Members that share ancestors give nested conflict markers. `git merge-file` on the last common `main` commit gives a readable conflict.
 - One heavy job at a time: two full suites next to each other run out of memory. Old `/tmp/loom-*` output fills the disk.
+- `prequeue --quick` leaves out `npm run test:biome-gen`, `cd web && npx tsc -b` and `cd web && npm run test:ddl`, which the lint job runs. The heavy playground specs do run locally: `cd web && npm ci`, then `npx playwright test e2e/<spec> --trace off`.
 - The push hook takes up to 10 minutes. No push to an open PR before every red of the round is known.
