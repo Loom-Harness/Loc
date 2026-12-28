@@ -3,6 +3,7 @@
 
 export const anchors: Readonly<Record<string, string>> = {
   "loom.containment-cycle": "03-domain-modeling.md#entity-parts--contains",
+  "loom.containment-order-lost": "03-domain-modeling.md#entity-parts--contains",
   "loom.containment-optional-collection": "03-domain-modeling.md#entity-parts--contains",
   "loom.containment-required-unset": "03-domain-modeling.md#entity-parts--contains",
   "loom.containment-part-repeated-unsupported": "03-domain-modeling.md#entity-parts--contains",

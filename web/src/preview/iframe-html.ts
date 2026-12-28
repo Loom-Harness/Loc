@@ -189,6 +189,8 @@ interface MakePreviewArgs {
    *  unset, the bundle falls back to BrowserRouter's default
    *  (root). */
   sandboxBase?: string;
+  /** The app route the document opens at; the app's root when absent. */
+  path?: string;
   /** Origin-absolute url of the prebuilt sandbox UI-test driver module
    *  (public/sandbox/driver.js). When set, it is loaded as a module so
    *  serveDriverOps can attach to the bridge port and answer UI test ops
@@ -263,8 +265,10 @@ const RELOAD_CONTROLLER = `
 // it and hands the backend path to the parent, which follows the redirect
 // chain (`auth-navigation.ts`).  The identity provider's login page is
 // rendered here, on the parent's `login` message: one button per persona of
-// the dev realm.  `route` points history at the app route the chain landed
-// on, before the parent's reload remounts the app.  Without the Navigation
+// the dev realm.  When the chain lands on the app, the parent starts a new
+// document there, as a browser would.  A reload is handed over the same way
+// (`restart`): this document was written over the bridge, so its URL has
+// nothing to load.  Without the Navigation
 // API (a browser that lacks it) the navigation proceeds and fails like any
 // other request to an unserved URL.
 const AUTH_NAVIGATION_CONTROLLER = `
@@ -276,6 +280,13 @@ const AUTH_NAVIGATION_CONTROLLER = `
     window.navigation.addEventListener("navigate", function (e) {
       var u;
       try { u = new URL(e.destination.url); } catch (err) { return; }
+      if (e.navigationType === "reload" && e.cancelable) {
+        e.preventDefault();
+        var base = window.__APP_BASENAME__ || "";
+        var at = location.pathname.indexOf(base) === 0 ? location.pathname.slice(base.length) : "/";
+        port.postMessage({ kind: "restart", path: (at || "/") + location.search + location.hash });
+        return;
+      }
       if (u.origin !== location.origin || u.pathname.indexOf(runtimeBase + "/") !== 0) return;
       if (!e.cancelable) return;
       e.preventDefault();
@@ -294,10 +305,6 @@ const AUTH_NAVIGATION_CONTROLLER = `
   port.addEventListener("message", function (ev) {
     var r = ev.data;
     if (!r) return;
-    if (r.kind === "route") {
-      try { history.replaceState(null, "", (window.__APP_BASENAME__ || "") + r.path); } catch (err) {}
-      return;
-    }
     if (r.kind !== "login") return;
     close();
     page = el("div", "position:fixed;inset:0;z-index:2147483647;background:#f4f5f7;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;");
@@ -501,11 +508,11 @@ export function makePreviewHtml(args: MakePreviewArgs): string {
         // to the in-worker app as `/api/<route>`, infra stays at root).
         `window.__LOOM_RUNTIME_BASE__ = ${JSON.stringify(args.sandboxBase + "/runtime")};` +
         `window.__APP_API_BASE__ = ${JSON.stringify(args.sandboxBase + "/runtime" + API_BASE_PATH)};` +
-        // Normalise the start route to the basename root: the stub's
+        // Put the start route under the basename: the stub's
         // own URL ends in `…/sandbox/index.html`, which BrowserRouter
         // would otherwise fail to match against the user's routes.
         // Same-origin replaceState — never hits the network.
-        `try{history.replaceState(null,"",${JSON.stringify(args.sandboxBase + "/")});}catch(e){}` +
+        `try{history.replaceState(null,"",${JSON.stringify(args.sandboxBase + (args.path ?? "/")).replace(/</g, "\\u003c")});}catch(e){}` +
         `</script>`
       : "";
   // In-browser Tailwind compiler — only when the bundle's CSS is

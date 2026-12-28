@@ -75,6 +75,7 @@ import {
   type ArgAdmit,
   admitTestLiteral,
   checkCallArgs,
+  checkDeclarationCall,
   checkFiredAction,
   isNumber,
 } from "./value-sites.js";
@@ -659,7 +660,11 @@ export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor
 function checkLocalMemberCallStmt(lv: LValue, accept: ValidationAcceptor, admit?: ArgAdmit): void {
   const env = envForNode(lv);
   const headSym = env.resolve(lv.head);
-  if (!headSym) return; // receiver isn't a typed local (domain service / criterion / …)
+  if (!headSym) {
+    if (lv.tail.length === 1)
+      checkDeclarationCall(lv.head, lv.tail[0]!, lv.args, env, lv, accept, admit);
+    return;
+  }
   let recv: Ty = headSym.type;
   for (let i = 0; i < lv.tail.length - 1; i++) {
     recv = stepInto(recv, lv.tail[i]!);
@@ -802,10 +807,14 @@ export function checkCallStmt(
     const headSym = env.resolve(lv.head);
     const recv0: Ty = headSym ? headSym.type : lookupRootMember(agg, lv.head);
     // When the head isn't a value receiver (a param / let / aggregate member)
-    // it names a domain service, criterion, external, or other dotted-call
-    // form (`AccountReset.reset(this)`) whose resolution lives elsewhere —
-    // leave those to their own checks rather than mis-reporting the head.
-    if (recv0.kind === "unknown") return;
+    // it names a domain service (`AccountReset.reset(this)`) or another
+    // dotted-call form whose resolution lives elsewhere — leave those to their
+    // own checks rather than mis-reporting the head.
+    if (recv0.kind === "unknown") {
+      if (lv.tail.length === 1)
+        checkDeclarationCall(lv.head, lv.tail[0]!, lv.args, env, lv, accept);
+      return;
+    }
     let recv: Ty = recv0;
     for (let i = 0; i < lv.tail.length - 1; i++) {
       recv = stepInto(recv, lv.tail[i]!);

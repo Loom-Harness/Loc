@@ -27,6 +27,7 @@ import { upperFirst } from "../../util/naming.js";
 import { routeRowsHookName } from "../_frontend/routes-module.js";
 import { type DetectedApiCall, tryDetectApiHook } from "./api-hook-detector.js";
 import { wholeListLocal } from "./js-target-helpers.js";
+import { withinAction } from "./state-now.js";
 import type { DataBinding } from "./target.js";
 import type { WalkContext } from "./walker-core.js";
 
@@ -114,7 +115,12 @@ export function bindAccess(
   renderArg: (e: ExprIR) => string,
   opts: BindOptions = {},
 ): DataBinding {
-  const bound = ctx.target.bindDataAccess(moneyTypedArgs(access, ctx), renderArg, ctx);
+  // The arguments go to the hook, which the render calls.
+  const bound = ctx.target.bindDataAccess(
+    moneyTypedArgs(access, ctx),
+    (e) => withinAction(ctx, false, () => renderArg(e)),
+    ctx,
+  );
   const binding = opts.everyRow
     ? {
         ...bound,

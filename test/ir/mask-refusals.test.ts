@@ -180,6 +180,119 @@ describe("a body's refusal that a masked value decides", () => {
   });
 });
 
+describe("a loop a masked value ends", () => {
+  const LOOPS = [
+    ["a branch in it", "for l in lines { if l.floor > to { return 1 } }"],
+    ["the rows it walks", "for l in lines.where(x => x.floor > to) { return 1 }"],
+    ["a branch in a branch", "for l in lines { if l.qty > 0 { if l.floor > to { return 1 } } }"],
+    ["a loop in it", "for l in lines { for k in lines { if k.floor > to { return 1 } } }"],
+  ] as const;
+
+  it.each(LOOPS)("decides a refusal after it: %s", async (_, loop) => {
+    const go = (body: string, gate = "") => ({
+      members: `private operation side(to: int): int { ${loop} ${body} return 1 }
+        operation go(to: int) ${gate} { let x = side(to)  name := name }`,
+    });
+    expect((await findings(go("precondition to < 0"))).refused).toEqual([
+      refused("P.go", "Line.floor"),
+    ]);
+    expect(await findings(go("precondition to < 0", `requires ${HR}`))).toEqual(NOTHING);
+    expect(await findings(go(""))).toEqual(NOTHING);
+  });
+
+  it.each(LOOPS)("decides a write after it: %s", async (_, loop) => {
+    const go = (target: string) => ({
+      members: `private operation side(to: int): int { ${loop} ${target} := to return 1 }
+        operation go(to: int) requires ${HR} { let x = side(to)  name := name }`,
+    });
+    expect((await findings(go("price"))).refused).toEqual([
+      expect.stringContaining("into 'P.price'"),
+    ]);
+    expect(await findings(go("cost"))).toEqual(NOTHING);
+  });
+
+  it("decides the rest of its body, a write into the parts and an event", async () => {
+    const event = { ctx: "event Told { p: P id }" };
+    const go = (body: string) => ({
+      ...event,
+      members: `private operation side(to: int): int { ${body} return 1 }
+        operation go(to: int) requires ${HR} { let x = side(to)  name := name }`,
+    });
+    const end = "if l.floor > to { return 1 }";
+    const told = async (body: string) => (await findings(go(body))).refused;
+    expect(await told(`for l in lines { ${end} l.qty := 0 }`)).toHaveLength(1);
+    expect(await told(`for l in lines { l.qty := 0 ${end} }`)).toHaveLength(1);
+    expect(await told(`for l in lines { ${end} } emit Told { p: id }`)).toHaveLength(1);
+    expect(await told("for l in lines { if l.qty > to { return 1 } } price := to")).toEqual([]);
+  });
+
+  it("leaves a field written after it as it may have been", async () => {
+    const reset = (loop: string) => ({
+      members: `invariant above: price >= cost
+        operation reset(to: int): int { ${loop} price := to  cost := 1 return 1 }`,
+    });
+    const own = async (loop: string) =>
+      (await findings(reset(loop))).refused.filter((m) => m.includes("'P.reset'"));
+    expect(await own("")).toEqual([]);
+    expect(await own("for l in lines { if l.qty > 3 { price := 9 return 1 } }")).toEqual([
+      broken("P.reset", "P.cost", "price >= cost"),
+    ]);
+  });
+});
+
+describe("a part or a row found by a hidden id", () => {
+  const parts = (on: string) => ({
+    members: `contains slots: Slot[]  contains picks: Pick[]
+      entity Slot { n: int  tags: int[]  cost: int mask unless ${HR} }
+      entity Pick { slot: Slot id mask unless ${HR}  key: Slot id secret }
+      ${on}`,
+  });
+  const secretGet = (unit: string, via: string) =>
+    diagMessage("loom.mask-flow#secret-get", { unit, via });
+  const op = (key: string, body: string, gate = "") =>
+    parts(
+      `operation go(p: Pick id) ${gate} { let k = picks.get(p)  let l = slots.get(${key})  ${body} }`,
+    );
+
+  it.each(["l.n := 9", "l.tags += 1", "name := name"])("is refused before `%s`", async (body) => {
+    expect((await findings(op("k.slot", body))).refused).toContain(refused("P.go", "Pick.slot"));
+    expect((await findings(op("k.key", body))).refused).toContain(secretGet("P.go", "Pick.key"));
+  });
+
+  it("is accepted for a caller held to the mask, but not into a field others read", async () => {
+    const held = `requires ${HR}`;
+    expect(await findings(op("k.slot", "l.cost := 9", held))).toEqual(NOTHING);
+    expect((await findings(op("k.slot", "l.n := 9", held))).refused).toEqual([
+      expect.stringContaining("into 'Slot.n'"),
+    ]);
+    expect((await findings(op("k.key", "l.cost := 9", held))).refused).toContain(
+      secretGet("P.go", "Pick.key"),
+    );
+  });
+
+  it.each(["exposed(k.slot)", "exposed(k.key)"])("is accepted written `%s`", async (key) => {
+    const { refused: found, exposed } = await findings(op(key, "l.n := 9"));
+    expect(found).toEqual([]);
+    expect(exposed).toBe(1);
+  });
+
+  it("is refused through a private operation, once", async () => {
+    const shape = parts(`private operation put(s: Slot id) { let l = slots.get(s)  l.n := l.n }
+      operation go(p: Pick id) { let k = picks.get(p)  put(k.slot) }`);
+    const { refused: told } = await findings(shape);
+    expect(told.filter((m) => m.startsWith("Whether"))).toEqual([refused("P.go", "Pick.slot")]);
+  });
+
+  it("is refused in a handler that gets a row by a `secret`", async () => {
+    const shape = (key: string) => ({
+      members: "owner: Boss id secret",
+      ...handler(`let b = Boss.get(${key})`),
+    });
+    expect((await findings(shape("x.owner"))).refused).toEqual([secretGet("Q", "P.owner")]);
+    expect(await findings(shape("exposed(x.owner)"))).toEqual({ refused: [], exposed: 1 });
+  });
+});
+
 describe("a rule of the entity that a masked value decides", () => {
   const rule = "invariant above: price >= cost";
 

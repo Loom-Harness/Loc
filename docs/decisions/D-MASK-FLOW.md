@@ -43,7 +43,7 @@ eq(schema.memos.desk, whose(use).desk)
 the body's own `requires` or by the gate the compiler adds to a masked write, or
 the read written `exposed(…)`; otherwise it is refused at compile time (owner,
 26 December 2026). It covers preconditions, gates, `when`, declared errors,
-value-object rules, invariants, and a row not found by a masked key. A caller who
+value-object rules, invariants, and a row or a part not found by a masked key. A `secret` key is refused for every caller. A caller who
 sees the outcome finds the value by trying. What can still be inferred is listed
 under [what a mask does not promise](../auth.md#where-a-masked-value-flows--the-visibility-taint):
 the effects of a branch, hand-written code, a rule tightened after rows were

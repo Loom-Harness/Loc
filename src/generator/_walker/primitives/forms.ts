@@ -59,7 +59,7 @@ import {
   workflowRunDefault,
   workflowRunModelText,
 } from "../model-text-sites.js";
-import { opGateFor, opRequiresClientGate } from "../op-gate.js";
+import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
 import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
 import {
@@ -88,7 +88,7 @@ import {
 } from "../walker-core.js";
 import type { WalkerAggregate, WalkerHome } from "../walker-model.js";
 import { operationNameSuffix } from "../walker-model.js";
-import { emitActionThen, pendingControl } from "./controls.js";
+import { clickedWrite, emitActionThen, pendingControl } from "./controls.js";
 import { selectPlaceholderAttr } from "./inputs.js";
 
 /** `CreateForm(of: <Agg>)` — the create-form primitive.  Delegates to
@@ -250,8 +250,11 @@ export function emitDestroyForm(
   // `chrome.*` keys with the entity name as an ICU hole.
   const confirmMsg = localizedPageChromeValue(ctx, sentenceChromeName("deleteConfirm", agg.name));
   // A refused delete leaves the page as it was and shows the refusal in a toast.
-  addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
-  const onClick = `() => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(id ?? "").then(() => { ${thenJs}; }, showRefusalToast); }`;
+  const drafts = isReferencePair(ctx);
+  if (!drafts) addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
+  const onClick = drafts
+    ? `() => { if (window.confirm(${confirmMsg})) ${clickedWrite(localVar, 'id ?? ""', "undefined", thenJs)}; }`
+    : `() => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(id ?? "").then(() => { ${thenJs}; }, showRefusalToast); }`;
   const testidNamespace = stringNamed(call, "testid") ?? `${routeSegmentFor(agg.name)}-destroy`;
   ctx.collectedTestids.add(testidNamespace);
   // A caller the destroy's `requires` refuses does not see the button, as with
@@ -325,6 +328,26 @@ function registerOperationFormChrome(ctx: WalkContext): void {
   registerFormFailure(ctx);
 }
 
+/** How a form sends: through its draft on the reference pair. */
+const sendOf = (ctx: WalkContext): string => (isReferencePair(ctx) ? "send" : "mutateAsync");
+
+/** The page a form links to beside the message of an earlier save: the record it
+ *  made, or the list to look in when nobody can say whether it did. */
+function earlierLink(
+  ctx: WalkContext,
+  write: string,
+  record: string | undefined,
+  list: string,
+): Pick<FormSubmitConfig, "earlierHref"> {
+  if (!isReferencePair(ctx)) return {};
+  const listed = hasRoute(ctx, list) ? JSON.stringify(list) : "undefined";
+  const saved = record ? `\`${record}\`` : listed;
+  if (saved === "undefined" && listed === "undefined") return {};
+  return {
+    earlierHref: `${write}.earlier === undefined ? undefined : ${write}.earlier === "unknown" ? ${listed} : ${saved}`,
+  };
+}
+
 /** The React forms render a failed submit's one form-level message through
  *  `FormFailure` (`src/lib/form-failure.tsx`), which every pack's form markup
  *  places; the import rides with the form, not with a pack template, so a form
@@ -378,6 +401,8 @@ function renderBareOperationFormTrigger(
   aggregateName: string,
   opName: string,
   gate: OpGateState | undefined,
+  /** The record the dialog writes to. */
+  idExpr: string,
 ) {
   // Deliberately UNGUARDED (no `ctx.pack.templates.has` probe), matching the
   // `emitModal` call site this mirrors.  A probe here would mark
@@ -396,6 +421,7 @@ function renderBareOperationFormTrigger(
     aggregateName,
     opPascal: upperFirst(opName),
     opCamel: escapeTsIdent(lowerFirst(opName)),
+    idExpr: isReferencePair(ctx) ? idExpr : undefined,
     testidAttr: "",
     recordVar: undefined,
     gateDisabled: gate?.disabledExpr,
@@ -507,6 +533,7 @@ function emitFormOfOperationByName(
     operationNameSuffix(op, agg.name),
     op.name,
     gate,
+    routeIdExpr(ctx),
   );
 }
 
@@ -841,6 +868,9 @@ interface FormSubmitConfig {
   redirectStmt: string;
   submitPendingExpr: string;
   submitLabel: string;
+  /** Where the form leads after an earlier submit whose answer was lost was
+   *  saved, or may have been. */
+  earlierHref?: string;
 }
 
 /** Shared render for the inline create/run forms (`CreateForm(of:)` and
@@ -867,6 +897,7 @@ function renderFormOfPrimitive(
     addImportsForPrimitive(ctx, "form-default-onsubmit");
   }
   registerFormFailure(ctx);
+  if (isReferencePair(ctx)) addImport(ctx, "../lib/write", "useFormWrite");
   const submitBody =
     onSubmitJs !== null
       ? onSubmitJs
@@ -882,6 +913,7 @@ function renderFormOfPrimitive(
     errorTestid: `${testidNamespace}${FORM_ERROR_TESTID_SUFFIX}`,
     submitPendingExpr: cfg.submitPendingExpr,
     submitLabel: cfg.submitLabel,
+    earlierHref: cfg.earlierHref,
     testidAttr: testidAttr(call, ctx),
     indent: "  ".repeat(depth + 1),
     innerIndent: "  ".repeat(depth + 2),
@@ -998,11 +1030,18 @@ function emitFormOfAggregate(
         : landing === "stay"
           ? "form.reset()"
           : `navigate(\`/${slug}/\${created.id}\`)`;
+  const send = sendOf(ctx);
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
+    ...earlierLink(
+      ctx,
+      "create",
+      landing === "record" ? `/${slug}/\${create.earlier.saved.id}` : undefined,
+      `/${slug}`,
+    ),
     mutationCall:
       thenArg || landing === "list" || landing === "stay"
-        ? "await create.mutateAsync(values);"
-        : "const created = await create.mutateAsync(values);",
+        ? `await create.${send}(values);`
+        : `const created = await create.${send}(values);`,
     successMessage:
       onSubmitJs === null
         ? localizedPageChromeValue(ctx, sentenceChromeName("created", agg.name))
@@ -1105,10 +1144,17 @@ function emitFormRuns(
     fieldArrays: prepared.fieldArrays,
     onSubmitJs,
   });
+  const send = sendOf(ctx);
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
+    ...earlierLink(
+      ctx,
+      "run",
+      resultSegment ? `/${resultSegment}/\${run.earlier.saved}` : undefined,
+      "/workflows",
+    ),
     mutationCall: resultSegment
-      ? "const result = await run.mutateAsync(values);"
-      : "await run.mutateAsync(values);",
+      ? `const result = await run.${send}(values);`
+      : `await run.${send}(values);`,
     successMessage:
       onSubmitJs === null
         ? localizedPageChromeValue(
@@ -1243,8 +1289,6 @@ function emitFormOfOperation(
   if (wantsRecord && !ctx.paramNames.has(instanceName)) {
     addImport(ctx, `../api/${lowerFirst(agg.name)}`, `${agg.name}Response`);
   }
-  // The dialog refuses a save of values an older version filled in.
-  if (wantsRecord && op.ifMatch) addImportsForPrimitive(ctx, "form-op-module");
   ctx.collectedTestids.add(testidNamespace);
   ctx.collectedTestids.add(`${testidNamespace}-form`);
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
@@ -1292,6 +1336,7 @@ function emitFormOfOperation(
           recordType: `${agg.name}Response`,
         }
       : {}),
+    record: emitExpr(receiver, ctx),
     gate,
     ...renderFormResult(ctx, namedArgValue(call, "onResult")),
   });
@@ -1304,6 +1349,7 @@ function emitFormOfOperation(
     operationNameSuffix(op, agg.name),
     op.name,
     gate,
+    idExpr,
   );
 }
 
@@ -1530,7 +1576,7 @@ export function emitModal(
       recordVar = st.recordVar;
       gate = st.gate;
       opState = st;
-      clientGate = opRequiresClientGate(st.op, ctx);
+      clientGate = opTriggerShown(st.op, st.record, ctx);
       break;
     }
   }
@@ -1549,6 +1595,7 @@ export function emitModal(
       opState?.kind === "operation" ? operationNameSuffix(opState.op, opState.agg.name) : "",
     opPascal: upperFirst(opName),
     opCamel: escapeTsIdent(lowerFirst(opName)),
+    idExpr: isReferencePair(ctx) && opState?.kind === "operation" ? opState.idExpr : undefined,
     testidAttr: testidAttr(triggerArg, ctx),
     recordVar,
     // `when`-gated op: the trigger disables on the `can_<op>` probe.  Both

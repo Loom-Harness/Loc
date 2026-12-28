@@ -1,4 +1,4 @@
-// The `behavior` family of the diagnostic-message catalog: behavior bodies and statements: `match`, functions, callable modifiers, handlers, domain services, externs, `throw`, loops and statement placement.
+// The `behavior` family of the diagnostic-message catalog: behavior bodies and statements: `match`, functions, callable modifiers, handlers, domain services, `throw`, loops and statement placement.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -20,7 +20,6 @@ export const segments = [
   "callable",
   "handler",
   "domain",
-  "extern",
   "throw",
   "loop",
   "if",
@@ -113,8 +112,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/handlers.ts
   // ----------------------------------------------------------------------
-  "loom.extern-handler-has-body": (p: { kind: unknown; name: unknown }) =>
-    `extern ${p.kind} '${p.name}': it has no body — the implementation is a scaffold-once, user-owned file the generated wrapper calls after the header's 'requires' gates pass. Move this statement into that file (a gate into the header: 'extern requires <expr>;'), or drop 'extern' to write the handler in Loom.`,
   "loom.handler-duplicate": (p: { kind: unknown; record: unknown; handlers: unknown }) =>
     `${p.kind} '${p.record}' is caught by '${p.handlers}'. A record has at most one handler; keep one and give the others their own record.`,
   "loom.handler-one-record": (p: {
@@ -240,12 +237,6 @@ export const messages = {
     `status and no api \`httpStatus ${p.name} -> <code>\` mapping, so it defaults to 500. Add ` +
     `a \`httpStatus ${p.name} -> <code>\` line to the api serving this context to set an ` +
     `explicit status.`,
-  "loom.extern-on-private-operation": (p: { name: unknown; opName: unknown }) =>
-    `aggregate '${p.name}' operation '${p.opName}': 'extern' isn't valid on a private operation. ` +
-    `Private operations are callable only from inside the aggregate, so there's nowhere for an external handler to plug in. Make the operation public, or drop 'extern'.`,
-  "loom.extern-body-not-precondition": (p: { name: unknown; opName: unknown; kind: unknown }) =>
-    `aggregate '${p.name}' operation '${p.opName}': an 'extern' body may only contain 'precondition' statements (found '${p.kind}'). ` +
-    `The user-supplied handler owns mutation, emit, and any other logic — leave the .ddd body to the checks that run before it, and write a 'requires' gate in the header.`,
   "loom.loop-gate-not-implied": (p: {
     where: unknown;
     loopVar: unknown;
@@ -272,6 +263,9 @@ export const messages = {
   "loom.match-unknown-variant#no-result": (p: { varType: unknown }) =>
     `Variant 'match' arm names '${p.varType}', but the operation returns nothing, so no value of ` +
     `any type is answered.  Write its success arm \`Ok => …\`.`,
+  "loom.match-unknown-variant#answer": (p: { varType: unknown; answers: unknown }) =>
+    `Variant 'match' arm names '${p.varType}', but the route answers '${p.answers}'.  Write its ` +
+    `success arm \`${p.answers} answer => …\`; \`else\` runs when the write fails.`,
   "loom.match-unknown-variant#ok-binding": (p: { binding: unknown }) =>
     `The \`Ok\` arm binds '${p.binding}', but the operation returns nothing.  Write \`Ok => …\`.`,
   "loom.match-unknown-variant#ok-on-value": () =>
@@ -391,16 +385,6 @@ export const messages = {
     `Block-body function '${p.name}' must 'return' a value of type '${p.declared}' on every path.  ` +
     `A 'return' inside an 'if' counts, but only when the conditional covers both paths — ` +
     `an 'if' (or an 'else if' chain) with no final 'else' leaves one path with no value.`,
-
-  // ----------------------------------------------------------------------
-  // src/language/validators/ui.ts
-  // ----------------------------------------------------------------------
-  "loom.extern-component-has-body": (p: { name: unknown; externPath: unknown }) =>
-    `Extern component '${p.name}' must not declare a 'body:' — its rendering is owned by the hand-written module at '${p.externPath}'. Remove the body, or drop 'extern from' to make it a normal component.`,
-
-  // --- the M-T9.56 drain of `ui.ts` ---------------------------------------
-  "loom.extern-function-shadows-stdlib": (p: { name: unknown }) =>
-    `extern function '${p.name}' shadows a walker-stdlib primitive.  Pick a different name.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/domain-service-checks.ts

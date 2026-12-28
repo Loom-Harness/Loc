@@ -1,0 +1,795 @@
+{
+  "case": "part-write-gates",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/teams",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/teams/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 1,
+            "sal": 50
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 2,
+            "sal": 60
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/teams/{id}/count",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/teams/{id}/set",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/set",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/teams/{id}/clear",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/clear",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 5,
+            "sal": 50
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 2,
+            "sal": 60
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/teams/{id}/clear",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 5,
+            "sal": 0
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 2,
+            "sal": 60
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/teams",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/teams/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/teams/{id}/set_all",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/set_all",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/teams/{id}/shift",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/shift",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/teams/{id}/cut",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/cut",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/teams/{id}/cut",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/cut",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/teams/{id}/count_all",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": null,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 4,
+            "sal": null
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 4,
+            "sal": null
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 4,
+            "sal": 50
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 4,
+            "sal": 60
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/teams/{id}/shift",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 8,
+            "sal": 4
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 8,
+            "sal": 8
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/teams/{id}/cut",
+      "status": 200,
+      "body": "kept"
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 8,
+            "sal": 4
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 8,
+            "sal": 8
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 5
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/teams/{id}/cut",
+      "status": 200,
+      "body": "cut"
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 0,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 8,
+            "sal": 4
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 8,
+            "sal": 8
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 6
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/teams/{id}/clear_all",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 0,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 8,
+            "sal": 0
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 8,
+            "sal": 0
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 7
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/teams",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/teams/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 1,
+            "sal": 50
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 2,
+            "sal": 60
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/teams",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/teams/{id}/choose",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/teams/{id}/choose",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 1,
+            "sal": 50
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 2,
+            "sal": 60
+          }
+        ],
+        "name": "Ada",
+        "picks": [
+          {
+            "id": "<volatile:key>",
+            "line": "<uuid>"
+          }
+        ],
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [],
+        "name": "Bo",
+        "picks": [
+          {
+            "id": "<volatile:key>",
+            "line": "<uuid>"
+          }
+        ],
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": null,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 1,
+            "sal": null
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 2,
+            "sal": null
+          }
+        ],
+        "name": "Ada",
+        "picks": [
+          {
+            "id": "<volatile:key>",
+            "line": null
+          }
+        ],
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/teams/{id}/follow",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/follow",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/teams/{id}/recount",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Line not found",
+        "instance": "/api/teams/{id}/recount",
+        "params": {
+          "type": "C.Team"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/teams/{id}/recount",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/teams/{id}/follow",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/teams/{id}/follow",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Line not found",
+        "instance": "/api/teams/{id}/follow",
+        "params": {
+          "type": "C.Team"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 9,
+            "sal": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 2,
+            "sal": 60
+          }
+        ],
+        "name": "Ada",
+        "picks": [
+          {
+            "id": "<volatile:key>",
+            "line": "<uuid>"
+          }
+        ],
+        "rowVersion": 5
+      }
+    },
+    {
+      "seq": 41,
+      "method": "PATCH",
+      "path": "/api/teams",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/teams",
+        "instance": "/api/teams",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/teams",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/teams",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/teams/{id}/clear_all",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Team {id} not found",
+        "instance": "/api/teams/{id}/clear_all",
+        "params": {
+          "type": "C.Team"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/teams/{id}/clear_all",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Team {id} not found",
+        "instance": "/api/teams/{id}/clear_all",
+        "params": {
+          "type": "C.Team"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/teams/{id}/clear_all",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Team {id} not found",
+        "instance": "/api/teams/{id}/clear_all",
+        "params": {
+          "type": "C.Team"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/teams/{id}/fill",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "note is required",
+            "pointer": "/note"
+          }
+        ],
+        "instance": "/api/teams/{id}/fill",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

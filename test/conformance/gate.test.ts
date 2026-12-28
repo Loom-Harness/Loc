@@ -315,3 +315,39 @@ describe("the wire tier", () => {
     expect(validate(DOC, contact, {}, "")).toEqual(["/city: required but absent"]);
   });
 });
+
+describe("the server's own OpenAPI document", () => {
+  const served = (thing: Record<string, unknown>): OpenApiDoc => ({
+    ...DOC,
+    components: { schemas: { Thing: { type: "object", properties: thing } } },
+  });
+  const uuid = { type: "string", format: "uuid" };
+  const notesOf = async (doc: OpenApiDoc | undefined) => {
+    const r = await runGate({
+      set: SET,
+      openapi: DOC,
+      env: env(fakeServer()),
+      ...(doc ? { served: doc } : {}),
+    });
+    return { verdict: r.verdict, notes: r.conventions };
+  };
+
+  it("is noted, and fails nothing, where it does not type an answer as the reference does", async () => {
+    expect(await notesOf(served({ id: uuid, name: {} }))).toEqual({
+      verdict: "pass",
+      notes: [
+        "served document: POST /api/things 201.name: no type served, string declared",
+        "served document: GET /api/things/{id} 200.name: no type served, string declared",
+      ],
+    });
+    expect((await notesOf(served({ id: uuid }))).notes[0]).toBe(
+      "served document: POST /api/things 201.name: declared, not served",
+    );
+  });
+
+  it("may spell an absent value its own way, and may be missing", async () => {
+    const nullable = { oneOf: [{ type: "string" }, { type: "null" }] };
+    expect((await notesOf(served({ id: uuid, name: nullable }))).notes).toEqual([]);
+    expect((await notesOf(undefined)).notes).toEqual([]);
+  });
+});

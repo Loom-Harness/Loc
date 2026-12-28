@@ -1,0 +1,13 @@
+{
+  "title": "A masked field of a contained part changed in place, a part a masked id names, and the 404 of a missing part",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

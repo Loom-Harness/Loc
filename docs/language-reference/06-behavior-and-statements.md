@@ -22,7 +22,7 @@ Every aggregate body lowers through one shared `lowerStatement`, so an `operatio
 
 ## `operation` — a mutating method
 
-`[private] operation name(params) [: ReturnType] [extern] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
+`[private] operation name(params) [: ReturnType] [extern] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out. The body's `{` ends a gate, so a ternary, `match`, lambda or `Name { … }` inside `requires` or `when` goes in parentheses.
 
 ```ddd
 context Orders has handlers {
@@ -524,7 +524,7 @@ operation move(street: string, t: string) {
 
 In a ui, `addr.zip := v` on a page's `state` stays legal: it renders as a replacement.
 
-**A contained part is changed in place, and keeps its id.** A single part is written through its path; a part of a list is reached by its id with `get`, which answers a reference to it. An id the list does not hold answers 404. The same holds one level down, through the reference:
+**A contained part is changed in place, and keeps its id.** A single part is written through its path; a part of a list is reached by its id with `get`, which answers a reference to it. An id the list does not hold answers 404, which names the part's type and not the id. The same holds one level down, through the reference:
 
 ```ddd
 aggregate Order has crud {

@@ -123,9 +123,9 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every other expression kind (enumerated explicitly) is rejected by toastMessageProblem, which mirrors renderMessageExpr arm for arm.",
   },
 
-  "src/generator/_frontend/routes-module.ts#buildRoutesApiModule": {
+  "src/generator/_frontend/routes-module.ts#use": {
     invariant:
-      "Every schema a route's return type spells is an `<Entity>Response`, a value-object or enum `<Name>Schema` or the audit-entry schema, each exported by the api module of the aggregate that owns it, and the route read's handler return type is a declared record, value object or scalar of a served context.",
+      "Every schema a route's answer spells is an `<Entity>Response`, a value-object or enum `<Name>Schema` or the audit-entry schema.  Each is exported by the api module of the aggregate that owns it, or declared from the contract's enums, value objects and records (`routesModuleScope`): a handler's return type is a declared record, value object or scalar of a served context.",
   },
   "src/generator/_frontend/shell-chrome.ts#entry": {
     invariant:
@@ -450,11 +450,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_walker/walker-core.ts#emitExpr$7": {
     guardedBy: ["loom.exists-outside-query"],
   },
-  "src/generator/_walker/walker-core.ts#emitStmt": {
+  "src/generator/_walker/walker-core.ts#renderTextContent": {
     invariant:
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
   },
-  "src/generator/_walker/walker-core.ts#renderTextContent": {
+  "src/generator/_walker/walker-core.ts#stmtText": {
     invariant:
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
   },
@@ -1569,6 +1569,14 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/react/org-switch.ts#insert": {
     invariant:
       "`withTenantHeaders` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
+  },
+  "src/generator/react/page-user.ts#both": {
+    invariant:
+      "`withPageUser` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
+  },
+  "src/generator/react/page-user.ts#withPageUser": {
+    invariant:
+      "`withPageUser` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
   },
   "src/generator/sql-pg-expr.ts#renderSqlScalarExpr": {
     invariant:

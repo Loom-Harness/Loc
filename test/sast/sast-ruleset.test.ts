@@ -12,11 +12,25 @@ import { FORBIDDEN_RULES, OIDC_FEATURES, REQUIRED_RULES, SEEDS, TRIAGE } from ".
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const RULES_YAML = fs.readFileSync(path.join(repoRoot, "test/sast/loom-auth-tenancy.yml"), "utf8");
 const ruleIds = [...RULES_YAML.matchAll(/^\s+- id: ([\w-]+)$/gm)].map((m) => m[1]!);
-const familyOf = (id: string): string | undefined => {
-  const at = RULES_YAML.indexOf(`- id: ${id}`);
+const ruleText = (id: string): string => {
+  const at = RULES_YAML.indexOf(`- id: ${id}\n`);
   const next = RULES_YAML.indexOf("- id:", at + 1);
-  return /family: (\w+)/.exec(RULES_YAML.slice(at, next < 0 ? undefined : next))?.[1];
+  return RULES_YAML.slice(at, next < 0 ? undefined : next);
 };
+const familyOf = (id: string): string | undefined => /family: (\w+)/.exec(ruleText(id))?.[1];
+
+/** Whether the rule reads this emitted file: its `paths: include:` globs, or
+ *  every file when it names none. */
+function reads(ruleId: string, file: string): boolean {
+  const include = /include: \[([^\]]*)\]/.exec(ruleText(ruleId))?.[1];
+  if (include === undefined) return true;
+  return [...include.matchAll(/"([^"]+)"/g)].some(([, glob]) => {
+    const re = glob!
+      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*\*\/|\*/g, (m) => (m === "*" ? "[^/]*" : "(?:.*/)?"));
+    return new RegExp(`^${re}$`).test(file);
+  });
+}
 
 describe("the SAST ruleset's registers", () => {
   it("the rule ids in the YAML are exactly FORBIDDEN ∪ REQUIRED, each in its declared family", () => {
@@ -28,6 +42,16 @@ describe("the SAST ruleset's registers", () => {
   it("every rule carries a seed — no rule without its standing mutation proof", () => {
     const seeded = new Set(SEEDS.map((s) => s.rule));
     expect(ruleIds.filter((id) => !seeded.has(id))).toEqual([]);
+  });
+
+  // The scan is nightly, and a rule whose file moved reports nothing: it reads
+  // as a clean tree.  So the move fails here, in the change that makes it.
+  it.each(SEEDS)("$id: its rule reads the emitted file its seed edits", async (seed) => {
+    const files = await generateSystemFiles(sourceFor(seed.fixture, seed.backend));
+    const target = [...files.keys()].find((f) => seed.file.test(f));
+    expect(target, `no emitted file matches ${seed.file}`).toBeDefined();
+    expect(reads(seed.rule, target!), `${seed.rule} does not read ${target}`).toBe(true);
+    expect(files.get(target!), `the seed's line is gone from ${target}`).toContain(seed.from);
   });
 
   it("the two historical leaks the authz missions name are seeded on every backend they hit", () => {

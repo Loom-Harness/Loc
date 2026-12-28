@@ -50,30 +50,35 @@ language Domain { term Order { plural: Orders } }
 
 type Backend = {
   platform: string;
-  /** The emitted file that fixes the wire response body. */
-  file: string;
+  /** The emitted files that fix the wire response body. */
+  files: readonly string[];
   /** Must appear: a declared wire field, proving we're at the wire site (not a
    *  vacuous pass if the file/serializer moved). */
   present: RegExp;
 };
 
 const BACKENDS: Backend[] = [
-  { platform: "node", file: "d/orders-api/order.routes.ts", present: /code/ },
-  { platform: "python", file: "d/app/orders_api/orders.py", present: /code/ },
+  {
+    // The serializer, and the schema the routes declare.
+    platform: "node",
+    files: ["d/orders/order.wire.ts", "d/orders-api/order.routes.ts"],
+    present: /code/,
+  },
+  { platform: "python", files: ["d/app/orders_api/orders.py"], present: /code/ },
   {
     platform: "dotnet",
-    file: "d/Application/Orders/Responses/OrderResponses.cs",
+    files: ["d/Application/Orders/Responses/OrderResponses.cs"],
     present: /\bCode\b/,
   },
   {
     platform: "java",
-    file: "d/src/main/java/com/loom/d/features/orders/OrderResponse.java",
+    files: ["d/src/main/java/com/loom/d/features/orders/OrderResponse.java"],
     present: /code/i,
   },
   {
     // The §14 site: `defp serialize(record)` builds the wire map explicitly.
     platform: "elixir",
-    file: "d/lib/d_web/orders_api/order_controller.ex",
+    files: ["d/lib/d_web/orders_api/order_controller.ex"],
     present: /"code"/,
   },
 ];
@@ -86,13 +91,15 @@ describe("RS-3 · no persistence-internal columns leak to the wire (static, all 
   for (const b of BACKENDS) {
     it(`${b.platform}: wire response carries only declared fields`, async () => {
       const files = await generateSystemFiles(system(b.platform));
-      const src = anyFile(files, b.file);
-      expect(src, `expected ${b.file} in the generated ${b.platform} project`).toBeDefined();
-      expect(src, `${b.platform}: wire site ${b.file} missing declared field`).toMatch(b.present);
-      expect(
-        LEAK.test(src ?? ""),
-        `${b.platform}: framework timestamp leaked into the wire response (${b.file}) — RS-3 regression, cf §14/#1628`,
-      ).toBe(false);
+      for (const file of b.files) {
+        const src = anyFile(files, file);
+        expect(src, `expected ${file} in the generated ${b.platform} project`).toBeDefined();
+        expect(src, `${b.platform}: wire site ${file} missing declared field`).toMatch(b.present);
+        expect(
+          LEAK.test(src ?? ""),
+          `${b.platform}: framework timestamp leaked into the wire response (${file}) — RS-3 regression, cf §14/#1628`,
+        ).toBe(false);
+      }
     });
   }
 });

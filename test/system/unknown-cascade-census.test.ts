@@ -67,6 +67,9 @@ const SUPPRESSION_BASELINE: Record<string, number> = {
   // A call statement on a value whose type did not resolve: the unresolved
   // name is reported where it is written, so its member is not judged.
   "src/language/validators/call-statement.ts": 1,
+  // Not a suppression: a call head the typing pass resolved to nothing IS the
+  // unknown name, and this reads the pass's verdict to report it.
+  "src/language/validators/names.ts": 1,
   // The statement validator is the big one — lvalue walks, call-arg checks and
   // assignment all stop on an unknown receiver.
   "src/language/validators/statements.ts": 5,

@@ -64,8 +64,10 @@ export function walkExprChildren(e: ExprIR, v: ExprChildVisitor): void {
     case "this":
     case "id":
     case "ref":
-    case "action-ref":
       // Leaves — no child expressions.
+      break;
+    case "action-ref":
+      for (const a of e.callArgs ?? []) expr?.(a);
       break;
     case "modelText":
       for (const val of e.values ?? []) expr?.(val.expr);
@@ -326,8 +328,9 @@ export function mapExprChildren(e: ExprIR, f: (child: ExprIR) => ExprIR): ExprIR
     case "this":
     case "id":
     case "ref":
-    case "action-ref":
       return e;
+    case "action-ref":
+      return e.callArgs ? { ...e, callArgs: e.callArgs.map(f) } : e;
     case "modelText":
       return e.values
         ? { ...e, values: e.values.map((val) => ({ ...val, expr: f(val.expr) })) }

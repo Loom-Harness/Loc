@@ -476,7 +476,7 @@ export function bareConditionForm(
   if (!token || Number.isNaN(token.startOffset)) return undefined;
   const before = text.slice(0, token.startOffset);
   const after = text.slice(token.startOffset);
-  const open = /(?:^|[^\w.])(if|requires)\b(?!\s+let\b)([^{};]*)$/;
+  const open = /(?:^|[^\w.])(if|requires|when)\b(?!\s+let\b)([^{};]*)$/;
   let offset: number | undefined;
   let word = "";
   const found = (m: RegExpExecArray | null): boolean => {

@@ -80,6 +80,14 @@ test("the generated frontend signs in through the playground identity provider",
     expect(await me(page)).toBe(200);
   });
 
+  await test.step("a page that reloads itself starts again, still signed in", async () => {
+    const handle = await page.locator('[data-testid="preview-iframe"]').elementHandle();
+    const frame = await handle?.contentFrame();
+    await frame?.evaluate(() => window.location.reload());
+    await expect.poll(() => frame?.isDetached()).toBe(true);
+    await expect(app.getByTestId("sign-out")).toBeVisible({ timeout: 30_000 });
+  });
+
   await test.step("an expired session is renewed through /auth/refresh, and the app keeps working", async () => {
     await page.waitForTimeout(4_000);
     // The preview pane is narrow, so the nav link sits under the editor;

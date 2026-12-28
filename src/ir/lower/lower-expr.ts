@@ -91,6 +91,8 @@ import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
 import { changeableDecl } from "../../language/typing/ty.js";
+import { headsApiMember } from "../../language/ui-apis.js";
+import { contextValueObjects } from "../../language/ui-value-object.js";
 import { AUDIT_FIELD_CHANGE_TYPE } from "../../util/audit-names.js";
 import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
 import {
@@ -2120,10 +2122,17 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
  *      primitives, user components, unknown names.  The walker
  *      dispatches by name on the resulting CallIR. */
 function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
-  const name = expr.type;
+  // `Orders.Place { … }` in a ui names one context's value object; the IR knows
+  // it by its own name, as it does in a type.
+  const inContexts = env.ui ? contextValueObjects(expr) : [];
+  const name = inContexts.length === 1 ? inContexts[0]!.name : expr.type;
   // Inside a `ui` body the walker stdlib owns the name (see `Env.ui`): a
   // domain `valueObject Money` must not capture the `Money` page primitive.
-  const vo = env.ui && isWalkerPrimitive(name) ? undefined : findValueObjectByName(env, name);
+  const vo =
+    env.ui && isWalkerPrimitive(expr.type)
+      ? undefined
+      : (findValueObjectByName(env, expr.type) ??
+        (inContexts.length === 1 ? inContexts[0] : undefined));
   if (vo) {
     // Carry the value object's declared field order so backends that need
     // named construction (Phoenix `%Mod.VO{field: …}` structs) always have
@@ -3655,7 +3664,8 @@ export function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // declares one (a store's own state inits lower before `actions` binds).
   if (
     !env.ctx &&
-    (env.actions !== undefined || env.stores !== undefined || env.wireValues === true)
+    (env.actions !== undefined || env.stores !== undefined || env.wireValues === true) &&
+    !headsApiMember(name, node)
   ) {
     const ref = enumValueRef(name, enumCandidatesFor(name, env, node));
     if (ref) return ref;
@@ -4296,6 +4306,18 @@ function routeOpCall(
       ...(route.responseType ? { responseType: route.responseType } : {}),
     },
   };
+}
+
+/** `<Api>.<handler>(args)` for an explicit route of `api`; undefined when it
+ *  routes no handler of that name. */
+export function pageRouteCall(
+  api: string,
+  handler: string,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): ExprIR | undefined {
+  const route = findApiRouteOperation(api, handler);
+  return route && routeOpCall(api, route, args, argNames);
 }
 
 /** `<Api>.<operationId>(args)` from a page or component body, resolved against

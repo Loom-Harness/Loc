@@ -1350,6 +1350,7 @@ class Sweep {
       }
       if (c.after && table.ownership === "tenant")
         this.judgeReferences(c, caller, table, route, where);
+      if (c.before) this.judgeMaskedWrites(c, caller, table, req, route, where);
       const ways = table.writes?.[c.kind];
       if (ways && ways.length > 0) {
         // On the aggregate's own create route the body's fields are the gate's
@@ -1371,6 +1372,31 @@ class Sweep {
           });
         }
       }
+    }
+  }
+
+  /** A stored field masked for the caller now holds a value he sent.  A value of the
+   *  author's there is no finding, and neither is one in a new row. */
+  private judgeMaskedWrites(
+    c: Change,
+    caller: SweepCaller,
+    table: TableFacts,
+    req: SweepRequest,
+    route: string,
+    where: string,
+  ): void {
+    const sent = new Set(this.valuesIn(requestText(req)));
+    for (const h of table.hidden) {
+      if (!h.unless || !c.after || !this.refuses(h.unless, caller, c.before)) continue;
+      const old = new Set(this.valuesIn(c.before?.[h.column]));
+      if (!this.valuesIn(c.after[h.column]).some((m) => sent.has(m) && !old.has(m))) continue;
+      this.report({
+        rule: "mask",
+        side: "write",
+        route,
+        subject: `${table.owner}.${h.field}`,
+        message: `${caller.name} put a value of his into ${table.owner}.${h.field}, masked for him — ${where}`,
+      });
     }
   }
 
@@ -1582,11 +1608,16 @@ class Sweep {
         };
         const path = this.fillPath(route, params, ids, pick);
         const query = this.fillQuery(route, params, ids, pick);
+        // A part is named together with the row it is in: a full body names one of the
+        // addressed row's own, a short one whichever comes next.
+        const inside = full ? this.partsIn(path) : new Map<string, string[]>();
         const body = schema
           ? this.sample(
               schema,
               { route: route.label, pointer: "", name: "body" },
-              ids,
+              inside.size > 0
+                ? { ...ids, named: (hint) => ids.partOf(hint, inside) ?? ids.named(hint) }
+                : ids,
               pick,
               full,
               0,
@@ -1608,6 +1639,44 @@ class Sweep {
     return out;
   }
 
+  /** The ids of the parts of the rows `path` addresses, by table, at any depth; those
+   *  stored inside a column under `""`. */
+  private partsIn(path: string): Map<string, string[]> {
+    const rows = new Set((path.match(UUID) ?? []).map((x) => x.toLowerCase()));
+    const parts = new Map<string, string[]>();
+    const add = (table: string, id: unknown): boolean => {
+      if (typeof id !== "string" || rows.has(id)) return false;
+      rows.add(id);
+      parts.set(table, [...(parts.get(table) ?? []), id]);
+      return true;
+    };
+    const nested = (v: unknown): void => {
+      if (Array.isArray(v)) for (const x of v) nested(x);
+      else if (v !== null && typeof v === "object") {
+        add("", (v as Json).id);
+        for (const x of Object.values(v)) nested(x);
+      }
+    };
+    for (const table of this.state.values())
+      for (const row of table.values()) {
+        if (rows.has(String(row.id))) for (const v of Object.values(row)) nested(v);
+      }
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const [name, table] of this.state) {
+        for (const row of table.values()) {
+          const facts = this.factsOf(name, row);
+          if (!facts?.owner.includes(".")) continue;
+          const held = Object.entries(row).some(
+            ([column, v]) => column !== "id" && typeof v === "string" && rows.has(v),
+          );
+          if (held && add(facts.table, row.id)) grew = true;
+        }
+      }
+    }
+    return parts;
+  }
+
   private fillPath(
     route: Route,
     params: readonly Json[],
@@ -1623,12 +1692,16 @@ class Sweep {
         const s = this.resolve(p?.schema);
         // `/invoices/{id}` and `/workflows/fulfil/instances/{id}` name their
         // table in the segments before the parameter, the nearest one first.
+        // `/audit_entries/orders/{id}` ends in a context, which may be named like
+        // another table: the rows of each segment that names one are offered.
         const before = segments.slice(0, i).reverse();
-        const table =
+        const tables =
           name === "id" || name === "key"
-            ? before.find((x) => x && !x.startsWith("{") && ids.has(x))
-            : undefined;
-        if (table) return encodeURIComponent(pick(ids.named(table)));
+            ? before.filter((x) => x && !x.startsWith("{") && ids.has(x))
+            : [];
+        if (tables.length > 0) {
+          return encodeURIComponent(pick([...new Set(tables.flatMap((t) => ids.named(t)))]));
+        }
         if (!s || s.format === "uuid") return pick(ids.named(name));
         if (Array.isArray(s.enum)) return String(s.enum[0]);
         if (isNumeric(s)) return "1";
@@ -1868,16 +1941,18 @@ class Sweep {
       ...[...byTable].flatMap(([t, v]) => (modelTables.has(t) ? v.slice(0, 1) : [])),
       ...this.people[side],
     ];
-    const exactly = (hint: string) => {
+    const tableOf = (hint: string): string => {
       const h = snake(hint).replace(/_id$/, "");
-      return byTable.get(h) ?? byTable.get(this.tableNamed((name) => name === h) ?? "");
+      return byTable.has(h) ? h : (this.tableNamed((name) => name === h) ?? "");
     };
+    const exactly = (hint: string) => byTable.get(tableOf(hint));
     return {
       filesOf: (hint) =>
         (
           ([...files].find(([at]) => at.endsWith(`.${snake(hint)}`)) ?? [...files][0])?.[1] ?? []
         ).slice(0, MAX_FILES),
       has: (hint) => exactly(hint) !== undefined,
+      partOf: (hint, parts) => (exactly(hint) ? parts.get(tableOf(hint)) : parts.get("")),
       named: (hint) => {
         const exact = exactly(hint);
         if (exact) return exact;
@@ -1980,6 +2055,11 @@ interface IdPool {
   filesOf(hint: string): readonly string[];
   /** A table is called `hint`. */
   has(hint: string): boolean;
+  /** The ids among `parts` a parameter called `hint` can mean. */
+  partOf(
+    hint: string,
+    parts: ReadonlyMap<string, readonly string[]>,
+  ): readonly string[] | undefined;
   /** Row ids for a parameter called `hint`; every table's when no table
    *  matches the name. */
   named(hint: string): readonly string[];

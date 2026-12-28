@@ -857,7 +857,7 @@
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "RelLine {id} not found",
+        "detail": "RelLine not found",
         "instance": "/api/rel/{id}/change_qty",
         "params": {
           "type": "C.Rel"
@@ -1722,7 +1722,7 @@
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "EmbLine {id} not found",
+        "detail": "EmbLine not found",
         "instance": "/api/emb/{id}/change_qty",
         "params": {
           "type": "C.Emb"
@@ -2594,7 +2594,7 @@
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "DocLine {id} not found",
+        "detail": "DocLine not found",
         "instance": "/api/doc/{id}/change_qty",
         "params": {
           "type": "C.Doc"
@@ -3089,7 +3089,7 @@
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "LogLine {id} not found",
+        "detail": "LogLine not found",
         "instance": "/api/log/{id}/change_qty",
         "params": {
           "type": "C.Log"

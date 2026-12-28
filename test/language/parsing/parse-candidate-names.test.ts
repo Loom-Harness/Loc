@@ -73,8 +73,10 @@ describe("isNameOnlyKeywordIn — read off the grammar per rule", () => {
     // `id` is an expression atom (`IdRef`), not just a name.
     expect(isNameOnlyKeywordIn("Expression", "id")).toBe(false);
     // An alternation can expect what a CALLER puts after the rule: a rule
-    // calling Expression uses `create` as syntax, so it is not hidden there.
-    expect(isNameOnlyKeywordIn("Expression", "create")).toBe(false);
+    // calling Expression uses `where` as syntax (a workflow calling CondExpr,
+    // `create`), so it is not hidden there.
+    expect(isNameOnlyKeywordIn("Expression", "where")).toBe(false);
+    expect(isNameOnlyKeywordIn("CondExpr", "create")).toBe(false);
     expect(isNameOnlyKeywordIn("Expression", "contains")).toBe(true);
     // `this.` heads an lvalue; `let`/`emit` head statements.
     for (const w of ["this", "let", "emit", "match"]) {

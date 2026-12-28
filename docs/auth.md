@@ -1544,7 +1544,7 @@ in phase ⑦:
 | a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls or answers with, or an `exists` over the masked aggregate in any of these (from another aggregate or another context) | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
 | a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or accept the one answer with `exposed(…)`.  The value is followed through `let`, functions, domain services and called operations |
 | an argument computed from a masked field, passed to an operation, or to the constructor of a value object, whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
-| an operation that writes a caller-supplied value into a masked field (the generic `update` among them), or anything it chose on such a value | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key.  The value is followed through `let`, functions, another field written first, private operations and the events an event-sourced operation raises, and into the parts the body builds: a part put in the place of another (`main := Line { … }`, a part inside it, a whole list) writes its masked fields, the first time too.  A stored part the caller chose to put there (`main := x > 0 ? spare : main`) writes all of its masked fields.  A part added to a list, or left where it is stored, writes over nothing and is not gated, nor is a constant, which is the author's own write |
+| an operation that writes a caller-supplied value into a masked field (the generic `update` among them), or anything it chose on such a value | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key.  The value is followed through `let`, functions, another field written first, private operations and the events an event-sourced operation raises, and into the parts the body builds: a part put in the place of another (`main := Line { … }`, a part inside it, a whole list) writes its masked fields, the first time too.  A stored part the caller chose to put there (`main := x > 0 ? spare : main`) writes all of its masked fields.  A part added to a list, or left where it is stored, writes over nothing and is not gated, nor is a constant, which is the author's own write.  In a part the caller picked (`let l = lines.get(line)`) every write of a masked field is gated, a constant too: the caller chose which value it replaces |
 | a predicate that picks the rows of every read: a capability `filter`, and a policy rule's `when` and `where`, an `exists` in one included (`allow local on Memo as m where m.desk == currentUser.desk`) | refused (`loom.mask-flow`), on every target, unless the field is read through `exposed(…)`: `where exposed(m.desk) == currentUser.desk`.  The rows a caller gets tell the value, also when they are compared with the caller's own claim, and a gate would refuse the callers the rule is for.  A rule that holds only for callers the mask admits (`when currentUser.role == hr`, or that test before the field in the `where`) needs none.  A field the compiler picks rows by, the tenant field or the `createdBy` of `allow own`, cannot carry a mask |
 | the `requires` or `when` of an operation, `create` or `destroy` that looks a row up by a masked field: `requires exists Badge as b where b.code == guess` | inherits the mask as a leading `requires` (403): the mask runs first, before the lookup, so a right guess and a wrong one get the same answer.  `exposed(…)` around the lookup, or around the comparison in it, accepts it.  It applies to the whole gate, also where another arm of an "or" would admit the caller.  A rule on the row itself (`requires this.code == guess`) is a refusal, which [may depend on the value](#accepting-that-a-masked-value-leaves--exposed) |
 | a `create` | not a sink: a new row has no stored value to overwrite |
@@ -1697,7 +1697,8 @@ decides, for a caller the mask refuses, is an error (`loom.mask-flow`):
   `derived`, a `function` or a called operation;
 - a declared error, a `fail` or a not-found that a branch on it leads to;
 - the rule of a value object, a new part or a new row built from it;
-- `.first` of rows it selected, and a load by a masked id;
+- `.first` of rows it selected, a load by a masked id, and a part found by one
+  (`lines.get(pick.line)`);
 - the same in a body that runs for this caller: a called operation, a sent
   command, a `with currentUser = …` block, whose principal's rights do not help;
 - an `invariant` that compares it, for every operation that writes something the
@@ -1723,7 +1724,9 @@ if (!(this._price >= (this._cost))) throw new DomainError("Above cost", /* … *
 ```
 
 A `secret` may decide a refusal without `exposed(…)`: checking a guess against it
-is what it is for.
+is what it is for.  Finding a row or a part by one with `get` is no such check, and
+is refused (`loom.mask-flow`) for every caller unless the key is written
+`exposed(…)`.
 
 **What a mask does not promise.**  A masked value can still be inferred from:
 
@@ -2738,6 +2741,28 @@ after a sign-out in another tab; a tab notices at its next request. With the
 app says that it could not reach the server and offers to try again. A tenant
 chosen in the [tenant switcher](language-reference/15-ui-pages-structure.md#the-tenant-switcher)
 is dropped when a different user signs in on the tab.
+
+Every tab of a browser shares the session cookie, so each page says whose it is.
+A node backend with an `auth { oidc }` block names the session's user, and their
+home tenant, on `/auth/me`; the React app sends that back with every request, and
+the backend refuses one whose session is now another user's:
+
+```http
+POST /api/customers                      # the page was opened by Ann,
+X-Session-User: ann                      # Bob has signed in in another tab
+401 Unauthorized
+X-Session-User: bob
+```
+
+The page then starts over as the user who is signed in. It also asks when another
+tab signs in, when it gets the focus and when the back button restores it. The
+same user signing in again changes nothing. The header grants nothing, and a
+caller that sends none is judged by its token alone.
+
+A live event stream names the user in its address (`?sessionUser=`), so it is
+refused when it reconnects under another session. A stream that is already open
+runs until the page starts over. A link the browser follows itself, such as a
+file download, carries no such name and answers as the user who is signed in.
 <!-- gate: `test/harness/fake-oidc.test.ts` -->
 
 ### Requests from another origin's page
