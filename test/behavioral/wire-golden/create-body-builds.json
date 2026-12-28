@@ -81,11 +81,11 @@
       "status": 422,
       "body": {
         "code": "Ordering.Order.rule.hasLines",
-        "detail": "Has lines",
+        "detail": "Not met: has lines",
         "errors": [
           {
             "code": "Ordering.Order.rule.hasLines",
-            "message": "Has lines",
+            "message": "Not met: has lines",
             "pointer": "/lines"
           }
         ],
@@ -102,11 +102,11 @@
       "status": 422,
       "body": {
         "code": "Ordering.Order.create.rule.buyerNeedsTwo",
-        "detail": "Buyer needs two",
+        "detail": "Not met: buyer needs two",
         "errors": [
           {
             "code": "Ordering.Order.create.rule.buyerNeedsTwo",
-            "message": "Buyer needs two",
+            "message": "Not met: buyer needs two",
             "params": {
               "buyer": "b"
             },
