@@ -54,6 +54,7 @@ export const REQUEST_SHAPES = {
   "an operation a handler chooses": { verdict: gate("Go@<Row@.pay"), doing: "handler", go: "if cmd.q > 4 { e.hi() } else { e.lo() }" },
   "an operation a handler chooses by another row": { verdict: gate("Go@<Row@.pay"), doing: "handler", go: "let o = Row@.get(cmd.other)  if o.n > 4 { e.hi() }" },
   "rows a request picks by what it sends": { verdict: gate("Go@<Row@.pay"), doing: "handler", go: "let all = Row@.all(In@(cmd.tag, cmd.q, cmd.g))  for w in all { w.hi() }" },
+  "the turn before, of a handler's loop": { verdict: gate("Go@<Row@.paz"), doing: "handler", go: "let all = Row@.all(In@(cmd.tag, 0, cmd.g))  for w in all { e.copyN()  e.setN(cmd.q) }" },
   "a service between two operations": { verdict: gate("Go@<Row@.paz"), doing: "handler", go: "e.setM(cmd.q)  e.setN(Svc@.f(e, 1))  e.copyN()", service: "return e.m + k" },
   "two commands of a workflow": { verdict: gate("Flow@<Row@.paz"), doing: "workflow", flow: `${send("Go")}  send Copy@ { row: row }` },
   "a command a workflow chooses": { verdict: gate("Flow@<Row@.pay"), doing: "workflow", go: "e.hi()", flow: `if q > 4 { ${send("Go")} }` },

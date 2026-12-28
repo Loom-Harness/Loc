@@ -1184,7 +1184,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
     case "paren": {
       const inner = flowOf(e.inner, f);
       if (!e.exposed || f.callerSent || f.raw || f.scope.unwaived) return inner;
-      f.sinks?.accept(e, union(whole(inner), contentTaken(e.inner, f, f.outside)));
+      f.sinks?.accept(e, union(readWhole(inner), contentTaken(e.inner, f, f.outside)));
       return CLEAN;
     }
     case "new":
@@ -1656,7 +1656,12 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
       case "for-each": {
         // A tenant loop's row is an id the platform read: it carries no value.
         const rows = s.over === "rows" ? flowOf(s.iterable, f) : CLEAN;
-        afterWorkflow(s.body, withLocal(inBranch(f, rows.own), s.var, rows));
+        const row = withLocal(inBranch(f, rows.own), s.var, rows);
+        turns(
+          f,
+          () => 0,
+          () => afterWorkflow(s.body, row),
+        );
         break;
       }
       case "if-let": {
