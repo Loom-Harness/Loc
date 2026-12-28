@@ -1,0 +1,10 @@
+<Subframe
+{{#if hasSide}}{{indent}}side={<>{{{side}}}</>}
+{{/if}}{{#if hasTop}}{{indent}}top={<>{{{top}}}</>}
+{{/if}}{{closeIndent}}>
+{{indent}}<AppErrorBoundary>
+{{indent}}  <React.Suspense fallback={ {{#if hasLoading}}<>{{{loading}}}</>{{else}}<RouteLoading />{{/if}} }>
+{{indent}}    <Outlet />
+{{indent}}  </React.Suspense>
+{{indent}}</AppErrorBoundary>
+{{closeIndent}}</Subframe>

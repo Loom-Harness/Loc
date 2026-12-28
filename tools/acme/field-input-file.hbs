@@ -1,0 +1,14 @@
+<FormField
+          control={form.control}
+          name="{{path}}"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{{#if labelExpr}}{ {{{labelExpr}}} }{{else}}{{label}}{{/if}}</FormLabel>
+              <FormControl>
+                <FileInput data-testid="{{testId}}" upload={api.uploadFile} onChange={(stored) => { field.onChange(stored); form.clearErrors("{{path}}"); }} onRefused={(err) => form.setError("{{path}}", { type: "server", message: err instanceof Error ? err.message : String(err) })} />
+              </FormControl>
+              {field.value?.key ? <p className="text-sm text-muted-foreground">{field.value.name ?? field.value.key}</p> : null}
+              <FormMessage />
+            </FormItem>
+          )}
+        />

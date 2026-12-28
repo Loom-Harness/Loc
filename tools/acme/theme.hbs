@@ -1,0 +1,19 @@
+// Auto-generated.  Do not edit by hand.
+//
+// The theme tokens as TypeScript values.  The styles read the CSS variables on
+// `:root` in `src/globals.css` instead.
+//
+// The primary theme color is projected into globals.css (`--primary`,
+// `--primary-foreground`, `--ring`) and the font the theme names into
+// `--font-sans`; the other tokens keep shadcn's stock zinc-based palette.
+
+export const themeTokens = {
+  brandShades: [
+{{#each brandShades}}    "{{this}}",
+{{/each}}  ] as const,
+  neutralShades: [
+{{#each neutralShades}}    "{{this}}",
+{{/each}}  ] as const,
+  radius: {{json radius}},
+  fontFamily: {{json fontFamily}},
+} as const;
