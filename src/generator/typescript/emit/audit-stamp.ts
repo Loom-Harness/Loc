@@ -323,8 +323,8 @@ export function renderAuditStampHelper(
 }
 
 /** Why a tenant-owned insert with neither a principal nor a tenant fails. */
-const TENANTLESS_WRITE_MESSAGE =
-  "Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside `with currentTenant = o.tenantId { … }`.";
+const tenantlessWriteMessage = (tenantField: string): string =>
+  `Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside \`with currentTenant = o.${tenantField} { … }\`.`;
 
 function renderAggregateStamps(
   agg: EnrichedAggregateIR,
@@ -394,7 +394,7 @@ function renderAggregateStamps(
     tenant?.kind === "column"
       ? [
           `  if (!ctx?.currentUser && (row.${tenant.field} == null || row.${tenant.field} === "")) {`,
-          `    throw new ${T.ForbiddenError}(${JSON.stringify(TENANTLESS_WRITE_MESSAGE)});`,
+          `    throw new ${T.ForbiddenError}(${JSON.stringify(tenantlessWriteMessage(tenant.field))});`,
           "  }",
         ]
       : [];

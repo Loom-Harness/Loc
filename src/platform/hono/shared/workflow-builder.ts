@@ -40,6 +40,7 @@ import {
 import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import { RATE_LIMITED_STATUS } from "../../../ir/plan/rate-limit.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
+import { startsCanRefuseReference } from "../../../ir/plan/ref-scope.js";
 import {
   referencedDeleteAnswer,
   workflowsReachDelete,
@@ -170,7 +171,7 @@ export function buildWorkflowsFile(
    *  `runAsEventOrigin`).  Auth-less output is unchanged. */
   carriesOrigin = false,
   /** The isolation level a `transactional` workflow opens its transaction
-   *  with: its own `transactional(<level>)`, else its OWNING context's state
+   *  with: its own `transactional: <level>`, else its OWNING context's state
    *  dataSource `isolationLevel` (`bodyIsolation`).  The caller
    *  resolves it because a merged multi-context deployable's `ctx` is not the
    *  workflow's owning context.  Absent → the workflow's own level only. */
@@ -471,7 +472,7 @@ export function buildWorkflowsFile(
   // PG foreign_key_violation — a write named a reference that does not resolve
   // (a missing row, or one outside the row's tenant: ref-admission).  Answered
   // as the aggregate router answers it: the domain floor, dangling-reference.
-  if (writesCanTripDanglingReference(ctx.aggregates)) {
+  if (writesCanTripDanglingReference(ctx.aggregates) || startsCanRefuseReference([ctx])) {
     body.push(
       `    if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)})) return problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, ${JSON.stringify(wireFixedDetail("dangling-reference"))}, ${JSON.stringify(wireCode("dangling-reference"))});`,
     );

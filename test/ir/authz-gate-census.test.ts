@@ -830,6 +830,7 @@ const MUT_SOURCE = `
 system Mut {
   roles { agent }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     context Ops has handlers {
       aggregate Widget is optimisticallyConcurrent, has crud {
@@ -958,6 +959,7 @@ const MUT_HANDLER_SOURCE = `
 system MutHandler {
   roles { agent }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     context Ops has handlers {
       aggregate Widget is optimisticallyConcurrent, has crud { name: string }

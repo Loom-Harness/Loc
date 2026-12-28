@@ -1,0 +1,60 @@
+// The success arm of a union result carries the aggregate's row, and the document the
+// app serves describes it as the reference does: an optional single part is its
+// response record or null.
+//
+//   - `go` answers the row or an error, so the route declares the union itself and
+//     names the part's record from the module that declares it;
+//   - `back` answers the row alone.
+//
+// Java, python and elixir answer the same wire; the .NET project does not build, a
+// tracked expected failure in the fixture's `.corpus.json`.
+system UnionOptionalPart {
+  subdomain Core {
+    context Docs has handlers {
+      error Refused { limit: int }
+      aggregate Doc is optimisticallyConcurrent, has crud {
+        name: string
+        contains bill: Bill?
+        contains notes: Note[]
+        entity Bill { city: string }
+        entity Note { text: string }
+        operation send(city: string) { bill := Bill { city: city } }
+        operation go(q: int): Doc or Refused { if q < 1 { fail Refused { limit: 1 } }  return this }
+        operation back(): Doc { return this }
+      }
+    }
+  }
+  api DocsApi has routes(of: Core) { httpStatus Refused -> 409 }
+  storage primary { type: postgres }
+  resource docState { for: Docs, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Docs]
+    dataSources: [docState]
+    serves: DocsApi
+    port: 4000
+  }
+
+  test e2e "a union result carries the optional part, absent and present" against d {
+    let doc = DocsApi.createDoc(name: "offer")
+    let without = DocsApi.goDoc(id: doc.id, q: 1)
+    expect(without.name).toBe("offer")
+    expect(without.bill).toBeNull()
+    DocsApi.sendDoc(id: doc.id, city: "Oslo")
+    expect(DocsApi.goDoc(id: doc.id, q: 1).bill.city).toBe("Oslo")
+    expect(DocsApi.backDoc(id: doc.id).bill.city).toBe("Oslo")
+    expect(DocsApi.goDoc(id: doc.id, q: 0)).toThrow(409)
+
+    // The aggregate's own routes carry the part too.
+    DocsApi.updateDoc(id: doc.id, name: "order")
+    expect(DocsApi.getDocById(id: doc.id).name).toBe("order")
+    expect(DocsApi.getDocById(id: doc.id).bill.city).toBe("Oslo")
+    expect(DocsApi.listDocs().total).toBe(1)
+    DocsApi.destroyDoc(id: doc.id)
+    expect(DocsApi.getDocById(id: doc.id)).toThrow(404)
+  }
+}
+
+language Core {
+  term Doc { plural: Docs }
+}

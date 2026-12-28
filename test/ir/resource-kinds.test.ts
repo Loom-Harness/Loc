@@ -16,7 +16,7 @@ system Sys {
   }
   storage pg    { type: postgres }
   storage files { type: s3,    config: { region: "eu-central-1", bucket: "app-files" } }
-  storage bus   { type: rabbitmq, config: { vhost: "/" } }
+  storage bus   { type: rabbitmq }
   storage pay   { type: restApi,  config: { baseUrl: "https://pay.example.com" } }
 
   resource salesState { for: Sales, kind: state,       use: pg }
@@ -88,7 +88,7 @@ describe("config-map validation", () => {
 
   it("refuses an unrecognised config key", async () => {
     const diags = await irDiagnostics(
-      valid.replace(`config: { vhost: "/" }`, `config: { vhost: "/", bogus: "x" }`),
+      valid.replace(`{ type: rabbitmq }`, `{ type: rabbitmq, config: { bogus: "x" } }`),
     );
     expect(
       diags.some(

@@ -11,6 +11,7 @@ import { parseString } from "../_helpers/parse.js";
 const model = (context: string, members = "", beside = "") => `system S {
   roles { hr staff }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
     valueObject Key { label: string  raw: string secret }
     aggregate Acct has crud {
@@ -142,13 +143,13 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
     ],
     [
       "a port",
-      "workflow W transactional { create(a: Acct id) { let e = Acct.get(a)  let ok = Gate.notify(e.hash) } }",
-      "workflow W transactional { create(a: Acct id) { let e = Acct.get(a)  let ok = Gate.notify(exposed(e.hash)) } }",
+      "workflow W transactional: default { create(a: Acct id) { let e = Acct.get(a)  let ok = Gate.notify(e.hash) } }",
+      "workflow W transactional: default { create(a: Acct id) { let e = Acct.get(a)  let ok = Gate.notify(exposed(e.hash)) } }",
     ],
     [
       "a value object handed to a port",
-      "workflow W transactional { create(a: Acct id) { let e = Acct.get(a)  let ok = Gate.hand(e.key) } }",
-      "workflow W transactional { create(a: Acct id) { let e = Acct.get(a)  let ok = Gate.hand(exposed(e.key)) } }",
+      "workflow W transactional: default { create(a: Acct id) { let e = Acct.get(a)  let ok = Gate.hand(e.key) } }",
+      "workflow W transactional: default { create(a: Acct id) { let e = Acct.get(a)  let ok = Gate.hand(exposed(e.key)) } }",
     ],
     [
       "a projection's column",
@@ -194,7 +195,7 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
     expect(await codes(state("secret"), go)).toEqual([]);
 
     const board = (kept: string) => `event Go { a: Acct id }
-      projection B keyed by a { a: Acct id  seen: string ${kept}  on(g: Go) { seen := "" } }`;
+      projection B key: a { a: Acct id  seen: string ${kept}  on(g: Go) { seen := "" } }`;
     const fill = `migration "add" { B := from Acct as e select a = e.id, seen = e.hash }`;
     expect((await diagnostics(board(""), go, fill)).map((d) => d.code)).toEqual(["loom.mask-flow"]);
     expect(await diagnostics(board("secret"), go, fill)).toEqual([]);
@@ -204,7 +205,7 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
     const event = "event Reset { a: Acct id  h: string secret }";
     const emit = "operation go() { emit Reset { a: id, h: hash } }";
     const board = (last: string, more = "") => `${event}
-      projection B keyed by a { a: Acct id  last: string ${last}  on(r: Reset) { last := r.h } } ${more}`;
+      projection B key: a { a: Acct id  last: string ${last}  on(r: Reset) { last := r.h } } ${more}`;
     expect(await codes(board(""), emit)).toEqual(["loom.mask-flow"]);
     expect(await codes(board("secret"), emit)).toEqual([]);
     const off =

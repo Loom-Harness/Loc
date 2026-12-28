@@ -15,6 +15,7 @@
 // vars, and constructor names never trip it.
 
 import { describe, expect, it } from "vitest";
+import { validate } from "../../../src/api/index.js";
 import { parseString } from "../../_helpers/index.js";
 
 const wrap = (members: string) => `system S { subdomain M { context C has handlers {
@@ -192,5 +193,59 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
       ui Web { serves: SalesApi
         page Home { route: "/" body: Stack { Heading { "Hi" } } } }`);
     expect(unknownName(e), e.join("\n")).toHaveLength(0);
+  });
+});
+
+// The name of a call is looked up as a name and as something to call: a name
+// declared elsewhere in the model is no answer to the second question.
+describe("loom.unknown-name — a call that nothing answers", () => {
+  const desk = (members: string, more = "") => `
+    context C {
+      ${more}
+      aggregate Other has crud { nosuch: string  function twice(x: int): int = x * 2 }
+      aggregate Desk has crud { born: date  n: int  code: string
+        ${members} } }`;
+  const unknown = async (src: string) => {
+    const { diagnostics } = await validate(src);
+    return diagnostics.filter((d) => d.severity === "error" && d.code === "loom.unknown-name");
+  };
+
+  it.each([
+    ["a derived", 'derived old: bool = born < date("2030-01-01")'],
+    ["an invariant", 'invariant born < date("2030-01-01")'],
+    ["a gate", 'operation go() requires born < date("2030-01-01") { n := 1 }'],
+    ["an assignment", 'operation go() { born := date("2030-01-01") }'],
+  ])("refuses `date(…)` in %s and says how to get a date", async (_place, member) => {
+    const found = await unknown(desk(member));
+    expect(found).toHaveLength(1);
+    expect(found[0]?.message).toContain("today().addDays(30)");
+  });
+
+  it.each([
+    ["another aggregate's field", 'derived x: bool = nosuch("a")', "'nosuch'"],
+    ["another aggregate's function", "derived x: int = twice(n)", "'twice'"],
+    ["a parameter", 'operation go(p: string) { let q = p("a")  code := q }', "'p'"],
+  ])("refuses a call of %s", async (_what, member, name) => {
+    const found = await unknown(desk(member));
+    expect(found).toHaveLength(1);
+    expect(found[0]?.message).toContain(name);
+  });
+
+  it.each([
+    ["its own function", "function half(x: int): int = x\n derived x: int = half(n)", ""],
+    ["a built-in", "derived x: bool = born < today()", ""],
+    [
+      "a retrieval in a query",
+      "",
+      `criterion ByCode(c: string) of Desk = code == c
+       retrieval Coded(c: string) of Desk { where ByCode(c) }
+       command Go { c: string }
+       commandHandler Go(cmd: Go) {
+         let hits = Desk.all(Coded(cmd.c), page: { offset: 0, limit: 10 })
+         for h in hits { h.touch() }
+       }`,
+    ],
+  ])("accepts %s", async (_what, member, more) => {
+    expect(await unknown(desk(`${member}  operation touch() { n := 1 }`, more))).toEqual([]);
   });
 });

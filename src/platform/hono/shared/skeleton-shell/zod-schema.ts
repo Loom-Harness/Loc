@@ -13,8 +13,8 @@ type Json = Record<string, unknown>;
 /** Why a contract schema has no zod rendering. */
 export class ShellSchemaError extends Error {}
 
-/** Where the value comes from: a JSON body, or a query/path string the schema
- *  coerces. */
+/** Where the value comes from: a JSON body, or text the schema coerces (a path
+ *  or query parameter, a header, a form field). */
 export type SchemaSource = "json" | "text";
 
 /** The keywords a schema may carry.  Annotation-only keywords render nothing. */
@@ -42,6 +42,9 @@ const KEYWORDS = new Set([
   "description",
   "title",
   "example",
+  // A member a request takes and no answer carries: `answerShapes` leaves it
+  // out of every answer's schema before one is rendered here.
+  "writeOnly",
 ]);
 
 const REF_PREFIX = "#/components/schemas/";
@@ -52,6 +55,113 @@ export function schemaConst(name: string): string {
     throw new ShellSchemaError(`schema name ${JSON.stringify(name)} is not an identifier`);
   }
   return name;
+}
+
+/** The schemas a schema is built from, each with its place. */
+const parts = (j: Json): unknown[] => [
+  ...Object.values((j.properties ?? {}) as Json),
+  ...["oneOf", "anyOf", "allOf"].flatMap((k) => (Array.isArray(j[k]) ? (j[k] as unknown[]) : [])),
+  j.items,
+  j.additionalProperties,
+];
+
+const isObject = (s: unknown): s is Json =>
+  typeof s === "object" && s !== null && !Array.isArray(s);
+
+/** `s` and every schema under it, not following a `$ref`. */
+function* under(s: unknown): Generator<Json> {
+  if (!isObject(s)) return;
+  yield s;
+  for (const p of parts(s)) yield* under(p);
+}
+
+/** The records `s` names, itself or in a part. */
+const refsOf = (s: unknown): string[] =>
+  [...under(s)].flatMap((j) =>
+    typeof j.$ref === "string" && j.$ref.startsWith(REF_PREFIX)
+      ? [j.$ref.slice(REF_PREFIX.length)]
+      : [],
+  );
+
+/** The contract's records and its answers, as the shell declares them. */
+export interface AnswerShapes {
+  /** Every record to declare, by name. */
+  readonly records: readonly (readonly [string, unknown])[];
+  /** The schema of an answer, given the contract's. */
+  readonly answer: (s: unknown) => unknown;
+}
+
+/** Splits the contract's records by direction.  A `writeOnly` member is one the
+ *  caller sends and no answer carries.  So a record that holds one, itself or
+ *  through a record it names, has an answer shape without it: under its own
+ *  name when only answers use the record, and as `<Name>Answer` beside it when
+ *  a request takes it too. */
+export function answerShapes(
+  schemas: Readonly<Record<string, unknown>>,
+  requests: readonly unknown[],
+  answers: readonly unknown[],
+): AnswerShapes {
+  const reach = (from: readonly unknown[]): Set<string> => {
+    const seen = new Set<string>();
+    const visit = (s: unknown): void => {
+      for (const name of refsOf(s)) {
+        if (seen.has(name)) continue;
+        seen.add(name);
+        visit(schemas[name]);
+      }
+    };
+    from.forEach(visit);
+    return seen;
+  };
+  const holds = (name: string): boolean =>
+    [name, ...reach([schemas[name]])].some((n) =>
+      [...under(schemas[n])].some((j) => j.writeOnly === true),
+    );
+  const sent = reach(requests);
+  const answerNames = new Map<string, string>();
+  for (const name of reach(answers)) {
+    if (!holds(name)) continue;
+    let as = name;
+    if (sent.has(name)) {
+      as = `${name}Answer`;
+      while (as in schemas) as += "_";
+    }
+    answerNames.set(name, as);
+  }
+  const answer = (s: unknown): unknown => {
+    if (!isObject(s)) return s;
+    const out: Json = { ...s };
+    if (typeof s.$ref === "string") {
+      const as = answerNames.get(s.$ref.slice(REF_PREFIX.length));
+      if (as !== undefined) out.$ref = `${REF_PREFIX}${as}`;
+    }
+    if (isObject(s.properties)) {
+      const kept = Object.entries(s.properties).filter(
+        ([, v]) => !(isObject(v) && v.writeOnly === true),
+      );
+      out.properties = Object.fromEntries(kept.map(([k, v]) => [k, answer(v)]));
+      if (Array.isArray(s.required)) {
+        const names = new Set(kept.map(([k]) => k));
+        out.required = s.required.filter((k) => names.has(k as string));
+      }
+    }
+    for (const k of ["oneOf", "anyOf", "allOf"]) {
+      if (Array.isArray(s[k])) out[k] = (s[k] as unknown[]).map(answer);
+    }
+    for (const k of ["items", "additionalProperties"]) if (k in s) out[k] = answer(s[k]);
+    return out;
+  };
+  const records = Object.entries(schemas).flatMap(([name, s]): [string, unknown][] => {
+    const as = answerNames.get(name);
+    if (as === undefined) return [[name, s]];
+    return as === name
+      ? [[name, answer(s)]]
+      : [
+          [name, s],
+          [as, answer(s)],
+        ];
+  });
+  return { records, answer };
 }
 
 /** The zod expression of schema `s`; `at` names it in an error. */
@@ -67,7 +177,7 @@ export function zodOf(s: unknown, source: SchemaSource, at: string): string {
     if (!KEYWORDS.has(k)) throw new ShellSchemaError(`${at}: unsupported keyword ${k}`);
   }
   const types = typeof j.type === "string" ? [j.type] : Array.isArray(j.type) ? j.type : [];
-  const nullable = types.includes("null");
+  const nullable = types.includes("null") || (Array.isArray(j.enum) && j.enum.includes(null));
   const base = types.filter((t) => t !== "null");
   if (base.length > 1) throw new ShellSchemaError(`${at}: a type union ${base.join("|")}`);
   let out = core(j, base[0] as string | undefined, source, at);
@@ -91,27 +201,36 @@ function core(j: Json, type: string | undefined, source: SchemaSource, at: strin
     return parts.length === 1 ? parts[0]! : `z.union([${parts.join(", ")}])`;
   }
   if (Array.isArray(j.enum)) {
-    if (!j.enum.every((v) => typeof v === "string")) {
+    // A nullable enum lists `null` among its values; `zodOf` admits it.
+    const values = j.enum.filter((v) => v !== null);
+    if (!values.every((v) => typeof v === "string")) {
       throw new ShellSchemaError(`${at}: a non-string enum`);
     }
-    return `z.enum(${JSON.stringify(j.enum)})`;
+    return `z.enum(${JSON.stringify(values)})`;
   }
   switch (type) {
     case "string":
+      if (j.format === "binary") {
+        if (source === "json") throw new ShellSchemaError(`${at}: a binary value in a JSON body`);
+        return "z.instanceof(File)";
+      }
       return stringOf(j);
     case "integer":
-      return `${source === "text" ? "z.coerce.number()" : "z.number()"}.int()${bounds(j)}`;
+      return numberOf(`.int()${bounds(j)}`, source);
     case "number":
-      return `${source === "text" ? "z.coerce.number()" : "z.number()"}${bounds(j)}`;
+      return numberOf(bounds(j), source);
     case "boolean":
       return source === "text"
         ? `z.enum(["true", "false"]).transform((v) => v === "true")`
         : "z.boolean()";
     case "array": {
-      if (source === "text") throw new ShellSchemaError(`${at}: a list-valued query parameter`);
       const min = typeof j.minItems === "number" ? `.min(${j.minItems})` : "";
       const max = typeof j.maxItems === "number" ? `.max(${j.maxItems})` : "";
-      return `z.array(${zodOf(j.items, source, `${at}.items`)})${min}${max}`;
+      const list = `z.array(${zodOf(j.items, source, `${at}.items`)})${min}${max}`;
+      // Text repeats the name once per item, so one item arrives bare.
+      return source === "text"
+        ? `z.preprocess((v) => (v === undefined || Array.isArray(v) ? v : [v]), ${list})`
+        : list;
     }
     case "object":
     case undefined:
@@ -119,6 +238,12 @@ function core(j: Json, type: string | undefined, source: SchemaSource, at: strin
     default:
       throw new ShellSchemaError(`${at}: type ${type}`);
   }
+}
+
+/** A number with `checks`.  Coerced from text, where an empty value is no 0. */
+function numberOf(checks: string, source: SchemaSource): string {
+  if (source === "json") return `z.number()${checks}`;
+  return `z.preprocess((v) => (v === "" ? Number.NaN : v), z.coerce.number()${checks})`;
 }
 
 function stringOf(j: Json): string {

@@ -40,6 +40,7 @@
 // ---------------------------------------------------------------------------
 
 import type { MessageEntry } from "./messages/_shared.js";
+import * as action from "./messages/action.js";
 import * as appendOnly from "./messages/append-only.js";
 import * as auth from "./messages/auth.js";
 import * as backends from "./messages/backends.js";
@@ -56,6 +57,7 @@ import * as hosted from "./messages/hosted.js";
 import * as intrinsics from "./messages/intrinsics.js";
 import * as lifecycle from "./messages/lifecycle.js";
 import * as mask from "./messages/mask.js";
+import * as match from "./messages/match.js";
 import * as migration from "./messages/migration.js";
 import * as model from "./messages/model.js";
 import * as names from "./messages/names.js";
@@ -79,6 +81,7 @@ import * as timer from "./messages/timer.js";
 import * as transaction from "./messages/transaction.js";
 import * as types from "./messages/types.js";
 import * as ui from "./messages/ui.js";
+import * as withBlock from "./messages/with.js";
 import * as workflow from "./messages/workflow.js";
 
 /** Every family file, by name — the merge below and the family-placement check
@@ -87,6 +90,7 @@ export const MESSAGE_FAMILIES = {
   core,
   e2e,
   behavior,
+  match,
   types,
   bytes,
   port,
@@ -96,6 +100,7 @@ export const MESSAGE_FAMILIES = {
   parts,
   names,
   workflow,
+  with: withBlock,
   transaction,
   lifecycle,
   "append-only": appendOnly,
@@ -121,6 +126,7 @@ export const MESSAGE_FAMILIES = {
   ui,
   frame,
   gateway,
+  action,
   page,
   requirements,
   testing,
@@ -130,6 +136,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...core.messages,
   ...e2e.messages,
   ...behavior.messages,
+  ...match.messages,
   ...types.messages,
   ...bytes.messages,
   ...port.messages,
@@ -139,6 +146,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...parts.messages,
   ...names.messages,
   ...workflow.messages,
+  ...withBlock.messages,
   ...transaction.messages,
   ...lifecycle.messages,
   ...observe.messages,
@@ -164,6 +172,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...ui.messages,
   ...frame.messages,
   ...gateway.messages,
+  ...action.messages,
   ...page.messages,
   ...requirements.messages,
   ...testing.messages,

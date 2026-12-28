@@ -16,6 +16,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const sys = (fieldClause: string, plat = "node") => `system S {
   roles { admin }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C {
@@ -78,6 +79,7 @@ describe("field mask — IR gates", () => {
   const sourceSystem = (projection: string, plat = "node") => `system S {
   roles { admin }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C {
@@ -171,7 +173,7 @@ describe("field mask — IR gates", () => {
         customerId: ${opts.sibling ? "Crm.Customer" : "Customer"} id
         total: int
       }
-      projection OrderLeak keyed by orderId {
+      projection OrderLeak key: orderId {
         orderId: Order id
         who: string
         leaked: string
@@ -194,6 +196,7 @@ describe("field mask — IR gates", () => {
     return `system S {
   roles { admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     ${contexts}
   }
@@ -253,6 +256,7 @@ describe("field mask — IR gates", () => {
   const foldSystem = (emitFields: string) => `system S {
   roles { admin }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C {
@@ -266,7 +270,7 @@ describe("field mask — IR gates", () => {
           emit Raised { ${emitFields} }
         }
       }
-      projection SalaryBoard keyed by who {
+      projection SalaryBoard key: who {
         who: P id
         newSalary: money
         on(e: Raised) by e.who {
@@ -318,6 +322,7 @@ describe("field mask — provenance sink", () => {
   const model = (costClause: string, body: string, extra = "") => `system S {
   roles { admin hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C {
       aggregate P has crud {
@@ -374,6 +379,7 @@ describe("field mask — projection and workflow state", () => {
   const model = (member: string, plat = "node") => `system S {
   roles { admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C {
       aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
@@ -385,7 +391,7 @@ describe("field mask — projection and workflow state", () => {
   resource st { for: C, kind: state, use: db }
   deployable api { platform: ${platformSource(plat)} contexts: [C] dataSources: [st] port: 8080 auth: required serves: none }
 }`;
-  const column = (mask: string) => `projection Seen keyed by p {
+  const column = (mask: string) => `projection Seen key: p {
         p: P id
         n: int ${mask}
         on(w: Went) { n := n + 1 }

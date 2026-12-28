@@ -1,17 +1,22 @@
+import { requiredAuth } from "../../../generator/_auth/required-auth.js";
 import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import { connectionOf, readingBeside } from "../../../generator/typescript/emit/database-handle.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
+import { renderLongModule } from "../../../generator/typescript/emit/long.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
+import type { StateProbe } from "../../../generator/typescript/state-ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import {
   aggregateCrossOrgEmits,
   hostedPartnerLink,
   systemHasCrossOrgEmits,
+  partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
@@ -34,6 +39,7 @@ import {
   routedPolymorphicRead,
   workflowsDedupe,
 } from "../../../ir/plan/index.js";
+import { holdsLong } from "../../../ir/plan/long-widening.js";
 import {
   contextReadsCommand,
   observerAppendTargets,
@@ -45,7 +51,7 @@ import {
   systemSlots,
 } from "../../../ir/plan/principal-copy.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
-import { foreignReferences } from "../../../ir/plan/ref-scope.js";
+import { foreignReferences, stateReferences, workflowHolders } from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
   referencedDeleteAnswer,
@@ -70,7 +76,6 @@ import { nodeHasDomainFloorMessages } from "./domain-floor.js";
 // zod-refine) in core.
 
 import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.js";
-import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
@@ -123,6 +128,7 @@ import {
   type PortSourceRead,
   renderReadPort,
 } from "../../../generator/typescript/emit/read-port.js";
+import type { ExplicitRouterMount } from "../../../generator/typescript/emit/routes.js";
 import {
   type DatasetOrder,
   emitMikroSeeds,
@@ -211,7 +217,13 @@ import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/cl
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
-import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
+import {
+  anonymousRoutes,
+  entrySurface,
+  httpEntries,
+  optionalSignInRoutes,
+  requiresSignIn,
+} from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
@@ -233,6 +245,7 @@ import {
 } from "../../../ir/plan/read-model-notices.js";
 import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { mountRounds } from "../../../ir/plan/route-order.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { servicePrincipals, usesWithUser } from "../../../ir/plan/service-principals.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
@@ -242,6 +255,7 @@ import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
 import { servesSeatMember } from "../../../ir/plan/test-members.js";
 import { recordsUploads } from "../../../ir/plan/upload-records.js";
+import { visitorStreamTypes } from "../../../ir/plan/visitor-stream.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -334,7 +348,6 @@ import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT, PRINCIPAL_ROLE } from "../../../util/principal.js";
-import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
@@ -368,6 +381,8 @@ import {
   jobEntries,
   type OpsJobs,
   renderJobDatabases,
+  renderParkedJob,
+  renderParkedStore,
   renderPurgeAuditJob,
   renderPurgeStore,
   renderPurgeTenantJob,
@@ -593,6 +608,9 @@ function errorsTs(
   emitSavePrecondition = false,
   emitReferencedInUse = false,
   emitWithoutParams = false,
+  /** Under a tenancy a tenant block's refusal names the tenant, which the
+   *  delivery relay reads. */
+  emitTenantRefusal = false,
 ): string {
   // `message` names the failed gate and feeds the `forbidden` log line every
   // onError arm writes; `detail` is what the 403 BODY says.  The gate is DSL
@@ -611,8 +629,22 @@ ${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectIn
  *  \`detail\` is the 403 body's \`detail\` — the constant \`Forbidden\`: the
  *  predicate is internal and stays in the server log. */
 export class ForbiddenError extends Error {
-  readonly detail: string;
-  constructor(message: string) { super(message); this.name = "ForbiddenError"; this.detail = ${forbiddenDetailInit}; }
+  readonly detail: string;${
+    emitTenantRefusal
+      ? `
+  /** The tenant a \`with currentTenant\` block was refused entry to, and why. */
+  readonly refusedTenant: string | undefined;
+  readonly refusedState: string | undefined;
+  constructor(message: string, refusedTenant?: string, refusedState?: string) {
+    super(message);
+    this.name = "ForbiddenError";
+    this.detail = ${forbiddenDetailInit};
+    this.refusedTenant = refusedTenant;
+    this.refusedState = refusedState;
+  }`
+      : `
+  constructor(message: string) { super(message); this.name = "ForbiddenError"; this.detail = ${forbiddenDetailInit}; }`
+  }
 }
 /** State-gate failure — raised when an operation's 'when' predicate
  *  evaluates false against the loaded aggregate.  The per-route catch maps this to
@@ -1154,16 +1186,22 @@ function ownsIntervalTimers(system: { deployable: DeployableIR; sys: SystemIR })
   return ownedTimerSources(system).some((ts) => ts.cadence.kind === "every");
 }
 
-/** The timer bookkeeping tables a clock reset clears: a period claimed in the
- *  moved clock's future would otherwise hold the timer back. */
-function claimedTimerTables(
+/** What a clock reset does to the timers' bookkeeping: a period or a scheduled
+ *  time claimed in the moved clock's future would otherwise hold the timer
+ *  back.  An `every:` claim is dropped, so the current period fires; a `cron:`
+ *  mark comes back to the wall clock, so no past time fires. */
+function timerClockResets(
   system: { deployable: DeployableIR; sys: SystemIR },
   tables: SystemTables,
 ): string[] {
   const timers = ownedTimerSources(system);
   return [
-    ...(timers.some((t) => t.cadence.kind !== "cron") ? [tables.ref("timer")] : []),
-    ...(anyTimerUsesCron(timers) ? [tables.ref("timerRuns")] : []),
+    ...(timers.some((t) => t.cadence.kind !== "cron")
+      ? [`delete from ${tables.ref("timer")}`]
+      : []),
+    ...(anyTimerUsesCron(timers)
+      ? [`update ${tables.ref("timerRuns")} set last_fired_at = now()`]
+      : []),
   ];
 }
 
@@ -1224,14 +1262,10 @@ export function generateTypeScriptForContexts(
     ),
   );
   const authRequired = !!(system.deployable.auth?.required && system.sys.user);
+  if (authRequired) requiredAuth(system.sys);
   // A hand-written handler's plan reads the host to decide whether the caller
   // is on its `ctx`.
   const hatchHost = { deployable: system.deployable, sys: system.sys };
-  // OIDC turnkey auth (D-AUTH-OIDC): present when the system declares an
-  // `auth { oidc { … } }` block AND this deployable opts in.  Drives the
-  // generated verifier + `/auth/*` handshake + the `jose` dep, replacing
-  // the hand-registered dev stub.
-  const oidcAuth = authRequired ? system.sys.auth : undefined;
   // Emission is forced by presence: any written `provenanced` field turns
   // on the lineage types + co-located `<field>_provenance` columns + the
   // `provenance_records` history table.  Threaded as a flag (rather than
@@ -1383,6 +1417,7 @@ export function generateTypeScriptForContexts(
       // stays byte-identical.
       handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
       refusesInBlocks,
+      !!system?.sys.tenancy,
     ),
   );
   // The server never translates a response: every refusal carries the
@@ -1479,6 +1514,7 @@ export function generateTypeScriptForContexts(
       : undefined;
   /** The tenant registry's database, on a deployable with several. */
   const registryDatabase = databaseOfContext(registryContextName(system.sys));
+  const membershipDatabase = databaseOfContext(membershipRole(system.sys)?.context.name);
   /** Repositories, the bodies of handlers and workflows, the reads of a projection and a
    *  request with a key run on a `work`. */
   const usesWork =
@@ -1759,10 +1795,33 @@ export function generateTypeScriptForContexts(
     out.set(path, text);
     if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   };
+  // The references a workflow's or a fold's save checks (`stateReferences`).
+  const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
+  const stateProbesFor = (
+    holder: Parameters<typeof stateReferences>[0],
+    home: string | undefined,
+  ): StateProbe[] => {
+    const ctx = contexts.find((c) => c.name === home);
+    if (!ctx) return [];
+    const deployment = { sys: system.sys, dep: system.deployable };
+    return stateReferences(holder, ctx, sysContexts, deployment).flatMap((ref) => {
+      const producer = contexts.find((c) => c.name === ref.context);
+      const target = producer?.aggregates.find((a) => a.name === ref.target);
+      return producer && target ? [{ ref, target, producer }] : [];
+    });
+  };
   const workflowStore = buildWorkflowStoreFile(merged, {
     usingMikro,
     streamContextOf: resolveStreamContext,
     databaseOf: (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
+    refsOf: (wf) =>
+      workflowHolders(wf, sysContexts).map((h) => ({
+        record: h.name,
+        probes: stateProbesFor(
+          h,
+          owningContextOf((c) => c.workflows, wf.name),
+        ),
+      })),
   });
   if (workflowStore) writeStore(NODE_FILES.workflowStore, workflowStore);
   if (merged.projections.some(isMaterializedProjection)) {
@@ -1775,6 +1834,11 @@ export function generateTypeScriptForContexts(
         dedupe: foldsDedupe(merged, chPlan.receivesDurable),
         databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
         noticed,
+        refsOf: (p) =>
+          stateProbesFor(
+            { name: p.name, fields: p.stateFields },
+            owningContextOf((c) => c.projections, p.name),
+          ),
       }),
     );
     const folds = buildProjectionsFile(
@@ -1851,11 +1915,19 @@ export function generateTypeScriptForContexts(
     const bus = buildContextBusFile(ctx, dispatch.entries);
     out.set(bus.path, bus.content);
   }
-  const explicitRouters: { fn: string; module: string; mountPath: string }[] = [];
-  for (const apiName of system.deployable.serves) {
-    const api = system.sys.apis.find((a) => a.name === apiName);
-    if (!api || api.routes.length === 0) continue;
-    const content = buildExplicitRoutesFile(
+  const servedApis = system.deployable.serves.flatMap(
+    (name) => system.sys.apis.find((a) => a.name === name && a.routes.length > 0) ?? [],
+  );
+  const rounds = mountRounds(
+    servedApis.map((a) => a.routes),
+    (r) => ({ method: r.method, path: `${API_BASE_PATH}${r.path}` }),
+    httpEntries(entrySurface({ deployable: system.deployable, contexts, sys: system.sys })).flatMap(
+      (e) => (e.kind === "explicitRoute" ? [] : [e.trigger]),
+    ),
+  );
+  const explicitRouters: ExplicitRouterMount[] = [];
+  for (const api of servedApis) {
+    const file = buildExplicitRoutesFile(
       api,
       api.routes,
       contexts,
@@ -1864,15 +1936,17 @@ export function generateTypeScriptForContexts(
       emitTrace,
       sentRecords,
       databaseOfContext,
+      (r) => rounds.get(r) ?? 0,
     );
-    if (!content) continue;
-    const slug = lowerFirst(api.name);
-    out.set(apiFiles(api.name).routes, content);
-    explicitRouters.push({
-      fn: `${slug}Routes`,
-      module: apiModules(api.name).routes,
-      mountPath: API_BASE_PATH,
-    });
+    if (!file) continue;
+    out.set(apiFiles(api.name).routes, file.content);
+    for (const router of file.routers) {
+      explicitRouters.push({
+        ...router,
+        module: apiModules(api.name).routes,
+        mountPath: API_BASE_PATH,
+      });
+    }
   }
   // File upload/download wiring: when this deployable hosts a
   // File-bearing aggregate AND binds an objectStore, `createApp` mounts the
@@ -1962,7 +2036,7 @@ export function generateTypeScriptForContexts(
       ...(usesWork ? { opensWork: true } : {}),
       ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
-        ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
+        ? { testClock: { timerResets: timerClockResets(system, systemTables) } }
         : {}),
       ...(system && (usesSettle(system.sys) || usesSendFaults(system.sys))
         ? {
@@ -1977,7 +2051,7 @@ export function generateTypeScriptForContexts(
       byIdCache: byIdCacheModule !== null,
       settledWrites: settles,
       authRequired,
-      cookieSession: !!oidcAuth,
+      cookieSession: authRequired,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
         ? { tenantPath: true }
         : {}),
@@ -2000,13 +2074,14 @@ export function generateTypeScriptForContexts(
         authRequired && system
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
           : undefined,
-      membershipDatabase: databaseOfContext(membershipRole(system.sys)?.context.name),
+      membershipDatabase,
       // A cross-tenant emit's partner check reads the partner rows where they are
       // hosted; elsewhere it has none to read and refuses (fail-closed).
       partnerLink:
         authRequired && system && systemHasCrossOrgEmits(system.sys)
           ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
+      partnerDatabase: databaseOfContext(systemPartnerLink(system.sys)?.context.name),
       ...(askedRegistry
         ? {
             bindTenantStates: bindTenantStatesLine(databaseOfContext(askedRegistry.context.name)),
@@ -2028,6 +2103,9 @@ export function generateTypeScriptForContexts(
       system.sys,
       !!noticeBackplane(channelBindings, system.deployable.name),
       channelBindings.some((b) => fansOutToReplicas(b, chPlan.streamedFromBroker)),
+      system.sys && requiresSignIn(system.deployable, system.sys)
+        ? visitorStreamTypes(merged, system.sys)
+        : undefined,
     );
     if (realtimeFile) {
       out.set(NODE_FILES.realtime, realtimeFile.routes);
@@ -2183,7 +2261,6 @@ export function generateTypeScriptForContexts(
   // The references into another hosted context a save checks
   // (`foreignReferences`): on the writer's storage by a probe in its own
   // transaction, on another one through the producer's read port.
-  const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
   // The membership table's repository guards a new pending row
   // (`invite-guard.ts`).
   const members = membershipRole(system.sys);
@@ -2479,9 +2556,8 @@ export function generateTypeScriptForContexts(
         out.get(NODE_FILES.workflows) ?? "",
       ),
       // The project's own runner whenever it ships one (see `hasMigrations`).
-      ...(!usingMikro && (system.migrations?.length ?? 0) > 0
-        ? { migrator: NODE_MODULES.migrate }
-        : {}),
+      ...((system.migrations?.length ?? 0) > 0 ? { migrator: NODE_MODULES.migrate } : {}),
+      persistence: usingMikro ? "mikroorm" : "drizzle",
       // The auth layer is emitted below under the same condition.
       ...(authRequired && system.sys.user ? { user: testPrincipalShape(system.sys) } : {}),
     });
@@ -2598,10 +2674,7 @@ export function generateTypeScriptForContexts(
       crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
       several: allDatabases.length > 1,
       sentFromMember: systemSlots(system.sys.user).sentFrom,
-      doorReads: [
-        registryDatabase,
-        databaseOfContext(membershipRole(system.sys)?.context.name),
-      ].filter((name) => name !== undefined),
+      doorReads: [registryDatabase, membershipDatabase].filter((name) => name !== undefined),
       reacts:
         merged.eventSubscriptions.length > 0 ||
         merged.projections.some((p) => isMaterializedProjection(p) && p.handlers.length > 0),
@@ -2626,6 +2699,7 @@ export function generateTypeScriptForContexts(
       membershipFeedRoutes(surface, system.sys),
       usesWork,
       refusesInBlocks,
+      optionalSignInRoutes(surface),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
@@ -2759,11 +2833,15 @@ export function generateTypeScriptForContexts(
     const histories = passHistories(chainPasses(system.sys, system.migrations ?? []));
     const all = databasesOf(system.sys, system.deployable);
     const aged = agedTables(histories);
-    if (!closable && aged.length === 0) return undefined;
+    // MikroORM keeps one outbox row per event and no tenant on it.
+    const parkedIn =
+      !usingMikro && system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
+    if (!closable && aged.length === 0 && parkedIn === undefined) return undefined;
     return {
       persistence: usingMikro ? "mikroorm" : "drizzle",
       databases: all,
       aged,
+      ...(parkedIn === undefined ? {} : { parkedIn }),
       ...(closable
         ? {
             tenant: {
@@ -2779,7 +2857,12 @@ export function generateTypeScriptForContexts(
     };
   })();
   if (jobs) {
-    writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    if (jobs.tenant || jobs.aged.length > 0)
+      writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    if (jobs.parkedIn) {
+      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parkedIn));
+      out.set(NODE_FILES.deadLettersJob, renderParkedJob());
+    }
     out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
     if (jobs.tenant) out.set(NODE_FILES.purgeTenant, renderPurgeTenantJob(jobs.tenant));
     if (jobs.aged.length > 0) out.set(NODE_FILES.purgeAudit, renderPurgeAuditJob());
@@ -2861,7 +2944,11 @@ export function generateTypeScriptForContexts(
   // setting stops the process before it serves.
   const portFiles = emitPortsRuntime(system.sys, system.deployable, contexts);
   for (const [path, content] of portFiles) out.set(path, content);
-  if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
+  if (portFiles.size > 0) {
+    resourceImports.push(`import "${resourceModule("ports")}";`);
+    // For a hand-written adapter: nothing generated imports it.
+    out.set(NODE_FILES.fetchOutside, kitFile("node", NODE_FILES.fetchOutside));
+  }
   // What effect keys start with, where the request-key check or a body reads it.
   if ([...out.values()].some((text) => text.includes('/effect-keys"')))
     out.set(NODE_FILES.effectKeys, renderEffectKeys());
@@ -2897,6 +2984,9 @@ export function generateTypeScriptForContexts(
     if ([...out.values()].some((text) => text.includes(module)))
       out.set(file, kitFile("node", file));
   }
+  // `serve()` imports the check of what a request may carry.
+  if (out.has(NODE_FILES.route))
+    out.set(NODE_FILES.knownInput, kitFile("node", NODE_FILES.knownInput));
 
   // The test clock ships as kit source, only for a model whose tests move time.
   if (system && usesTestClock(system.sys)) {
@@ -2924,13 +3014,12 @@ export function generateTypeScriptForContexts(
         systemTables,
         usesTestClock(system.sys),
         authRequired,
-        usingMikro,
       ),
     );
     writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
     if (anyTimerUsesCron(ownedTimers)) {
-      out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
+      out.set(schedulerFile("cron-tick"), kitFile("node", schedulerFile("cron-tick")));
     }
     if (ownedTimers.some((t) => t.cadence.kind !== "cron")) {
       out.set(schedulerFile("interval-tick"), kitFile("node", schedulerFile("interval-tick")));
@@ -2978,6 +3067,17 @@ export function generateTypeScriptForContexts(
   const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));
   if (storedNumbers.size > 0) out.set(NODE_FILES.storedNumbers, renderStoredNumbers(storedNumbers));
 
+  // A `long` has its JSON form from this module, so the app loads it first.
+  if ([...contexts, system.sys.user].some(holdsLong)) {
+    out.set(NODE_FILES.long, renderLongModule());
+    const app = out.get(NODE_FILES.hostApp);
+    if (app)
+      out.replace(
+        NODE_FILES.hostApp,
+        app.replace(/^import /m, `import "${NODE_MODULES.long}";\nimport `),
+      );
+  }
+
   // A typed api client reading a callee's money imports the schema helper too.
   const projectUsesMoney =
     contexts.some(contextUsesMoney) || apiClient.some((l) => l.includes('from "../lib/schemas"'));
@@ -3005,7 +3105,7 @@ export function generateTypeScriptForContexts(
     projectPackageJson(pins, {
       name: system ? projectPackageName(system.sys.name, system.deployable.name) : "api",
       withMoney: projectImportsDecimalJs,
-      withOidc: !!oidcAuth,
+      withOidc: authRequired,
       withCronTimers: hasTimers && anyTimerUsesCron(ownedTimers),
       withRedisChannels:
         (hasChannels && channelBindings.some((b) => b.transport === "redis")) ||
@@ -3069,9 +3169,6 @@ export function generateTypeScriptForContexts(
     hasRealtime: contexts.some(
       (c) => realtimeEventTypes(c).size > 0 || announcedReadModels(c, system.sys).length > 0,
     ),
-    // OIDC turnkey auth: register the generated verifier instead of the
-    // dev stub.
-    oidc: !!oidcAuth,
     // Timer scheduler (scheduling.md): boot wires startTimerScheduler
     // into the same in-process dispatcher the outbox relay uses.
     hasTimers,
@@ -3100,6 +3197,7 @@ export function generateTypeScriptForContexts(
     ),
     orgAdmission: admission,
     ...(registryDatabase === undefined ? {} : { registryDatabase }),
+    ...(membershipDatabase === undefined ? {} : { membershipDatabase }),
     dropsClosedOrgs: closable !== undefined,
     ...(databases ? { databases } : {}),
   };
@@ -3273,8 +3371,6 @@ function projectPackageJson(
     : { ...pins.dependencies };
   const devDependencies = {
     ...(mikro ? { ...devDepsNoDrizzle } : { ...pins.devDependencies }),
-    // pg-boss (the durable cron-timer store, scheduling.md) ships its
-    // own types, so no @types devDep is needed for the timer path.
     // Types for the amqplib broker dep — devDep so the
     // generated project's `tsc --noEmit` resolves `import amqp from "amqplib"`.
     ...(opts.withRabbitChannels ? { "@types/amqplib": "0.10.8" } : {}),
@@ -3327,11 +3423,9 @@ function projectPackageJson(
           // OIDC token verification (D-AUTH-OIDC) — jose owns JWKS fetch +
           // signature/claims validation in the generated verifier.
           ...(opts.withOidc ? { jose: JOSE_VERSION } : {}),
-          // Durable timer scheduler (scheduling.md) — pg-boss runs
-          // cron: timers as Postgres-backed durable jobs (single-fire + retry);
-          // cron-parser computes the previous boundary for the coalesce-once
-          // catch-up.  An `every:`-only deployable needs neither (in-process).
-          ...(opts.withCronTimers ? { "pg-boss": "12.38.0", "cron-parser": "5.10.2" } : {}),
+          // cron-parser reads a `cron:` timer's scheduled times; an
+          // `every:`-only deployable needs no dependency.
+          ...(opts.withCronTimers ? { "cron-parser": "5.10.2" } : {}),
           // Broker transport — ioredis (MIT, design §6a)
           // speaks RESP to the compose-provisioned Valkey sidecar.
           ...(opts.withRedisChannels ? { ioredis: "5.11.1" } : {}),
@@ -3687,7 +3781,6 @@ interface ProjectEntryConfig {
   /** Some store is opened on a `work`. */
   readonly usesWork: boolean;
   readonly hasRealtime: boolean;
-  readonly oidc: boolean;
   readonly hasTimers: boolean;
   readonly hasChannels: boolean;
   /** The replicas pass completion notices over this binding (`noticeBackplane`). */
@@ -3705,6 +3798,8 @@ interface ProjectEntryConfig {
   readonly orgAdmission?: OrgAdmission;
   /** The tenant registry's database, on a deployable with several. */
   readonly registryDatabase?: string;
+  /** The memberships' database, likewise. */
+  readonly membershipDatabase?: string;
   /** A tenant can be closed (`hostedClosableRegistry`): every delivery path runs
    *  behind `dropClosedOrgs`. */
   readonly dropsClosedOrgs: boolean;
@@ -3730,9 +3825,8 @@ function indentBlock(text: string): string {
  * grows start-up logic outside it.
  *
  * `opts` carries the browser's answers, each defaulting to the deployed
- * behaviour: `verifier: "dev-stub"` (no IdP is reachable from the preview),
- * `infra: "in-process"` (no broker and no second Postgres connection — the
- * brokers become one in-memory transport and `cron:` timers run in-process),
+ * behaviour: `infra: "in-process"` (no broker and no second Postgres connection — the
+ * brokers become one in-memory transport),
  * and `channelTransport` (the seam an emulated broker plugs into).
  */
 function renderProjectBootTs(cfg: ProjectEntryConfig): string {
@@ -3745,7 +3839,6 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     sendResultPurge,
     uploadCleanup,
     hasRealtime,
-    oidc,
     hasTimers,
     hasChannels,
     hasChannelConsumers,
@@ -3776,34 +3869,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   const seedCall = runSeedsAtBoot
     ? `\n// Apply first-boot seed data after migrations.\n// Ship-once per dataset via the ${cfg.systemTables.name.seed} marker; idempotent across boots.\n${seedRun}\n`
     : "";
-  // Boot asserts a verifier is registered (below) when auth is required.
-  // With an `auth { oidc }` block (D-AUTH-OIDC) we register the generated
-  // OIDC verifier — unless the host asks for the dev stub (the playground,
-  // which reaches no IdP); otherwise we register a permissive dev stub so the
-  // stack boots out of the box (replace in production with a real verifier).
-  const devStubDoc = `// Dev-stub verifier (platform/auth/dev-stub.ts) — when on, accepts every request as a\n// built-in identity filling every field the \`user { … }\` block declares.\n// Dev-only: a client can override the claims by\n// sending a base64-encoded JSON object in \`${RUNTIME_HEADERS.devClaims}\`; absent the\n// header the built-in identity is used.  REPLACE for production by calling\n// registerUserVerifier(...) with a real JWT-decoding implementation.\n`;
-  const devStubRegistration = `${T.registerDevStubVerifier}(true);\n${T.baseLogger}.warn({ event: "auth_dev_stub_registered" });\n`;
-  // Without an `auth { oidc }` block the dev stub answers only when the host
-  // asks for it (the playground) or ${DEV_AUTH_ENV}=1 is set (the generated dev
-  // compose sets it); otherwise it refuses every request and says so once.
-  const devStubGated = [
-    `// The dev stub is a development login: it answers only under`,
-    `// \`verifier: "dev-stub"\` or ${DEV_AUTH_ENV}=1, and refuses`,
-    `// every request (401) otherwise.`,
-    `const devAuth = opts.verifier === "dev-stub" || process.env.${DEV_AUTH_ENV} === "1";`,
-    `${T.registerDevStubVerifier}(devAuth);`,
-    `if (devAuth) {`,
-    `  ${T.baseLogger}.warn({ event: "auth_dev_stub_registered" });`,
-    `} else {`,
-    `  ${T.baseLogger}.error({ event: "auth_dev_stub_disabled", reason: ${JSON.stringify(DEV_AUTH_DISABLED_LOG)} });`,
-    `}`,
-    ``,
-  ].join("\n");
-  const authStubCall = !userShape
+  // Boot registers the generated verifier; `bootApp`'s host reaches the provider
+  // through the environment, the playground's own one included.
+  const authCall = !userShape
     ? ""
-    : oidc
-      ? `\n// OIDC verifier — validates the IdP's tokens against its\n// JWKS and maps claims onto the typed User.  Configure the issuer /\n// client via the env vars the \`auth { oidc }\` block referenced.\n// \`verifier: "dev-stub"\` registers the dev stub instead, for a\n// host that reaches no IdP.\nif (opts.verifier === "dev-stub") {\n${indentBlock(devStubRegistration)}} else {\n  ${T.registerOidcVerifier}();\n  ${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n}\n`
-      : `\n${devStubDoc}${devStubGated}`;
+    : `\n// Validates the provider's tokens against its JWKS and maps claims onto the\n// typed User.  The provider comes from the environment.\n${T.registerOidcVerifier}();\n${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n`;
   // The tenant gate's reads (`src/ir/plan/org-admission.ts`), asked while the ambient
   // frame holds the caller's home principal.
   const admission = cfg.orgAdmission;
@@ -3817,11 +3887,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         "// requested tenant's row.",
         `${middleware("registerOrgRegistry")}({`,
         usingMikro
-          ? `  canRead: (org) => ${orgsStore("orgReadable")}(db, org),`
-          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${cfg.registryDatabase === undefined ? "(handle ?? db) as typeof db" : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(cfg.registryDatabase)}, handle)`}, org),`,
+          ? `  canRead: (org) => ${orgsStore("orgReadable")}(${connectionOf(cfg.registryDatabase)}, org),`
+          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${readingBeside(cfg.registryDatabase)}, org),`,
         ...(admission.membership
           ? [
-              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(db, ${T.systemScope}("tenant gate")).isActive(user, org),`,
+              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(${connectionOf(cfg.membershipDatabase)}, ${T.systemScope}("tenant gate")).isActive(user, org),`,
             ]
           : []),
         "});",
@@ -3830,7 +3900,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
               "",
               "// A switch to a tenant other than the home tenant writes the access record.",
               `${middleware("registerAccessRecorder")}({`,
-              `  record: (actor, org, reason) => ${orgsStore("openOrgs")}(db, ${T.systemScope}("access record")).recordEntry(actor, org, reason),`,
+              `  record: (actor, org, reason) => ${orgsStore("openOrgs")}(${connectionOf(cfg.registryDatabase)}, ${T.systemScope}("access record")).recordEntry(actor, org, reason),`,
               "});",
             ]
           : []),
@@ -3901,6 +3971,16 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     cfg.dropsClosedOrgs
       ? `${T.dropClosedOrgs}(${dispatcher}${handle === undefined ? "" : `, ${handle}`})`
       : dispatcher;
+  // A tick goes out the way a command's events do: a durable one is captured
+  // in the outbox, a broker-bound one published.
+  const timerChain = (): string => {
+    const captured = outboxRelay
+      ? `${T.createOutboxDispatcher}(db, inProcessEvents)`
+      : "inProcessEvents";
+    return timerTicksOverBroker
+      ? `${T.channelPublishTee}(channelTransports, ${captured})`
+      : captured;
+  };
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
 const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
@@ -4022,15 +4102,10 @@ const stopOutboxRelay = (): void => {
 }${
   hasTimers
     ? `// Timer sources: infrastructure fires tick events on a
-// wall-clock cadence.  cron: timers run on pg-boss (durable, retried,
-// single-fire across replicas); every: timers run in-process under an
-// advisory lock.  \`infra: "in-process"\` runs both in this process alone:
-// no pg-boss (it opens its own Postgres connection) and no lock.
-const stopTimers = await ${T.startTimerScheduler}(db, ${
-        timerTicksOverBroker
-          ? `${T.channelPublishTee}(channelTransports, inProcessEvents)`
-          : "inProcessEvents"
-      }, { infra: opts.infra });
+// wall-clock cadence.  A tick is an ordinary event, raised once for its
+// scheduled time or period across replicas: a durable one is recorded in the
+// outbox, like a command's events.
+const stopTimers = await ${T.startTimerScheduler}(db, ${timerChain()});
 `
     : ""
 }`;
@@ -4075,7 +4150,7 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
       )
     : "";
   const preamble =
-    `${registration}${seedCall}${authStubCall}${authAssert}${orgRegistryRegistration}`.replace(
+    `${registration}${seedCall}${authCall}${authAssert}${orgRegistryRegistration}`.replace(
       /^\n/,
       "",
     );
@@ -4111,16 +4186,11 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
 import { createApp } from "${NODE_MODULES.hostApp}";
 
 /** How the host wants the app booted.  Every option defaults to the deployed
- *  behaviour; a host with no IdP, no broker or no second Postgres connection
- *  sets them. */
+ *  behaviour; a host with no broker or no second Postgres connection sets them. */
 export interface BootOptions {
-  /** \`"configured"\` (default): the verifier the model declares — OIDC for an
-   *  \`auth { oidc }\` block, otherwise the dev stub, which answers only when
-   *  ${DEV_AUTH_ENV}=1.  \`"dev-stub"\`: always the dev stub, switched on. */
-  verifier?: "configured" | "dev-stub";
   /** \`"external"\` (default): broker drivers from CHANNEL_*_URL and
-   *  pg-boss for \`cron:\` timers.  \`"in-process"\`: one in-memory transport for
-   *  every channel binding and an in-process \`cron:\` loop — no durability,
+   *  timers over the database.  \`"in-process"\`: one in-memory transport for
+   *  every channel binding — no durability,
    *  no retry, no cross-replica single-fire. */
   infra?: "external" | "in-process";${
     cfg.databases

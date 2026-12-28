@@ -15,6 +15,7 @@
 system RefusalInTenantBlock {
   roles { clerk }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org
@@ -92,7 +93,7 @@ system RefusalInTenantBlock {
         return 1
       }
       command Relay { product: Product id, org: string, to: int }
-      workflow relay transactional {
+      workflow relay transactional: default {
         create(cmd: Relay): int {
           with currentTenant = cmd.org { send Raise { product: cmd.product, to: cmd.to } }
           return 1

@@ -1,9 +1,11 @@
 // Auto-generated.  Do not edit by hand.
-import { useNavigate, Link as RouterLink } from "react-router";
+import { Link as RouterLink } from "react-router";
+import { useNavigate } from "../../lib/page-per-path";
 import { CreateCustomerRequest, type CreateCustomerFormState, useCreateCustomer } from "../../api/customer";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { FormFailure } from "../../lib/form-failure";
+import { useFormWrite } from "../../lib/write";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,13 +16,13 @@ import { toast as sonnerToast } from "sonner";
 
 export default function CustomerNew() {
   const navigate = useNavigate();
-  const create = useCreateCustomer();
+  const create = useFormWrite(useCreateCustomer());
   const form = useForm<CreateCustomerFormState, unknown, CreateCustomerRequest>({
     resolver: zodResolver(CreateCustomerRequest),
     defaultValues: { username: "", email: "", age: 0 },
   });
   return (
-    <div className="flex flex-col gap-4" data-testid="customers-new-page">
+    <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="customers-new-page">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
         <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.New.anchor.n0mxf2", "Home")}</RouterLink>
     
@@ -30,10 +32,10 @@ export default function CustomerNew() {
       </nav>
       <h2 className="text-2xl font-semibold tracking-tight">{t("WebApp.page.New.heading.m0eqrn", "Create customer")}</h2>
       <Card>
-        <CardContent><Form {...form}>
+        <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {
                   try {
-                    const created = await create.mutateAsync(values);
+                    const created = await create.send(values);
                     sonnerToast.success(t("chrome.created.Customer", "Customer created"));
                     navigate(`/customers/${created.id}`);
                   } catch (e) {
@@ -92,9 +94,9 @@ export default function CustomerNew() {
               )}
             />
     
-              <FormFailure error={form.formState.errors.root?.submit} testid="customers-new-error" />
+              <FormFailure error={form.formState.errors.root?.submit} testid="customers-new-error" href={ create.earlier === undefined ? undefined : create.earlier === "unknown" ? "/customers" : `/customers/${create.earlier.saved.id}` } />
               <div className="mt-4 flex justify-end gap-2">
-                <Button type="submit" disabled={ create.isPending } data-testid="customers-new-submit">{t("Customers.Customer.op.create", "Create")}</Button>
+                <Button type="submit" disabled={ create.isPending || form.formState.isSubmitting } data-testid="customers-new-submit">{t("Customers.Customer.op.create", "Create")}</Button>
               </div>
             </div>
           </form>

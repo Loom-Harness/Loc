@@ -34,7 +34,15 @@ export const messages = {
   "loom.deployable-port-range": (p: { deployable: unknown; port: unknown }) =>
     `deployable '${p.deployable}' has \`port: ${p.port}\`, which is no port number.  Write one from 1 to 65535.`,
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
-    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` outside a \`match await\`, so nothing is sent and no outcome is handled.  A write is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation, with \`Ok => …\` for one that returns nothing; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
+    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` outside a \`match await\`, so nothing is sent and no outcome is handled.  A write is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\`, whose success arm names what the route answers, \`Ok => …\` when it answers nothing.`,
+  // src/ir/validate/checks/ui-api-answer-checks.ts
+  "loom.api-answer-out-of-place": (p: { place: unknown; read: unknown }) =>
+    `${p.place} uses what \`${p.read}(…)\` answers, and has no answer yet when it runs: the server ` +
+    `replies later. Use the answer in the page's body, where an element waits for it, or in an action ` +
+    `through a handle (\`use order = …\`, then \`order.data.status\`), for which the page waits.`,
+  "loom.api-answer-out-of-place#no-text": (p: { read: unknown }) =>
+    `\`${p.read}(…)\` answers a record or a list, which is no text to show. Name a field of it, or list ` +
+    `its rows with \`For\` or \`Table\`.`,
   "loom.api-use-not-a-call": (p: { name: unknown }) =>
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
@@ -106,6 +114,14 @@ export const messages = {
     arg: unknown;
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that operation.`,
+  "loom.api-call-argument#row": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    arg: unknown;
+    row: unknown;
+  }) =>
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` with a value of '${p.row}' as '${p.arg}'.  A page starts its calls when it opens, before it has '${p.row}'.  Make the call in a component that takes the value as a parameter, and pass it from here.`,
   "loom.api-call-argument#route": (p: {
     site: unknown;
     api: unknown;
@@ -113,15 +129,18 @@ export const messages = {
     reason: unknown;
   }) =>
     p.reason === "method"
-      ? `${p.site} uses the route \`${p.api}.${p.operation}\`, which is not a GET route; a page reaches a GET route only, as a link or a read.`
+      ? `${p.site} uses the route \`${p.api}.${p.operation}\`, which is not a GET route; a page reads or links to a GET route, and sends any other with \`match await ${p.api}.${p.operation}(…) { … }\`.`
       : `${p.site} reads the route \`${p.api}.${p.operation}\`, which answers ${p.reason === "raw-body" ? "a raw body" : "a redirect"}; reach it as a link (\`Anchor { href: … }\`).`,
   "loom.api-call-argument#route-unlinkable": (p: {
     site: unknown;
     api: unknown;
     operation: unknown;
     fields: unknown;
+    sent: unknown;
   }) =>
-    `${p.site} uses \`${p.api}.${p.operation}\`, but the route reads '${p.fields}' from outside its path and query string, which a page cannot send.  Bind those fields with \`path "…"\` or \`query "…"\`.`,
+    p.sent
+      ? `${p.site} sends \`${p.api}.${p.operation}(…)\`, but the route reads '${p.fields}' from a header, a form or a raw body, which a page cannot send.  Bind those fields to the path, the query string or the JSON body.`
+      : `${p.site} uses \`${p.api}.${p.operation}\`, but the route reads '${p.fields}' from outside its path and query string, which a page cannot send.  Bind those fields with \`path "…"\` or \`query "…"\`.`,
   "loom.api-call-argument#href": (p: { site: unknown }) =>
     `${p.site} gives an \`Anchor\` an \`href:\` that is no api route; \`href:\` takes \`<Api>.<route>(…)\`, \`to:\` an in-app path.`,
   "loom.api-call-unrouted-probe": (p: { site: unknown; api: unknown; operation: unknown }) =>
@@ -199,8 +218,8 @@ export const messages = {
     `kind '${p.kind}' requires a storage of type ${p.requires}.`,
   "loom.resource-knob-kind-mismatch#ttl": (p: { name: unknown; kind: unknown }) =>
     `resource '${p.name}': 'ttl' is only meaningful on kind: cache. Got kind: ${p.kind}.`,
-  "loom.resource-knob-kind-mismatch#isolation-on-cache": (p: { name: unknown }) =>
-    `resource '${p.name}': 'isolationLevel' is not meaningful on kind: cache (no transactional semantics).`,
+  "loom.resource-knob-kind-mismatch#isolation": (p: { name: unknown; kind: unknown }) =>
+    `resource '${p.name}': 'isolationLevel' has no effect on kind: ${p.kind}. A context's level is read from its 'kind: state' resource; a command handler or a workflow can also name its own.`,
   "loom.resource-knob-storage-mismatch#schema": (p: { name: unknown; storageType: unknown }) =>
     `resource '${p.name}': 'schema' is only meaningful on a relational storage (postgres / mysql / sqlite / inMemory). Got '${p.storageType}'.`,
   "loom.resource-knob-storage-mismatch#table-prefix": (p: {
@@ -521,6 +540,14 @@ export const messages = {
     label: unknown;
   }) =>
     `api '${p.name}' declares 'httpStatus ${p.record} -> ${p.code}', a redirect, but route '${p.label}' sends '${p.record}' with no \`header "Location"\` in its reply. A redirect names its target: bind a result field to it (\`reply { url: header "Location" }\`).`,
+  "loom.deployable-clause-misplaced": (p: { name: unknown; clause: unknown }) =>
+    `Deployable '${p.name}' serves no pages, so '${p.clause}:' has no effect. Write it on the deployable that renders the ui.`,
+  "loom.deployable-clause-misplaced#auth": (p: { name: unknown }) =>
+    `Frontend deployable '${p.name}' declares 'auth: required', which only a backend enforces. Write 'auth: ui' to give the app its sign-in.`,
+  "loom.deployable-clause-misplaced#contexts": (p: { name: unknown }) =>
+    `Frontend deployable '${p.name}' lists 'contexts:', but it hosts none: it reads its contexts through the backend it 'targets:'. Remove the clause.`,
+  "loom.deployable-clause-misplaced#origins": (p: { name: unknown }) =>
+    `Frontend deployable '${p.name}' lists 'origins:', but only a backend sends the redirects they allow. Write them on the backend.`,
   "loom.deployable-origin": (p: { name: unknown; origin: unknown }) =>
     `deployable '${p.name}' lists origin "${p.origin}", which is not an origin. Write the scheme and host, and the port if any, with no path: "https://shop.example".`,
   "loom.api-status-error-code": (p: { name: unknown; record: unknown; code: unknown }) =>
@@ -533,13 +560,6 @@ export const messages = {
   // --- the M-T9.56 drain of `ddd-validator.ts` ----------------------------
   "loom.api-from-removed": (p: { name: unknown; sub: unknown }) =>
     `api '${p.name}' names its subdomain with 'from ${p.sub}', which is not part of the language. Write 'api ${p.name} has routes(of: ${p.sub})', and give each context of '${p.sub}' 'has handlers'.`,
-  "loom.subdomain-conflicting-urlstyle": (p: {
-    name: unknown;
-    style: unknown;
-    sub: unknown;
-    prior: unknown;
-  }) =>
-    `api '${p.name}' sets urlStyle '${p.style}' on subdomain '${p.sub}', which another api already surfaces as '${p.prior}'.  The first-declared style ('${p.prior}') wins; route slugs use it.`,
 
   // ----------------------------------------------------------------------
   // src/macros/expander.ts

@@ -774,13 +774,17 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "a visitor `walkExprDeep` calls on every node: it reads the names four kinds bind or use and descends into nothing itself",
   },
+  "src/ir/plan/long-widening.ts#toSlot": {
+    standing:
+      "places one conversion: the kinds listed pass their slot on to their branches, and any other kind is converted whole, which is right for a new one too",
+  },
   "src/ir/plan/structural-crossings.ts#answers": {
     standing:
       "follows only the value positions of an answer (`paren`, the ternary branches, the value `match` arms); every other kind IS the answer, so nothing is traversed",
   },
   "src/platform/hono/shared/adapters/api-client.ts#visit": TYPE_IMPORT_COLLECTOR,
   "src/generator/_frontend/aggregate-model.ts#reachesMoney": TYPE_PREDICATE,
-  "src/generator/_frontend/api-module.ts#member": TYPE_POSITION,
+  "src/generator/_frontend/api-module.ts#unionMemberSchema": TYPE_POSITION,
   "src/generator/_frontend/api-module.ts#recordRefsToEntities": TYPE_PREDICATE,
   "src/generator/_frontend/api-module.ts#formStateDiffers": TYPE_PREDICATE,
   "src/generator/_frontend/form-helpers.ts#initialValueTs": TYPE_POSITION,
@@ -807,7 +811,6 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/typescript/instance-wire.ts#storedValue": TYPE_POSITION,
   "src/generator/typescript/record-wire.ts#wireType": TYPE_POSITION,
   "src/platform/hono/shared/adapters/api-client.ts#tsParamType": TYPE_POSITION,
-  "src/platform/hono/shared/auth-emit.ts#stubValueForType": TYPE_POSITION,
   "src/platform/hono/shared/auth-emit.ts#systemValueFor": SOUND_FALLBACK_DISPATCH,
   "src/platform/hono/shared/explicit-handlers/request.ts#paramParse": TYPE_POSITION,
   "src/platform/hono/shared/projection-query-routes-builder.ts#zodForRow": TYPE_POSITION,
@@ -847,6 +850,10 @@ const WAIVERS: Record<string, Waiver> = {
   "src/ir/util/row-scope.ts#substituteSystem": {
     standing:
       "closed substitution over the boolean skeleton of an `authzTruth` result (paren / ! / && / || and the `isSystem` / presence atoms it builds); any other kind is an atom left as written, which keeps the fold undecided — fail closed",
+  },
+  "src/ir/util/row-scope.ts#serviceReading": {
+    standing:
+      "closed substitution over the boolean skeleton of a gate (paren / ! / && / ||) and the tests of the principal a model decides; any other kind is an atom left as written, which keeps the fold undecided, so the gate is not refused at compile time and still runs",
   },
   "src/ir/util/row-scope.ts#foldConst": {
     standing:

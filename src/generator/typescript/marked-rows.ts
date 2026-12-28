@@ -21,6 +21,7 @@ import {
   refusesAlways,
   savePreconditionTokenField,
 } from "../../ir/util/save-preconditions.js";
+import { tenantField } from "../../ir/util/tenant-field.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { refType, tsNamed } from "../_imports/ts.js";
@@ -141,7 +142,7 @@ export function insertAllMember(
   row: string,
 ): string[] {
   if (agg.name !== AUDIT_ENTRY_AGGREGATE) return [];
-  const tenanted = agg.fields.some((f) => f.name === "tenantId");
+  const tenanted = tenantField(agg) !== undefined;
   const fresh = rowType(agg, ctx, "fresh");
   const entry = (r: string): string => `(${r} as unknown as ${domainClassType(agg)})`;
   return [

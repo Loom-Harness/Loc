@@ -7,10 +7,11 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { ActionIR, AggregateIR, ExprIR, StmtIR, StoreIR, UiIR } from "../../types/loom-ir.js";
-import { SIGN_OUT_EFFECT } from "../../util/sign-out-effect.js";
+import { sessionEffect } from "../../util/session-effects.js";
 import { walkExprChildren, walkStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { namedArg, VIEW_EFFECT_BUILTINS } from "./ui-checks-shared.js";
+import { refuseEffectArgs, refuseEffectPosition } from "./session-effect-diagnostics.js";
+import { ACTION_HANDLER_SLOTS, namedArg, VIEW_EFFECT_BUILTINS } from "./ui-checks-shared.js";
 
 /** Form primitives that introduce a mutation shell-local into their
  *  `onSubmit:` lambda.  The walker binds these names so the body may
@@ -106,19 +107,11 @@ export function checkBody(e: ExprIR | undefined, ctx: BodyCheckCtx, diags: LoomD
   if (!e) return;
   switch (e.kind) {
     case "call": {
-      // `signOut()` in value position (a lambda, a `then:` slot) is not an
-      // action body.
-      if (
-        e.callKind === "free" &&
-        e.name === SIGN_OUT_EFFECT &&
-        !ctx.functionNames.has(SIGN_OUT_EFFECT)
-      ) {
-        diags.push({
-          severity: "error",
-          code: "loom.action-sign-out",
-          message: diagMessage("loom.action-sign-out#position", { where: ctx.where }),
-          source: ctx.where,
-        });
+      // `signOut()` / `signIn()` in value position (a lambda, a `then:` slot) is
+      // not an action body.
+      const effect = sessionEffect(e.name);
+      if (e.callKind === "free" && effect && !ctx.functionNames.has(effect)) {
+        refuseEffectPosition(diags, effect, ctx.where);
       }
       // F1 — `Action(<inst>.<op>)` with a parameterized operation.
       if (e.callKind === "free" && e.name === "Action") checkActionParams(e, ctx, diags);
@@ -252,31 +245,17 @@ function checkStmt(s: StmtIR, ctx: BodyCheckCtx, diags: LoomDiagnostic[]): void 
       });
     }
   }
-  // `signOut()` — a zero-argument effect that only an action body carries.
+  // `signOut()` / `signIn()` — zero-argument effects that only an action body
+  // carries.
+  const effect = s.kind === "call" ? sessionEffect(s.name) : undefined;
   if (
     s.kind === "call" &&
-    s.name === SIGN_OUT_EFFECT &&
+    effect &&
     s.target === "private-operation" &&
-    !ctx.functionNames.has(SIGN_OUT_EFFECT)
+    !ctx.functionNames.has(effect)
   ) {
-    if (!ctx.inActionBody) {
-      diags.push({
-        severity: "error",
-        code: "loom.action-sign-out",
-        message: diagMessage("loom.action-sign-out#position", { where: ctx.where }),
-        source: ctx.where,
-      });
-    } else if (s.args.length > 0) {
-      diags.push({
-        severity: "error",
-        code: "loom.action-sign-out",
-        message: diagMessage("loom.action-sign-out#args", {
-          where: ctx.where,
-          count: s.args.length,
-        }),
-        source: ctx.where,
-      });
-    }
+    if (!ctx.inActionBody) refuseEffectPosition(diags, effect, ctx.where);
+    else if (s.args.length > 0) refuseEffectArgs(diags, effect, ctx.where, s.args.length);
   }
   // Effect-form variant-`match` (async-actions-and-effects.md Stage 2) and every
   // other statement kind descend through the sanctioned shallow walker.  This
@@ -543,13 +522,6 @@ function checkActionPayload(
     }
   }
 }
-
-/** The named-arg slots that bind a page/component action handler — a bare
- *  reference here is an `action-ref` when it resolves, or an unresolved ref
- *  when it names nothing (`src/generator/_walker/shared/args.ts:actionRefArg`,
- *  enumerated from the primitives' `actionRefArg(call, …)` slots). */
-
-const ACTION_HANDLER_SLOTS = ["onClick", "onRowClick", "onSubmit"] as const;
 
 /** Fix 3 (handler position) — a bare reference in an action-handler slot that
  *  lowered to an unresolved `unknown` ref names no sibling action (it would

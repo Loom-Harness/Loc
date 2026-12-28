@@ -9,6 +9,7 @@
 system FoldOperatingTenant {
   roles { admin grants [membersManage] }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
@@ -32,7 +33,7 @@ system FoldOperatingTenant {
         operation view() { emit PlanViewed { plan: this.id } }
       }
       event PlanViewed is tenantOwned { plan: Plan id }
-      projection PlanViews keyed by plan {
+      projection PlanViews key: plan {
         plan: Plan id
         times: int
         on(e: PlanViewed) { times := times + 1 }

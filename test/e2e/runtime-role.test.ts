@@ -2,7 +2,8 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { bearer, startTestIssuer } from "../support/bearer.mjs";
 import {
   freePort,
   generate,
@@ -32,7 +33,7 @@ import { installGeneratedProject } from "./support/npm-install.js";
 //
 // A service that signs in as a role the REVOKE does not bind (a superuser, the
 // owner, a member of the owner) refuses to start.  The role DATABASE_URL names is
-// the one that gets the rights, and the timers' pg-boss runs as it too.
+// the one that gets the rights, and the cron timers claim their ticks as it.
 //
 // Opt-in: LOOM_RUNTIME_ROLE_E2E=1.  Needs docker (postgres sidecar) or
 // LOOM_MIGRATION_PG_URL, plus host `psql`.
@@ -168,6 +169,13 @@ async function startsAndIsBound(
 describe.skipIf(!ENABLED)(
   "runtime-role gate over the generated node backend (LOOM_RUNTIME_ROLE_E2E=1)",
   () => {
+    // The apps with `auth: required` read their provider from the environment they inherit.
+    let issuer: Awaited<ReturnType<typeof startTestIssuer>>;
+    beforeAll(async () => {
+      issuer = await startTestIssuer();
+    });
+    afterAll(() => issuer?.stop());
+
     it("refuses UPDATE/DELETE on an append-only table as the runtime role; an owner is not bound", async () => {
       await withRuntimeRole(
         corpus("append-only.ddd"),
@@ -245,21 +253,16 @@ describe.skipIf(!ENABLED)(
       });
     }, 480_000);
 
-    it("two URLs are enough: the app's own role gets the rights, and pg-boss runs as it", async () => {
+    it("two URLs are enough: the app's own role gets the rights, and claims the cron mark", async () => {
       await withRuntimeRole(
         "../runtime-role/audited-timer.ddd",
         async ({ owner, asRuntime }) => {
           expect(run(asRuntime, `SELECT count(*) FROM c.audit_entries`).ok).toBe(true);
           expect(run(asRuntime, `DELETE FROM c.audit_entries`).out).toMatch(/permission denied/);
+          const mark = run(asRuntime, `SELECT timer FROM d.__timer_runs`);
+          expect(mark.out, mark.out).toBe("timer_beat");
           expect(
-            run(
-              owner,
-              `SELECT string_agg(DISTINCT usename, ',') FROM pg_stat_activity WHERE datname = 'd' AND application_name LIKE 'pgboss%'`,
-            ).out,
-          ).toBe(ROLE);
-          expect(run(asRuntime, `SELECT name FROM pgboss.schedule`).out).toBe("timer_beat");
-          expect(
-            run(owner, `SELECT DISTINCT tableowner FROM pg_tables WHERE schemaname = 'pgboss'`).out,
+            run(owner, `SELECT tableowner FROM pg_tables WHERE tablename = '__timer_runs'`).out,
           ).not.toBe(ROLE);
         },
         false,
@@ -273,7 +276,7 @@ describe.skipIf(!ENABLED)(
         const enter = () =>
           fetch(`${base}/api/notes`, {
             headers: {
-              "x-dev-claims": Buffer.from(JSON.stringify(claims)).toString("base64"),
+              authorization: bearer(claims),
               "x-tenant-context": OTHER!,
               "x-access-reason": "ticket 1",
             },

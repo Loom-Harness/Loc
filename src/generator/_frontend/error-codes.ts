@@ -12,7 +12,7 @@ import type { SingleFieldPattern } from "../../ir/util/invariant-classify.js";
 import { type FieldLimitCheck, fieldCode, fieldLimitChecks } from "../../ir/util/wire-policy.js";
 import { LIVE_WIRE_ERROR_MESSAGES, WIRE_ERROR_MESSAGES } from "../_i18n/wire-error-text.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
-import { chromeKey, FORM_CHROME } from "../_walker/i18n-chrome.js";
+import { chromeKey, EARLIER_SAVE_CHROME, FORM_CHROME } from "../_walker/i18n-chrome.js";
 import {
   FALLBACK_PROBLEM_CODE,
   STATUS_PROBLEM_CODE,
@@ -118,7 +118,24 @@ export function issueCatalogParams(issue: { params?: Record<string, unknown> }):
 export function submitFailureTs(
   i18n: boolean,
   statusCodes: Readonly<Record<number, string>> = STATUS_PROBLEM_CODE,
+  /** The statuses that mean a proxy found no server. */
+  outages: readonly number[] = [],
+  /** The frontend sends through drafts, whose `EarlierSave` has a message. */
+  drafts = false,
 ): string {
+  const chrome = (name: string): string => {
+    const english = EARLIER_SAVE_CHROME[chromeKey(name)] ?? "";
+    return i18n
+      ? `t(${JSON.stringify(chromeKey(name))}, ${JSON.stringify(english)})`
+      : JSON.stringify(english);
+  };
+  const earlier = drafts
+    ? `
+  const earlier = (error as { name?: unknown; outcome?: unknown } | null | undefined) ?? {};
+  if (earlier.name === "EarlierSave") {
+    return { kind: "form", message: earlier.outcome === "saved" ? ${chrome("earlierSaved")} : ${chrome("earlierUnknown")} };
+  }`
+    : "";
   const unreachableEnglish = FORM_CHROME[chromeKey(UNREACHABLE_CHROME)] ?? "";
   const unreachable = i18n
     ? `t(${JSON.stringify(chromeKey(UNREACHABLE_CHROME))}, ${JSON.stringify(unreachableEnglish)})`
@@ -173,7 +190,7 @@ export type SubmitFailure = { kind: "fields" } | { kind: "form"; message: string
 /** Decide what a failed submit shows.  The error is read structurally: an
  *  \`ApiError\` (\`status\`, parsed \`body\`) or an \`HttpErrorResponse\`
  *  (\`status\`, parsed \`error\`). */
-export function classifySubmitFailure(error: unknown): SubmitFailure {
+export function classifySubmitFailure(error: unknown): SubmitFailure {${earlier}
   const failure = (error && typeof error === "object" ? error : {}) as { status?: unknown; body?: unknown; error?: unknown };
   if (typeof failure.status !== "number" || failure.status === 0) {
     return { kind: "form", message: ${unreachable} };
@@ -187,7 +204,16 @@ export function classifySubmitFailure(error: unknown): SubmitFailure {
     errors?: unknown;
   };
   if (failure.status === 422 && Array.isArray(problem.errors) && problem.errors.length > 0) return { kind: "fields" };
-  const code = typeof problem.code === "string" && problem.code ? problem.code : (STATUS_PROBLEM_CODE[failure.status] ?? FALLBACK_PROBLEM_CODE);
+${
+  outages.length > 0
+    ? `  // A proxy answers these for a server it cannot reach; a server that answers
+  // one itself names its problem.
+  if (${JSON.stringify(outages)}.includes(failure.status) && !problem.code) {
+    return { kind: "form", message: ${unreachable} };
+  }
+`
+    : ""
+}  const code = typeof problem.code === "string" && problem.code ? problem.code : (STATUS_PROBLEM_CODE[failure.status] ?? FALLBACK_PROBLEM_CODE);
   const english =
     (typeof problem.detail === "string" && problem.detail) ||
     (typeof problem.title === "string" && problem.title) ||

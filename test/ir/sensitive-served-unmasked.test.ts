@@ -197,7 +197,7 @@ describe("loom.sensitive-served-unmasked on a projection row and a workflow's st
       "      aggregate Person",
       `      valueObject Home { zip: string  street: string sensitive(pii) of this }
       event Moved { person: Person id, to: Home }
-      projection Homes keyed by person { person: Person id  ${projection} on(e: Moved) by e.person { home := e.to } }
+      projection Homes key: person { person: Person id  ${projection} on(e: Moved) by e.person { home := e.to } }
       workflow Move { person: Person id  ${workflow} create(e: Moved) by e.person { home := e.to } }
       aggregate Person`,
     );
@@ -283,7 +283,7 @@ describe("loom.sensitive-served-unmasked on an event", () => {
   });
 
   it("counts an event a listener takes as delivered durably, and not one a lossy channel carries", async () => {
-    const heard = `projection Seen keyed by person { person: Person id  n: int
+    const heard = `projection Seen key: person { person: Person id  n: int
         on(e: Moved) by e.person { n := 1 } }`;
     const lossy = "channel C { carries: Moved  delivery: queue  retention: ephemeral }";
     const other = `event Rung { at: int }\n${DURABLE.replace("Moved", "Rung").replace("C {", "D {")}`;
@@ -401,6 +401,7 @@ system S {
     }
   }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin }
   api A has routes(of: D)
   storage db { type: postgres }

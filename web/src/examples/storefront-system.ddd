@@ -82,11 +82,14 @@ system StorefrontSystem {
       // Banking-style aggregate: a balance with a non-negative
       // invariant and deposit/withdraw-shaped operations.
       aggregate Wallet is optimisticallyConcurrent, has crud {
+        // What a person picks the wallet by in the Checkout form.
+        name: string check nameIsRequired: name.trim().length > 0
         ownerId: Customer id
         status: WalletStatus
         balance: Money
         openedAt: datetime
         closedAt: datetime?
+        derived display: string = name
 
         function isMutable(): bool = status == Open
 
@@ -197,7 +200,7 @@ system StorefrontSystem {
       // precondition throws and the order creation rolls back too.
       // Invoke via POST /workflows/checkout with body
       //   { customerId, walletId, productId, unitPrice: { amount, currency }, qty }
-      workflow checkout transactional {
+      workflow checkout transactional: default {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
@@ -281,7 +284,7 @@ system StorefrontSystem {
   test e2e "top up a wallet then check out an order" against api verifies TC-002 {
     let cust = StorefrontApi.createCustomer(name: "Buyer", email: "buyer@acme.test")
     let prod = StorefrontApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD })
-    let wallet = StorefrontApi.createWallet(ownerId: cust.id,
+    let wallet = StorefrontApi.createWallet(name: "Everyday", ownerId: cust.id,
       status: Open,
       balance: { amount: money("0.0"), currency: USD },
       openedAt: "2024-01-01T00:00:00Z")
@@ -311,11 +314,11 @@ system StorefrontSystem {
 
     // Wallet: the update input spans an id reference, an enum, a value object,
     // a timestamp AND an unset optional (`closedAt`) in one body.
-    let wallet = StorefrontApi.createWallet(ownerId: cust.id,
+    let wallet = StorefrontApi.createWallet(name: "Everyday", ownerId: cust.id,
       status: Open,
       balance: { amount: money("10.0"), currency: USD },
       openedAt: "2024-01-01T00:00:00Z")
-    StorefrontApi.updateWallet(id: wallet.id, ownerId: cust.id,
+    StorefrontApi.updateWallet(id: wallet.id, name: "Everyday", ownerId: cust.id,
       status: Open,
       balance: { amount: money("25.0"), currency: USD },
       openedAt: "2024-03-03T09:00:00Z")
@@ -397,7 +400,7 @@ system StorefrontSystem {
   test e2e "checkout charges the wallet for every unit" against api {
     let cust = StorefrontApi.createCustomer(name: "Three Units", email: "three@acme.test")
     let prod = StorefrontApi.createProduct(sku: "WIDGET-3", price: { amount: money("5.00"), currency: USD })
-    let wallet = StorefrontApi.createWallet(ownerId: cust.id,
+    let wallet = StorefrontApi.createWallet(name: "Everyday", ownerId: cust.id,
       status: Open,
       balance: { amount: money("50.0"), currency: USD },
       openedAt: "2024-01-01T00:00:00Z")
@@ -413,7 +416,7 @@ system StorefrontSystem {
 
 solution SOL-001 for US-001 {
   title: "Checkout orchestrates the Order tree and the Wallet balance in one transaction"
-  entitles [
+  entitles: [
     Storefront.Storefront.Order.addLine,
     Storefront.Storefront.Order.confirm,
     Storefront.Storefront.Wallet.debit,
@@ -423,7 +426,7 @@ solution SOL-001 for US-001 {
 
 testCase TC-001 verifies AC-001 {
   title: "Add a line then confirm the order"
-  covers [
+  covers: [
     Storefront.Storefront.Order.addLine,
     Storefront.Storefront.Order.confirm
   ]
@@ -431,7 +434,7 @@ testCase TC-001 verifies AC-001 {
 
 testCase TC-002 verifies AC-002 {
   title: "A wallet top-up and debit keep the balance non-negative"
-  covers [
+  covers: [
     Storefront.Storefront.Wallet.topUp,
     Storefront.Storefront.Wallet.debit
   ]

@@ -10,7 +10,9 @@
 // re-derives.
 
 import { noticeType } from "../../util/read-model-notice.js";
+import { dedupesRequests } from "../plan/effect-key.js";
 import { announcedReadModels } from "../plan/read-model-notices.js";
+import { visitorStreamTypes } from "../plan/visitor-stream.js";
 import type { DeployableIR, SystemIR, ThemeIR } from "../types/loom-ir.js";
 import { sourceLocaleOf } from "../types/loom-ir.js";
 import { backendServesRealtime, realtimeEventTypes } from "../util/channels.js";
@@ -44,6 +46,9 @@ export interface FrontendHost {
   serves: string[];
   /** The bounded contexts the frontend reaches, in system declaration order. */
   contexts: string[];
+  /** The server answers a repeated write from its key store (`dedupesRequests`),
+   *  so the client may repeat one whose answer was lost. */
+  dedupesRequests?: true;
   /** The system authenticates its callers (it declares an `auth` block). */
   auth?: true;
   /** The page `requires` guard renders client-side: the deployable opts into
@@ -56,6 +61,9 @@ export interface FrontendHost {
    *  sorted, and none when the wire is not served. */
   realtime: {
     served: boolean;
+    /** A browser that has not signed in has a stream too: some of what the
+     *  contexts broadcast is public (`visitorStreamTypes`). */
+    visitors: boolean;
     credential: RealtimeStreamCredential;
     eventTypes: string[];
   };
@@ -83,10 +91,12 @@ export function buildFrontendHost(sys: SystemIR, deployable: DeployableIR): Fron
     ...(target ? { target: { name: target.name, port: target.port } } : {}),
     serves: [...(target ?? deployable).serves],
     contexts: contexts.map((c) => c.name),
+    ...(dedupesRequests(target ?? deployable) ? { dedupesRequests: true as const } : {}),
     ...(sys.auth !== undefined ? { auth: true as const } : {}),
     authUi: !!(deployable.auth?.ui && target?.auth?.required && sys.user),
     realtime: {
       served,
+      visitors: served && contexts.some((c) => visitorStreamTypes(c, sys).size > 0),
       credential: realtimeStreamCredential(deployable, target, sys.user),
       eventTypes: served
         ? [

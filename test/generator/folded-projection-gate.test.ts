@@ -30,11 +30,12 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string, gate: string) => `system Shop {
   roles { admin }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Orders has handlers {
       aggregate Order { code: string }
       event OrderPlaced { order: Order id  code: string }
-      projection OrderBook keyed by order ${gate}{
+      projection OrderBook key: order ${gate}{
         order: Order id
         code: string
         on(e: OrderPlaced) { code := e.code }

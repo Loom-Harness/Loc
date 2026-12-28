@@ -26,6 +26,11 @@ and scoped to the aggregate's own rows, so a value another row or another field
 holds admits nothing: changing a reference to a row outside the read scope is
 refused. The frozen backends probe every reference on every save.
 
+**Workflow state and folded rows** hold references as well. Their save checks
+them under the same scope (`stateReferences`). For a request the answer is an
+aggregate's; for a reaction, whose event may name a row deleted since, a missing
+row is admitted and only a row of another tenant is refused.
+
 **Why.** Admission under the read scope reuses the restriction every read of
 the target already applies (the tenant floor on the operating tenant, row rules,
 shares, `deny`), so the probe and the reads cannot disagree, and the refusal is

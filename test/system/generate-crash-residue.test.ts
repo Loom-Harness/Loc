@@ -76,7 +76,7 @@ system S {
     const codes = await errorCodes(
       sys(`aggregate Order has crud { code: string }
       event Placed { orderId: Order id }
-      projection Overview keyed by orderId {
+      projection Overview key: orderId {
         orderId: Order id
         labels: Label[]
         on(e: Placed) { }
@@ -251,7 +251,7 @@ system S {
   subdomain Sd { context C has handlers {
     aggregate Order has crud { code: string }
     event Placed { orderId: Order id }
-    projection Overview keyed by orderId {
+    projection Overview key: orderId {
       orderId: Order id
       refs: Order id[]
       on(e: Placed) { }
@@ -291,7 +291,7 @@ system S {
 });
 
 describe("loom.projection-event-unkeyed — a keyless fold, even with `on(e) by …`", () => {
-  it("refuses a folded projection with no `keyed by` whose handler routes `by` an id", async () => {
+  it("refuses a folded projection with no `key:` whose handler routes `by` an id", async () => {
     const codes = await errorCodes(
       bindUiApis(`
 system F {
@@ -403,6 +403,7 @@ describe("mikroorm capability filter over a reference collection", () => {
       bindUiApis(`
 system S {
   user { id: guid  member: U id }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sd { context C has handlers {
     aggregate U has crud { label: string }
     aggregate A has crud {

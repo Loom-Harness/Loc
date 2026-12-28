@@ -42,8 +42,12 @@ export function clientPrefillSource(expr: ExprIR): "clock" | "session" {
   return expr.kind === "literal" && expr.lit === "now" ? "clock" : "session";
 }
 
-/** The JS expression for `now()` as the input of `kind` holds it. */
-export function clockInputJs(kind: string): string {
+/** The JS expression for `now()` as the input of `kind` holds it.  A datetime
+ *  control that takes the instant (`instants`) reads a value without an offset
+ *  as UTC, so it gets the instant and not the local wall time. */
+export function clockInputJs(kind: string, instants = false): string {
+  // To the minute, which is what the control shows and so what is stored.
+  if (kind === "datetime" && instants) return "`${new Date().toISOString().slice(0, 16)}Z`";
   // The browser's local wall-clock time, as the input shows what a user types.
   const local = "new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString()";
   if (kind === "datetime") return `${local}.slice(0, 16)`;
@@ -68,8 +72,11 @@ export function sessionPrefillJs(
   framework: string,
   exprJs: string,
   zeroJs: string,
+  /** The form can be on screen with nobody signed in (`WalkEnv.visitors`). */
+  visitors = false,
 ): string | undefined {
-  const session = SESSION_USER_JS[framework];
+  const session =
+    visitors && framework === "react" ? "useOptionalSession()?.user" : SESSION_USER_JS[framework];
   if (!session) return undefined;
   return `(((currentUser: Record<string, any>) => ${exprJs})(${session} ?? {}) ?? ${zeroJs})`;
 }

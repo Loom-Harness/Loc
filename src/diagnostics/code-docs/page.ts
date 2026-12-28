@@ -5,10 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
-  // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
-  "loom.action-sign-out": "../actions.md#signout",
-  "loom.action-out-of-position": "15-ui-pages-structure.md#state--derived--action",
-
+  "loom.page-navigate-unknown": "15-ui-pages-structure.md#state--derived--action",
   // --- src/language/validators/ui.ts (M-T9.56 drain) -----------------------
   "loom.theme-property-unknown": "02-systems-and-topology.md#theme",
   "loom.theme-property-duplicate": "02-systems-and-topology.md#theme",
@@ -21,6 +18,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.table-key-invalid": "16-ui-walker-primitives.md#table-column-and-datagrid",
   "loom.datagrid-paged-read": "../page-metamodel.md#91-datagrid--the-interactive-grid",
   "loom.table-paged-read": "../page-metamodel.md#a-table-over-a-paged-read-declares-its-pager",
+  "loom.page-metadata-misplaced": "15-ui-pages-structure.md#page--route-title-body",
   "loom.page-unlinked": "15-ui-pages-structure.md#frames",
 
   // --- src/language/validators/deployable.ts (M-T9.56 drain) ---------------
@@ -62,6 +60,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.page-expr-unrenderable": "16-ui-walker-primitives.md#the-dispatch-model",
   "loom.page-element-parentheses": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
   "loom.page-route-invalid": "15-ui-pages-structure.md#page--route-title-body",
+  "loom.page-missing-body": "15-ui-pages-structure.md#page--route-title-body",
   "loom.page-route-params": "15-ui-pages-structure.md#page--route-title-body",
   "loom.page-primitive-arg-form": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
   // The VALUE twin of `loom.page-primitive-unknown-arg`, which anchors on the

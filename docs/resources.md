@@ -33,7 +33,7 @@ surfaces, on `resource`.
 storage primarySql { type: postgres }
 storage hotCache   { type: redis }
 storage files      { type: s3,       config: { region: "eu-central-1", bucket: "app-files" } }
-storage jobBus     { type: rabbitmq, config: { vhost: "/" } }
+storage jobBus     { type: rabbitmq }
 storage payments   { type: restApi,  config: { baseUrl: "https://pay.example.com" } }
 storage mailer     { type: smtp,     config: { from: "no-reply@app.example.com" } }
 ```
@@ -42,7 +42,7 @@ storage mailer     { type: smtp,     config: { from: "no-reply@app.example.com" 
 vendor parameters (string values), validated per sourceType against
 the registry's config schema:
 
-- **unknown key** → warning (forward-compatible),
+- **unknown key** → error,
 - **wrong-typed value** → error,
 - **required key missing** on a `storage` → error (e.g. `s3` requires `bucket`).
 
@@ -112,7 +112,7 @@ secret in your deployment to send through a real relay.
 
 The validator rejects a `kind` on an incompatible sourceType
 (`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/datasource.ts`).
-The resource knobs are validated the same way: `ttl` / `isolationLevel` on a kind that has no use for them is `loom.resource-knob-kind-mismatch`; `schema` / `tablePrefix` / `keyPrefix` / `isolationLevel` on a storage type that cannot honour them is `loom.resource-knob-storage-mismatch`. The persistence kind (`state`)
+The resource knobs are validated the same way: `ttl` / `isolationLevel` on a kind that has no use for them (`isolationLevel` belongs to `kind: state`) is `loom.resource-knob-kind-mismatch`; `schema` / `tablePrefix` / `keyPrefix` / `isolationLevel` on a storage type that cannot honour them is `loom.resource-knob-storage-mismatch`. The persistence kind (`state`)
 is modelled internally as a capability under a `database` infra-kind; that
 reframe stays inside the registry.
 
@@ -480,6 +480,14 @@ Finding the rows that hold a key reads an index in every table except one with a
 `File[]` field, which is read whole
 ([`migrations.md`](migrations.md#how-ir-maps-to-tables)). For many files on a
 large table, use a contained part with one `File` each.
+
+A file keeps the `name` it was uploaded under, as part of its value: a mask hides
+it with the file, and it goes when the file does. The name comes from the
+uploader, so the server keeps its last path part without control or
+direction-changing characters, 255 characters at most, and builds no key, path or
+header from it. A later save does not rename a file the row already holds; one
+stored without a name has none.
+<!-- gate: `test/behavioral/file-access.mjs` -->
 
 The save is where a new key is checked, before anything is written. A field keeps
 the keys it already stores, whoever saves the row; a key moved to another field is

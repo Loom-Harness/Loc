@@ -53,6 +53,7 @@ system S {
 const tenantSys = (tenant: string, e2e = ""): string => `
 system S {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D { tenancy using Org context C has handlers {
     aggregate Org has crud { name: string }
     aggregate Note is tenantOwned has crud { text: string }
@@ -123,7 +124,6 @@ system S {
   storage pg { type: postgres }
   resource os { for: Ordering, kind: state, use: pg }
   deployable api { platform: node, contexts: [Ordering], dataSources: [os], port: 3000, serves: none
-  serves: none
 }
 }`;
 
@@ -434,13 +434,9 @@ system S {
     resolves: "loom.value-unknown",
     fixture: slotFx(authSys("enforcement: opit"), "opit"),
   },
-  "AuthBlock.sessions": {
+  "CommandHandler.isolationLevel": {
     resolves: "loom.value-unknown",
-    fixture: slotFx(authSys("sessions: cookei"), "cookei"),
-  },
-  "CommandHandler.isolation": {
-    resolves: "loom.value-unknown",
-    fixture: slotFx(menuSys({ handler: "isolation(serialisable)" }), "serialisable"),
+    fixture: slotFx(menuSys({ handler: "isolationLevel: serialisable" }), "serialisable"),
   },
   "Channel.delivery": {
     resolves: "loom.value-unknown",
@@ -477,8 +473,8 @@ system S {
     resolves: "loom.value-unknown",
     fixture: slotFx(uiSys("").replace("ui WebApp {", "ui WebApp {\n    framework: raect"), "raect"),
   },
-  "Workflow.isolation": {
+  "Workflow.transactional": {
     resolves: "loom.value-unknown",
-    fixture: slotFx(menuSys({ workflow: "transactional(serialisable)" }), "serialisable"),
+    fixture: slotFx(menuSys({ workflow: "transactional: serialisable" }), "serialisable"),
   },
 };

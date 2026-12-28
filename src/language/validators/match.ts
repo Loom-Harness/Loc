@@ -5,7 +5,7 @@ import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { Platform } from "../../ir/types/loom-ir.js";
 import { descriptorFor, factsFor, parseBuiltinPlatformRef } from "../../platform/metadata.js";
-import { intrinsicMatcherSig } from "../../util/intrinsic-matchers.js";
+import { COMPARING_MATCHERS, intrinsicMatcherSig } from "../../util/intrinsic-matchers.js";
 import {
   type CallSuffix,
   type ExpectStmt,
@@ -66,16 +66,19 @@ export function checkMatchExpressions(model: Model, accept: ValidationAcceptor):
       // variant set is available (src/ir/validate/checks/structural-checks.ts).
       continue;
     }
-    // Warn on non-exhaustive boolean matches (no `else`).  An expression
-    // without `else` returns undefined when no arm matches, which
-    // is rarely intentional — for state-machine page bodies it
-    // means "render nothing" which is usually a bug.  Promoted
-    // from error to warning to keep the surface friendly while
-    // the user iterates.
-    if (!m.elseExpr) {
-      accept("warning", diagMessage("loom.match-no-else"), { node: m, code: "loom.match-no-else" });
+    // A value needs an `else`: the arms are conditions, so nothing proves that
+    // one of them holds.  Arms that build page elements need none, since the
+    // page then shows nothing.
+    if (!m.elseExpr && !buildsPageElements(m)) {
+      accept("error", diagMessage("loom.match-no-else"), { node: m, code: "loom.match-no-else" });
     }
   }
+}
+
+/** Whether an arm of a predicate `match` builds a page element. */
+function buildsPageElements(m: MatchExpr): boolean {
+  const env = envForNode(m);
+  return m.arms.some((a) => typeOf(a.value, env).kind === "slot");
 }
 
 /** True when a variant-match subject expression contains a call — a
@@ -317,16 +320,6 @@ export function checkExpectMatcher(model: Model, accept: ValidationAcceptor): vo
     }
   }
 }
-
-/** Matchers comparing the subject with their one argument. */
-const COMPARING_MATCHERS: ReadonlySet<string> = new Set([
-  "toBe",
-  "toBeGreaterThan",
-  "toBeGreaterThanOrEqual",
-  "toBeLessThan",
-  "toBeLessThanOrEqual",
-  "toContain",
-]);
 
 /** In a unit `test`, a matcher's argument must be a value the subject can
  *  meet, as an `==` operand must (for `toContain`, one the collection can

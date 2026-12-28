@@ -5,6 +5,7 @@ system Sales {
     id: string
     role: string
   }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
     context Sales has handlers {
@@ -16,13 +17,13 @@ system Sales {
         }
       }
 
-      workflow approveOrder transactional {
+      workflow approveOrder transactional: default {
         create(orderId: Order id) requires currentUser.role == manager {
           send ConfirmOrder { id: orderId }
         }
       }
 
-      workflow autoConfirm transactional {
+      workflow autoConfirm transactional: default {
         create(orderId: Order id) {
           send ConfirmOrder { id: orderId }
         }
@@ -34,7 +35,7 @@ system Sales {
         return o.id
       }
 
-      workflow plainCreate transactional {
+      workflow plainCreate transactional: default {
         create() {
           send CreateOrder { total: 0, status: "new" }
         }

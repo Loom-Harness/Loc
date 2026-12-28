@@ -140,4 +140,27 @@ describe("the limits of the emitted app", () => {
     expect(source).toContain(`process.env.MAX_UPLOAD_BYTES ?? ${DEFAULT_UPLOAD_LIMIT})`);
     expect(source).toContain('path === "/files" || path === "/api/files" ? maxUpload : maxBody');
   });
+
+  it("stop the start on an upload limit a file's `int` size cannot hold", async () => {
+    const source = await emitted(
+      model(
+        "aggregate Entry has crud { note: string  scan: File }",
+        "storage up { type: localDisk } resource files { for: Work, kind: objectStore, use: up }",
+      ),
+      "host/app.ts",
+    );
+    const read = source.slice(
+      source.indexOf("const maxUpload ="),
+      source.indexOf('app.use("*", limitBody('),
+    );
+    const start = (value?: string): number =>
+      new Function("process", `${read}\nreturn maxUpload;`)({ env: { MAX_UPLOAD_BYTES: value } });
+    expect(start()).toBe(DEFAULT_UPLOAD_LIMIT);
+    expect(start("2147483647")).toBe(2147483647);
+    // Text that is no number would otherwise lift the limit.
+    for (const refused of ["2147483648", "2GB"])
+      expect(() => start(refused), refused).toThrow(
+        `MAX_UPLOAD_BYTES must be a number of bytes up to 2147483647: a file's size is a 32-bit integer. Got "${refused}".`,
+      );
+  });
 });

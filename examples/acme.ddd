@@ -328,7 +328,7 @@ system Acme {
 
 solution SOL-001 for US-001 {
     title: "Ordering is driven by the Order aggregate and the placeOrder workflow"
-    entitles [
+    entitles: [
         Sales.Orders.Order.addLine,
         Sales.Orders.Order.confirm,
         Sales.Orders.placeOrder,
@@ -338,7 +338,7 @@ solution SOL-001 for US-001 {
 
 solution SOL-002 for US-002 {
     title: "The catalog is served by the Product aggregate"
-    entitles [
+    entitles: [
         Catalog.Products.Product,
         api
     ]
@@ -346,12 +346,12 @@ solution SOL-002 for US-002 {
 
 testCase TC-001 verifies AC-001 {
     title: "Confirming an empty order is rejected"
-    covers [ Sales.Orders.Order.confirm ]
+    covers: [ Sales.Orders.Order.confirm ]
 }
 
 testCase TC-002 verifies US-001 {
     title: "Add a line then confirm the order"
-    covers [
+    covers: [
         Sales.Orders.Order.addLine,
         Sales.Orders.Order.confirm
     ]
@@ -359,7 +359,7 @@ testCase TC-002 verifies US-001 {
 
 testCase TC-003 verifies AC-003 {
     title: "Create a product and look it up by SKU"
-    covers [ Catalog.Products.Product ]
+    covers: [ Catalog.Products.Product ]
 }
 
 language Domain {

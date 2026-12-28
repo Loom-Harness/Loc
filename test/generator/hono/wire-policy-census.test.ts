@@ -88,7 +88,7 @@ const WAIVERS: { file: string; line: string; reason: string }[] = [
     file: "src/platform/hono/shared/auth-emit.ts",
     line: "*",
     reason:
-      "the auth surface (OIDC callback/refresh, dev-claims header, current-tenant switch, 401) is its own contract (docs/auth.md), not a request-input refusal",
+      "the auth surface (OIDC callback/refresh, current-tenant switch, 401) is its own contract (docs/auth.md), not a request-input refusal",
   },
 ];
 
@@ -135,8 +135,9 @@ describe("node wire-policy census — source", () => {
 describe("node wire-policy census — ingress", () => {
   const JSON_BASE: Record<string, RegExp> = {
     number: /^z\.number\(\)/,
-    // `UuidString` is the shared string schema of an id, and of a guid.
-    string: /^(z\.string\(\)|moneySchema|.*UuidString\b)/,
+    // `UuidString` is the shared string schema of an id, and of a guid;
+    // `longSchema` reads the digits of a `long`.
+    string: /^(z\.string\(\)|moneySchema|longSchema|.*UuidString\b)/,
     boolean: /^z\.boolean\(\)/,
     object: /^z\.object\(/,
     // Any value; the shared schema bounds only how deep it nests.

@@ -11,7 +11,8 @@
 //               declared status, a body matching its schema.  Binding.
 //   convention  Loom conventions a foreign server need not follow (the
 //               problem `code` naming the rule, a problem `code` on a
-//               framework fault).  Reported only.
+//               framework fault; an OpenAPI document of its own that
+//               describes every success answer).  Reported only.
 //
 // A probe that fails for a reason already filed is listed as an expected
 // failure with its issue; one that passes again is a stale expectation and
@@ -20,8 +21,9 @@
 // Pure: the caller supplies the transport and the tokens (`RunEnv`).
 
 import { type PromiseId, promiseDef } from "../ir/plan/promises.js";
-import type { NotProbed, OpenApiDoc, ProbeSet } from "./probes.js";
+import type { NotProbed, OpenApiDoc, ProbeSet, Unprobed } from "./probes.js";
 import { type Exchange, type ProbeResult, type RunEnv, runProbes } from "./run.js";
+import { servedDocumentGaps } from "./served-document.js";
 import { type Finding, findingKey, type SweepReport, type SweepRule } from "./sweep.js";
 import { checkExchange, type WireViolation } from "./wire.js";
 
@@ -106,6 +108,8 @@ export interface GateReport {
   /** Convention findings, reported only. */
   readonly conventions: readonly string[];
   readonly notProbed: readonly NotProbed[];
+  /** The aggregates the probes say nothing about. */
+  readonly unprobed: readonly Unprobed[];
   /** The attack sweep, when it ran. */
   readonly sweep?: SweepResult;
   /** The model's own `test e2e` suite, when `--suite` ran it. */
@@ -189,7 +193,12 @@ export interface GateArgs {
   readonly openapi: OpenApiDoc;
   readonly env: RunEnv;
   readonly expected?: readonly ExpectedFailure[];
+  /** The server's own OpenAPI document, when it serves one. */
+  readonly served?: OpenApiDoc;
 }
+
+/** What a convention note about the server's own document starts with. */
+export const SERVED_DOCUMENT_NOTE = "served document: ";
 
 export async function runGate(args: GateArgs): Promise<GateReport> {
   const exchanges: Exchange[] = [];
@@ -233,6 +242,9 @@ export async function runGate(args: GateArgs): Promise<GateReport> {
         (x) =>
           `${x.probe} ${x.method} ${x.path}: a ${x.status} that is not application/problem+json`,
       ),
+    ...(args.served ? servedDocumentGaps(args.served, args.openapi) : []).map(
+      (gap) => `${SERVED_DOCUMENT_NOTE}${gap}`,
+    ),
   ];
   const summary = (tier: "model" | "oracle"): TierSummary => {
     const own = counted.filter((r) => r.tier === tier);
@@ -267,6 +279,7 @@ export async function runGate(args: GateArgs): Promise<GateReport> {
     wire,
     conventions,
     notProbed: args.set.notProbed,
+    unprobed: args.set.unprobed,
   };
 }
 
@@ -317,12 +330,29 @@ export function renderGateReport(r: GateReport): string {
     }
   }
   const t = r.tiers;
+  lines.push("", ...renderUnprobed(r));
   lines.push(
-    "",
-    `${r.deployable}: ${r.verdict.toUpperCase()} — model ${t.model.passed}/${t.model.passed + t.model.failed}, oracle ${t.oracle.passed}/${t.oracle.passed + t.oracle.failed}, contract ${t.contract.failed} violation(s), conventions ${t.convention.failed} note(s), ${r.expected.length} expected failure(s), ${r.notProbed.length} not probed${sweepNote(r.sweep)}`,
+    `${r.deployable}: ${r.verdict.toUpperCase()} — model ${t.model.passed}/${t.model.passed + t.model.failed}, oracle ${t.oracle.passed}/${t.oracle.passed + t.oracle.failed}, contract ${t.contract.failed} violation(s), conventions ${t.convention.failed} note(s), ${r.expected.length} expected failure(s), ${r.notProbed.length} not probed${unprobedNote(r.unprobed)}${sweepNote(r.sweep)}`,
   );
   return `${lines.join("\n")}\n`;
 }
+
+/** What a pass does not cover, said on its own ahead of the verdict. */
+function renderUnprobed(r: GateReport): string[] {
+  const swept = r.sweep !== undefined && !("skipped" in r.sweep.run);
+  return r.unprobed.map((u) => {
+    const what =
+      u.what === "isolation"
+        ? `no probe asks whether another tenant reaches ${u.aggregate}`
+        : `no probe asks anything about ${u.aggregate} but sign-in`;
+    const rest = swept ? "only the attack sweep looked at it" : "nothing else looked at it";
+    return `NOT CHECKED ${what}; ${rest} — ${u.reasons.join("; ")}`;
+  });
+}
+
+/** The verdict's line names them too: it may be all that is read. */
+const unprobedNote = (us: readonly Unprobed[]): string =>
+  us.length === 0 ? "" : `, NOT CHECKED by a probe: ${us.map((u) => u.aggregate).join(", ")}`;
 
 function renderSweep(s: SweepResult): string[] {
   if ("skipped" in s.run) return [`sweep: not run (${s.run.skipped})`];

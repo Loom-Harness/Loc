@@ -29,6 +29,7 @@ const MODEL = `
 system Fake {
   roles { hr staff }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Work has handlers {
@@ -374,6 +375,108 @@ describe("the attack sweep", () => {
     });
   }
 
+  /** The app with a route for anyone signed in and an open one whose pattern
+   *  also fits its path, listed in either order. */
+  function pairApp(openFirst: boolean, closedAnswers: string | undefined): SweepHost {
+    const app = fakeApp();
+    const security = [{ bearer: [] }];
+    const name = { name: "name", in: "path", schema: { type: "string" } };
+    const pair = [
+      ["/notices/private", { get: { security } }],
+      ["/notices/{name}", { get: { parameters: [name] } }],
+    ];
+    return {
+      ...app,
+      openapi: {
+        paths: { ...app.openapi.paths, ...Object.fromEntries(openFirst ? pair.reverse() : pair) },
+      } as unknown as OpenApiDoc,
+      async send(caller, req) {
+        if (!req.path.startsWith("/notices/")) return app.send(caller, req);
+        if (caller.claims || req.path !== "/notices/private")
+          return { status: 200, headers: {}, body: "" };
+        return { status: closedAnswers === undefined ? 401 : 200, headers: {}, body: "" };
+      },
+    };
+  }
+
+  it("finds a route that needs sign-in and answers without it, though it shows no row", async () => {
+    const swept = async (openFirst: boolean, closed?: string) =>
+      (await runSweep(await facts(), pairApp(openFirst, closed))).findings.map(findingKey);
+    expect(await swept(false)).toEqual([]);
+    expect(await swept(false, "")).toEqual(["gate read sign-in GET /notices/private"]);
+    // Listed first, the open route may be the one that answered.
+    expect(await swept(true, "")).toEqual([]);
+  });
+
+  /** The model with a handler that creates an `Emp` in the tenant its request
+   *  names, and the app that serves it. */
+  const ENTERING = MODEL.replace(
+    "aggregate Org is",
+    `command HireIn { org: string, name: string }
+      commandHandler Hire(cmd: HireIn): int {
+        with currentTenant = cmd.org { let e = Emp.create(name: cmd.name, salary: 1) }
+        return 1
+      }
+      aggregate Org is`,
+  ).replace(
+    "has routes(of: Core)",
+    'has routes(of: Core) { route POST "/hire-in" send Work.HireIn }',
+  );
+  type EnterLeak = "writes in the caller's tenant's neighbour" | "a refusal that tells";
+  function enteringApp(leak?: EnterLeak): SweepHost {
+    const app = fakeApp();
+    const string = { type: "string" };
+    const schema = {
+      type: "object",
+      properties: { org: string, name: string },
+      required: ["org", "name"],
+    };
+    const post = { requestBody: { content: { "application/json": { schema } } } };
+    return {
+      ...app,
+      openapi: {
+        paths: { ...app.openapi.paths, "/api/hire-in": { post } },
+      } as unknown as OpenApiDoc,
+      async send(caller, req) {
+        if (req.path !== "/api/hire-in") return app.send(caller, req);
+        if (!caller.claims) return { status: 401, headers: {}, body: "" };
+        const orgs = [...(await app.snapshot({} as never)).get("work.orgs")!.keys()];
+        const { org, name } = req.body as { org: string; name: string };
+        if (!orgs.includes(org)) return { status: 403, headers: {}, body: "" };
+        const there = { ...caller, claims: { ...caller.claims, tenantId: org } };
+        if (leak === "a refusal that tells" && org !== caller.claims.tenantId) {
+          const list = await app.send(there, { method: "GET", path: "/emps" });
+          return { ...list, status: 422 };
+        }
+        const other = orgs.find((o) => o !== org)!;
+        const tenantId = leak === "writes in the caller's tenant's neighbour" ? other : org;
+        return app.send(
+          { ...caller, claims: { ...caller.claims, tenantId } },
+          { method: "POST", path: "/emps", body: { name, salary: 1 } },
+        );
+      },
+    };
+  }
+
+  it("knows which field of a request names the tenant a block enters", async () => {
+    expect((await facts()).entering).toEqual([]);
+    expect((await facts(ENTERING)).entering).toEqual([
+      { route: "POST /api/hire-in", fields: ["org"] },
+    ]);
+  });
+
+  it("enters a tenant a request names, and judges what is written there as its own", async () => {
+    const swept = async (leak?: EnterLeak) => runSweep(await facts(ENTERING), enteringApp(leak));
+    const right = await swept();
+    expect(right.findings).toEqual([]);
+    expect(right.notReached).toEqual([]);
+    const wrong = await swept("writes in the caller's tenant's neighbour");
+    expect(wrong.findings.map(findingKey)).toEqual(["tenancy write Emp POST /api/hire-in"]);
+    // An answer is what the model has the block say; a refusal is not.
+    const telling = await swept("a refusal that tells");
+    expect(telling.findings.map(findingKey)).toContain("tenancy read Emp POST /api/hire-in");
+  });
+
   // The fake app knows none of these rules, so each is a leak of its own.
   const ROW_RULES: readonly [string, readonly string[]][] = [
     ["allow own on Emp", ["row read Emp GET /emps", "row read Emp GET /emps/{id}"]],
@@ -576,6 +679,7 @@ describe("the attack sweep", () => {
     const model = (body: string) => `
       system S {
         user { id: string  permissions: string[] }
+        auth { provider: keycloak  enforcement: opt }
         subdomain D {
           permissions { manage }
           context C has handlers {
@@ -710,6 +814,7 @@ describe("the attack sweep", () => {
       wire: [],
       conventions: [],
       notProbed: [],
+      unprobed: [],
     } as GateReport;
     const known = { rule: "sweep: gate write Emp", issue: "#1" };
     const r = withSweep(passed, { skipped: "callers are members" }, [known]);
@@ -739,11 +844,13 @@ describe("the attack sweep", () => {
   // longer shows; this holds the list itself.  Lower a ceiling with the entry
   // you remove; raising one is a leak shipped on purpose.
   it.each([
-    // One of the 29 is the row an observer appends (`observe-gated`): the append is
+    // One is the row an observer appends (`observe-gated`): the append is
     // the model's own act, and its author wrote `isSystem` into the line's create
     // gate, so a user who may not create a line can cause one (D-GATED-WRITES).
-    { list: "known-leaks.json", leaks: 0, declared: 29 },
-    { list: "known-leaks.mikroorm.json", leaks: 0, declared: 20 },
+    // Six are the service-principal fixtures: public routes whose author runs the block
+    // as a principal the gate admits.
+    { list: "known-leaks.json", leaks: 0, declared: 33 },
+    { list: "known-leaks.mikroorm.json", leaks: 0, declared: 26 },
   ])("$list may only shrink, and every leak in it names its issue", ({ list, ...ceiling }) => {
     const known = JSON.parse(readFileSync(join(BEHAVIORAL, list), "utf8")) as {
       leaks: { app: string; finding: string; issue: string }[];

@@ -15,7 +15,9 @@ import {
   partTableName,
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
+import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
 import { DELIVERY_COLUMNS } from "../../../ir/plan/delivery.js";
+import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
@@ -30,7 +32,6 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
-import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import {
@@ -43,6 +44,7 @@ import {
 } from "../../../ir/util/inheritance.js";
 import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
+import { tenantField, tenantFieldName } from "../../../ir/util/tenant-field.js";
 import { isValueCollectionType, valueCollectionsFor } from "../../../ir/util/value-collections.js";
 import {
   type BuiltinField,
@@ -53,6 +55,7 @@ import {
 import { lines } from "../../../util/code-builder.js";
 import { nestedKey, snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
@@ -571,9 +574,8 @@ function mikroPropertyLine(c: MikroColumn): string {
     // native element column.
     parts.push(`columnType: "${c.columnType ?? mikroArrayColumnType(c.mikroType)}"`);
   } else if (c.columnType) parts.push(`columnType: "${c.columnType}"`);
-  // A `long` is a JS number on the wire and in the domain; MikroORM's
-  // `bigint` type hydrates a JS `BigInt` unless the property's runtime type
-  // says otherwise, and a `BigInt` reaches `JSON.stringify` and throws.
+  // A counter the runtime keeps reads as a number; MikroORM's `bigint` type
+  // hydrates a JS `BigInt` unless the property's runtime type says otherwise.
   if (!c.array && c.mikroType === "bigint" && c.tsType === "number") {
     parts.push(`runtimeType: "number"`);
   }
@@ -604,13 +606,13 @@ function mikroArrayColumnType(elementMikroType: string): string {
 }
 
 /** The per-element JS conversion `ArrayType` applies on read — the SAME value
- *  the element's scalar mikro type would hydrate (`long` is a JS number, as
- *  its scalar twin). An empty string is `ArrayType`'s identity default. */
+ *  the element's scalar mikro type would hydrate. An empty string is `ArrayType`'s identity default. */
 function mikroArrayToJs(elementMikroType: string): string {
   switch (elementMikroType) {
     case "integer":
-    case "bigint":
       return "(i) => +i";
+    case "bigint":
+      return "(i) => BigInt(i)";
     case "boolean":
       return '(i: string | boolean) => i === true || i === "t" || i === "true"';
     case "datetime":
@@ -939,8 +941,8 @@ function builtinRowEntity(
     tables.name[store.table],
     [
       TEXT("id", { primary: true }),
-      ...(agg.fields.some((f) => f.name === "tenantId")
-        ? [{ ...TEXT("tenantId"), fieldName: store.tenantColumn }]
+      ...(tenantField(agg)
+        ? [{ ...TEXT(tenantFieldName(agg)), fieldName: store.tenantColumn }]
         : []),
       ...fields,
       ...effectColumns,
@@ -1002,7 +1004,7 @@ function provenanceRecordEntity(pgSchema: string | undefined): {
       TEXT("scopeId", { nullable: true }),
       TEXT("actorId", { nullable: true }),
       TEXT("parentId", { nullable: true }),
-      TEXT("tenantId", { nullable: true }),
+      TEXT(RUNTIME_ROW_TENANT, { nullable: true }),
     ],
     pgSchema,
   );
@@ -1044,7 +1046,7 @@ function workflowStateColumns(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): Mi
       : stateFieldColumns(f, ctx),
   );
   // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
-  if (wf.instanceTenancy) cols.unshift({ ...TEXT("tenantId"), primary: true });
+  if (wf.instanceTenancy) cols.unshift({ ...TEXT(RUNTIME_ROW_TENANT), primary: true });
   return cols;
 }
 
@@ -1368,7 +1370,7 @@ export function renderMikroEntities(
         "  type!: string;",
         "  data!: unknown;",
         "  occurredAt!: Date;",
-        ...(tenant ? ["  tenantId?: string | null;"] : []),
+        ...(tenant ? eventLogTenantMetadata(ctx).map((m) => `  ${m.field}?: string | null;`) : []),
         "}",
         "",
         `export const ${schemaName} = new ${mikroCore("EntitySchema")}<${cls}>({`,
@@ -1388,7 +1390,11 @@ export function renderMikroEntities(
         '    type: { type: "string" },',
         '    data: { type: "json", columnType: "jsonb" },',
         '    occurredAt: { type: "Date", columnType: "timestamptz" },',
-        ...(tenant ? ['    tenantId: { type: "string", nullable: true },'] : []),
+        ...(tenant
+          ? eventLogTenantMetadata(ctx).map(
+              (m) => `    ${m.field}: { type: "string", nullable: true },`,
+            )
+          : []),
         "  },",
         "});",
         "",
@@ -1416,8 +1422,7 @@ export function renderMikroEntities(
   // The in-process dispatcher's fold helpers (http/projections.ts, usingMikro
   // branch) load/upsert these; the by-key/list read routes read them.  Query-
   // time projections have no read-model row and are skipped.
-  for (const proj of ctx.projections ?? []) {
-    if (!isMaterializedProjection(proj)) continue;
+  for (const proj of foldTables(ctx.projections ?? [])) {
     const { block, schemaName } = renderRecordRowEntity(
       mikroProjectionRowClass(proj),
       projectionTableName(proj),

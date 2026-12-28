@@ -76,8 +76,9 @@ The model's unit `test` blocks do not ship in form C: they call domain classes t
 | `src/server.ts`, `src/config.ts` | Start-up; the settings `PORT`, `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_AUDIENCE`. | Loom |
 | `src/auth.ts` | `verifyToken` and the `CurrentUser` type, one field per `user { … }` claim. | Loom |
 | `src/db.ts` | The pool, and `applySchema`, which records each applied file in `skeleton_schema_history` in its chain's schema. | Loom |
-| `src/contract.ts` | The contract's types and `operations`: each operation's method, path, path and query parameters, body and success answers. | Loom |
-| `src/http.ts` | `mount`, `reply`, `problem` and `REFUSALS` (the contract's status, `code` and `title` of each refusal). | Loom |
+| `src/contract.ts` | The contract's types and `operations`: each operation's method, path, path and query parameters, headers, body and success answers. | Loom |
+| `src/known-input.ts` | The keys of a request the contract does not declare; `mount` answers them with a 422. | Loom |
+| `src/http.ts` | `mount`, `reply`, `problem`, `declaredError` and `REFUSALS` (the contract's status, `code` and `title` of each refusal). | Loom |
 | `src/routes.ts` | One `mount(app, operations.<id>, …)` per operation, its brief's outline above it. | the agent |
 
 The shell reads the contract, not the model's routes: what it mounts is exactly what `contract/openapi.json` declares. `skeleton.json` lists the agent's files under `agentFiles`; regenerating the skeleton into the same directory rewrites every other file and keeps an existing `src/routes.ts`.
@@ -99,7 +100,13 @@ mount(app, operations.writeOffInvoice, async ({ c, user, params }) => {
 });
 ```
 
-A success is `reply(status, body, headers?)`: the status must be one the operation declares, and the body is shaped by its type (a field the type does not declare is dropped; one that does not match is a 500 naming the mismatch). A refusal is `problem(c, "<refusal>", detail, extra?)`, in the contract's problem shape.
+A success is `reply(status, body, headers?)`: the status must be one the operation declares, and the body is shaped by its type (a field the type does not declare is dropped; one that does not match is a 500 naming the mismatch). A refusal is `problem(c, "<refusal>", detail, extra?)`, in the contract's problem shape. An error the model declares is `declaredError(c, <status>, { type, title, code, detail, … })`, at the status the contract gives it.
+
+A body receives what the contract names: `params`, `query`, `headers` (in lower case) and `body`. A JSON body and a form (URL-encoded or multipart, a file part as a `File`) arrive as their declared type; a body the contract gives as bytes arrives as a `Uint8Array`. The contract does not state a maximum for bytes, so checking it is the body's work: `problem(c, "content-too-large", …)`.
+
+A body answers in no other way. A `Response` of its own (`c.json(row)`) would carry whatever is in the row past the contract's types, so it does not typecheck, and it is a 500 at run time. The exception is an operation that answers a redirect or a body that is not JSON: its stub says so, and it takes a `Response`.
+
+So a field the contract does not declare (`internal`, `secret`) cannot leave through a body. A `secret` member of a value object is one the caller sends and no answer carries (`writeOnly` in the contract): the request type takes it (`Contact`), and the answer type leaves it out (`ContactAnswer`). A masked field can: the contract declares it, and who may see it is a rule of the model. Blanking it is the body's work, and `ddd conform` judges it.
 
 ### Running it
 

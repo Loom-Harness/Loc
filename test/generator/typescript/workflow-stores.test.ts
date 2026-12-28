@@ -48,7 +48,11 @@ async function billing(source: string): Promise<EnrichedBoundedContextIR> {
   return enrichedContexts(await buildLoomModel(source)).find((c) => c.name === "Billing")!;
 }
 
-const args = (usingMikro: boolean) => ({ usingMikro, databaseOf: () => undefined });
+const args = (usingMikro: boolean) => ({
+  usingMikro,
+  databaseOf: () => undefined,
+  refsOf: () => [],
+});
 
 /** The store as a file of the project, through the gate that refuses a table
  *  outside a store: opener with its parameters → its members. */

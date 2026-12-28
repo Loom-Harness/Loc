@@ -158,7 +158,7 @@ export interface VanillaApiEmitResult {
  *   2. an event-sourced aggregate has no generic `update` surface (its only
  *      mutations are its per-op commands).
  *
- *  Everything else — membership, paths (routeSlug included), the private-op
+ *  Everything else — membership, paths, the private-op
  *  and canonical exclusions — is the derivation's. */
 export function servedOperationEntries(
   agg: AggregateIR,
@@ -365,8 +365,7 @@ export function emitVanillaApiControllers(
     if (destroyEntry && emitsRestDelete(agg)) routes.push(routeOf(destroyEntry, ":delete"));
     // Per-operation member endpoints — `POST /<plural>/:id/<op>`, one per
     // public non-CRUD operation, matching the node/dotnet/python/java
-    // backends.  The URL segment uses
-    // `routeSlug` (D-URLSTYLE) while the action atom stays the op verb.
+    // backends.
     // Over the FULL list: an explicit route can claim an operation and leave its
     // `can_<op>` probe to this router, or the other way round.
     const served = servedOperationEntries(agg, allOps);

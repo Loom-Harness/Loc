@@ -20,6 +20,7 @@
 // this one renderer — same rationale as `gate-expr.ts`.
 
 import type { ExprIR } from "../../ir/types/loom-ir.js";
+import { jsLongLiteral } from "../_expr/js-long.js";
 
 /** Context for {@link renderDefaultSeed}. */
 export interface DefaultSeedCtx {
@@ -31,6 +32,9 @@ export interface DefaultSeedCtx {
    *  record-less module component, so it opts out).  Omitted → `this.*`
    *  defaults fall back to the type-zero seed. */
   recordVar?: string;
+  /** The form's datetime control takes the instant itself (the pack manifest's
+   *  `datetimeInput`), so a record's value seeds it whole. */
+  instants?: boolean;
 }
 
 /**
@@ -81,9 +85,10 @@ function renderLiteral(lit: string, value: string): string | null {
       return JSON.stringify(value);
     case "bool":
     case "int":
-    case "long":
     case "decimal":
       return value;
+    case "long":
+      return jsLongLiteral(value);
     case "null":
       return "null";
     default:

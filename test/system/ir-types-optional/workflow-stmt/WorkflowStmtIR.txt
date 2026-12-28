@@ -1,0 +1,19 @@
+[factory-let].bypassAll
+[factory-let].bypassCaps
+[if-let].findMethod
+[if].elseBody
+[if].overEnum — only a `match` written over an enum value, which a frozen target refuses
+[not-found].detail
+[not-found].subject
+[op-call].fromRecord
+[projection-let].args
+[projection-let].single
+[repo-run].page
+[repo-run].page.limit
+[repo-run].page.offset
+[repo-run].synthCriterion
+[repo-run].synthLoadPlan
+[repo-run].synthSort
+[requires].readGateOf
+[variant-match].arms.discardsInArm
+[variant-match].discardsInElse

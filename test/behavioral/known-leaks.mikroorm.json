@@ -27,14 +27,14 @@
       "why": "the handler reads `ignoring tenantOwned`"
     },
     {
-      "app": "tenant-links-sharing/d",
-      "finding": "tenancy write Partner POST /api/partners/link",
-      "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
+      "app": "refusal-in-service-block/d",
+      "finding": "gate write Order POST /api/orders/{id}/relay",
+      "why": "the model opens `relay` to everybody (`requires true`) and closes the order as the service principal `Booker`"
     },
     {
-      "app": "tenant-links-sharing/d",
-      "finding": "tenancy write Partner POST /api/partners/unlink",
-      "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
+      "app": "refusal-in-service-block/d",
+      "finding": "gate write Order POST /api/workflows/relaying",
+      "why": "the model opens `relay` to everybody (`requires true`) and closes the order as the service principal `Booker`"
     },
     {
       "app": "inheritance-read-restrictions/d",
@@ -100,6 +100,36 @@
       "app": "registry-founded/d",
       "finding": "mask read Member.email GET /api/members",
       "why": "the sweep founds a tenant with a caller's id as the owner, so the invite's email equals that member's `user`; `email` itself is null in the answer"
+    },
+    {
+      "app": "service-principal-gates/d",
+      "finding": "gate write Booking POST /api/book",
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+    },
+    {
+      "app": "service-principal-gates/d",
+      "finding": "gate write Booking POST /api/book/confirm",
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+    },
+    {
+      "app": "service-principal-gates/d",
+      "finding": "gate write Booking POST /api/book/void",
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+    },
+    {
+      "app": "service-principal-anonymous/d",
+      "finding": "gate write Booking POST /api/book",
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+    },
+    {
+      "app": "service-principal-anonymous/d",
+      "finding": "gate write Booking POST /api/book/{id}/confirm",
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+    },
+    {
+      "app": "service-principal-gates/d",
+      "finding": "gate write Booking POST /api/book/spend",
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
     }
   ],
   "refused": [

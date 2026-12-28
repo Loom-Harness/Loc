@@ -14,10 +14,9 @@ system Storefront {
       aggregate Product is optimisticallyConcurrent, has crud {
         name:     string
         price:    money
-        // A plain `decimal` (a JSON number on the wire, unlike money's string)
-        // and a `long` (F# `int64`, decoded with `Decode.int64`).
+        // A plain `decimal`: a JSON number on the wire, unlike money's string.
         weight:   decimal
-        sold:     long
+        sold:     int
         // A `guid` is an F# `string` on this frontend, in the record and in
         // the decoder.
         serial:   guid?

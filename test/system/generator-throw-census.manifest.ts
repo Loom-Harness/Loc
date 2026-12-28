@@ -22,9 +22,13 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "`routedPolymorphicRead(base, ctx)` draws its variants from `ctx.aggregates`, so every variant names an aggregate of that ctx; no .ddd input reaches the throw.",
   },
 
-  "src/generator/_auth/dev-stub-id.ts#devStubIdExpr": {
+  "src/generator/_auth/required-auth.ts#requiredAuth": {
+    guardedBy: ["loom.auth-block-required"],
+  },
+
+  "src/generator/_auth/zero-id.ts#zeroIdExpr": {
     invariant:
-      "Exhaustive `never` default over the closed dev-stub language union; tsc proves no other value. (src/generator/_auth/dev-stub-id.ts:88)",
+      "Exhaustive `never` default over the closed language union; tsc proves no other value.",
   },
 
   "src/generator/_channels/wire-codec.ts#decodeValue": {
@@ -119,9 +123,9 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every other expression kind (enumerated explicitly) is rejected by toastMessageProblem, which mirrors renderMessageExpr arm for arm.",
   },
 
-  "src/generator/_frontend/routes-module.ts#buildRoutesApiModule": {
+  "src/generator/_frontend/routes-module.ts#use": {
     invariant:
-      "Every schema a route's return type spells is an `<Entity>Response`, a value-object or enum `<Name>Schema` or the audit-entry schema, each exported by the api module of the aggregate that owns it, and the route read's handler return type is a declared record, value object or scalar of a served context.",
+      "Every schema a route's answer spells is an `<Entity>Response`, a value-object or enum `<Name>Schema` or the audit-entry schema.  Each is exported by the api module of the aggregate that owns it, or declared from the contract's enums, value objects and records (`routesModuleScope`): a handler's return type is a declared record, value object or scalar of a served context.",
   },
   "src/generator/_frontend/shell-chrome.ts#entry": {
     invariant:
@@ -446,11 +450,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_walker/walker-core.ts#emitExpr$7": {
     guardedBy: ["loom.exists-outside-query"],
   },
-  "src/generator/_walker/walker-core.ts#emitStmt": {
+  "src/generator/_walker/walker-core.ts#renderTextContent": {
     invariant:
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
   },
-  "src/generator/_walker/walker-core.ts#renderTextContent": {
+  "src/generator/_walker/walker-core.ts#stmtText": {
     invariant:
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
   },
@@ -624,7 +628,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/generator/dotnet/emit/dapper.ts#renderDapperRepository": {
     invariant:
-      "writeScopeFilter is only synthesized by enrichment as a scope/deny authz-filter sentinel or `this.tenantId == currentUser.<claim>`, all of which whereToSql renders. (src/ir/enrich/enrichments.ts:680-684,759 + src/ir/util/tenant-stance.ts:369-455 (writeScopeFilter is only ever buildDeepScopeFilter / buildTenantFloorFilter / buildDenyFilter))",
+      "writeScopeFilter is only synthesized by enrichment as a scope/deny authz-filter sentinel or `this.tenantId == currentUser.<claim>`, all of which whereToSql renders. (src/ir/enrich/enrichments.ts:680-684,759 + src/ir/util/tenant-stance.ts:369-455 (writeScopeFilter is only ever buildDeepScopeFilter / buildDenyFilter))",
   },
   "src/generator/dotnet/emit/dapper.ts#scalarColumn": {
     invariant:
@@ -1255,11 +1259,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
 
   "src/generator/java/emit/projection-reads.ts#corrValueType": {
     guardedBy: ["loom.projection-key-not-id"],
-    note: "Whenever the id-source wire row exists it is the `keyed by` field, which validateKey requires to be type kind 'id' (enrichments.ts:1268-1279 builds the row from that field).",
+    note: "Whenever the id-source wire row exists it is the `key:` field, which validateKey requires to be type kind 'id' (enrichments.ts:1268-1279 builds the row from that field).",
   },
   "src/generator/java/emit/projection-reads.ts#corrWire": {
     guardedBy: ["loom.projection-event-unkeyed"],
-    note: "A folded projection with no `keyed by` is refused for every handler, with or without an explicit `by` (loom.projection-event-unkeyed#singleton), so every folded projection reaching the read emitter has an id-source wire field.",
+    note: "A folded projection with no `key:` is refused for every handler, with or without an explicit `by` (loom.projection-event-unkeyed#singleton), so every folded projection reaching the read emitter has an id-source wire field.",
   },
   "src/generator/java/emit/projection-reads.ts#guardProjectionField": {
     invariant:
@@ -1529,6 +1533,14 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/react/org-switch.ts#insert": {
     invariant:
       "`withTenantHeaders` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
+  },
+  "src/generator/react/page-user.ts#both": {
+    invariant:
+      "`withPageUser` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
+  },
+  "src/generator/react/page-user.ts#withPageUser": {
+    invariant:
+      "`withPageUser` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
   },
   "src/generator/sql-pg-expr.ts#renderSqlScalarExpr": {
     invariant:

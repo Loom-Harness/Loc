@@ -624,7 +624,7 @@ describe("react generator", () => {
       expect(api).toMatch(/export type PlaceOrderRequest = z\.infer<typeof PlaceOrderRequest>/);
       // Mutation hook posts to the backend's /workflows/<slug> route.
       expect(api).toMatch(/export function usePlaceOrderWorkflow\(\)/);
-      expect(api).toMatch(/api\.post\(`\/workflows\/place_order`, input\)/);
+      expect(api).toMatch(/api\.post\(`\/workflows\/place_order`, input, headers\)/);
     });
 
     it("emits a per-workflow form page with typed inputs reusing the v4 form helpers", async () => {
@@ -650,9 +650,7 @@ describe("react generator", () => {
       expect(page).toMatch(/import \{ useProductOptions \} from "\.\.\/\.\.\/api\/product"/);
       // Submit button + success/error toast.
       expect(page).toMatch(/data-testid="workflow-place_order-submit"/);
-      expect(page).toMatch(
-        /sonnerToast\.success\(t\("chrome\.completed\.placeOrder", "Place Order completed"\)\)/,
-      );
+      expect(page).toContain('sonnerToast.success(t("chrome.operationDone", "Done"))');
       // After success navigate back to the index.
       expect(page).toMatch(/navigate\("\/workflows"\)/);
     });
@@ -662,10 +660,10 @@ describe("react generator", () => {
       const app = files.get("web_app/src/App.tsx")!;
       // Index + per-workflow imports.
       expect(app).toMatch(
-        /const WorkflowsIndex = React\.lazy\(\(\) => import\("\.\/pages\/workflows\/index"\)\)/,
+        /const WorkflowsIndex = pagePerPath\(React\.lazy\(\(\) => import\("\.\/pages\/workflows\/index"\)\)/,
       );
       expect(app).toMatch(
-        /const PlaceOrderWorkflowPage = React\.lazy\(\(\) => import\("\.\/pages\/workflows\/place-order"\)\)/,
+        /const PlaceOrderWorkflowPage = pagePerPath\(React\.lazy\(\(\) => import\("\.\/pages\/workflows\/place-order"\)\)/,
       );
       // Routes — index + per-workflow.
       expect(app).toMatch(/<Route path="\/workflows" element=\{<WorkflowsIndex \/>\} \/>/);

@@ -1,12 +1,12 @@
 // -------------------------------------------------------------------------
 // Projection checks (projection.md) — the read-model fold contract.
 //
-// A `projection <Name> keyed by <field>` folds FOREIGN events into a derived,
+// A `projection <Name> key: <field>` folds FOREIGN events into a derived,
 // queryable read model.  It is the passive read-half of an event-sourced
 // workflow, so its handlers carry the same PURE-fold discipline as an
 // aggregate/workflow `apply(...)`:
 //
-//   - `keyed by X` must name a declared, id-shaped state field.
+//   - `key: X` must name a declared, id-shaped state field.
 //   - every subscribed event must be routable to the key (carry the key field,
 //     or supply an explicit `by <expr>`).
 //   - one handler per event type.
@@ -14,12 +14,13 @@
 //     repository / operation calls, no guards.  A handler that must read a repo
 //     is a reactor, not a projection.
 //
-// Grammar makes `keyed by` mandatory, so a missing key is a parse error, not a
+// Grammar makes `key:` mandatory, so a missing key is a parse error, not a
 // check here.
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
+import { foldSplitProblems } from "../../plan/fold-parts.js";
 import { assignsFoldKey, foldRowUnseeded } from "../../plan/index.js";
 import { isMoneyType } from "../../plan/money-ops.js";
 import { scopeTenant } from "../../plan/tenant-scope.js";
@@ -124,11 +125,12 @@ export function validateProjections(
   sys?: SystemIR,
 ): void {
   for (const proj of ctx.projections) {
-    // Keyed projections name a routing key; a SINGLETON (no `keyed by`) has no
+    // Keyed projections name a routing key; a SINGLETON (no `key:`) has no
     // key to validate — its `correlationField` is undefined (the singleton
     // discriminant).
     if (proj.correlationField !== undefined) validateKey(ctx, proj, diags);
     validateHandlers(ctx, proj, diags);
+    validateSharedFields(ctx, proj, diags);
     validateQueryComprehension(ctx, proj, diags);
     validateJoinKeys(ctx, proj, diags, sys);
     validateWorkflowSource(ctx, proj, diags);
@@ -149,6 +151,55 @@ function validateParams(ctx: BoundedContextIR, proj: ProjectionIR, diags: LoomDi
       source: `${ctx.name}/${proj.name}`,
       origin: proj.origin,
     });
+  }
+}
+
+/** A fold over shared and tenant events stores the two apart, so each field and
+ *  each handler belongs to one side (`foldSplitProblems`). */
+function validateSharedFields(
+  ctx: BoundedContextIR,
+  proj: ProjectionIR,
+  diags: LoomDiagnostic[],
+): void {
+  const at = { source: `${ctx.name}/${proj.name}`, origin: proj.origin };
+  for (const p of foldSplitProblems(proj)) {
+    switch (p.kind) {
+      case "both":
+        diags.push({
+          severity: "error",
+          code: "loom.projection-shared-field",
+          message: diagMessage("loom.projection-shared-field#both", {
+            name: proj.name,
+            field: p.field,
+          }),
+          ...at,
+        });
+        break;
+      case "start":
+        diags.push({
+          severity: "error",
+          code: "loom.projection-shared-field",
+          message: diagMessage("loom.projection-shared-field#start", {
+            name: proj.name,
+            field: p.field,
+          }),
+          ...at,
+        });
+        break;
+      case "read":
+        diags.push({
+          severity: "error",
+          code: "loom.projection-shared-field",
+          message: diagMessage("loom.projection-shared-field#read", {
+            name: proj.name,
+            field: p.field,
+            event: p.handler.event,
+            writer: p.readsShared ? "shared" : "tenant",
+          }),
+          ...at,
+        });
+        break;
+    }
   }
 }
 
@@ -757,7 +808,7 @@ function checkAggregateDeclaredType(
  *     AGGREGATE `from` source (the table the SQL groups over); no source,
  *     a workflow / projection source, or event folds are all rejected.
  *   - `loom.projection-groupby-keyed-invalid` — a grouped projection's
- *     rows are the groups, not id-keyed entities; `keyed by` doesn't apply.
+ *     rows are the groups, not id-keyed entities; `key:` doesn't apply.
  *   - `loom.projection-groupby-join-invalid` — a `join` is an app-level
  *     bulk load AFTER the query, so its columns can't participate in a SQL
  *     GROUP BY.
@@ -956,7 +1007,7 @@ function validateHandlers(
     seen.add(h.event);
 
     // Routability: with no explicit `by`, the event must carry the key field
-    // by name so the runtime can route by `e.<key>`.  With no `keyed by` at
+    // by name so the runtime can route by `e.<key>`.  With no `key:` at
     // all there is no key column to route to, so an explicit `by` does not
     // help either — the row has nowhere to store the routed key.
     const keyless = proj.correlationField === undefined;
@@ -1116,6 +1167,14 @@ function foldImpurity(stmt: StmtIR): string | undefined {
 function outboundCallIn(stmt: StmtIR): string | undefined {
   let found: string | undefined;
   walkStmtExprsDeep(stmt, (e) => {
+    // A read of another aggregate (`T.get(id)`): a fold has no repository, so
+    // the call stays unresolved on the repository's name.
+    if (!found && e.kind === "method-call" && e.receiver.kind === "ref") {
+      if (e.receiver.refKind === "unknown" && e.receiver.name.endsWith("Repository")) {
+        found = `reads '${e.receiver.name.slice(0, -"Repository".length)}.${e.member}(...)'`;
+        return;
+      }
+    }
     if (found || e.kind !== "call") return;
     if (e.callKind === "resource-op" && e.resourceOp) {
       found = `${e.resourceOp.resourceName}.${e.resourceOp.verb}`;
@@ -1123,6 +1182,7 @@ function outboundCallIn(stmt: StmtIR): string | undefined {
       found = `${e.remoteApiOp.resourceName}.${e.remoteApiOp.operationId}`;
     }
   });
+  if (found?.startsWith("reads ")) return found;
   return found ? `calls the resource operation '${found}(...)'` : undefined;
 }
 

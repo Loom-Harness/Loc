@@ -11,6 +11,7 @@ const system = (policy: string): string => `
 system Mem {
   roles { admin grants [membersManage] }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org { membership using Member(manage: membersManage) }
     sensitivity { pii }

@@ -1800,12 +1800,11 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     title:
       "An audit entry's `actor` is the principal's declared `user` shape — by declared name, nothing else — or null",
     trigger:
-      "`field-mask.ddd` (`auth: required`, `user { id, role, permissions }`, an aggregate-wide `audited` aggregate): create, an audited operation and the crud update, then `GET /api/employees/{id}/history` as the dev-stub principal whose claims carry two undeclared keys (`tenantId`, `orgId`)",
+      "`field-mask.ddd` (`auth: required`, `user { id, role, permissions }`, an aggregate-wide `audited` aggregate): create, an audited operation and the crud update, then `GET /api/employees/{id}/history` as a caller whose token's claims carry two undeclared keys (`tenantId`, `orgId`)",
     observable:
       "every trail entry's `actor` is `{ id, role, permissions }` with the principal's values — the same body `/api/auth/me` answers — never an undeclared claim, a derived tenancy member (`orgPath` / `rootOrg`), a PascalCase key, a bare `{ id }`, or null under auth; with no auth (`audit-history.ddd`) it is null",
     // The split when raised (wave C3 3d, D1): node stored the request principal
-    // object as-is — under the dev stub that is the merged claim bag, every
-    // undeclared claim included; .NET serialised the `User` record (PascalCase
+    // object as-is, every undeclared claim included; .NET serialised the `User` record (PascalCase
     // keys plus its computed tenancy members); python never passed an actor
     // (null); java handed Jackson the `User` record (camelCase, but its keys
     // decided by record introspection); elixir carried only `{id}`.
@@ -1904,7 +1903,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     conforms: ["node", "dotnet", "java", "python", "elixir"],
     provenance: [
       "#3585 (owner ruling 2026-11-03)",
-      "gated statically by test/generator/_expr/checked-int.test.ts; `long` keeps its ruled node ceiling of 2^53-1 (D-LONG-AVG-DEFAULTS) so a long result past it is refused on node only",
+      "gated statically by test/generator/_expr/checked-int.test.ts; both types' range is their declared one, int32 and int64 (D-LONG-AVG-DEFAULTS)",
     ],
     observedBy: ["wire", "emitted-text"],
     gates: [
@@ -1934,6 +1933,21 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
       "test/fixtures/corpus/stored-number-range.ddd",
       "test/generator/typescript/stored-numbers.test.ts",
     ],
+    tier: "behavioral",
+  },
+  {
+    id: "RS-50",
+    title: "A request key the route does not declare is a 422 at that key, never dropped",
+    trigger:
+      "`GET /api/orders?status=open` on a list with no such parameter; a create body with a field the record does not declare, at any depth; a row sent back whole to its update",
+    observable:
+      "`422` with `errors[].code: field.unknown` at the key's pointer, `params: { field, accepted }`; `field.read-only` for a field every reader sees and the route does not write; a raw-body or form route ignores it",
+    conforms: ["node"],
+    provenance: [
+      "#3868 (owner, 2026-12-27); test/behavioral/unknown-input.mjs asks the booted node app; the frozen backends drop the key",
+    ],
+    observedBy: ["wire"],
+    gates: ["test/kit/node-known-input.test.ts", "test/ir/plan/read-only-input.test.ts"],
     tier: "behavioral",
   },
 ];

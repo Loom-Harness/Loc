@@ -18,6 +18,7 @@ const SRC = `
 system S {
   roles { buyer }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Shop has handlers {
       enum Size { Small, Large }
@@ -35,7 +36,7 @@ system S {
       criterion From(c: string) of Item = this.code >= c
       projection BySize { size: Size?  n: int  from Item as i  group by i.size  select size = i.size, n = count() }
       event Binned { bin: Bin id }
-      projection Fill keyed by bin {
+      projection Fill key: bin {
         bin: Bin id  times: int  note: string?  cost: int mask unless currentUser.role == buyer
         on(e: Binned) { times += 1 }
       }

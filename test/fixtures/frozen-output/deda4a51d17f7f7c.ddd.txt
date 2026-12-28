@@ -40,6 +40,7 @@
 system ReadGates {
   roles { agent }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
@@ -86,7 +87,7 @@ system ReadGates {
 
       // (2) FOLDED — no `from`, so it has no query-clause tail; the gate rides
       // the declaration header, which is the only reason it can be spelled.
-      projection OrderBook keyed by orderRef requires currentUser.role == agent {
+      projection OrderBook key: orderRef requires currentUser.role == agent {
         orderRef: Order id
         code: string
         on(e: OrderPlaced) { code := e.code }

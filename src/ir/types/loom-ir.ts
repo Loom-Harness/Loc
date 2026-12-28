@@ -31,6 +31,7 @@ export * from "./expr.js";
 export * from "./language.js";
 export * from "./members.js";
 export * from "./model.js";
+export * from "./page-api.js";
 export * from "./projection.js";
 export * from "./queries.js";
 export * from "./stmt.js";

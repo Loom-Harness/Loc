@@ -17,6 +17,7 @@ async function built(context: string, members = "") {
   const { model, errors } = await parseString(`system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     policy Over(amount: int): bool = amount > 100
     policy Told(amount: int): bool = currentUser.role == hr || Over(amount)
@@ -83,9 +84,10 @@ describe("a policy function on a masked value", () => {
     expect(loweredProjectionQuery(filtered).requires).toBeDefined();
   });
 
-  it("is admitted in an operation's gate, whose outcome may depend on it", async () => {
-    const op = "operation go() requires Over(this.pay) { name := name }";
-    expect((await built("", op)).refused).toEqual([]);
+  it("is refused in an operation's gate, unless it is `exposed(…)`", async () => {
+    const op = (gate: string) => `operation go() requires ${gate} { name := name }`;
+    expect((await built("", op("Over(this.pay)"))).refused).toEqual(["loom.mask-flow"]);
+    expect((await built("", op("exposed(Over(this.pay))"))).refused).toEqual([]);
   });
 
   it("hides the value it compared from a refusal's `params`", async () => {

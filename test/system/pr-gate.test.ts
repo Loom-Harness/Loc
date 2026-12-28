@@ -50,6 +50,7 @@ import {
   // packet's fence (handed off in wave-c4-4b).  If one lands, this directive
   // goes unused and TS2578 says so.
 } from "../../scripts/pr-gate.mjs";
+import { nameOfPattern } from "../_helpers/workflow-name-pattern.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../..");
@@ -424,7 +425,7 @@ function triggerList(): string[] {
   const start = src.search(/^ {4}workflows:\s*$/m);
   expect(start, "pr-gate.yml lost its workflow_run.workflows key").toBeGreaterThan(-1);
   const block = src.slice(start, src.indexOf("permissions:"));
-  return [...block.matchAll(/-\s*'([^']+)'/g)].map((m) => m[1]);
+  return [...block.matchAll(/-\s*'([^']+)'/g)].map((m) => nameOfPattern(m[1]!));
 }
 
 // ---------------------------------------------------------------------------

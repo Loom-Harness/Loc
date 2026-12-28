@@ -1,3 +1,4 @@
+import { FILE_REF_TS } from "../../util/file-ref.js";
 import type { WireDecodeTarget } from "../_channels/wire-codec.js";
 import { numericEncode } from "../_numeric/target.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
@@ -27,7 +28,6 @@ import { TT } from "./ts-symbols.js";
 /** The fixed `FileRef` object a `File` field crosses as — must stay the same
  *  spelling `renderModuleType` emits for the field's declared type, or the
  *  assertion below would not satisfy it. */
-const FILE_REF_TS = "{ url: string; key: string; contentType: string; size: number }";
 
 export const TS_WIRE_DECODE: WireDecodeTarget = {
   lang: "typescript",
@@ -48,10 +48,11 @@ export const TS_WIRE_DECODE: WireDecodeTarget = {
     // Elixir one (Decimal has no native JSON number form), so the narrow
     // admits both and the seam's own coercion settles it.
     decimal: (e) => numericEncode(TS_NUMERIC, "decimal", "repo-read", `${e} as string | number`),
-    // int/long/bool/string/guid/json are wire-identical: JSON carries them in
+    // A `long` crosses as its digits.
+    long: (e) => numericEncode(TS_NUMERIC, "long", "find-param", `${e} as string`),
+    // int/bool/string/guid/json are wire-identical: JSON carries them in
     // the host form already, so the only work is narrowing `unknown`.
     int: (e) => `${e} as number`,
-    long: (e) => `${e} as number`,
     bool: (e) => `${e} as boolean`,
     string: (e) => `${e} as string`,
     guid: (e) => `${e} as string`,

@@ -33,13 +33,50 @@ accessor). This keeps one effect-handler form across the language and, for the
 [MVU/Elmish study](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/fable-elmish-frontend.md), keeps the `Model → Html`
 view pure so `Msg`/`update` project straight off the action list.
 
+### Writing one field of a state
+
+`place.row := "B"` keeps the other fields of `place`, so `place` must hold a value.
+A state of a value object or a record without an initial value may hold none, and so
+may an optional one: `loom.action-absent-state-write` refuses the write there.
+
+```ddd
+state { place: Place = Place { row: "A", number: 1 } }   // a store's state too
+action move() { place.row := "B" }
+```
+
+```tsx
+const move = () => { setPlace((place) => ({ ...place, row: "B" })); };
+```
+
+### An action reads the value a state has at that moment
+
+The statements of an action run in order, and each reads what the ones before it
+wrote. `+=` adds to the current value, a `derived` value is computed again, and
+after a `match await` a state holds what it was set to in the meantime. The same
+holds for a store's fields.
+
+```ddd
+state { n: int = 0, seen: int = 0 }
+action step() { n += 1  n += 1  seen := n }    // n is 2, seen is 2
+```
+
+```tsx
+const [n, setN, nNow] = useCell<number>(0);
+const step = () => { setN(nNow.current + 1); setN(nNow.current + 1); setSeen(nNow.current); };
+```
+
+`useCell` (`src/platform/use-cell.ts`) is a `useState` whose current value a
+handler can ask for. A state no action reads after a change stays a `useState`, and
+its `+=` goes through the setter: `setN((n) => n + 1)`. This is the live React
+pack; a frozen frontend renders its state as before.
+
 ## What belongs in a lambda vs an action
 
 The split is **read vs write**, not "no state." A **render-tree lambda** — a
 `Table`/`Column` accessor, a `For`/`.map`/`.filter` callback, a `data:` renderer
 — is a *pure projection*: given a bound item, it returns a value or markup. It
 may read anything and compute freely; it may not perform an effect. An **effect**
-— mutating `state`/`store`, `navigate`/`toast`/`signOut`/`emit` — lives in a named
+— mutating `state`/`store`, `navigate`/`toast`/`signOut`/`signIn`/`emit` — lives in a named
 `action`, referenced by name from the control (`onClick: bump`). Effects inside
 an `action` body are unrestricted; the rule only governs lambdas in the view.
 
@@ -73,9 +110,9 @@ mutation-hook mechanism, not a free effect statement.)
 
 ## `match await` — awaiting a remote command
 
-When an action needs to run a remote, `Result`-returning aggregate operation
-(one declared `operation foo(): Agg or SomeError`), it **awaits** the call as the
-subject of a `match` and discriminates the returned union:
+When an action sends a write, it **awaits** the call as the subject of a `match` and
+names what comes back. An aggregate operation that answers a union (one declared
+`operation foo(): Agg or SomeError`):
 
 ```ddd
 error Rejected { reason: string }
@@ -127,18 +164,85 @@ action cancel(o: Order) {
 }
 ```
 
-```tsx
-let refused = false;
-try {
-  await cancelOrder.mutateAsync({ id: o.id, input: {} });
-} catch (e) {
-  if (!(e instanceof ApiError)) throw e;
-  refused = true;
+- **Any write an api routes can be awaited**: a create, a delete, an operation, a
+  `commandHandler`, a workflow start. The success arm has one rule for all of them: it
+  binds what the route answers per the api contract, nothing more.
+
+  | The route answers | Success arm |
+  |---|---|
+  | a create: `{ id }` | `Order id o => …` |
+  | nothing (204): a delete, a void operation or handler, most workflow starts | `Ok => …` |
+  | a declared value: a handler's or a workflow `create`'s result | `Receipt r => …`, `int n => …` |
+  | a declared union `T or E` | one arm per variant |
+  | `T?` | `T t => …`; `else` also runs when the value is absent |
+
+  Another type is refused (`loom.match-unknown-variant`). A read is not awaited: it goes in
+  a `QueryView`. These run on React with the `shadcn` pack; the frozen frontends await
+  aggregate operations only, and refuse the others (`loom.target-frozen-unsupported`).
+
+```ddd
+action place() {
+  match await SalesApi.createOrder(code: code) {
+    Order id o => { navigate(OrderDetail(o)) }
+    else => { message := "Not placed" }
+  }
 }
-if (refused) { setMessage("Refused"); } else { sonnerToast.success("Cancelled"); }
+action book() {
+  match await SalesApi.startBook(seats: 2) {
+    Receipt r => { message := `Booked {string(r.number)}` }
+    SoldOut s => { message := `{string(s.left)} left` }
+  }
+}
 ```
-- An `else` arm is the catch-all; it may replace the error arms entirely if you
-  don't need to distinguish them.
+
+```tsx
+const place = useAction(async () => {
+  let answer: { value: Awaited<ReturnType<typeof createOrder.mutateAsync>> } | undefined;
+  try {
+    answer = { value: await createOrder.mutateAsync({ code: code }) };
+  } catch {
+    // `else` below answers every failure.
+  }
+  if (answer) {
+    const o = answer.value.id;
+    navigate(("/orders/" + String(o)));
+  } else {
+    setMessage("Not placed");
+  }
+});
+```
+
+  A create and a delete go out through the hooks of the aggregate's api module. Every other
+  one has a `useSend<Operation>` hook in `src/api/routes.ts`, which reads the page's loaded
+  queries again after the write.
+
+- **A store action awaits the same way.** It names the record it acts on, since a store has
+  no route id. A page runs it like any store action (`onClick: Cart.checkout`), and the
+  button waits with it. On React with the `shadcn` pack it is a hook beside the store
+  (`useCartCheckout` in `src/stores/cart.ts`), and its arms write the store's fields as they
+  are when the answer comes back. The frozen frontends refuse it.
+
+```ddd
+store Cart {
+  state { note: string = "" }
+  action checkout(id: Order id) {
+    match await SalesApi.placeOrder(id: id) {
+      Ok => { note := "Placed" }
+      else => { note := "Not placed" }
+    }
+  }
+}
+```
+
+- **An arm runs only for the failure it names.** `else` runs for every failure no arm
+  names: an error of the operation without an arm, a refusal (401, 403, 422), a version
+  conflict, a 500, a request that never reached the server. Without `else`, such a
+  failure shows the message a refused button shows, and no arm runs.
+- `else` may replace the error arms entirely if you don't need to distinguish them.
+- **An action that awaits runs once at a time.** Starting it again while it waits does
+  nothing, and the button that starts it is disabled and marked `aria-busy` until the
+  answer is there. That includes a button that starts it through another action, and one
+  in a component that takes the action as a parameter.
 
 ### Generated output — client-side (React/Vue/Svelte/Angular)
 
@@ -152,21 +256,29 @@ and a result-`Msg` arm branches on the variant tag — the F#/Elmish equivalent 
 the JS try/catch/switch below.
 
 ```tsx
-const confirm = async () => {
-  let result: ConfirmOrderResponse;
+const confirm = useAction(async () => {
+  let result: ConfirmOrderResponse | undefined;
   try {
-    result = await orderConfirm.mutateAsync({});
+    result = await confirmOrder.mutateAsync({});
   } catch (e) {
-    if (e instanceof ApiError) {
-      result = { ...(e.body as Record<string, unknown>), type: "Rejected" } as ConfirmOrderResponse;
-    } else { throw e; }
+    const problem = (e instanceof ApiError ? e.body : undefined) as Record<string, unknown> | undefined;
+    if (problem?.type === "/errors/rejected") {
+      result = { ...problem, type: "Rejected" } as ConfirmOrderResponse;
+    } else {
+      showRefusalToast(e);            // with an `else` arm: nothing here, and a `default:` below
+    }
   }
-  switch (result.type) {
+  switch (result?.type) {
     case "Order":    { const o = result; setMessage(o.code); break; }
     case "Rejected": { const r = result; setMessage(r.reason); break; }
   }
-};
+});
+
+<Button onClick={confirm} disabled={confirm.busy} aria-busy={confirm.busy}>Confirm</Button>
 ```
+
+`useAction` is `src/platform/use-action.ts` in the generated project. This is React on
+the `shadcn` pack; the frozen frontends keep the form they had.
 
 The backend maps an error variant to an RFC-7807 ProblemDetails whose `type` is
 the error URI (the tag is clobbered), but the fields survive — so the caught body
@@ -216,12 +328,12 @@ action confirm() {
 ```
 
 ```tsx
-} catch (e) {
-  if (e instanceof ApiError) {
-    const t = (e.body as Record<string, unknown>)?.type;
-    const tag = t === "/errors/rejected" ? "Rejected" : "Blocked";
-    result = { ...(e.body as Record<string, unknown>), type: tag } as ConfirmOrderResponse;
-  } else { throw e; }
+if (problem?.type === "/errors/rejected") {
+  result = { ...problem, type: "Rejected" } as ConfirmOrderResponse;
+} else if (problem?.type === "/errors/blocked") {
+  result = { ...problem, type: "Blocked" } as ConfirmOrderResponse;
+} else {
+  showRefusalToast(e);
 }
 ```
 
@@ -273,6 +385,31 @@ export default function Account() {
 
 Frozen targets refuse it with `loom.target-frozen-unsupported`.
 
+## signIn()
+
+`signIn()` starts the sign-in and comes back to the page it was called on. It takes
+no arguments and stands where `signOut()` does (`loom.action-sign-in`). It is for a
+[public page](auth.md#public-pages), where nobody may be signed in; every other page
+asks for sign-in by itself.
+
+```ddd
+component Account() {
+  action enter() { signIn() }
+  action leave() { signOut() }
+  body: currentUser == null ? Button { "Sign in", onClick: enter }
+                            : Button { "Sign out", onClick: leave }
+}
+```
+
+```tsx
+import { signIn, signOut } from "../auth/session";
+
+export default function Account() {
+  const currentUser = (useOptionalSession()?.user ?? null) as Record<string, any> | null;
+  const enter = () => { signIn(); };
+  …
+```
+
 ## The effect marker
 
 A **bare** (un-`await`ed) remote mutating call in an action body has an invisible
@@ -286,7 +423,7 @@ action confirm() {
 ```
 
 Reads (`byId`, finders), sibling-action calls, pure helpers, and view-effects
-(`navigate` / `toast` / `signOut`) are **not** flagged.
+(`navigate` / `toast` / `signOut` / `signIn`) are **not** flagged.
 
 ## A lost race (409)
 
@@ -295,6 +432,13 @@ A form (`CreateForm`, `OperationForm`, `WorkflowForm`) shows the server's messag
 on the form, and the user reloads and submits again. A `match await` action does
 not tell a 409 apart from the operation's own error, so use a form where a lost
 race has to be reported.
+
+## A lost answer
+
+A press after an answer was lost repeats the request, so the operation runs once
+([ch. 16](language-reference/16-ui-walker-primitives.md#what-a-pages-write-is-about)).
+If an argument changed in between and the first request turns out to have been
+saved, no arm runs: a toast says so, and the action ends there.
 
 ## Parameter defaults — `param: T = <expr>`
 

@@ -3,6 +3,7 @@ import { liveHostedContexts, withReadsBeforeWrites } from "../enrich/builtin-hos
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
+import { validateAbsentStateWrites } from "./checks/absent-state-write-checks.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
 import { validateAnonymousPrincipalReads } from "./checks/anonymous-principal-checks.js";
 import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
@@ -10,7 +11,6 @@ import {
   validateApiHttpStatuses,
   validateApplicationHandlers,
   validateDeployableOrigins,
-  validateRouteBuiltinPaths,
   validateRoutes,
   validateServedApiContexts,
   validateServedRouteDuplicates,
@@ -45,7 +45,7 @@ import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
 import { validateEventLogStarts } from "./checks/eventlog-start-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
-import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
+import { validateFrozenTargets, warnExperimentalTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
 import { validateHandlerUnionAnswer } from "./checks/handler-union-answer-checks.js";
@@ -57,11 +57,14 @@ import {
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
+import { validateLateWidenedReads } from "./checks/late-widened-read-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
 import {
   validateBrokerEventMasks,
   validateExposures,
   validateHiddenRowFields,
+  validateMaskedRefusals,
+  validateMaskedRowPredicates,
   validateMaskedRowReads,
   validateMaskSinks,
   validateMigrationMasks,
@@ -81,12 +84,15 @@ import { validateObservers } from "./checks/observe-checks.js";
 import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
 import { validateOrglessGates } from "./checks/orgless-gate-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
+import { validatePartListOrder } from "./checks/part-order-checks.js";
 import { validatePermissionRefs } from "./checks/permission-ref-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
+import { validatePlatformPaths } from "./checks/platform-path-checks.js";
 import { validatePortBindings, validatePortContext } from "./checks/port-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
 import { validateProjectionForeignSources } from "./checks/projection-foreign-source-checks.js";
 import { validateProjectionReadGates } from "./checks/projection-read-gate-checks.js";
+import { validatePublicPages } from "./checks/public-page-checks.js";
 import {
   validatePolicyReadGates,
   validateProjectionGates,
@@ -127,7 +133,8 @@ import {
   validateSensitiveServed,
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
-import { validateSignOutAuth } from "./checks/sign-out-checks.js";
+import { validateServicePrincipalGates } from "./checks/service-principal-gate-checks.js";
+import { validateSessionEffectAuth } from "./checks/session-effect-checks.js";
 import { validateSnapshotCalls } from "./checks/snapshot-checks.js";
 import { validateStores } from "./checks/store-checks.js";
 import {
@@ -360,7 +367,6 @@ function validateLoomModelIn(
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
     validateServedRouteDuplicates(sys, diags);
-    perTenancy(sys, diags, validateRouteBuiltinPaths);
     validateRateLimitReach(sys, diags);
     // A custom `design:` pack is loaded and checked here, when the host can
     // read it — the loader would otherwise be the first to find its defects.
@@ -416,14 +422,17 @@ function validateLoomModelIn(
     // the capability table (`src/util/target-capabilities.ts`).
     perTenancy(sys, diags, validateTargetCapabilities);
     perTenancy(sys, diags, validateFrozenTargets);
+    warnExperimentalTargets(sys, diags);
     perTenancy(sys, diags, validateBrokerEventMasks);
     perTenancy(sys, diags, validateAnonymousRoutes);
+    validatePlatformPaths(sys, diags);
     perTenancy(sys, diags, validateDisclosures);
     perTenancy(sys, diags, validateAnonymousPrincipalReads);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);
-    validateSignOutAuth(sys, diags);
+    validateSessionEffectAuth(sys, diags);
+    validatePublicPages(sys, diags);
     validateUiBodyStatementKinds(sys, diags);
     validateUiBodyRules(sys, diags);
     validateUiBodyVocabulary(sys, diags);
@@ -550,6 +559,7 @@ function validateLoomModelIn(
     validatePersistedTableCollisions(c, diags);
     validateReservedTableNames(c, diags);
     validateEntityPartParams(c, diags);
+    validatePartListOrder(c, diags);
     validateResponseRecords(c, diags);
     validateAggregateTestBodies(c, diags);
     validateTestStatementVocabulary(c, diags);
@@ -611,11 +621,14 @@ function validateLoomModelIn(
       reactorReach(rawSystemOf.get(c)),
       member?.context === c ? member.aggregate.name : undefined,
     );
+    validateServicePrincipalGates(withReadsBeforeWrites(c, live), host, diags);
     validateSeedGates(c, diags);
     validateObserverGates(c, diags);
     // `ignoring tenantOwned` widens a read; it admits no write outside a
     // tenant block.
     validateCrossTenantWrites(c, diags);
+    // Such a read sees committed rows only, so it comes before the first write.
+    validateLateWidenedReads(c, host, diags);
     validateCurrentUserScope(c, diags);
     validateFieldDefaults(c, diags);
     validateContainmentCycles(c, diags);
@@ -641,7 +654,9 @@ function validateLoomModelIn(
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateFieldMask(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
-    validateMaskSinks(c, diags);
+    validateMaskSinks(c, systemOfContext.get(c), diags);
+    validateMaskedRefusals(c, systemOfContext.get(c), diags);
+    validateMaskedRowPredicates(c, systemOfContext.get(c), diags);
     validateSecretFilters(c, systemOfContext.get(c), diags);
     validateProjectionMaskReads(c, systemOfContext.get(c), diags);
     validateMaskedRowReads(c, diags);
@@ -713,6 +728,7 @@ function validateLoomModelIn(
   // archetype slot.  IR-level so it covers every frontend at once.
   validateUiPageIdentity(loom, diags);
   validateStores(loom, diags);
+  validateAbsentStateWrites(loom, diags);
   // `if` STATEMENT placement (M-FT.11): the four spine backends render it; an
   // elixir-hosted context and every ui body are refused here rather than
   // silently dropped by an emitter.

@@ -9,6 +9,7 @@
 system OrglessGate {
   roles { admin }
   user { id: string  tenantId: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Ops {
     tenancy using Org

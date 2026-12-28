@@ -139,7 +139,7 @@ export interface StorageIR {
    *  `secret(handle)` for a future secrets-manager binding, or
    *  `literal("…")` for a hard-coded URL.  Optional in v1. */
   connection?: ConnectionSourceIR;
-  /** Generic vendor-parameter map (region, bucket, vhost, …), validated
+  /** Generic vendor-parameter map (region, bucket, baseUrl, …), validated
    *  per sourceType against the registry config schema.  Empty when the
    *  storage declares no `config { … }`. */
   config: readonly ConfigEntryIR[];
@@ -276,15 +276,15 @@ export interface ClaimMappingIR {
   path: string;
 }
 
-/** Fully-resolved OIDC endpoint config.  Provider presets
- *  (`keycloak` / `google` / …) are resolved into this record during
- *  lowering so backends never special-case provider names — they
- *  always consume concrete endpoints. */
+/** Fully-resolved OIDC endpoint config: what the model writes, else what a
+ *  `provider:` reads from the environment.  Backends never special-case a
+ *  provider name. */
 export interface OidcConfigIR {
   issuer?: AuthValueIR;
   clientId?: AuthValueIR;
   clientSecret?: AuthValueIR;
-  audience?: AuthValueIR;
+  /** The value a token's `aud` must carry: `audience:`, else the environment. */
+  audience: AuthValueIR;
   scopes: string[];
 }
 
@@ -294,15 +294,12 @@ export interface OidcConfigIR {
  *  token verifier (filling the existing per-backend verifier seam) and
  *  the `/auth/*` redirect handshake — Loom owns no auth runtime. */
 export interface AuthIR {
-  /** Provider preset name as written in source (`keycloak` / `custom`
-   *  / `google` / …).  `undefined` when only a raw `oidc { ... }` block
+  /** Provider name as written in source (`keycloak` / `custom` / …).  `undefined` when only a raw `oidc { ... }` block
    *  was given.  Already resolved into `oidc`; retained for emission
    *  hints (e.g. the bundled dev Keycloak). */
   provider?: string;
   /** Resolved endpoints (preset ⊕ explicit `oidc { ... }` overrides). */
   oidc: OidcConfigIR;
-  /** How the app holds the post-login session. */
-  sessions: "cookie" | "jwt";
   /** IdP-claim → user-field projections. */
   claims: ClaimMappingIR[];
   /** Default-deny posture.  `denyByDefault` (the language default since

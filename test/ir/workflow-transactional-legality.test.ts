@@ -17,14 +17,14 @@ const ctx = (wf: string) =>
 describe("workflow transactional legality", () => {
   it("accepts a transactional workflow with no continuations", async () => {
     const { errors } = await parseString(
-      ctx(`workflow Place transactional { create(x: int) { let y = x } }`),
+      ctx(`workflow Place transactional: default { create(x: int) { let y = x } }`),
     );
     expect(errors).toEqual([]);
   });
 
   it("accepts a transactional workflow with an on(...) reactor", async () => {
     const { errors } = await parseString(
-      ctx(`workflow Held transactional {
+      ctx(`workflow Held transactional: default {
         orderId: Order id
         on(paid: PaymentReceived) by paid.order { let z = paid.amount }
       }`),

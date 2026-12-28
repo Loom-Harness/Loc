@@ -16,8 +16,6 @@ import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "./principal.js";
 export const RUNTIME_HEADERS = {
   /** The shared secret the test-reset route requires. */
   testResetToken: "x-test-reset-token",
-  /** The dev-stub principal a caller asserts while `DEV_AUTH=1`. */
-  devClaims: "x-dev-claims",
   /** The RabbitMQ retry counter a consumer stamps on a re-published message.
    *  RabbitMQ's own `x-delivery-count` (quorum queues) is a different counter. */
   deliveryAttempts: "x-delivery-attempts",
@@ -27,7 +25,14 @@ export const RUNTIME_HEADERS = {
   /** The effect key a mutating call carries; the callee answers each key once
    *  (`src/ir/plan/effect-key.ts`). */
   idempotencyKey: "idempotency-key",
+  /** Whose session it is.  `/auth/me` answers it, a page sends it back, and the
+   *  api refuses a request of a page another user of the browser opened. */
+  sessionUser: "x-session-user",
 } as const;
+
+/** The query parameter an event stream names its page's user in: a browser opens
+ *  one without headers (`RUNTIME_HEADERS.sessionUser` elsewhere). */
+export const SESSION_USER_PARAM = "sessionUser";
 
 /** Headers a route's binding block may not name, on the request or the reply
  *  side: the runtime reads or writes them itself (credentials, the tenant switch,
@@ -68,8 +73,6 @@ export const RUNTIME_ENV = {
   secureTransport: "SECURE_TRANSPORT",
   /** Serves the OpenAPI UI. */
   openapiUi: "OPENAPI_UI",
-  /** `1` turns on the dev-stub verifier (every request is a built-in identity). */
-  devAuth: "DEV_AUTH",
   /** Names the seed datasets applied at first boot. */
   seed: "SEED_DATA",
   /** The database the generated Java integration tests run against — not
@@ -91,6 +94,9 @@ export const RUNTIME_ENV = {
   maxBodyBytes: "MAX_BODY_BYTES",
   /** The largest file upload in bytes. */
   maxUploadBytes: "MAX_UPLOAD_BYTES",
+  /** The internal hosts `fetchOutside` may call: comma-separated, each `host`
+   *  or `host:port`. */
+  outsideFetchAllow: "OUTSIDE_FETCH_ALLOW",
 } as const;
 
 /** The scrape token the generated compose stack sets on each live backend and

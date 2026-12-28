@@ -41,6 +41,8 @@ describe("runtime kit census", () => {
       if (f.startsWith("platform/outbox/")) continue;
       // The batch helpers ship with a drizzle project; checked below.
       if (f === "platform/batch.ts") continue;
+      // The guarded fetch ships with a project that binds an adapter; checked below.
+      if (f === "platform/fetch-outside.ts") continue;
       // The test clock ships with a model whose tests move time; its
       // verbatim-copy check is in test/ir/test-clock.test.ts.
       if (f === "platform/test-clock.ts") continue;
@@ -86,7 +88,7 @@ describe("runtime kit census", () => {
       if (f === "platform/auth/session-cookie.ts") continue;
       // `serve()` ships with a project that has a route, and the writer of a
       // `reply { }` block with one that has such a block; both are checked below.
-      if (f === "platform/route.ts" || f === "platform/reply.ts") continue;
+      if (["route", "known-input", "reply"].some((n) => f === `platform/${n}.ts`)) continue;
       // The row marks, the wait for an act and the unit of work ship with the gates
       // modules (`src/generator/typescript/gates-builder.ts`); their verbatim-copy
       // check is below.
@@ -133,11 +135,23 @@ describe("runtime kit census", () => {
     expect(files.get("d/platform/route.ts")).toBe(
       readFileSync(join(root, "platform/route.ts"), "utf8"),
     );
+    expect(files.get("d/platform/known-input.ts")).toBe(
+      readFileSync(join(root, "platform/known-input.ts"), "utf8"),
+    );
     expect(files.has("d/platform/reply.ts")).toBe(false);
     for (const f of ["row", "gate", "work"])
       expect(files.get(`d/platform/${f}.ts`)).toBe(
         readFileSync(join(root, `platform/${f}.ts`), "utf8"),
       );
+  });
+
+  it("the guarded fetch ships verbatim, and only with an adapter to call it", async () => {
+    const ported = await generateCorpusCase("ports", "node");
+    expect(ported.get("d/platform/fetch-outside.ts")).toBe(
+      readFileSync(join(root, "platform/fetch-outside.ts"), "utf8").replaceAll("~/platform/", "./"),
+    );
+    const other = await generateCorpusCase("route-reply", "node");
+    expect(other.has("d/platform/fetch-outside.ts")).toBe(false);
   });
 
   it("the `reply { }` writer ships verbatim with a route that has one", async () => {
@@ -227,7 +241,7 @@ describe("runtime kit census", () => {
     expect((await model("string")).has("d/platform/json-value.ts")).toBe(false);
   });
 
-  it("the cookie origin check ships verbatim, and is mounted, with an OIDC sign-in only", async () => {
+  it("the cookie origin check ships verbatim, and is mounted, with a sign-in only", async () => {
     const model = (auth: string) => `system S {
   user { id: string }
   ${auth}
@@ -237,7 +251,7 @@ describe("runtime kit census", () => {
   api A has routes(of: D)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000  auth: required }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000  ${auth && "auth: required"} }
 }
 language Domain { term T { plural: Ts } }`;
     const file = "d/platform/auth/cookie-origin.ts";
@@ -265,14 +279,13 @@ language Domain { term T { plural: Ts } }`;
     expect(app.indexOf("cookieOriginGuard())")).toBeLessThan(
       app.indexOf('app.use("*", authMiddleware)'),
     );
-    const stub = await generateSystemFiles(model(""));
-    for (const f of [oidc, stub])
-      expect(f.get("d/platform/auth/session-cookie.ts")).toBe(
-        readFileSync(join(root, "platform/auth/session-cookie.ts"), "utf8"),
-      );
-    expect(stub.has(file)).toBe(false);
-    expect(stub.has(provider)).toBe(false);
-    expect(stub.get("d/host/app.ts")).not.toContain("cookieOriginGuard");
+    const cookie = "d/platform/auth/session-cookie.ts";
+    expect(oidc.get(cookie)).toBe(
+      readFileSync(join(root, "platform/auth/session-cookie.ts"), "utf8"),
+    );
+    const open = await generateSystemFiles(model(""));
+    for (const f of [file, provider, cookie]) expect(open.has(f)).toBe(false);
+    expect(open.get("d/host/app.ts")).not.toContain("cookieOriginGuard");
   });
 
   it("the kit is checked against the versions a generated project installs", () => {

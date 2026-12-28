@@ -12,6 +12,7 @@ system Sales {
     id: string
     role: string
   }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
     context Sales has handlers {
@@ -27,7 +28,7 @@ system Sales {
       }
 
       // Guard references currentUser → run/run_inner thread current_user.
-      workflow approveOrder transactional {
+      workflow approveOrder transactional: default {
         create(orderId: Order id) requires currentUser.role == manager {
           send ConfirmOrder { id: orderId }
         }
@@ -35,7 +36,7 @@ system Sales {
 
       // Body never names currentUser but calls the gated `confirm` op → must
       // still thread current_user so the op call resolves at runtime.
-      workflow autoConfirm transactional {
+      workflow autoConfirm transactional: default {
         create(orderId: Order id) {
           send ConfirmOrder { id: orderId }
         }

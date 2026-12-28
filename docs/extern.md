@@ -305,6 +305,11 @@ the missing stubs and never touches an existing file.  Nothing inside the file
 and nothing in the output records it — the file's existence is the whole state
 ([`tools.md`](tools.md#regeneration-what-generate-reads-writes-and-leaves)).
 
+On React with the `shadcn` pack the frontend modules are hatch files too: the
+`component … extern from` and `frame: extern from` modules, and the
+`function … extern from` modules (one export per declaration of a path, each
+typed by its generated signature and throwing until it is written).
+
 ## Java (Spring Boot / JPA)
 
 Java uses the same **co-located domain extension point** as Elixir — the extern
@@ -532,6 +537,11 @@ The act asks the write row rules (`allow write own on Order`) as well, however t
 the row: `findById`, `all` and an `ignoring` find answer rows the caller may only read, and
 `shipOrder` answers 404 for those, as the generated route does.
 
+Call an `ignoring tenantOwned` find before the body's first write. After one it would also
+answer the rows this transaction has not committed; in a `.ddd` body that order is
+[refused](tenancy.md#ignoring-and-the-tenant-filter), and in hand-written code nothing
+checks it.
+
 A `queryHandler` reads: its repositories have their reads alone, and its `ctx` has no
 `work`, so it can neither act on a row nor store one. A body that writes does not compile
 there, and belongs in a `commandHandler`:
@@ -649,6 +659,11 @@ context's repositories on the handler's transaction, so tenant scope, row rules
 and audit apply to every write as in a generated body; an error thrown by the
 body rolls the transaction back.
 
+A hand-written handler in a context with write rules (`write X requires …`, `allow write …`,
+`deny write …` or a share) is supported on `platform: node`; the frozen backends refuse it
+(`loom.target-frozen-unsupported`). There, an operation's own `requires` is asked by the
+generated route only: a body that calls the operation has to ask it.
+
 On node the unit of work lasts as long as the body. Three mistakes store nothing, and
 the log names them:
 
@@ -702,3 +717,74 @@ that, write a normal bodied `commandHandler` / `queryHandler`.
 It judges the `extern` implementations and every hand-written file they import, whatever the file is called. `--dry-run` and `--check` refuse as well; `--merge` only warns, because it is what brings a new stub into an old file. Nothing generated depends on what a hand-written file says.
 
 Hand-written code is trusted code: it runs in the app's own process and could build a caller of its own if it set out to, so neither this check nor the ones at run time are a sandbox. The check stops mistakes, not a determined author: `as any`, `as never` and a cast through a type of your own pass. It covers node only; the hand-written files of the other backends are not judged.
+
+### Calling an address a user typed in (node)
+
+A webhook a customer registers, an "import from this address" box, an HTTP step in a
+workflow: the server calls an address its caller chose. The server can reach what the
+caller cannot: other containers, the database host, a cloud metadata address such as
+`169.254.169.254` that hands out credentials. This is server-side request forgery (SSRF).
+Checking the host name is not enough, because a public name can resolve to an internal
+address, resolve differently the second time, or redirect to one.
+
+Every node project that binds an adapter gets `fetchOutside` in
+`platform/fetch-outside.ts`. Call it in the adapter for any address that came from
+outside, and return a refusal as the port's declared error:
+
+```ddd
+error AddressRefused { reason: string }
+payload Delivered { status: int }
+port Webhooks {
+  effect deliver(url: string, body: string): Delivered or AddressRefused
+}
+```
+
+```ts
+// adapters/http-webhooks.ts — yours
+import { fetchOutside } from "../platform/fetch-outside";
+import type { Billing$Webhooks, HttpWebhooksSettings } from "../platform/resources/ports";
+
+export function httpWebhooks(_settings: HttpWebhooksSettings): Billing$Webhooks {
+  return {
+    async deliver(url, body, opts) {
+      const answer = await fetchOutside(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": opts.idempotencyKey },
+        body,
+      });
+      if (answer.refused) return { type: "AddressRefused", reason: answer.refused };
+      return { type: "Delivered", status: answer.response.status };
+    },
+  };
+}
+```
+
+| `answer.refused` | When |
+| --- | --- |
+| `invalid-url` | not a URL, not `http` or `https`, or one with a user name or password |
+| `internal-address` | the host is, or resolves to, a loopback, private, link-local, shared or reserved address, in IPv4 or IPv6, or Azure's host address `168.63.129.16` |
+| `too-many-redirects` | more redirects than `redirects` allows |
+| `too-large` | the answer is longer than `maxBytes` |
+
+- The connection goes to the address that was checked; the name is not resolved again.
+- A redirect is not followed: the 3xx is the answer. `redirects: n` follows up to `n`,
+  each checked like the first address. On the way to another origin only `accept`,
+  `accept-language`, `content-type` and `user-agent` are kept, so no key or token goes along;
+  a 307 or 308 does send the body again, as `fetch` does.
+- `timeoutMs` is 8 seconds and `maxBytes` 1 MB unless you say otherwise. `answer.response`
+  has `status`, `headers`, `bytes`, `text()` and `json()`, the body already read.
+- A server that cannot be reached, or is too slow, throws, so the port call answers 502.
+- A refusal and a call that throws answer differently, which tells a user which internal
+  names exist. An adapter that shows its users the reason should show one text for both.
+- Each refusal is logged as `outside_fetch_refused` with the reason and the host.
+
+`OUTSIDE_FETCH_ALLOW` names the internal hosts a deployment allows on purpose, separated by
+commas, each `host` or `host:port` exactly as the address spells it. It is empty by default,
+and compose passes it through. Every user can then reach those hosts, so keep it short.
+
+A plain `fetch` stays right for an address the model or the deployment sets, such as an
+adapter's `baseUrl`. Nothing stops an adapter from calling `fetch` with a user's address, so
+also limit where the container may connect, with a network policy in the cluster: it covers
+the call someone forgot. It also covers the deployment's own public address, which counts as
+public here, so a user can have the server call its own public URL.
+<!-- gate: `test/kit/node-fetch-outside.test.ts`, `test/fixtures/corpus/ports.ddd` -->

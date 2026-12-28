@@ -29,6 +29,7 @@ async function diagnose(
 const folded = (tenancy: boolean): string => `
 system R {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     ${tenancy ? "tenancy using Org" : ""}
     context C has handlers {
@@ -39,7 +40,7 @@ system R {
         operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
       }
       channel Ev { carries: Paid  retention: ephemeral }
-      projection Totals keyed by acct {
+      projection Totals key: acct {
         acct: Acct id
         paid: int
         on(e: Paid) { paid := e.amount }
@@ -64,6 +65,7 @@ describe("a folded projection under a tenancy", () => {
 const crossContext = (ignoring: string): string => `
 system F3 {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Organization
     context Orders has handlers {

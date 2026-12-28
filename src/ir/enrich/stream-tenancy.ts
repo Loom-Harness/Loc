@@ -26,6 +26,7 @@
 // The fact is DERIVED, never stamped: a pure function of the aggregate's
 // `capabilities`, `persistedAs`, `contextStamps` and read scope.
 
+import { RUNTIME_ROW_TENANT } from "../../util/tenant-names.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -33,27 +34,44 @@ import type {
   EventIR,
 } from "../types/loom-ir.js";
 import type { AggPool } from "../util/inheritance.js";
-import {
-  eventsCarryRowTenant,
-  hasTenantOwned,
-  TENANT_OWNED_TENANT_ID_FIELD,
-} from "../util/tenant-stance.js";
+import { tenantField, tenantFieldName } from "../util/tenant-field.js";
+import { eventsCarryRowTenant, hasTenantOwned } from "../util/tenant-stance.js";
 import { type ReadRestriction, type ReadScopeOptions, readScopeFor } from "./read-scope.js";
 
 /** One tenant metadata slot of a stored event: the aggregate field it folds
  *  into and the event-log column that stores it. */
 export interface StreamTenantMetadataField {
-  /** The `tenantOwned` field on the aggregate (`tenantId`). */
+  /** The tenant field of the aggregate, and the property of the stored event. */
   field: string;
   /** The event-log column (`tenant_id`). */
   column: string;
 }
 
-/** The tenant metadata every stored event of a tenant-scoped stream carries,
- *  in column order: the owning tenant alone (D-TENANCY-FLAT). */
-export const STREAM_TENANT_METADATA: readonly StreamTenantMetadataField[] = [
-  { field: TENANT_OWNED_TENANT_ID_FIELD, column: "tenant_id" },
+const metadataIn = (field: string): readonly StreamTenantMetadataField[] => [
+  { field, column: "tenant_id" },
 ];
+
+/** The tenant metadata of a row no aggregate declares (a fold's, a workflow
+ *  instance's), in column order: the owning tenant alone (D-TENANCY-FLAT). */
+export const STREAM_TENANT_METADATA = metadataIn(RUNTIME_ROW_TENANT);
+
+/** The tenant metadata every stored event of the tenant-scoped stream of `agg`
+ *  carries, under the aggregate's own field name: the tenancy read restriction
+ *  lowers over the log unchanged. */
+export function streamTenantMetadata(
+  agg: Pick<AggregateIR, "name" | "fields">,
+): readonly StreamTenantMetadataField[] {
+  return metadataIn(tenantFieldName(agg));
+}
+
+/** The tenant metadata of `ctx`'s event log, whose rows several streams share:
+ *  that of its tenant-scoped streams, which agree on the field. */
+export function eventLogTenantMetadata(
+  ctx: Pick<BoundedContextIR, "aggregates">,
+): readonly StreamTenantMetadataField[] {
+  const stream = ctx.aggregates.find(isTenantScopedStream);
+  return stream ? streamTenantMetadata(stream) : STREAM_TENANT_METADATA;
+}
 
 /** The stream-tenancy fact of one event-sourced `tenantOwned` aggregate. */
 export interface StreamTenancy {
@@ -69,8 +87,6 @@ export interface StreamTenancy {
   restrictions: readonly ReadRestriction[];
 }
 
-const METADATA_FIELDS = new Set(STREAM_TENANT_METADATA.map((m) => m.field));
-
 /** True when `agg` is event-sourced and `tenantOwned` — its stream carries
  *  tenant metadata. */
 export function isTenantScopedStream(agg: Pick<AggregateIR, "persistedAs" | "capabilities">) {
@@ -78,13 +94,13 @@ export function isTenantScopedStream(agg: Pick<AggregateIR, "persistedAs" | "cap
 }
 
 /** True when `a` is the `tenantOwned` capability's own stamp assignment
- *  (`tenantId`) on a `tenantOwned` aggregate — the
+ *  (the tenant field) on a `tenantOwned` aggregate — the
  *  tenancy stamp, as opposed to a lifecycle stamp such as `createdAt`. */
 export function isTenancyStampAssignment(
-  agg: Pick<AggregateIR, "capabilities">,
+  agg: Pick<AggregateIR, "fields" | "capabilities">,
   a: Pick<ContextStampAssignmentIR, "field">,
 ): boolean {
-  return hasTenantOwned(agg) && METADATA_FIELDS.has(a.field);
+  return hasTenantOwned(agg) && a.field === tenantField(agg)?.name;
 }
 
 /** The stream-tenancy fact of `agg` (resolved within its context's aggregate
@@ -105,7 +121,7 @@ export function streamTenancyFor(
   const restrictions = readScopeFor(agg, pool, opts).restrictions.filter(
     (r) => r.kind === "tenancy" && r.bypassable,
   );
-  return { aggregate: agg.name, metadata: STREAM_TENANT_METADATA, stamp, restrictions };
+  return { aggregate: agg.name, metadata: streamTenantMetadata(agg), stamp, restrictions };
 }
 
 /** True when the context's `<ctx>_events` log carries tenant metadata
@@ -134,8 +150,8 @@ export function eventTenantMetadataFor(
   ctx: Pick<BoundedContextIR, "aggregates">,
   event: Pick<EventIR, "name">,
 ): readonly StreamTenantMetadataField[] | undefined {
-  const folds = ctx.aggregates.some(
+  const stream = ctx.aggregates.find(
     (a) => isTenantScopedStream(a) && (a.appliers ?? []).some((ap) => ap.event === event.name),
   );
-  return folds ? STREAM_TENANT_METADATA : undefined;
+  return stream && streamTenantMetadata(stream);
 }

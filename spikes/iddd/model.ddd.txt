@@ -26,7 +26,6 @@ system SaaSOvation {
       audience: "saasovation-api"
       scopes: ["openid", "profile"]
     }
-    sessions: jwt
     claims: { role: "role", permissions: "realm_access.roles", tenantId: "tenant_id", username: "preferred_username" }
   }
 
@@ -1273,7 +1272,7 @@ system SaaSOvation {
       }
 
       // BacklogItem.scheduleFor(release) + Release.schedule(item).
-      workflow scheduleBacklogItemForRelease transactional {
+      workflow scheduleBacklogItemForRelease transactional: default {
         create(item: BacklogItem id, release: Release id) requires currentUser.permissions.contains(permissions.scrumProductOwner) {
           let b = BacklogItem.get(item)
           let r = Release.get(release)
@@ -1284,7 +1283,7 @@ system SaaSOvation {
       }
 
       // BacklogItem.commitTo(sprint) + Sprint.commit(item).
-      workflow commitBacklogItemToSprint transactional {
+      workflow commitBacklogItemToSprint transactional: default {
         create(item: BacklogItem id, sprint: Sprint id) requires currentUser.permissions.contains(permissions.scrumTeamMember) {
           let b = BacklogItem.get(item)
           let s = Sprint.get(sprint)
@@ -1295,7 +1294,7 @@ system SaaSOvation {
       }
 
       // Sprint.uncommit(item) + BacklogItem.uncommitFromSprint().
-      workflow uncommitBacklogItemFromSprint transactional {
+      workflow uncommitBacklogItemFromSprint transactional: default {
         create(item: BacklogItem id, sprint: Sprint id) requires currentUser.permissions.contains(permissions.scrumTeamMember) {
           let b = BacklogItem.get(item)
           let s = Sprint.get(sprint)

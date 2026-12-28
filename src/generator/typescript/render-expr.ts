@@ -13,21 +13,25 @@ import type { BinOp, ExprIR, LiteralKind, TypeIR } from "../../ir/types/loom-ir.
 import { isPrincipalIsSystem } from "../../ir/util/system-principal.js";
 import { MONEY } from "../../util/builtin-type-names.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
+import { FILE_REF_TS } from "../../util/file-ref.js";
 import { intrinsicKey } from "../../util/intrinsics.js";
 import type { MoneyOp } from "../../util/money-algebra.js";
 import { escapeTsIdent, lowerFirst, workflowFnCamel } from "../../util/naming.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../util/target-identifiers.js";
 import { DURATION_UNIT_MS } from "../../util/temporal.js";
-import {
-  checkedBinaryKind,
-  checkedUnaryKind,
-  type IntegralKind,
-  NODE_INT_RANGE,
-} from "../_expr/checked-int.js";
+import { checkedBinaryKind, checkedUnaryKind, type IntegralKind } from "../_expr/checked-int.js";
 import { nullishOperand } from "../_expr/coalesce.js";
 import { tsCodePointLength } from "../_expr/code-point.js";
 import { collectionReceiver, jsCollectionRenderers } from "../_expr/js-collection-ops.js";
 import { jsIntrinsicRenderers } from "../_expr/js-intrinsics.js";
+import {
+  JS_LONG_INTRINSICS,
+  jsCheckedInt,
+  jsLongConvert,
+  jsLongLiteral,
+  jsLongOperands,
+  withLongSums,
+} from "../_expr/js-long.js";
 import { asRegexLiteral } from "../_expr/regex-literal.js";
 import {
   type LiveExprTarget,
@@ -350,7 +354,7 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   ternary: (cond, then, otherwise) => `${cond} ? ${then} : ${otherwise}`,
   // JS `??` evaluates the left once and narrows it for tsc.
   coalesce: (left, fallback) => `(${nullishOperand(left)} ?? ${nullishOperand(fallback)})`,
-  convert: (value, e) => renderTsConvert(e.target, e.from, value),
+  convert: (value, e) => jsLongConvert(value, e) ?? renderTsConvert(e.target, e.from, value),
   // Transparent i18n wrapper (M-T1.11) — drop the format, emit the operand.
   i18nFormat: (inner) => inner,
   // A5 temporal: a Loom duration value is plain MILLISECONDS (a `number`) on
@@ -450,12 +454,12 @@ export function renderTsExprWithMarks(e: ExprIR, ctx: TsRenderContext = DEFAULT)
 }
 
 /**
- * Render an explicit conversion expression (`string(age)`,
+ * Render a conversion that neither reads nor makes a `long`
+ * (`jsLongConvert`) (`string(age)`,
  * `money(decimalField)`, etc.) for the TS backend.  Per-(from,
  * target) pair so each emit matches the host idiom:
  *   string(x: number|bool)    → `String(x)`
  *   string(x: Decimal)        → `x.toString()`
- *   long(x: number)           → `x`                 (no distinction)
  *   decimal(x: number)        → `x`                 (no distinction)
  *   decimal(x: Decimal)       → `x.toNumber()`     (lossy, explicit)
  *   money(x: number)          → `new Decimal(x)`
@@ -475,8 +479,8 @@ function renderTsConvert(target: string, from: string | undefined, v: string): s
     if (from === "datetime") return `${v}.toISOString()`;
     return `String(${v})`;
   }
-  if (target === "long" || target === "decimal") {
-    // TS uses `number` for both int/long/decimal — conversion is a
+  if (target === "decimal") {
+    // TS uses `number` for both int and decimal — conversion is a
     // no-op unless the source is `Decimal` (money), in which case we
     // narrow with `.toNumber()` (lossy, intentional — only fires
     // when the user wrote `decimal(moneyValue)` explicitly).
@@ -495,6 +499,7 @@ function renderLiteral(lit: LiteralKind, value: string): string {
   if (lit === "now") return "new Date()";
   if (lit === "null") return "null";
   if (lit === "money") return toDecimal(JSON.stringify(value));
+  if (lit === "long") return jsLongLiteral(value);
   // int, decimal, bool — value stored as source-compatible string
   return value;
 }
@@ -611,7 +616,10 @@ function renderMember(recv: string, e: MemberExpr): string {
 // so the module finalizer imports it (and aliases it beside a model type
 // `Decimal`).  Exported so the intrinsic completeness test can pin that every
 // catalogue row has a TS arm.
-export const TS_INTRINSIC_RENDERERS = jsIntrinsicRenderers(T.Decimal);
+export const TS_INTRINSIC_RENDERERS = {
+  ...jsIntrinsicRenderers(T.Decimal),
+  ...JS_LONG_INTRINSICS,
+};
 
 function renderMethodCall(
   recv: string,
@@ -665,7 +673,7 @@ function renderMethodCall(
 // `orders.where(λ).count` means one thing in an aggregate `derived` and in a
 // page body — including the money / value-object equality special-cases the
 // arms carry.  `Decimal` is spelled through this backend's import symbol.
-const JS_COLLECTIONS = jsCollectionRenderers(T.Decimal);
+const JS_COLLECTIONS = withLongSums(jsCollectionRenderers(T.Decimal));
 export const TS_COLLECTION_RENDERERS: typeof JS_COLLECTIONS = {
   ...JS_COLLECTIONS,
   // TypeScript types a literal list as the union of the members written, and
@@ -913,6 +921,8 @@ function renderBinary(
   const list = listEqualityPlan(e);
   if (list) return renderListEquality(left, right, e.op, list);
   const plan = numericOpPlan(e);
+  if (plan.kind === "native" || plan.kind === "decimal-comparison")
+    [left, right] = jsLongOperands(left, right, e);
   switch (plan.kind) {
     case "null-test":
     case "native":
@@ -1035,16 +1045,11 @@ function renderMoneyOp(left: string, right: string, op: MoneyOp, ctx: TsRenderCo
   }
 }
 
-/** Range-check an integer `+ - *` result (RS-48).  `int` is bounded at int32;
- *  `long` at the declared safe-integer ceiling, past which a JS `number` has
- *  already lost precision — so an overflowing product is caught, never rounded.
- *  Self-contained (an inline arrow) so no file needs a helper import; it
- *  throws the `DomainError` every generated router already catches, carrying
- *  the arithmetic-overflow class code its answer names. */
+/** Range-check an integer `+ - *` result (RS-48).  It throws the `DomainError`
+ *  every generated router already catches, carrying the arithmetic-overflow
+ *  class code its answer names. */
 function tsCheckedInt(expr: string, kind: IntegralKind | null): string {
-  if (kind === null) return expr;
-  const { min, max } = NODE_INT_RANGE[kind];
-  return `((__v: number): number => { if (__v < ${min} || __v > ${max}) throw ${T.DomainError}.arithmeticOverflow(); return __v; })(${expr})`;
+  return kind === null ? expr : jsCheckedInt(expr, kind, `${T.DomainError}.arithmeticOverflow()`);
 }
 
 /** `datetime ==/!= datetime` by instant (B-13), or null to fall through.
@@ -1119,10 +1124,12 @@ const FLIPPED_ORDERING: Record<string, BinOp | undefined> = {
 
 const ORDERINGS: ReadonlySet<BinOp> = new Set(["<", "<=", ">", ">="]);
 
-/** A `string?` / `datetime?` / `date?` operand: no `numericOpPlan` arm covers
- *  its absent side. */
+/** A `string?` / `datetime?` / `date?` / `guid?` / enum `?` operand: no
+ *  `numericOpPlan` arm covers its absent side. */
 function isAbsentOrdered(t: TypeIR | undefined): boolean {
-  if (t?.kind !== "optional" || t.inner.kind !== "primitive") return false;
+  if (t?.kind !== "optional") return false;
+  if (t.inner.kind === "enum") return true;
+  if (t.inner.kind !== "primitive") return false;
   return ["string", "datetime", "date", "guid"].includes(t.inner.name);
 }
 
@@ -1289,9 +1296,10 @@ const TS_TYPE_TARGET: Omit<LiveTypeTarget, "union"> = {
   primitive(name) {
     switch (name) {
       case "int":
-      case "long":
       case "decimal":
         return "number";
+      case "long":
+        return "bigint";
       case "money":
         // Precise decimal — decimal.js's `Decimal` class, through its import
         // symbol (the module finalizer imports it, under an alias beside a
@@ -1317,7 +1325,7 @@ const TS_TYPE_TARGET: Omit<LiveTypeTarget, "union"> = {
         return "unknown";
       case "File":
         // Passive wire-only leaf — the fixed FileRef reference object.
-        return "{ url: string; key: string; contentType: string; size: number }";
+        return FILE_REF_TS;
       case "AuditEntry":
         // The entry record the history route serves (`audit/history.ts`).
         return TT.AuditEntry;

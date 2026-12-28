@@ -50,40 +50,47 @@ const CRON_FIELD_BOUNDS: ReadonlyArray<{ name: string; min: number; max: number 
   { name: "day-of-week", min: 0, max: 7 },
 ];
 
-/** Validate a single cron field value (a star, a step, a range, a number, or
- *  comma lists of those) against its numeric bounds.  Returns an error or null. */
-function checkCronField(
+/** Why a cron field is not one. */
+class CronError extends Error {}
+
+/** The numbers one cron field names.  A part is a star, a number or a range,
+ *  each with an optional step; a part is a comma list's element.  Throws
+ *  `CronError` with the reason when the field is not one. */
+function cronFieldValues(
   raw: string,
   bound: { name: string; min: number; max: number },
-): string | null {
+): ReadonlySet<number> {
+  const values = new Set<number>();
   for (const part of raw.split(",")) {
-    let body = part;
-    if (body.includes("/")) {
-      const [range, step] = body.split("/");
-      if (!/^[0-9]+$/.test(step)) return `${bound.name} step "/${step}" must be a positive integer`;
-      body = range;
+    const m = /^(?:\*|(\d+)(?:-(\d+))?)(?:\/(\d+))?$/.exec(part);
+    if (!m) {
+      throw new CronError(`${bound.name} value "${part}" is not a number, range, or step`);
     }
-    if (body === "*") continue;
-    if (body.includes("-")) {
-      const [lo, hi] = body.split("-");
-      if (!/^[0-9]+$/.test(lo) || !/^[0-9]+$/.test(hi))
-        return `${bound.name} range "${part}" is malformed`;
-      if (Number(lo) < bound.min || Number(hi) > bound.max) {
-        return `${bound.name} must be ${bound.min}-${bound.max}`;
-      }
-      continue;
+    const step = Number(m[3] ?? 1);
+    if (step === 0) throw new CronError(`${bound.name} step "/0" must be at least 1`);
+    const lo = Number(m[1] ?? bound.min);
+    // A number with a step counts on to the field's end: `5/10` is 5, 15, 25, …
+    const open = m[1] === undefined || (m[2] === undefined && m[3] !== undefined);
+    const hi = open ? bound.max : Number(m[2] ?? m[1]);
+    if (lo < bound.min || Math.max(lo, hi) > bound.max) {
+      throw new CronError(`${bound.name} must be ${bound.min}-${bound.max}`);
     }
-    if (!/^[0-9]+$/.test(body))
-      return `${bound.name} value "${part}" is not a number, range, or step`;
-    if (Number(body) < bound.min || Number(body) > bound.max) {
-      return `${bound.name} must be ${bound.min}-${bound.max}`;
+    if (lo > hi) {
+      throw new CronError(
+        `${bound.name} range "${part}" runs backwards (write "${lo}-${bound.max},${bound.min}-${hi}" to pass the end)`,
+      );
     }
+    for (let v = lo; v <= hi; v += step) values.add(v);
   }
-  return null;
+  return values;
 }
 
+/** The most days each month has, January first; February in a leap year. */
+const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
 /** Validate a cron expression (a 5-field expression or an `@nickname`).  Returns
- *  an error string (for `loom.timer-cadence`) or null when it is well-formed. */
+ *  an error string (for `loom.timer-cadence`) or null when it is well-formed and
+ *  names some time: a schedule that never comes stops a generated app at boot. */
 export function checkCron(expr: string): string | null {
   const trimmed = expr.trim();
   if (trimmed.startsWith("@")) {
@@ -95,9 +102,19 @@ export function checkCron(expr: string): string | null {
   if (fields.length !== 5) {
     return `must be a 5-field expression (minute hour day-of-month month day-of-week) or an @nickname`;
   }
-  for (let i = 0; i < 5; i++) {
-    const err = checkCronField(fields[i], CRON_FIELD_BOUNDS[i]);
-    if (err) return err;
+  let named: ReadonlySet<number>[];
+  try {
+    named = CRON_FIELD_BOUNDS.map((bound, i) => cronFieldValues(fields[i]!, bound));
+  } catch (err) {
+    if (err instanceof CronError) return err.message;
+    throw err;
+  }
+  // A day of the week beside the date is a second way to match, so only a date
+  // alone can be one that no month has.
+  const [, , days, months] = named;
+  const longest = Math.max(...[...months!].map((month) => DAYS_IN_MONTH[month - 1]!));
+  if (fields[4] === "*" && Math.min(...days!) > longest) {
+    return `never fires: no month it names has a day ${Math.min(...days!)}`;
   }
   return null;
 }

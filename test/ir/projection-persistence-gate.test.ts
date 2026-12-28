@@ -33,7 +33,7 @@ system Shop {
       }
       event OrderPlaced { orderRef: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
-      projection OrderBoard keyed by orderRef {
+      projection OrderBoard key: orderRef {
         orderRef: Order id
         status: BoardStatus
         on(e: OrderPlaced) { status := Placed }

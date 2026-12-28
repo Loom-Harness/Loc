@@ -2,7 +2,7 @@
 
 A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `is <Cap>` in its declaration header. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Six capabilities ship built in — `timestamped`, `attributed`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `optimisticallyConcurrent` (opt-in: a row-version check on every write) — alongside the `softDelete` / `crud` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
 
-> **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `SavePrecondition`, `SavePreconditionEvent`, `DeclHeader`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.macro-word-mismatch`, `loom.removed-with-header`, `loom.removed-implements`, `loom.capability-host-invalid`, `loom.capability-event-sourced`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.save-precondition-expr-invalid` / `-token-ambiguous` / `-unknown-error`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-authored`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
+> **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `SavePrecondition`, `SavePreconditionEvent`, `DeclHeader`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.macro-word-mismatch`, `loom.removed-with-header`, `loom.removed-implements`, `loom.capability-host-invalid`, `loom.capability-event-sourced`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.save-precondition-expr-invalid` / `-token-ambiguous` / `-unknown-error`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.ignoring-read-after-write`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-authored`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
 A `capability` is a *pure* mixin: its body is only `Property` / `FilterDecl` / `StampDecl` — never operations or structure (those stay macros, §[Relationship to macros](#relationship-to-macros)). Applying it is a pre-link, AST→AST splice in the macro expander, so everything downstream (scope, lower, enrich, validate, codegen) sees the spliced members as if hand-written. All examples are generated from one scratch `system` (`user { id  tenantId }`, `auth: required`, a `Sales.Order` and an `Inventory.Item`) once per backend pin; output is excerpted.
 
@@ -177,6 +177,25 @@ def _stamp_on_update(self) -> None:
 ```
 ::: end
 
+### Invariants on a stamped field
+
+An invariant that reads a field a `stamp onCreate` fills, itself or through a `derived` or a `function`, is checked against the stamped value: the create evaluates that stamp before it asserts, and the insert writes it. So a create the stamped value satisfies is accepted, and one it breaks is refused (422) before anything is stored. Node only; the frozen backends check the invariants first and refuse every such create.
+
+```ddd
+aggregate Ticket has crud {
+  title: string
+  desk: string managed
+  stamp onCreate { desk := currentUser.desk }
+  invariant deskIsKnown: desk == "north" || desk == "south"
+}
+```
+
+```ts
+// node — <context>/ticket.ts: the factory seeds the field, the constructor asserts
+const currentUser = (requestContext()?.currentUser ?? null) as User | null;
+return new Ticket({ …, desk: (currentUser ? currentUser.desk : undefined) ?? "" });
+```
+
 ### Stamps that read the aggregate
 
 A stamp belongs to its host: one declared on an aggregate (directly or through a capability it implements) stamps only that aggregate's rows, and a context-level stamp stamps every aggregate in the context. Because `this` is in scope, a stamp value may read the host's fields, derived values and `function`s; it is evaluated against the instance being persisted:
@@ -267,7 +286,7 @@ Validation:
 
 ## `observe` — a post-write observer
 
-`observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `command`, `currentUser` and `now()`. A failing observer fails the command.
+`observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `command`, `currentUser` and `now()`. A failing observer fails the command. A ternary, `match`, lambda or `Name { … }` in its `when` goes in parentheses, since the `{` after a gate opens the body.
 
 ```ddd
 aggregate Order is optimisticallyConcurrent {
@@ -589,7 +608,7 @@ static create(input: { subject: string; /* … */ parent?: Ids.OrderId | null })
 
 On a read the clause has exactly two homes: a query-time projection's `where` slot (*before* `join` / `group by` / `select`), and an inline repository read (`let xs = Agg.all(…) ignoring …`, `Agg.all(…) ignoring …`, `if let o = Agg.find(C) ignoring …`, `Agg.getBy(…) ignoring …`). `ignoring *` drops every capability filter on the aggregate; `ignoring A, B` drops exactly those capabilities'. The `let` form rides an ordinary postfix chain, so `group by o.status ignoring softDeletable` also *parses* — it would bind the clause to the grouping expression, where nothing reads it back, so any position other than the two above is `loom.ignoring-clause-placement`; naming a capability the aggregate lacks is `loom.filter-bypass-unknown-capability`, naming one that contributes no filter (`ignoring timestamped`) is `loom.filter-bypass-no-filter`. All five backends honour the bypass (EF `IgnoreQueryFilters`, a dropped Drizzle / SQLAlchemy / Ecto conjunct, a Hibernate `@FilterDef`/`@Filter` the read disables) — the per-backend output is in [chapter 10](10-repositories-and-queries.md#ignoring--capability-filter-bypass). A *principal* filter (`currentUser` in the predicate) rides the JPQL `@Query` on Java; a widened read there omits that conjunct from its query, so the bypass covers principal and non-principal filters alike.
 
-A read that drops the tenant floor draws the warning `loom.tenancy-filter-bypass`.
+A read that drops the tenant floor draws the warning `loom.tenancy-filter-bypass`. It sees committed rows only, so it comes before the first write of its transaction; after one it is an error (`loom.ignoring-read-after-write`, [`../tenancy.md`](../tenancy.md)).
 
 A `create(…)` call takes the clause too, and there it skips the named capability's stamp for that row. The call then sets every field the capability stamps (`loom.ignoring-create-missing-field`). A create cannot skip `tenantOwned` (`loom.ignoring-create-tenant`), and a `send` takes no clause (`loom.ignoring-send`).
 

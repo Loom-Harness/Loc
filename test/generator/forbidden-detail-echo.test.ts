@@ -1,31 +1,20 @@
-// Ruling D4 (eval-closure item #20): a 403's `detail` echoes the failed gate's
-// source ONLY under the dev-stub verifier.  With a real (OIDC) verifier the body
-// is the constant `Forbidden`, and the gate text stays in the server's
-// `forbidden` log line — before this, every backend told any caller the exact
-// predicate it failed (`Forbidden: currentUser.role == "agent"`), in production.
+// D-FORBIDDEN-DETAIL-DEV-ECHO: a 403's `detail` is the constant `Forbidden`: a failed gate's source is the
+// model's internals, so it stays in the server's `forbidden` log line.
 //
-// Each backend is pinned on BOTH halves, because either alone passes
-// vacuously: the OIDC system's response arm carries the constant, AND the
-// dev-stub system's arm still carries the gate text.  The log half is pinned
-// too — a redacted body with a redacted log would lose the predicate entirely.
+// Each backend is pinned on BOTH halves: the response arm carries the constant,
+// and the log call still records the gate text.  A redacted body with a redacted
+// log would lose the predicate entirely.
 
 import { describe, expect, it } from "vitest";
 import { calledText } from "../_helpers/called-files.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-const system = (platform: string, oidc: boolean) => `
+const system = (platform: string) => `
 system Helpdesk {
   roles { agent }
   user { id: string  role: string }
-  ${
-    oidc
-      ? `auth {
-    provider: keycloak
-    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }
-  }`
-      : ""
-  }
+  auth { provider: keycloak }
   subdomain Support {
     context Tickets has handlers {
       aggregate Ticket {
@@ -53,23 +42,15 @@ system Helpdesk {
   }
 }`;
 
-async function all(platform: string, oidc: boolean): Promise<string> {
-  const files = await generateSystemFiles(system(platform, oidc));
+async function all(platform: string): Promise<string> {
+  const files = await generateSystemFiles(system(platform));
   return calledText(files);
 }
 
-/** Per backend: the 403 response arm under a real verifier (constant detail),
- *  the same arm under the dev stub (echoed gate text), and the log call that
- *  keeps the gate text in both. */
-const ARMS: Record<string, { real: string[]; dev: string[]; log: string }> = {
+/** Per backend: the 403 response arm, and the log call that keeps the gate text. */
+const ARMS: Record<string, { real: string[]; log: string }> = {
   node: {
     real: [
-      'this.detail = "Forbidden";',
-      'return problem(403, "Forbidden", err.detail, "problem.forbidden");',
-    ],
-    // The gate is DSL source: no backend echoes it under the dev stub either
-    // (#4473, D4 amended).
-    dev: [
       'this.detail = "Forbidden";',
       'return problem(403, "Forbidden", err.detail, "problem.forbidden");',
     ],
@@ -77,49 +58,40 @@ const ARMS: Record<string, { real: string[]; dev: string[]; log: string }> = {
   },
   dotnet: {
     real: ['Problem(context, 403, "Forbidden", "Forbidden", traceId, "problem.forbidden");'],
-    dev: ['Problem(context, 403, "Forbidden", "Forbidden", traceId, "problem.forbidden");'],
     log: '"forbidden", forbidden.Message, 403',
   },
   java: {
     real: ['problem(403, "Forbidden", "Forbidden", "problem.forbidden", request), 403'],
-    dev: ['problem(403, "Forbidden", "Forbidden", "problem.forbidden", request), 403'],
     log: '"message", e.getMessage(), "status", 403',
   },
   python: {
     real: ['return problem(request, 403, "Forbidden", "Forbidden", code="problem.forbidden")'],
-    dev: ['return problem(request, 403, "Forbidden", "Forbidden", code="problem.forbidden")'],
     log: 'log("warn", "forbidden", message=str(err), status=403)',
   },
   elixir: {
     real: ['detail = if code == "problem.forbidden", do: "Forbidden", else: detail'],
-    dev: ['detail = if code == "problem.forbidden", do: "Forbidden", else: detail'],
     log: 'Logger.warning("forbidden", event: "forbidden", message: detail, status: status)',
   },
 };
 
-describe("403 detail echoes the gate only under the dev-stub verifier (ruling D4, #20)", () => {
+describe("403 detail never names the gate", () => {
   for (const [platform, arm] of Object.entries(ARMS)) {
-    it(`${platform}: a real verifier answers the constant, the dev stub echoes the gate`, async () => {
-      const real = await all(platform, true);
-      const dev = await all(platform, false);
-      for (const s of arm.real) expect(real, `${platform} (oidc) lacks: ${s}`).toContain(s);
-      for (const s of arm.dev) expect(dev, `${platform} (dev stub) lacks: ${s}`).toContain(s);
-      // The gate text still reaches the server log under both verifiers.
-      expect(real).toContain(arm.log);
-      expect(dev).toContain(arm.log);
-      // The thrown message itself is unchanged — it is what the log records.
-      expect(real).toContain('Forbidden: currentUser.role == \\"agent\\"');
+    it(`${platform}: answers the constant, and logs the gate`, async () => {
+      const text = await all(platform);
+      for (const s of arm.real) expect(text, `${platform} lacks: ${s}`).toContain(s);
+      expect(text).toContain(arm.log);
+      expect(text).toContain('Forbidden: currentUser.role == \\"agent\\"');
     });
   }
 
   it("elixir: the redaction keys on the forbidden code, not the status", async () => {
-    // Under every verifier (#4473): a `httpStatus Forbidden -> …` override moves
+    // A `httpStatus Forbidden -> …` override moves
     // the status, never the code.
-    expect(await all("elixir", false)).not.toContain("detail = if status == 403");
+    expect(await all("elixir")).not.toContain("detail = if status == 403");
   });
 
   it("node: no forbidden arm anywhere still answers err.message", async () => {
-    const real = await all("node", true);
+    const real = await all("node");
     expect(real).not.toMatch(
       /instanceof ForbiddenError\)[^\n]*problem\(403, "Forbidden", err\.message\)/,
     );

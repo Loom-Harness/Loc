@@ -183,6 +183,27 @@ describe.skipIf(!ENABLED)("extern component end-to-end (LOOM_REACT_BUILD)", () =
     }
   }, 420_000);
 
+  // Page and store shapes that must type-check on the reference pair, built from
+  // exactly what `ddd scaffold` then `ddd generate system` write: the extern
+  // function's module is the scaffolded one (`fixtures/react-build/`).
+  it("a scaffolded app with cross-store actions and a URL store type-checks", () => {
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-page-names-"));
+    try {
+      const dddPath = path.join(here, "fixtures", "react-build", "page-and-store-names.ddd");
+      execSync(
+        `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
+        { stdio: "inherit", cwd: repoRoot },
+      );
+      const projectDir = path.join(outDir, "web_app");
+      installGeneratedProject(projectDir, { timeout: 240_000 });
+      expect(() =>
+        execSync(`npm run build`, { cwd: projectDir, stdio: "inherit", timeout: 180_000 }),
+      ).not.toThrow();
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
+  }, 420_000);
+
   // The documented user paths: the hand-written `src/components/RiskBadge.tsx`
   // and `src/lib/fmt.ts` exist BEFORE `ddd generate system` writes into the
   // same out dir, survive it byte-identical, and the `_extern/` shims build

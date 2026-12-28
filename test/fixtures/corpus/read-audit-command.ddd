@@ -8,6 +8,7 @@
 system ReadAuditCommand {
   roles { clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Stock {
     context Vault has handlers {
       aggregate Opened is appendOnly {
@@ -31,7 +32,7 @@ system ReadAuditCommand {
         let b = Box.get(q.box)
         return b.label
       }
-      workflow Restock transactional {
+      workflow Restock transactional: default {
         create(box: Box id, label: string): Box or Sealed {
           send RelabelBox { id: box, label: label }
           let b = Box.get(box)

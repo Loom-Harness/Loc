@@ -36,7 +36,7 @@ function sys(channel: string): string {
       aggregate Customer { name: string }
       aggregate Order { status: OrderStatus  create() {} }
       ${channel}
-      projection OrderBook keyed by order {
+      projection OrderBook key: order {
         order: Order id
         status: OrderStatus?
         on(e: OrderPlaced)  { status := Placed }

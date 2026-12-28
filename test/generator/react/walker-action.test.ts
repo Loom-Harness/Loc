@@ -52,16 +52,14 @@ const SRC = `
 `;
 
 describe("Action primitive — instance-qualified operation refs", () => {
-  it("declares the use<Op><Agg> mutation hook bound to the instance id", async () => {
+  it("declares the use<Op><Agg> write hook, and the click names the instance", async () => {
     const files = await buildAndGenerate(SRC);
     const tsx = files.get("web/src/components/OrderPanel.tsx");
     expect(tsx, "OrderPanel component is generated").toBeDefined();
-    // The id is optional-chained (the receiver may be pending query data) AND
-    // coalesced (`use<Op><Agg>` is typed `(id: string)`) — see
-    // `test/generator/_walker/action-mutation-id-coalesce.test.ts` for the
-    // Detail-page shape where the missing `?? ""` was an actual TS2345.
-    expect(tsx!).toMatch(/const confirmOrder = useConfirmOrder\(order\?\.id \?\? ""\)/);
-    expect(tsx!).toMatch(/const cancelOrder = useCancelOrder\(order\?\.id \?\? ""\)/);
+    // The receiver may be pending query data, so its id is optional-chained and
+    // coalesced (`test/generator/_walker/action-mutation-id-coalesce.test.ts`).
+    expect(tsx!).toMatch(/const confirmOrder = useConfirmOrder\(\)/);
+    expect(tsx!).toMatch(/cancelOrder\.click\(\{ id: order\?\.id \?\? "" \}/);
     // Hooks imported from the aggregate's api module (one hop up).
     expect(tsx!).toMatch(
       /import \{[^}]*useCancelOrder[^}]*useConfirmOrder[^}]*\} from "\.\.\/api\/order"/,
@@ -81,10 +79,10 @@ describe("Action primitive — instance-qualified operation refs", () => {
     const tsx = files.get("web/src/components/OrderPanel.tsx")!;
     // confirm → mutate then navigate to the page route with state.
     expect(tsx).toMatch(
-      /confirmOrder\.mutateAsync\(\{\}\)\.then\(\(\) => \{ navigate\("\/order-home", \{ state: \{ customerId: order\.customerId \} \}\); \}, showRefusalToast\)/,
+      /confirmOrder\.click\(\{ id: order\?\.id \?\? "" \}, \{\}, \(\) => \{ navigate\("\/order-home", \{ state: \{ customerId: order\.customerId \} \}\); \}\)/,
     );
     // cancel → bare mutation, no then-effect.
-    expect(tsx).toMatch(/cancelOrder\.mutateAsync\(\{\}\)/);
+    expect(tsx).toMatch(/cancelOrder\.click\(\{ id: order\?\.id \?\? "" \}, \{\}\)/);
     // Button labels are the operations' identity-keyed, humanised names.
     expect(tsx).toMatch(/\{t\("Sales\.Order\.op\.confirm", "Confirm"\)\}/);
     expect(tsx).toMatch(/\{t\("Sales\.Order\.op\.cancel", "Cancel"\)\}/);

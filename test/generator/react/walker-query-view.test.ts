@@ -146,7 +146,7 @@ describe("QueryView macro", () => {
   // metadata member one level too deep (`.data.items.total`: `undefined` at
   // runtime, TS2339 at build).  The rows and the metadata come off different
   // levels of the same envelope, and both have to be right at once.
-  it("auto-paged: `rows.total` resolves against the ENVELOPE while the rows stay the array", async () => {
+  it("`rows.total` beside a list of the rows counts the whole list the view reads", async () => {
     const files = await buildAndGenerate(
       ordersListBody(`QueryView {
         of:      SalesApi.listOrders(),
@@ -160,10 +160,8 @@ describe("QueryView macro", () => {
       }`),
     );
     const tsx = files.get("web/src/pages/orders-list.tsx")!;
-    expect(tsx).toContain("{orders.data.total}");
-    expect(tsx).not.toContain("orders.data.items.total");
-    // The unwrap the metadata read is threading around is still in force.
-    expect(tsx).toMatch(/orders\.data\.items\.map\(\(o, oIdx\) => \(/);
+    expect(tsx).toContain("{allOrders.data.length}");
+    expect(tsx).toMatch(/allOrders\.data\.map\(\(o, oIdx\) => \(/);
   });
 
   // `rows.page` is absent on purpose: `page` is a reserved keyword, so the
@@ -275,8 +273,8 @@ describe("QueryView macro", () => {
     // Presence/absence of the record, never `.length` of it — `.length` of one
     // record is `undefined`, so both collection guards would be false and the
     // page would render blank.
-    expect(tsx).toContain("!order.data &&");
-    expect(tsx).toContain("{ order.data && (");
+    expect(tsx).toMatch(/!order\.data\)+ && \(/);
+    expect(tsx).toContain("{ order.data && ");
     expect(tsx).not.toContain("order.data.length");
     expect(tsx).toContain("{order.data.status}");
   });

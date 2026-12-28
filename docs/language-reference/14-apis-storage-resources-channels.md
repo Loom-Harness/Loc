@@ -20,7 +20,7 @@ Everything below is verbatim from two `generate system` runs over scratch models
 
 ```
 Api:        'api' name=ID header=DeclHeader? ('from' source=[Subdomain:ID])?
-                ('{' ('urlStyle' ':' ('literal'|'resource'))? ApiStatus* Route* '}')?
+                ('{' (ApiStatus | Route)* '}')?
 ApiStatus:  'httpStatus' error=ID '->' code=INT
 Route:      'route' method=HttpMethod path=STRING 'send' sends=RecordRef
 HttpMethod: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -31,7 +31,6 @@ An `api` is a contract over a *subdomain*: `has routes(of: Sales)` prints the ro
 
 ```ddd
 api OrdersApi has routes(of: Sales) {
-  urlStyle: resource     // route segments use the plural noun (default: literal → the op name)
   httpStatus NotFound -> 404 // map an `error NotFound` variant to 404 (default for unmapped: 500)
 }
 ```
@@ -87,7 +86,7 @@ api OrdersApi has routes(of: Sales) {
 }
 ```
 
-Routes emit only on a deployable that **`serves:` that api**: a deployable that hosts a context and serves no api over it answers none of its routes, and that includes history (`/{id}/history`), projection (`/projections/…`) and workflow (`/workflows/…`) routes. A hand-written route on a path `routes(of:)` would print takes that slot, and the macro leaves it out. A `{brace}` path segment binds the record's field of that name. On a `GET` / `DELETE` route every other field is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" send C.GetOrderByCode` with a `code: string` field answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. A literal path is matched ahead of a `/{id}` route on every backend.
+Routes emit only on a deployable that **`serves:` that api**: a deployable that hosts a context and serves no api over it answers none of its routes, and that includes history (`/{id}/history`), projection (`/projections/…`) and workflow (`/workflows/…`) routes. A hand-written route on a path `routes(of:)` would print takes that slot, and the macro leaves it out. A `{brace}` path segment binds the record's field of that name. On a `GET` / `DELETE` route every other field is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" send C.GetOrderByCode` with a `code: string` field answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. The order of the routes in the model does not matter: a fixed path answers before a pattern that also fits it, read segment by segment, so `/signs/summary` is reached whether it is declared before or after `/signs/{name}`. The generator's own routes count too: `/{area}/{name}` never takes `/audit_entries/{id}`, `/files/{key}` or `/auth/me`. Node, .NET and Java match this way; Python and Elixir take the first route declared, so there a fixed path is written first.
 
 ::: tabs backend
 == node
@@ -152,17 +151,26 @@ get "/quotes/:sku", DElixirWeb.OrdersApi.OrdersApiRoutesController, :get_quote
 ```
 ::: end
 
-Handler gates (all `src/ir/validate/checks/api-checks.ts` unless noted): a `queryHandler` may not mutate (`loom.query-handler-saves`); a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`); an optional read bound in a handler body is `T?`, dereferenced only after a null test or an `if let` (`loom.nullable-receiver`); a non-`extern` handler needs a body and an `extern` one is bodyless or holds only `requires` gates (`loom.handler-missing-body` / `loom.extern-handler-has-body`); and a handler name may not collide with another handler in the same context (`loom.duplicate-handler`, `src/language/validators/duplicates.ts`) — a `test e2e` or a page calls the operation by that name.
+Handler gates (all `src/ir/validate/checks/api-checks.ts` unless noted): a `queryHandler` may not mutate (`loom.query-handler-saves`); a `commandHandler` reads any aggregate of its context and changes one (`loom.command-handler-multi-aggregate`); an optional read bound in a handler body is `T?`, dereferenced only after a null test or an `if let` (`loom.nullable-receiver`); a non-`extern` handler needs a body and an `extern` one is bodyless or holds only `requires` gates (`loom.handler-missing-body` / `loom.extern-handler-has-body`); and a handler name may not collide with another handler in the same context (`loom.duplicate-handler`, `src/language/validators/duplicates.ts`) — a `test e2e` or a page calls the operation by that name.
 
 A routed handler returning a single-row `T?` over an aggregate (`query ByCode { c: string }  queryHandler ByCode(q: ByCode): Order?`) answers a miss as the find-absence 404 (`not_found` ProblemDetails) on all five backends, the status a `getBy` miss and a remote api call's `T?` read treat as absence ([D-ABSENCE-MODEL](../decisions/D-ABSENCE-MODEL.md)); a hit is the `<Agg>Response` at 200. A scalar `T?` return and an `extern` handler keep their value as-is. `src/ir/util/handler-contracts.ts` (`routedAbsenceAnswers404`) is the one predicate every backend's routed route reads.
 
-`urlStyle` only changes the **route segment of custom operations** — `op.routeSlug` is `op.name` under `literal` and `plural(op.name)` under `resource` (`src/platform/hono/shared/routes-builder.ts`, enriched per-subdomain in `enrichments.ts`). The base CRUD paths above are identical either way; the operationId, request DTO names, and extern-handler keys always stay keyed on the op name.
+A named operation, create or destroy is routed under its own name (`operation cancel()` is `POST /orders/{id}/cancel`); another address is a `route` line.
 
 `httpStatus <Error> -> <Code>` overrides the HTTP status the RFC-7807 ProblemDetails translator emits for an exception-less operation returning that `error` variant. It only surfaces on an operation that actually returns the named error (`operation cancel(): Order or NotFound`); with no such operation it emits nothing, and the validator (`structural-checks.ts`) warns when a returned custom error has neither a stdlib default nor an `httpStatus` mapping (it would default to 500). The per-error → status map carries into every backend's error translator (`errorStatuses` in the IR; consumed by the .NET `[ProducesResponseType]`, Python `errors.py`, Java/Hono ProblemDetails emitters).
 
 A record's fields are scalars, ids, enums, value objects and lists of them. A value object, or a list of them, rides the JSON body. A workflow `create` may also take a whole `payload`, a named union (read off its tagged `type` wire) or a list of records; a route that starts it refuses (`loom.route-param-undecodable`) an event, which a caller could otherwise forge, a union arm that no body can rebuild, a response projection, a record bound to the path, the query string or a header, and a list bound to a path placeholder.
 
 A `GET` or `DELETE` route reads a list field of its record from one repeated query key: `ids: Order id[]` is `?ids=<a>&ids=<b>`, and a single `?ids=<a>` is a list of one. A required list that is left out answers 422, so an empty list needs an optional field (`Order id[]?`) or a method with a body.
+
+### Reserved route addresses
+
+Every route is served under `/api`, and the generated runtime keeps some addresses there for its own routes: `/api/auth`, `/api/files`, `/api/realtime` and the built-in aggregates' (`/api/audit_entries`, `/api/dead_letters`, `/api/access_records`). A route whose first segment is one of them, in any letter case, is refused on every target, and so is one whose leading placeholder can spell one of the addresses there (`/{a}/{b}`, `/{x}/me`, `/{scope}/events`) → `loom.route-path-reserved`. The names of the routes it answers beside `/api` (`GET /health`, `/ready`, `/metrics`, `/info`, `/openapi.json`) are refused too, and only as written: `/healthz` is free. The same holds for an aggregate whose plural gives it such an address. The routes Loom writes for a built-in aggregate stay legal when written out.
+
+```ddd
+route GET "/auth/login-history" send People.LoginHistory   // refused
+route GET "/people/login-history" send People.LoginHistory // served at /api/people/login-history
+```
 
 ### `send` — a route carries a request record
 
@@ -241,6 +249,18 @@ api BillingApi has routes(of: Billing) {
 
 - `query "…"`, `path "…"` and `form "…"` bind a field to a query parameter, a path placeholder or a field of a form body under that wire name, which may differ from the field's own (a legacy URL or form keeps its names, the record keeps its own). Each carries one text value: a scalar, an id or an enum, optional only on a query or form value. `path "c"` names a placeholder `{c}` of the route path.
 - `part "…"` binds a `bytes(max: N)` or `string` field to a part of a `multipart/form-data` body; a `bytes` part past its maximum answers **413**. A form body is `application/x-www-form-urlencoded`, or `multipart/form-data` once a field is a `part`. A form or part needs a method with a body, and no other field may ride JSON beside it.
+
+A route reads what it declares and refuses the rest: a query key or a JSON field, at any depth, that neither the record nor the runtime's paging declares answers **422** and names the key and the accepted ones.
+
+```ts
+// GET /api/orders?status=open, on a list with no such parameter
+{ "status": 422, "errors": [{ "pointer": "/status", "message": "status is unknown; accepted: page, pageSize, sort, dir",
+  "code": "field.unknown", "params": { "field": "status", "accepted": ["page", "pageSize", "sort", "dir"] } }] }
+```
+
+A field the record has but the route does not write (`id`, `rowVersion`, a `managed` field), as in a row read and sent back whole, is refused as `field.read-only`: "id cannot be set here". An `internal`, `secret` or masked field is not confirmed to exist: it is refused as an unknown one.
+
+To filter on the server, declare the parameter: a `query` record with a `status` field and a handler that uses it. A route with a `raw body`, `form` or `part` binding ignores an extra key, because a foreign client dictates that format, and events and stored rows are not checked. The frozen backends ignore extra keys everywhere ([RS-50](../conformance-semantics.md)).
 
 `part` and `raw body` are for wire formats a foreign client dictates (a webhook, a legacy form post). An app stores and serves its own files with [`File`](04-type-system.md) and `/files`.
 
@@ -402,8 +422,8 @@ On `platform: node`, every command a deployable with a database serves is dedupe
 | --- | --- |
 | the same request | the first status and body; nothing runs again |
 | a different method, path, query or body | 422 |
-| another caller | 403 |
-| while the first is still running, however long that takes | 409 |
+| another caller | 403 `problem.request-key-taken` |
+| while the first is still running, however long that takes | 409 `problem.request-running` |
 
 A request without the header runs as usual. A 5xx or a 429 answer releases the key, so a retry runs again. Keys are kept at least 24 hours. A running request renews its hold on the key; if its process dies, a retry takes the key over after 30 seconds. A request at `repeatable read` or `serializable` does not renew: one that runs longer than 30 seconds can lose the key to a retry; it is then rolled back, so the change is made once.
 
@@ -558,7 +578,7 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 | `schema` / `tablePrefix` | relational namespace / table-name prefix | relational storage only |
 | `keyPrefix` | key-value namespace | redis / inMemory only |
 | `ttl` | cache expiry, a duration literal (`60s`, `5m`, `1h`, `1d`) | `kind: cache` only |
-| `isolationLevel` | `readUncommitted` … `serializable` | relational, non-`cache` |
+| `isolationLevel` | `readUncommitted` … `serializable` | relational, `kind: state` |
 | `readonly` | read-only binding | — |
 | `shape` | per-aggregate saving shape, `{ Cart: document }` — [below](#per-aggregate-layout-shape-and-inheritanceusing) | `kind: state` only |
 | `inheritanceUsing` | per-aggregate inheritance table layout, `{ Party: ownTable }` | `kind: state` only |

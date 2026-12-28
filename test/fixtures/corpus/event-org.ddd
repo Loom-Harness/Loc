@@ -9,6 +9,7 @@
 // tenant.  The deployable platform is substituted per leg.
 system EventOrg {
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin }
 
   subdomain Core {
@@ -30,7 +31,7 @@ system EventOrg {
       event PlanNoted is tenantOwned { plan: Plan id }
 
       // A fold over a tenant event: one row per tenant and plan.
-      projection Notes keyed by plan {
+      projection Notes key: plan {
         plan: Plan id
         count: int
         on(e: PlanNoted) {

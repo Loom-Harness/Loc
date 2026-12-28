@@ -21,7 +21,7 @@ system AnswerShapes {
         operation add(label: string, cost: int) { lines += Line { label: label, cost: cost } }
       }
       criterion Named(t: string) of Note = text != t
-      projection Codes keyed by note {
+      projection Codes key: note {
         note: Note id
         last: string secret
         batch: int internal

@@ -49,7 +49,7 @@ system M {
       }
       event OrderPlaced { orderRef: Order id, at: datetime }
       channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
-      projection Overview keyed by orderRef {
+      projection Overview key: orderRef {
         orderRef: Order id
         status: string
         on(e: OrderPlaced) { status := "Placed" }

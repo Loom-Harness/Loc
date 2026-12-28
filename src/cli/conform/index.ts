@@ -97,9 +97,11 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
       );
       if (!res.ok) throw new GateSetupError(`the reset entry answered ${res.status}`);
     }
+    const served = await servedDocument(config);
     const probed = await runGate({
       set,
       openapi,
+      ...(served ? { served } : {}),
       expected: opts.expected ?? [],
       env: {
         baseUrl: config.baseUrl,
@@ -111,7 +113,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
     });
     log("attack sweep");
     const skipped = notSweepable(facts);
-    const merged = mergedDocument(openapi, await servedDocument(config));
+    const merged = mergedDocument(openapi, served);
     const host = httpSweepHost({
       baseUrl: config.baseUrl,
       openapi: merged.openapi,

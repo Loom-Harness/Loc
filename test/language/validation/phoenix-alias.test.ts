@@ -86,7 +86,7 @@ describe("validator: retired phoenix-family platform + framework aliases", () =>
     const { errors } = await parseString(`
       system S {
         subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int = 0 } } }
-        ui Admin { framework: phoenixLiveView  page Home { route: "/" } }
+        ui Admin { framework: phoenixLiveView  page Home { route: "/" body: Stack { } } }
         deployable app { platform: elixir, contexts: [C], hosts: Admin, port: 4000, design: coreComponents, serves: none
 }
       }

@@ -77,6 +77,8 @@ const propSystem = (framework: string): string =>
 `);
 
 const FILE_REF = "{ url: string; key: string; contentType: string; size: number }";
+/** On the reference pair a file also carries the name it was uploaded under. */
+const NAMED_FILE_REF = FILE_REF.replace(" }", "; name?: string | undefined }");
 
 /** Concatenate every generated file so the assertions stay path-agnostic. */
 function allFiles(files: Map<string, string>): string {
@@ -91,7 +93,7 @@ describe("a component parameter may be money / File / a value object", () => {
     {
       target: "react",
       money: "amount: Decimal;",
-      file: `doc: ${FILE_REF};`,
+      file: `doc: ${NAMED_FILE_REF};`,
       vo: "at: { street: string; zip: string };",
     },
     {

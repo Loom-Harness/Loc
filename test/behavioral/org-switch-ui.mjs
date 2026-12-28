@@ -109,11 +109,11 @@ export async function orgSwitchProbe(open, origin) {
     const inGlobex = await where();
     if (!inGlobex.href.includes(`tenant=${TENANT.globex}`) || inGlobex.location !== "/seen/globex-note")
       fail(`ann: the link in Globex is ${JSON.stringify(inGlobex)}`);
-    // Any other route ignores the parameter: the header alone names the tenant.
+    // Any other route refuses the parameter: the header alone names the tenant.
     const listed = await page.request.get(`${origin}/api/notes?tenant=${TENANT.globex}`);
-    const titles = JSON.stringify(await listed.json());
-    if (!titles.includes("acme-note") || titles.includes("globex-note"))
-      fail(`ann: a list read took \`tenant\` from the query: ${titles}`);
+    const answer = await listed.text();
+    if (listed.status() !== 422 || !answer.includes('"/tenant"') || answer.includes("globex-note"))
+      fail(`ann: a list read took \`tenant\` from the query: ${listed.status()} ${answer}`);
     // Per tab: a reload stays in the chosen tenant.
     await page.reload();
     await waitText(page, "globex-note", "ann after a reload");
@@ -159,6 +159,21 @@ export async function orgSwitchProbe(open, origin) {
     await waitText(page, "acme-note", "bob at home");
     await page.waitForTimeout(1500);
     if ((await page.getByTestId("org-switch").count()) !== 0) fail("bob: a switcher is shown for one tenant");
+  });
+
+  // The page names whose session it was opened in, the home tenant included: the
+  // same person signed in to another organization is somebody else to it.
+  await session("ann moved", principal("ann", "globex"), async (moved) => {
+    const at = await open(principal("ann", "acme"));
+    const opened = await at.request.get(`${origin}/api/auth/me`);
+    const user = opened.headers()["x-session-user"];
+    const notes = (page) =>
+      page.request.get(`${origin}/api/notes`, { headers: { "x-session-user": user } });
+    const own = (await notes(at)).status();
+    if (own !== 200) fail(`ann: her own page is answered ${own}`);
+    const other = await notes(moved);
+    if (other.status() !== 401) fail(`ann: a page of her old organization is answered ${other.status()}`);
+    await at.context().close();
   });
 
   return why;

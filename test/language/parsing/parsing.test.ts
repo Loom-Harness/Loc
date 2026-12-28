@@ -213,7 +213,7 @@ describe("parsing & validation of examples", () => {
         }
     }
 
-        workflow noop transactional {
+        workflow noop transactional: default {
       create(amount: decimal) {
           precondition amount > 0
         }
@@ -243,6 +243,7 @@ describe("parsing & validation of examples", () => {
           role: string
           tenantId: string
         }
+        auth { provider: keycloak  enforcement: opt }
 
         subdomain Sales {
           context Orders has handlers {
@@ -751,11 +752,11 @@ describe("page metamodel — grammar smoke tests", () => {
       }
       solution SOL-001 for US-001 {
         title: "Login via aggregate"
-        entitles [ Identity.Auth.LoginSession.start, AuthApi ]
+        entitles: [ Identity.Auth.LoginSession.start, AuthApi ]
       }
       testCase TC-001 verifies AC-001 {
         title: "Successful login"
-        covers [ Identity.Auth.LoginSession.start ]
+        covers: [ Identity.Auth.LoginSession.start ]
       }
       `,
       { validation: true },
@@ -783,7 +784,7 @@ describe("page metamodel — grammar smoke tests", () => {
         subdomain M { context C has handlers { aggregate A { operation go() {} } } }
         deployable api { platform: node  contexts: [C]  serves: none }
       }
-      solution SOL-001 for US-001 { entitles [ M.C.A.go, api ] }
+      solution SOL-001 for US-001 { entitles: [ M.C.A.go, api ] }
       `,
       { validation: true },
     );
@@ -806,7 +807,7 @@ describe("page metamodel — grammar smoke tests", () => {
         subdomain Identity { context Auth has handlers { aggregate LoginSession { operation start() {} } } }
       }
       testCase TC-001 verifies US-001 {
-        covers [ Identity.Auth.LoginSession.nonexistent ]
+        covers: [ Identity.Auth.LoginSession.nonexistent ]
       }
       `,
       { validation: true },

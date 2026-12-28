@@ -443,6 +443,11 @@ export interface BoundedContextIR extends Sourced {
    *  `ctx.enums` and a cross-context enum silently resolved to nothing.  Own
    *  names shadow.  Undefined when the model has a single context. */
   siblingEnums?: EnumIR[];
+  /** Events declared in the OTHER contexts of the same system, which a fold, a
+   *  reaction or a handler here may name.  Read it through `eventsNamed`
+   *  (`ir/util/events-named.ts`).  Undefined when the model has a single
+   *  context. */
+  siblingEvents?: EventIR[];
   /** `policy { allow <level> on X [when …] }` read rules declared in this
    *  context (tenancy.md, D-SHARING).  Consumed by enrichment
    *  (`applyPolicyScopes`), which composes them into the aggregate's tenancy

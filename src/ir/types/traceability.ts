@@ -104,7 +104,7 @@ export interface SolutionIR {
   /** Requirement this solution justifies (`for <req>`). */
   forRequirement: string;
   title: string;
-  /** Code symbols this solution legitimises (`entitles [...]`). */
+  /** Code symbols this solution legitimises (`entitles: [...]`). */
   entitles: CodeRefIR[];
 }
 
@@ -113,7 +113,7 @@ export interface TestCaseIR {
   /** Requirement this test case verifies (`verifies <req>`). */
   verifies: string;
   title: string;
-  /** Code symbols this test case exercises (`covers [...]`). */
+  /** Code symbols this test case exercises (`covers: [...]`). */
   covers: CodeRefIR[];
 }
 

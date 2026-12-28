@@ -132,9 +132,8 @@ export function classifyFelizAsyncEffect(
     return {
       supported: false,
       reason:
-        "the awaited subject is not an aggregate instance operation " +
-        "(`<api>.<Agg>.<op>(…)`) — a collection op, a workflow, a plain state " +
-        "field or any other subject has no remote command to await",
+        "the awaited subject is no write an api routes (a read, a plain state field or an " +
+        "unknown name has no request to send)",
     };
   }
   if (stmt.arms.length === 0) {

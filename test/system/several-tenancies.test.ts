@@ -106,11 +106,7 @@ describe("the conformance gate", () => {
 describe("the bundled dev sign-in", () => {
   // Compose-only wiring: no booted tier reads the realm back.
   it("puts each demo user in its tenant in every tenancy", async () => {
-    const src = twoTenancies(["Clinic", "Lab"]).replace(
-      "roles { owner }",
-      'roles { owner }\n  auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") } }',
-    );
-    const files = await generateSystemFiles(src);
+    const files = await generateSystemFiles(twoTenancies(["Clinic", "Lab"]));
     const { users } = JSON.parse(files.get("keycloak/realm.json")!) as {
       users: { username: string; attributes: Record<string, string[]> }[];
     };
@@ -130,7 +126,7 @@ describe("the tenancies declared in files of their own", () => {
     // of the shared event, the channel that brings it and the founding listener
     // stay out.
     const one = twoTenancies(["Clinic", "Lab"])
-      .replace(/projection \w+Countries keyed by country \{[\s\S]*?\n {6}\}/g, "")
+      .replace(/projection \w+Countries key: country \{[\s\S]*?\n {6}\}/g, "")
       .replace("    channels: [geoBus]\n", "")
       .replace("    channels: [geoBus]\n", "")
       .replace(", founderRole: owner", "");

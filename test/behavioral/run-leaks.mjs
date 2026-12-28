@@ -12,6 +12,11 @@
 // list may only shrink: a finding outside it fails the run, and so does an
 // entry the swept model no longer shows.
 //
+// A run over every model then sweeps each planted defect of
+// `test/conformance/sweep-plants.ts`, and fails when one is not reported:
+//
+//   node run-leaks.mjs --planted            the planted defects alone
+//
 //   LOOM_SWEEP_JOBS=4        models at once
 //   LOOM_SWEEP_CLI=<cli.js>  generate with another build of the compiler
 //   LOOM_SWEEP_TRACE=<file>  append every request and answer (one model at a time)
@@ -37,9 +42,10 @@ import { promisify } from "node:util";
 import pg from "pg";
 import { MIGRATOR_IMPORT, applyMigrationsStmt, databasesOfDeployable } from "./emitted-schema.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
-import { NO_CRON, cases, ddds, generateHere } from "./generated-app.mjs";
+import { cases, ddds, generateHere } from "./generated-app.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { diffLineFiles, writeLineFiles } from "../_helpers/line-files.ts";
+import { SWEEP_PLANTS } from "../conformance/sweep-plants.ts";
 
 const run = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -89,7 +95,7 @@ async function freshDatabases(dir) {
 
 /** Sweep every node deployable of one model. */
 async function sweepCase(c) {
-  const work = join(WORK, c.name);
+  const work = join(WORK, c.plant ? `planted-${SWEEP_PLANTS.indexOf(c.plant)}` : c.name);
   const gen = join(work, "gen");
   mkdirSync(gen, { recursive: true });
   // A multi-file model stays where its imports are; a corpus fixture is
@@ -120,6 +126,7 @@ async function sweepCase(c) {
   copyHatches(c.hatches, gen);
   const refused = process.env.LOOM_SWEEP_CLI ? await generateWith(CLI, src, gen) : generateHere(parsed, src, gen);
   if (refused) return [{ skipped: `refused by the compiler: ${refused}` }];
+  if (c.plant) plantIn(join(gen, c.plant.app), c.plant);
   const reports = [];
   for (const t of live) {
     const fakes = await startSidecars(src, text, { genDir: gen, caseName: c.name });
@@ -130,7 +137,7 @@ async function sweepCase(c) {
       const bundle = join(work, `${t.deployable.name}.mjs`);
       const entry = join(work, `${t.deployable.name}.entry.mts`);
       writeFileSync(entry, entrySource(dir, t.facts, databases?.urls));
-      await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "error", plugins: [NO_CRON] });
+      await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "error" });
       fakes.backendStarting();
       reports.push(await inWorker(bundle, { ...fakes.env, ...databases?.env, SCRAPE_TOKEN, LOG_LEVEL: "silent", SECURE_TRANSPORT: "false", OIDC_ISSUER: "http://127.0.0.1:1", OIDC_CLIENT_ID: "sweep", OIDC_AUDIENCE: "sweep" }));
     } finally {
@@ -140,6 +147,16 @@ async function sweepCase(c) {
   }
   rmSync(work, { recursive: true, force: true });
   return reports;
+}
+
+/** Edit the generated app in `dir` as `plant` says; an edit that finds nothing is an error. */
+function plantIn(dir, plant) {
+  for (const e of plant.edits) {
+    const file = join(dir, e.file);
+    const text = readFileSync(file, "utf8");
+    if (!text.includes(e.find)) throw new Error(`${e.file} no longer holds ${e.find}`);
+    writeFileSync(file, text.replaceAll(e.find, () => e.replace));
+  }
 }
 
 async function generateWith(cli, src, gen) {
@@ -233,7 +250,9 @@ const attacked = (r) => r.routes - r.notReached.length;
 /** What the model declares and the sweep cannot judge, with the reason. */
 const notProbed = (r) => [...r.notJudged, ...r.unmarked.map((f) => `${f}: the field carries no marker`)];
 
-const queue = cases(process.argv.slice(2));
+const PLANTED = process.argv.includes("--planted");
+const NAMED = process.argv.slice(2).filter((a) => a !== "--planted");
+const queue = PLANTED ? [] : cases(NAMED);
 const results = [];
 const started = Date.now();
 await Promise.all(Array.from({ length: JOBS }, async () => {
@@ -247,11 +266,11 @@ await Promise.all(Array.from({ length: JOBS }, async () => {
     }
     for (const r of reports) {
       results.push({ model: c.name, ms: Date.now() - t, ...r });
-      if (r.skipped) { if (process.argv.length > 2) console.log(`skip  ${c.name}: ${r.skipped}`); continue; }
+      if (r.skipped) { if (NAMED.length > 0) console.log(`skip  ${c.name}: ${r.skipped}`); continue; }
       if (r.error) continue;
       console.log(`${r.findings.length ? "LEAK " : "ok   "} ${c.name}/${r.deployable}: ${attacked(r)} of ${r.routes} routes attacked, ${r.notReached.length} not reached, ${notProbed(r).length} not probed, ${r.findings.length} finding(s); ${r.callers.length} callers, ${r.requests} requests, ${Date.now() - t} ms`);
       for (const f of r.findings) console.log(`     ${findingKey(f)}\n       ${f.message}`);
-      if (process.argv.length > 2) {
+      if (NAMED.length > 0) {
         for (const n of r.notReached) console.log(`     not reached: ${n.route} (${n.why})`);
         for (const n of r.unlisted) console.log(`     not in the served document: ${n}`);
         for (const n of notProbed(r)) console.log(`     not probed: ${n}`);
@@ -260,6 +279,9 @@ await Promise.all(Array.from({ length: JOBS }, async () => {
     }
   }
 }));
+const plantProblems = [];
+// The plants edit what the default adapter emits, by this build.
+if (PLANTED || (NAMED.length === 0 && !MIKRO && !CLI)) await sweepPlants();
 rmSync(WORK, { recursive: true, force: true });
 if (process.env.LOOM_SWEEP_JSON) writeFileSync(process.env.LOOM_SWEEP_JSON, JSON.stringify(results, null, 1));
 
@@ -267,12 +289,33 @@ const count = (p) => results.filter(p).length;
 const sum = (f) => results.reduce((n, r) => n + (r.findings ? f(r) : 0), 0);
 const known = JSON.parse(readFileSync(KNOWN_LEAKS, "utf8"));
 // Another build has its own leaks: list them, and judge nothing.
-const problems = CLI ? [] : judge(results, known, process.argv.length > 2);
+const problems = CLI ? [] : [...plantProblems, ...(PLANTED ? [] : judge(results, known, NAMED.length > 0))];
 console.log(`\n${count((r) => r.findings)} app(s) swept, ${count((r) => r.skipped)} model(s) skipped, ${sum((r) => r.requests)} requests, ${sum((r) => r.notReached.length)} of ${sum((r) => r.routes)} routes not reached, ${sum((r) => r.findings.length)} finding(s), ${Math.round((Date.now() - started) / 1000)} s`);
 console.log(`not reached: ${Object.entries(causes(results)).map(([why, n]) => `${why} ${n}`).join(", ") || "none"}`);
 for (const g of known.gaps) console.log(`never seen by this sweep: ${g.what} — ${g.why}`);
 for (const p of problems) console.log(`FAIL ${p}`);
 process.exitCode = problems.length > 0 ? 1 : 0;
+
+/** Sweep every planted defect; one the sweep does not report is a check gone blind. */
+async function sweepPlants() {
+  const plants = [...SWEEP_PLANTS];
+  await Promise.all(Array.from({ length: JOBS }, async () => {
+    for (let plant = plants.shift(); plant; plant = plants.shift()) {
+      let found = [];
+      let why = "";
+      try {
+        const reports = await sweepCase({ ...cases([plant.model])[0], plant });
+        found = reports.flatMap((r) => r.findings ?? []).map(findingKey);
+        why = reports.map((r) => r.skipped).filter(Boolean).join(", ");
+      } catch (e) {
+        why = e.message;
+      }
+      const caught = found.includes(plant.finding);
+      console.log(`${caught ? "caught" : "MISSED"} ${plant.name} (${plant.model}): ${plant.finding}`);
+      if (!caught) plantProblems.push(`planted: ${plant.name} (${plant.model}) was not reported as "${plant.finding}"${why ? `: ${why.slice(0, 300)}` : `; found ${found.join("; ") || "nothing"}`}`);
+    }
+  }));
+}
 
 /** Unreached routes by the closest answer they gave. */
 function causes(results) {

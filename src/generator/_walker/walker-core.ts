@@ -51,6 +51,7 @@
 //   - `isWalkableLayoutBody(body)` — predicate the page emitter
 //     uses to decide whether to dispatch to the walker.
 
+import { wholeReadKeys } from "../../ir/plan/grid-read.js";
 import { listEqualityPlan } from "../../ir/plan/list-equality.js";
 import { PAGED_META_MEMBERS } from "../../ir/stdlib/generics.js";
 import { variantTag } from "../../ir/stdlib/unions.js";
@@ -58,19 +59,21 @@ import type {
   ActionIR,
   AggregateIR,
   ExprIR,
+  PageApiSent,
   ParamIR,
   StmtIR,
   TypeIR,
   UiApiParamIR,
 } from "../../ir/types/loom-ir.js";
 import { collectionOpSite, isCollectionReceiver } from "../../ir/util/collection-op-site.js";
-import { walkExprDeep, walkStmtChildren } from "../../ir/util/walk.js";
+import { walkExprDeep, walkStmtChildren, walkStmtsDeep } from "../../ir/util/walk.js";
 import { errorTypeUri } from "../../util/error-defaults.js";
 import { provableStringType } from "../../util/expr-body-type.js";
 import { snake } from "../../util/naming.js";
 import { DURATION_UNIT_MS } from "../../util/temporal.js";
 import { WALKER_LAYOUT_PRIMITIVES } from "../../util/walker-primitive-names.js";
 import { apiReadMemberType } from "../_frontend/optional-member.js";
+import { sentThroughRoutes } from "../_frontend/routes-module.js";
 import { isValueObjectEquality } from "../_frontend/value-equals.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import {
@@ -82,6 +85,7 @@ import { escapeHtmlAttr } from "./a11y-emit.js";
 import {
   type ActionMutationState,
   bindAccess,
+  type DataAccess,
   detectDataAccess,
   noteAccessErrorType,
   type OpGateState,
@@ -90,17 +94,21 @@ import {
   renderRouteLink,
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
-import { localizedModelText } from "./i18n-emit.js";
-import { storeMemberLocal } from "./js-target-helpers.js";
-import { emitUserComponent } from "./primitives/controls.js";
+import { localizedModelTextNode } from "./i18n-emit.js";
+import { storeAwaitingMember, storeMemberLocal } from "./js-target-helpers.js";
+import { emitUserComponent, renderQueryView } from "./primitives/controls.js";
+import { isReferencePair } from "./reference-pair.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
 import { wirePackChromeImport } from "./render-primitive.js";
+import { readPartValue, viewOverAnswer } from "./shared/api-answer.js";
 import { describeReceiver, positionalArgs } from "./shared/args.js";
 import { wholeListFact } from "./shared/whole-list.js";
+import { STORE_NOW, type StateNow, withinAction } from "./state-now.js";
 import type {
   ChildSlot,
   DataBinding,
   InterpolationAbsence,
+  LiveWalkerSeams,
   RenderPosition,
   WalkerTarget,
   WalkScope,
@@ -473,11 +481,18 @@ export function walkBody(
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
   /** See `WalkEnv.storeReserved`. */
   storeReserved: ReadonlySet<string> | undefined = undefined,
+  /** See `WalkEnv.awaiting`. */
+  awaiting: ReadonlyMap<string, string[]> = new Map(),
+  /** See `WalkEnv.visitors`. */
+  visitors = false,
+  /** See `WalkEnv.stateNow`. */
+  stateNow: StateNow | undefined = undefined,
 ): WalkResult {
   const apiParamNames = new Map<string, string>();
   for (const p of apiParams) apiParamNames.set(p.name, p.apiName);
   const ctx: WalkContext = {
     target,
+    ...(target.framework === "react" ? { wholeReads: wholeReadKeys(body) } : {}),
     imports: new Map(),
     pack,
     ...(routeBase !== undefined ? { routeBase } : {}),
@@ -486,7 +501,10 @@ export function walkBody(
     paramTypes,
     pageRoutes,
     navGates,
+    awaiting,
+    ...(stateNow !== undefined ? { stateNow } : {}),
     authUi,
+    ...(visitors ? { visitors } : {}),
     i18nPrefix,
     usedParams: new Set(),
     usesNavigate: false,
@@ -621,6 +639,16 @@ export interface WalkEnv {
   routeBase?: string;
   paramNames: ReadonlySet<string>;
   stateNames: ReadonlySet<string>;
+  /** The page's actions and what a run of each awaits (`awaitingActions`). */
+  awaiting?: ReadonlyMap<string, string[]>;
+  /** What an action reads as it is at that moment (`state-now.ts`).  Unset on a
+   *  target whose state is read in place, and on a frozen pack. */
+  stateNow?: StateNow;
+  /** Set while the statements of an action render. */
+  inAction?: boolean;
+  /** Set in a store's own module, which binds no store action: a call goes
+   *  through the store it names. */
+  storeCallNow?: { readonly own: string; render(store: string, action: string): string };
   /** Page/component `derived` binding names.  A body ref to one resolves
    *  to the hoisted computed (read with the same per-framework idiom as a
    *  state read — React bare, Vue `.value` in handler, Angular `()`); the
@@ -638,6 +666,12 @@ export interface WalkEnv {
   /** Page name → route path, so an `Action`'s `then: navigate(<Page>,
    *  …)` effect targets the page's real declared route. */
   pageRoutes?: ReadonlyMap<string, string>;
+  /** Set where an action's statements render: the reads whose state the actions
+   *  test themselves (`testedInActions`).  The answer of any other read is there
+   *  when the action runs, because the page waits for it. */
+  actionTests?: ReadonlySet<string>;
+  /** The list reads the body takes whole (`wholeReadKeys`).  React only. */
+  wholeReads?: ReadonlySet<string>;
   /** Page route → the gate a menu link to it evaluates (`navLinkGates`).  A
    *  `NavLink` whose route is here renders behind it and sets `usesCurrentUser`. */
   navGates?: ReadonlyMap<string, ExprIR>;
@@ -649,6 +683,9 @@ export interface WalkEnv {
    *  operation's `requires` predicate is currentUser-only (the action-level
    *  mirror of the page `requires` guard).  False → no button is gated. */
   authUi: boolean;
+  /** Somebody who is not signed in can have this body on screen (`visitorReach`,
+   *  `src/ir/plan/public-pages.ts`): the `currentUser` its host binds may be null. */
+  visitors?: boolean;
   apiParamNames: ReadonlyMap<string, string>;
   /** Lambda params bound in the current sub-walk
    *  (source-side name → emitted JS name).  `Column("ID", o => o.id)`
@@ -1013,6 +1050,8 @@ export interface OperationFormState extends FormStateBase {
    *  `<Agg>Response`) — the `record` prop annotation.  Present iff
    *  `recordVar` is. */
   recordType?: string;
+  /** The loaded record the form acts on, as the page names it. */
+  record?: string;
   /** Present iff the operation carries a `when` state gate — the trigger
    *  queries the backend's `GET /{id}/can_<op>` companion and is disabled
    *  while it answers `allowed: false`.  Absent ⇒ no probe query, output
@@ -1103,6 +1142,8 @@ export function walk(
   // expressions (`WalkerTarget.renderTextContentOverride`).
   const text = ctx.target.renderTextContentOverride?.(expr, ctx);
   if (text !== undefined) return text;
+  const answer = viewOverAnswer(expr, ctx);
+  if (answer) return renderQueryView(answer.view, ctx, depth, answer);
   // A data read in child position renders as its access site, interpolated.
   const access = detectDataAccess(expr, ctx);
   if (access) {
@@ -1114,7 +1155,7 @@ export function walk(
       return emitComponent(expr, ctx, depth, slot);
     case "modelText":
       // `label(…)` / `plural(…)` as a markup child — its translated text.
-      return ctx.target.renderInterpolation(localizedModelText(ctx, expr.key, expr.defaultText), {
+      return ctx.target.renderInterpolation(localizedModelTextNode(ctx, expr), {
         kind: "primitive",
         name: "string",
       });
@@ -1130,6 +1171,8 @@ export function walk(
       }
       if (expr.lit === "bool") return ctx.target.renderInterpolation(expr.value);
       if (expr.lit === "null") return ctx.target.renderInterpolation("null");
+      if (expr.lit === "now")
+        return ctx.target.renderInterpolation(ctx.target.exprLiteral(expr.lit, expr.value));
       return ctx.target.renderInterpolation(expr.value);
     case "ref":
       // Refs to a lambda-bound param resolve to its
@@ -1399,6 +1442,17 @@ export function recordStoreUse(ctx: WalkContext, storeName: string, member: stri
   members.add(member);
 }
 
+/** Record a use of a store action, which its host binds with the action's own
+ *  hook when the action awaits. */
+function recordStoreAction(
+  ctx: WalkContext,
+  storeName: string,
+  action: string,
+  awaits: boolean | undefined,
+): void {
+  recordStoreUse(ctx, storeName, awaits ? storeAwaitingMember(action) : action);
+}
+
 /** The use-site read form for a `<Store>.<field>` reference (Stage 5).  The
  *  expression diverges per frontend: React references the shell-bound local
  *  (`lines` — the shell hoists `const lines = useCart((s) => s.lines)`), while
@@ -1452,7 +1506,7 @@ export function handlerLocal(
   ctx: WalkContext,
 ): string {
   if (ref.storeName !== undefined) {
-    recordStoreUse(ctx, ref.storeName, ref.actionName);
+    recordStoreAction(ctx, ref.storeName, ref.actionName, ref.awaits);
     return storeActionLocalUseSite(ctx, ref.storeName, ref.actionName);
   }
   ctx.usedActions?.add(ref.actionName);
@@ -1534,8 +1588,9 @@ function wireTsOfActionParam(action: ActionIR): string | undefined {
     case "guid":
       return "string";
     case "int":
-    case "long":
       return "number";
+    case "long":
+      return "bigint";
     case "bool":
       return "boolean";
     default:
@@ -1579,12 +1634,46 @@ export function renderActionHandlers(
         : baseCtx.target.framework === "react"
           ? wireTsOfActionParam(action)
           : undefined;
+    const typedParam = `${param ?? ""}${param && paramTs ? `: ${paramTs}` : ""}`;
+    if (isAsync && isReferencePair(baseCtx)) {
+      addPageImport(baseCtx, "../platform/use-action", "useAction");
+      out.push(
+        `const ${action.name} = useAction(async (${typedParam}) => { ${bodyStmts.join(" ")} });`,
+      );
+      continue;
+    }
     out.push(
       baseCtx.target.renderNamedHandler?.(action.name, param, bodyStmts, { async: isAsync }) ??
-        `const ${action.name} = ${asyncKw}(${param ?? ""}${param && paramTs ? `: ${paramTs}` : ""}) => { ${bodyStmts.join(" ")} };`,
+        `const ${action.name} = ${asyncKw}(${typedParam}) => { ${bodyStmts.join(" ")} };`,
     );
   }
   return out.join("\n");
+}
+
+/** action → the awaiting actions a run of it starts, itself or through a
+ *  sibling it calls: what the control bound to it waits for. */
+export function awaitingActions(
+  actions: readonly ActionIR[],
+  /** The local a store action is bound to. */
+  storeLocal: (storeName: string, action: string) => string,
+): ReadonlyMap<string, string[]> {
+  const awaiting = new Set(actions.filter((a) => a.body.some(stmtIsAwaited)).map((a) => a.name));
+  const byName = new Map(actions.map((a) => [a.name, a] as const));
+  const stores = (name: string): string[] => {
+    const out: string[] = [];
+    for (const top of byName.get(name)?.body ?? [])
+      walkStmtsDeep(top, (s) => {
+        if (s.kind === "call" && s.target === "store-action" && s.store && s.awaits)
+          out.push(storeLocal(s.store, s.name));
+      });
+    return out;
+  };
+  return new Map(
+    actions.map((a) => {
+      const run = [...closeUsedActions(actions, new Set([a.name]))];
+      return [a.name, [...run.filter((n) => awaiting.has(n)), ...new Set(run.flatMap(stores))]];
+    }),
+  );
 }
 
 /** True when a statement — or a nested arm / `else` body — contains an awaited
@@ -1600,7 +1689,7 @@ export function renderActionHandlers(
  *  the flat test emits a NON-async handler whose body still `await`s, which is
  *  a hard `tsc` failure in generated code.  Recursing now costs nothing
  *  (byte-identical on every shape that exists) and removes the trap. */
-function stmtIsAwaited(s: StmtIR): boolean {
+export function stmtIsAwaited(s: StmtIR): boolean {
   if (s.kind === "variant-match") return true;
   let nested = false;
   walkStmtChildren(
@@ -1891,6 +1980,8 @@ export function emitHref(arg: ExprIR, ctx: WalkContext): string {
 export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
   const overridden = ctx.target.renderExprOverride?.(expr, ctx);
   if (overridden !== undefined) return overridden;
+  const readState = readPartValue(expr, ctx, (e) => emitExpr(e, ctx));
+  if (readState !== undefined) return readState;
   // A data read in expression position renders as its access site.
   const access = detectDataAccess(expr, ctx);
   if (access) {
@@ -1921,6 +2012,10 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
             `store: ${ctx.target.framework} not yet implemented (\`${expr.storeName}.${expr.name}\` read)`,
           );
         }
+        if (ctx.inAction && ctx.stateNow && ctx.target.renderStoreFieldNow) {
+          recordStoreUse(ctx, expr.storeName, STORE_NOW);
+          return ctx.target.renderStoreFieldNow({ storeName: expr.storeName, field: expr.name });
+        }
         recordStoreUse(ctx, expr.storeName, expr.name);
         return storeFieldReadUseSite(ctx, expr.storeName, expr.name);
       }
@@ -1936,11 +2031,15 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
           field: { name: expr.name, type: { kind: "primitive" as const, name: "string" as const } },
           name: expr.name,
         };
+        if (ctx.inAction && ctx.stateNow?.cells.has(expr.name) && ctx.target.renderStateNow)
+          return ctx.target.renderStateNow(expr.name);
         return ctx.target.renderStateRead(stateRef, "handler");
       }
       // A `derived` binding — read like a state field (handler position),
       // no `usesState` (hoisted as a computed, not `useState`).
       if (ctx.derivedNames.has(expr.name)) {
+        const now = ctx.inAction ? ctx.stateNow?.derived.get(expr.name) : undefined;
+        if (now) return `(${emitExpr(now, ctx)})`;
         return renderDerived(ctx, expr.name, "handler");
       }
       if (ctx.paramNames.has(expr.name)) {
@@ -1968,6 +2067,14 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
       // Last, after the name-scoped lookups above, so a state / param / shell
       // local of the same name still wins (lowering already shadows it too).
       if (expr.refKind === "enum-value") return ctx.target.exprLiteral("string", expr.name);
+      // The session user itself, as in `currentUser != null`.
+      if (expr.refKind === "current-user") {
+        const live = ctx.target as typeof ctx.target & Partial<LiveWalkerSeams>;
+        if (live.renderCurrentUser) {
+          ctx.usesCurrentUser = true;
+          return live.renderCurrentUser();
+        }
+      }
       return `/* unresolved: ${expr.name} */ undefined`;
     case "binary": {
       const left = emitExpr(expr.left, ctx);
@@ -2083,7 +2190,12 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
       // Implicit-string-concat in page bodies (`"Active: " + count`) injects a
       // `convert` IR node around the non-string operand; the leaf emits the
       // per-language cast (`String(x)` on JS, `string x` on F#).
-      return ctx.target.exprConvert(emitExpr(expr.value, ctx), expr.target, expr.from);
+      return ctx.target.exprConvert(
+        emitExpr(expr.value, ctx),
+        expr.target,
+        expr.from,
+        expr.optional,
+      );
     case "paren":
       // Explicit grouping — `(a + b) * c`.  Every walker target embeds a
       // language that groups with round brackets (JS, F#, Dart), so this needs
@@ -2115,7 +2227,12 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
               `(\`${expr.storeAction.store}.${expr.storeAction.action}()\` call)`,
           );
         }
-        recordStoreUse(ctx, expr.storeAction.store, expr.storeAction.action);
+        recordStoreAction(
+          ctx,
+          expr.storeAction.store,
+          expr.storeAction.action,
+          expr.storeAction.awaits,
+        );
         const callArgs = expr.args.map((a) => emitArgument(a, ctx)).join(", ");
         // The use-site call form is per-frontend: React references the
         // shell-bound local (`clear(args)`); Angular calls the injected store
@@ -2337,7 +2454,7 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
     case "modelText":
       // `label(…)` / `plural(…)` — the identity-keyed translation call, or the
       // English default when the UI has no translation runtime.
-      return localizedModelText(ctx, expr.key, expr.defaultText);
+      return localizedModelTextNode(ctx, expr);
     case "i18nFormat":
       // Transparent i18n wrapper (M-T1.11).  When a body opts into i18n the
       // format is spliced into the ICU message by `icuFromConcat`/`localizedRaw`
@@ -2454,6 +2571,10 @@ function declaredValueObject(
  *  statements.  emit / call statements fall through to a comment —
  *  the frontend doesn't run domain logic. */
 export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
+  return withinAction(ctx, true, () => stmtText(stmt, ctx));
+}
+
+function stmtText(stmt: StmtIR, ctx: WalkContext): string {
   switch (stmt.kind) {
     case "assign": {
       const seg = stmt.target.segments;
@@ -2490,7 +2611,7 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
           field: { name: root, type: { kind: "primitive" as const, name: "string" as const } },
           name: root,
         };
-        const rootRead = ctx.target.renderStateRead(stateRef, "handler");
+        const rootRead = stateRootNow(root, ctx) ?? ctx.target.renderStateRead(stateRef, "handler");
         const read = seg.length === 1 ? rootRead : [rootRead, ...seg.slice(1)].join(".");
         const rhs = emitExpr(stmt.value, ctx);
         // Collection target → append / remove-by-value (immutable; the
@@ -2501,8 +2622,10 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
           ? stmt.kind === "add"
             ? `[...${read}, ${rhs}]`
             : `${read}.filter((__v) => __v !== ${rhs})`
-          : `${read} ${stmt.kind === "add" ? "+" : "-"} ${rhs}`;
-        return stateWrite(seg, value, ctx);
+          : ctx.stateNow && isMoney(stmt.elementType)
+            ? `Decimal.${stmt.kind === "add" ? "add" : "sub"}(${read}, ${rhs})`
+            : `${read} ${stmt.kind === "add" ? "+" : "-"} ${rhs}`;
+        return stateWrite(seg, value, ctx, true);
       }
       return unsupportedPageStmt(
         `'${stmt.kind === "add" ? "+=" : "-="}' on '${seg.join(".")}'`,
@@ -2535,8 +2658,12 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
             `store: ${ctx.target.framework} not yet implemented (\`${stmt.store}.${stmt.name}()\` call)`,
           );
         }
-        recordStoreUse(ctx, stmt.store, stmt.name);
+        if (!ctx.storeCallNow) recordStoreAction(ctx, stmt.store, stmt.name, stmt.awaits);
         const callArgs = stmt.args.map((a) => emitArgument(a, ctx)).join(", ");
+        if (ctx.storeCallNow) {
+          if (stmt.store !== ctx.storeCallNow.own) recordStoreUse(ctx, stmt.store, STORE_NOW);
+          return `${ctx.storeCallNow.render(stmt.store, stmt.name)}(${callArgs});`;
+        }
         // Use-site call form is per-frontend (see the expr-position twin
         // above): React → bound local `clear(args)`; Angular → injected member
         // `this.cart.clear(args)`.
@@ -2615,6 +2742,77 @@ function addPageImport(ctx: WalkContext, from: string, name: string): void {
  *  `ctx.target.renderVariantMatch`.  A target that doesn't implement the seam
  *  falls back to `unsupportedPageStmt` so the statement is never silently
  *  dropped. */
+type PageApiCallExpr = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>;
+
+/** Bind the mutation an awaited write goes out through and build its request:
+ *  the aggregate's own hook for a create and a destroy, the route's for every
+ *  other. */
+function bindSentWrite(
+  call: PageApiCallExpr,
+  sent: PageApiSent,
+  ctx: WalkContext,
+): { mutationVar: string; mutateArgs: string; mutateTarget: string } {
+  const op = call.pageApiOp;
+  const names = call.argNames ?? [];
+  const argument = (name: string, type: TypeIR | undefined): string | undefined => {
+    const e = names.includes(name) ? call.args[names.indexOf(name)] : undefined;
+    if (!e) return undefined;
+    // A bare number given to a money parameter is a money literal.
+    const money = type?.kind === "primitive" && type.name === "money";
+    const typed: ExprIR =
+      money && e.kind === "literal" && (e.lit === "int" || e.lit === "decimal")
+        ? { kind: "literal", lit: "money", value: e.value }
+        : e;
+    const text = emitExpr(typed, ctx);
+    // A route parameter is absent until the route matches.
+    return e.kind === "ref" && ctx.paramNames.has(e.name) && type?.kind === "id"
+      ? `${text} ?? ""`
+      : text;
+  };
+  const bind = (access: DataAccess): string =>
+    bindAccess(access, ctx, (e) => emitExpr(e, ctx), { bindingArgs: [] }).varName;
+  if (op.kind === "destroy") {
+    const mutationVar = bind({
+      kind: "aggregate",
+      aggregateName: op.aggregate,
+      operation: "delete",
+      args: [],
+    });
+    const id = argument("id", sent.params[0]?.type) ?? '""';
+    return { mutationVar, mutateArgs: "undefined", mutateTarget: `{ id: ${id} }` };
+  }
+  const fields = sent.params.flatMap((p) => {
+    const value = argument(p.name, p.type);
+    return value === undefined ? [] : [`${p.name}: ${value}`];
+  });
+  const mutateArgs =
+    fields.length > 0 ? `{ ${fields.join(", ")} }` : sent.params.length > 0 ? "{}" : "";
+  if (op.kind === "create") {
+    const mutationVar = bind({
+      kind: "aggregate",
+      aggregateName: op.aggregate,
+      operation: "create",
+      args: [],
+    });
+    return { mutationVar, mutateArgs: mutateArgs || "{}", mutateTarget: "{}" };
+  }
+  const mutationVar = bind({
+    kind: "route",
+    aggregateName: op.operationId,
+    operation: "send",
+    args: [],
+  });
+  // The record is what the path names.
+  const named = sent.params.flatMap((p) =>
+    p.location === "path" ? (argument(p.name, p.type) ?? []) : [],
+  );
+  const mutateTarget =
+    named.length === 0
+      ? "{}"
+      : `{ id: ${named.length === 1 ? `String(${named[0]})` : `[${named.join(", ")}].join("/")`} }`;
+  return { mutationVar, mutateArgs: mutateArgs || "undefined", mutateTarget };
+}
+
 function emitVariantMatch(
   stmt: Extract<StmtIR, { kind: "variant-match" }>,
   ctx: WalkContext,
@@ -2631,9 +2829,23 @@ function emitVariantMatch(
   const detected = detectDataAccess(stmt.subject, ctx);
   let mutationVar = "";
   let mutateArgs = "{}";
+  let mutateTarget: string | undefined;
   let home: WalkerHome | undefined;
   let resultType: string | undefined;
-  if (detected) {
+  const live = isReferencePair(ctx);
+  const sentOp =
+    live && stmt.subject.kind === "call" && stmt.subject.callKind === "page-api-op"
+      ? stmt.subject.pageApiOp
+      : undefined;
+  const sent = sentOp?.sent;
+  if (sentOp && sent && (sentOp.kind !== "operation" || sentThroughRoutes(sentOp))) {
+    const bound = bindSentWrite(stmt.subject as PageApiCallExpr, sent, ctx);
+    mutationVar = bound.mutationVar;
+    mutateArgs = bound.mutateArgs;
+    mutateTarget = bound.mutateTarget;
+    resultType = `WriteAnswer<typeof ${mutationVar}>`;
+    addPageImport(ctx, "../lib/write", "type WriteAnswer");
+  } else if (detected) {
     home = ctx.model.homeOfAggregate(detected.aggregateName);
     const agg = ctx.aggregatesByName.get(detected.aggregateName);
     const op = agg?.operations.find((o) => o.name === detected.operation);
@@ -2652,16 +2864,26 @@ function emitVariantMatch(
     // definite `string`.  Coerce with the same `id ?? ""` idiom the
     // delete-button confirm handler uses — on a detail page the id is
     // always present at runtime, so the fallback never fires.
-    // An instance named by something only the action sees (its parameter) cannot be read where
+    // An instance named by something only the action sees (its parameter, a `let`, the state it
+    // has just changed) cannot be read where
     // the hook is hoisted, so the call binds the per-call hook and hands it the record.
     let perCall = false;
     if (detected.instanceId) {
       walkExprDeep(detected.instanceId, (e) => {
-        if (e.kind === "ref" && ctx.lambdaParams.has(e.name)) perCall = true;
+        if (e.kind !== "ref") return;
+        if (ctx.lambdaParams.has(e.name)) perCall = true;
+        if (isReferencePair(ctx) && !ctx.paramNames.has(e.name)) perCall = true;
       });
     }
+    // A draft names its record when the button is pressed, so one hook serves
+    // every record.
+    if (live) mutateTarget = `{ id: ${routeId} ?? "" }`;
     const binding = bindAccess(detected, ctx, (e) => emitExpr(e, ctx), {
-      ...(perCall ? { perCall } : { bindingArgs: [`${routeId} ?? ""`] }),
+      ...(live
+        ? { bindingArgs: [] }
+        : perCall
+          ? { perCall }
+          : { bindingArgs: [`${routeId} ?? ""`] }),
     });
     mutationVar = binding.varName;
     const params = op?.params ?? [];
@@ -2676,7 +2898,7 @@ function emitVariantMatch(
               return `${p.name}: ${ctx.target.renderRequestArgument?.(value, arg, p.type, ctx) ?? value}`;
             })
             .join(", ")} }`;
-    mutateArgs = perCall ? `{ id: ${routeId}, input: ${requestArgs} }` : requestArgs;
+    mutateArgs = perCall && !live ? `{ id: ${routeId}, input: ${requestArgs} }` : requestArgs;
     if (agg && op && !stmt.arms.some((a) => a.ok)) {
       // The op's `or`-union response type — the discriminated union the
       // api-module emits.  The action's `result` narrows on it, and the
@@ -2685,12 +2907,19 @@ function emitVariantMatch(
       addPageImport(ctx, `${binding.importFrom}`, resultType);
     }
   }
+  /** The record or entity variant of the awaited answer tagged `tag`. */
+  const answered = (tag: string) =>
+    (sent?.answer?.kind === "union" ? sent.answer.variants : []).find(
+      (v): v is Extract<TypeIR, { kind: "entity" }> => v.kind === "entity" && variantTag(v) === tag,
+    );
   // Classify the error variant (v1: at most one) via the owning context's
   // `error` payloads — the lowered arm `isError` hint is unreliable from a UI
   // body (its lowering env can't see the domain context), so the payload
   // classification is authoritative; the hint is an OR-fallback.
   const isErrorTag = (tag: string, hint: boolean | undefined): boolean =>
-    hint === true || (!!home && ctx.model.isErrorRecord(home, tag));
+    hint === true ||
+    (!!home && ctx.model.isErrorRecord(home, tag)) ||
+    answered(tag)?.declKind === "error";
 
   const arms = stmt.arms.map((arm) => {
     const tag = variantTag(arm.varType);
@@ -2704,7 +2933,14 @@ function emitVariantMatch(
       : ctx;
     const body = arm.body.map((s) => emitStmt(s, armCtx));
     if (armCtx !== ctx) propagateChildFlags(ctx, armCtx);
-    return { tag, binding: arm.binding, body, isError: isErrorTag(tag, arm.isError) };
+    return {
+      tag,
+      binding: arm.binding,
+      body,
+      isError: isErrorTag(tag, arm.isError),
+      // A scalar or an id crosses a union as `{ type, value }`.
+      carried: arm.varType.kind !== "entity" && arm.varType.kind !== "valueobject",
+    };
   });
   // All error arms (not just the first) — each paired with the RFC-7807 `type`
   // URI the backend stamps, so a multi-error reify can map the caught URI back to
@@ -2716,17 +2952,38 @@ function emitVariantMatch(
   if (errorVariants.length > 0) noteAccessErrorType(ctx, addPageImport);
   const elseBody = stmt.elseBody?.map((s) => emitStmt(s, ctx));
   const okArm = arms.find((_, i) => stmt.arms[i]!.ok);
+  const answer = live ? sent?.answer : undefined;
+  const single = answer && answer.kind !== "union" ? answer : undefined;
   // A refusal reaches the `else` as an `ApiError`.
-  if (okArm && elseBody) noteAccessErrorType(ctx, addPageImport);
+  if (okArm && elseBody && !live) noteAccessErrorType(ctx, addPageImport);
+  if (live) {
+    addPageImport(ctx, "../lib/refusal-toast", "showRefusalToast");
+    if (elseBody) addPageImport(ctx, "../lib/write", "EarlierSave");
+  }
 
   return ctx.target.renderVariantMatch({
     mutationVar,
     mutateArgs,
+    ...(mutateTarget === undefined ? {} : { mutateTarget }),
     resultType,
-    arms: arms.map(({ tag, binding, body }) => ({ tag, binding, body })),
+    arms: arms.map(({ tag, binding, body, carried }) => ({
+      tag,
+      binding,
+      body,
+      ...(live && carried && binding ? { carried: true as const } : {}),
+    })),
     errorVariants,
     elseBody,
+    ...(single
+      ? {
+          answer: {
+            path: sentOp?.kind === "create" ? ".id" : "",
+            absent: single.kind === "optional",
+          },
+        }
+      : {}),
     ...(okArm ? { okBody: okArm.body } : {}),
+    ...(live ? { live } : {}),
   });
 }
 
@@ -2746,9 +3003,31 @@ function emitVariantMatch(
  *  target whose nested-write idiom differs (Vue refs mutate in place)
  *  revisits this seam when its walker integration lands.  The trailing
  *  `;` is statement-position context. */
-function stateWrite(seg: readonly string[], valueJs: string, ctx: WalkContext): string {
+function stateWrite(
+  seg: readonly string[],
+  valueJs: string,
+  ctx: WalkContext,
+  /** The value is built from the state's own (`+=`, `-=`). */
+  fromOwn = false,
+): string {
   ctx.usesState = true;
   const root = seg[0]!;
+  // A change that builds on the state's own value builds on the one it has now:
+  // the cell's, or the one React hands the setter's updater.
+  if (ctx.stateNow && ctx.target.renderStateUpdate && (fromOwn || seg.length > 1)) {
+    const now = stateRootNow(root, ctx) ?? root;
+    let value = valueJs;
+    for (let i = seg.length - 1; i >= 1; i--) {
+      value = `{ ...${[now, ...seg.slice(1, i)].join(".")}, ${seg[i]!}: ${value} }`;
+    }
+    const cell = now !== root;
+    if (!cell)
+      return `${ctx.target.renderStateUpdate(root, seg.length > 1 ? `(${value})` : value)};`;
+    return `${ctx.target.renderStateWrite(
+      { field: { name: root, type: { kind: "primitive", name: "string" } }, name: root },
+      value,
+    )};`;
+  }
   // Single-segment write delegates to the target's setter/assignment;
   // a multi-segment (nested) write goes through the dedicated seam,
   // since the idiom diverges (React immutable spread vs Vue/Svelte
@@ -2762,6 +3041,13 @@ function stateWrite(seg: readonly string[], valueJs: string, ctx: WalkContext): 
   }
   return `${ctx.target.renderNestedStateWrite(seg, valueJs)};`;
 }
+
+/** The current value of the state `root`, when the action asks its cell. */
+function stateRootNow(root: string, ctx: WalkContext): string | undefined {
+  return ctx.stateNow?.cells.has(root) ? ctx.target.renderStateNow?.(root) : undefined;
+}
+
+const isMoney = (t: TypeIR): boolean => t.kind === "primitive" && t.name === "money";
 
 function unsupportedPageStmt(what: string, why: string): never {
   throw new Error(`react: unsupported ${what} in a page event handler — ${why}.`);

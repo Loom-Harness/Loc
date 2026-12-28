@@ -6,6 +6,7 @@
 system HandlerReadSources {
   roles { manager clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     context Catalog has handlers {
       valueObject Price { amount: money  since: datetime }
@@ -17,7 +18,7 @@ system HandlerReadSources {
       }
       event Sold { product: Product id, total: money, at: datetime, rate: decimal, split: money[], shares: decimal[], bonus: money?, mark: Price }
       channel Sales { carries: Sold  delivery: broadcast  retention: ephemeral }
-      projection Takings keyed by product {
+      projection Takings key: product {
         product: Product id
         total: money
         rate: decimal

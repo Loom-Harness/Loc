@@ -14,6 +14,7 @@ import {
   browserCanReachNetwork,
   pgliteStarts,
   fatalConsoleErrors,
+  readEditorSource,
   recordInitialMigration,
   selectExample,
   waitForBundle,
@@ -71,7 +72,11 @@ test("editor → generate → bundle → boot → dispatch", async ({ page }) =>
     await expect(page.getByTestId("backend-status")).toHaveText("booted", {
       timeout: 600_000,
     });
-    expect(await pgliteStarts(page), "an unseeded Boot runs initdb").toEqual(["primary: initdb"]);
+    // One database per backend deployable, under the deployable's name.
+    const backend = /deployable (\w+) \{\s*platform: node/.exec(await readEditorSource(page))?.[1];
+    expect(await pgliteStarts(page), "an unseeded Boot runs initdb").toEqual([
+      `${backend}: initdb`,
+    ]);
     // …and leaves the snapshot the next fresh storage starts from.
     const cached = await page.evaluate(
       () =>
@@ -149,7 +154,7 @@ test("editor → generate → bundle → boot → dispatch", async ({ page }) =>
         (window as unknown as { __loomSetRequestBody?: (t: string) => void }).__loomSetRequestBody?.(
           json,
         ),
-      JSON.stringify({ sku: "PW-1", price: { amount: 9.99, currency: "USD" } }),
+      JSON.stringify({ sku: "PW-1", price: { amount: "9.99", currency: "USD" } }),
     );
     // Confirm the model actually holds the new body (single-line compact JSON
     // renders fully in Monaco's DOM) before dispatching.
@@ -192,7 +197,8 @@ test("editor → generate → bundle → boot → dispatch", async ({ page }) =>
     expect(parsed.items).toHaveLength(1);
     expect(parsed.total).toBe(1);
     expect(parsed.items[0].sku).toBe("PW-1");
-    expect(parsed.items[0].price.amount).toBe(9.99);
+    // Money is a string on the wire, at a fixed scale of 4 (RS-12).
+    expect(parsed.items[0].price.amount).toBe("9.9900");
     expect(parsed.items[0].price.currency).toBe("USD");
   });
 
@@ -224,7 +230,7 @@ test("editor → generate → bundle → boot → dispatch", async ({ page }) =>
     const rows = page.getByTestId("runtime-table-rows");
     await expect(rows.getByTestId("sql-result")).toBeVisible({ timeout: 30_000 });
     await expect(rows).toContainText("PW-1");
-    // The Users strip names the dev stub's built-in identity beside it.
+    // The Users strip says whom requests are signed in as, beside it.
     await expect(page.getByTestId("runtime-users")).toBeVisible();
   });
 
@@ -275,9 +281,9 @@ test("editor → generate → bundle → boot → dispatch", async ({ page }) =>
     await expect(page.getByTestId("preview-region")).toBeVisible();
 
     const iframe = page.frameLocator('[data-testid="preview-iframe"]');
-    // Mantine renders into the iframe — wait for any visible heading
-    // or the home-page link list the React generator emits.
-    await expect(iframe.getByText(/Products|Orders|Home/i).first()).toBeVisible({
+    // The landing page itself: the nav links are in the DOM too, but the
+    // narrow preview folds the sidebar away.
+    await expect(iframe.getByTestId("home")).toBeVisible({
       timeout: 60_000,
     });
   });

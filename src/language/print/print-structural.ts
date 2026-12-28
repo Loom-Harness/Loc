@@ -54,7 +54,7 @@ import type {
   ValueObject,
   Workflow,
 } from "../generated/ast.js";
-import { printExpr, withIndent } from "./print-expr.js";
+import { printCond, printExpr, withIndent } from "./print-expr.js";
 import { printStmt } from "./print-stmt.js";
 import { printTypeAtom, printTypeRef } from "./print-type.js";
 
@@ -398,7 +398,6 @@ function printAuthBlock(node: AuthBlock): string {
     if (o.scopes.length) oidcItems.push(`scopes: [${o.scopes.map(quote).join(", ")}]`);
     items.push(block("oidc", () => oidcItems));
   }
-  if (node.sessions) items.push(`sessions: ${node.sessions}`);
   if (node.claims) {
     // ClaimsMap entries are comma-separated in the grammar (`(',' entry)*`),
     // so join with `,\n` — a bare newline fails to re-parse with 2+ claims.
@@ -488,7 +487,6 @@ function printConnectionSource(node: import("../generated/ast.js").ConnectionSou
 function printApi(node: Api): string {
   const head = `api ${node.name}${printHeader(node.header)}`;
   const items: string[] = [];
-  if (node.urlStyle) items.push(`urlStyle: ${node.urlStyle}`);
   for (const s of node.statuses ?? []) items.push(`httpStatus ${s.error} -> ${s.code}`);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4):
   //   route POST "/orders" send Ordering.PlaceOrder
@@ -763,7 +761,7 @@ function printSavePrecondition(node: import("../generated/ast.js").SavePrecondit
 
 /** `observe <event>, … [when <expr>] { ... }` — the observe lifecycle verb. */
 function printObserveDecl(node: import("../generated/ast.js").ObserveDecl): string {
-  const guard = node.guard ? ` when ${printExpr(node.guard)}` : "";
+  const guard = node.guard ? ` when ${printCond(node.guard)}` : "";
   const tags = node.tags.length > 0 ? `(${node.tags.join(", ")})` : "";
   return block(`observe ${node.events.join(", ")}${tags}${guard}`, () =>
     (node.body ?? []).map((st) => printStmt(st)),
@@ -1060,11 +1058,11 @@ function printWorkflow(node: Workflow): string {
   const es = node.eventSourced ? " persistedAs: eventLog" : "";
   let head = `workflow ${node.name}${es}`;
   if (node.transactional) {
-    head += node.isolation ? ` transactional(${node.isolation})` : " transactional";
+    head += ` transactional: ${node.transactional}`;
   }
   // The instance-read gate rides the header, after the modifiers and before the
   // body — the same position `projection … requires` prints in.
-  if (node.gate) head += ` requires ${printExpr(node.gate)}`;
+  if (node.gate) head += ` requires ${printCond(node.gate)}`;
   return declBlock(head, () => node.members.map(printWorkflowMember));
 }
 
@@ -1120,13 +1118,13 @@ function printProjectionMember(
   }
 }
 
-// `projection <Name>[(params)] [keyed by <field>] { … }` read model
+// `projection <Name>[(params)] [key: <field>] { … }` read model
 // (projection.md + read-path-architecture.md rev.13).  The body is the state
 // fields + `on(e)` folds, then the optional query-time comprehension clauses
 // (`from`/`where`/`join`/`order by`/`select`).
 function printProjection(node: import("../generated/ast.js").Projection): string {
   const params = node.params.length > 0 ? `(${node.params.map(printParameter).join(", ")})` : "";
-  const keyed = node.key ? ` keyed by ${node.key}` : "";
+  const keyed = node.key ? ` key: ${node.key}` : "";
   const items: string[] = node.members.map(printProjectionMember);
   if (node.source) {
     items.push(`from ${node.source.$refText}${node.sourceAlias ? ` as ${node.sourceAlias}` : ""}`);
@@ -1148,9 +1146,9 @@ function printProjection(node: import("../generated/ast.js").Projection): string
     items.push(`select ${sels}`);
   }
   // `requires <gate>` — the authorization gate rides the DECLARATION HEADER
-  // (after `keyed by`), like every other gate in the language, so it prints
+  // (after `key:`), like every other gate in the language, so it prints
   // there rather than among the query clauses.
-  const gate = node.gate ? ` requires ${printExpr(node.gate)}` : "";
+  const gate = node.gate ? ` requires ${printCond(node.gate)}` : "";
   return declBlock(`projection ${node.name}${params}${keyed}${gate}`, () => items);
 }
 
@@ -1247,8 +1245,8 @@ function callableGates(node: {
   when?: import("../generated/ast.js").Expression;
   limits: readonly import("../generated/ast.js").RateLimit[];
 }): string {
-  const gate = node.gates.map((g) => ` requires ${printExpr(g)}`).join("");
-  const when = node.when ? ` when ${printExpr(node.when)}` : "";
+  const gate = node.gates.map((g) => ` requires ${printCond(g)}`).join("");
+  const when = node.when ? ` when ${printCond(node.when)}` : "";
   const limits = printLimits(node.limits);
   return `${gate}${when}${limits}`;
 }
@@ -1278,7 +1276,7 @@ function printOperation(node: Operation): string {
   );
 }
 
-// `commandHandler name(params)[: T] [isolation(<level>)] [extern] [requires …] { … } | ;`
+// `commandHandler name(params)[: T] [isolationLevel: <level>] [extern] [requires …] { … } | ;`
 // application-layer context member (unfoldable-api-derivation.md, Layer 3).
 // Return type is optional; `extern` precedes the gates.  An `extern` handler is
 // bodyless (`;`) — the impl is a scaffold-once user file the generated
@@ -1287,7 +1285,7 @@ function printCommandHandler(node: import("../generated/ast.js").CommandHandler)
   const params = node.params.map(printParameter).join(", ");
   const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
   const sig = callableSig(node);
-  const level = node.isolation ? ` isolation(${node.isolation})` : "";
+  const level = node.isolationLevel ? ` isolationLevel: ${node.isolationLevel}` : "";
   const head = `${callableLead(node)}commandHandler ${node.name}(${params})${ret}${level}${sig}${callableGates(node)}`;
   return node.extern && node.body.length === 0
     ? `${head};`
@@ -1431,7 +1429,7 @@ function printSolution(node: Solution): string {
   const items: string[] = [];
   if (node.title !== undefined) items.push(`title: ${quote(node.title)}`);
   if (node.entitles.length > 0) {
-    items.push(`entitles [${node.entitles.map((e) => e.$refText).join(", ")}]`);
+    items.push(`entitles: [${node.entitles.map((e) => e.$refText).join(", ")}]`);
   }
   return block(`solution ${node.name} for ${node.requirement.$refText}`, () => items);
 }
@@ -1440,7 +1438,7 @@ function printTestCase(node: TestCase): string {
   const items: string[] = [];
   if (node.title !== undefined) items.push(`title: ${quote(node.title)}`);
   if (node.covers.length > 0) {
-    items.push(`covers [${node.covers.map((c) => c.$refText).join(", ")}]`);
+    items.push(`covers: [${node.covers.map((c) => c.$refText).join(", ")}]`);
   }
   return block(`testCase ${node.name} verifies ${node.requirement.$refText}`, () => items);
 }

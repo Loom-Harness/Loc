@@ -8,6 +8,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { lowerFirst } from "../../../util/naming.js";
 import {
   camelId,
   listCallName,
@@ -31,13 +32,20 @@ import type {
   PageIR,
   PayloadIR,
   StmtIR,
+  StoreIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { allHostBodies } from "../../util/bodies.js";
 import { canonicalDestroy, emitsRestCreate } from "../../util/canonical-lifecycle.js";
 import { readableOperations, resolveAggregateRead } from "../../util/page-read.js";
 import type { PagedFindRoutes } from "../../util/paged-find-routes.js";
 import { typeLabel } from "../../util/type-label.js";
-import { walkExprChildren, walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
+import {
+  walkExprChildren,
+  walkExprDeep,
+  walkStmtDeep,
+  walkStmtExprsDeep,
+} from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { namedArg, VIEW_EFFECT_BUILTINS, walkerRenderedExprs } from "./ui-checks-shared.js";
 
@@ -128,7 +136,8 @@ export function checkUnknownPageElements(
       if (e.kind !== "call" || e.callKind !== "free") return;
       const name = e.name;
       if (flagged.has(name)) return;
-      // `signOut()` outside an action is `loom.action-sign-out`'s.
+      // A session effect outside an action is `loom.action-sign-out`'s or
+      // `loom.action-sign-in`'s.
       if (RENDER_EFFECTS.has(name) && !onEvent.has(e)) {
         flagged.add(name);
         diags.push({
@@ -303,7 +312,7 @@ export function checkSubPrimitivePlacement(
 //
 // Scope is the BY-NAME shape only (`of:` + `op:` named args).  The instance
 // spelling (`OperationForm { row.rename }`) carries its own record and is
-// fine, and a `component` body has no route to check against.
+// fine.  A `component` has no route at all: `checkComponentRecordId` below.
 // -------------------------------------------------------------------------
 
 /** Reject a by-name `OperationForm` on a route with no `:id` to target. */
@@ -348,6 +357,51 @@ export function checkOpFormRouteId(page: PageIR, diags: LoomDiagnostic[]): void 
       });
     });
   }
+}
+
+/** Reject a component body that reads the page's route `id`, itself or through a
+ *  form that names an api write and no record: only a page binds that `id`, so
+ *  the component does not compile.  A parameter named `id` supplies it. */
+export function checkComponentRecordId(comp: ComponentIR, diags: LoomDiagnostic[]): void {
+  if (comp.params.some((p) => p.name === "id")) return;
+  const flagged = new Set<string>();
+  const flag = (what: string, agg?: string, instead?: string): void => {
+    if (flagged.has(what)) return;
+    flagged.add(what);
+    diags.push({
+      severity: "error",
+      code: "loom.op-form-needs-route-id",
+      message: diagMessage("loom.op-form-needs-route-id#component", {
+        name: comp.name,
+        what,
+        agg: agg ?? "<Aggregate>",
+        instead,
+      }),
+      source: `component '${comp.name}'`,
+      origin: comp.origin,
+    });
+  };
+  const visit = (e: ExprIR): void => {
+    if (e.kind === "id") flag("id");
+    if (e.kind === "action-ref") for (const a of e.callArgs ?? []) walkExprDeep(a, visit);
+    if (e.kind !== "call" || e.callKind !== "free") return;
+    if (e.name !== "OperationForm" && e.name !== "DestroyForm") return;
+    const operand = e.args.find((_, i) => !e.argNames?.[i]);
+    if (operand?.kind !== "call" || operand.callKind !== "page-api-op" || !operand.pageApiOp.bare)
+      return;
+    const { apiName, aggregate, verb } = operand.pageApiOp;
+    const record = comp.params.find((p) => p.type.kind === "entity" && p.type.name === aggregate);
+    flag(
+      `${e.name} { ${apiName}.${operand.name} }`,
+      aggregate,
+      e.name === "OperationForm" ? `${record?.name ?? lowerFirst(aggregate)}.${verb}` : undefined,
+    );
+  };
+  allHostBodies(comp, (b) => {
+    if (b.form === "expr") walkExprDeep(b.expr, visit);
+    else if (b.form === "stmts")
+      for (const s of b.stmts) walkStmtDeep(s, (x) => walkStmtExprsDeep(x, visit));
+  });
 }
 
 // -------------------------------------------------------------------------
@@ -497,171 +551,6 @@ export function checkCreateFormOf(
         source: where,
         origin: host.origin,
       });
-    });
-  }
-}
-
-// -------------------------------------------------------------------------
-// `loom.unresolved-page-ref` — the last silent-drop door in a page body.
-//
-// A bare name in a rendered position resolves at emit time against the route
-// params, the `state { }` fields, the `derived` bindings, an enclosing
-// lambda's parameter, a `<Store>.<field>` read, or a `let`.  Anything else
-// lowers to `refKind: "unknown"` and the walker emits a COMMENT —
-// `{/* ref: nosuchthing */}` on the four JS frontends, `Html.none` on Feliz,
-// `SizedBox.shrink()` on Flutter.  `Text { nosuchthing }` therefore compiles
-// green on all six with its content gone: a typo deletes the content, exactly
-// like the `Text(Fooo(x))` case `loom.unknown-page-element` closed for the
-// CALL spelling.  The REF spelling had no gate at any tier — this is it.
-//
-// Scope is deliberately the walker's own: the direct positional arguments of a
-// rendered call (and the operand/arm sub-expressions inside one), never a
-// member or method-call RECEIVER — `Status.Open` and `Shop.Thing.all` root at
-// an `unknown` ref by design (an enum name, an api handle), and those are
-// resolved by the member walk, not by the ref.
-// -------------------------------------------------------------------------
-
-/** Collect the refs a rendered slot resolves DIRECTLY, stopping at any
- *  receiver-rooted shape (member / method-call / nested call). */
-
-function directlyRenderedRefs(e: ExprIR, out: Extract<ExprIR, { kind: "ref" }>[]): void {
-  switch (e.kind) {
-    case "ref":
-      out.push(e);
-      return;
-    case "paren":
-      directlyRenderedRefs(e.inner, out);
-      return;
-    case "unary":
-      directlyRenderedRefs(e.operand, out);
-      return;
-    case "binary":
-      directlyRenderedRefs(e.left, out);
-      directlyRenderedRefs(e.right, out);
-      return;
-    case "ternary":
-      directlyRenderedRefs(e.cond, out);
-      directlyRenderedRefs(e.then, out);
-      directlyRenderedRefs(e.otherwise, out);
-      return;
-    case "coalesce":
-      directlyRenderedRefs(e.left, out);
-      directlyRenderedRefs(e.fallback, out);
-      return;
-    // Every remaining kind STOPS the descent, deliberately — see the note
-    // above: a receiver-rooted shape (`member` / `method-call` / a nested
-    // `call`) roots at an `unknown` ref BY DESIGN (an enum name, an api
-    // handle) and is resolved by the member walk, not by this ref gate.  The
-    // rest are leaves or carry no ref a slot renders directly.  Enumerated
-    // rather than left to a `default:` so a new `ExprIR` kind is a decision
-    // someone makes here, not a silent non-descent.
-    case "exists":
-    case "action-ref":
-    case "authz-filter":
-    case "call":
-    case "convert":
-    case "duration":
-    case "i18nFormat":
-    case "modelText":
-    case "id":
-    case "lambda":
-    case "list":
-    case "literal":
-    case "match":
-    case "member":
-    case "method-call":
-    case "new":
-    case "object":
-    case "this":
-      return;
-    default: {
-      const _exhaustive: never = e;
-      void _exhaustive;
-    }
-  }
-}
-
-/** Named primitive slots whose argument is a VALUE the frontend reads and
- *  renders — as opposed to the structural slots (`of:` / `op:` / `workflow:` /
- *  `to:` / `data:` …) that name a DECLARATION the walker resolves against the
- *  model.  Only these carry the silent-drop / `undefined`-emitting failure the
- *  ref gate exists to close, so only these are scanned for unresolved refs. */
-
-const VALUE_SLOT_ARGS: ReadonlySet<string> = new Set([
-  "value",
-  "label",
-  "text",
-  "title",
-  "subtitle",
-  "caption",
-  "placeholder",
-  "help",
-  "hint",
-  "alt",
-  "message",
-  "description",
-  "emptyText",
-]);
-
-/** Reject an unresolved bare ref in a rendered slot.  One diagnostic per
- *  (host, name): a page spelling the same typo three times made one mistake. */
-
-export function checkUnresolvedPageRefs(
-  host: PageIR | ComponentIR,
-  where: string,
-  names: CallableNames,
-  diags: LoomDiagnostic[],
-): void {
-  const flagged = new Set<string>();
-  for (const root of walkerRenderedExprs(host)) {
-    walkExprDeep(root, (e) => {
-      if (e.kind !== "call" || e.callKind !== "free") return;
-      // Only calls the walker RENDERS: a stdlib primitive or a declared
-      // component.  Anything else is `loom.unknown-page-element`'s business.
-      if (!isWalkerPrimitive(e.name) && !names.components.has(e.name)) return;
-      const slots: Extract<ExprIR, { kind: "ref" }>[] = [];
-      e.args.forEach((arg, i) => {
-        const argName = e.argNames?.[i];
-        // A POSITIONAL arg is a rendered slot outright.  A NAMED arg is a
-        // rendered slot only when the name is a VALUE slot: `Text { value:
-        // nosuchthing }` emits `<Text></Text>` with the content silently gone,
-        // and `Money { value: alsomissing }` emits `<MoneyValue value={ /*
-        // unresolved: alsomissing */ undefined } />` — a guaranteed TypeError
-        // that also fails `tsc --noEmit` / `svelte-check` / `vue-tsc`.  Scanning
-        // positionals ONLY let that identical defect through on the spelling
-        // authors actually use for a value.
-        //
-        // The other named slots are STRUCTURAL: `of:` / `op:` / `workflow:` name
-        // a DECLARATION (an aggregate, an operation, a workflow), which lowers
-        // to `refKind: "unknown"` by design because the walker resolves it
-        // against the model rather than the page's value scope — the same class
-        // as the `Status.Open` enum receiver this walk already stops at.  Every
-        // scaffolded page in the corpus spells them, so reading them as value
-        // slots would reject shipped output.  Keyed on the slot NAME rather than
-        // on "is this a declared name?" because the latter has to enumerate
-        // every declaration namespace and silently reopens the hole for the one
-        // it forgets.
-        // A `Table`'s `key:` is a value too, read off each row: its lambda's body
-        // is the slot.  The key's type check stands down on a name that did not
-        // resolve, so this is where such a name is reported.
-        if (e.name === "Table" && argName === "key") {
-          if (arg.kind === "lambda" && arg.body) directlyRenderedRefs(arg.body, slots);
-          return;
-        }
-        if (argName !== undefined && !VALUE_SLOT_ARGS.has(argName)) return;
-        directlyRenderedRefs(arg, slots);
-      });
-      for (const ref of slots) {
-        if (ref.refKind !== "unknown" || flagged.has(ref.name)) continue;
-        flagged.add(ref.name);
-        diags.push({
-          severity: "error",
-          code: "loom.unresolved-page-ref",
-          message: diagMessage("loom.unresolved-page-ref", { where, name: ref.name }),
-          source: where,
-          origin: host.origin,
-        });
-      }
     });
   }
 }
@@ -1295,7 +1184,7 @@ function formSpelling(
  *  (`SalesApi.listOrders(…)`, `SalesApi.getOrderById(id: id)`), in a read
  *  primitive's `of:`, an action, or any other expression. */
 export function checkPageApiShaped(
-  host: PageIR | ComponentIR,
+  host: PageIR | ComponentIR | StoreIR,
   where: string,
   names: AggregateShapedNames,
   diags: LoomDiagnostic[],
@@ -1348,7 +1237,7 @@ export function checkPageApiShaped(
       source: where,
     });
   };
-  const roots = walkerRenderedExprs(host);
+  const roots = "lifetime" in host ? [] : walkerRenderedExprs(host);
   if ("requires" in host && host.requires) roots.push(host.requires);
   for (const root of roots) walkExprDeep(root, visit);
   for (const stmt of actionStmts(host.actions)) walkStmtExprsDeep(stmt, visit);

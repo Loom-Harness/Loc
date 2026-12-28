@@ -72,9 +72,11 @@ import {
 // ratchets COMPONENT_FILTERING_FRAMEWORKS below.
 export { COMPONENT_DEFERRALS } from "./ui-component-deferral-checks.js";
 
+import { checkApiAnswers } from "./ui-api-answer-checks.js";
 import {
   type CallableNames,
   checkAsyncEffectArgs,
+  checkComponentRecordId,
   checkCreateFormOf,
   checkDestroyFormOf,
   checkInstanceEffectRouteId,
@@ -86,10 +88,10 @@ import {
   checkSlotOutsideComponent,
   checkSubPrimitivePlacement,
   checkUnknownPageElements,
-  checkUnresolvedPageRefs,
   pageWhere,
   type ReadHost,
 } from "./ui-page-structure-checks.js";
+import { checkUnresolvedRefs } from "./ui-unresolved-ref-checks.js";
 
 /** Frameworks whose page reads are in-process calls (no route needed). */
 const IN_PROCESS_READS = frameworksWithScope("reads:in-process");
@@ -122,6 +124,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
     }
     for (const p of c.projections) projectionNames.add(p.name);
   }
+  const enumNames = allContexts(loom).flatMap((c) => c.enums.map((e) => e.name));
   const readableProjections = readableProjectionNames(allContexts(loom));
   const workflowStarts = new Map<string, string>();
   const operationCalls = new Map(
@@ -299,6 +302,12 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         functions: new Set((ui.functions ?? []).map((f) => f.name)),
       };
       const storesByName = new Map(ui.stores.map((s) => [s.name, s]));
+      const pageRoutes = new Map(ui.pages.map((p) => [p.name, p.route ?? ""]));
+      const refHeads = new Set([...handles, ...projectionNames, ...enumNames]);
+      for (const store of ui.stores) {
+        checkUnresolvedRefs(store, `store '${store.name}'`, refHeads, pageRoutes, diags);
+        checkApiAnswers(store, `store '${store.name}'`, diags);
+      }
       for (const page of ui.pages) {
         const actionsByName = new Map(page.actions.map((a) => [a.name, a]));
         const ctx: BodyCheckCtx = {
@@ -337,7 +346,8 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkMoneyInTextSlot(page, pageWhere(page), moneySlotCtx, diags);
         checkUnknownPageElements(page, pageWhere(page), callableNames, diags);
         checkSlotOutsideComponent(page, pageWhere(page), diags);
-        checkUnresolvedPageRefs(page, pageWhere(page), callableNames, diags);
+        checkUnresolvedRefs(page, pageWhere(page), refHeads, pageRoutes, diags);
+        checkApiAnswers(page, pageWhere(page), diags);
         checkFixedSlotArity(page, pageWhere(page), diags);
         checkOperationFormShape(page, pageWhere(page), diags);
         checkPrimitiveNamedArgs(page, pageWhere(page), diags);
@@ -433,6 +443,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           body: shell.markup,
           extern: false,
         };
+        checkUnresolvedRefs(host, shell.where, refHeads, pageRoutes, diags);
         checkPrimitiveNamedArgs(host, shell.where, diags);
         checkPrimitiveNamedArgValues(host, shell.where, diags);
         checkPrimitiveArgForms(host, shell.where, diags);
@@ -465,7 +476,8 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkMarkupInCollectionLambda(comp, `component '${comp.name}'`, diags);
         checkMoneyInTextSlot(comp, `component '${comp.name}'`, moneySlotCtx, diags);
         checkUnknownPageElements(comp, `component '${comp.name}'`, callableNames, diags);
-        checkUnresolvedPageRefs(comp, `component '${comp.name}'`, callableNames, diags);
+        checkUnresolvedRefs(comp, `component '${comp.name}'`, refHeads, pageRoutes, diags);
+        checkApiAnswers(comp, `component '${comp.name}'`, diags);
         checkFixedSlotArity(comp, `component '${comp.name}'`, diags);
         checkOperationFormShape(comp, `component '${comp.name}'`, diags);
         checkOfReadResolves(
@@ -514,6 +526,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveNamedArgValues(comp, `component '${comp.name}'`, diags);
         checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
         if (onReferencePair) checkPrimitiveNeeds(comp, `component '${comp.name}'`, diags);
+        if (onReferencePair) checkComponentRecordId(comp, diags);
         checkSubPrimitivePlacement(comp, `component '${comp.name}'`, diags);
         checkDataGrid(comp.body, comp.state, `component '${comp.name}'`, diags);
         checkChartArgs(
@@ -545,6 +558,21 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       for (const store of ui.stores) {
         checkFrontendCollectionOps(store, `store '${store.name}'`, diags, recordProjections);
         checkMarkupInCollectionLambda(store, `store '${store.name}'`, diags);
+        checkPageApiShaped(
+          store,
+          `store '${store.name}'`,
+          {
+            apiParamNames,
+            aggNames,
+            workflowNames: instanceWorkflowNames,
+            projectionNames,
+            listProjections,
+            workflowStarts,
+            operationCalls,
+            allWorkflowNames: workflowNames,
+          },
+          diags,
+        );
         // A store action body is an action body like a page's: a bare call
         // that resolves to no sibling action, ui function or view effect is an
         // unresolved reference (`loom.unresolved-action-ref`), not a backend

@@ -7,6 +7,7 @@ import {
   type TypeScope,
 } from "../../ir/util/reachable-types.js";
 import type { FrontendRequestNames } from "../../ir/util/request-names.js";
+import { FROZEN_FILE_REF_ZOD } from "../../util/file-ref.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../util/uuid-wire.js";
 import { declareLocals } from "../_imports/ts.js";
@@ -17,12 +18,18 @@ import {
   type FrontendField,
   type SchemaValueObject,
 } from "./aggregate-model.js";
-import { dualTypeAliases, formStateDiffers, zodForResponse } from "./api-module.js";
+import { draftWriteHook, dualTypeAliases, formStateDiffers, zodForResponse } from "./api-module.js";
 import { clientAggregates, clientFinds } from "./contract.js";
 import { payloadTypeName, typeBlankBlocks, typeFormText } from "./form-spec.js";
 import { withFormTextImports } from "./form-text-runtime.js";
 import { contractUsesMoney } from "./usage-flags.js";
-import { emitEnumSchema, emitValueObjectSchema, formTextZod, schemaRef } from "./zod-schemas.js";
+import {
+  emitEnumSchema,
+  emitValueObjectSchema,
+  formTextZod,
+  schemaRef,
+  zodForRequest as zodForFormRequest,
+} from "./zod-schemas.js";
 
 // ---------------------------------------------------------------------------
 // Workflow API module + Playwright page object emission.
@@ -113,7 +120,8 @@ export function workflowsModuleScopeOfContract(
 export function buildWorkflowsApiModule(
   workflows: readonly ContractWorkflow[],
   scope: WorkflowsModuleScope,
-  options: { queryPackage?: string } = {},
+  /** `drafts`: a run goes out through a draft (`ApiModuleOptions`). */
+  options: { queryPackage?: string; drafts?: boolean } = {},
 ): string {
   const queryPackage = options.queryPackage ?? "@tanstack/react-query";
   // Identifier bases, minted against the deployable's WHOLE universe so a
@@ -128,11 +136,15 @@ export function buildWorkflowsApiModule(
   // Only a command-startable workflow gets a request schema + mutation hook —
   // an event-only saga has no `POST /workflows/<wf>` route on any backend.
   const anyCommands = workflows.some((wf) => wf.params);
-  const hooks = [anyCommands ? "useMutation" : "", anyInstances ? "useQuery" : ""].filter(Boolean);
+  const hooks = [
+    anyCommands && !options.drafts ? "useMutation" : "",
+    anyInstances ? "useQuery" : "",
+  ].filter(Boolean);
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { z } from "zod";`);
-  lines.push(`import { ${hooks.join(", ")} } from "${queryPackage}";`);
+  if (hooks.length > 0) lines.push(`import { ${hooks.join(", ")} } from "${queryPackage}";`);
+  if (anyCommands && options.drafts) lines.push(`import { useWrite } from "../lib/write";`);
   lines.push(`import { api, pathSegment } from "./client";`);
   if (scope.usesMoney) {
     lines.push(`import { moneySchema } from "../lib/schemas";`);
@@ -154,26 +166,38 @@ export function buildWorkflowsApiModule(
     lines.push(`export const ${base}Request = z.object({`);
     const isRecord = (name: string): boolean => !!scope.payloadFields(wf.context, name);
     for (const p of wf.params) {
-      lines.push(`  ${p.name}: ${zodForRequest(p.type, isRecord)},`);
+      // The reference frontend parses a start form as it does an aggregate's: a
+      // blank optional field is no value.
+      const zod = options.drafts ? zodForFormRequest : zodForRequest;
+      lines.push(`  ${p.name}: ${zod(p.type, isRecord)},`);
     }
     lines.push(`});`);
     lines.push(`export type ${base}Request = z.infer<typeof ${base}Request>;`);
     lines.push(...workflowFormStateAliases(wf, scope));
     lines.push("");
-    lines.push(`export function use${base}Workflow() {`);
-    lines.push(`  return useMutation({`);
-    lines.push(`    mutationFn: async (input: ${base}Request) => {`);
     // A start route that answers the created record's id hands it back, so
     // the form can open that record.
-    lines.push(
-      wf.resultSegment
-        ? `      return String(await api.post(\`${wf.runPath ?? `/workflows/${snake(wf.name)}`}\`, input));`
-        : `      await api.post(\`${wf.runPath ?? `/workflows/${snake(wf.name)}`}\`, input);`,
-    );
-    lines.push(`    },`);
-    lines.push(`  });`);
-    lines.push(`}`);
-    lines.push("");
+    const start = (sent: string): string => {
+      const call = `await api.post(\`${wf.runPath ?? `/workflows/${snake(wf.name)}`}\`, ${sent})`;
+      return wf.resultSegment ? `return String(${call});` : `${call};`;
+    };
+    if (options.drafts) {
+      lines.push(
+        ...draftWriteHook(`use${base}Workflow`, "_to", `input: ${base}Request`, [
+          start("input, headers"),
+        ]),
+        "",
+      );
+    } else {
+      lines.push(`export function use${base}Workflow() {`);
+      lines.push(`  return useMutation({`);
+      lines.push(`    mutationFn: async (input: ${base}Request) => {`);
+      lines.push(`      ${start("input")}`);
+      lines.push(`    },`);
+      lines.push(`  });`);
+      lines.push(`}`);
+      lines.push("");
+    }
     if (wf.instance) {
       lines.push(...emitInstanceHooks(wf));
     }
@@ -363,7 +387,7 @@ function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
           // workflow request field (`loom.audit-entry-position`).
           throw new Error("internal: 'AuditEntry' is never a workflow request field");
         case "File":
-          return "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() })";
+          return FROZEN_FILE_REF_ZOD;
         case "duration":
           // A5: expression-only primitive — never a request / wire type.
           throw new Error("internal: 'duration' is expression-only and never reaches a request");

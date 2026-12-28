@@ -9,6 +9,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.deployable-channel-unrelated": "../channels.md#listing-errors",
   "loom.resource-api-args": "../resources.md#rules",
   "loom.resource-index-no-column": "14-apis-storage-resources-channels.md#manual-indexes",
+  "loom.api-answer-out-of-place": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unmatched": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-use-not-a-call": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unknown-operation": "../page-metamodel.md#calling-an-api-operation",
@@ -30,6 +31,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.api-status-unknown":
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.deployable-port-range": "02-systems-and-topology.md#deployable",
+  "loom.deployable-clause-misplaced": "02-systems-and-topology.md#deployable",
   "loom.deployable-origin": "14-apis-storage-resources-channels.md#redirects-and-origins",
   "loom.api-from-removed": "14-apis-storage-resources-channels.md#api",
 

@@ -1,4 +1,5 @@
-import { AstUtils, GrammarUtils } from "langium";
+import { AstUtils } from "langium";
+import { matchStmtHasElse } from "../../language/enum-match.js";
 import {
   type FactoryCall,
   factoryRecordFields,
@@ -11,12 +12,12 @@ import type {
   Expression,
   LValue,
   MatchExpr as MatchExprAst,
-  MatchStmt,
   Statement,
 } from "../../language/generated/ast.js";
 import {
   isAggregate,
   isAssignOrCallStmt,
+  isBinaryChain,
   isBoundedContext,
   isEmitStmt,
   isEventDecl,
@@ -38,6 +39,7 @@ import { upperFirst } from "../../util/naming.js";
 import { findVerb } from "../resource-verbs.js";
 import { typeKey, variantTag as unionVariantTag } from "../stdlib/unions.js";
 import type { ExprIR, PathIR, ReturnVariantIR, StmtIR, TypeIR } from "../types/loom-ir.js";
+import { enumArms } from "./lower-enum-match.js";
 import {
   ambientResourceKind,
   bindLocalCallArgs,
@@ -48,6 +50,7 @@ import {
   lowerExprAsDeclared,
   lowerExprInContext,
   pageApiOpCall,
+  pageRouteCall,
   passTargetSteps,
   passType,
   patchCallArgs,
@@ -61,7 +64,7 @@ import {
   findFunctionInEnv,
   findOperationInEnv,
   isOkArm,
-  lowerAtom,
+  lowerArmType,
   lowerType,
   matchedType,
   withLocal,
@@ -132,15 +135,6 @@ function lowerPatch(stmt: AssignOrCallStmt, env: Env): StmtIR[] {
  *  match-arm bodies (they recurse back through `lowerStatement`, not
  *  `lowerStatementInner`, so they get stamped too).  An already-set
  *  `origin` (none today, but future-proofed) wins over the derived one. */
-/** Whether a statement `match` wrote an `else` arm — read off the concrete
- *  syntax, because an empty `else => { }` leaves `elseBody` as empty as no
- *  `else` at all, and only the first is exhaustive. */
-export function matchStmtHasElse(stmt: MatchStmt): boolean {
-  return (
-    stmt.elseBody.length > 0 || GrammarUtils.findNodeForKeyword(stmt.$cstNode, "else") !== undefined
-  );
-}
-
 /** The subject of an absence `match` read at the arm's variant: a ref or a
  *  member read retyped to `varType`, so reads through the binding see the
  *  narrowed (present) type. */
@@ -210,12 +204,51 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       subject.kind === "ref" ? subject.type : passType(stmt.subject, env),
       env,
     );
+    const overEnum = enumArms(
+      () => lowerExpr(stmt.subject, env),
+      subjectType,
+      cstText(stmt.subject),
+      stmt.varArms,
+      matchStmtHasElse(stmt),
+    );
+    if (overEnum) {
+      const chain = overEnum.reduceRight<StmtIR[]>(
+        (rest, { arm, cond }) => {
+          const body = lowerStatements(arm.body, env);
+          if (!cond) return body;
+          return [
+            {
+              kind: "if",
+              overEnum: true,
+              cond,
+              thenBody: body,
+              ...(rest.length > 0 ? { elseBody: rest } : {}),
+              origin: originFor(arm),
+            },
+          ];
+        },
+        lowerStatements(stmt.elseBody, env),
+      );
+      const only = chain.length === 1 ? chain[0] : undefined;
+      if (only?.kind === "if" && only.overEnum) return { stmt: only, envAfter: env };
+      // One arm that covers the enum: its statements, always.
+      return {
+        stmt: {
+          kind: "if",
+          overEnum: true,
+          cond: { kind: "literal", lit: "bool", value: "true" },
+          thenBody: chain,
+        },
+        envAfter: env,
+      };
+    }
     const absenceSubject =
-      subjectType?.kind === "optional" ||
+      // A page's subject is an awaited call: its arm binds what came back.
+      (!env.ui && subjectType?.kind === "optional") ||
       (subject.kind === "ref" && env.locals.get(subject.name)?.absenceUnion === true);
     const arms = stmt.varArms.map((arm) => {
       const ok = isOkArm(arm.varType);
-      const varType: TypeIR = ok ? { kind: "none" } : lowerAtom(arm.varType, env);
+      const varType: TypeIR = ok ? { kind: "none" } : lowerArmType(arm.varType, env);
       const armEnv = !arm.binding
         ? env
         : absenceSubject
@@ -483,7 +516,9 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       if (env.ui && lv.call && lv.tail.length === 1 && !env.locals.has(lv.head)) {
         const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
         const argNames = (lv.args ?? []).map((a) => a.name || undefined);
-        const expr = pageApiOpCall(lv.head, lv.tail[0]!, args, argNames);
+        const expr =
+          pageApiOpCall(lv.head, lv.tail[0]!, args, argNames) ??
+          pageRouteCall(lv.head, lv.tail[0]!, args, argNames);
         if (expr) return { stmt: { kind: "expression", expr }, envAfter: env };
       }
       // `files.put(k, v)` — a verb call on an ambient resource handle written
@@ -577,6 +612,11 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       };
     }
     const path: PathIR = { segments: [lv.head, ...lv.tail] };
+    if (stmt.op !== ":=" && stmt.value && (env.aggregate || env.workflow) && !lv.tail.length) {
+      const type = passType(lv, env);
+      if (type.kind !== "array")
+        return { stmt: ownSum(stmt, stmt.value, type, env), envAfter: env };
+    }
     const prov = provSiteFor(path, stmt.value, stmt, env);
     if (stmt.op === ":=") {
       // Contextual lowering: a numeric literal flowing into a
@@ -605,9 +645,8 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
           elementType,
           // True when the target is a collection (`xs += item` →
           // append / `xs -= item` → remove); false for scalar compound
-          // assignment (`count += 1` → arithmetic).  Domain `add`/`remove`
-          // are always collection mutations; page handlers overload the
-          // kinds for scalar counters, so the walker needs the signal.
+          // assignment (`count += 1` → arithmetic) in a projection fold or a
+          // page handler.  An aggregate's own sum is an `assign` (`ownSum`).
           collection,
           prov,
         },
@@ -619,6 +658,54 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
   return {
     stmt: { kind: "call", target: "function", name: "<unknown>", args: [] },
     envAfter: env,
+  };
+}
+
+/** The new value of a scalar member written with `n += v` / `n -= v`: the sum
+ *  `n + v` / `n - v`, typed as the one written out, so it renders with the same
+ *  checks. */
+export function ownSumValue(
+  value: Expression,
+  name: string,
+  op: "+" | "-",
+  type: TypeIR,
+  env: Env,
+): ExprIR {
+  const right = lowerExprInContext(value, type, env);
+  const written = passType(value, env);
+  // A literal is promoted to the member's type (`price += 0.5`).
+  const promoted = right.kind === "literal" && type.kind === "primitive";
+  return {
+    kind: "binary",
+    op,
+    left: { kind: "ref", name, refKind: "this-prop", type },
+    right,
+    leftType: type,
+    rightType: promoted ? type : written,
+    resultType: type,
+  };
+}
+
+/** `n += v` / `n -= v` on a scalar member of an aggregate or a workflow: the
+ *  assignment `n := n + v`, so every reader of an assignment (a write gate, a
+ *  mask, provenance, a backend's statement table) sees the one form. */
+function ownSum(
+  stmt: AssignOrCallStmt,
+  value: Expression,
+  type: TypeIR,
+  env: Env,
+): Extract<StmtIR, { kind: "assign" }> {
+  const name = stmt.target.head;
+  const op = stmt.op === "+=" ? "+" : "-";
+  const target: PathIR = { segments: [name] };
+  // The write's rule is the whole sum: `n += q` and `n -= q` are two rules.
+  const text = isBinaryChain(value) ? `(${cstText(value)})` : cstText(value);
+  return {
+    kind: "assign",
+    target,
+    value: ownSumValue(value, name, op, type, env),
+    targetType: type,
+    prov: provSiteFor(target, value, stmt, env, `${name} ${op} ${text}`),
   };
 }
 
@@ -699,6 +786,7 @@ function tagMatch<L>(
   };
   let arms = value.arms;
   let variantArms = value.variantArms;
+  let fallthrough: Expression | undefined = ast.elseExpr;
   if (subject) {
     const subjectVariants = value.subjectType?.kind === "union" ? value.subjectType.variants : [];
     const named = new Set(value.variantArms.map((a) => typeKey(a.varType)));
@@ -729,19 +817,23 @@ function tagMatch<L>(
     }
     variantArms = out;
   } else {
-    if (!ast.elseExpr) return undefined;
+    // Over an enum value the arms are its `varArms`, and the last of them is the
+    // fallthrough where no `else` is written.
+    const written: readonly { value: Expression }[] = ast.subject ? ast.varArms : ast.arms;
+    fallthrough ??= written[value.arms.length]?.value;
+    if (!fallthrough) return undefined;
     const out: MatchExpr["arms"] = [];
-    for (const [i, arm] of ast.arms.entries()) {
-      const low = value.arms[i];
-      const v = low && one(arm.value, low.value, env);
-      if (!low || !v) return undefined;
+    for (const [i, low] of value.arms.entries()) {
+      const arm = written[i];
+      const v = arm && one(arm.value, low.value, env);
+      if (!v) return undefined;
       out.push({ ...low, value: v });
     }
     arms = out;
   }
   let otherwise = value.otherwise;
-  if (ast.elseExpr) {
-    otherwise = otherwise && one(ast.elseExpr, otherwise, env);
+  if (fallthrough) {
+    otherwise = otherwise && one(fallthrough, otherwise, env);
     if (!otherwise) return undefined;
   }
   return { value: { ...value, arms, variantArms, ...(otherwise ? { otherwise } : {}) }, tags };

@@ -173,7 +173,7 @@ subdomain Sales {
 
     // ── Transactional workflow: create + confirm an order atomically.
     // If `confirm`'s precondition throws, the whole creation rolls back.
-    workflow placeOrder transactional {
+    workflow placeOrder transactional: default {
       create(
         customerId: Customer id,
         reference: string,

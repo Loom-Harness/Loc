@@ -5,6 +5,7 @@
 system ReadAuditCache {
   roles { clerk auditor }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     context Sales has handlers {
       policy { read AuditEntry requires currentUser.role == auditor }
@@ -14,7 +15,7 @@ system ReadAuditCache {
       criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
       query Trail { row: string }
       queryHandler Trail(q: Trail): AuditEntryResponse paged {
-        let r = AuditEntries.all(ReadsOf(q.row))
+        let r = AuditEntry.all(ReadsOf(q.row))
         return r
       }
     }

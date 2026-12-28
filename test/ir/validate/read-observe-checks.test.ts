@@ -39,6 +39,7 @@ const model = (p: Parts = {}): string => `
 system Clinic {
   roles { medic, auditor }
   user { id: string  role: string ${p.tenancy ? " tenantId: string" : ""} }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Care {
     ${p.tenancy ? "tenancy using Org  context Dir has handlers { aggregate Org { name: string } }" : ""}
     sensitivity { pii, phi }
@@ -225,7 +226,7 @@ describe("a disclosure no record can name", () => {
     const gathered =
       "projection P { doctor: string?  from Visit as v join Doctor as d on v.doctor select doctor = d.name }";
     const folded =
-      "event Came { visit: Visit id }  projection P keyed by visit { visit: Visit id  n: int  on(e: Came) { n := 1 } }";
+      "event Came { visit: Visit id }  projection P key: visit { visit: Visit id  n: int  on(e: Came) { n := 1 } }";
     expect(await answered("is readAudited", gathered)).toEqual([
       "Written is hand-written and answers a row of P",
     ]);

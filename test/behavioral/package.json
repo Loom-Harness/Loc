@@ -42,7 +42,6 @@
     "kafkajs": "2.2.4",
     "nodemailer": "6.10.1",
     "pg": "^8.13.0",
-    "pg-boss": "12.38.0",
     "pino": "^10.3.0",
     "playwright": "^1.61.1",
     "prom-client": "^15.1.0",

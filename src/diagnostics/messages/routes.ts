@@ -17,10 +17,6 @@ export const messages = {
     (p.wanted
       ? `Write \`"${p.wanted}"\`.`
       : "A path starts with `/`, writes a parameter as `{id}` and has no query."),
-  "loom.route-path-builtin": (p: { method: unknown; path: unknown; deployable: unknown }) =>
-    `deployable '${p.deployable}' serves \`${p.method} /api${p.path}\` itself, so \`route ${p.method} "${p.path}"\` is never reached. Give the route another path.`,
-  "loom.route-path-builtin#beside": (p: { method: unknown; path: unknown; deployable: unknown }) =>
-    `\`${p.method} ${p.path}\` is reserved for a built-in route of deployable '${p.deployable}'. Give the route another path.`,
   "loom.route-get-command": (p: { name: unknown; path: unknown; command: unknown }) =>
     `api '${p.name}' sends the command '${p.command}' on \`GET ${p.path}\`, and a GET may be repeated or prefetched. Use POST, or make it a query.`,
   "loom.route-operation-duplicate": (p: {
@@ -49,6 +45,21 @@ export const messages = {
   "loom.route-tenant-param-reserved": (p: { api: unknown; path: unknown }) =>
     `api '${p.api}': route '${p.path}' binds a query parameter named \`tenant\`, which a link-only ` +
     'route reads as the tenant switch.  Give the field another wire name (`query "…"`).',
+  "loom.route-path-reserved": (p: {
+    api: unknown;
+    route: unknown;
+    served: unknown;
+    address: unknown;
+  }) =>
+    `api '${p.api}': route '${p.route}' is served at '${p.served}', which reaches '${p.address}', an ` +
+    `address the generated runtime keeps for its own routes. Give the route another first segment.`,
+  "loom.route-path-reserved#beside": (p: { api: unknown; route: unknown }) =>
+    `api '${p.api}': '${p.route}' is the name of a route the generated runtime answers beside ` +
+    `'/api'. Give the route another path.`,
+  "loom.route-path-reserved#aggregate": (p: { name: unknown; address: unknown }) =>
+    `aggregate '${p.name}' would be served at '${p.address}', an address the generated runtime ` +
+    `keeps for its own routes. Declare another plural for it in the 'language' dictionary, or ` +
+    `rename it.`,
   "loom.route-send-record": (p: { label: unknown; record: unknown; context: unknown }) =>
     `route '${p.label}' sends '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'.`,
   "loom.route-send-placeholder": (p: { label: unknown; record: unknown; placeholder: unknown }) =>

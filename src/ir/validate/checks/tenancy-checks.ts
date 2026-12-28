@@ -1,7 +1,8 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { backendPlatformNames, descriptorFor, factsFor } from "../../../platform/metadata.js";
-import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
+import { DEFAULT_TENANT_CLAIM } from "../../../util/tenant-names.js";
+import { foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
 import { entersUnseenTenant, servesUnseenClosing } from "../../plan/closed-org.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
 import { admitsNobody } from "../../plan/org-admission.js";
@@ -406,23 +407,7 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
               origin: p.origin,
             });
           }
-          continue;
         }
-        if (foldTenancyVerdict(p, sys) !== "mixed") continue;
-        const events = foldEventOrgs(p, sys);
-        const quote = (xs: string[]): string => xs.map((x) => `'${x}'`).join(", ");
-        diags.push({
-          severity: "error",
-          code: "loom.tenancy-folded-projection-mixed",
-          message: diagMessage("loom.tenancy-folded-projection-mixed", {
-            name: p.name,
-            ctxName: ctx.name,
-            crossTenant: quote(events.none),
-            scoped: quote(events.org),
-          }),
-          source: `${ctx.name}/${p.name}`,
-          origin: p.origin,
-        });
       }
     }
   }
@@ -602,7 +587,7 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
           code: "loom.tenancy-tenant-missing",
           message: diagMessage("loom.tenancy-tenant-missing", {
             deployable: d.name,
-            claim: sys.tenancy.claimField || "tenantId",
+            claim: sys.tenancy.claimField || DEFAULT_TENANT_CLAIM,
           }),
           source,
         });

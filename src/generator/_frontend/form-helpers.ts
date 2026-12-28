@@ -219,9 +219,12 @@ export function formSeedTs(
   const entries = spec.fields.map((f) => {
     const fromRecord =
       seedCtx.recordVar !== undefined && f.prefill.from === "record"
-        ? recordSeedTs(f, seedCtx.recordVar, ctx, payloadFields)
+        ? recordSeedTs(f, seedCtx.recordVar, ctx, payloadFields, seedCtx.instants, blankFiles)
         : null;
-    const seed = fromRecord ?? (f.default ? renderDefaultSeed(f.default, seedCtx) : null);
+    const seed =
+      fromRecord ??
+      (f.default ? renderDefaultSeed(f.default, seedCtx) : null) ??
+      (blankFiles && f.optional && f.json ? "null" : null);
     return `${f.name}: ${seed ?? zeroSeedTs(f) ?? (parsedTextBlank(f) ? '""' : initialValueTs(f.type, ctx, false, payloadFields, false, blankFiles))}`;
   });
   return `{ ${entries.join(", ")} }`;
@@ -257,7 +260,9 @@ function parsedTextBlank(f: FormFieldSpec): boolean {
 
 /** A record-prefilled field's seed.  The response carries the wire value, which
  *  is the form value for every kind but `datetime`: its ISO instant is cut to
- *  the `datetime-local` input's `YYYY-MM-DDTHH:mm`.  An absent optional value
+ *  the `datetime-local` input's `YYYY-MM-DDTHH:mm`, unless the control takes
+ *  the instant (`instants`): the cut would drop the seconds of a value the user
+ *  never touched.  An absent optional value
  *  seeds the kind's empty input — `""` for the text-like kinds (the request
  *  schema reads an empty optional input as `null`), the zero otherwise. */
 function recordSeedTs(
@@ -265,6 +270,9 @@ function recordSeedTs(
   recordVar: string,
   ctx: AnyTypeScope,
   payloadFields?: PayloadFieldsOf,
+  instants = false,
+  /** An unset `bool?`, list or `json?` stays unset: the reference frontend. */
+  keepsUnset = false,
 ): string {
   const carrier = f.prefill.from === "record" && f.prefill.carrier ? ".value" : "";
   const read = `${recordVar}.${f.name}${carrier}`;
@@ -272,15 +280,23 @@ function recordSeedTs(
     parsedTextBlank(f) ||
     f.kind === "string" ||
     f.kind === "date" ||
+    f.kind === "datetime" ||
     f.kind === "enum" ||
     f.kind === "ref" ||
     f.kind === "optionalRef";
-  if (f.kind === "datetime") {
+  if (f.kind === "datetime" && !instants) {
     return f.optional ? `${read}?.slice(0, 16) ?? ""` : `${read}.slice(0, 16)`;
   }
   // A collection or an object is copied: the record is the read cache's value,
   // which the form must neither mutate nor be refused by (a reactive form's
   // add-row pushes onto the array it was seeded with).
+  if (keepsUnset && f.optional) {
+    if (f.json) return `${read} ?? null`;
+    if (f.kind === "objectArray") return `${read}?.map((__r) => ({ ...__r })) ?? null`;
+    if (f.kind === "scalarArray" || f.kind === "enumArray" || f.kind === "refArray") {
+      return `${read} ? [...${read}] : null`;
+    }
+  }
   const rows = f.optional ? `(${read} ?? [])` : read;
   if (f.kind === "objectArray") return `${rows}.map((__r) => ({ ...__r }))`;
   if (f.kind === "scalarArray" || f.kind === "enumArray" || f.kind === "refArray") {
@@ -290,6 +306,7 @@ function recordSeedTs(
   if (f.kind === "optionalValueObject") return `${read} ? { ...${read} } : null`;
   if (!f.optional) return read;
   if (textLike) return `${read} ?? ""`;
+  if (keepsUnset && f.kind === "bool") return `${read} ?? null`;
   return `${read} ?? ${initialValueTs(f.type, ctx, false, payloadFields)}`;
 }
 
@@ -322,11 +339,11 @@ export function initialValueTs(
   if (inner.kind === "primitive") {
     switch (inner.name) {
       case "int":
-      case "long":
       case "decimal":
         return "0";
+      case "long":
       case "money":
-        // A money input holds its text (the request schema parses it).
+        // A money or `long` input holds its text (the request schema parses it).
         return `"0"`;
       case "bool":
         return "false";

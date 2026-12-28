@@ -22,6 +22,7 @@ import type {
   ExprIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { tenantFieldName } from "../../../ir/util/tenant-field.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { escapeTargetFieldMember } from "../../../util/target-identifiers.js";
@@ -34,7 +35,7 @@ import { concreteName } from "../read-record.js";
 import { renderModuleExpr, renderModuleType } from "../render-module-expr.js";
 import { drizzleOp, drizzleScopeCall, repoTableName } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
-import { rowClassOf } from "./mikroorm-entities.js";
+import { eventRowClassOf, rowClassOf } from "./mikroorm-entities.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -58,6 +59,11 @@ export function admitsMethod(
   aggregate: Pick<EnrichedAggregateIR, "name" | "capabilities">,
 ): string {
   return `${admitsByExistence(aggregate) ? "exists" : "admits"}${aggregate.name}`;
+}
+
+/** The port's "does another tenant own one of these rows" method. */
+export function rivalMethod(aggregate: { readonly name: string }): string {
+  return `rival${aggregate.name}`;
 }
 
 /** The port's "these rows, by id, as the caller sees them" method. */
@@ -129,7 +135,7 @@ export function renderReadPort(
     ],
     `/** What a context of another database reads of ${ctx.name}. */`,
     `export const ${readPortName(ctx.name)} = {`,
-    ...port.admits.flatMap((a) => admitsLines(a, e)),
+    ...port.admits.flatMap((a) => [...admitsLines(a, e), ...(a.rivals ? rivalLines(a, e) : [])]),
     ...port.rows.flatMap((a) => rowsLines(a, ctx)),
     ...queries.flatMap((s) => sourceLines(s, e)),
     "};",
@@ -231,6 +237,50 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
     "    if (wanted.size === 0) return true;",
     ...(gate ? [PRINCIPAL_LINE, `    if (!(${gate})) return false;`] : []),
     ...read(),
+    "  },",
+  ];
+}
+
+/** The rows of `ids` in the variable `ids`, as `{ id, tenant }`, whoever they belong
+ *  to; `db` is a handle on the target's database. */
+export function rowTenantsExpr(
+  target: EnrichedAggregateIR,
+  producer: EnrichedBoundedContextIR,
+  ids: string,
+  usingMikro: boolean,
+): string {
+  const field = tenantFieldName(target);
+  if (target.persistedAs === "eventLog") {
+    const stream = JSON.stringify(target.name);
+    if (usingMikro) {
+      const row = symbolRef(tsNamed(barrel("entities"), eventRowClassOf(producer.name)));
+      return `(await db.find(${row}, { streamType: ${stream}, streamId: { $in: ${ids} } }, { filters: false })).map((row) => row.${field})`;
+    }
+    const log = `${T.schema}.${DOMAIN_NAMES.ts.stem(producer.name)}Events`;
+    return `(await db.select({ tenant: ${log}.${field} }).from(${log}).where(${T.and}(${T.eq}(${log}.streamType, ${stream}), ${T.inArray}(${log}.streamId, ${ids})))).map((row) => row.tenant)`;
+  }
+  const document = target.savingShape === "document";
+  const held = document ? `(row.data as Record<string, unknown>).${field}` : `row.${field}`;
+  if (usingMikro)
+    return `(await db.find(${symbolRef(tsNamed(barrel("entities"), rowClassOf(target.name)))}, { id: { $in: ${ids} } }, { filters: false })).map((row) => ${held})`;
+  const table = `${T.schema}.${repoTableName(target, producer)}`;
+  const column = document ? "data" : field;
+  return `(await db.select({ ${column}: ${table}.${column} }).from(${table}).where(${T.inArray}(${table}.id, ${ids}))).map((row) => ${held})`;
+}
+
+function rivalLines(a: PortAggregate, e: PortEmission): string[] {
+  const agg = a.aggregate;
+  const visible = `${T.Ids}.${agg.name}Id(id)`;
+  return [
+    `  /** Whether some id names a ${agg.name} of another tenant that the caller may not read.  A`,
+    "   *  row that does not exist is nobody's. */",
+    `  async ${rivalMethod(agg)}(${WORK}: ${STORE_WORK}, ids: readonly string[]): Promise<boolean> {`,
+    `    const found = new ${jsGlobal("Set")}((await ${repositoryOf(agg)}.findManyByIds(ids.map((id) => ${visible}))).map((row) => row.id as string));`,
+    "    const rest = ids.filter((id) => !found.has(id));",
+    "    if (rest.length === 0) return false;",
+    ...onOwnDatabase(e, [
+      `    return ${rowTenantsExpr(agg, e.ctx, "rest", e.usingMikro)}.some((tenant) => tenant !== ${WORK}.caller.tenant);`,
+    ]),
     "  },",
   ];
 }

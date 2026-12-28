@@ -1,0 +1,53 @@
+// Where a workflow's start form goes, driven by its generated page object on the
+// built app: a run that answers a record's id opens that record, and one that
+// answers nothing opens the workflow index.  The page object's submit waits for
+// the page the form opens, so a wrong one times out.
+system WorkflowLandingUi {
+  subdomain Sales {
+    context Customers has handlers {
+      aggregate Customer has crud {
+        name: string
+        derived display: string = name
+      }
+      workflow enrol {
+        create(name: string): Customer id {
+          let customer: Customer id = send CreateCustomer { name: name }
+          return customer
+        }
+      }
+      workflow invite {
+        create(name: string) {
+          send CreateCustomer { name: name }
+        }
+      }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  storage primary { type: postgres }
+  resource customerState { for: Customers, kind: state, use: primary }
+  ui Shop has pages(of: [SalesApi]), home { }
+  deployable api {
+    platform: node
+    contexts: [Customers]
+    dataSources: [customerState]
+    serves: SalesApi
+    port: 3000
+  }
+  deployable web {
+    platform: web
+    targets: api
+    ui: Shop { SalesApi: api }
+    design: shadcn
+    port: 3001
+  }
+  test e2e "a workflow that answers a record's id opens the record" against web {
+    ui.workflows.enrol({ name: "Ada" })
+  }
+  test e2e "a workflow that answers nothing opens the workflow index" against web {
+    ui.workflows.invite({ name: "Bob" })
+  }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+}

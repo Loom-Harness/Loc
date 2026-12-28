@@ -5,8 +5,8 @@
 //   Settle    a `T or E` answer after a send: the error undoes the send
 //   Quote     a `T or E` answer of a body that writes nothing
 //   Open      a `T or E` answer of a body that writes its state row at the end
-//   Reserve   `isolation(serializable)` on a handler, which a
-//             `transactional(serializable)` workflow may send to
+//   Reserve   `isolationLevel: serializable` on a handler, which a
+//             `transactional: serializable` workflow may send to
 system WorkflowBlockTransaction {
   subdomain Bank {
     context Ledger has handlers {
@@ -32,7 +32,7 @@ system WorkflowBlockTransaction {
       }
 
       command Reserve { acct: Account id, n: int }
-      commandHandler Reserve(cmd: Reserve): int isolation(serializable) {
+      commandHandler Reserve(cmd: Reserve): int isolationLevel: serializable {
         let a = Account.get(cmd.acct)
         a.credit(cmd.n)
         return a.bal
@@ -77,7 +77,7 @@ system WorkflowBlockTransaction {
         }
       }
 
-      workflow Transfer transactional(serializable) {
+      workflow Transfer transactional: serializable {
         create(target: Account id, n: int): int {
           let after: int = send Reserve { acct: target, n: n }
           return after

@@ -384,7 +384,7 @@ describe.skipIf(!ENABLED)(
           // Response schema, and stores as a JSONB column.
           const routesSrc = readGen(proj, "attachment.routes.ts");
           expect(routesSrc).toContain(
-            "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() })",
+            "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int(), name: z.string().optional() })",
           );
           expect(readGen(proj, "schema.ts")).toContain('jsonb("blob")');
           await linkDependencies(proj);
@@ -696,6 +696,26 @@ describe.skipIf(!ENABLED)(
         }
       },
     );
+
+    // `currentUser` is null for a visitor on a public page, in every shell, frame,
+    // form and handler: the emitted types say so, so an untested read fails here.
+    compileCase("system with public pages under auth: ui — web and api type-check", async () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-public-pages-"));
+      const fixture = "test/e2e/fixtures/ts-build/public-pages.ddd";
+      try {
+        await sh(
+          `node ${cli} scaffold ${fixture} -o ${outDir} && node ${cli} generate system ${fixture} -o ${outDir}`,
+          { cwd: repoRoot },
+        );
+        for (const name of ["web", "api"]) {
+          const proj = path.join(outDir, name);
+          await linkDependencies(proj);
+          await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });
+        }
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    });
 
     // Two backends each own the built-in `DeadLetter`; the frontend reads one of
     // them, and its dead-letter client must declare that backend's surface once.

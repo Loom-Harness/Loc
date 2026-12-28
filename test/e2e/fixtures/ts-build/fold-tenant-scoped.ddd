@@ -15,6 +15,7 @@
 system FoldTenancy {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Main has handlers {
@@ -49,14 +50,14 @@ system FoldTenancy {
         }
       }
 
-      projection Totals keyed by acct {
+      projection Totals key: acct {
         acct: Acct id
         paid: int
         deposited: int
         on(e: Paid) { paid := e.amount }
         on(e: Deposited) { deposited := e.amount }
       }
-      projection Bookings keyed by plan {
+      projection Bookings key: plan {
         plan: Plan id
         seats: int
         on(e: Booked) { seats := e.seats }

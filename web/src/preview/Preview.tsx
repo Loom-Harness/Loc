@@ -260,13 +260,19 @@ export function Preview({
   const materialRef = useRef({ js, css, versions, vendorImportmap, vendorCssUrl });
   materialRef.current = { js, css, versions, vendorImportmap, vendorCssUrl };
 
+  // Each page load the app makes itself (it signed in or out, or reloaded)
+  // starts a new document, as in a browser: an app left in the old one would
+  // go on answering events beside the new one.
+  const [load, setLoad] = useState({ count: 0, path: "/" });
+  const loadAt = (path: string): void => setLoad((l) => ({ count: l.count + 1, path }));
+
   const bridgeRef = useRef<SandboxBridge | null>(null);
   // codeKey baked into the document the bridge last (re)started with, so
   // the reload effect skips the bundle that's already mounted.
   const startedCodeKeyRef = useRef<string | null>(null);
 
   // Create + start the bridge for the current iframe.  Re-runs only
-  // when the iframe element identity changes (docKey remounts it) or
+  // when the iframe element identity changes (docKey or a page load) or
   // runtime/stub changes — never on an ordinary code edit.  The bridge
   // attaches a `loom-stub-ready` listener immediately; when the mounted
   // stub announces itself it gets the document + one MessagePort, and
@@ -283,6 +289,7 @@ export function Preview({
       vendorCssUrl: m.vendorCssUrl,
       sandboxBase: sandboxBasename(stubUrl),
       driverUrl,
+      path: load.path,
     });
     const bridge = new SandboxBridge(
       el,
@@ -301,7 +308,7 @@ export function Preview({
           ? runtime.serveInfraHttp(req)
           : Promise.reject(new Error("This runtime has no object store.")),
       // Sign-in / sign-out: follow the redirect chain through the backend and
-      // the identity provider, then remount the app at the route it lands on
+      // the identity provider, then load the app at the route it lands on
       // (its session probe then sees the cookies the callback set).
       (url) => {
         if (!runtime.navigate) {
@@ -316,11 +323,10 @@ export function Preview({
               onAppLogRef.current?.({ level: "error", text: `Sign-in navigation failed: ${out.message}` });
               return;
             }
-            bridge.showRoute(out.path);
-            const m = materialRef.current;
-            bridge.pushReload({ js: m.js, css: m.css });
+            loadAt(out.path);
           });
       },
+      loadAt,
     );
     bridgeRef.current = bridge;
     startedCodeKeyRef.current = codeKey;
@@ -331,7 +337,7 @@ export function Preview({
       startedCodeKeyRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docKey, runtime, stubUrl]);
+  }, [docKey, load, runtime, stubUrl]);
 
   // Code-only rebuilds: hot-swap the bundle into the live preview in
   // place.  Skips the bundle already baked into the freshly-started
@@ -467,7 +473,7 @@ export function Preview({
             isolated from the parent.  `key` remounts on each new bundle so
             the stub reloads. */}
         <iframe
-          key={docKey}
+          key={`${docKey}-${load.count}`}
           ref={(el) => {
             iframeRef.current = el;
           }}

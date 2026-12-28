@@ -137,7 +137,7 @@ export const jsExprLeaves: ExprLeaves = {
   renderCollectionOp: renderJsCollectionOp,
 };
 
-/** An ordering of two numbers, texts or instants where a side may be absent, on
+/** An ordering of two numbers, texts, instants or enum values where a side may be absent, on
  *  React: an absent side answers false, as on the backends.  JavaScript reads
  *  `null` as `0` there (`null < 5` holds), and TypeScript refuses the operand.
  *  `null` for any other operator, and for money (`renderJsMoneyBinary`). */
@@ -162,6 +162,7 @@ function orderedOperand(
   t: TypeIR | undefined,
 ): { readonly numeric: boolean; readonly optional: boolean } | undefined {
   const inner = t?.kind === "optional" ? t.inner : t;
+  if (inner?.kind === "enum") return { numeric: false, optional: t?.kind === "optional" };
   if (inner?.kind !== "primitive" || inner.name === "money") return undefined;
   return {
     numeric: ["int", "long", "decimal"].includes(inner.name),

@@ -1,24 +1,14 @@
-// What an EMPTY OIDC audience means is the same on every backend, and every
+// An EMPTY OIDC audience rejects every token on every backend, and every
 // verifier says why it rejected a token.
 //
-// docs/auth.md § "Token audience": when the model declares NO `audience:` and
-// `OIDC_AUDIENCE` is unset or `""`, the `aud` check is skipped.  When the model
-// DECLARES one, an empty runtime value rejects every token (fail closed): a
-// deploy env that forgot the variable must not silently accept tokens minted
-// for another client of the same issuer.
+// The `aud` check is always on (docs/auth.md § "Token audience"): a deploy env
+// that lost the variable must not silently accept tokens minted for another
+// client of the same issuer.  That needs an explicit guard, because jose and
+// PyJWT both treat an empty / None audience as "do not check".
 //
-// The skip half has to fold "" correctly, and three backends once did not:
-//
-//   * python read `os.environ.get("OIDC_AUDIENCE", "")` and gated
-//     `verify_aud` on `_AUDIENCE is not None` — "" is not None, so PyJWT
-//     verified every token against `aud == ""` and rejected ALL of them;
-//   * .NET read `GetEnvironmentVariable(…) ?? ""` and gated `ValidateAudience`
-//     on `Audience is not null` — the same shape, the same total 401;
-//   * java handed an explicit `OIDC_AUDIENCE=""` straight to Nimbus, which then
-//     demands `aud == ""`.
-//
-// The fail-closed half needs an explicit guard, because jose and PyJWT both
-// treat an empty / None audience as "do not check".
+// String tier: absence and spelling only.  The booted refusal of a token for
+// another audience is `test/e2e/support/audience-probe.ts` and the conformance
+// gate's.
 //
 // Every verifier swallows the exception to keep the 401 a 401, so each logs the
 // catalog's `auth_token_rejected` at debug with the reason.
@@ -68,19 +58,12 @@ function expectGuardBefore(src: string, guard: string, later: string): void {
   expect(src.indexOf(guard)).toBeLessThan(src.indexOf(later));
 }
 
-describe("OIDC audience — undeclared: an empty value skips the aud check (the opt-out)", () => {
-  it("node: an empty AUDIENCE drops the audience option", async () => {
-    const src = await file("node", "auth/oidc.ts", "");
-    expect(src).toContain(
-      "const VERIFY_OPTIONS = AUDIENCE ? { issuer: ISSUER, audience: AUDIENCE } : { issuer: ISSUER };",
-    );
-    expect(src).not.toContain(UNSET);
-  });
-});
-
-describe("OIDC audience — declared: an empty value rejects every token (fail closed)", () => {
-  it("node: refuses before jwtVerify (jose skips aud for an empty option)", async () => {
-    const src = await file("node", "auth/oidc.ts");
+describe("OIDC audience — an empty value rejects every token (fail closed)", () => {
+  it.each([
+    ["declared", DECLARED],
+    ["not declared", ""],
+  ])("node, %s: refuses before jwtVerify (jose skips aud for an empty option)", async (_, a) => {
+    const src = await file("node", "auth/oidc.ts", a);
     expect(src).toContain("const VERIFY_OPTIONS = { issuer: ISSUER, audience: AUDIENCE };");
     expectGuardBefore(
       src,

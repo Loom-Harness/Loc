@@ -30,6 +30,7 @@ const system = (o: Opts = {}): string =>
   bindUiApis(`
 system PetShop {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin grants [membersManage] }
   subdomain Sales {
     permissions { membersManage, found }  sensitivity { pii }
@@ -143,6 +144,19 @@ describe("the scaffolded frame", () => {
     expect(await frameOf()).not.toContain("SessionMenu");
     expect(await frameOf({ auth: true })).toContain("SessionMenu");
     expect(await printedUi(system({ auth: true }))).toContain("signOut()");
+  });
+
+  it("offers sign-in to a visitor when a page of the ui is public", async () => {
+    const open = await printedUi(
+      system({
+        auth: true,
+        body: `page Welcome { route: "/welcome" requires true body: Text { "hi" } }`,
+      }),
+    );
+    expect(open).toMatch(/currentUser == null \?/);
+    expect(open).toContain("signIn()");
+    expect(open).toContain("signOut()");
+    expect(await printedUi(system({ auth: true }))).not.toContain("signIn()");
   });
 
   it("offers the tenant switch only when the tenancy binds a membership the header can switch", async () => {

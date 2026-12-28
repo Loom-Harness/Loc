@@ -37,6 +37,7 @@ import {
 const SOURCE = `system Undo {
   roles { agent lead }
   user { id: string  tenantId: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Desk {
     permissions { unmask }
     tenancy using Org
@@ -61,7 +62,7 @@ const SOURCE = `system Undo {
       }
       aggregate Hold has crud { order: Order id }
       event Shipped is tenantOwned { order: Order id }
-      projection Shipments keyed by order {
+      projection Shipments key: order {
         order: Order id
         times: int
         on(e: Shipped) { times := times + 1 }

@@ -77,9 +77,9 @@ test("fake OIDC identity provider: the generated verifier accepts and rejects re
 
   await test.step("the realm and personas come from the generated dev realm and compose env", async () => {
     const realms = (await infra(page, "oidc", "realms")) as { issuer: string; audience: string }[];
-    expect(realms).toEqual([expect.objectContaining({ issuer: "http://host.docker.internal:8081/realms/desk", audience: "desk-api" })]);
+    expect(realms).toEqual([expect.objectContaining({ issuer: "http://keycloak.localhost:8081/realms/desk", audience: "desk-api" })]);
     const personas = (await infra(page, "oidc", "personas")) as { username: string }[];
-    expect(personas.map((p) => p.username)).toEqual(["demo", "demo-admin"]);
+    expect(personas.map((p) => p.username)).toEqual(["demo", "demo-admin", "demo-other"]);
   });
 
   await test.step("the Auth tab mints a token the API console sends", async () => {

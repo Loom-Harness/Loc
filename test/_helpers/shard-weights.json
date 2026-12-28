@@ -1282,7 +1282,6 @@
  "test/ir/lifecycle-body-dropped.test.ts": 0.4,
  "test/ir/lifecycle-guard-surface.test.ts": 0.5,
  "test/ir/lifecycle-operations.test.ts": 0.6,
- "test/ir/lifecycle-url-style.test.ts": 0.7,
  "test/ir/lineage-inputs.test.ts": 13.8,
  "test/ir/list-membership.test.ts": 0.3,
  "test/ir/listener-only-tenant.test.ts": 0.9,

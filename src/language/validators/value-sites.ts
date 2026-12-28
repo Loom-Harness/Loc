@@ -84,6 +84,7 @@ import {
   type StateField,
   type WithExpr,
 } from "../generated/ast.js";
+import { resolvePageLink } from "../page-link.js";
 import { isPatchOperation } from "../patch-stmt.js";
 import { classifyRepoArg, queryNamesOf } from "../repo-query-arg.js";
 import {
@@ -118,9 +119,9 @@ export function checkValueSites(model: Model, accept: ValidationAcceptor): void 
     if (!check) continue;
     const zone = zoneOf(node);
     if (isWithExpr(node) && AstUtils.getContainerOfType(node, isTestE2E))
-      accept("error", diagMessage("loom.copy-in-e2e-test"), {
+      accept("error", diagMessage("loom.copy-e2e-test-unsupported"), {
         node,
-        code: "loom.copy-in-e2e-test",
+        code: "loom.copy-e2e-test-unsupported",
       });
     if (zone === "skip") continue;
     // A page sends an id or a date as its text, as a test does.
@@ -382,41 +383,13 @@ function checkCallChain(
     }
     return;
   }
-  // Domain-service call (`Scoring.share(a, b)`): the head names a
-  // declaration, not a value, so it has no receiver type to step into —
-  // resolve the operation by name and check its params like any other call.
-  // Without this a `Speciality id[]` argument reached a `guid[]` param
-  // unchecked and every typed backend failed to compile the call.
   const head = chain.head;
   if (first && isMemberSuffix(first) && first.call && isNameRef(head)) {
-    const called = env.resolve(head.name) ? undefined : domainServiceNamed(chain, head.name);
-    if (called?.foreign) {
-      accept(
-        "error",
-        diagMessage("loom.foreign-service-call", {
-          name: head.name,
-          home: called.foreign.name,
-          here: AstUtils.getContainerOfType(chain, isBoundedContext)?.name,
-        }),
-        { node: chain, property: "head", code: "loom.foreign-service-call" },
-      );
+    if (checkDeclarationCall(head.name, first.member, first.args, env, chain, accept, admit)) {
       return;
     }
-    const op = called?.service.operations.find((o) => o.name === first.member);
     if (checkResourceCall(typeOf(head, env), head.name, first.member, first, env, accept)) return;
-    if (!op && checkRepositoryRead(chain, head.name, first, env, accept, admit)) return;
-    if (op) {
-      checkCallArgs(
-        op.params,
-        first.args,
-        env,
-        `'${head.name}.${first.member}'`,
-        first,
-        accept,
-        admit,
-      );
-      return;
-    }
+    if (checkRepositoryRead(chain, head.name, first, env, accept, admit)) return;
   }
   // Member-call chain (`recv.method(args)`): thread the running receiver type.
   let curType: Ty = typeOf(chain.head, env);
@@ -429,6 +402,41 @@ function checkCallChain(
     }
     curType = suffixType(s);
   }
+}
+
+/** The arguments of `Scoring.share(a, b)` and `Bank.quote(m)`: the head names a
+ *  domain service or a port, a declaration rather than a value, so it has no
+ *  receiver type to step into and the operation is found by name.  `node` holds
+ *  the call's `head`, as a value (a chain) or as a statement (an lvalue).
+ *  Answers whether the head names such an operation. */
+export function checkDeclarationCall(
+  name: string,
+  member: string,
+  args: readonly CallArg[],
+  env: Env,
+  node: PostfixChain | LValue,
+  accept: ValidationAcceptor,
+  admit?: ArgAdmit,
+): boolean {
+  if (env.resolve(name)) return false;
+  const called = domainServiceNamed(node, name);
+  if (called?.foreign) {
+    accept(
+      "error",
+      diagMessage("loom.foreign-service-call", {
+        name,
+        home: called.foreign.name,
+        here: AstUtils.getContainerOfType(node, isBoundedContext)?.name,
+      }),
+      { node, property: "head", code: "loom.foreign-service-call" },
+    );
+    return true;
+  }
+  const declares = called?.service ?? typingFor(node).index.find("port", name, node);
+  const op = declares?.operations.find((o) => o.name === member);
+  if (!op) return false;
+  checkCallArgs(op.params, args, env, `'${name}.${member}'`, node, accept, admit);
+  return true;
 }
 
 /** The arguments of `name(args)` where `name` is a page, component or store
@@ -460,12 +468,14 @@ export function checkFiredAction(
 
 /** What `name` is, when `name(…)` calls something that holds a value or names a
  *  type: the call would be emitted as one of a function nothing declares. */
-function notCallable(
+export function notCallable(
   at: AstNode,
   name: string,
   bound: AstNode | undefined,
   call: PostfixSuffix,
 ): string | undefined {
+  // `Home()` in a ui links to its page, also beside an enum value of that name.
+  if (isPostfixChain(at) && resolvePageLink(at)) return undefined;
   // `minutes(5)` is the built-in, also beside a field of that name.
   if (suffixType(call).kind !== "unknown") return undefined;
   if (bound) {
@@ -588,11 +598,14 @@ function checkAssignInto(stmt: AssignOrCallStmt, env: Env, accept: ValidationAcc
 
   const value = stmt.value?.$cstNode?.text ?? "…";
   const target = path.join(".");
+  const last = steps.at(-1);
   const written =
     stmt.op === "+="
       ? `${target} + ${value}`
       : stmt.op === "-="
-        ? `${target}.where(x => x != ${value})`
+        ? last && isNumber(last)
+          ? `${target} - ${value}`
+          : `${target}.where(x => x != ${value})`
         : value;
   // `bill := Bill { …, geo: Geo { …, lat: 1 } }`, from the innermost holder out; a value
   // object is copied instead: `addr := addr with { geo: addr.geo with { lat: 1 } }`.
@@ -661,10 +674,10 @@ function checkAssignment(
     return;
   }
   if (target.kind !== "array") {
-    // An aggregate's action has no such sum (`loom.collection-mutation-non-collection`);
-    // a fold or a workflow counts with `n += e.amount`, and the sum fits `n`.
+    // The sum fits what it is written to: `n += e.amount`.  An aggregate's action counts
+    // in a number only (`loom.collection-mutation-non-collection`).
     const host = AstUtils.getContainerOfType(stmt, isAggregate);
-    if (host && !AstUtils.getContainerOfType(stmt, isApply)) return;
+    if (host && !AstUtils.getContainerOfType(stmt, isApply) && !isNumber(target)) return;
     const added = typeOf(stmt.value, env);
     const operand = canPromoteLiteralTo(stmt.value, target) ? target : added;
     if (target.kind === "unknown" || operand.kind === "unknown") return;
@@ -790,9 +803,13 @@ function checkTextValue(
     );
 }
 
+/** A type `+=` / `-=` counts in. */
+export function isNumber(t: Ty): boolean {
+  return t.kind === "primitive" && ["int", "long", "decimal", "money"].includes(t.name);
+}
+
 const isKind = (t: Ty, kind: "bool" | "number"): boolean =>
-  t.kind === "primitive" &&
-  (kind === "bool" ? t.name === "bool" : ["int", "long", "decimal", "money"].includes(t.name));
+  t.kind === "primitive" && (kind === "bool" ? t.name === "bool" : isNumber(t));
 
 /** `state { note: string = "" }` — the initial value fits the field. */
 function checkStateInit(

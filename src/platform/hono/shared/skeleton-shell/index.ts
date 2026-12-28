@@ -16,11 +16,16 @@
 // applies) and the deployable's port.
 
 import { claimShapes, UUID_PATTERN } from "../../../../generator/_auth/claim-decode.js";
+import { kitFile } from "../../../../generator/_kit/kit.js";
+import { NODE_FILES } from "../../../../generator/typescript/layout.js";
 import { referencedDeleteAnswer } from "../../../../ir/plan/referenced-delete.js";
+import { inMatchOrder } from "../../../../ir/plan/route-order.js";
 import type { TypeIR } from "../../../../ir/types/loom-ir.js";
+import { RAW_BODY_TOO_LARGE, RAW_BODY_TOO_LARGE_CODE } from "../../../../ir/util/routed-handler.js";
 import {
   fieldCode,
   fieldSentenceSuffix,
+  reasonPhrase,
   type WireRejectionClass,
   wireCode,
   wireFixedDetail,
@@ -30,10 +35,16 @@ import {
 import { indent, type LinesPart, lines } from "../../../../util/code-builder.js";
 import { emissionSink } from "../../../../util/emission-sink.js";
 import { serviceSlug } from "../../../../util/service-slug.js";
-import type { SkeletonShell, SkeletonShellInput } from "../../../surface.js";
+import type { SkeletonShell, SkeletonShellInput, SkeletonShellRefusal } from "../../../surface.js";
 import type { BackendPins } from "../emit.js";
 import { JOSE_VERSION } from "../emit.js";
-import { type SchemaSource, ShellSchemaError, schemaConst, zodOf } from "./zod-schema.js";
+import {
+  answerShapes,
+  type SchemaSource,
+  ShellSchemaError,
+  schemaConst,
+  zodOf,
+} from "./zod-schema.js";
 
 export { ShellSchemaError };
 
@@ -54,15 +65,41 @@ export const SHELL_FILES = {
   auth: "src/auth.ts",
   db: "src/db.ts",
   http: "src/http.ts",
+  knownInput: "src/known-input.ts",
   contract: "src/contract.ts",
   routes: "src/routes.ts",
 } as const;
 
 /** The node shell around the form A bundle: path (from the bundle's root) →
- *  content.  Throws `ShellSchemaError` for a contract schema it cannot render. */
-export function renderNodeShell(input: SkeletonShellInput, pins: BackendPins): SkeletonShell {
+ *  content.  A contract schema it cannot render refuses the shell. */
+export function renderNodeShell(
+  input: SkeletonShellInput,
+  pins: BackendPins,
+): SkeletonShell | SkeletonShellRefusal {
+  try {
+    return shellOf(input, pins);
+  } catch (err) {
+    if (err instanceof ShellSchemaError) return { refusal: err.message };
+    throw err;
+  }
+}
+
+function shellOf(input: SkeletonShellInput, pins: BackendPins): SkeletonShell {
   const doc = JSON.parse(input.openapi) as OpenApiDoc;
-  const ops = operationsOf(doc);
+  // `src/routes.ts` mounts them in this order, and the first that fits answers.
+  const declared = inMatchOrder(operationsOf(doc), (o) => o);
+  const shapes = answerShapes(
+    doc.components?.schemas ?? {},
+    declared.flatMap((o) => [
+      o.body,
+      ...[...o.params, ...o.query, ...o.headers].map((p) => p.schema),
+    ]),
+    declared.flatMap((o) => o.responses.map((r) => r.schema)),
+  );
+  const ops = declared.map((o) => ({
+    ...o,
+    responses: o.responses.map((r) => ({ ...r, schema: shapes.answer(r.schema) })),
+  }));
   const out = emissionSink("node skeleton shell");
   out.set(SHELL_FILES.packageJson, packageJson(input, pins));
   out.set(SHELL_FILES.tsconfig, TSCONFIG);
@@ -71,7 +108,8 @@ export function renderNodeShell(input: SkeletonShellInput, pins: BackendPins): S
   out.set(SHELL_FILES.auth, authTs(input));
   out.set(SHELL_FILES.db, dbTs(input.schemaManifest));
   out.set(SHELL_FILES.http, httpTs());
-  out.set(SHELL_FILES.contract, contractTs(doc, ops));
+  out.set(SHELL_FILES.knownInput, kitFile("node", NODE_FILES.knownInput));
+  out.set(SHELL_FILES.contract, contractTs(shapes.records, ops));
   out.set(SHELL_FILES.routes, routesTs(input, ops));
   return { files: out, agentFiles: [SHELL_FILES.routes] };
 }
@@ -84,6 +122,16 @@ interface ParamSpec {
   readonly schema: unknown;
 }
 
+/** How a request carries its body, by the content type the contract names. */
+const BODY_KINDS = {
+  "application/json": "json",
+  "application/x-www-form-urlencoded": "form",
+  "multipart/form-data": "form",
+  "application/octet-stream": "bytes",
+} as const;
+
+type BodyKind = (typeof BODY_KINDS)[keyof typeof BODY_KINDS] | "none";
+
 interface OperationSpec {
   readonly id: string;
   readonly method: (typeof METHODS)[number];
@@ -91,9 +139,15 @@ interface OperationSpec {
   readonly signIn: boolean;
   readonly params: ParamSpec[];
   readonly query: ParamSpec[];
+  /** Named in lower case, as a server reads them. */
+  readonly headers: ParamSpec[];
   readonly body: unknown;
+  readonly bodyKind: BodyKind;
   /** Success statuses, each with its body schema (undefined: no body). */
   readonly responses: { status: number; schema: unknown }[];
+  /** The answers no record of the contract shapes: a redirect, or a body that
+   *  is not JSON, each as `<status> <content type>`. */
+  readonly raw: string[];
   readonly rules: unknown;
 }
 
@@ -116,17 +170,23 @@ function operationsOf(doc: OpenApiDoc): OperationSpec[] {
             schema: p.schema,
           }));
       const content = (op.requestBody as Json | undefined)?.content as Json | undefined;
-      const body = content?.["application/json"] as Json | undefined;
-      if (content && !body) {
-        throw new ShellSchemaError(`${id}: a request body that is not application/json`);
+      const sent = Object.entries(BODY_KINDS).find(([type]) => content?.[type] !== undefined);
+      if (content && !sent) {
+        throw new ShellSchemaError(`${id}: a request body of ${Object.keys(content).join(", ")}`);
       }
-      const responses = Object.entries((op.responses ?? {}) as Record<string, Json>)
-        .filter(([s]) => Number(s) >= 200 && Number(s) < 300)
-        .map(([s, r]) => ({
-          status: Number(s),
-          schema: ((r.content as Json | undefined)?.["application/json"] as Json | undefined)
-            ?.schema,
-        }));
+      const body = sent && (content?.[sent[0]] as Json);
+      const responses: OperationSpec["responses"] = [];
+      const raw: string[] = [];
+      for (const [s, r] of Object.entries((op.responses ?? {}) as Record<string, Json>)) {
+        const status = Number(s);
+        if (!(status >= 200 && status < 400)) continue;
+        const answers = (r.content ?? {}) as Record<string, Json>;
+        const json = answers["application/json"];
+        const others = Object.keys(answers).filter((k) => k !== "application/json");
+        if (status >= 300) raw.push(`${status} redirect`);
+        else if (json || others.length === 0) responses.push({ status, schema: json?.schema });
+        raw.push(...others.map((k) => `${status} ${k}`));
+      }
       // Two routes to one handler can share an operationId; each is mounted,
       // so the later ones are keyed apart.
       const n = (seen.get(id) ?? 0) + 1;
@@ -138,8 +198,11 @@ function operationsOf(doc: OpenApiDoc): OperationSpec[] {
         signIn: Array.isArray(op.security) && op.security.length > 0,
         params: pick("path"),
         query: pick("query"),
+        headers: pick("header").map((h) => ({ ...h, name: h.name.toLowerCase() })),
         body: body ? (body.schema ?? {}) : undefined,
+        bodyKind: sent?.[1] ?? "none",
         responses,
+        raw,
         rules: op["x-rules"],
       });
     }
@@ -226,7 +289,7 @@ function configTs(input: SkeletonShellInput): string {
     "  oidc: {",
     `    issuer: process.env.OIDC_ISSUER ?? "",`,
     `    clientId: process.env.OIDC_CLIENT_ID ?? "",`,
-    "    audience: process.env.OIDC_AUDIENCE || undefined,",
+    `    audience: process.env.OIDC_AUDIENCE ?? "",`,
     "  },",
     "};",
   );
@@ -260,7 +323,7 @@ serve({ fetch: app.fetch, port: config.port }, (info) => {
 function claimType(t: TypeIR): string {
   switch (t.kind) {
     case "primitive":
-      if (["int", "long", "decimal", "money"].includes(t.name)) return "number";
+      if (["int", "decimal", "money"].includes(t.name)) return "number";
       if (t.name === "bool") return "boolean";
       return "string";
     case "id":
@@ -275,8 +338,14 @@ function claimType(t: TypeIR): string {
   }
 }
 
+/** Whether a claim is a 64-bit integer. */
+const isLong = (t: TypeIR): boolean => t.kind === "primitive" && t.name === "long";
+
 /** The check a claim value of type `t` passes, over the expression `v`. */
 function claimCheck(t: TypeIR, uuid: boolean, v: string): string {
+  // The number form is accepted while a double still holds it exactly.
+  if (isLong(t))
+    return `(typeof ${v} === "string" ? /^-?[0-9]+$/.test(${v}) : Number.isSafeInteger(${v}))`;
   const ts = claimType(t);
   if (uuid) return `(typeof ${v} === "string" && UUID.test(${v}))`;
   if (ts === "unknown") return `${v} !== undefined`;
@@ -303,17 +372,19 @@ function authTs(input: SkeletonShellInput): string {
     const bare = s.field.type.kind === "optional" ? s.field.type.inner : s.field.type;
     const element = bare.kind === "array" ? bare.element : bare;
     const uuid = s.format === "uuid";
+    // A 64-bit integer is held as its decimal digits, the form the wire has.
+    const held = isLong(element) ? `String(${raw})` : raw;
     reads.push(`  const ${raw} = claimAt(p, ${JSON.stringify(s.path)});`);
     if (s.list) {
       reads.push(
-        `  const ${s.field.name} = Array.isArray(${raw}) ? ${raw}.filter((x: unknown) => ${claimCheck(element, uuid, "x")}) : [];`,
+        `  const ${s.field.name} = Array.isArray(${raw}) ? ${raw}.filter((x: unknown) => ${claimCheck(element, uuid, "x")})${isLong(element) ? ".map(String)" : ""} : [];`,
       );
     } else if (s.optional) {
-      reads.push(`  const ${s.field.name} = ${claimCheck(element, uuid, raw)} ? ${raw} : null;`);
+      reads.push(`  const ${s.field.name} = ${claimCheck(element, uuid, raw)} ? ${held} : null;`);
     } else {
       reads.push(
         `  if (!(${claimCheck(element, uuid, raw)})) return null;`,
-        `  const ${s.field.name} = ${raw};`,
+        `  const ${s.field.name} = ${held};`,
       );
     }
   }
@@ -321,7 +392,7 @@ function authTs(input: SkeletonShellInput): string {
   return file(
     "// Generated (skeleton form C).  Sign-in: the bearer token is",
     "// verified against the issuer OIDC_ISSUER names (RS256; `iss`, `exp`, and",
-    "// `aud` when OIDC_AUDIENCE is set), and `currentUser` is built from its",
+    "// `aud` against OIDC_AUDIENCE), and `currentUser` is built from its",
     "// claims alone: `id` from `sub`, every other field from the claim the",
     "// model's `auth { claims: … }` maps it to, else the claim named like it.  A",
     "// token missing a required claim, or carrying one of the wrong type, is",
@@ -360,13 +431,15 @@ function authTs(input: SkeletonShellInput): string {
     "",
     "/** The caller a token names, or null when it does not verify. */",
     "export async function verifyToken(token: string): Promise<CurrentUser | null> {",
-    "  if (!config.oidc.issuer) return null;",
+    "  // An empty audience would skip the `aud` check and admit a token minted",
+    "  // for another client of the same issuer.",
+    "  if (!config.oidc.issuer || !config.oidc.audience) return null;",
     "  try {",
     "    const { iss, keys } = await trusted();",
     "    const { payload } = await jwtVerify(token, keys, {",
     "      issuer: iss,",
     `      algorithms: ["RS256"],`,
-    "      ...(config.oidc.audience ? { audience: config.oidc.audience } : {}),",
+    "      audience: config.oidc.audience,",
     "    });",
     "    return userOf(payload);",
     "  } catch {",
@@ -475,6 +548,9 @@ const ANSWER_MISMATCH = "answer-mismatch";
 /** The key the still-referenced delete refusal is answered by. */
 const REFERENCED_IN_USE = "referenced";
 
+/** The key a body over its declared maximum is refused by. */
+const TOO_LARGE = "content-too-large";
+
 function httpTs(): string {
   const row = (key: string, r: { status: number; code: string; title: string }) =>
     `  ${JSON.stringify(key)}: { status: ${r.status}, code: ${JSON.stringify(r.code)}, title: ${JSON.stringify(r.title)} },`;
@@ -485,6 +561,11 @@ function httpTs(): string {
       row(r, { status: wireStatus(r), code: wireCode(r), title: wireTitle(r) }),
     ),
     row(REFERENCED_IN_USE, referenced),
+    row(TOO_LARGE, {
+      status: RAW_BODY_TOO_LARGE,
+      code: RAW_BODY_TOO_LARGE_CODE,
+      title: reasonPhrase(RAW_BODY_TOO_LARGE),
+    }),
     // A body whose answer does not match the contract: the agent's bug, a 500.
     row(ANSWER_MISMATCH, {
       status: wireStatus("internal"),
@@ -500,6 +581,7 @@ import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import { type CurrentUser, verifyToken } from "./auth.js";
+import { type InputSchema, sentQuery, unknownKeys } from "./known-input.js";
 
 /** One operation of the contract (src/contract.ts). */
 export interface Operation {
@@ -509,9 +591,16 @@ export interface Operation {
   readonly signIn: boolean;
   readonly params: z.ZodType;
   readonly query: z.ZodType;
+  readonly headers: z.ZodType;
   readonly body: z.ZodType | null;
+  /** How the request carries its body: JSON, form fields (URL-encoded or
+   *  multipart), or the body's bytes as they are. */
+  readonly bodyKind: "json" | "form" | "bytes" | "none";
   /** Each success status with its body's type (null: no body). */
   readonly responses: Readonly<Record<number, z.ZodType | null>>;
+  /** The operation also answers a redirect or a body that is not JSON, which
+   *  no type of the contract shapes. */
+  readonly raw: boolean;
 }
 
 /** What a body receives: the request, its caller and its validated inputs. */
@@ -522,6 +611,8 @@ export interface Request<O extends Operation> {
   readonly user: O["signIn"] extends true ? CurrentUser : CurrentUser | null;
   readonly params: z.output<O["params"]>;
   readonly query: z.output<O["query"]>;
+  /** The headers the contract names, in lower case. */
+  readonly headers: z.output<O["headers"]>;
   readonly body: O["body"] extends z.ZodType ? z.output<O["body"]> : undefined;
 }
 
@@ -554,6 +645,20 @@ export function reply<const S extends number, const B = undefined>(
   return new Answer(status, body as B, headers);
 }
 
+/** A refusal: what \`problem\`, \`declaredError\` and \`notImplemented\` answer. */
+export class Refused {
+  constructor(readonly refusal: Response) {}
+}
+
+/** What a body may answer: a success the operation declares, or a refusal.  A
+ *  \`Response\` of your own (\`c.json(row)\`) carries whatever is in it past the
+ *  contract's types, so only an operation that answers a redirect or a body
+ *  that is not JSON takes one. */
+export type Answers<O extends Operation> =
+  | Reply<O>
+  | Refused
+  | (O["raw"] extends true ? Response : never);
+
 /** The refusals of the contract: status, \`code\` and \`title\` of each. */
 export const REFUSALS = {
 ${table.join("\n")}
@@ -567,23 +672,40 @@ export function problem(
   refusal: Refusal,
   detail: string,
   extra: Record<string, unknown> = {},
-): Response {
+): Refused {
   const r = REFUSALS[refusal];
-  return c.body(
-    JSON.stringify({ type: "about:blank", title: r.title, status: r.status, detail, instance: c.req.path, code: r.code, ...extra }),
-    r.status as ContentfulStatusCode,
-    { "content-type": "application/problem+json" },
+  return refused(c, r.status, { type: "about:blank", title: r.title, detail, code: r.code, ...extra });
+}
+
+/** An error the model declares, at the status the contract gives it: its
+ *  \`type\`, \`title\`, \`code\` and \`detail\`, and the error's own fields. */
+export function declaredError(
+  c: Context,
+  status: number,
+  error: { type: string; title: string; code: string; detail: string; [field: string]: unknown },
+): Refused {
+  if (status < 400) throw new Error(\`a declared error answers 400 or above, not \${status}\`);
+  return refused(c, status, error);
+}
+
+function refused(c: Context, status: number, body: Record<string, unknown>): Refused {
+  return new Refused(
+    c.body(
+      JSON.stringify({ instance: c.req.path, ...body, status }),
+      status as ContentfulStatusCode,
+      { "content-type": "application/problem+json" },
+    ),
   );
 }
 
 /** The stub answer of a body nobody has written yet. */
-export function notImplemented(c: Context): Response {
+export function notImplemented(c: Context): Refused {
   return problem(c, "not-implemented", \`\${c.req.method} \${c.req.path} is not implemented\`);
 }
 
 /** The answer to a path the contract does not declare. */
 export function noRoute(c: Context): Response {
-  return problem(c, "no-route", \`no route \${c.req.method} \${c.req.path}\`);
+  return problem(c, "no-route", \`no route \${c.req.method} \${c.req.path}\`).refusal;
 }
 
 function pointerOf(path: ReadonlyArray<PropertyKey>): string {
@@ -600,14 +722,16 @@ function hasKey(input: unknown, path: ReadonlyArray<PropertyKey>): boolean {
 }
 
 /** The 422 a request that does not match the contract's types answers. */
-function invalid(c: Context, input: unknown, error: z.ZodError, prefix: string): Response {
-  const errors = error.issues.map((issue) => {
-    const path = [...(prefix ? [prefix] : []), ...issue.path];
+function invalid(c: Context, input: unknown, issues: readonly z.core.$ZodIssue[], unknown: ReturnType<typeof unknownKeys> = []): Response {
+  const errors: object[] = issues.map((issue) => {
+    const path = issue.path;
     return hasKey(input, issue.path) || issue.path.length === 0
       ? { pointer: pointerOf(path), message: issue.message, code: ${JSON.stringify(fieldCode("type-mismatch"))} }
       : { pointer: pointerOf(path), message: \`\${String(issue.path[issue.path.length - 1])} ${fieldSentenceSuffix("missing")}\`, code: ${JSON.stringify(fieldCode("missing"))} };
   });
-  return problem(c, "field-invalid", ${JSON.stringify(fieldInvalid)}, { errors });
+  for (const { path, message, params } of unknown)
+    errors.push({ pointer: pointerOf(path), message, code: params.code, params: params.values });
+  return problem(c, "field-invalid", ${JSON.stringify(fieldInvalid)}, { errors }).refusal;
 }
 
 /** Mounts \`op\`: signs the caller in, validates the path, query and body,
@@ -615,7 +739,7 @@ function invalid(c: Context, input: unknown, error: z.ZodError, prefix: string):
 export function mount<O extends Operation>(
   app: Hono,
   op: O,
-  body: (req: Request<O>) => Promise<Reply<O> | Response>,
+  body: (req: Request<O>) => Promise<Answers<O>>,
 ): void {
   app.on(op.method.toUpperCase(), op.path, async (c) => {
     const header = c.req.header("authorization");
@@ -623,43 +747,60 @@ export function mount<O extends Operation>(
     if (header !== undefined) {
       const token = /^Bearer\\s+(.+)$/i.exec(header)?.[1];
       user = token ? await verifyToken(token) : null;
-      if (!user) return problem(c, "unauthenticated", "the bearer token does not verify");
+      if (!user) return problem(c, "unauthenticated", "the bearer token does not verify").refusal;
     } else if (op.signIn) {
-      return problem(c, "unauthenticated", "sign-in required");
+      return problem(c, "unauthenticated", "sign-in required").refusal;
     }
     const params = op.params.safeParse(c.req.param());
-    if (!params.success) return invalid(c, c.req.param(), params.error, "");
-    const query = op.query.safeParse(c.req.query());
-    if (!query.success) return invalid(c, c.req.query(), query.error, "");
+    if (!params.success) return invalid(c, c.req.param(), params.error.issues);
+    const asked = Object.fromEntries(
+      Object.entries(c.req.queries()).map(([k, v]) => [k, v.length === 1 ? v[0] : v]),
+    );
+    const query = op.query.safeParse(asked);
+    // What the contract does not declare is refused by name, not dropped.
+    const strayQuery = unknownKeys(op.query as unknown as InputSchema, sentQuery(c.req.url));
+    if (!query.success || strayQuery.length > 0)
+      return invalid(c, asked, query.error?.issues ?? [], strayQuery);
+    const headers = op.headers.safeParse(c.req.header());
+    if (!headers.success) return invalid(c, c.req.header(), headers.error.issues);
     let input: unknown;
     if (op.body) {
       try {
-        input = JSON.parse(await c.req.text());
+        if (op.bodyKind === "form") input = await c.req.parseBody({ all: true });
+        else if (op.bodyKind === "bytes") input = new Uint8Array(await c.req.arrayBuffer());
+        else input = JSON.parse(await c.req.text());
       } catch {
-        return problem(c, "malformed-body", ${JSON.stringify(wireFixedDetail("malformed-body"))});
+        return problem(c, "malformed-body", ${JSON.stringify(wireFixedDetail("malformed-body"))}).refusal;
       }
       const parsed = op.body.safeParse(input);
-      if (!parsed.success) return invalid(c, input, parsed.error, "");
+      const stray = op.bodyKind === "json" ? unknownKeys(op.body as unknown as InputSchema, input) : [];
+      if (!parsed.success || stray.length > 0)
+        return invalid(c, input, parsed.error?.issues ?? [], stray);
       input = parsed.data;
     }
-    const answer = await body({
+    const answer: Answer<number, unknown> | Refused | Response = await body({
       c,
       user,
       params: params.data,
       query: query.data,
+      headers: headers.data,
       body: input,
     } as Request<O>);
-    if (answer instanceof Response) return answer;
+    if (answer instanceof Refused) return answer.refusal;
+    const mismatch = (why: unknown): Response => {
+      console.error(\`\${c.req.method} \${c.req.path}: the answer does not match the contract\`, why);
+      return problem(c, ${JSON.stringify(ANSWER_MISMATCH)}, "the answer does not match the contract").refusal;
+    };
+    if (answer instanceof Response) {
+      return op.raw ? answer : mismatch("a body answers with \`reply\` or \`problem\`, not with a \`Response\`");
+    }
     for (const [name, value] of Object.entries(answer.answerHeaders)) c.header(name, value);
     const type = op.responses[answer.answerStatus];
     if (!type) return c.body(null, answer.answerStatus as 204);
     // The answer is shaped by the contract's type: a field the type does not
     // declare is dropped, and a body that does not match it is your bug.
     const shaped = type.safeParse(answer.answerBody);
-    if (!shaped.success) {
-      console.error(\`\${c.req.method} \${c.req.path}: the answer does not match the contract\`, shaped.error.issues);
-      return problem(c, ${JSON.stringify(ANSWER_MISMATCH)}, "the answer does not match the contract");
-    }
+    if (!shaped.success) return mismatch(shaped.error.issues);
     return c.json(shaped.data as object, answer.answerStatus as 200);
   });
 }
@@ -676,9 +817,29 @@ function opSchema(s: unknown, at: string): string {
   return zodOf(s, "json", at);
 }
 
-function contractTs(doc: OpenApiDoc, ops: readonly OperationSpec[]): string {
-  const schemas = Object.entries(doc.components?.schemas ?? {});
-  const decls = schemas.flatMap(([name, s]) => {
+/** The type of an operation's body as the shell reads it off the request. */
+function bodyZod(o: OperationSpec): string {
+  switch (o.bodyKind) {
+    case "none":
+      return "null";
+    case "json":
+      return opSchema(o.body, `${o.id}.body`);
+    case "form":
+      return zodOf(o.body, "text", `${o.id}.body`);
+    case "bytes":
+      return "z.instanceof(Uint8Array)";
+    default: {
+      const never: never = o.bodyKind;
+      return never;
+    }
+  }
+}
+
+function contractTs(
+  records: readonly (readonly [string, unknown])[],
+  ops: readonly OperationSpec[],
+): string {
+  const decls = records.flatMap(([name, s]) => {
     const c = schemaConst(name);
     return [
       `export const ${c} = ${zodOf(s, "json", name)};`,
@@ -693,19 +854,23 @@ function contractTs(doc: OpenApiDoc, ops: readonly OperationSpec[]): string {
     `    signIn: ${o.signIn},`,
     `    params: ${paramsZod(o.params, "text", `${o.id}.params`)},`,
     `    query: ${paramsZod(o.query, "text", `${o.id}.query`)},`,
-    `    body: ${o.body === undefined ? "null" : opSchema(o.body, `${o.id}.body`)},`,
+    `    headers: ${paramsZod(o.headers, "text", `${o.id}.headers`)},`,
+    `    body: ${bodyZod(o)},`,
+    `    bodyKind: ${JSON.stringify(o.bodyKind)},`,
     `    responses: { ${o.responses
       .map(
         (r) =>
           `${r.status}: ${r.schema === undefined ? "null" : opSchema(r.schema, `${o.id}.${r.status}`)}`,
       )
       .join(", ")} },`,
+    `    raw: ${o.raw.length > 0},`,
     "  },",
   ]);
   return file(
     "// Generated (skeleton form C) from contract/openapi.json.  Do not",
-    "// edit: regenerate the skeleton.  One zod type per record of the contract,",
-    "// and each operation's method, path, inputs and success answers.",
+    "// edit: regenerate the skeleton.  One zod type per record of the contract",
+    "// (and a `…Answer` beside a record whose request takes a member no answer",
+    "// carries), and each operation's method, path, inputs and success answers.",
     `import { z } from "zod";`,
     "",
     ...decls,
@@ -727,20 +892,24 @@ function routesTs(input: SkeletonShellInput, ops: readonly OperationSpec[]): str
           `// ${o.method.toUpperCase()} ${o.path} — a read, no brief.`,
           ...(o.rules ? [`// x-rules: ${JSON.stringify(o.rules)}`] : []),
         ];
-    const answers = o.responses
-      .map((r) => (r.schema === undefined ? `${r.status}` : `${r.status} ${typeLabel(r.schema)}`))
-      .join(" | ");
+    const answers = [
+      ...o.responses.map((r) =>
+        r.schema === undefined ? `${r.status}` : `${r.status} ${typeLabel(r.schema)}`,
+      ),
+      ...o.raw.map((r) => `${r} (a \`Response\` of your own)`),
+    ].join(" | ");
     const inputs = [
       "c",
       "user",
       ...(o.params.length > 0 ? ["params"] : []),
       ...(o.query.length > 0 ? ["query"] : []),
+      ...(o.headers.some((h) => h.name !== "if-match") ? ["headers"] : []),
       ...(o.body !== undefined ? ["body"] : []),
     ];
     return [
       ...head,
       `mount(app, operations.${o.id}, async ({ ${inputs.join(", ")} }) => {`,
-      `  // answers ${answers}${o.body !== undefined ? `; body: ${typeLabel(o.body)}` : ""}`,
+      `  // answers ${answers}${o.body !== undefined ? `; body: ${o.bodyKind === "bytes" ? "its bytes" : typeLabel(o.body)}` : ""}`,
       "  return notImplemented(c);",
       "});",
       "",
@@ -753,12 +922,15 @@ function routesTs(input: SkeletonShellInput, ops: readonly OperationSpec[]): str
     "// types are checked before a body runs; the rules are yours: database",
     "// access (`pool` in ./db.js), tenant filters, `requires` checks,",
     "// invariants and masks, in the order each brief gives.  Answer a success",
-    "// with `reply(status, body)` and a refusal with `problem(c, …)`.",
+    "// with `reply(status, body)`, a refusal with `problem(c, …)` and an error",
+    "// the model declares with `declaredError(c, status, …)`.  A field the",
+    "// contract does not declare is dropped on the way out; a masked one is",
+    "// declared, so blanking it is yours.",
     "//",
     "// The judge: `ddd conform` with `--suite tests/e2e` (see README.md).",
     `import type { Hono } from "hono";`,
     `import { operations } from "./contract.js";`,
-    `import { mount, notImplemented, problem, reply } from "./http.js";`,
+    `import { declaredError, mount, notImplemented, problem, reply } from "./http.js";`,
     "",
     "export function routes(app: Hono): void {",
     ...indent(2, blocks),

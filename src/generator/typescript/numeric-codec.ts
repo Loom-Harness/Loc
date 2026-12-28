@@ -55,14 +55,19 @@ export const TS_NUMERIC: NumericTarget = {
     "projection-read": (e) => `Number(${e})`,
   },
   int: {
-    // int/long are already numbers coming off the ORM; a projection's raw
+    // An int is already a number coming off the ORM; a projection's raw
     // driver value (string, from a `numeric`-typed SQL aggregate provider,
     // or already a JS number) narrows through the same `Number(...)` rule as
     // decimal — one rule keeps the three shapes on one line at the call site.
     "projection-read": (e) => `Number(${e})`,
   },
+  // A `bigint` in memory and its digits on the wire.  `BigInt` takes the text a
+  // stored document or a driver holds, and a value that already is one.
   long: {
-    "projection-read": (e) => `Number(${e})`,
+    "repo-read": (e) => `BigInt(${e})`,
+    "find-param": (e) => `BigInt(${e})`,
+    "dto-map": (e) => `String(${e})`,
+    "projection-read": (e) => `String(${e})`,
   },
 };
 

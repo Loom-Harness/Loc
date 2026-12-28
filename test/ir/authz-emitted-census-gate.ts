@@ -111,6 +111,7 @@ import { loadPopulation } from "./authz-gate-census-population.js";
 const LEAK_SHAPES = `system LeakShapes {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Vault {
     tenancy using Organization
@@ -220,6 +221,7 @@ const LEAK_SHAPES = `system LeakShapes {
 const GATE_SHAPES = `system GateShapes {
   roles { agent auditor lead stamper supervisor clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Desk {
     context Support has handlers {
       aggregate Ticket is changeAudited, optimisticallyConcurrent, has crud {
@@ -430,9 +432,6 @@ const memo = <T>(m: Map<string, Promise<T>>, key: string, make: () => Promise<T>
   m.set(key, made);
   return made;
 };
-const SCOPE = new Map<string, Promise<SweepResult | null>>();
-const GATES = new Map<string, Promise<string[] | null>>();
-const MASKS = new Map<string, Promise<MaskSweep | null>>();
 
 /** Every aggregate name of a case's model. */
 const modelAggregateNames = (m: LoomModel): string[] =>
@@ -440,23 +439,54 @@ const modelAggregateNames = (m: LoomModel): string[] =>
     s.subdomains.flatMap((d) => d.contexts.flatMap((c) => c.aggregates.map((a) => a.name))),
   );
 
-const scopeResult = (c: Case, v: Variant): Promise<SweepResult | null> =>
-  memo(SCOPE, `${c.key} ${v.id}`, async () => {
+/** The sweeps of one cell, run together over a copy of its files.  The resolved
+ *  TypeScript programs hang off the file map a sweep is given, about 10 MB for one
+ *  node cell: with the copy they are free once the sweeps are done, where the
+ *  cell's own map would keep all of them until the worker ends (4 GB). */
+interface Swept {
+  readonly scope: SweepResult;
+  readonly gates: string[];
+  readonly masks: MaskSweep;
+  /** Node only: `nodeCallFindings`. */
+  readonly calls: string[];
+}
+type Outcome<T> = () => T;
+/** What `run` answers or throws, to be told to each block that asks. */
+function outcomeOf<T>(run: () => T): Outcome<T> {
+  try {
+    const value = run();
+    return () => value;
+  } catch (error) {
+    return () => {
+      throw error;
+    };
+  }
+}
+const SWEPT = new Map<string, Promise<{ [K in keyof Swept]: Outcome<Swept[K]> } | null>>();
+const swept = (c: Case, v: Variant) =>
+  memo(SWEPT, `${c.key} ${v.id}`, async () => {
     const got = await cell(c, v);
-    return "refused" in got ? null : scopeFilterSweep(v.id, got.files, got.agg);
+    if ("refused" in got) return null;
+    const files = new Map(got.files);
+    return {
+      scope: outcomeOf(() => scopeFilterSweep(v.id, files, got.agg)),
+      gates: outcomeOf(() => unappliedGates(got.gates, gateSites(v.id, files))),
+      masks: outcomeOf(() => maskSweep(v.id, files, c.masks, modelAggregateNames(c.model))),
+      calls: outcomeOf(() =>
+        isNodeVariant(v.id) ? nodeCallFindings(files, got.gates, got.emitted) : [],
+      ),
+    };
   });
-const gateResult = (c: Case, v: Variant): Promise<string[] | null> =>
-  memo(GATES, `${c.key} ${v.id}`, async () => {
-    const got = await cell(c, v);
-    return "refused" in got ? null : unappliedGates(got.gates, gateSites(v.id, got.files));
-  });
-const maskResult = (c: Case, v: Variant): Promise<MaskSweep | null> =>
-  memo(MASKS, `${c.key} ${v.id}`, async () => {
-    const got = await cell(c, v);
-    return "refused" in got
-      ? null
-      : maskSweep(v.id, got.files, c.masks, modelAggregateNames(c.model));
-  });
+const resultOf =
+  <K extends keyof Swept>(sweep: K) =>
+  async (c: Case, v: Variant): Promise<Swept[K] | null> => {
+    const all = await swept(c, v);
+    return all === null ? null : all[sweep]();
+  };
+const scopeResult = resultOf("scope");
+const gateResult = resultOf("gates");
+const maskResult = resultOf("masks");
+const callResult = resultOf("calls");
 
 /** The sites a sweep CHECKED (not write / helper / resolver). */
 const checked = (r: SweepResult, agg: string) =>
@@ -574,10 +604,10 @@ describeNode(
         it(
           `${c.key} × ${v.id}`,
           async () => {
-            const got = await cell(c, v);
-            if ("refused" in got) return;
+            const findings = await callResult(c, v);
+            if (findings === null) return;
             expect(
-              nodeCallFindings(got.files, got.gates, got.emitted),
+              findings,
               `${c.key} × ${v.id}: A an act that runs without its gate, B a handler that leaves out ` +
                 "an act or a gate it owes, R another refusal the plan decides, O a store that does " +
                 "not narrow to its scope, D a scope no query takes. Fix the emitter; there is no pin for these.",

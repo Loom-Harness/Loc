@@ -14,6 +14,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.ui-tenant-switch-path-tenant": "15-ui-pages-structure.md#the-tenant-switcher",
   "loom.ui-call-api-shaped": "16-ui-walker-primitives.md#queryview--async-data-branching",
   "loom.ui-listener-row-ruled-field": "15-ui-pages-structure.md#live-events--on-contextevent",
+  "loom.ui-listener-visitor-field": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-internal-event": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-not-read-model": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-uncarried": "15-ui-pages-structure.md#live-events--on-contextevent",

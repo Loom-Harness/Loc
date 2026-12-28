@@ -91,7 +91,11 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
       expect(bare.status).not.toBe(0);
       expect(bare.output).toContain("config_missing");
       expect(bare.output).not.toContain("registered");
-      const env = { OIDC_ISSUER: "https://idp.invalid/realms/x", OIDC_CLIENT_ID: "c" };
+      const env = {
+        OIDC_ISSUER: "https://idp.invalid/realms/x",
+        OIDC_CLIENT_ID: "c",
+        OIDC_AUDIENCE: "c",
+      };
       const set = runScript(dir, code, env);
       expect(set.status).toBe(0);
       expect(set.output).toContain("registered");

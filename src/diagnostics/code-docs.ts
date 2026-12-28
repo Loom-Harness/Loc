@@ -18,6 +18,7 @@
 // browser playground, so it must stay Node-free.
 // ---------------------------------------------------------------------------
 
+import { anchors as action } from "./code-docs/action.js";
 import { anchors as appendOnly } from "./code-docs/append-only.js";
 import { anchors as auth } from "./code-docs/auth.js";
 import { anchors as backends } from "./code-docs/backends.js";
@@ -33,6 +34,7 @@ import { anchors as handwritten } from "./code-docs/handwritten.js";
 import { anchors as hosted } from "./code-docs/hosted.js";
 import { anchors as intrinsics } from "./code-docs/intrinsics.js";
 import { anchors as mask } from "./code-docs/mask.js";
+import { anchors as match } from "./code-docs/match.js";
 import { anchors as migration } from "./code-docs/migration.js";
 import { anchors as model } from "./code-docs/model.js";
 import { anchors as names } from "./code-docs/names.js";
@@ -56,6 +58,7 @@ import { anchors as timer } from "./code-docs/timer.js";
 import { anchors as transaction } from "./code-docs/transaction.js";
 import { anchors as types } from "./code-docs/types.js";
 import { anchors as ui } from "./code-docs/ui.js";
+import { anchors as withBlock } from "./code-docs/with.js";
 import { anchors as workflow } from "./code-docs/workflow.js";
 
 /** GitHub's heading-anchor rule: lowercase, drop everything but letters,
@@ -81,6 +84,7 @@ export const CODE_DOCS_FAMILIES = {
   core,
   e2e,
   behavior,
+  match,
   types,
   bytes,
   port,
@@ -90,6 +94,7 @@ export const CODE_DOCS_FAMILIES = {
   parts,
   names,
   workflow,
+  with: withBlock,
   transaction,
   "append-only": appendOnly,
   observe,
@@ -114,6 +119,7 @@ export const CODE_DOCS_FAMILIES = {
   ui,
   frame,
   gateway,
+  action,
   page,
   requirements,
   testing,
@@ -135,6 +141,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...core,
   ...e2e,
   ...behavior,
+  ...match,
   ...types,
   ...bytes,
   ...port,
@@ -144,6 +151,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...parts,
   ...names,
   ...workflow,
+  ...withBlock,
   ...transaction,
   ...observe,
   ...appendOnly,
@@ -168,6 +176,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...ui,
   ...frame,
   ...gateway,
+  ...action,
   ...page,
   ...requirements,
   ...testing,

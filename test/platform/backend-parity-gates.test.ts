@@ -310,7 +310,7 @@ system PSP {
   subdomain D { context C has handlers {
     aggregate Order { total: int  operation place() { emit OrderPlaced { order: id, total: 1 } } }
     event OrderPlaced { order: Order id  total: int }
-    projection OrderTotals keyed by orderId {
+    projection OrderTotals key: orderId {
       orderId: Order id
       total: int
       on(e: OrderPlaced) by e.order { total := e.total }
@@ -342,6 +342,7 @@ const fieldMaskDdd = (platform: string): string => `
 system Masked {
   roles { admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain People {
     context Staff has handlers {
       aggregate Employee {

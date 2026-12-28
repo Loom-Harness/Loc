@@ -45,13 +45,13 @@ system Tasks {
       criterion TasksByDone(done: bool) of Task = this.done == done
 
       // Empty body — exercises the SHAPE-only emit path.
-      workflow markAllDone transactional {
+      workflow markAllDone transactional: default {
         create() { }
       }
 
       // Body-lowering exercise — factory-let + op-call with literal
       // create-fields (the simplest mutating shape).
-      workflow createAndComplete transactional {
+      workflow createAndComplete transactional: default {
         create() {
           let t: Task id = send CreateTask { title: "Untitled", done: false, labels: ["init"] }
           send MarkDone { id: t }
@@ -65,7 +65,7 @@ system Tasks {
       // run/1 map, then flows into the precondition guard and the factory
       // create — proving the bound local compiles under
       // `--warnings-as-errors` (a bare unbound ref would not).
-      workflow guardedCreate transactional {
+      workflow guardedCreate transactional: default {
         create(initialTitle: string) requires true {
           precondition initialTitle.length > 0
           let normalised = initialTitle
@@ -80,7 +80,7 @@ system Tasks {
       // find_by_id facade; a missing record short-circuits to
       // `{:error, :not_found}` (controller → 404).  Proves the loaded
       // local + the id param-surfacing compile under --warnings-as-errors.
-      workflow completeExisting transactional {
+      workflow completeExisting transactional: default {
         create(taskId: Task id) {
           send MarkDone { id: taskId }
         }
@@ -92,7 +92,7 @@ system Tasks {
       // cleanly against the real Phoenix.PubSub + the orchestrator-emitted
       // event struct.
       event TaskFinished { task: Task id, at: datetime }
-      workflow finishExisting transactional {
+      workflow finishExisting transactional: default {
         create(taskId: Task id) {
           send MarkDone { id: taskId }
           emit TaskFinished { task: taskId, at: now() }
@@ -166,7 +166,7 @@ system Tasks {
       // Bucket E1 — if-let with branch bodies BEYOND a bare op-call.  The
       // then-branch runs an op-call + an emit; the else-branch creates a fresh
       // aggregate (factory-let).  Both branches lower the full statement set.
-      workflow findOrCreate transactional {
+      workflow findOrCreate transactional: default {
         create(flag: bool) {
           if let t = Task.find(Pending(flag)) {
             send MarkDone { id: t.id }

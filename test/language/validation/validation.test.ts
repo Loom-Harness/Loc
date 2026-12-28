@@ -685,7 +685,7 @@ language Domain { term Order { plural: Orders } }
       expect(errors.some((e) => /Empty 'match \{ \}'/.test(e))).toBe(true);
     });
 
-    it("warns on a non-exhaustive 'match' (no else arm)", async () => {
+    it("accepts a 'match' around page elements with no else arm", async () => {
       const { errors, warnings } = await parse(`
         system S {
           ui WebApp {
@@ -693,15 +693,15 @@ language Domain { term Order { plural: Orders } }
               route: "/x"
               state { step: int = 0 }
               body: match {
-                step == 0 => f()
-                step == 1 => g()
+                step == 0 => Text { "first" }
+                step == 1 => Text { "second" }
               }
             }
           }
         }
       `);
       expect(errors).toEqual([]);
-      expect(warnings.some((w) => /no 'else' arm/.test(w))).toBe(true);
+      expect(warnings.filter((w) => w.includes("'match'"))).toEqual([]);
     });
 
     it("accepts an exhaustive 'match' with else", async () => {
@@ -869,8 +869,8 @@ language Domain { term Order { plural: Orders } }
       ).toBe(true);
     });
 
-    it("warns when 'design:' is set on a deployable with no UI mount", async () => {
-      const { errors, warnings } = await parse(`
+    it("refuses 'design:' on a deployable with no UI mount", async () => {
+      const { errors } = await parse(`
         system S {
           subdomain M { context T has handlers { } }
           deployable api {
@@ -882,12 +882,8 @@ language Domain { term Order { plural: Orders } }
 }
         }
       `);
-      expect(errors).toEqual([]);
-      expect(
-        warnings.some((w) =>
-          /Design pack 'shadcn' set on deployable 'api'.*has no UI mount.*ignored/.test(w),
-        ),
-      ).toBe(true);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatch(/Deployable 'api' serves no pages, so 'design:' has no effect/);
     });
 
     // Flutter self-hosts and has no `.hbs` pack pipeline, so `expectedPackFormatFor`
@@ -921,7 +917,7 @@ language Domain { term Item { plural: Items } }
       expect(errors).toEqual([]);
       expect(
         warnings.some((w) =>
-          /Design 'mantine' on Flutter deployable 'mobile' has no effect.*no design-pack menu/.test(
+          /Design 'mantine' on Flutter deployable 'mobile' has no effect.*takes no design pack/.test(
             w,
           ),
         ),
@@ -1394,7 +1390,7 @@ language Domain { term A { plural: As } }
 language Domain { term A { plural: As } }
 `);
       expect(
-        errors.some((e) => /'isolationLevel' is not meaningful on kind: cache/.test(e)),
+        errors.some((e) => /'isolationLevel' has no effect on kind: cache/.test(e)),
         errors.join("\n"),
       ).toBe(true);
     });
@@ -1861,7 +1857,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
           o.addCredit(cmd.amount)
         }
 
-        workflow topUp transactional {
+        workflow topUp transactional: default {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
           send AddCreditCustomer { id: customerId, amount: amount }
@@ -2141,7 +2137,7 @@ language Domain { term Customer { plural: Customers } }
             o.addCredit(cmd.amount)
           }
 
-          workflow w transactional(${level}) {
+          workflow w transactional: ${level} {
       create(customerId: Customer id, amount: decimal) {
             send AddCreditCustomer { id: customerId, amount: amount }
           }
@@ -2241,6 +2237,7 @@ language Domain { term Order { plural: Orders } }
           id: string
           role: string
         }
+        auth { provider: keycloak  enforcement: opt }
         subdomain M {
           context T has handlers {
             aggregate Order is optimisticallyConcurrent {
@@ -2968,8 +2965,8 @@ language Domain { term A { plural: As } }
         system S {
           subdomain M { context C has handlers { aggregate A { operation go() {} } } }
         }
-        solution SOL-001 for US-001 { title: "x"  entitles [ M.C.A.go ] }
-        testCase TC-001 verifies AC-001 { title: "t"  covers [ M.C.A.go ] }
+        solution SOL-001 for US-001 { title: "x"  entitles: [ M.C.A.go ] }
+        testCase TC-001 verifies AC-001 { title: "t"  covers: [ M.C.A.go ] }
       
 language Domain { term A { plural: As } }
 `);
@@ -3001,7 +2998,7 @@ language Domain { term A { plural: As } }
       const { errors } = await parse(`
         requirement US-001 { type: UserStory  title: "x" }
         system S { subdomain M { context C has handlers { aggregate A { operation go() {} } } } }
-        solution SOL-001 for US-001 { entitles [ M.C.A.missing ] }
+        solution SOL-001 for US-001 { entitles: [ M.C.A.missing ] }
       
 language Domain { term A { plural: As } }
 `);

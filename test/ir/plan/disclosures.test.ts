@@ -19,6 +19,7 @@ const SOURCE = `
 system Clinic {
   roles { medic }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Care {
     sensitivity { pii, phi }
     context Wards has handlers {
@@ -71,7 +72,7 @@ system Clinic {
         join Doctor as d on v.doctor
         select doctorName = d.name
       }
-      projection Overview keyed by patient {
+      projection Overview key: patient {
         patient: Patient id
         reason: string sensitive(phi) of patient ${M}
         on(e: Admitted) { reason := e.reason }

@@ -21,6 +21,7 @@
 system TenantHierarchy {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org
@@ -59,7 +60,7 @@ system TenantHierarchy {
           for a in rows { send TouchAccount { id: a.id } }
         }
       }
-      workflow touchNotes transactional {
+      workflow touchNotes transactional: default {
         create() {
           let rows = Note.all(AnyNote, page: { offset: 0, limit: 100 })
           for n in rows { send TouchNote { id: n.id } }

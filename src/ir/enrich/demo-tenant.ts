@@ -35,6 +35,7 @@ import {
 } from "../util/demo-tenant.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { catalogueRoleNames } from "../util/role-names.js";
+import { tenantFieldName } from "../util/tenant-field.js";
 
 export function applyDemoTenantSeed(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   if (!demoTenantClaim(sys) || !sys.tenancy) return m;
@@ -42,7 +43,9 @@ export function applyDemoTenantSeed(m: EnrichedSubdomainIR, sys: SystemIR): Enri
   return {
     ...m,
     contexts: m.contexts.map((ctx) => {
-      const c = withDemoInvites(ctx, sys);
+      // Replaced, never appended to: enriching an enriched model changes nothing.
+      const own = ctx.seeds.filter((s) => s.dataset !== DEMO_TENANT_DATASET);
+      const c = withDemoInvites({ ...ctx, seeds: own }, sys);
       const registry = c.aggregates.find((a) => a.name === registryName);
       if (!registry || !registryOnPostgres(c.name, sys)) return c;
       const seed = demoTenantSeed(registry, hasOnlyLiveBackends(sys));
@@ -70,7 +73,7 @@ function withDemoInvites(
     "email",
     "invitedAt",
     "status",
-    "tenantId",
+    ...(agg ? [tenantFieldName(agg)] : []),
     "rowVersion",
   ]);
   if (
@@ -95,7 +98,7 @@ function withDemoInvites(
     aggregate: agg.name,
     fields: [
       { name: "id", value: lit("string", demoInviteId(i)) },
-      { name: "tenantId", value: lit("string", tenant) },
+      { name: tenantFieldName(agg), value: lit("string", tenant) },
       { name: "role", value: lit("string", role) },
       { name: "name", value: lit("string", role) },
       { name: "email", value: lit("string", email) },

@@ -64,8 +64,14 @@ export interface PageObjectEmitOptions {
   /** How a module path is spelled; as it stands when left out.  A framework
    *  with the `dashedFiles` fact passes `kebabFile`. */
   spellPath?: (path: string) => string;
+  /** The host generates a page for every body, not only for a layout.  React
+   *  passes it; the other hosts are frozen and keep dropping a page whose body
+   *  is a bare value or a `For`. */
+  everyBody?: boolean;
   /** See `buildPageObjectModule`. */
   rowLink?: "test-id" | "href";
+  /** See `buildPageObjectModule`. */
+  fillsOptional?: boolean;
 }
 
 export function emitPageObjectsForUi(
@@ -97,7 +103,13 @@ export function emitPageObjectsForUi(
         if (!model) break;
         out.set(
           `e2e/pages/${lowerFirst(model.name)}.ts`,
-          buildPageObjectModule(model, undefined, selectStyle, options.rowLink),
+          buildPageObjectModule(
+            model,
+            undefined,
+            selectStyle,
+            options.rowLink,
+            options.fillsOptional,
+          ),
         );
         break;
       }
@@ -129,8 +141,8 @@ export function emitPageObjectsForUi(
   const userComponents = userComponentsMap(ui, ctx.topLevelComponents);
   for (const page of ui.pages) {
     if (classifyPage(page, pageCtx).kind !== "custom") continue;
-    if (!isWalkableLayoutBody(page.body, userComponents)) continue;
     if (!page.body) continue;
+    if (!options.everyBody && !isWalkableLayoutBody(page.body, userComponents)) continue;
     const paramNames = new Set(page.params.map((p) => p.name));
     const stateNames = new Set(page.state.map((s) => s.name));
     const { collectedTestids } = walkBody(

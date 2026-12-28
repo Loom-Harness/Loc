@@ -14,6 +14,7 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
+import { tenantFieldName } from "../../ir/util/tenant-field.js";
 import { lines } from "../../util/code-builder.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
@@ -259,7 +260,7 @@ export function buildEventSourcedRepositoryFile(
         `          }`,
       ],
       [
-        `        ${raiseLine(agg, tenancy ? "aggregate.tenantId" : undefined, "pending", "aggregate.id as string")}`,
+        `        ${raiseLine(agg, tenancy ? `aggregate.${tenantFieldName(agg)}` : undefined, "pending", "aggregate.id as string")}`,
       ],
     ),
     `      aggregate._streamVersion = version;`,

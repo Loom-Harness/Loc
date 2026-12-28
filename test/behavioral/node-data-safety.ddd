@@ -2,7 +2,8 @@
 // set, a fold reading the column it writes, a reactor saving a parent before
 // the rows under it (bound under the names the emitter writes itself), `has crud` on a subtype writing inherited fields,
 // a `match` on a named union, a projection without fields read through a handler, and an operation whose `when` looks up
-// other rows (it has no permission query).
+// other rows (it has no permission query), `+=` / `-=` on a number, and a handler
+// that reads one aggregate and changes another.
 system NodeDataSafety {
   subdomain Core {
     context Core has handlers {
@@ -37,6 +38,34 @@ system NodeDataSafety {
           match change { Raise r => { send TurnDial { id: dial, to: d.at + r.by } }  Lower l => { send TurnDial { id: dial, to: l.to } } }
         }
       }
+      // --- number-sums ---
+      aggregate Meter is optimisticallyConcurrent {
+        count: int
+        total: long
+        share: decimal
+        paid: money
+        retired: bool
+        filter !retired
+        create(count: int, total: long, share: decimal, paid: money, retired: bool) { }
+        operation add(n: int, ms: long, part: decimal, fee: money) {
+          count += n
+          total += ms
+          share += part
+          paid += fee
+        }
+        operation take(n: int, keep: int) {
+          count -= n - keep
+          total -= n > keep ? 1 : 0
+          paid -= 0.5
+        }
+      }
+      // --- handler-reads-second-aggregate ---
+      command TurnBy { meter: Meter id  dial: Dial id }
+      commandHandler TurnBy(cmd: TurnBy) {
+        let m = Meter.get(cmd.meter)
+        let d = Dial.get(cmd.dial)
+        d.turn(d.at + m.count)
+      }
       workflow Preview {
         create(change: Change): Dial id {
           let at = match change { Raise r => r.by, Lower l => 0 - l.to }
@@ -67,12 +96,14 @@ system NodeDataSafety {
       }
       channel Payments { carries: Paid  retention: ephemeral }
       channel Asks { carries: Asked  retention: ephemeral }
-      projection Totals keyed by acct {
+      projection Totals key: acct {
         acct: Account id
         paid: money
         rates: decimal
         times: int
+        large: int
         on(e: Paid) {
+          large -= e.rate > 0.3 ? 1 : 0
           paid := paid + e.amount
           rates := rates + e.rate
           times := times + 1
@@ -100,7 +131,7 @@ system NodeDataSafety {
       // --- projection-fold-reads-value-object ---
       valueObject Mark { n: int  note: string? }
       event Hit { acct: Account id, m: Mark }
-      projection Last keyed by acct {
+      projection Last key: acct {
         acct: Account id
         mark: Mark = Mark { n: 0 }
         seen: Mark?
@@ -129,6 +160,7 @@ system NodeDataSafety {
 
   api CoreApi has routes(of: Core) {
     route GET "/listed_stages" send Core.ListedStages
+    route POST "/turn_by" send Core.TurnBy
   }
   storage primary { type: postgres }
   resource coreState { for: Core, kind: state, use: primary, inheritanceUsing: { Unit: sharedTable } }
@@ -183,6 +215,28 @@ system NodeDataSafety {
     let down = CoreApi.startPreview(change: { type: "Lower", to: 2 })
     expect(CoreApi.getDialById(id: down).at).toBe(0 - 2)
   }
+  test e2e "a number counts up and down in an operation" against d {
+    let m = CoreApi.createMeter(count: 1, total: 10, share: 0.5, paid: money("1.00"), retired: false)
+    CoreApi.addMeter(id: m.id, n: 4, ms: 20, part: 0.25, fee: money("2.50"))
+    CoreApi.takeMeter(id: m.id, n: 3, keep: 1)
+    let read = CoreApi.getMeterById(id: m.id)
+    expect(read.count).toBe(3)
+    expect(read.total).toBe(29)
+    expect(read.share).toBe(0.75)
+    expect(read.paid).toBe("3.0000")
+    expect(CoreApi.addMeter(id: m.id, n: 2147483647, ms: 0, part: 0, fee: money("0"))).toThrow(422)
+    expect(CoreApi.getMeterById(id: m.id).count).toBe(3)
+  }
+  test e2e "a handler reads one aggregate and changes another" against d {
+    let m = CoreApi.createMeter(count: 7, total: 0, share: 0, paid: money("0"), retired: false)
+    let gone = CoreApi.createMeter(count: 9, total: 0, share: 0, paid: money("0"), retired: true)
+    let dial = CoreApi.createDial(at: 5)
+    CoreApi.turnBy(meter: m.id, dial: dial.id)
+    expect(CoreApi.getDialById(id: dial.id).at).toBe(12)
+    expect(CoreApi.turnBy(meter: gone.id, dial: dial.id)).toThrow(404)
+    expect(CoreApi.getDialById(id: dial.id).at).toBe(12)
+    expect(CoreApi.getMeterById(id: m.id).count).toBe(7)
+  }
   test e2e "appending a held member leaves the set unchanged" against d {
     let ann = CoreApi.createProfile(handle: "ann")
     let post = CoreApi.createArticle(title: "t", favoritedBy: [])
@@ -204,6 +258,7 @@ system NodeDataSafety {
     CoreApi.payAccount(id: a.id, amount: money("1.25"), rate: 0.5)
     let row = CoreApi.getTotals(key: a.id)
     expect(row.times).toBe(2)
+    expect(row.large).toBe(0 - 1)
     expect(row.paid).toBe("11.7500")
     expect(row.rates).toBe(0.75)
   }
@@ -255,4 +310,5 @@ language Domain {
   term Last { plural: Lasts }
   term Stage { plural: Stages }
   term Dial { plural: Dials }
+  term Meter { plural: Meters }
 }

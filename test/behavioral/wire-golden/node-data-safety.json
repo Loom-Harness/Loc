@@ -377,7 +377,7 @@
     {
       "seq": 30,
       "method": "POST",
-      "path": "/api/profiles",
+      "path": "/api/meters",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -386,6 +386,158 @@
     {
       "seq": 31,
       "method": "POST",
+      "path": "/api/meters/{id}/add",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/meters/{id}/take",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/meters/{id}",
+      "status": 200,
+      "body": {
+        "count": 3,
+        "id": "<volatile:key>",
+        "paid": "3.0000",
+        "retired": false,
+        "rowVersion": 3,
+        "share": 0.75,
+        "total": "29"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/meters/{id}/add",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/meters/{id}/add",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/meters/{id}",
+      "status": 200,
+      "body": {
+        "count": 3,
+        "id": "<volatile:key>",
+        "paid": "3.0000",
+        "retired": false,
+        "rowVersion": 3,
+        "share": 0.75,
+        "total": "29"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/meters",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/meters",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/dials",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/turn_by",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/dials/{id}",
+      "status": 200,
+      "body": {
+        "at": 12,
+        "id": "<volatile:key>",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/turn_by",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Meter {id} not found",
+        "instance": "/api/turn_by",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/dials/{id}",
+      "status": 200,
+      "body": {
+        "at": 12,
+        "id": "<volatile:key>",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/meters/{id}",
+      "status": 200,
+      "body": {
+        "count": 7,
+        "id": "<volatile:key>",
+        "paid": "0.0000",
+        "retired": false,
+        "rowVersion": 1,
+        "share": 0,
+        "total": "0"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/profiles",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
       "path": "/api/articles",
       "status": 201,
       "body": {
@@ -393,21 +545,21 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 46,
       "method": "POST",
       "path": "/api/articles/{id}/favorite",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 33,
+      "seq": 47,
       "method": "POST",
       "path": "/api/articles/{id}/favorite",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 34,
+      "seq": 48,
       "method": "GET",
       "path": "/api/articles/{id}",
       "status": 200,
@@ -421,7 +573,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 49,
       "method": "POST",
       "path": "/api/profiles",
       "status": 201,
@@ -430,7 +582,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 50,
       "method": "POST",
       "path": "/api/articles",
       "status": 201,
@@ -439,7 +591,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 51,
       "method": "GET",
       "path": "/api/articles/{id}",
       "status": 200,
@@ -453,14 +605,14 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 52,
       "method": "POST",
       "path": "/api/articles/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 39,
+      "seq": 53,
       "method": "GET",
       "path": "/api/articles/{id}",
       "status": 200,
@@ -474,7 +626,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 54,
       "method": "POST",
       "path": "/api/accounts",
       "status": 201,
@@ -483,33 +635,34 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 55,
       "method": "POST",
       "path": "/api/accounts/{id}/pay",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 42,
+      "seq": 56,
       "method": "POST",
       "path": "/api/accounts/{id}/pay",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 43,
+      "seq": 57,
       "method": "GET",
       "path": "/api/projections/totals/{id}",
       "status": 200,
       "body": {
         "acct": "<uuid>",
+        "large": -1,
         "paid": "11.7500",
         "rates": 0.75,
         "times": 2
       }
     },
     {
-      "seq": 44,
+      "seq": 58,
       "method": "POST",
       "path": "/api/accounts",
       "status": 201,
@@ -518,7 +671,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 59,
       "method": "POST",
       "path": "/api/sources",
       "status": 201,
@@ -527,21 +680,21 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 60,
       "method": "POST",
       "path": "/api/sources/{id}/hit",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 47,
+      "seq": 61,
       "method": "POST",
       "path": "/api/sources/{id}/hit",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 48,
+      "seq": 62,
       "method": "GET",
       "path": "/api/projections/last/{id}",
       "status": 200,
@@ -559,7 +712,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 63,
       "method": "POST",
       "path": "/api/seeds",
       "status": 201,
@@ -568,7 +721,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 64,
       "method": "POST",
       "path": "/api/seeds",
       "status": 201,
@@ -577,7 +730,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 65,
       "method": "POST",
       "path": "/api/triggers",
       "status": 201,
@@ -586,14 +739,14 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 66,
       "method": "POST",
       "path": "/api/triggers/{id}/ask",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 53,
+      "seq": 67,
       "method": "GET",
       "path": "/api/batches",
       "status": 200,
@@ -612,7 +765,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 68,
       "method": "GET",
       "path": "/api/lines",
       "status": 200,
@@ -638,7 +791,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 69,
       "method": "POST",
       "path": "/api/flats",
       "status": 201,
@@ -647,14 +800,14 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 70,
       "method": "POST",
       "path": "/api/flats/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 57,
+      "seq": 71,
       "method": "GET",
       "path": "/api/flats/{id}",
       "status": 200,
@@ -667,7 +820,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 72,
       "method": "GET",
       "path": "/api/flats",
       "status": 200,
@@ -688,7 +841,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 73,
       "method": "GET",
       "path": "/api/units/{id}",
       "status": 200,
@@ -702,7 +855,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 74,
       "method": "GET",
       "path": "/api/units",
       "status": 200,
@@ -724,14 +877,14 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 75,
       "method": "DELETE",
       "path": "/api/flats/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 62,
+      "seq": 76,
       "method": "GET",
       "path": "/api/flats/{id}",
       "status": 404,
@@ -748,7 +901,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 77,
       "method": "PATCH",
       "path": "/api/stages",
       "status": 405,
@@ -762,7 +915,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 78,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -776,7 +929,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 79,
       "method": "POST",
       "path": "/api/stages",
       "status": 400,
@@ -790,7 +943,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 80,
       "method": "GET",
       "path": "/api/projections/totals/{id}",
       "status": 404,
@@ -804,7 +957,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 81,
       "method": "GET",
       "path": "/api/projections/last/{id}",
       "status": 404,
@@ -818,7 +971,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 82,
       "method": "POST",
       "path": "/api/stages/{id}/pair",
       "status": 404,
@@ -835,7 +988,7 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 83,
       "method": "POST",
       "path": "/api/stages/{id}/pair",
       "status": 404,
@@ -852,7 +1005,7 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 84,
       "method": "POST",
       "path": "/api/stages/{id}/pair",
       "status": 404,
@@ -869,7 +1022,7 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 85,
       "method": "POST",
       "path": "/api/dials/{id}/turn",
       "status": 422,

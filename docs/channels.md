@@ -295,7 +295,7 @@ consumes it and not only `ephemeral` channels carry it, so a model with no
 channel at all still delivers its listeners through these rows. Every row of one raise shares a
 `message_id`, which is the event id each listener claims in the consumer inbox,
 and a keyed listener's row carries its `order_key` (the handler's `by`, or the
-projection's `keyed by` field).
+projection's `key:` field).
 
 The delivery columns are added to `__outbox` beside the original ones, each
 nullable or defaulted, so an existing table reaches the shape through an
@@ -404,12 +404,12 @@ commandHandler RetryDeadLetters(cmd: RetryDeadLettersCommand): Retried {
 }
 
 // in the api:
-route POST "/dead_letters/orders/retry" send Orders.RetryDeadLettersCommand {
+route POST "/ops/dead-letters/retry" send Orders.RetryDeadLettersCommand {
   type: query "type", destination: query "destination"
 }
 ```
 
-`POST /api/dead_letters/orders/retry?type=OrderPlaced` answers
+`POST /api/ops/dead-letters/retry?type=OrderPlaced` answers
 `{ "retried": 500, "more": true }`; call it again while `more` is true.  The
 caller needs both grants: `read DeadLetter` for the read and `write
 DeadLetter` for each `retry()`.  Only the caller's tenant's rows are read, and a
@@ -482,7 +482,7 @@ the consumer runs the listener in, as the system principal of that tenant: the
 listener's gates, tenant filters and stamps are the consuming deployable's own,
 evaluated against that principal, so an envelope reaches no tenant but its own.
 Only a deployable holding the channel's broker credential can publish it.
-`causedby` is audit and logs only and never authorizes.
+`causedby` is audit and logs only and never authorizes. `sentfrom` is the tenant the event was sent from: the event's own tenant for a delivery within one, another tenant for a delivery between two, where no `causedby` crosses. A node consumer that finds a `tenantid` with no `sentfrom` does not guess it: it takes no `causedby` from that envelope and logs `envelope_sender_unknown`. The frozen backends send no `sentfrom`, so what they publish is treated that way. What a listener raises in turn goes out with no `sentfrom` either, so the next consumer does not take it for its own tenant's. The line is logged once for each source in a process; `domain_faults_total{kind="envelope_sender_unknown"}` counts every such envelope.
 
 ## Kubernetes
 
@@ -511,7 +511,7 @@ return subscribeRealtime(onEvent, () => {
 A ui listens to a folded projection, or to a workflow with state, with `on <Name>.updated(k)`. After the fold saves a row, or a workflow's command or reaction commits an instance, the producing process tells the browser stream its key and nothing else; the browser reads the row through the authorised read. A handler supports `toast(<expr>)` and `refetch(…)`, with `k` bound to the key as text.
 
 ```ddd
-projection OrderBoard keyed by order {
+projection OrderBoard key: order {
   order: Order id
   placed: int
   on(e: OrderPlaced) { placed := placed + 1 }
@@ -564,6 +564,8 @@ storage cache { type: redis }
 channelSource liveBus { for: Live, use: cache }
 deployable api { … channels: [liveBus] }
 ```
+
+A browser that has not signed in has a stream only where some of what the deployable broadcasts is public: it receives those events as notices (name and source ids), and nothing else ([language reference](language-reference/15-ui-pages-structure.md#live-events--on-contextevent)).
 
 In a system with tenancy, a tenant event reaches only the browsers of its tenant:
 a browser joins the room of the tenant its request operates in, and an event is
@@ -653,7 +655,7 @@ a deployable with `auth: required` the event carries its **origin**
 | Hop | Carrier |
 |---|---|
 | outbox row | reserved key `__origin` inside the JSON `payload` (no schema change; stripped before decode) |
-| envelope | CloudEvents extensions `tenantid`, `causedby` (omitted when absent) |
+| envelope | CloudEvents extensions `tenantid`, `causedby`, `sentfrom` (omitted when absent; `sentfrom` accompanies every `tenantid`) |
 
 The relay (per row) and the consumer (per envelope) deliver the event inside a
 frame whose ambient principal is the system principal of that origin, so the

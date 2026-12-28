@@ -23,6 +23,7 @@ async function diags(projBody: string): Promise<{ code: string; message: string 
 system Sys {
   roles { admin }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context Sales has handlers {
       aggregate Order { status: string }
@@ -71,7 +72,7 @@ describe("projection requires gate validation", () => {
   it("accepts a gate on a FOLDED projection (no `from`) — it guards the read model", async () => {
     expect(
       await diags(
-        `projection Book keyed by order requires currentUser.role == admin { order: Order id  on(e: Placed) { order := e.order } }`,
+        `projection Book key: order requires currentUser.role == admin { order: Order id  on(e: Placed) { order := e.order } }`,
       ),
     ).toEqual([]);
   });
@@ -81,7 +82,7 @@ describe("projection requires gate validation", () => {
     // projection kind declares it: on a folded projection the gate guards the
     // whole read model, so there is no row in scope to reference either.
     const errs = await diags(
-      `projection Book2 keyed by order requires order == "x" { order: Order id  on(e: Placed) { order := e.order } }`,
+      `projection Book2 key: order requires order == "x" { order: Order id  on(e: Placed) { order := e.order } }`,
     );
     expect(errs.map((e) => e.code)).toEqual(["loom.projection-gate-not-current-user"]);
   });

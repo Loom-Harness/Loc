@@ -22,6 +22,7 @@ function sys(members: string, aggregate = ""): string {
   );
   return `system M {
   user { id: guid  dept: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { janitor }
   user Janitor { role: janitor }
   capability byDept { filter this.name == currentUser.dept }
@@ -88,6 +89,26 @@ const REFUSED: [string, string, string[]][] = [
   [
     "an operation's `when`",
     sys(OPEN, `operation o() when currentUser.dept == "a" { name := "x" }`),
+    ["operation 'Art.o'"],
+  ],
+  [
+    "the key a handler's calls are counted by",
+    sys(query("return 1", "requires true rateLimited(1, per: days(1), by: currentUser.id)")),
+    ["handler 'H'"],
+  ],
+  [
+    "a key the body tests only after it is taken",
+    sys(
+      query(
+        "precondition currentUser != null  return currentUser.dept.length",
+        "requires true rateLimited(1, per: days(1), by: currentUser.id)",
+      ),
+    ),
+    ["handler 'H'"],
+  ],
+  [
+    "the key an operation's calls are counted by",
+    sys(OPEN, `operation o() rateLimited(1, per: days(1), by: currentUser.id) { name := "x" }`),
     ["operation 'Art.o'"],
   ],
   [
@@ -168,6 +189,15 @@ const REFUSED: [string, string, string[]][] = [
 ];
 
 const ACCEPTED: [string, string][] = [
+  [
+    "a key that tests for a caller",
+    sys(
+      query(
+        "return 1",
+        `requires true rateLimited(1, per: days(1), by: currentUser != null ? currentUser.dept : "nobody")`,
+      ),
+    ),
+  ],
   [
     "a route gated on the caller",
     sys(query("return currentUser.dept.length", `requires currentUser.dept == "x"`)),

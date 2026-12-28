@@ -16,6 +16,7 @@ const model = (
 ) => `
 system Folds {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     tenancy using Org
     context Sales has handlers {
@@ -27,7 +28,7 @@ system Folds {
       }
       event Published { plan: Plan id }
       event Paid is tenantOwned { plan: Plan id }
-      projection Overview keyed by plan ${gates.overview} {
+      projection Overview key: plan ${gates.overview} {
         plan: Plan id
         n: int
         ${events}

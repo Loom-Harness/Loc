@@ -30,6 +30,7 @@ export async function reactCompileProbe(page, origin) {
     due: "2031-05-02T10:00:00.000Z",
     price: "12.50",
     n: 3,
+    note: "glaze",
   });
 
   // `now()`, `today()` and datetime arithmetic.
@@ -47,6 +48,12 @@ export async function reactCompileProbe(page, origin) {
   // A read whose argument is the clock keeps one key for the life of the page.
   await page.waitForTimeout(1000);
   if (reads !== 1) why.push(`clock: the read ran ${reads} times, want 1`);
+
+  // Orderings over optional datetimes, dates and texts.
+  await page.goto(`${origin}/absent`);
+  await say("present-string", "before", "absent");
+  for (const id of ["datetime", "datetimes", "dates", "strings", "state"])
+    await say(`absent-${id}`, "no", "absent");
 
   // Money arithmetic, and a number field bound to money (a page and a component).
   const typed = async (id, text) => {
@@ -125,6 +132,11 @@ export async function reactCompileProbe(page, origin) {
   await page.getByTestId("attach-save").click();
   await toast("attached");
 
+  await page.goto(`${origin}/fare`);
+  await say("fare", "A 1", "fare");
+  await page.getByTestId("fare-raise").click();
+  await say("fare", "B 3", "after Raise");
+
   // The error arm of the second context's operation.
   const kiln = await post(origin, "/kilns", { name: "full" });
   await page.goto(`${origin}/claim/${kiln.id}`);
@@ -141,8 +153,11 @@ export async function reactCompileProbe(page, origin) {
   await say("name-row", "row", "names");
   await page.getByTestId("name-go").click();
   await say("name-back", "Back", "names");
-  await page.goto(`${origin}/button`);
-  await say("name-page", "a page", "names");
+  for (const via of ["name-go-page", "name-link-page"]) {
+    await page.goto(`${origin}/names`);
+    await page.getByTestId(via).click();
+    await say("name-page", "a page", via);
+  }
 
   // A table over a projection's rows.
   await page.goto(`${origin}/titles`);
@@ -160,6 +175,51 @@ export async function reactCompileProbe(page, origin) {
   await say("use-count", "4", "use");
   await page.getByTestId("use-say").click();
   await toast("about kiln");
+
+  // A component's action writes and calls back, and a workflow run refreshes the
+  // record on the page.
+  const bumped = await post(origin, "/tasks", {
+    title: "wheel",
+    due: "2031-05-02T10:00:00.000Z",
+    price: "1",
+    n: 1,
+  });
+  await page.goto(`${origin}/writes/${bumped.id}`);
+  await say("writes-n", "1", "writes");
+  await page.getByTestId("writes-bump").click();
+  await page.getByText("bumped", { exact: true }).waitFor({ timeout: 10_000 }).catch(() => {});
+  await say("writes-slot", "bumped", "after Bump");
+  await page.waitForTimeout(500);
+  await say("writes-n", "2", "after Bump");
+  await page.getByTestId("writes-twice").locator("[role=combobox]").click();
+  await page.getByRole("option", { name: "wheel" }).click();
+  await page.getByTestId("writes-twice-submit").click();
+  await page.waitForTimeout(1500);
+  await say("writes-n", "4", "after the workflow");
+
+  // One operation behind an action's button and an `Action` button of one page.
+  await page.goto(`${origin}/twice/${task.id}`);
+  await say("more-count", "3", "twice");
+  const counts = (n, when) =>
+    page
+      .getByTestId("more-count")
+      .getByText(n, { exact: true })
+      .waitFor({ timeout: 15000 })
+      .catch(() => why.push(`twice: the count is not ${n} after ${when}`));
+  await page.getByTestId("more-add").click();
+  await counts("4", "the action");
+  await page.getByRole("button", { name: "More", exact: true }).first().click();
+  await counts("5", "the `Action` button");
+
+  // Two actions of one page, each on its own record.
+  await page.goto(`${origin}/pair/${task.id}/${bumped.id}`);
+  const count = async (id) => (await (await fetch(`${origin}/api/tasks/${id}`)).json()).n;
+  const before = [await count(task.id), await count(bumped.id)];
+  await page.getByTestId("pair-second").click();
+  await page.getByText("second", { exact: true }).waitFor({ timeout: 10_000 }).catch(() => {});
+  const after = [await count(task.id), await count(bumped.id)];
+  if (after[0] !== before[0] || after[1] !== before[1] + 1)
+    why.push(`pair: Second changed the two counts from ${before} to ${after}`);
 
   return why;
 }

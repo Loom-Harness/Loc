@@ -181,7 +181,7 @@ function ownedWitness(framework: string, spec: OwnedSpec): string {
   return bindUiApis(`
 system W {
   roles { hr agent manager admin }
-  ${spec.auth ? "user { id: string  role: string }" : ""}
+  ${spec.auth ? "user { id: string  role: string }  auth { provider: keycloak  enforcement: opt }" : ""}
   subdomain Sales {
     context Orders has handlers {
       aggregate Customer { name: string  ${spec.aggBody ?? ""} }
@@ -324,6 +324,7 @@ const maskSinkWitness = (platform: string, aggBody: string, ctxExtra = ""): stri
 system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud {
       name: string
@@ -367,7 +368,7 @@ const noteWitness = (platform: string, ops: string, auth = false): string =>
   bindUiApis(`
 system W {
   roles { hr agent manager admin }
-  ${auth ? "user { id: guid  role: string }" : ""}
+  ${auth ? "user { id: guid  role: string }  auth { provider: keycloak  enforcement: opt }" : ""}
   subdomain D { context Sales has handlers {
     aggregate Note has crud {
       text: string
@@ -402,6 +403,7 @@ system W {
   }
   api MainApi has routes(of: Core) { }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }
@@ -414,6 +416,7 @@ system W {
 system W {
   roles { hr agent manager admin }
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Main has handlers {
@@ -424,7 +427,7 @@ system W {
       }
       aggregate Org has crud { name: string }
       criterion AnyLedger of Ledger = hits >= 0
-      workflow touchLedgers transactional {
+      workflow touchLedgers transactional: default {
         create() {
           let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
           for l in rows { send TouchLedger { id: l.id } }
@@ -446,6 +449,7 @@ system W {
 system W {
   roles { manager admin }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Main has handlers {
@@ -468,6 +472,7 @@ system W {
 system W {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Main has handlers {
@@ -499,6 +504,7 @@ system W {
 system W {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Main has handlers {
@@ -565,6 +571,7 @@ system Bk {
 system W {
   roles { admin }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context A has handlers {
@@ -591,6 +598,7 @@ system W {
 system S {
   roles { hr agent manager admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Net { context Orgs has handlers { aggregate Org has crud { name: string }  } }
   subdomain Shop { context Sales has handlers {
     aggregate Sale has crud { label: string }
@@ -636,6 +644,7 @@ system T {
 system R {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Main has handlers {
@@ -657,6 +666,7 @@ system R {
 system R {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Main has handlers {
@@ -677,6 +687,7 @@ system R {
 system F5 {
   roles { hr agent manager admin }
   user { id: guid  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     permissions { pii }
     context Books has handlers {
@@ -698,6 +709,7 @@ system F5 {
 system M {
   roles { hr }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context C has handlers {
     aggregate Driver has crud { name: string  ssn: string mask unless currentUser.role == hr }
     criterion BySsn(s: string) of Driver = this.ssn == s
@@ -750,7 +762,7 @@ system M {
       platform,
       `command Credit { amount: int }
       commandHandler CreditHandler(cmd: Credit) { }
-      workflow Topup transactional {
+      workflow Topup transactional: default {
         create(amount: int) {
           send Credit { amount: amount }
         }
@@ -775,7 +787,7 @@ system M {
   "return:expected-failure@entry-point": (platform) =>
     ledgerWitness(
       platform,
-      `workflow W transactional { create(n: int): int or Insufficient { return n } }`,
+      `workflow W transactional: default { create(n: int): int or Insufficient { return n } }`,
     ),
   // A guard inside an operation's `match` arm.
   "stmt:match-arm-shape@body": (platform) =>

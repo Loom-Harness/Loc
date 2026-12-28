@@ -612,7 +612,7 @@ function valueObjectStateProperty(f: FieldIR, ctx: EnrichedBoundedContextIR): st
 }
 
 /** Projection read-model row (mirrors `renderWorkflowStateModel`): PK is the
- *  `keyed by` correlation column; every non-key column is forced NULLABLE so a
+ *  `key:` correlation column; every non-key column is forced NULLABLE so a
  *  fold can upsert a partial row (matches the shared nullable `MigrationsIR`
  *  DDL — a mismatch would break `mypy --strict` / inserts). */
 function renderProjectionStateModel(

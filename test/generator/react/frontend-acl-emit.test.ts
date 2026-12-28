@@ -120,7 +120,7 @@ describe("frontend ACL — wired into emitted form catch blocks", () => {
     // switches on nothing and notifies nothing.
     expect(src).not.toMatch(/outcome\.kind/);
     expect(src).toMatch(
-      /<FormFailure error=\{form\.formState\.errors\.root\?\.submit\} testid="orders-new-error" \/>/,
+      /<FormFailure error=\{form\.formState\.errors\.root\?\.submit\} testid="orders-new-error" href=/,
     );
     expect(src).toMatch(/import \{ FormFailure \} from "\.\.\/\.\.\/lib\/form-failure"/);
   });

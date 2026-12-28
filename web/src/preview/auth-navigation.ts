@@ -14,7 +14,7 @@
 //   - the identity provider's authorization endpoint shows the login page in
 //     the preview (pick a persona) and asks the provider for the code redirect,
 //     and its logout endpoint sends the preview straight back to the app;
-//   - anything else is the app: the preview reloads it at that route.
+//   - anything else is the app: the preview loads it at that route.
 //
 // The browser keeps no cookies for responses it never received, so the
 // preview's dispatcher keeps them in a `CookieJar` and sends them with every

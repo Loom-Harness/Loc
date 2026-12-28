@@ -299,9 +299,9 @@ A test that cannot run this way is listed with the reason, never as passed:
 - any test of a model with an extern implementation it cannot find. `-o <dir>`
   names the generated tree that holds yours.
 
-What the run does differently from a deployed app: requests are signed in as the
-development user (`--claims '{"role":"agent"}'` sets its claims), brokers are in
-memory, and the database starts from the model as it is, so a change whose
+What the run does differently from a deployed app: tokens come from an
+identity provider inside the run (`--claims '{"role":"agent"}'` sets the claims of
+the caller a test without `as` runs as), brokers are in memory, and the database starts from the model as it is, so a change whose
 migration is not recorded yet is testable.  Listeners run after the reply, as
 when deployed: a test that reads what one writes needs a `settle` first.
 
@@ -606,7 +606,7 @@ the repair surface, and `ddd migrate remove`, which reads only the chain.
 | `ddd i18n init <file> <locale>` | scaffold an empty `locales/<locale>/<ns>.json` set (untranslated = absent) and the source lock if absent; the source language gets no scaffold; `en-XA` is generated (see Pseudo-locale) |
 | `ddd i18n sync <file> [--locale l] [--keep-stale]` | three-way merge every locale (one file at a time), then advance the lock; migrates a flat `locales/<locale>.json` tree to the split layout and lifts legacy `TODO:` / conflict-block / `_stale.*` values out of band; `--keep-stale` parks source-deleted translations in `locales/.sync/stale/` |
 | `ddd i18n status <file>` | what `sync` would do, including a pending layout or legacy-marker migration; exits non-zero if anything is pending |
-| `ddd i18n check <file> [--strict]` | per locale: invalid ICU, placeholder-set or plural-form mismatches against the source, untranslated keys, translations needing review, keys the source no longer emits, leftover legacy markers; plus source overrides the source no longer emits. `--strict` exits non-zero on any finding, or when there are no locale files at all (the CI gate) |
+| `ddd i18n check <file> [--strict]` | per locale: invalid ICU, placeholder-set or plural-form mismatches against the source, untranslated keys, translations needing review, keys the source no longer emits, leftover legacy markers; plus source overrides the source no longer emits. It also names each rule whose message is only its name (`emailLooksRight` reads "Email looks right" under a wrong address), with the directory to word it in, and the texts an app shows as written because it uses the value too ([i18n.md](i18n.md#what-is-translated)); neither is a finding. `--strict` exits non-zero on any finding, or when there are no locale files at all (the CI gate) |
 | `ddd i18n approve <file> [keys…] [--locale l]` | clear the needs-review flag on translations that still read right after a source change (every open flag when no key is given) |
 | `ddd i18n export <file> --locale l [--format xliff\|po] [-o out]` | write one locale as XLIFF 1.2 (default) or gettext PO for a translation tool; default path `locales/.sync/exchange/<locale>.xlf\|.po` |
 | `ddd i18n import <file> <exchange> [--locale l] [--format xliff\|po]` | read a translated XLIFF / PO back into the locale files; units with invalid ICU, placeholders or plural forms are rejected and reported (exit 1), the rest are written |
@@ -1387,7 +1387,7 @@ first test**.  It truncates every application table **of every tenant**
 and re-applies any declared `seed` data, restoring the
 just-migrated-and-seeded state, not an empty database, so fixtures that
 assume seeded rows still find them.  The migration ledger, the timer
-watermark and the pg-boss job store are preserved.  Cost is one loopback
+marks are preserved.  Cost is one loopback
 round trip (median 6 ms against a local Postgres).
 
 **It is opt-in on both ends, with a shared secret** — it is an "erase the
@@ -1630,6 +1630,24 @@ something answers 500 instead: one that already sent a changing statement, and
 any request other than a read in an app that calls other systems (a port, an
 api, mail, a queue, files, a channel broker) or runs `extern` code.
 
+On `platform: node` a connection that is lost fails the work on it, and only
+that; the pool opens another. The app logs `db_disconnected` with the reason. A
+database host that vanishes without closing its connections, as in a failover,
+is noticed too: when a statement has had no answer for 30 s, the app opens one
+more connection and asks the server whether it still works on it. After two
+looks that say no, 15 s apart, the connection is ended and the reason reads
+`the server never answered`, so timers and event deliveries go on after about a
+minute. A statement that is slow or waits for a lock is left alone.
+
+What an operator should know:
+
+- Leave room for that one extra connection per pool under `max_connections`.
+- Behind a connection pooler (PgBouncer) the server's answer says nothing about
+  the app's own connection, so the app does not ask; TCP keep-alive is what
+  notices a dead one there.
+- An answer that is still on its way more than 15 s after the server has
+  finished is cut off, and the work on it fails like that of any lost connection.
+
 A request whose transaction Postgres refuses because another one was changing the
 same rows (a serialization failure, `40001`, or a deadlock, `40P01`) answers **409**
 (`problem.concurrent-write`) without `Retry-After`, and logs `conflict`. Nothing of
@@ -1646,12 +1664,15 @@ counted, and no more than the limit is kept.
 | Variable | Default | Applies to |
 | -------- | ------- | ---------- |
 | `MAX_BODY_BYTES` | `1048576` (1 MB) | every request body except an upload |
-| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | `POST /files` |
+| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | `POST /files`; the app does not start with a value over `2147483647` |
 
 Declared [`bytes(max: N)`](language-reference/04-type-system.md#byte-strings--bytesmax-n)
 fields come on top of `MAX_BODY_BYTES`, at their base64 size, so a model that
 allows a 5 MB attachment needs no setting. A proxy in front with a smaller limit
 still refuses first.
+
+`OUTSIDE_FETCH_ALLOW` names the internal hosts an adapter may call for a user
+([Calling an address a user typed in](extern.md#calling-an-address-a-user-typed-in-node)).
 
 ### Proxy CAs (sandboxed builds)
 

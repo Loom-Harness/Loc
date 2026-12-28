@@ -4,6 +4,7 @@ import type { DurationUnit } from "../../util/temporal.js";
 import type { Bypassing, BypassReadIR, KeyLookupIR } from "./context.js";
 import type { DataSourceKind, LoomInterface } from "./deployment.js";
 import type { OriginRef, Written } from "./origin.js";
+import type { PageApiOpIR } from "./page-api.js";
 import type { StmtIR } from "./stmt.js";
 import type { PrimitiveName, Sourced, TypeIR } from "./types.js";
 
@@ -168,6 +169,10 @@ export type ExprIR =
          *  analogue of a page `action-ref`.  Backends bind it through the store
          *  seam (record the use, reference the shell-bound store-action local)
          *  instead of the page-action handler.  Absent for a page action. */
+        /** The store action awaits (`awaitingStoreActions`), so a client binds
+         *  its own hook.  Set in the frontend contract. */
+        awaits?: true;
+        /** The store of a store action. */
         storeName?: string;
       }
     | {
@@ -341,26 +346,24 @@ export type ExprIR =
       }
     | { kind: "ternary"; cond: ExprIR; then: ExprIR; otherwise: ExprIR }
     /**
-     * Explicit primitive conversion — `<target>(<value>)`.  Source-
-     * level form: `string(age)`, `money(decimalField)`,
-     * `decimal(moneyValue)`.  Distinct from the `money("…")` LITERAL
-     * form, which shares the `PrimitiveConversion` AST node but lowers
-     * to `lit("money", …)` (see `src/language/money-literal.ts`); this
-     * is for converting a TYPED VALUE between primitives.
+     * Explicit conversion of a TYPED VALUE between primitives: `string(age)`,
+     * `money(decimalField)`, `decimal(moneyValue)`.  The `money("…")` LITERAL
+     * shares the `PrimitiveConversion` AST node but lowers to
+     * `lit("money", …)` (see `src/language/money-literal.ts`).
      *
-     * `from` carries the source operand's inferred primitive type so
-     * backends can dispatch the right emit form per (from, target)
-     * pair (TS `String(x)` vs `x.toString()`, .NET `(decimal)x` vs
-     * `x` no-op, Phoenix `to_string(x)` vs `Decimal.to_string(x)`).
-     * Populated by lowering — may be `undefined` if the source's type
-     * couldn't be inferred (broken upstream; validator will already be
-     * reporting it).
+     * `from` carries the source operand's inferred primitive type, so a backend
+     * picks its form per (from, target) pair (TS `String(x)` vs `x.toString()`,
+     * .NET `(decimal)x` vs `x`, Phoenix `to_string(x)` vs `Decimal.to_string(x)`).
+     * Populated by lowering — `undefined` where it couldn't be inferred (the
+     * validator reports it).  `optional`: an absent value stays absent (only
+     * an implicit widening, `src/ir/plan/long-widening.ts`, carries it).
      */
     | {
         kind: "convert";
         target: PrimitiveName;
         from: PrimitiveName | undefined;
         value: ExprIR;
+        optional?: true;
       }
     /**
      * Duration constructor (A5 temporal, https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/stdlib.md) —
@@ -411,14 +414,14 @@ export type ExprIR =
      * (`"Tasks"`), both built by `src/util/model-text-key.ts`.
      *
      * UI-only: the validator (`loom.model-text-outside-ui`) keeps it out of every
-     * domain-logic position, so the backend `ExprTarget`s never see one.  A
-     * frontend renders it as a call into its translation runtime
-     * (`t(key, defaultText)`), or as the bare default when the UI has no runtime.
+     * domain-logic position, so no backend `ExprTarget` sees one.  A frontend
+     * renders it as `t(key, defaultText)`, or as the bare default without a runtime.
      */
     | {
         kind: "modelText";
         key: string;
         defaultText: string;
+        values?: { name: string; expr: ExprIR }[]; // its `{name}` holes (`_walker/screen-texts.ts`)
       }
     /**
      * Predicate-arms expression — first arm whose
@@ -437,6 +440,10 @@ export type ExprIR =
          */
         arms: { cond: ExprIR; value: ExprIR }[];
         otherwise?: ExprIR;
+        /** Written over an enum value (`match status { Draft => … }`): the arms
+         *  are its `==` tests, and `otherwise` is the last arm where the values
+         *  are all covered.  Only the frozen-target check reads it. */
+        overEnum?: true;
         /**
          * Variant-match scrutinee (variant-match.md) — the `or`-union value
          * being discriminated.  `undefined` for the boolean form.  Lowered
@@ -684,45 +691,7 @@ export type CallTarget =
     }
   | {
       callKind: "page-api-op";
-      /** A call a page or component body makes on an api declaration, by the operation's id.  The
-       *  operation is resolved against the api's derived operation set at lowering, so a backend or
-       *  frontend emitter renders it without re-resolving the receiver.  `params` are in the
-       *  operation's declared order; the call's `args` bind to them by `argNames`. */
-      pageApiOp: {
-        apiName: string;
-        /** `ApiOperationIR.id`. */
-        operationId: string;
-        method: string;
-        /** Absolute wire path, `API_BASE_PATH` included. */
-        path: string;
-        params: readonly {
-          name: string;
-          location: "path" | "query" | "body";
-          type: TypeIR;
-          /** The slot's name on the wire: the field's own, or the one an
-           *  explicit route's binding gives it (`text: query "q"`). */
-          wire: string;
-        }[];
-        errorStatuses: readonly number[];
-        /** A link to a link-only route in a ui with a tenant switcher: the URL
-         *  carries the tab's tenant (`src/ir/plan/link-tenant.ts`).  Set in the
-         *  frontend contract. */
-        tenantLink?: true;
-        /** The operation's kind (`ApiOperationIR.kind`): a read (`getById`, `find`) or a write. */
-        kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find" | "route";
-        /** The aggregate the operation belongs to; empty for an explicit `route`. */
-        aggregate: string;
-        /** Its name on the aggregate: `create`, `byId`, `delete`, its own, or the find's (`all`: the list). */
-        verb: string;
-        /** The workflow a `route` operand starts (`WorkflowForm { SalesApi.startShip }`). */
-        startsWorkflow?: string;
-        /** What an explicit `route` answers: its handler's return type.  Absent on every other kind. */
-        responseType?: TypeIR;
-        /** NAMED, not called (`OperationForm { SalesApi.shipOrder }`): the form supplies the args. */
-        bare?: true;
-        /** A `find` answering one page: the call also takes `pagingControls` (`ir/plan/page-calls.ts`). */
-        paged?: true;
-      };
+      pageApiOp: PageApiOpIR;
     }
   | {
       callKind: "domain-service";
@@ -766,7 +735,13 @@ export type CallTarget =
       /** The resolved store + action a `<Store>.<action>(…)` call dispatches to. Structured (not
        *  overloaded onto flat `name`) so backends bind the store action without re-resolving the
        *  receiver. `name` mirrors `storeAction.action`. */
-      storeAction: { store: string; action: string };
+      storeAction: {
+        store: string;
+        action: string;
+        /** The action awaits (`awaitingStoreActions`), so a client binds its own
+         *  hook.  Set in the frontend contract. */
+        awaits?: true;
+      };
     };
 
 export const lit = (kind: LiteralKind, value: string): ExprIR => ({

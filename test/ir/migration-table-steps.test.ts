@@ -68,7 +68,7 @@ system Shop {
         seen: int
         create(p: OrderPlaced) by p.orderId { }
       }
-      projection ${proj} keyed by orderId {
+      projection ${proj} key: orderId {
         orderId: Order id
         total: int?
         on(e: OrderPlaced) by e.orderId { total := e.total }

@@ -26,6 +26,7 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 ```ddd
 system Billder {
   user { id: guid  email: string  tenantId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Billing {
     tenancy using Organization                  // the registry
@@ -317,7 +318,7 @@ declares a `permissions { }` block: it carries every declared permission (the
 `<subdomain>.<name>` runtime strings) through whichever claim `permissions`
 reads — the flat user attribute, or realm roles when it is mapped onto
 `realm_access.roles`. Every other id-typed claim (`agentId: Agent id?`) is
-seeded with the all-zero uuid the dev stub uses, and the realm's user profile
+seeded with the all-zero uuid, and the realm's user profile
 sets `unmanagedAttributePolicy: ENABLED`, so a claim attribute granted later
 through the admin console survives into the token.
 
@@ -361,6 +362,42 @@ properties of that gate are deliberate:
 - **It fires only on a TENANCY bypass.** `ignoring softDeletable` widens a
   read to rows the caller's own tenant already owns and stays silent, as does
   `ignoring *` on an aggregate with no tenancy filter in scope.
+
+**Read first, then write.** Such a read sees committed rows only, so in a command
+handler or a workflow it comes before the body's first write: a create, an operation
+call, a `remove`, or a `send` whose handler does one of these. After a write it is
+refused, through the services and handlers the body calls and in the second round of a
+loop too:
+
+```ddd
+commandHandler AddCounted(cmd: AddCounted): int {
+  let j = Job.create(code: cmd.c)
+  let js = Job.all(ByCode(cmd.c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
+  return js.count                                  // loom.ignoring-read-after-write
+}
+```
+
+Read first, and it passes:
+
+```ddd
+commandHandler AddCounted(cmd: AddCounted): int {
+  let js = Job.all(ByCode(cmd.c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
+  let j = Job.create(code: cmd.c)
+  return js.count                                        // without the row just created
+}
+```
+
+```ts
+const js = await jobs.findByCodeIgnoringTenantOwned(cmd.c, { offset: 0, limit: 100 });
+const j = await newJob(work, { code: cmd.c });
+await jobs.insert(j);
+return js.length;
+```
+
+An `emit` is no write. Whatever reacts to an event (a workflow, a timer's listener, a
+projection) runs in a transaction of its own, after the one that raised it has
+committed, so its reads see committed rows. The rule reads the model: in a
+[hand-written handler](extern.md) nothing checks the order, so keep it there yourself.
 
 If the cross-tenant read is deliberate, gate it behind an explicit
 platform-admin `requires` and keep it off tenant-facing APIs; the warning
@@ -423,7 +460,8 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenancy-claim-type-mismatch` | the claim's type can't bind against the registry's `ids` type (see the id-vs-claim rule above) | error |
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `<Agg>.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
-| `loom.tenancy-folded-projection-mixed` | a folded projection over a shared (tenant-less) event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
+| `loom.ignoring-read-after-write` | a read with `ignoring tenantOwned` / `*` after the body's transaction has written — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter) | error |
+| `loom.projection-shared-field` | a folded projection over shared and tenant events where both write one field, or a handler reads a field the other side fills — see [Folded projections](#folded-projections--rows-carry-the-events-tenant) | error |
 | `loom.tenancy-tenantless-gate` | a gate on tenant-less rows (a shared aggregate's policy gates, row rules and `requires`; a tenant-less workflow's instance read gate; the dead letters once some can have no tenant; the registry's create) reading `currentUser.role` or `currentTenant` — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
 | `loom.tenancy-tenantless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-workflow` | a query-time projection `from <Workflow>` whose instance rows carry a tenant — see [Workflow instances](#workflow-instances--rows-carry-the-starters-tenant) | error |
@@ -602,6 +640,28 @@ target is reported as a warning.  The reference backend renders the foreign
 check; a frozen backend keeps the context-local reach above.
 <!-- gate: `test/fixtures/corpus/foreign-id-check.ddd` -->
 
+A **workflow's state** and a **folded projection's row** hold references too, and
+their save checks them the same way (`stateReferences`): a state row's fields, the
+key and the events of an `eventLog` workflow, a fold's row in a tenant.  A start a
+request makes is refused as an aggregate's save is, with the 422.  A save for an
+event refuses a row of another tenant, so the delivery fails, and admits a row that
+no longer exists: an event may be about one that was just deleted.  A reference to
+shared data is stored as given, and `unchecked` opts a field out.  The reference
+backend renders this check.
+
+```ddd
+workflow Review {
+  note: Note id                                   // tenantOwned: checked on save
+  create(note: Note id) { }
+}
+```
+
+```ts
+// node: host/workflows.store.ts, inside save()
+await admitsNote(work, added([state.note], [held?.note]));
+```
+<!-- gate: `test/fixtures/corpus/workflow-state-references.ddd` -->
+
 The probe is decided once in `src/ir/plan/ref-scope.ts` (`admittedReferences`)
 and rendered in each backend's repository **save**, before the row is written
 (`test/system/ref-admission-census.test.ts` pins it per backend and adapter), so it
@@ -750,7 +810,7 @@ that a frozen backend and `node` both host is refused
 
 ## Folded projections — rows carry the event's tenant
 
-A folded projection (`projection P keyed by k { on(e: Ev) { … } }`) writes
+A folded projection (`projection P key: k { on(e: Ev) { … } }`) writes
 rows no tenant command owns. In a tenant system, a fold over tenant events
 (see [An event's tenant and shared data](#an-events-tenant-and-shared-data)) is
 **tenant-scoped**:
@@ -776,7 +836,7 @@ aggregate Acct is tenantOwned, optimisticallyConcurrent has crud {
   owner: string
   operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
 }
-projection Totals keyed by acct {
+projection Totals key: acct {
   acct: Acct id
   paid: int
   on(e: Paid) { paid := e.amount }
@@ -800,12 +860,45 @@ PRIMARY KEY ("tenant_id", "acct")
 ```
 
 A fold whose events are all shared (tenant-less) is **exempt**: no tenant column,
-unscoped reads. A fold mixing shared and tenant events is refused
-(`loom.tenancy-folded-projection-mixed`): a shared event carries no
-tenant, so its rows could be neither shared nor tenant-owned. Every other fold
+unscoped reads. Every other fold
 is scoped, whoever raises its events: a tenant event raised by a shared
 aggregate folds under the raiser's tenant. A query-time projection over a scoped fold
 (`from Totals`) is refused (`loom.tenancy-projection-over-scoped-fold`).
+
+A scoped fold may also take **shared events**. What they write is stored once for
+every tenant, in a table of its own, and each read lays it beside the tenant's row
+by key:
+
+```ddd
+projection StockBoard key: product {
+  product: Catalogue.Product id
+  units: int
+  price: money
+  on(e: Stocked) { units += e.units }              // a tenant event
+  on(e: Catalogue.Priced) { price := e.price }     // a shared event
+}
+```
+
+```sql
+-- per tenant                               -- once
+"stock_boards" (product, units, tenant_id)   "stock_board_shared" (product, price)
+```
+
+```ts
+// node — host/projections.store.ts
+const rows = await conn.select().from(schema.stockBoards).where(visible);
+const found = await conn.select().from(schema.stockBoardShared).where(inArray(schema.stockBoardShared.product, rows.map((row) => row.product)));
+return rows.map((row) => ({ ...start, ...shared.get(row.product), ...row }));
+```
+
+- A shared event is one write however many tenants there are, and a tenant whose row
+  comes later sees the shared events raised before it.
+- A key only a shared event has touched is no tenant's row, so no read shows it.
+- A field is filled by tenant events or by shared ones, not both, and a handler
+  reads only the fields of its own side (`loom.projection-shared-field`). Combine
+  the two where you read the row.
+- The two sides meet on the projection's key, so both events must name it.
+- The frozen backends refuse such a fold (`loom.target-frozen-unsupported`).
 
 The fact is `foldTenancyVerdict` / `foldTenancyFor`
 (`src/ir/enrich/fold-tenancy.ts`); node (Drizzle and MikroORM), `dotnet` (EF
@@ -863,6 +956,33 @@ event PlanNoted is tenantOwned { plan: Plan id }   // a tenant event: the raiser
 ```json
 { "openapi": "3.1.0", "info": { … }, "x-shared-contexts": ["Catalog"], "paths": { … } }
 ```
+
+### A tenant that cannot be entered
+
+Two rules decide what becomes of an event's delivery when a tenant is closed:
+
+- **An event raised in a closed tenant is dropped.** It is logged (`delivery_dropped`) and no listener gets it.
+- **A delivery that is refused entry to a tenant parks.** A reaction's `with currentTenant = x` block refuses a tenant that is closed or has no registry row. After its retries the delivery parks and is logged (`delivery_tenant_blocked`: tenant id, delivery id, event name).
+
+A parked delivery that had a tenant keeps it. One that had none (its event is shared) becomes a tenant's dead letter only when `x` is **closed** and the reaction is that tenant's alone: its whole body is one `with currentTenant = <field of the event> { … }` block, and the tenant refused is the one that field names (not one a block or a command inside it entered). Otherwise it stays without a tenant, so a payload reaches only a tenant it was meant for.
+
+### Erasing a person across tenants
+
+`membership using` erases a person tenant by tenant: one shared event for each of the person's tenants, so each tenant's part succeeds or parks on its own. The request answers as soon as it is stored, so it says the erasure was accepted, not done: the erasure is complete only when no delivery of it is parked.
+
+A closed tenant keeps its part parked as its dead letter, which nobody can see while it is closed. The part of a tenant with no registry row parks without a tenant and is listed to nobody in the app: it shows only in the log line, so that is where an operator looks. When the tenant is reopened its admins see the parked erasure in their dead-letter list and retry it; when it is purged, the purge job removes the person's rows with the rest. Plan the purge when you close a tenant, and before answering the person look for `delivery_tenant_blocked` with the erasure's event name (`<Member>EraseDue`).
+
+### Parked deliveries with no tenant
+
+A tenant's admins see their tenant's dead letters. A parked delivery with no tenant is in nobody's list, so a node app under a tenancy (drizzle) ships an operator job for them, run by whoever operates the deployment:
+
+```bash
+docker compose run --rm api node dist/dead-letters.js list
+docker compose run --rm api node dist/dead-letters.js retry <id> --confirm
+docker compose run --rm api node dist/dead-letters.js discard <id> --confirm
+```
+
+`list` prints one line per delivery: id, database, event, listener, attempts, age and the reason (a refused tenant is named there), never the payload. `retry` puts the delivery back for the relay; `discard` deletes it for good. Each change is logged (`parked_delivery_retried`, `parked_delivery_discarded`). The metric `outbox_parked_deliveries` counts every parked delivery, these included, so an alert on it tells an operator there is something to list.
 
 ## Reactors and timers — the system principal's tenant
 
@@ -1794,6 +1914,33 @@ for await (const o of everyTenant(db)) {
 ### The `with` statement
 
 `with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller. A block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; otherwise it is null there, as after a delivery between two tenants. An event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
+
+A block enters any open tenant its value names. When the value comes from the request,
+the caller names it, and a gate outside the block does not hold them to their own
+tenants: it is judged with their role and permissions where the request works. The warning says so
+(`loom.with-tenant-override`). With `membership using`, a gate on the role or a
+permission inside the block is judged by the caller's membership in the tenant entered,
+and refuses who has none:
+
+```ddd
+commandHandler PostInHandler(cmd: PostIn): int {
+  with currentTenant = cmd.org {
+    requires currentUser.role == editor      // the role held in `cmd.org`
+    let n = Note.create(text: cmd.text)
+  }
+  return 1
+}
+```
+
+```ts
+// board/dispatch.ts
+await inTenant(work, cmd.org, { site: "Board:805" }, async (work) => {
+  const currentUser = work.caller.user;       // role: that of the active membership in `cmd.org`, else null
+  if (!((!currentUser.isSystem) && (currentUser.role === "editor"))) throw new ForbiddenError("Forbidden: currentUser.role == editor");
+```
+
+Without a membership the caller has one role everywhere, so check the value against the
+tenants they may name before the block.
 
 A refusal raised inside a `with currentTenant` block, by whatever rule, answers its
 status, code and text without `params` (node): the values its rule read may be those of the

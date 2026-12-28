@@ -111,14 +111,14 @@ describe("an unknown type reports as a type, not as a dangling reference", () =>
   });
 });
 
-describe("an enum value in a variant-match arm points at the predicate form", () => {
+describe("an enum value in an arm of a match that is not on that enum", () => {
   const SRC = `system T {
     subdomain S { context C {
       enum Priority { Low, Urgent }
       aggregate Ticket is optimisticallyConcurrent {
         priority: Priority
         derived display: string = "x"
-        function slaHours(p: Priority): int = match p { Urgent => 4, Low => 48 }
+        function slaHours(p: string): int = match p { Urgent => 4, Low => 48 }
       }
     } }
   }`;
@@ -129,16 +129,14 @@ describe("an enum value in a variant-match arm points at the predicate form", ()
     expect(errors.filter((e) => e.includes("Unknown type"))).toEqual([]);
     const first = errors.filter((e) => e.includes("'Urgent' is a value of enum 'Priority'"));
     expect(first).toHaveLength(1);
-    expect(first[0]).toContain("match { <subject> == Urgent =>");
+    expect(first[0]).toContain("this 'match' is not on a 'Priority' value");
     const later = errors.filter((e) => e.includes("'Low' is a value of enum 'Priority'"));
     expect(later).toHaveLength(1);
     expect(later[0]).toContain("see the first arm of this match");
   });
 
-  it("the suggested predicate form validates", async () => {
-    const { doc } = await parseString(
-      SRC.replace("match p { Urgent => 4, Low => 48 }", "match { p == Urgent => 4, else => 48 }"),
-    );
+  it("matching on a value of that enum validates", async () => {
+    const { doc } = await parseString(SRC.replace("p: string", "p: Priority"));
     expect(extractErrors(doc.diagnostics)).toEqual([]);
   });
 });

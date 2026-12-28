@@ -46,14 +46,14 @@ system Kernel {
         delivery: broadcast
         retention: ephemeral
       }
-      projection LastRoute keyed by shipment {
+      projection LastRoute key: shipment {
         shipment: Shipment id
         route: Outer?
         on(e: Rerouted) {
           route := e.route
         }
       }
-      workflow Dispatch transactional {
+      workflow Dispatch transactional: default {
         create(reference: string, route: Outer) {
           send CreateShipment { reference: reference, route: route }
         }
