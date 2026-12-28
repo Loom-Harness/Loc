@@ -1120,7 +1120,7 @@ export function enrichContext(
   // `write X requires` gates every write of X (`policy-write-gates.ts`).
   const aggregates = applyPolicyWriteGates(
     applyShareGates(
-      withInheritance.map((a) => applyMaskWriteGates(enrichAggregate(a, valueObjects))),
+      withInheritance.map((a) => applyMaskWriteGates(enrichAggregate(a, valueObjects), ctx)),
       ctx.policyShareGates,
     ),
     ctx.policyWriteGates,

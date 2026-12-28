@@ -261,6 +261,7 @@ export function maskedRefusals(
     memberLabel: (o, m) => scope.memberLabel(o ?? owner, m),
     functionOf: (o, n) => scope.functionOf(o ?? owner, n),
     derivedOf: (o, n) => scope.derivedOf?.(o ?? owner, n),
+    ...(scope.insideOf ? { insideOf: scope.insideOf } : {}),
   });
 
   /** The masked fields that decide whether `rule` holds, for a caller who has

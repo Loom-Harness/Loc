@@ -486,7 +486,10 @@ export function clientActionGates(
  *  operation always writes, so its mask gate always runs.  The key is the
  *  param name, which on a merge-patch update is the field's name. */
 export function maskWritePresenceParam(op: OperationIR, g: RequiresStmtIR): string | undefined {
-  return g.maskWriteOf !== undefined && isMergePatchUpdate(op) ? g.maskWriteOf : undefined;
+  // A field no parameter carries is written whatever the body leaves out: a stamp does.
+  return isMergePatchUpdate(op) && op.params.some((p) => p.name === g.maskWriteOf)
+    ? g.maskWriteOf
+    : undefined;
 }
 
 /** The masked fields of `agg` that `op` writes on every call and that hold a value

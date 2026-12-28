@@ -13,6 +13,7 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import type { LoweredFieldIR } from "../types/lowered.js";
+import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import { eventNames, eventsNamed } from "../util/events-named.js";
 import { fieldMask } from "../util/mask-of.js";
 
@@ -83,7 +84,9 @@ export function maskScope(
   const hides = opts.hides ?? hiddenByDeclaration;
   const byName = (hs: readonly Holder[]): ReadonlyMap<string, Holder> =>
     new Map([...hs].reverse().map((h) => [h.name, h] as const));
-  const entities: readonly Holder[] = [...ctx.aggregates, ...parts, ...ctx.valueObjects];
+  // A field may hold a value object a sibling context declares.
+  const valueObjects = [...ctx.valueObjects, ...(ctx.siblingValueObjects ?? [])];
+  const entities: readonly Holder[] = [...ctx.aggregates, ...parts, ...valueObjects];
   const written = byName([...entities, ...rows, ...states]);
   const read = opts.forOthers ? written : byName([...entities, ...projected, ...states]);
   const errors = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
@@ -109,6 +112,7 @@ export function maskScope(
         : labelOf(holder.derived?.find((d) => d.name === member)?.expr, {
             memberLabel: (o, m) => scope.memberLabel(o ?? holder.name, m),
             functionOf: (o, n) => scope.functionOf(o ?? holder.name, n),
+            insideOf: scope.insideOf!,
             ...unwaived,
           });
       known.set(key, label);
@@ -120,13 +124,16 @@ export function maskScope(
       owner === undefined
         ? undefined
         : read.get(owner)?.derived?.find((d) => d.name === member)?.expr,
+    insideOf: (name) => (valueObjects.some((v) => v.name === name) ? scope.contentOf(name) : NONE),
+    createOf: (owner) => factoryCreate(aggregates.get(owner)),
+    destroyOf: (owner) => canonicalDestroy(aggregates.get(owner)) ?? undefined,
     operationOf(owner, name) {
       const agg = aggregates.get(owner);
       return [...(agg?.operations ?? []), ...(agg?.destroys ?? [])].find((o) => o.name === name);
     },
     serviceOf: (service, op) =>
       ctx.domainServices?.find((s) => s.name === service)?.operations.find((o) => o.name === op),
-    valueObjectOf: (name) => ctx.valueObjects.find((v) => v.name === name),
+    valueObjectOf: (name) => valueObjects.find((v) => v.name === name),
     workflowFunctionOf: (workflow, name) =>
       ctx.workflows.find((w) => w.name === workflow)?.functions?.find((f) => f.name === name),
     contentOf(owner) {

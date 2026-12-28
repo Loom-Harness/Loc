@@ -107,6 +107,7 @@ export function secretFilters(
         const owner = o ?? over;
         return owner === undefined ? undefined : scopeOf(owner).functionOf(owner, n);
       },
+      insideOf: (name: string): Label => scopeOf(name).insideOf?.(name) ?? new Map(),
     };
     const label = labelOf(e, scope, (x, l) => waived.set(x, [...l.keys()]));
     for (const via of secretsIn(label)) add({ unit, via, by: "filter" });
