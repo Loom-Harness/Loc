@@ -66,11 +66,30 @@ export type Caller<User> = PrincipalScope<User> | ReactionScope<User> | Anonymou
 
 const settled = new WeakSet<object>();
 
-/** `value` as nobody can change it any more, the objects and lists in it included.  A
- *  caller is who the entry said, for as long as its work lasts.  An instance of a class
- *  (a `Decimal`, a `Date`) is left as it is. */
+const dateSetters = Object.getOwnPropertyNames(Date.prototype).filter((n) => n.startsWith("set"));
+
+/** `date` as a value that is read only.  Freezing alone leaves its setters working, since
+ *  a date's time is not a property. */
+function readOnlyDate(date: Date): Date {
+  for (const name of Object.isExtensible(date) ? dateSetters : []) {
+    Object.defineProperty(date, name, {
+      value: () => {
+        throw new TypeError(`${name}: this date is read only; change a copy, new Date(date)`);
+      },
+    });
+  }
+  return Object.freeze(date);
+}
+
+/** `value` as nobody can change it any more, the objects, lists and dates in it included.
+ *  A caller is who the entry said, for as long as its work lasts.  An instance of another
+ *  class (a `Decimal`) is left as it is. */
 function frozen<T>(value: T): T {
   if (typeof value !== "object" || value === null || settled.has(value)) return value;
+  if (value instanceof Date) {
+    settled.add(readOnlyDate(value));
+    return value;
+  }
   const made: unknown = Object.getPrototypeOf(value);
   if (!Array.isArray(value) && made !== Object.prototype && made !== null) return value;
   settled.add(value);
