@@ -399,16 +399,13 @@ function renderTestResetRoute(
 /** The memberships as `membershipRoleMiddleware` asks them.  A lookup inside a
  *  body reads through the body's transaction. */
 function renderMembershipRoleLookup(
-  usingMikro: boolean,
   /** The membership's database, on a deployable with several. */
   database: string | undefined,
 ): string {
   const store = (name: string): string => ref(tsNamed(NODE_MODULES.membershipStore, name));
   return [
     "{",
-    usingMikro
-      ? `    roleOf: (userId, org) => ${store("activeRole")}(${connectionOf(database)}, userId, org),`
-      : `    roleOf: (userId, org, handle) => ${store("activeRole")}(${readingBeside(database)}, userId, org),`,
+    `    roleOf: (userId, org, handle) => ${store("activeRole")}(${readingBeside(database)}, userId, org),`,
     `    bind: (userId, email, name) => ${store("openMemberships")}(${connectionOf(database)}, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
     "  }",
   ].join("\n");
@@ -643,14 +640,14 @@ export function renderHttpIndex(
     : null;
   const membershipMount =
     authRequired && options.membershipRole
-      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(usingMikro, options.membershipDatabase)}));`
+      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipDatabase)}));`
       : null;
   const isPartner = ref(tsNamed(NODE_MODULES.partnerStore, "isPartner"));
   const partnerMount =
     authRequired && options.partnerLink
       ? [
           `  ${ref(tsNamed(authModule("middleware"), "bindPartnerRows"))}({`,
-          ...partnerRowsOn(options.partnerDatabase, isPartner, usingMikro).map((m) => `    ${m},`),
+          ...partnerRowsOn(options.partnerDatabase, isPartner).map((m) => `    ${m},`),
           "  });",
         ].join("\n")
       : null;
