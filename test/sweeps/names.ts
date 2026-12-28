@@ -38,11 +38,12 @@ const HOST =
   "event E { h: H id } aggregate H is optimisticallyConcurrent has crud { name: string operation go() { emit E { h: id } } operation rename(v: string) { name := v } } command Ren { h: H id v: string } commandHandler RenH(c: Ren) { let o = H.get(c.h) o.rename(c.v) } criterion By(v: string) of H = name == v";
 
 const criterionParam = (stored?: Slot["stored"]): Slot => ({
+  unit: "Cr",
   shared: HOST,
   ...(stored ? { stored } : {}),
   one: (n, i) => ({
-    body: `criterion Cr${i}(${n}: string) of H = this.name == ${n} && this.name != "" queryHandler V${i}(q8: string): int { return H.all(Cr${i}(q8)).count }`,
-    route: `route GET "/v${i}/{q8}" -> C.V${i}`,
+    body: `criterion Cr${i}(${n}: string) of H = this.name == ${n} && this.name != "" query Ask${i} { v: string } queryHandler V${i}(q8: Ask${i}): int { return H.all(Cr${i}(q8.v)).count }`,
+    route: `route GET "/v${i}/{v}" send C.Ask${i}`,
   }),
 });
 const DOCUMENT = "shape: { H: document }";
