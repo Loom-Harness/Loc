@@ -29,7 +29,8 @@ refused. The frozen backends probe every reference on every save.
 **Workflow state and folded rows** hold references as well. Their save checks
 them under the same scope (`stateReferences`). For a request the answer is an
 aggregate's; for a reaction, whose event may name a row deleted since, a missing
-row is admitted and only a row of another tenant is refused.
+row is admitted and only a row of another tenant is refused. A target the
+deployable does not host gets the same diagnostic as an aggregate's reference.
 
 **Why.** Admission under the read scope reuses the restriction every read of
 the target already applies (the tenant floor on the operating tenant, row rules,

@@ -111,17 +111,21 @@ describe("broker auth — credential derivation (M-T4.4 slice 5a §7)", () => {
 
   it("scopes the rabbit permission regex to the deployable's compiler-known names", () => {
     const rx = rabbitPermissionRegex(
-      brokerTopology("acme"),
+      brokerTopology("acme", "shipApi"),
       ["acme.Orders.Lifecycle"],
       ["acme.Orders.Lifecycle.shipApi"],
     );
     expect(rx).toBe(
-      "^(acme\\.Orders\\.Lifecycle|acme\\.Orders\\.Lifecycle\\.shipApi|acme\\.dlq\\.acme\\.Orders\\.Lifecycle|acme\\.dlx)$",
+      "^(acme\\.Orders\\.Lifecycle|acme\\.Orders\\.Lifecycle\\.shipApi|acme\\.dlq\\.shipApi\\.acme\\.Orders\\.Lifecycle|acme\\.dlx\\.shipApi)$",
     );
     const re = new RegExp(rx);
     expect(re.test("acme.Orders.Lifecycle")).toBe(true);
-    expect(re.test("acme.dlx")).toBe(true);
-    expect(re.test("acme.dlq.acme.Orders.Lifecycle")).toBe(true);
+    expect(re.test("acme.dlx.shipApi")).toBe(true);
+    expect(re.test("acme.dlq.shipApi.acme.Orders.Lifecycle")).toBe(true);
+    // Nor does another service's dead-letter exchange or queue.
+    expect(re.test("acme.dlx")).toBe(false);
+    expect(re.test("acme.dlx.salesApi")).toBe(false);
+    expect(re.test("acme.dlq.salesApi.acme.Orders.Lifecycle")).toBe(false);
     // Another service's queue does NOT match — the isolation the ACL buys.
     expect(re.test("acme.Orders.Lifecycle.salesApi")).toBe(false);
     expect(re.test("acme.Other.Channel")).toBe(false);
@@ -181,7 +185,7 @@ describe("broker auth — rabbitmq (vhost + per-deployable users)", () => {
     expect(ship?.vhost).toBe("acme");
     expect(ship?.read).toBe(
       rabbitPermissionRegex(
-        brokerTopology("acme"),
+        brokerTopology("acme", "shipApi"),
         ["acme.Orders.Lifecycle"],
         ["acme.Orders.Lifecycle.shipApi"],
       ),
@@ -209,7 +213,7 @@ describe("broker topology — declared up front, not left to the first client", 
     // `undefined`, and a client's declare (auto_delete false) is then refused.
     const flags = { durable: true, auto_delete: false, internal: false, arguments: {} };
     expect(defs.exchanges).toEqual([
-      { name: "acme.dlx", vhost: "acme", type: "direct", ...flags },
+      { name: "acme.dlx.shipApi", vhost: "acme", type: "direct", ...flags },
       { name: address, vhost: "acme", type: "fanout", ...flags },
     ]);
     for (const q of defs.queues)
@@ -220,18 +224,21 @@ describe("broker topology — declared up front, not left to the first client", 
     // NOT get one — `brokerChannelBindings` mints a group name for every listed
     // channelSource, producer side included, which is why the queue set is
     // derived from `consumedEventNames` instead.
-    expect(defs.queues.map((q) => q.name)).toEqual([`acme.dlq.${address}`, `${address}.shipApi`]);
+    expect(defs.queues.map((q) => q.name)).toEqual([
+      `acme.dlq.shipApi.${address}`,
+      `${address}.shipApi`,
+    ]);
     const consumerQueue = defs.queues.find((q) => q.name === `${address}.shipApi`);
     expect(consumerQueue?.arguments).toEqual({
-      "x-dead-letter-exchange": "acme.dlx",
+      "x-dead-letter-exchange": "acme.dlx.shipApi",
       "x-dead-letter-routing-key": address,
     });
 
     expect(defs.bindings).toEqual([
       {
-        source: "acme.dlx",
+        source: "acme.dlx.shipApi",
         vhost: "acme",
-        destination: `acme.dlq.${address}`,
+        destination: `acme.dlq.shipApi.${address}`,
         destination_type: "queue",
         routing_key: address,
       },
@@ -244,7 +251,7 @@ describe("broker topology — declared up front, not left to the first client", 
       },
       // The bounded-retry route back onto the consumer's own queue.
       {
-        source: "acme.dlx",
+        source: "acme.dlx.shipApi",
         vhost: "acme",
         destination: `${address}.shipApi`,
         destination_type: "queue",
@@ -266,10 +273,11 @@ describe("broker topology — declared up front, not left to the first client", 
     expect(consumer, "expected the consumer's emitted channel wiring").toBeDefined();
     const src = consumer ?? "";
     expect(src).toContain('assertExchange(address, "fanout", { durable: true })');
-    expect(src).toContain('assertExchange("acme.dlx", "direct", { durable: true })');
+    expect(src).toContain("const dlx = `acme.dlx.${service}`;");
+    expect(src).toContain('assertExchange(dlx, "direct", { durable: true })');
     expect(src).toContain("assertQueue(dlq, { durable: true })");
-    expect(src).toContain('bindQueue(dlq, "acme.dlx", address)');
-    expect(src).toContain('deadLetterExchange: "acme.dlx"');
+    expect(src).toContain("bindQueue(dlq, dlx, address)");
+    expect(src).toContain("deadLetterExchange: dlx");
     expect(src).toContain("deadLetterRoutingKey: address");
     expect(src).toContain('bindQueue(queue, address, "")');
   });

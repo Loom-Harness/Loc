@@ -302,6 +302,26 @@ system D {
     ]);
   });
 
+  it("refuses a channel whose publisher and consumer meet at no one broker", async () => {
+    const two = (sales: string, bill: string) =>
+      drift
+        .replace(
+          "storage k { type: kafka }",
+          "storage k { type: kafka }\n  storage bus2 { type: rabbitmq }",
+        )
+        .replace("channelSource b {", "channelSource a2 { for: A, use: bus2 }\n  channelSource b {")
+        .replace("serves: X, port: 4000 }", `serves: X, port: 4000, channels: [${sales}, c] }`)
+        .replace("channels: [a, b] }", `channels: [${bill}] }`)
+        .replace("channels: [c, a] }", "channels: [c] }");
+    const found = async (src: string) =>
+      validateLoomModel(await buildLoomModel(src))
+        .filter((d) => d.code === "loom.channel-two-brokers")
+        .map((d) => d.source);
+    expect(await found(two("a", "a2"))).toEqual(["Sales/A"]);
+    expect(await found(two("a, a2", "a2"))).toEqual(["Sales/A"]);
+    expect(await found(two("a2", "a2"))).toEqual([]);
+  });
+
   it("lets the browser backplane sit beside the durable channel of one event", async () => {
     const backplane = drift
       .replace("delivery: broadcast  retention: log", "delivery: broadcast  retention: ephemeral")

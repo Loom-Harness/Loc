@@ -19,7 +19,7 @@ import {
   systemHasCrossOrgEmits,
   partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
-import { deliveryRows } from "../../../ir/plan/delivery.js";
+import { deliveryRows, listenerRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
@@ -1566,6 +1566,14 @@ export function generateTypeScriptForContexts(
           (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
         ),
   );
+  // Plus the listener rows the broker consumer writes: the listeners' guards
+  // and the outbox module read the one table.
+  for (const ev of usingMikro ? [] : chPlan.queuedFromBroker) {
+    delivery.set(ev, [
+      ...(delivery.get(ev) ?? []),
+      ...listenerRows(chPlan, contexts, system.sys, ev),
+    ]);
+  }
   // Some hosted event is durable (a hosted channel carries it, or a listener
   // consumes it): the deployable maps the outbox table.
   const durableEvents = chPlan.hostedDurable.size > 0;
@@ -1766,6 +1774,7 @@ export function generateTypeScriptForContexts(
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
       settles,
+      chPlan.queuedFromBroker,
     );
     out.set(NODE_FILES.workflows, workflowFiles.host);
     for (const bodies of workflowFiles.bodies) {
@@ -3095,6 +3104,7 @@ export function generateTypeScriptForContexts(
         orglessEventNames(system.sys),
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
+        usingMikro ? undefined : chPlan.queuedFromBroker,
         merged,
         rabbitConsumerQueues(system.sys),
       ),
@@ -3214,6 +3224,7 @@ export function generateTypeScriptForContexts(
     // reactor or fold consumes (in any hosted context), or a wired binding
     // carries (the relay publishes it).  Persistence-neutral.
     outboxRelay: chPlan.hasOutbox,
+    queuesConsumed: !usingMikro && chPlan.queuedFromBroker.size > 0,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
     sendResultPurge,
@@ -3747,14 +3758,16 @@ function renderHonoBootMigrate(
     "// carries (`code`, `detail`, `constraint`).  drizzle's message is",
     "// `Failed query: <sql>: <reason>`; the detail — e.g. `Key (number)=(T-1) is",
     "// duplicated` on a unique index over existing rows — lives on the wrapped",
-    "// driver error, so the migration_failed line must walk to it.",
+    "// driver error, so the migration_failed line must walk to it.  It quotes the",
+    "// row's values, so only the columns are named.",
     "function bootMigrationError(err: unknown): string {",
     "  const parts: string[] = [];",
     "  for (let cause: unknown = err; cause instanceof Error; cause = cause.cause) {",
     "    const pg = cause as { code?: unknown; detail?: unknown; constraint?: unknown };",
     "    let part = cause.message;",
     '    if (typeof pg.code === "string") part += ` [${pg.code}]`;',
-    '    if (typeof pg.detail === "string") part += ` detail: ${pg.detail}`;',
+    '    const key = typeof pg.detail === "string" ? /^Key \\((.*?)\\)=/.exec(pg.detail)?.[1] : undefined;',
+    "    if (key !== undefined) part += ` key: (${key})`;",
     '    if (typeof pg.constraint === "string") part += ` constraint: ${pg.constraint}`;',
     "    parts.push(part);",
     "  }",
@@ -3838,6 +3851,8 @@ interface ProjectEntryConfig {
   readonly hasRealtime: boolean;
   readonly hasTimers: boolean;
   readonly hasChannels: boolean;
+  /** The broker consumer writes listener rows (`queueConsumedDelivery`). */
+  readonly queuesConsumed: boolean;
   /** The replicas pass completion notices over this binding (`noticeBackplane`). */
   readonly noticeBackplane?: { csName: string; subject: string };
   readonly hasChannelConsumers: boolean;
@@ -3897,6 +3912,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     hasTimers,
     hasChannels,
     hasChannelConsumers,
+    queuesConsumed,
     noticeBackplane: backplane,
     timerTicksOverBroker,
     inProcessDispatcherEmitted,
@@ -4116,7 +4132,11 @@ ${
       // subscribed, or its broker found to be away (it is then subscribed when
       // the broker is back).  An envelope published into the gap is dropped by the
       // broker on an ephemeral channel and never redelivered.
-      `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar});\n`
+      `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar}${
+        queuesConsumed
+          ? `, (event, id) => ${ref(tsNamed(NODE_MODULES.workflows, "queueConsumedDelivery"))}(db, event, id)`
+          : ""
+      });\n`
     : ""
 }${
   outboxRelay
