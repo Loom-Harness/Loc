@@ -298,13 +298,8 @@ export const messages = {
     `render (deployable '${p.dName}'): a page, component or store has no aggregate ` +
     `instance in scope. Bind the record through a page param, \`state\`, or a QueryView ` +
     `\`data:\` lambda, and read its fields off that name.`,
-  "loom.ui-gate-expr-unsupported": (p: {
-    where: unknown;
-    kind: unknown;
-    detail: unknown;
-    fw: unknown;
-  }) =>
-    `${p.where} ${p.detail}. Every closed-table gate renderer implements the SAME client-evaluable subset — \`currentUser\` and its claim chain, enum members, string/bool/int/long/decimal literals, \`.contains(…)\` membership, comparisons, boolean operators, \`!\`, parentheses and a ternary — and THROWS on anything else (\`expression kind '${p.kind}' is not supported in a UI gate\`): src/generator/_frontend/gate-expr.ts (React/Vue/Svelte/Angular), src/generator/feliz/auth-gate.ts (Feliz), src/generator/flutter/auth-gate.ts (Flutter). So on '${p.fw}' this \`.ddd\` validates and then CRASHES \`ddd generate system\` with a raw stack trace. Rewrite the gate over the claims themselves (\`requires currentUser.role == admin\`), or put the computation on the backend gate (\`operation … requires\`, which is the enforcing half anyway).`,
+  "loom.ui-gate-expr-unsupported": (p: { where: unknown; detail: unknown; fw: unknown }) =>
+    `${p.where} ${p.detail}. The app on '${p.fw}' evaluates a page gate itself, and it can evaluate \`currentUser\` and its claim chain, enum members, string/bool/int/long/decimal literals, \`.contains(…)\` membership, comparisons, boolean operators, \`!\`, parentheses and a ternary. Rewrite the gate over the claims themselves (\`requires currentUser.role == admin\`), or put the computation on the backend gate (\`operation … requires\`, which is the enforcing half anyway).`,
 
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a

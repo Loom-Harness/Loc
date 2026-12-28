@@ -559,6 +559,9 @@ export const messages = {
     "and read through the aggregate in a body: `<Aggregate>.find(<Name>(…))` for one row, " +
     "`<Aggregate>.all(<Name>(…))` for many; a `queryHandler` serves it. A `repository` block holding " +
     "the `find` is deleted with it.",
+  "loom.parse-error#projection-clause-order": (p: { clause: unknown; later: unknown }) =>
+    `'${p.clause}' goes before '${p.later}': a projection's clauses are written in the order ` +
+    "`from … as`, `where`, `ignoring`, `join`, `group by`, `select`.",
   "loom.parse-error#access-modifier-after-default": (p: { modifier: unknown; fixed: unknown }) =>
     `The access modifier '${p.modifier}' goes before the default: \`${p.fixed}\`.`,
 } satisfies Record<string, MessageEntry>;
