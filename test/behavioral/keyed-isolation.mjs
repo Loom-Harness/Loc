@@ -142,10 +142,10 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
  *  `DATABASE_POOL_MAX`.) */
 export function limitMikroPool(deployable, max) {
   const config = join(deployable, "mikro-orm.config.ts");
-  const find = "clientUrl: process.env.DATABASE_URL,";
+  const find = /^( *)clientUrl: (process\.env\.DATABASE_URL|url),$/m;
   const source = readFileSync(config, "utf8");
-  if (!source.includes(find)) throw new Error("expected the pool's clientUrl in mikro-orm.config.ts");
-  writeFileSync(config, source.replace(find, `${find}\n  pool: { min: 0, max: ${max} },`));
+  if (!find.test(source)) throw new Error("expected the pool's clientUrl in mikro-orm.config.ts");
+  writeFileSync(config, source.replace(find, `$&\n  pool: { min: 0, max: ${max} },`));
 }
 
 export const idOf = (res) => JSON.parse(res.body).id;
