@@ -4,7 +4,7 @@
 // `channels:` gets: the amqplib driver in the generated `host/channels.ts`
 // (durable fanout exchange per address, one durable queue per consuming
 // deployable — the consumer group replicas compete on — manual ack, bounded
-// retry, DLX `acme.dlx` → `acme.dlq.<address>` parking), the producer-path
+// retry, DLX `acme.dlx.<deployable>` → `acme.dlq.<deployable>.<address>` parking), the producer-path
 // split (design §5: `queue`/`work` events reach the outbox and publish on
 // relay drain; the inline tee only publishes ephemeral events), the
 // wiring-gated amqplib dep, and — in docker-compose.yml — the official
@@ -76,9 +76,9 @@ describe("rabbitmq queue transport (M-T4.4 slice 3)", () => {
       expect(mod).toContain("createRabbitTransport");
       // Dead-letter topology: DLX exchange + per-address parking queue,
       // wired as the consumer queue's dead-letter target.
-      expect(mod).toContain('await ch.assertExchange("acme.dlx", "direct", { durable: true });');
-      expect(mod).toContain("const dlq = `acme.dlq.${address}`;");
-      expect(mod).toContain('deadLetterExchange: "acme.dlx",');
+      expect(mod).toContain("const dlx = `acme.dlx.${service}`;");
+      expect(mod).toContain("const dlq = `acme.dlq.${service}.${address}`;");
+      expect(mod).toContain("deadLetterExchange: dlx,");
       expect(mod).toContain('event: "channel_dead_lettered",');
       // The redis driver stays out of a rabbit-only module.
       expect(mod).not.toContain("createRedisTransport");
@@ -126,7 +126,7 @@ describe("rabbitmq queue transport (M-T4.4 slice 3)", () => {
     // The envelope id rides into the dispatcher as the idempotency marker —
     // now handed to the typed decoder rather than spread in behind a cast
     // (F-019), so the marker travels on the DECODED event.
-    expect(mod).toContain("decodeChannelEvent(bare, envelope.data, envelope.id)");
+    expect(mod).toContain("const event = receivedEvent(b, envelope);");
     expect(mod).toContain("__eventId: eventId,");
   });
 

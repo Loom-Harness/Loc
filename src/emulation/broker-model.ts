@@ -13,7 +13,8 @@
 //             is attached.  Consumers of one queue compete, round-robin, with
 //             one unacknowledged message each (`prefetch(1)`).  A nack is
 //             retried until its RABBIT_MAX_ATTEMPTS-th delivery and then
-//             dead-lettered through `<namespace>.dlx` into `<namespace>.dlq.<address>`.
+//             dead-lettered through `<namespace>.dlx.<deployable>` into
+//             `<namespace>.dlq.<deployable>.<address>`.
 //   kafka     a topic per address with KAFKA_PARTITIONS partitions (record →
 //             partition by key); a consumer group owns one committed offset
 //             per partition and its members split the partitions.  A NEW
@@ -199,7 +200,7 @@ export interface BrokerModelOptions {
    *  names. */
   deadLetter?: {
     exchange?: string;
-    rabbitmq?: (address: string) => string;
+    rabbitmq?: (address: string, queue: string) => string;
     kafka?: (topic: string) => string;
   };
 }
@@ -212,8 +213,8 @@ export class BrokerModel {
   private readonly retained: number;
   private readonly journalSize: number;
   private readonly inspectTail: number;
-  private readonly dlx: (address: string) => string;
-  private readonly rabbitDlq: (address: string) => string;
+  private readonly dlx: (address: string, queue: string) => string;
+  private readonly rabbitDlq: (address: string, queue: string) => string;
   private readonly kafkaDlq: (topic: string) => string;
 
   private nextSub = 1;
@@ -242,9 +243,13 @@ export class BrokerModel {
     // `src/emulation/`, so it spells `brokerTopology` (`src/util/channels.ts`)
     // itself; `test/emulation/broker-topology-parity.test.ts` holds the two equal.
     const ns = (address: string) => address.split(".")[0] ?? "";
+    // A consumer queue is `<address>.<deployable>`; one named after its address
+    // alone has no deployable.
+    const service = (address: string, queue: string) =>
+      queue.startsWith(`${address}.`) ? queue.slice(address.length) : "";
     const exchange = opts.deadLetter?.exchange;
-    this.dlx = exchange === undefined ? (a) => `${ns(a)}.dlx` : () => exchange;
-    this.rabbitDlq = opts.deadLetter?.rabbitmq ?? ((address) => `${ns(address)}.dlq.${address}`);
+    this.dlx = exchange === undefined ? (a, q) => `${ns(a)}.dlx${service(a, q)}` : () => exchange;
+    this.rabbitDlq = opts.deadLetter?.rabbitmq ?? ((a, q) => `${ns(a)}.dlq${service(a, q)}.${a}`);
     this.kafkaDlq = opts.deadLetter?.kafka ?? ((topic) => `${topic}.dlq`);
   }
 
@@ -300,9 +305,8 @@ export class BrokerModel {
         // The generated driver's topology: the queue IS the consumer group.
         const queueName = p.group ?? p.address;
         this.exchange(p.address);
-        this.exchange(this.dlx(p.address));
-        const dlq = this.assertQueue(this.rabbitDlq(p.address), p.address);
-        this.exchange(this.dlx(p.address)).add(dlq.name);
+        const dlq = this.assertQueue(this.rabbitDlq(p.address, queueName), p.address);
+        this.exchange(this.dlx(p.address, queueName)).add(dlq.name);
         const q = this.assertQueue(queueName, p.address);
         this.exchange(p.address).add(q.name);
         this.subs.set(id, {
@@ -489,9 +493,9 @@ export class BrokerModel {
           this.pumpQueue(q);
           return { outcome: "retried", attempts };
         }
-        // nack without requeue → the queue's DLX `<namespace>.dlx`, routing key
-        // = the address → `<namespace>.dlq.<address>`.
-        const dlq = this.assertQueue(this.rabbitDlq(q.address), q.address);
+        // nack without requeue → the queue's DLX `<namespace>.dlx.<deployable>`,
+        // routing key = the address → `<namespace>.dlq.<deployable>.<address>`.
+        const dlq = this.assertQueue(this.rabbitDlq(q.address, q.name), q.address);
         dlq.ready.push({ body: u.msg.body, attempts, redelivered: false });
         this.record({
           transport: "rabbitmq",
@@ -638,8 +642,9 @@ export class BrokerModel {
       const dlq = this.queues.get(p.deadLetter);
       if (!dlq) throw new Error(`no dead-letter queue '${p.deadLetter}'`);
       const messages = dlq.ready.splice(0);
+      // Back to the queues it parks for, never to another service's.
       const targets = [...this.exchange(dlq.address)]
-        .filter((name) => name !== dlq.name)
+        .filter((name) => name !== dlq.name && this.rabbitDlq(dlq.address, name) === dlq.name)
         .map((name) => this.queues.get(name))
         .filter((q): q is RabbitQueue => q !== undefined);
       for (const m of messages) {

@@ -11,8 +11,9 @@ import { ref } from "../../_imports/symbol.js";
 // share), the CloudEvents 1.0 envelope, the redis (Valkey) driver over
 // ioredis pub/sub (`broadcast`/`ephemeral`), the RabbitMQ driver over
 // amqplib (`queue`/`ephemeral`+`work`: one durable queue per consuming
-// deployable — replicas compete; manual ack → bounded retry → DLX
-// `<namespace>.dlx` → `<namespace>.dlq.<address>` parking), the Kafka driver over
+// deployable — replicas compete; manual ack → bounded retry → the deployable's own
+// DLX `<namespace>.dlx.<deployable>` → `<namespace>.dlq.<deployable>.<address>`
+// parking), the Kafka driver over
 // kafkajs (`broadcast/log`+`queue/work`: one topic per address, partition
 // key = `partitionkey` ?? envelope id, one consumer group per deployable —
 // broadcast across deployables, competing within; dead-letter v1 parks
@@ -74,6 +75,27 @@ function transportFactoryLine(hasRedis: boolean, hasRabbit: boolean, hasKafka: b
   return `      t = ${arms}${last[1]}(url);`;
 }
 
+/** What the consumer does with a decoded envelope: queue its listeners when the
+ *  outbox relay delivers them, else run them now. */
+function consumeLines(o: {
+  carriesOrigin: boolean;
+  queues: boolean;
+  streamsQueued: boolean;
+  hasFanOut: boolean;
+}): string[] {
+  const delivered = o.hasFanOut ? "delivered" : "event";
+  const run = o.queues
+    ? `async () => {\n          if (!(await queue?.(event, envelope.id))) await dispatcher.dispatch(${delivered});${
+        o.streamsQueued
+          ? `\n          else if (${o.hasFanOut ? "!b.fanOut" : "true"}) ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event);`
+          : ""
+      }\n        }`
+    : `() => dispatcher.dispatch(${delivered})`;
+  if (o.carriesOrigin) return [`        await ${T.runAsEventOrigin}(originOf(envelope), ${run});`];
+  return o.queues
+    ? [`        await (${run})();`]
+    : [`        await dispatcher.dispatch(${delivered});`];
+}
 export function renderChannelsModule(
   bindings: BrokerBinding[],
   /** The carried events' IRs (foreign ones already resolved system-wide by
@@ -100,6 +122,9 @@ export function renderChannelsModule(
   /** The events the deployable streams to browsers
    *  (`channelPlan(...).streamedFromBroker`). */
   streamed: ReadonlySet<string> = new Set(),
+  /** The events the consumer hands to the outbox relay
+   *  (`channelPlan(...).queuedFromBroker`). */
+  queued: ReadonlySet<string> = new Set(),
   /** The deployable's merged context: the records and value objects the
    *  envelope's `data` is encoded through. */
   ctx?: EnrichedBoundedContextIR,
@@ -121,6 +146,9 @@ export function renderChannelsModule(
   // time by each replica in a group of its own, for its browsers alone.
   const fansOut = (b: BrokerBinding): boolean => fansOutToReplicas(b, streamed);
   const hasFanOut = unique.some(fansOut);
+  const queues = queued.size > 0;
+  // A queued event never reaches the dispatcher's browser tee on arrival.
+  const streamsQueued = [...queued].some((e) => streamed.has(e));
   // event type -> address, split by durability: ephemeral events publish
   // inline in the tee; durable (`work`) events ride the outbox relay.
   // First-by-declaration within each tier, mirroring the in-process
@@ -189,7 +217,7 @@ export function renderChannelsModule(
       tsImportSlot(authModule("middleware")),
       tsImportSlot("node:crypto"),
       `import { baseLogger } from "${obsModule("log")}";`,
-      hasFanOut ? tsImportSlot(NODE_MODULES.realtime) : null,
+      hasFanOut || streamsQueued ? tsImportSlot(NODE_MODULES.realtime) : null,
       "",
       "/** The CloudEvents 1.0 JSON envelope every service on the broker sends and",
       " * reads.  `id` doubles as the",
@@ -390,6 +418,15 @@ export function renderChannelsModule(
             " *  never have run: an exchange drops what no queue is bound for, and confirms it. */",
             `const AWAITED_QUEUES: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(Object.fromEntries(awaited))};`,
             "",
+            "/** No queue took the event, and the broker is there: only this event waits, with",
+            " *  those behind it for the same address. */",
+            "export class UnroutedEventError extends Error {",
+            "  constructor(address: string) {",
+            "    super(`no queue is bound to ${address}`);",
+            '    this.name = "UnroutedEventError";',
+            "  }",
+            "}",
+            "",
             "/** RabbitMQ driver — amqplib over AMQP 0-9-1 (design §4 topology):",
             " * a durable fanout exchange per channel address; one durable queue",
             " * per consuming deployable (the consumer group) so replicas compete;",
@@ -438,7 +475,7 @@ export function renderChannelsModule(
             "    new Promise((resolve, reject) => {",
             "      ch.publish(exchange, key, content, options, (err: unknown) => {",
             "        // A message no queue took comes back before its confirm.",
-            "        if (returned.delete(options.messageId)) reject(new Error(`no queue is bound to ${exchange}`));",
+            "        if (returned.delete(options.messageId)) reject(new UnroutedEventError(exchange));",
             "        else if (err) reject(err instanceof Error ? err : new Error(String(err)));",
             "        else resolve();",
             "      });",
@@ -481,24 +518,44 @@ export function renderChannelsModule(
             "    }",
             "    return chPromise;",
             "  };",
+            "  /** Whether the broker has `queue`.  A no closes the channel it is asked on. */",
+            "  const exists = async (queue: string): Promise<boolean> => {",
+            "    const ch = await (await connPromise)?.createChannel();",
+            "    if (!ch) return false;",
+            '    ch.on("error", () => {});',
+            "    try {",
+            "      await ch.checkQueue(queue);",
+            "      await ch.close();",
+            "      return true;",
+            "    } catch (err) {",
+            "      if ((err as { code?: unknown }).code === 404) return false;",
+            "      throw err;",
+            "    }",
+            "  };",
             "  /** Declare a consumer's queue, its dead-letter queue and their bindings. */",
             `  const declareQueue = async (ch: ${TT.amqp}.Channel, address: string, queue: string): Promise<void> => {`,
             '    await ch.assertExchange(address, "fanout", { durable: true });',
-            `    await ch.assertExchange("${topo.deadLetterExchange}", "direct", { durable: true });`,
-            `    const dlq = \`${topo.deadLetterQueuePrefix}\${address}\`;`,
+            "    // Each service has a dead-letter exchange and queues of its own.",
+            "    const service = queue.slice(address.length + 1);",
+            `    const dlx = \`${topo.deadLetterExchangePrefix}\${service}\`;`,
+            '    await ch.assertExchange(dlx, "direct", { durable: true });',
+            `    const dlq = \`${topo.deadLetterPrefix}\${service}.\${address}\`;`,
             "    await ch.assertQueue(dlq, { durable: true });",
-            `    await ch.bindQueue(dlq, "${topo.deadLetterExchange}", address);`,
-            "    await ch.assertQueue(queue, {",
-            "      durable: true,",
-            `      deadLetterExchange: "${topo.deadLetterExchange}",`,
-            "      deadLetterRoutingKey: address,",
-            "    });",
+            "    await ch.bindQueue(dlq, dlx, address);",
+            "    // A queue that is there keeps the arguments it was made with, and declaring it",
+            "    // with others is refused.  Its own dead letters then go where they always went.",
+            "    if (!(await exists(queue)))",
+            "      await ch.assertQueue(queue, {",
+            "        durable: true,",
+            "        deadLetterExchange: dlx,",
+            "        deadLetterRoutingKey: address,",
+            "      });",
             '    await ch.bindQueue(queue, address, "");',
-            `    // The retry route: \`${topo.deadLetterExchange}\` hands a message published under`,
+            `    // The retry route: the exchange hands a message published under`,
             `    // \`${topo.retryPrefix}<queue>\` back to this queue.  The broker ACL grants`,
-            `    // \`${topo.deadLetterExchange}\`; it does not grant the default exchange, which would let`,
+            "    // it; it does not grant the default exchange, which would let",
             "    // a service publish into any queue by name.",
-            `    await ch.bindQueue(queue, "${topo.deadLetterExchange}", \`${topo.retryPrefix}\${queue}\`);`,
+            `    await ch.bindQueue(queue, dlx, \`${topo.retryPrefix}\${queue}\`);`,
             "  };",
             "  /** The addresses whose queues are known to be there, by connection. */",
             `  const held = new WeakMap<${TT.amqp}.ChannelModel, ${jsGlobal("Set")}<string>>();`,
@@ -1070,6 +1127,7 @@ export function renderChannelsModule(
             "          }",
           ]
         : []),
+      ...(hasRabbit ? ["          if (err instanceof UnroutedEventError) throw err;"] : []),
       "          // The relay halts its pass on this and spends no attempt.",
       "          throw new BrokerUnavailableError(err);",
       "        }",
@@ -1152,6 +1210,25 @@ export function renderChannelsModule(
       "  return decode ? decode(data, eventId) : null;",
       "}",
       "",
+      "/** The event types each channel carries, by address. */",
+      "const CHANNEL_CARRIES: Readonly<Record<string, readonly string[]>> = {",
+      ...[...new Map(unique.map((b) => [b.address, b.events])).entries()].map(
+        ([address, events]) => `  ${JSON.stringify(address)}: ${JSON.stringify(events)},`,
+      ),
+      "};",
+      "",
+      "/** The event an envelope brings on `b`, or `null` when that channel does not",
+      " * carry its type. */",
+      "function receivedEvent(",
+      "  b: ChannelBinding,",
+      "  envelope: EventEnvelope,",
+      `): ${consumedType}<${TT.DomainEvent}> | null {`,
+      "  const type = CHANNEL_CARRIES[b.address]?.find(",
+      "    (name) => envelope.type === `${b.context}.${name}` || envelope.type === name,",
+      "  );",
+      "  return type === undefined ? null : decodeChannelEvent(type, envelope.data, envelope.id);",
+      "}",
+      "",
       "/** Consumer loop — subscribes every wired address (competing-consumer",
       " * group on `queue` channels, broadcast otherwise) and dispatches received",
       " * envelopes into the given (in-process) dispatcher, so reactors and",
@@ -1165,6 +1242,10 @@ export function renderChannelsModule(
       "export async function startChannelConsumers(",
       "  transports: Map<string, ChannelTransport>,",
       `  dispatcher: ${TT.DomainEventDispatcher},`,
+      queues
+        ? "  /** Writes the listener rows of a durably carried event; false when it has none. */"
+        : null,
+      queues ? "  queue?: (event: DomainEvent, id: string) => Promise<boolean>," : null,
       "): Promise<() => Promise<void>> {",
       "  const unsubs: Array<() => void> = [];",
       "  for (const b of CHANNEL_BINDINGS) {",
@@ -1176,21 +1257,19 @@ export function renderChannelsModule(
           // §4: per-deployable groups realise broadcast across deployables).
           '      await t.subscribe(b.address, b.queue || (b.transport as string) === "kafka" ? b.group : null, async (envelope) => {'
         : "      await t.subscribe(b.address, b.queue ? b.group : null, async (envelope) => {",
-      '        const bare = envelope.type.includes(".") ? envelope.type.slice(envelope.type.indexOf(".") + 1) : envelope.type;',
       "        // Typed decode, not a cast: `envelope.data` is JSON and the",
-      "        // event's fields are not.  `decodeChannelEvent` is the only",
-      "        // thing standing between the wire and the domain here, so an",
-      "        // envelope it cannot decode is REFUSED loudly rather than",
-      "        // dispatched half-built (an ephemeral channel has no redelivery,",
-      "        // so a quiet drop here is a permanent one).",
-      "        const event = decodeChannelEvent(bare, envelope.data, envelope.id);",
+      "        // event's fields are not.  An envelope that is not one of its",
+      "        // channel's events is REFUSED loudly rather than dispatched (an",
+      "        // ephemeral channel has no redelivery, so a quiet drop here is a",
+      "        // permanent one).",
+      "        const event = receivedEvent(b, envelope);",
       "        if (event === null) {",
       "          baseLogger.error({",
       '            event: "channel_consume_failed",',
       "            address: b.address,",
       "            type: envelope.type,",
       "            id: envelope.id,",
-      '            error: "no decoder for this event type; envelope discarded",',
+      '            error: "the channel does not carry this event type; envelope discarded",',
       "          });",
       "          return;",
       "        }",
@@ -1198,9 +1277,7 @@ export function renderChannelsModule(
       hasFanOut
         ? "        const delivered = b.fanOut ? { ...event, __streamed: true } : event;"
         : null,
-      carriesOrigin
-        ? `        await ${T.runAsEventOrigin}(originOf(envelope), () => dispatcher.dispatch(${hasFanOut ? "delivered" : "event"}));`
-        : `        await dispatcher.dispatch(${hasFanOut ? "delivered" : "event"});`,
+      ...consumeLines({ carriesOrigin, queues, streamsQueued, hasFanOut }),
       "        baseLogger.info({",
       '          event: "channel_consumed",',
       "          address: b.address,",
@@ -1219,9 +1296,8 @@ export function renderChannelsModule(
             "    if (!b.fanOut) continue;",
             "    unsubs.push(",
             `      await t.subscribe(b.address, \`\${b.group}.browsers.\${${ref(tsNamed("node:crypto", "randomUUID"))}()}\`, async (envelope) => {`,
-            '        const bare = envelope.type.includes(".") ? envelope.type.slice(envelope.type.indexOf(".") + 1) : envelope.type;',
-            "        const event = decodeChannelEvent(bare, envelope.data, envelope.id);",
-            "        // An envelope with no decoder is reported by the listeners' consumer.",
+            "        const event = receivedEvent(b, envelope);",
+            "        // A refused envelope is reported by the listeners' consumer.",
             "        if (event === null) return;",
             carriesOrigin
               ? `        await ${T.runAsEventOrigin}(originOf(envelope), async () => ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event));`
