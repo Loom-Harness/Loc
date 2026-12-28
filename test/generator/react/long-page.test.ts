@@ -59,7 +59,7 @@ describe("a page that holds a `long`", () => {
     );
     web.set(
       "src/call.ts",
-      'import { useListSeenAtLeast } from "./api/routes";\nuseListSeenAtLeast(1n, 7n);\n',
+      'import { useListSeenAtLeastRows } from "./api/routes";\nuseListSeenAtLeastRows(1n, 7n);\n',
     );
     expect(errorsIn(web, ["src/call.ts"])).toEqual([]);
   });
