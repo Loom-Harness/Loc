@@ -22,5 +22,39 @@
       "route:GET /api/workflows/audit/instances": "autoFindAll",
       "route:GET /api/workflows/audit/instances/{id}": "getById"
     }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8947",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported[^\\n]*send` that starts a workflow",
+        "reason": "frozen backend: refuses the model (a `send` that starts a workflow, and `settle`, came after the freeze); it also runs `create` again for a key that has an instance"
+      },
+      "dapper": {
+        "issue": "#8947",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported[^\\n]*send` that starts a workflow",
+        "reason": "frozen backend: refuses the model (a `send` that starts a workflow, and `settle`, came after the freeze); it also runs `create` again for a key that has an instance"
+      },
+      "java": {
+        "issue": "#8947",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported[^\\n]*send` that starts a workflow",
+        "reason": "frozen backend: refuses the model (a `send` that starts a workflow, and `settle`, came after the freeze); it also runs `create` again for a key that has an instance"
+      },
+      "python": {
+        "issue": "#8947",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported[^\\n]*send` that starts a workflow",
+        "reason": "frozen backend: refuses the model (a `send` that starts a workflow, and `settle`, came after the freeze); it also runs `create` again for a key that has an instance"
+      },
+      "elixir": {
+        "issue": "#8947",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported[^\\n]*send` that starts a workflow",
+        "reason": "frozen backend: refuses the model (a `send` that starts a workflow, and `settle`, came after the freeze); it also runs `create` again for a key that has an instance"
+      }
+    }
   }
 }
