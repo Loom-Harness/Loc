@@ -118,7 +118,7 @@ type Row = PositionTable<"uiState", StateSpelling, string>["value"];
 const VALUE: Row = {
   string,
   int: number,
-  long: number,
+  long: () => "bigint",
   decimal: number,
   money: () => "Decimal",
   bool: () => "boolean",

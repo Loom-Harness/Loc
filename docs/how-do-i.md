@@ -12,7 +12,7 @@ toolchain does today.
 | Validate a value wherever it appears | A `valueObject` with its own `invariant` | [`language.md`](language.md) |
 | Refuse an action in the wrong state | A `when` gate on the operation; a `precondition` for a check that reads the arguments | [`language.md`](language.md) |
 | Forbid two rows with the same key | `unique (a, b)` on the aggregate | [`language.md`](language.md) |
-| Keep a rule true across rows that share a key, such as no two bookings of one room on one day | Make the key an aggregate and hold the entries as its parts, so the rule is an `invariant` inside one aggregate; or check and write in a `transactional(serializable)` workflow | [`capabilities.md`](capabilities.md), [`workflow.md`](workflow.md) |
+| Keep a rule true across rows that share a key, such as no two bookings of one room on one day | Make the key an aggregate and hold the entries as its parts, so the rule is an `invariant` inside one aggregate; or check and write in a `transactional: serializable` workflow | [`capabilities.md`](capabilities.md), [`workflow.md`](workflow.md) |
 | Stop two people overwriting each other | `is optimisticallyConcurrent`: a write checks the version it read, and a stale write is refused | [`capabilities.md`](capabilities.md) |
 | Change two aggregates together or not at all | A `transactional` workflow | [`workflow.md`](workflow.md) |
 | Return an expected failure without an exception | An `error` record and a result of `T or E` | [`payloads.md`](payloads.md) |
@@ -90,6 +90,8 @@ What Loom leaves to other systems is on [`boundaries.md`](boundaries.md).
 | I need to… | Use | Read |
 | --- | --- | --- |
 | Let an anonymous visitor see part of a tenant's data (a shop page, free slots, a status page) | Publish it into a tenant-less context: a listener on the tenant's `ProductPublished` event writes or removes the `PublicProduct` row, and the route that serves it is `requires true` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
+| Show some pages to everybody and keep the others behind sign-in | One ui with `auth: ui`: `requires true` on each public page, nothing on the others. The routes the public pages read are `requires true` too | [`auth.md`](auth.md#public-pages) |
+| Show a visitor something else than a signed-in user | Test `currentUser` first: `currentUser != null ? Text { currentUser.name } : Text { "Guest" }` | [`auth.md`](auth.md#public-pages) |
 | Take an anonymous request into a tenant (a booking request) | A tenant-less `BookingRequest` row; a listener takes it in with `with currentTenant = r.business { send CreateBooking { … } }` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
 | Run a job for every tenant | A timer listener that loops `for o in Org.all()` and enters each tenant with `with currentTenant = o.id { … }` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
 

@@ -1,7 +1,7 @@
 import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
-import { INT32_MAX, INT32_MIN, LONG_SAFE_MAX, LONG_SAFE_MIN } from "../../util/numeric-range.js";
+import { INT32_MAX, INT32_MIN, LONG_MAX, LONG_MIN } from "../../util/numeric-range.js";
 import type { BinaryExpr, UnaryExpr } from "./target.js";
 
 // ---------------------------------------------------------------------------
@@ -52,20 +52,12 @@ export function checkedUnaryKind(e: UnaryExpr): IntegralKind | null {
   return integralOf(bodyTypeOf(e.operand));
 }
 
-/** The declared range a backend with unbounded or 64-bit integers enforces:
- *  int32 for `int`, int64 for `long`.  (node bounds `long` at the safe-integer
- *  ceiling instead, `integralWireRange`.) */
+/** The declared range every backend enforces: int32 for `int`, int64 for
+ *  `long`. */
 export const DECLARED_INT_RANGE: Record<
   IntegralKind,
   { min: number | bigint; max: number | bigint }
 > = {
   int: { min: INT32_MIN, max: INT32_MAX },
-  long: { min: -(2n ** 63n), max: 2n ** 63n - 1n },
-};
-
-/** node's range: `long` is bounded at the safe-integer ceiling, past which a JS
- *  `number` has already lost precision (D-LONG-AVG-DEFAULTS). */
-export const NODE_INT_RANGE: Record<IntegralKind, { min: number; max: number }> = {
-  int: { min: INT32_MIN, max: INT32_MAX },
-  long: { min: LONG_SAFE_MIN, max: LONG_SAFE_MAX },
+  long: { min: LONG_MIN, max: LONG_MAX },
 };

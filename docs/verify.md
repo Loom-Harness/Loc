@@ -283,7 +283,7 @@ A failing probe also marks `FAILING` every requirement whose `solution … entit
 
 ```ddd
 requirement US-1 { type: UserStory title: "Only an agent writes an invoice off" }
-solution SOL-1 for US-1 { title: "gated write-off" entitles [Core.Billing.Invoice.writeOff] }
+solution SOL-1 for US-1 { title: "gated write-off" entitles: [Core.Billing.Invoice.writeOff] }
 ```
 
 With a failing `P-2` probe on `Invoice.writeOff`, `US-1` reads `❌ **US-1** (FAILING) … — failing conformance probes: P001`.

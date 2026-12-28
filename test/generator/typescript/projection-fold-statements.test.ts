@@ -64,7 +64,7 @@ function sys(body: string, stateField = "total: int", resources = ""): string {
       aggregate Customer { name: string }
       aggregate Order { status: OrderStatus  create() {} }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
-      projection OrderBook keyed by order {
+      projection OrderBook key: order {
         order: Order id
         ${stateField}
         on(e: OrderPlaced) {

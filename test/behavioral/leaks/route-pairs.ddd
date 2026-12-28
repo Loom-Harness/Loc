@@ -1,0 +1,83 @@
+// Two routes one path fits, with different gates: the path that is written out,
+// and the pattern of the other.  Each is once the closed one and once the open
+// one, and declared in both orders.  A server that holds a request to the rule
+// of the other route answers the anonymous caller, or one with the wrong role.
+system LeakRoutePairs {
+  roles { clerk guest }
+  user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Town {
+    context Board has handlers {
+      aggregate Memo is optimisticallyConcurrent has crud { title: string }
+      aggregate Ledger is optimisticallyConcurrent has crud { total: string }
+      policy { read Ledger requires currentUser.role == clerk }
+      response Line { text: string }
+
+      query AWritten { }
+      queryHandler AWritten(q: AWritten): Line { return Line { text: "signed in" } }
+      query APattern { name: string }
+      queryHandler APattern(q: APattern): Line requires true { return Line { text: "open" } }
+      query BWritten { }
+      queryHandler BWritten(q: BWritten): Line { return Line { text: "signed in" } }
+      query BPattern { name: string }
+      queryHandler BPattern(q: BPattern): Line requires true { return Line { text: "open" } }
+      query CWritten { }
+      queryHandler CWritten(q: CWritten): LedgerResponse paged requires currentUser.role == clerk { let r = Ledgers.all()  return r }
+      query CPattern { name: string }
+      queryHandler CPattern(q: CPattern): Line requires true { return Line { text: "open" } }
+      query DWritten { }
+      queryHandler DWritten(q: DWritten): LedgerResponse paged requires currentUser.role == clerk { let r = Ledgers.all()  return r }
+      query DPattern { name: string }
+      queryHandler DPattern(q: DPattern): Line requires true { return Line { text: "open" } }
+      query EWritten { }
+      queryHandler EWritten(q: EWritten): Line requires true { return Line { text: "open" } }
+      query EPattern { name: string }
+      queryHandler EPattern(q: EPattern): Line { return Line { text: "signed in" } }
+      query FWritten { }
+      queryHandler FWritten(q: FWritten): Line requires true { return Line { text: "open" } }
+      query FPattern { name: string }
+      queryHandler FPattern(q: FPattern): Line { return Line { text: "signed in" } }
+      query GWritten { }
+      queryHandler GWritten(q: GWritten): Line requires true { return Line { text: "open" } }
+      query GPattern { name: string }
+      queryHandler GPattern(q: GPattern): LedgerResponse paged requires currentUser.role == clerk { let r = Ledgers.all()  return r }
+      query HWritten { }
+      queryHandler HWritten(q: HWritten): Line requires true { return Line { text: "open" } }
+      query HPattern { name: string }
+      queryHandler HPattern(q: HPattern): LedgerResponse paged requires currentUser.role == clerk { let r = Ledgers.all()  return r }
+    }
+  }
+  api BoardApi has routes(of: Town) {
+    // The written path is the closed one: for anyone signed in, then for a clerk.
+    route GET "/a/closed" send Board.AWritten
+    route GET "/a/{name}" send Board.APattern
+    route GET "/b/{name}" send Board.BPattern
+    route GET "/b/closed" send Board.BWritten
+    route GET "/c/closed" send Board.CWritten
+    route GET "/c/{name}" send Board.CPattern
+    route GET "/d/{name}" send Board.DPattern
+    route GET "/d/closed" send Board.DWritten
+    // The pattern is the closed one.
+    route GET "/e/open" send Board.EWritten
+    route GET "/e/{name}" send Board.EPattern
+    route GET "/f/{name}" send Board.FPattern
+    route GET "/f/open" send Board.FWritten
+    route GET "/g/open" send Board.GWritten
+    route GET "/g/{name}" send Board.GPattern
+    route GET "/h/{name}" send Board.HPattern
+    route GET "/h/open" send Board.HWritten
+  }
+  storage pg { type: postgres }
+  resource state { for: Board, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Board]
+    dataSources: [state]
+    serves: BoardApi
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain { term Memo { plural: Memos }  term Ledger { plural: Ledgers } }

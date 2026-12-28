@@ -34,7 +34,9 @@ export const messages = {
   "loom.block-key-missing": (p: { block: unknown; key: unknown }) =>
     `This ${p.block} has no '${p.key}:' clause.  Its clauses may come in any order, but '${p.key}:' is required.`,
   "loom.block-key-duplicate": (p: { block: unknown; key: unknown }) =>
-    `This ${p.block} sets '${p.key}:' more than once.  Keep one.`,
+    `This ${p.block} sets '${p.key}' more than once.  Keep one.`,
+  "loom.block-key-duplicate#one-of": (p: { block: unknown; key: unknown; other: unknown }) =>
+    `This ${p.block} says both '${p.other}' and '${p.key}', and only one of them can hold.  Keep one.`,
   "loom.block-comma-mixed": (p: { block: unknown }) =>
     `This '${p.block}' block puts a comma after some members and not after others.  The comma between members is optional; use it after every member or after none.`,
 

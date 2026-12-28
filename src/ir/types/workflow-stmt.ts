@@ -322,6 +322,9 @@ export type WorkflowStmtIR = (
       // the `if` — and the enclosing body does not save them again, so a row
       // the taken branch leaves alone is not written (its version holds).
       kind: "if";
+      /** One arm of a `match` over an enum value; only the frozen-target check
+       *  reads it. */
+      overEnum?: true;
       cond: ExprIR;
       /** The condition's `.ddd` text, for the diagram views. */
       source: string;

@@ -23,7 +23,7 @@ system ChannelsBrokerRelayFoldSys {
         delivery: queue
         retention: work
       }
-      projection OrderBook keyed by order {
+      projection OrderBook key: order {
         order: Order id
         status: string
         on(e: OrderPlaced) { status := "Placed" }

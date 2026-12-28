@@ -316,7 +316,7 @@ export function buildPyDispatchFile(
   // adds a fresh row.
   const helperDone = new Set<string>();
   const handlerByEvent = new Map<string, string[]>();
-  // Handlers of a `transactional(<level>)` workflow → their Postgres isolation
+  // Handlers of a `transactional: <level>` workflow → their Postgres isolation
   // level; each runs in a transaction of its own at that level.
   const pinnedLevels = new Map<string, string>();
   const handlers: string[] = [];

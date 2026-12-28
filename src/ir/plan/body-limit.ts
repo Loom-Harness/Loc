@@ -8,6 +8,7 @@
 //     its other fields, and the bytes are allowed on top, at their base64 size;
 //   - a file upload, whose size no field declares.
 
+import { INT32_MAX } from "../../util/numeric-range.js";
 import type { BoundedContextIR } from "../types/loom-ir.js";
 import { bytesType } from "../util/bytes-type.js";
 
@@ -15,6 +16,8 @@ import { bytesType } from "../util/bytes-type.js";
 export const DEFAULT_BODY_LIMIT = 1024 * 1024;
 /** The largest upload to the file routes. */
 export const DEFAULT_UPLOAD_LIMIT = 25 * 1024 * 1024;
+/** The most an operator may set it to: a file's `size` is an `int`. */
+export const LARGEST_UPLOAD_LIMIT = INT32_MAX;
 
 /** What declared `bytes` may add to one request: the most any record of the
  *  hosted contexts carries, at its base64 size. */

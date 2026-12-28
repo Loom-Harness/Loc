@@ -31,7 +31,7 @@ system Acme {
       published event OrderPlaced { order: Order id }
       published event OrderCancelled { order: Order id }
       channel Lifecycle { carries: [OrderPlaced, OrderCancelled] delivery: queue retention: work }
-      projection Book keyed by order {
+      projection Book key: order {
         order: Order id
         n: int
         on(e: OrderPlaced) { n += 1 }
@@ -72,7 +72,7 @@ system SagaRedelivery {
   subdomain Admin {
     context AdminFeed has handlers {
       aggregate Note is optimisticallyConcurrent, has crud { text: string }
-      projection Tally keyed by product {
+      projection Tally key: product {
         product: Catalog.Product id
         seen: int
         on(e: Catalog.ProductLogged) { seen += 1 }

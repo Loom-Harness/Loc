@@ -11,11 +11,11 @@ import { variantTag } from "../../../ir/stdlib/unions.js";
 import type { BoundedContextIR, TypeIR } from "../../../ir/types/loom-ir.js";
 
 /** True when a value of type `t` is not its own JSON: it holds an instant, a
- *  money amount or a value object. */
+ *  money amount, a `long` or a value object. */
 export function needsRevival(t: TypeIR, contexts: readonly BoundedContextIR[]): boolean {
   switch (t.kind) {
     case "primitive":
-      return t.name === "datetime" || t.name === "money";
+      return t.name === "datetime" || t.name === "money" || t.name === "long";
     case "optional":
       return needsRevival(t.inner, contexts);
     case "array":
@@ -46,7 +46,7 @@ export function needsRevival(t: TypeIR, contexts: readonly BoundedContextIR[]): 
 }
 
 /** `json` (a value read back from JSON the body stored) as the value of type
- *  `t`: a datetime and a money amount are rebuilt from their JSON text, a value
+ *  `t`: a datetime, a money amount and a `long` are rebuilt from their JSON text, a value
  *  object through its constructor, a record field by field; the rest are the
  *  JSON value itself. */
 export function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedContextIR[]): string {
@@ -55,6 +55,8 @@ export function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedCont
       if (t.name === "datetime") return `new Date(${json} as string)`;
       if (t.name === "money")
         return numericEncode(TS_NUMERIC, "money", "repo-read", `(${json} as string)`);
+      if (t.name === "long")
+        return numericEncode(TS_NUMERIC, "long", "repo-read", `(${json} as string)`);
       return `${json} as ${renderModuleType(t)}`;
     case "optional":
       return `(${json} == null ? null : ${reviveTs(t.inner, json, contexts)})`;

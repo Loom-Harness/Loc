@@ -371,7 +371,7 @@ const ENTRY_DDL = `
   import "./shared.ddd"
 
   requirement US-001 { type: UserStory  title: "Bumping" }
-  testCase TC-001 verifies US-001 { covers [ Orders.Order.bump ] }
+  testCase TC-001 verifies US-001 { covers: [ Orders.Order.bump ] }
 
   system Shop {
     storage pg { type: postgres }
@@ -547,7 +547,7 @@ describe("--json verbs keep stdout parseable", () => {
 
 const VERIFY_JSON_DDL = `
   requirement US-001 { type: UserStory  title: "Bumping" }
-  testCase TC-001 verifies US-001 { covers [ Sales.Orders.Order.bump ] }
+  testCase TC-001 verifies US-001 { covers: [ Sales.Orders.Order.bump ] }
 
   system Shop {
     subdomain Sales {

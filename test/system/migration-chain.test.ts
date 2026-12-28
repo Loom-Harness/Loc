@@ -493,7 +493,7 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
         delivery: broadcast
         retention: log
       }
-      projection Overview keyed by order {
+      projection Overview key: order {
         order: Order id
         placed: bool
         on(e: Placed) { placed := true }

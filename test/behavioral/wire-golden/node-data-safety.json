@@ -409,7 +409,7 @@
         "retired": false,
         "rowVersion": 3,
         "share": 0.75,
-        "total": 29
+        "total": "29"
       }
     },
     {
@@ -438,7 +438,7 @@
         "retired": false,
         "rowVersion": 3,
         "share": 0.75,
-        "total": 29
+        "total": "29"
       }
     },
     {
@@ -523,7 +523,7 @@
         "retired": false,
         "rowVersion": 1,
         "share": 0,
-        "total": 0
+        "total": "0"
       }
     },
     {

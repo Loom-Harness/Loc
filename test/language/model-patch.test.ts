@@ -179,7 +179,6 @@ describe("applyPatches", () => {
   deployable web {
     platform: web
     design: shadcn
-    contexts: [Sales]
   }
 }`;
     const r = await applyPatches(sys, [

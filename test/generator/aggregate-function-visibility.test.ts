@@ -72,7 +72,7 @@ const CROSS_AGGREGATE = (platform: string) => `system R16 {
       derived display: string = "job"
       operation finish() { done := true }
     }
-    workflow assign transactional {
+    workflow assign transactional: default {
       create(job: Job id, tech: Tech id) {
         let t = Tech.get(tech)
         precondition t.hasSkill("physio")

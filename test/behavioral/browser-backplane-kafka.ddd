@@ -16,7 +16,7 @@ system BrowserBackplaneKafka {
         }
       }
       event OrderPlaced { order: Order id }
-      projection OrderBoard keyed by order {
+      projection OrderBoard key: order {
         order: Order id
         broadcast: int
         on(e: OrderPlaced) { broadcast := broadcast + 1 }

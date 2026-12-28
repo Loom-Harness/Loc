@@ -1,0 +1,3 @@
+{
+  "test/e2e/fixtures/ts-build/public-pages.ddd :: ir-differs": {"n": 2, "why": "bare `null` literals in tests for null: the pass types them never?, the IR's untyped null literal carries the string placeholder", "issue": "#8478"}
+}

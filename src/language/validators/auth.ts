@@ -9,10 +9,12 @@
 //   - without a `provider:`, `oidc { … }` needs an `issuer` and a `clientId`
 //   - OIDC always needs a `clientId`
 //   - every `claims:` entry must target a real `user { … }` field
+//   - a field that is no list may not read a claim that is one: every token would
+//     be refused
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { KNOWN_PROVIDERS, REFUSED_PROVIDERS } from "../../util/auth-providers.js";
+import { claimHoldsList, KNOWN_PROVIDERS, REFUSED_PROVIDERS } from "../../util/auth-providers.js";
 import { type AuthBlock, isUserBlock, type System } from "../generated/ast.js";
 
 export function checkAuthBlock(
@@ -77,6 +79,25 @@ export function checkAuthBlock(
         node: entry,
         property: "field",
         code: "loom.auth-unknown-claim-field",
+      });
+    }
+  }
+  // 5. The claim each field reads: its mapping's, else the one of its own name.
+  for (const field of userBlock.fields) {
+    if (field.type.array) continue;
+    const entry = auth.claims?.entries.find((e) => e.field === field.name);
+    const path = entry?.path ?? field.name;
+    const holds = claimHoldsList(path);
+    if (holds === undefined) continue;
+    if (holds === "list") {
+      accept("error", diagMessage("loom.auth-claim-is-list", { field: field.name, path }), {
+        node: entry ?? field,
+        code: "loom.auth-claim-is-list",
+      });
+    } else {
+      accept("warning", diagMessage("loom.auth-claim-may-be-list", { field: field.name, path }), {
+        node: entry ?? field,
+        code: "loom.auth-claim-may-be-list",
       });
     }
   }

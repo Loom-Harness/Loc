@@ -524,7 +524,7 @@ export function renderJavaDispatcher(
     handlers.push({ method, event });
     const local = !relayDelivered(event);
     if (reactor && local) {
-      // A `transactional(<level>)` workflow's reaction runs at that level;
+      // A `transactional: <level>` workflow's reaction runs at that level;
       // undefined is the connection default.
       const level = wf && bodyIsolation({ kind: "reaction", wf }, ctx, dctx.sys).level;
       afterCommit.push(level ? { method, event, level } : { method, event });
