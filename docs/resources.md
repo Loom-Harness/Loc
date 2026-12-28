@@ -33,7 +33,7 @@ surfaces, on `resource`.
 storage primarySql { type: postgres }
 storage hotCache   { type: redis }
 storage files      { type: s3,       config: { region: "eu-central-1", bucket: "app-files" } }
-storage jobBus     { type: rabbitmq, config: { vhost: "/" } }
+storage jobBus     { type: rabbitmq }
 storage payments   { type: restApi,  config: { baseUrl: "https://pay.example.com" } }
 storage mailer     { type: smtp,     config: { from: "no-reply@app.example.com" } }
 ```
@@ -42,7 +42,7 @@ storage mailer     { type: smtp,     config: { from: "no-reply@app.example.com" 
 vendor parameters (string values), validated per sourceType against
 the registry's config schema:
 
-- **unknown key** → warning (forward-compatible),
+- **unknown key** → error,
 - **wrong-typed value** → error,
 - **required key missing** on a `storage` → error (e.g. `s3` requires `bucket`).
 
@@ -112,7 +112,7 @@ secret in your deployment to send through a real relay.
 
 The validator rejects a `kind` on an incompatible sourceType
 (`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/datasource.ts`).
-The resource knobs are validated the same way: `ttl` / `isolationLevel` on a kind that has no use for them is `loom.resource-knob-kind-mismatch`; `schema` / `tablePrefix` / `keyPrefix` / `isolationLevel` on a storage type that cannot honour them is `loom.resource-knob-storage-mismatch`. The persistence kind (`state`)
+The resource knobs are validated the same way: `ttl` / `isolationLevel` on a kind that has no use for them (`isolationLevel` belongs to `kind: state`) is `loom.resource-knob-kind-mismatch`; `schema` / `tablePrefix` / `keyPrefix` / `isolationLevel` on a storage type that cannot honour them is `loom.resource-knob-storage-mismatch`. The persistence kind (`state`)
 is modelled internally as a capability under a `database` infra-kind; that
 reframe stays inside the registry.
 
@@ -258,6 +258,10 @@ only for them: an `api` resource bound to an in-system `api` has no raw-verb
 client, so `orders.get("/orders")` on one is `loom.resource-verb-invalid`. (A
 typed surface over an *external* OpenAPI spec is still only proposed —
 [`proposals/contract-typed-resources.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/contract-typed-resources.md).)
+
+On `platform: node` a call that puts a message on a `rabbitmq` queue returns
+once the broker has confirmed that it holds the message, and fails while the
+broker is away. The next call after that connects again.
 
 ### Reading a queue's counters and a store's keys
 

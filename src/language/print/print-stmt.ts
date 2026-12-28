@@ -1,9 +1,10 @@
 import type { LValue, SendRhs, Statement } from "../generated/ast.js";
 import {
   indentBlock,
+  printArmHead,
   printCall,
+  printCond,
   printExpr,
-  printTypeAtomLite,
   registerStatementPrinter,
   withIndent,
   wrapBraced,
@@ -58,7 +59,7 @@ export function printStmt(node: Statement): string {
       return stmtBlock(`${head} else`, node.elseBody);
     }
     case "IfStmt": {
-      const head = stmtBlock(`if ${printExpr(node.cond)}`, node.thenBody);
+      const head = stmtBlock(`if ${printCond(node.cond)}`, node.thenBody);
       // `else if` prints as a chain, not as a nested block — the grammar's
       // `elseIf` field IS the next `IfStmt`, so printing it recursively
       // reproduces the source shape (`} else if c { … } else { … }`).
@@ -89,10 +90,7 @@ export function printStmt(node: Statement): string {
         return stmtBlock("", stmts);
       };
       const parts = withIndent(() => {
-        const rows = node.varArms.map(
-          (a) =>
-            `${printTypeAtomLite(a.varType)}${a.binding ? ` ${a.binding}` : ""} => ${armText(a.body)}`,
-        );
+        const rows = node.varArms.map((a) => `${printArmHead(a)} => ${armText(a.body)}`);
         if (node.elseBody.length > 0) rows.push(`else => ${armText(node.elseBody)}`);
         return rows;
       });

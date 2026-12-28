@@ -17,6 +17,7 @@ import { clientSortTieBreak, orderingCollatesByCodePoint } from "../../ir/plan/i
 import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
   hasIgnoring,
+  ignoringDrops,
   type ReadBypass,
   type ReadRestriction,
   type ReadScope,
@@ -48,6 +49,7 @@ import { runtimeTableStore, servedPerContext } from "../../util/builtin-aggregat
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
 import { nestedKey } from "../../util/naming.js";
 import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
+import { jsLongLiteral } from "../_expr/js-long.js";
 import { pgRoundHalfEven } from "../_expr/pg-intrinsics.js";
 import { renderPrincipalMembership, renderPrincipalTest } from "../_expr/principal-term.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
@@ -553,10 +555,8 @@ export function lowerToDrizzle(
       innerCtx,
       opts?.scopeUser ?? `${T.requireCurrentUser}()`,
     );
-    const dropped = new Set(e.ignoring ?? []);
-    const filters = scope.filters.filter(
-      (f) => f.capability === undefined || !dropped.has(f.capability),
-    );
+    const ignoring = { bypassCaps: e.ignoring };
+    const filters = scope.filters.filter((f) => !ignoringDrops(f.capability, ignoring));
     const terms = [pred, ...(scope.kind ? [scope.kind] : []), ...filters.map((f) => f.expr)];
     const where = terms.length === 1 ? pred : `${op("and")}(${terms.join(", ")})`;
     return `${T.sql}\`exists (select 1 from \${${T.schema}.${innerTable}} where \${${where}})\``;
@@ -716,9 +716,10 @@ export function lowerToDrizzle(
         case "string":
           return JSON.stringify(e.value);
         case "int":
-        case "long":
         case "decimal":
           return e.value;
+        case "long":
+          return jsLongLiteral(e.value);
         case "money":
           // Drizzle's `numeric()` column accepts a string parameter
           // without precision loss — pass the literal's source value

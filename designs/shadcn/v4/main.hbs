@@ -11,7 +11,8 @@ import App from "./App";
 import { ApiError } from "./api/client";
 {{#if authUi}}import { AuthGate } from "./auth/AuthGate";
 {{/if}}import { ErrorBoundary } from "./ErrorBoundary";
-
+{{#if i18nEnabled}}import { getLocale, subscribe, t } from "./i18n";
+{{/if}}
 {{#if routeReads}}// A route read (`src/api/routes.ts`) can show any aggregate's data, so every
 // write that succeeds refetches the ones on screen.
 const queryClient: QueryClient = new QueryClient({
@@ -41,11 +42,19 @@ const basename =
     ? (window as { __APP_BASENAME__?: string }).__APP_BASENAME__
     : undefined) ?? {{#if basename}}{{json basename}}{{else}}undefined{{/if}};
 
-createRoot(document.getElementById("root")!).render(
+{{#if i18nEnabled}}/** The notification area, named for screen readers in the page's language. */
+function Toasts() {
+  React.useSyncExternalStore(subscribe, getLocale, getLocale);
+  return (
+    <Toaster position="top-right" richColors containerAriaLabel={t("chrome.notifications", "Notifications")} />
+  );
+}
+
+{{/if}}createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
-      <Toaster position="top-right" richColors />
+      {{#if i18nEnabled}}<Toasts />{{else}}<Toaster position="top-right" richColors />{{/if}}
       <BrowserRouter basename={basename}>
 {{#if authUi}}        <AuthGate>
           <App />

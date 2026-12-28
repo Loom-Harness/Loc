@@ -1903,7 +1903,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     conforms: ["node", "dotnet", "java", "python", "elixir"],
     provenance: [
       "#3585 (owner ruling 2026-11-03)",
-      "gated statically by test/generator/_expr/checked-int.test.ts; `long` keeps its ruled node ceiling of 2^53-1 (D-LONG-AVG-DEFAULTS) so a long result past it is refused on node only",
+      "gated statically by test/generator/_expr/checked-int.test.ts; both types' range is their declared one, int32 and int64 (D-LONG-AVG-DEFAULTS)",
     ],
     observedBy: ["wire", "emitted-text"],
     gates: [
@@ -1933,6 +1933,21 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
       "test/fixtures/corpus/stored-number-range.ddd",
       "test/generator/typescript/stored-numbers.test.ts",
     ],
+    tier: "behavioral",
+  },
+  {
+    id: "RS-50",
+    title: "A request key the route does not declare is a 422 at that key, never dropped",
+    trigger:
+      "`GET /api/orders?status=open` on a list with no such parameter; a create body with a field the record does not declare, at any depth; a row sent back whole to its update",
+    observable:
+      "`422` with `errors[].code: field.unknown` at the key's pointer, `params: { field, accepted }`; `field.read-only` for a field every reader sees and the route does not write; a raw-body or form route ignores it",
+    conforms: ["node"],
+    provenance: [
+      "#3868 (owner, 2026-12-27); test/behavioral/unknown-input.mjs asks the booted node app; the frozen backends drop the key",
+    ],
+    observedBy: ["wire"],
+    gates: ["test/kit/node-known-input.test.ts", "test/ir/plan/read-only-input.test.ts"],
     tier: "behavioral",
   },
 ];

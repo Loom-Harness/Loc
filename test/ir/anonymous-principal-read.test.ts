@@ -92,6 +92,26 @@ const REFUSED: [string, string, string[]][] = [
     ["operation 'Art.o'"],
   ],
   [
+    "the key a handler's calls are counted by",
+    sys(query("return 1", "requires true rateLimited(1, per: days(1), by: currentUser.id)")),
+    ["handler 'H'"],
+  ],
+  [
+    "a key the body tests only after it is taken",
+    sys(
+      query(
+        "precondition currentUser != null  return currentUser.dept.length",
+        "requires true rateLimited(1, per: days(1), by: currentUser.id)",
+      ),
+    ),
+    ["handler 'H'"],
+  ],
+  [
+    "the key an operation's calls are counted by",
+    sys(OPEN, `operation o() rateLimited(1, per: days(1), by: currentUser.id) { name := "x" }`),
+    ["operation 'Art.o'"],
+  ],
+  [
     "a private operation",
     sys(OPEN, "operation o() { p() }  private operation p() { name := currentUser.dept }"),
     ["operation 'Art.p'"],
@@ -169,6 +189,15 @@ const REFUSED: [string, string, string[]][] = [
 ];
 
 const ACCEPTED: [string, string][] = [
+  [
+    "a key that tests for a caller",
+    sys(
+      query(
+        "return 1",
+        `requires true rateLimited(1, per: days(1), by: currentUser != null ? currentUser.dept : "nobody")`,
+      ),
+    ),
+  ],
   [
     "a route gated on the caller",
     sys(query("return currentUser.dept.length", `requires currentUser.dept == "x"`)),

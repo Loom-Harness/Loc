@@ -1,0 +1,43 @@
+system Flow {
+  subdomain Shop { context Orders has handlers {
+    enum Stage { AwaitingApproval, Approved, Rejected }
+    aggregate Order is optimisticallyConcurrent has crud {
+      code: string check codeIsRequired: code.trim().length > 0
+      total: money
+      stage: Stage = AwaitingApproval
+      note: string?
+      due: date?
+      operation approve() { precondition onlyWaitingOrdersCanBeApproved: stage == AwaitingApproval  stage := Approved  emit OrderApproved { order: id } }
+      derived display: string = code
+    }
+    event OrderApproved { order: Order id }
+    channel bus { carries: [OrderApproved] delivery: queue retention: work }
+    workflow Approval {
+      order: Order id
+      reason: string?
+      limit: money
+      stage: Stage
+      since: datetime
+      urgent: bool
+      files: int
+      create(order: Order id, limit: money, urgent: bool, reason: string?) {
+        precondition limitMustBePositive: limit > 0
+        order := order  limit := limit  urgent := urgent  reason := reason  stage := AwaitingApproval  since := now()  files := 0
+      }
+      on(e: OrderApproved) by e.order { stage := Approved }
+    }
+    workflow Restock transactional: default {
+      create(code: string, copies: int, scan: File?) {
+        precondition copiesMustBeBetweenOneAndFive: copies >= 1 && copies <= 5
+        send CreateOrder { code: code, total: 0 }
+      }
+    }
+  } }
+  api Api has routes(of: Shop)
+  ui Web has pages(of: [Api]), home { }
+  storage fs { type: localDisk } resource fl { for: Orders, kind: objectStore, use: fs }
+  storage pg { type: postgres } resource st { for: Orders, kind: state, use: pg }
+  deployable d { platform: node contexts: [Orders] dataSources: [st, fl] serves: Api port: 4000 }
+  deployable w { platform: web targets: d ui: Web { Api: d } design: shadcn port: 4001 }
+}
+language Domain { term Order { plural: Orders } term Approval { plural: Approvals } term Restock { plural: Restocks } }

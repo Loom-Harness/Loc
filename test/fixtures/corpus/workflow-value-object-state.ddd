@@ -17,12 +17,14 @@ system WorkflowValueObjectState {
 
       aggregate Person has crud {
         handle: string
+        operation enrol(contact: Contact) { emit Enrolled { person: id, contact: contact } }
         operation call(contact: Contact) { emit Called { person: id, contact: contact } }
         operation leave() { emit Left { person: id } }
       }
       event Called { person: Person id  contact: Contact }
       event Left { person: Person id }
-      channel Calls { carries: [Called, Left]  delivery: broadcast  retention: ephemeral }
+      event Enrolled { person: Person id  contact: Contact }
+      channel Calls { carries: [Enrolled, Called, Left]  delivery: broadcast  retention: ephemeral }
 
       workflow Hire {
         person: Person id
@@ -41,8 +43,12 @@ system WorkflowValueObjectState {
         first: Contact?
         last: Contact
         calls: int
-        create(c: Called) by c.person {
-          if first == null { first := c.contact }
+        create(e: Enrolled) by e.person {
+          first := e.contact
+          last := e.contact
+          calls := 1
+        }
+        on(c: Called) by c.person {
           last := c.contact
           calls := calls + 1
         }
@@ -76,7 +82,7 @@ system WorkflowValueObjectState {
     expect(hire.offer.stretch).toBe(null)
     expect(hire.rate).toBe(2.25)
 
-    HiringApi.callPerson(id: p.id, contact: { name: "Ann", phone: null, tier: Basic })
+    HiringApi.enrolPerson(id: p.id, contact: { name: "Ann", phone: null, tier: Basic })
     HiringApi.callPerson(id: p.id, contact: { name: "Bo", phone: "1", tier: Gold })
     let track = HiringApi.getTrackInstance(id: p.id)
     expect(track.first.name).toBe("Ann")

@@ -2,7 +2,7 @@
 // reads or writes tenant-owned rows (row 430).
 //
 // `requires true` opens a route to an anonymous caller on an `auth: required`
-// deployable (`admitsAnonymous`, `src/ir/plan/entry-surface.ts`).  Such a caller
+// deployable (`admitsAnonymous`, `src/ir/plan/anonymous-gates.ts`).  Such a caller
 // has no principal and no tenant, so there is no tenant floor its reads could
 // take and no tenant its writes could stamp: a route that reaches a
 // `tenantOwned` aggregate (its own rows, through its body, or through a command

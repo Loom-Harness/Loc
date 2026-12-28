@@ -82,8 +82,8 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   event-sourced create route *in place* means hoisting the gate out of `_init`
   to each backend's own chokepoint.
 - **`projection`s — both kinds** — the same optional `requires` gate, declared
-  on the projection HEADER (`projection X keyed by k requires <expr> { … }`,
-  after `keyed by`, like every other gate in the language), evaluated against
+  on the projection HEADER (`projection X key: k requires <expr> { … }`,
+  after `key:`, like every other gate in the language), evaluated against
   `currentUser` before the read; failure → 403.  It is the projection twin of
   the policy read gate, currentUser-only (a source-row reference is rejected by
   `loom.projection-gate-not-current-user`), and it enforces on all five
@@ -1927,6 +1927,72 @@ The validator surfaces a friendly diagnostic for any disallowed use.
 > the OIDC authorization-code handshake when an `auth { oidc { … } }` block
 > is present.
 
+## Public pages
+
+A page with `requires true` on a ui with `auth: ui` shows without sign-in. Every
+other page needs it: one with another gate, one with no gate, and an address no
+page has. React with the `shadcn` pack renders public pages; a frozen target
+refuses them (`loom.target-frozen-unsupported`).
+
+```ddd
+ui Site {
+  frame: Frame { banner: { end: Account {} } }
+  component Account() {
+    action enter() { signIn() }
+    action leave() { signOut() }
+    body: currentUser == null ? Button { "Sign in", onClick: enter }
+                              : Button { "Sign out", onClick: leave }
+  }
+  page Home { route: "/" requires true body: Stack {
+    currentUser != null ? Text { currentUser.name } : Text { "Guest" },
+    QueryView { of: BoardApi.listNotices(),                     // read Notice requires true
+                data: rows => For { rows, n => Text { n.title } } }
+  } }
+  page Desk { route: "/desk" body: Text { "desk" } }            // needs sign-in
+}
+deployable web { platform: web  design: shadcn  targets: api  ui: Site  port: 3001  auth: ui }
+```
+
+```tsx
+// src/pages/home.tsx — nobody may be signed in
+const currentUser = (useOptionalSession()?.user ?? null) as Record<string, any> | null;
+…
+{(currentUser !== null) ? (<p>{currentUser.name}</p>) : (<p>{t("…", "Guest")}</p>)}
+
+// src/auth/AuthGate.tsx — sign-in stands before the closed pages only
+if (state.kind === "anon" && !isOpen(pathname)) { return ( … Sign in … ); }
+```
+
+**`currentUser` may be null** on a public page, and in every component it renders
+and every frame or sub-frame around it, also where a page behind sign-in uses them
+too. A read that nothing tested is a compile error that names the public page
+(`loom.current-user-may-be-absent`). The test and the read stand in one expression:
+`currentUser != null ? … : …`, `currentUser != null && …`, or a `match` arm. A menu
+link and an operation's button that a gate hides are hidden from a visitor.
+
+**A closed page asks for sign-in on its own address**, in place of the page and its
+frame, and signing in comes back to it. A visitor who follows a link from a public
+page to a closed one gets the same.
+
+**When the server cannot say who is signed in** (it is down, or answers 5xx), a public
+page shows as for a visitor. A closed one says what went wrong and offers to ask again.
+
+**When the session ends** under a public page, the page stays. `currentUser` becomes
+null, the data read for the user is dropped, and what is on screen is read again as
+a visitor. A write the ended session refused is not sent again: it was meant as the
+signed-in user, so the page shows the error.
+
+**A scaffolded list can be public.** The scaffold copies the gate of
+`policy { read Notice requires true }` onto the aggregate's list page, so that page
+shows without sign-in, as its read does. The new, edit and detail pages have no gate
+and need it. To keep the list behind sign-in, declare the page yourself without
+`requires`.
+
+The data is the api's to protect: a public page that reads a route behind sign-in
+gets a 401 there and shows the read's `error:` arm to a visitor. A `requires true`
+route may not reach tenant-owned rows
+([Routes answered without sign-in](#routes-answered-without-sign-in)).
+
 ## Row rules leaving the aggregate
 
 An aggregate with an `own` rule, or a `local` rule narrowed by `when` or
@@ -2316,7 +2382,8 @@ enum claims included, and leaves only `json` and value-object claims as the toke
 sent them. A `bool` may arrive as `"true"` or `"false"`, a list sent as one bare
 value is a list of one, and `scope` and `scp` are split on their spaces. On node a
 `string` claim is read only from text: map a claim that holds a list, such as
-`realm_access.roles`, onto a `string[]` field. Python and Elixir carry the JSON
+`realm_access.roles`, onto a `string[]` field (a field of a single value is refused
+there, `loom.auth-claim-is-list`). Python and Elixir carry the JSON
 value, except that an identifier claim (`guid`, or an `X id`) must be a UUID. An optional
 claim that is absent is `null`, and a **required** one rejects the token with 401. One
 that can't be decoded rejects the token on node; .NET and Java count it as absent.
@@ -2328,12 +2395,12 @@ or a required one is missing. It names the claim, the declared type and the type
 arrived, never the value:
 
 ```json
-{ "event": "auth_claim_mismatch", "claim": "realm_access.roles", "declared": "string", "arrived": "list" }
+{ "event": "auth_claim_mismatch", "claim": "department", "declared": "string", "arrived": "list" }
 ```
 
 If callers get 401 although they can sign in, look for this event, then declare the
-field as the type the provider sends (here `roles: string[]`, tested with
-`currentUser.roles.contains("agent")`) or map it to another claim.
+field as the type the provider sends (here `department: string[]`, tested with
+`currentUser.department.contains("sales")`) or map it to another claim.
 
 ## Playground: the in-browser identity provider
 
@@ -2347,7 +2414,7 @@ wrapped by `web/src/runtime/infra/oidc.ts`:
   service names, with Keycloak's endpoint paths
   (`/.well-known/openid-configuration`, `/protocol/openid-connect/certs`,
   `…/token`, `…/userinfo`, `…/logout`). Tokens are RS256, signed with a WebCrypto key whose
-  public half is the JWKS. `aud` is `OIDC_AUDIENCE` when compose sets it,
+  public half is the JWKS. `aud` (or the model's `audienceClaim:`) is `OIDC_AUDIENCE` when compose sets it,
   otherwise what the dev realm's audience mapper mints (the declared
   `audience:`), otherwise the client id.
 - **Personas.** The users of the generated dev realm (`keycloak/realm.json`),
@@ -2443,7 +2510,8 @@ sets; an empty one always does. It logs every missing setting before it exits.
 ## Token audience (`aud`)
 
 `oidc { audience: … }` is the token's intended recipient. The verifier always
-requires the token's `aud` claim to carry it, so a token the same issuer minted
+requires the token's `aud` claim (or the one `audienceClaim:` names, below) to
+carry it, so a token the same issuer minted
 for a *different* client is refused with 401. There is one rule
 (`src/generator/_auth/audience.ts`), which each backend's verifier renders, and
 no way to switch the check off.
@@ -2474,14 +2542,13 @@ falling back to the declared value:
 > | `okta` | a custom authorization server, named by `OIDC_ISSUER` | that server's audience |
 > | `auth0` | an API, made the tenant's default audience: without one the access token is opaque | the API's identifier |
 > | `zitadel` | the application's access token type: JWT (the default is opaque) | an id the token lists in `aud` |
+> | `cognito` | an app client; the server reads the audience from `client_id` | the app client's id |
 > | `entra`, `microsoft` | an app registration that exposes a scope, asked for with `oidc { scopes: ["openid", "api://…/…"] }`; `OIDC_ISSUER` names your tenant, not `common` | the api's client id |
 >
 > These follow each provider's documentation; only Keycloak is run in this
 > repository's tests. `google` is refused: its access tokens are opaque and no
-> setting changes that. `cognito` is refused: an AWS Cognito access token names
-> the app client in `client_id` and carries no `aud`
-> (`loom.auth-provider-unsupported`). Keycloak can offer either as a login of its
-> own.
+> setting changes that (`loom.auth-provider-unsupported`). Keycloak can offer it
+> as a login of its own.
 >
 > **An audience that resolves empty fails closed.** Every verifier rejects every
 > token (401) and logs `auth_token_rejected` with the reason
@@ -2505,6 +2572,44 @@ falling back to the declared value:
 > `OIDC_AUDIENCE: "<realm>-app"` on each token-verifying service, so the dev stack
 > enforces the check out of the box. Point a deployment at a real IdP and set
 > `OIDC_AUDIENCE` to the value that IdP puts in `aud`.
+
+### The audience in another claim (`audienceClaim:`)
+
+A provider that names the client elsewhere gets the claim's name. The value
+checked there is the same required one, and there is still no way to switch the
+check off:
+
+```ddd
+auth { oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audienceClaim: "client_id" } }
+```
+
+```ts
+// node — platform/auth/oidc.ts, after the signature, `iss` and `exp`
+if (![payload["client_id"]].flat().includes(AUDIENCE)) {
+  throw new Error("unexpected \"client_id\" claim value");
+}
+```
+
+Name a claim that only an access token carries: an ID token usually has an `azp`
+too, so `azp` would let one through at a provider that does not mark it.
+
+**`provider: cognito`** sets this up for an AWS Cognito user pool. The audience is
+read from `client_id`, and `token_use` has to be `access`, so the pool's ID token
+is refused. The sign-in does not ask for `offline_access`, which Cognito does not
+have (it grants a refresh token without it), and its sign-out also sends
+`logout_uri`. Set there: `OIDC_ISSUER` to
+`https://cognito-idp.<region>.amazonaws.com/<user pool id>`, `OIDC_CLIENT_ID` and
+`OIDC_AUDIENCE` to the app client's id, the callback and sign-out URLs of the app
+client to the app's, and the scopes `openid`, `email` and `profile` on it. A
+Cognito access token carries no e-mail and no custom attribute: a `user` field that
+needs one takes a pre token generation trigger that adds the claim, and
+`claims: { groups: "cognito:groups" }` maps its groups onto a `groups: string[]`.
+
+This follows AWS's documentation. It has **not been tried against a real user
+pool**: the tests use tokens of the documented shape, and the bundled dev realm
+mints the same claims. A frozen backend refuses `audienceClaim:` and
+`provider: cognito` (`loom.target-frozen-unsupported`).
+<!-- gate: `test/generator/typescript/auth-audience-claim.test.ts` -->
 
 ```ddd
 auth {
@@ -2900,9 +3005,52 @@ exactly when it reaches one of the routes the entry surface marks anonymous
   tenant, so such a route reaches no tenant-owned rows and starts no workflow
   that keeps an instance: `loom.anonymous-route-tenant-data`).
 
-The match is on the route the router dispatched (method and path pattern), in
+The match is on the route that answers the request (method and path pattern), in
 the path's canonical spelling, and the served OpenAPI document marks no
-security on those operations.  The frozen backends keep their fixed list of
+security on those operations. Another route whose pattern also fits the path does
+not count.
+
+**A `requires true` route knows a signed-in caller.** The infrastructure routes in
+the list above never look at a token; on a `requires true` route the request decides:
+
+| The request | The caller |
+| --- | --- |
+| no token and no session cookie | nobody |
+| a valid token | bound, as on any other route |
+| a valid token of someone who is no member of the tenant they name, or whose tenant is closed | nobody: no role, no tenant, no access record |
+| a token that is expired, forged or for another audience | 401 |
+| a token, while the identity provider cannot be reached | 503 |
+
+So a handler there may read `currentUser` once it has tested it. A read nothing
+tested is refused, and so is any read in a row filter, an operation body, an
+`observe` block or a server default (`loom.currentuser-not-in-request-scope`).
+The key of `rateLimited(…, by: …)` is read ahead of the body, so it needs a test of
+its own (`by: currentUser != null ? currentUser.id : q.name`); what nobody sends
+is counted apart from the members:
+
+```ddd
+queryHandler SayHello(q: Hello): HelloAnswer requires true {
+  return HelloAnswer { text: currentUser != null ? currentUser.name : q.greeting }
+}
+```
+
+```ts
+// board/dispatch.ts
+const currentUser = (__work.caller.user ?? null) as User | null;
+return helloAnswerWire({ text: currentUser !== null ? currentUser.name : q.greeting });
+```
+
+A `mask unless` field is redacted for nobody and judged for a known caller, a stamp
+records them, and an event they raise belongs to their tenant. For nobody the
+event belongs to none. The answer varies by credential (`Vary: Authorization,
+Cookie`), and a known caller's is `Cache-Control: private, no-store`.
+
+A `send` route that binds the raw body (a webhook) judges its sender itself, so no
+token is read there and `currentUser` is refused. A verifier of your own names
+what it reads a credential from as the second argument of `registerUserVerifier`; without
+it, that is the `Authorization` header or the session cookie.
+
+The frozen backends keep their fixed list of
 infrastructure paths (`/health`, `/ready`, `/openapi.json`, `/swagger`) and
 sign the caller in on a `requires true` route too: a known difference that
 fails closed (an anonymous caller gets 401 there).

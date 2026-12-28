@@ -1,0 +1,288 @@
+{
+  "case": "union-optional-part",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/docs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/docs/{id}/go",
+      "status": 200,
+      "body": {
+        "bill": null,
+        "id": "<volatile:key>",
+        "name": "offer",
+        "notes": [],
+        "rowVersion": 2,
+        "type": "Doc"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/docs/{id}/send",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/docs/{id}/go",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "name": "offer",
+        "notes": [],
+        "rowVersion": 4,
+        "type": "Doc"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/docs/{id}/back",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "name": "offer",
+        "notes": [],
+        "rowVersion": 5
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/docs/{id}/go",
+      "status": 409,
+      "body": {
+        "code": "Docs.Refused.message",
+        "detail": "Refused",
+        "instance": "/api/docs/{id}/go",
+        "limit": 1,
+        "params": {
+          "limit": 1
+        },
+        "status": 409,
+        "title": "Refused",
+        "type": "/errors/refused"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/docs/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "name": "order",
+        "notes": [],
+        "rowVersion": 6
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "name": "order",
+        "notes": [],
+        "rowVersion": 6
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/docs",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bill": {
+              "city": "Oslo",
+              "id": "<volatile:key>"
+            },
+            "id": "<volatile:key>",
+            "name": "order",
+            "notes": [],
+            "rowVersion": 6
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "DELETE",
+      "path": "/api/docs/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Doc {id} not found",
+        "instance": "/api/docs/{id}",
+        "params": {
+          "type": "Docs.Doc"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "PATCH",
+      "path": "/api/docs",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/docs",
+        "instance": "/api/docs",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/docs",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/docs",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/docs/{id}/back",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Doc {id} not found",
+        "instance": "/api/docs/{id}/back",
+        "params": {
+          "type": "Docs.Doc"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/docs/{id}/back",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Doc {id} not found",
+        "instance": "/api/docs/{id}/back",
+        "params": {
+          "type": "Docs.Doc"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/docs/{id}/back",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Doc {id} not found",
+        "instance": "/api/docs/{id}/back",
+        "params": {
+          "type": "Docs.Doc"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/docs/{id}/go",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "q is required",
+            "pointer": "/q"
+          }
+        ],
+        "instance": "/api/docs/{id}/go",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

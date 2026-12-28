@@ -2,7 +2,7 @@
 
 Context-level orchestration: a `workflow` loads or creates several aggregates, calls their operations, raises orchestration-level events, and (optionally) wraps the lot in one DB transaction. The aggregate stays the single mutation + invariant gate — a workflow only wires those gates together. The body is **members-only**: state fields (`Property`), `create` starters, `on(e: Event)` event reactors, `function` pure helpers, and (for `persistedAs: eventLog` workflows) `apply` folds. A `timerSource` fires an event on a wall-clock cadence into that same `on` / `create … by` surface. Reach for it when a use-case touches more than one aggregate, when you want a saga driven by inbound events, or when ACID across a few aggregates is genuinely the right semantic.
 
-> **Grammar:** `Workflow`, `WorkflowCreateDecl`, `OnDecl`, `Apply`, `FunctionDecl`, `IsolationLevel`, `TimerSource` · **Validators:** `loom.workflow-*`, `loom.transactional-no-effect`, `loom.isolation-requires-transactional`, `loom.effect-in-transaction` (advisory), `loom.effect-in-query` (error), `loom.resource-op-outside-workflow`, `loom.workflow-correlation-required`, `loom.correlation-*`, `loom.workflow-gate-not-current-user`, `loom.timer-*` (`src/ir/validate/checks/workflow-checks.ts` + `timer-checks.ts`, `src/language/validators/timer.ts`) · **Docs:** [`../workflow.md`](../workflow.md), [`../resources.md`](../resources.md)
+> **Grammar:** `Workflow`, `WorkflowCreateDecl`, `OnDecl`, `Apply`, `FunctionDecl`, `IsolationLevel`, `TimerSource` · **Validators:** `loom.workflow-*`, `loom.transactional-no-effect`, `loom.effect-in-transaction` (advisory), `loom.effect-in-query` (error), `loom.resource-op-outside-workflow`, `loom.workflow-correlation-required`, `loom.correlation-*`, `loom.workflow-gate-not-current-user`, `loom.timer-*` (`src/ir/validate/checks/workflow-checks.ts` + `timer-checks.ts`, `src/language/validators/timer.ts`) · **Docs:** [`../workflow.md`](../workflow.md), [`../resources.md`](../resources.md)
 
 A workflow shares its context's namespace (a workflow named like an aggregate, value object, enum or event of the context is a `loom.workflow-name-collision`).  Its state table shares the context's schema too: the table name is derived from the declared name (`workflow slaSweep` → `sla_sweeps`), so a workflow whose derived table matches any other persisted table of the context — `aggregate SlaSweep`, an entity part, a materialized projection, a join or value-collection table — is refused as `loom.persisted-table-collision` (the migration would otherwise create the table twice). Bodies reuse the operation [statement vocabulary](06-behavior-and-statements.md) but the validator narrows it to the orchestration subset: factory-`let`, repo-`let`, op-call, `precondition` / `requires`, `emit`, plus `if` / `else` and the workflow-only `for` / `if let`. Mutation forms (`:=` / `+=` / `-=`) are rejected in a workflow body (they belong in an aggregate op) — except inside an `persistedAs: eventLog` workflow's `apply` fold.
 
@@ -10,7 +10,7 @@ A workflow shares its context's namespace (a workflow named like an aggregate, v
 
 ## `workflow` & state
 
-`workflow Name [persistedAs: eventLog] [transactional[(level)]] { members }`. State fields are plain `Property` members — they carry the workflow instance's own data. A single id-shaped state field is the **correlation field**: it keys saga instances and routes inbound events (see [`on`](#one-event--the-event-reactor)).
+`workflow Name [persistedAs: eventLog] [transactional: <level> | default] [requires <gate>] { members }`; the two settings come in either order. State fields are plain `Property` members — they carry the workflow instance's own data. A single id-shaped state field is the **correlation field**: it keys saga instances and routes inbound events (see [`on`](#one-event--the-event-reactor)).
 
 ```ddd
 workflow fulfillment {
@@ -29,7 +29,7 @@ Under a tenancy an instance is keyed by (tenant, correlation key), so the same k
 
 The instance list and the by-id read are handlers that `has handlers` writes and `routes(of:)` serves at `GET /workflows/<workflow>/instances` and `…/instances/{id}`; an api that lists no route for them serves neither.
 
-`workflow Name … requires <expr> { … }` guards **those two reads only**, not the commands. It runs before any instance is loaded, so it may reference `currentUser` and constants and nothing else — an instance field or repository call is `loom.workflow-gate-not-current-user`. To gate a *command*, put a `requires` in the `create` body (or on the entry header), where the instance is bound.
+`workflow Name … requires <expr> { … }` guards **those two reads only**, not the commands. It runs before any instance is loaded, so it may reference `currentUser` and constants and nothing else — an instance field or repository call is `loom.workflow-gate-not-current-user`. To gate a *command*, put a `requires` in the `create` body (or on the entry header), where the instance is bound. A ternary, `match`, lambda or `Name { … }` in it goes in parentheses, since the `{` after a gate opens the body.
 
 ```ddd
 workflow fulfillment requires currentUser.role == supervisor {
@@ -123,7 +123,7 @@ workflow placeOrder {
 
 The handler logs `workflow_started`, runs the body — reads, then its sends in one transaction — drains workflow-level events after the commit, and logs `workflow_completed` ([Observability](20-observability-provenance.md)).
 
-**The parameter list is the request contract, so an unread parameter is a lie.** Every param becomes a REQUIRED field of the emitted request schema and is destructured into a local; if the body never reads it, the caller is obliged to send data the system discards. `loom.workflow-param-unused` (a warning) names it. Two parameters are exempt because something other than the body consumes them: the event binding of `create(e: Event) by e.field`, which the header routes on, and the command create's correlation parameter (`create(orderId: Order id)` where `orderId` is a workflow state field), which the runtime uses to load-or-allocate the saga row before the first statement runs. A wholly EMPTY body is not flagged either — that is "not wired yet", not "wired wrong".
+**The parameter list is the request contract, so an unread parameter is a lie.** Every param becomes a REQUIRED field of the emitted request schema and is destructured into a local; if the body never reads it, the caller is obliged to send data the system discards. `loom.workflow-param-unused` (a warning) names it. Two parameters are exempt because something other than the body consumes them: the event binding of `create(e: Event) by e.field`, which the header routes on, and the command create's correlation parameter (`create(orderId: Order id)` where `orderId` is a workflow state field), which the runtime uses to look up and allocate the saga row before the first statement runs. A wholly EMPTY body is not flagged either — that is "not wired yet", not "wired wrong".
 
 ::: tabs backend
 == node
@@ -322,7 +322,7 @@ A routed command entry point — the workflow `create` the `POST` serves, a `com
 error PaymentDeclined { available: int }
 payload Receipt { left: int }
 
-workflow Pay transactional {
+workflow Pay transactional: default {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
     emit Attempted { account: account, amt: amt }
     let r = send WithdrawAccount { id: account, amt: amt }   // int or Insufficient
@@ -885,9 +885,31 @@ channel b { carries: [OrderPlaced]  delivery: queue  retention: work }
 // warning loom.reactor-channel-ambiguous on a workflow that consumes OrderPlaced
 ```
 
-The reactor lowers to a handler that **loads or allocates** the persisted saga-instance row by correlation key, then runs the body; a missing instance on an `on` reactor drops + logs `event_unrouted`. The per-context in-process dispatcher fans each emitted event to every matching reactor / starter.
+The starter lowers to a handler that **allocates** the persisted saga-instance row for its correlation key, then runs the body; a missing instance on an `on` reactor drops + logs `event_unrouted`. The per-context in-process dispatcher fans each emitted event to every matching reactor / starter.
 
 A workflow that declares both `create(e: X)` and `on(e: X)` is **start-or-continue**: `create` runs when the event's key has no instance, `on` when it has one, never both.
+
+**An instance is started once per key**, a finished one included, for a state-based and an event-sourced workflow alike:
+
+- a start event for a key that has an instance is skipped and logged `workflow_start_skipped`, unless an `on` for the same event continues it;
+- a command start for such a key, from its route or a `send StartX`, is refused with **409** `problem.workflow-already-started` (its own code, apart from the state gate's), naming the workflow, and the key on the start's own route (a refused `send` names none: the caller may never have sent it). The refusal comes after the create's gates, those inside a block that only reads and refuses included; a gate that shares a block with a `send` or `emit`, and the gates of a sent command, run after it. The stored instance does not change and nothing the body sends or emits happens. A repeat under the same `Idempotency-Key` gets the stored answer;
+- of two simultaneous first starts, one wins.
+
+`on` takes events only, so a command cannot start or continue. To act on an instance that exists, write a second command and a command handler, or raise an event the workflow hears with `on(e: …) by …`.
+
+The frozen backends differ (a declared difference): they run `create` again for a key that has an instance (a declared difference).
+
+```ddd
+workflow Fulfil {
+  order: Order id
+  create(order: Order id, label: string) { send CreateNote { label: label } }
+}
+```
+
+```ts
+// http/workflows.ts — the start, inside the transaction that holds the instance
+if (await __run.load(order)) throw new DisallowedError(`workflow Fulfil already has an instance for ${order}`);
+```
 
 ```ddd
 workflow Restock {
@@ -957,7 +979,7 @@ export function createInProcessDispatcher(db: NodePgDatabase<typeof schema>): Do
 ```
 ::: end
 
-The other four backends emit the same load-or-allocate shape over a backend-mapped saga-state row (a Mediator notification handler on .NET, a dispatcher-routed coroutine on Python, a dispatch method on Java, a `Workflows.<Wf>.On<Event>` module on Phoenix); only the Node handler is excerpted here for length. Per-backend shapes: [`../workflow.md`](../workflow.md) §"Generated code".
+The other four backends emit a load-or-allocate shape over a backend-mapped saga-state row (a Mediator notification handler on .NET, a dispatcher-routed coroutine on Python, a dispatch method on Java, a `Workflows.<Wf>.On<Event>` module on Phoenix); only the Node handler is excerpted here for length. Per-backend shapes: [`../workflow.md`](../workflow.md) §"Generated code".
 
 A reaction reads the event's declared fields and nothing else about the delivery: there is no `EventMeta`.
 
@@ -1035,7 +1057,7 @@ Gates (`src/language/validators/timer.ts` for the cadence, `src/ir/validate/chec
 
 | Code | Raised when |
 |---|---|
-| `loom.timer-cadence` | both `cron:` and `every:`, neither, a malformed cron, an `every:` under the 1000 ms floor, or an `every:` that is cleanly cron-expressible (`every: 5m` → *write `cron: "*/5 * * * *"`*). `every:` is for what cron can't say: sub-minute, or non-dividing (`7m`, `90m`). |
+| `loom.timer-cadence` | both `cron:` and `every:`, neither, a malformed cron, a cron that never fires (`0 0 30 2 *`), an `every:` under the 1000 ms floor, or an `every:` that is cleanly cron-expressible (`every: 5m` → *write `cron: "*/5 * * * *"`*). `every:` is for what cron can't say: sub-minute, or non-dividing (`7m`, `90m`). |
 | `loom.timer-event-shape` | the `for:` event is also emitted by domain logic (**error** — a tick must be infrastructure-emitted only), declares a field other than `at: datetime` (**error** — a tick is listened to without a key), or has no `at: datetime` field (**warning** — the reactor can't read the fire time). |
 | `loom.timer-needs-state` | the owning deployable's platform binds no relational state, or no database-backed deployable owns the event's context. Single-fire across replicas needs a Postgres-backed ledger. |
 | `loom.timer-source-unbound` | no workflow reacts to the event (**warning**) — the timer fires into the void. |
@@ -1043,7 +1065,11 @@ Gates (`src/language/validators/timer.ts` for the cadence, `src/ir/validate/chec
 
 Every timer fires once per period across the replicas of its owning deployable and across deployables that share its storage ([D-TIMER-SINGLE-FIRE](../decisions/D-TIMER-SINGLE-FIRE.md)).
 
-A `cron:` timer runs on its backend's durable job runner. Single-fire across replicas, automatic retry and missed-boundary catch-up come from the runner, not from Loom.
+A `cron:` timer on node fires one tick per scheduled time across replicas, read in UTC. A poll claims the latest scheduled time by moving the timer's "last fired" mark in `__timer_runs` forward, in the transaction that writes the tick's delivery rows; only the replica that moved the mark raises the tick. After downtime there is one catch-up tick, for the most recent missed time; a timer's first boot records a mark and replays nothing. A tick is then an ordinary event: a listener on a durable channel is retried and parked by the delivery rule, and the timer itself has no retry count. An `at: datetime` field carries the scheduled time.
+
+The timer asks once a second. While a tick is still running (a listener on an `ephemeral` channel runs inside it) later polls return at once, so a slow listener queues nothing: the next poll claims the latest scheduled time only. The first tick does not hold up the start of the app. A changed `cron:` expression is compared with the existing mark, so it can raise one tick for a time before the deployment. A mark ahead of a replica's clock is logged as `timer_emit_failed`: no replica raises anything until that time comes.
+
+On the frozen backends a `cron:` timer runs on the backend's job runner, and these differ from the node promise: the runner retries a failed body by its own count, the tick is not written in one transaction with a mark, and the time zone and missed-run behaviour are the runner's.
 
 An `every:` timer runs in-process. It polls at half the period, and each poll claims the current period in the `__timer` table with one upsert that advances the row only when it is behind. Only the poll that advances it dispatches the tick. On node the period comes from the process clock (the one a test's `advance` moves), and on the other backends from the database clock; the claim only moves forward, so clock skew between replicas cannot fire a period twice. A period is fired at most once: a replica that dies between the claim and the dispatch loses that period's fire. Periods during which no replica ran are skipped, not replayed.
 
@@ -1054,19 +1080,25 @@ if (!claimed) return; // another poll — on any replica — already fired this 
 await events.dispatch(build());
 ```
 
-The `cron:` runners, per backend:
+The `cron:` timer, per backend:
 
 ::: tabs backend
 == node
 ```ts
-// scheduler.ts — pg-boss recurring job (+ a _timer_runs catch-up ledger)
-const queue = "timer_nightly";
-await boss.createQueue(queue);
-await boss.work(queue, async () => {
-  await events.dispatch({ type: "SweepTick", at: new Date() });
-  baseLogger.info({ event: "timer_fired", timer: "nightly" });
-});
-await boss.schedule(queue, "0 2 * * *", {}, { retryLimit: 3, retryBackoff: true });
+// host/scheduler.ts — one claim per scheduled time (platform/scheduler/cron-tick.ts)
+const tick = createCronTick(
+  "sweep",
+  "0 2 * * *",
+  (at) => {
+    const event: Events.DomainEvent = { type: "SweepTick", at: at };
+    return rows.tick("timer_sweep", at, async (tx) =>
+      events.recordDurable ? events.recordDurable([event], tx) : [event],
+    );
+  },
+  (event) => events.dispatch(event),
+);
+await tick();
+const handle = setInterval(() => void tick(), 1000);
 ```
 == dotnet
 ```csharp
@@ -1295,12 +1327,12 @@ const __response = await work.transaction(async (work) => { … o.export(); … 
 
 ## `transactional` & isolation
 
-Every workflow block is one transaction, and no keyword asks for it: its state row, the commands it sends into its own database and its durable emits' outbox rows commit together or not at all. A block of a workflow with state holds its transaction from loading the instance, so two requests for one instance, or a request and a reaction, take turns. A block without state and without `transactional` holds no transaction while it reads: it opens one at the first command it sends, or a short one at its end when it sends none. `transactional` holds the transaction from the body's first read instead, for a check-then-act across rows. A bare `transactional` keyword wraps the whole body in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that sends nothing, emits nothing and writes no state is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
+Every workflow block is one transaction, and no keyword asks for it: its state row, the commands it sends into its own database and its durable emits' outbox rows commit together or not at all. A block of a workflow with state holds its transaction from loading the instance, so two requests for one instance, or a request and a reaction, take turns. A block without state and without `transactional:` holds no transaction while it reads: it opens one at the first command it sends, or a short one at its end when it sends none. `transactional` holds the transaction from the body's first read instead, for a check-then-act across rows. It wraps the whole body in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). Its value is a SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — or `default`, which takes the `isolationLevel:` of the context's state resource, else the connection's own. A `transactional` workflow that sends nothing, emits nothing and writes no state is `loom.transactional-no-effect` (warning).
 
-A command handler is one transaction too, and pins its level with `commandHandler Reserve(cmd: Reserve) isolation(serializable) { … }`; without it the state data source's `isolationLevel:` applies. A handler sent from a workflow runs in the block's transaction, so naming a level that transaction does not have is refused (`loom.workflow-send-isolation`). The frozen backends refuse `isolation(…)` (`clause:isolation@commandHandler`).
+A command handler is one transaction too, and pins its level with `commandHandler Reserve(cmd: Reserve) isolationLevel: serializable { … }`; without it the state data source's `isolationLevel:` applies. A handler sent from a workflow runs in the block's transaction, so naming a level that transaction does not have is refused (`loom.workflow-send-isolation`). The frozen backends refuse `isolationLevel: …` (`clause:isolation@commandHandler`).
 
 ```ddd
-workflow transferCredit transactional(serializable) {
+workflow transferCredit transactional: serializable {
   create(payer: Customer id, payee: Customer id, amount: int) {
     precondition amount > 0
     send DeductCredit { id: payer, amount: amount }
@@ -1452,5 +1484,5 @@ A typed call (`resource … { kind: api, use: <Api> }`) is tried again on a netw
 ## Reaching a workflow from elsewhere
 
 - **From a page.** A page starts a workflow through a `WorkflowForm` ([UI primitives](16-ui-walker-primitives.md)) or from an action, `match await <Api>.start<Workflow>(…) { … }` ([Actions](../actions.md#match-await--awaiting-a-remote-command)), whose success arm is the declared result of its `create`, or `Ok`. A `match await` on an *aggregate instance* operation needs the page's route `:id` to identify the record — a paramless page is `loom.instance-effect-needs-route-id`.
-- **From a projection.** A `projection` is the passive read-half — state fields plus pure `on(e: Event)` folds over foreign events, `keyed by` an explicit column, with no command side. It can fold the events a workflow emits; see [Repositories, queries & projections](10-repositories-and-queries.md#projection--the-read-model).
+- **From a projection.** A `projection` is the passive read-half — state fields plus pure `on(e: Event)` folds over foreign events, `key:` an explicit column, with no command side. It can fold the events a workflow emits; see [Repositories, queries & projections](10-repositories-and-queries.md#projection--the-read-model).
 - **From another deployable.** Events leave the process over a `channel` (and its `channelSource` binding). Within ONE deployable no channel is needed — the `on(e: E)` subscribes in-process on its own (**D-PROJECTION-IMPLICIT-SUB**) — [APIs, storage, resources & channels](14-apis-storage-resources-channels.md#channel--channelsource).

@@ -83,9 +83,10 @@ export interface ProjectionsModuleOptions {
    *  (`createQuery(() => ({…}))`) rather than the object itself.  Svelte 5's
    *  runes API needs the thunk so the options re-read reactively. */
   thunkOptions?: boolean;
-  /** Folded projections a route read returns: their row schema only, under the
-   *  name the route module parses with.  A page has no hook of its own for one. */
-  rowsOnly?: readonly ContractProjection[];
+  /** Folded projections and hand-written records a route read returns: their row
+   *  schema only, under the name the route module parses with, each after the
+   *  ones its fields name.  A page has no hook of its own for one. */
+  rowsOnly?: readonly Pick<ContractProjection, "name" | "fields">[];
   /** The module's path in the generated project (`src/api/projections.ts` when absent). */
   path?: string;
 }

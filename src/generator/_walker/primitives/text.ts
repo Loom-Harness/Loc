@@ -6,6 +6,7 @@
 import { moneyDisplayOptional, moneyDisplayValue } from "../../../ir/plan/money-ops.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { isMoneyLocaleFormatCall } from "../../../ir/util/money-locale-format.js";
+import { routeSegmentFor } from "../../../util/storage-names.js";
 import { rowShapeByKey } from "../../_frontend/optional-member.js";
 import { giveUp } from "../give-up.js";
 import {
@@ -16,6 +17,7 @@ import {
   localizedText,
 } from "../i18n-emit.js";
 import { enumBadgeValueExpr } from "../model-text-sites.js";
+import { isReferencePair } from "../reference-pair.js";
 import { renderPrimitive } from "../render-primitive.js";
 import {
   boolNamed,
@@ -36,6 +38,7 @@ import {
   testidAttr,
   walk,
 } from "../walker-core.js";
+import { carriesDisplay } from "./controls.js";
 
 /** Read a named arg as an attribute VALUE — ANY expression, via `navArgValue`
  *  (the A12 machinery `Anchor`/`Button`'s `to:` already rides), not the pre-A12
@@ -265,6 +268,21 @@ export function emitLoader(
   });
 }
 
+/** A link whose text is a reference (`Anchor { i.order, to: … }`) reads as the
+ *  record's `display`, as an `IdLink` does; the id stands until it is there. */
+function recordLabel(call: ExprIR & { kind: "call" }, label: string, ctx: WalkContext): string {
+  const value = positionalArgs(call)[0];
+  if (!isReferencePair(ctx) || value?.kind !== "member" || value.member === "id") return label;
+  const type = value.memberType.kind === "optional" ? value.memberType.inner : value.memberType;
+  const agg = type.kind === "id" ? ctx.aggregatesByName.get(type.targetName) : undefined;
+  if (!agg || !carriesDisplay(agg)) return label;
+  const wrap = ctx.target.renderRefLabelWrap?.(
+    { apiPath: `/${routeSegmentFor(agg.name)}/`, idExpr: emitExpr(value, ctx) },
+    ctx,
+  );
+  return wrap ? `${wrap.open}${label}${wrap.close}` : label;
+}
+
 export function emitAnchor(
   call: ExprIR & { kind: "call" },
   ctx: WalkContext,
@@ -286,7 +304,7 @@ export function emitAnchor(
   return renderPrimitive(ctx, "primitive-anchor", {
     hasHref: hrefArg !== undefined,
     hrefAttr: () => attrFragment(hrefArg, ctx, "href"),
-    label: localizedText(call, ctx, "anchor", '"link"'),
+    label: recordLabel(call, localizedText(call, ctx, "anchor", '"link"'), ctx),
     // The pack names the attribute; the walker owns its framework spelling.
     navAttr: (name: unknown) => navAttrFragment(nav, ctx, String(name)),
     // The destination as a bare EXPRESSION in the target's own language — what

@@ -59,7 +59,7 @@ import {
   workflowRunDefault,
   workflowRunModelText,
 } from "../model-text-sites.js";
-import { opGateFor, opRequiresClientGate } from "../op-gate.js";
+import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
 import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
 import {
@@ -809,7 +809,10 @@ function clientSeedsJs(
     }
     if (!ctx.authUi) continue;
     const read = emitExpr(expr, ctx);
-    seeds.set(f.name, (zero) => sessionPrefillJs(ctx.target.framework, read, zero) ?? zero);
+    seeds.set(
+      f.name,
+      (zero) => sessionPrefillJs(ctx.target.framework, read, zero, ctx.visitors) ?? zero,
+    );
   }
   return seeds;
 }
@@ -1336,6 +1339,7 @@ function emitFormOfOperation(
           recordType: `${agg.name}Response`,
         }
       : {}),
+    record: emitExpr(receiver, ctx),
     gate,
     ...renderFormResult(ctx, namedArgValue(call, "onResult")),
   });
@@ -1575,7 +1579,7 @@ export function emitModal(
       recordVar = st.recordVar;
       gate = st.gate;
       opState = st;
-      clientGate = opRequiresClientGate(st.op, ctx);
+      clientGate = opTriggerShown(st.op, st.record, ctx);
       break;
     }
   }

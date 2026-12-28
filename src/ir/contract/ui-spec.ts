@@ -245,7 +245,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     origin: drop,
   },
   coalesce: { left: expr, fallback: expr, leftType: typeRule, origin: drop },
-  convert: { target: keep, from: keep, value: expr, origin: drop },
+  convert: { target: keep, from: keep, value: expr, optional: keep, origin: drop },
   duration: { unit: keep, amount: expr, origin: drop },
   i18nFormat: { inner: expr, format: keep, origin: drop },
   modelText: {
@@ -257,6 +257,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
   match: {
     arms: list(record<MatchArm>("MatchArm", { cond: expr, value: expr })),
     otherwise: expr,
+    overEnum: drop,
     subject: expr,
     subjectType: typeRule,
     subjectShape: keep,
@@ -347,7 +348,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
     elseBody: stmts,
     origin: drop,
   },
-  if: { cond: expr, thenBody: stmts, elseBody: stmts, origin: drop },
+  if: { overEnum: drop, cond: expr, thenBody: stmts, elseBody: stmts, origin: drop },
   return: {
     value: expr,
     variantTag: keep,

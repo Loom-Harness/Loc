@@ -41,6 +41,8 @@ describe("runtime kit census", () => {
       if (f.startsWith("platform/outbox/")) continue;
       // The batch helpers ship with a drizzle project; checked below.
       if (f === "platform/batch.ts") continue;
+      // The guarded fetch ships with a project that binds an adapter; checked below.
+      if (f === "platform/fetch-outside.ts") continue;
       // The test clock ships with a model whose tests move time; its
       // verbatim-copy check is in test/ir/test-clock.test.ts.
       if (f === "platform/test-clock.ts") continue;
@@ -59,6 +61,8 @@ describe("runtime kit census", () => {
       // The answer to a refused transaction ships with every project; its
       // verbatim-copy check is below.
       if (f === "platform/refused-commit.ts") continue;
+      // The reader of a database error's SQLSTATE ships with it.
+      if (f === "platform/sqlstate.ts") continue;
       // The recorded reads ship with a model that observes a read; its
       // verbatim-copy check is in test/generator/typescript/read-record.test.ts.
       if (f === "platform/recording-reads.ts") continue;
@@ -86,7 +90,7 @@ describe("runtime kit census", () => {
       if (f === "platform/auth/session-cookie.ts") continue;
       // `serve()` ships with a project that has a route, and the writer of a
       // `reply { }` block with one that has such a block; both are checked below.
-      if (f === "platform/route.ts" || f === "platform/reply.ts") continue;
+      if (["route", "known-input", "reply"].some((n) => f === `platform/${n}.ts`)) continue;
       // The row marks, the wait for an act and the unit of work ship with the gates
       // modules (`src/generator/typescript/gates-builder.ts`); their verbatim-copy
       // check is below.
@@ -127,17 +131,32 @@ describe("runtime kit census", () => {
         "./",
       ),
     );
+    expect(files.get("d/platform/sqlstate.ts")).toBe(
+      readFileSync(join(root, "platform/sqlstate.ts"), "utf8"),
+    );
     expect(files.get("d/platform/batch.ts")).toBe(
       readFileSync(join(root, "platform/batch.ts"), "utf8"),
     );
     expect(files.get("d/platform/route.ts")).toBe(
       readFileSync(join(root, "platform/route.ts"), "utf8"),
     );
+    expect(files.get("d/platform/known-input.ts")).toBe(
+      readFileSync(join(root, "platform/known-input.ts"), "utf8"),
+    );
     expect(files.has("d/platform/reply.ts")).toBe(false);
     for (const f of ["row", "gate", "work"])
       expect(files.get(`d/platform/${f}.ts`)).toBe(
         readFileSync(join(root, `platform/${f}.ts`), "utf8"),
       );
+  });
+
+  it("the guarded fetch ships verbatim, and only with an adapter to call it", async () => {
+    const ported = await generateCorpusCase("ports", "node");
+    expect(ported.get("d/platform/fetch-outside.ts")).toBe(
+      readFileSync(join(root, "platform/fetch-outside.ts"), "utf8").replaceAll("~/platform/", "./"),
+    );
+    const other = await generateCorpusCase("route-reply", "node");
+    expect(other.has("d/platform/fetch-outside.ts")).toBe(false);
   });
 
   it("the `reply { }` writer ships verbatim with a route that has one", async () => {

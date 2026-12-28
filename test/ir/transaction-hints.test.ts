@@ -90,7 +90,7 @@ system S {
 
   it("names an effect in a transactional workflow's create, not a read", async () => {
     const hits = await hints(
-      resourceSys(`workflow Notify transactional {
+      resourceSys(`workflow Notify transactional: default {
         create(email: string) {
           let doc = files.get(email)
           mail.send(email, "Hi", "Body")
@@ -210,7 +210,7 @@ system S {
     }
     context Shipping has handlers {
       aggregate Shipment is optimisticallyConcurrent, has crud { code: string }
-      workflow Place transactional {
+      workflow Place transactional: default {
         create(id: Orders.Order id, code: string) {
           let o = orders.getOrderById(id)
           let created = orders.createOrder({ code: code })
@@ -240,7 +240,7 @@ system S {
   it("refuses nothing: a resource call in a transactional workflow is legal", async () => {
     const loom = await lowered(
       resourceSys(
-        `workflow Notify transactional { create(email: string) { mail.send(email, "Hi", "Body") } }`,
+        `workflow Notify transactional: default { create(email: string) { mail.send(email, "Hi", "Body") } }`,
       ),
     );
     expect(validateLoomModel(loom).filter((d) => d.severity === "error")).toEqual([]);

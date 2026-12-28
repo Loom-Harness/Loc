@@ -450,11 +450,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_walker/walker-core.ts#emitExpr$7": {
     guardedBy: ["loom.exists-outside-query"],
   },
-  "src/generator/_walker/walker-core.ts#emitStmt": {
+  "src/generator/_walker/walker-core.ts#renderTextContent": {
     invariant:
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
   },
-  "src/generator/_walker/walker-core.ts#renderTextContent": {
+  "src/generator/_walker/walker-core.ts#stmtText": {
     invariant:
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
   },
@@ -1259,11 +1259,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
 
   "src/generator/java/emit/projection-reads.ts#corrValueType": {
     guardedBy: ["loom.projection-key-not-id"],
-    note: "Whenever the id-source wire row exists it is the `keyed by` field, which validateKey requires to be type kind 'id' (enrichments.ts:1268-1279 builds the row from that field).",
+    note: "Whenever the id-source wire row exists it is the `key:` field, which validateKey requires to be type kind 'id' (enrichments.ts:1268-1279 builds the row from that field).",
   },
   "src/generator/java/emit/projection-reads.ts#corrWire": {
     guardedBy: ["loom.projection-event-unkeyed"],
-    note: "A folded projection with no `keyed by` is refused for every handler, with or without an explicit `by` (loom.projection-event-unkeyed#singleton), so every folded projection reaching the read emitter has an id-source wire field.",
+    note: "A folded projection with no `key:` is refused for every handler, with or without an explicit `by` (loom.projection-event-unkeyed#singleton), so every folded projection reaching the read emitter has an id-source wire field.",
   },
   "src/generator/java/emit/projection-reads.ts#guardProjectionField": {
     invariant:
@@ -1521,11 +1521,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`withAttemptKeys` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
   },
-  "src/generator/react/from-contract.ts#generateReactFromContract": {
+  "src/generator/react/from-contract.ts#reactProject": {
     guardedBy: ["loom.web-deployable-missing-ui"],
     note: "A react deployable without ui:/hosts: is rejected (verified: parse reports the error).",
   },
-  "src/generator/react/from-contract.ts#generateReactFromContract$2": {
+  "src/generator/react/from-contract.ts#reactProject$2": {
     invariant:
       "uiName comes from a resolved Langium cross-reference (an unresolved ui name is a linking error), a project has exactly one system, and the Frontend Contract carries every ui of the system, so the ui is always in the contract's uis. (src/ir/lower/lower-deployment.ts:34-35)",
   },

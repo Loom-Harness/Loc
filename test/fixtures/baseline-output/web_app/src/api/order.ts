@@ -11,13 +11,13 @@ export const CreateOrderRequest = z.object({
   customerId: z.string(),
   status: OrderStatusSchema,
   placedAt: z.string(),
-}).refine((data: any) => [...data.customerId.trim()].length > 0, { path: ["customerId"], message: "Customer id is required", params: { code: "Orders.Order.rule.customerIdIsRequired", reads: ["customerId"], pointed: true } });
+}).refine((data: any) => [...data.customerId.trim()].length > 0, { path: ["customerId"], message: "Not met: customer id is required", params: { code: "Orders.Order.rule.customerIdIsRequired", reads: ["customerId"], pointed: true } });
 export type CreateOrderRequest = z.infer<typeof CreateOrderRequest>;
 
 export const AddLineRequest = z.object({
   productId: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
   qty: formNumber("int"),
-}).refine((data: any) => data.qty > 0, { path: ["qty"], message: "Quantity must be positive", params: { code: "Orders.Order.addLine.rule.quantityMustBePositive", reads: ["qty"], pointed: true } });
+}).refine((data: any) => data.qty > 0, { path: ["qty"], message: "Not met: quantity must be positive", params: { code: "Orders.Order.addLine.rule.quantityMustBePositive", reads: ["qty"], pointed: true } });
 export type AddLineRequest = z.infer<typeof AddLineRequest>;
 /** Pre-parse form shape (z.input) — money fields are decimal strings. */
 export type AddLineFormState = z.input<typeof AddLineRequest>;
@@ -30,7 +30,7 @@ export const UpdateOrderRequest = z.object({
   customerId: z.string(),
   status: OrderStatusSchema,
   placedAt: z.string(),
-}).refine((data: any) => [...data.customerId.trim()].length > 0, { path: ["customerId"], message: "Customer id is required", params: { code: "Orders.Order.rule.customerIdIsRequired", reads: ["customerId"], pointed: true } });
+}).refine((data: any) => [...data.customerId.trim()].length > 0, { path: ["customerId"], message: "Not met: customer id is required", params: { code: "Orders.Order.rule.customerIdIsRequired", reads: ["customerId"], pointed: true } });
 export type UpdateOrderRequest = z.infer<typeof UpdateOrderRequest>;
 
 export const OrderListQuery = z.object({

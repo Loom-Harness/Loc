@@ -69,13 +69,13 @@ const SEAMS: Record<(typeof PLATFORMS)[number], { why: string; shape: RegExp; fi
     { why: "ALL exclusion in the probe", shape: /if \(r\.method !== "ALL"\)/ },
     // …and a fault hono raises INSIDE a router (a malformed JSON body arrives
     // as HTTPException 400) fell past every domain arm into the generic 500.
-    // Scoped to the ROUTER file on purpose: host/app.ts carries the same
+    // Scoped to the routers' own answers on purpose: host/app.ts carries the same
     // check for the root handler, so an unscoped search would stay green with
-    // the router's arm deleted.
+    // the routers' arm deleted.
     {
-      why: "HTTPException arm in the router",
+      why: "HTTPException arm in the routers' error answers",
       shape: /if \(err instanceof HTTPException\)/,
-      file: /\.routes\.ts$/,
+      file: /platform\/error-answers\.ts$/,
     },
     { why: "shared framework envelope", shape: /export function frameworkProblemFields\(/ },
   ],

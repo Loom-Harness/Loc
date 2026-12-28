@@ -33,13 +33,50 @@ accessor). This keeps one effect-handler form across the language and, for the
 [MVU/Elmish study](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/fable-elmish-frontend.md), keeps the `Model → Html`
 view pure so `Msg`/`update` project straight off the action list.
 
+### Writing one field of a state
+
+`place.row := "B"` keeps the other fields of `place`, so `place` must hold a value.
+A state of a value object or a record without an initial value may hold none, and so
+may an optional one: `loom.action-absent-state-write` refuses the write there.
+
+```ddd
+state { place: Place = Place { row: "A", number: 1 } }   // a store's state too
+action move() { place.row := "B" }
+```
+
+```tsx
+const move = () => { setPlace((place) => ({ ...place, row: "B" })); };
+```
+
+### An action reads the value a state has at that moment
+
+The statements of an action run in order, and each reads what the ones before it
+wrote. `+=` adds to the current value, a `derived` value is computed again, and
+after a `match await` a state holds what it was set to in the meantime. The same
+holds for a store's fields.
+
+```ddd
+state { n: int = 0, seen: int = 0 }
+action step() { n += 1  n += 1  seen := n }    // n is 2, seen is 2
+```
+
+```tsx
+const [n, setN, nNow] = useCell<number>(0);
+const step = () => { setN(nNow.current + 1); setN(nNow.current + 1); setSeen(nNow.current); };
+```
+
+`useCell` (`src/platform/use-cell.ts`) is a `useState` whose current value a
+handler can ask for. A state no action reads after a change stays a `useState`, and
+its `+=` goes through the setter: `setN((n) => n + 1)`. This is the live React
+pack; a frozen frontend renders its state as before.
+
 ## What belongs in a lambda vs an action
 
 The split is **read vs write**, not "no state." A **render-tree lambda** — a
 `Table`/`Column` accessor, a `For`/`.map`/`.filter` callback, a `data:` renderer
 — is a *pure projection*: given a bound item, it returns a value or markup. It
 may read anything and compute freely; it may not perform an effect. An **effect**
-— mutating `state`/`store`, `navigate`/`toast`/`signOut`/`emit` — lives in a named
+— mutating `state`/`store`, `navigate`/`toast`/`signOut`/`signIn`/`emit` — lives in a named
 `action`, referenced by name from the control (`onClick: bump`). Effects inside
 an `action` body are unrestricted; the rule only governs lambdas in the view.
 
@@ -51,6 +88,7 @@ an `action` body are unrestricted; the rule only governs lambdas in the view.
 | `o => Text { initials(o.code) }` — value-returning function call | ✅ | pure call |
 | `orders.where(o => o.active)` / `.map(...)` — collection op | ✅ | pure callback |
 | `onClick: bump` — **reference** a named action | ✅ | the effect goes here |
+| `onClick: e => bump()` — **calls** a named action | ✅ | the same; `e => bump`, which never calls it, is `loom.action-payload-mismatch` |
 | `e => { count := count + 1 }` — **writes** `state` | ❌ | `loom.effect-in-lambda` |
 | `e => navigate("/x")` — `navigate` / `toast` / `emit` | ❌ | `loom.effect-in-lambda` |
 
@@ -348,6 +386,31 @@ export default function Account() {
 
 Frozen targets refuse it with `loom.target-frozen-unsupported`.
 
+## signIn()
+
+`signIn()` starts the sign-in and comes back to the page it was called on. It takes
+no arguments and stands where `signOut()` does (`loom.action-sign-in`). It is for a
+[public page](auth.md#public-pages), where nobody may be signed in; every other page
+asks for sign-in by itself.
+
+```ddd
+component Account() {
+  action enter() { signIn() }
+  action leave() { signOut() }
+  body: currentUser == null ? Button { "Sign in", onClick: enter }
+                            : Button { "Sign out", onClick: leave }
+}
+```
+
+```tsx
+import { signIn, signOut } from "../auth/session";
+
+export default function Account() {
+  const currentUser = (useOptionalSession()?.user ?? null) as Record<string, any> | null;
+  const enter = () => { signIn(); };
+  …
+```
+
 ## The effect marker
 
 A **bare** (un-`await`ed) remote mutating call in an action body has an invisible
@@ -361,7 +424,7 @@ action confirm() {
 ```
 
 Reads (`byId`, finders), sibling-action calls, pure helpers, and view-effects
-(`navigate` / `toast` / `signOut`) are **not** flagged.
+(`navigate` / `toast` / `signOut` / `signIn`) are **not** flagged.
 
 ## A lost race (409)
 

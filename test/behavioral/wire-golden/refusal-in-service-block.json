@@ -18,11 +18,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "pointer": ""
           }
         ],
@@ -39,11 +39,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "pointer": ""
           }
         ],
@@ -60,11 +60,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Cap.rule.small",
-        "detail": "Small",
+        "detail": "Not met: small",
         "errors": [
           {
             "code": "Shop.Cap.rule.small",
-            "message": "Small",
+            "message": "Not met: small",
             "pointer": ""
           }
         ],
@@ -81,11 +81,11 @@
       "status": 422,
       "body": {
         "code": "Shop.FewAsBooker.rule.few",
-        "detail": "Few",
+        "detail": "Not met: few",
         "errors": [
           {
             "code": "Shop.FewAsBooker.rule.few",
-            "message": "Few",
+            "message": "Not met: few",
             "pointer": ""
           }
         ],
@@ -135,11 +135,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "pointer": ""
           }
         ],
@@ -172,11 +172,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "params": {
               "limit": 5,
               "total": 40
@@ -201,11 +201,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "params": {
               "limit": 5,
               "total": 40
@@ -230,11 +230,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "params": {
               "limit": 5,
               "total": 40
@@ -259,11 +259,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "params": {
               "limit": 0,
               "total": 0
@@ -402,11 +402,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "pointer": ""
           }
         ],
@@ -423,11 +423,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "pointer": ""
           }
         ],
@@ -444,11 +444,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "pointer": ""
           }
         ],
@@ -575,11 +575,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "params": {
               "limit": 5,
               "total": 901
@@ -618,11 +618,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "pointer": ""
           }
         ],
@@ -653,11 +653,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Cap.rule.small",
-        "detail": "Small",
+        "detail": "Not met: small",
         "errors": [
           {
             "code": "Shop.Cap.rule.small",
-            "message": "Small",
+            "message": "Not met: small",
             "pointer": ""
           }
         ],
@@ -688,11 +688,11 @@
       "status": 422,
       "body": {
         "code": "Shop.FewAsBooker.rule.few",
-        "detail": "Few",
+        "detail": "Not met: few",
         "errors": [
           {
             "code": "Shop.FewAsBooker.rule.few",
-            "message": "Few",
+            "message": "Not met: few",
             "pointer": ""
           }
         ],
@@ -723,11 +723,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "params": {
               "limit": 5,
               "total": 901
@@ -766,11 +766,11 @@
       "status": 422,
       "body": {
         "code": "Shop.Order.close.rule.cheap",
-        "detail": "Cheap",
+        "detail": "Not met: cheap",
         "errors": [
           {
             "code": "Shop.Order.close.rule.cheap",
-            "message": "Cheap",
+            "message": "Not met: cheap",
             "params": {
               "limit": 5,
               "total": 901

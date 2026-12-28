@@ -29,7 +29,9 @@ import { S } from "../../../../generator/_frontend/ts-frontend-symbols.js";
 import { emitEnumSchema, zodForResponse } from "../../../../generator/_frontend/zod-schemas.js";
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
+import { numericEncode } from "../../../../generator/_numeric/target.js";
 import { SCHEMA_NAMES } from "../../../../generator/_symbols/plan.js";
+import { TS_NUMERIC } from "../../../../generator/typescript/numeric-codec.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { apiCallPrincipal } from "../../../../ir/enrich/hosting-facts.js";
 import {
@@ -88,9 +90,10 @@ function tsParamType(t: TypeIR): string {
   if (t.kind === "primitive") {
     switch (t.name) {
       case "int":
-      case "long":
       case "decimal":
         return "number";
+      case "long":
+        return "bigint";
       case "bool":
         return "boolean";
       // A `Date` serialises to the wire's ISO string.
@@ -146,9 +149,12 @@ function responseSchema(
 }
 
 const MONEY_SCHEMA = "moneySchema";
+/** The digits of a `long`, read into its `bigint`. */
+const LONG_SCHEMA = `z.string().transform((s) => ${numericEncode(TS_NUMERIC, "long", "find-param", "s")})`;
 
 /** The reader of one callee field.  The callee's response schema, except that a
- *  `datetime` is read into the `Date` the caller's own domain holds. */
+ *  `datetime` is read into the `Date`, and a `long` into the `bigint`, the
+ *  caller's own domain holds. */
 function calleeZod(t: TypeIR, optional: boolean): string {
   let base = t;
   while (base.kind === "array" || base.kind === "optional") {
@@ -158,7 +164,8 @@ function calleeZod(t: TypeIR, optional: boolean): string {
   // Its money schema is the node runtime's.
   const zod = zodForResponse(t, optional)
     .replace(/\.openapi\(\{ format: "[\w-]+" \}\)/g, "")
-    .replaceAll(S.moneySchema, MONEY_SCHEMA);
+    .replaceAll(S.moneySchema, MONEY_SCHEMA)
+    .replaceAll(S.longSchema, LONG_SCHEMA);
   return base.kind === "primitive" && base.name === "datetime"
     ? zod.replace("z.string()", "z.coerce.date()")
     : zod;

@@ -1,4 +1,4 @@
-// The `behavior` family of the diagnostic-message catalog: behavior bodies and statements: `match`, functions, callable modifiers, handlers, domain services, externs, `throw`, loops and statement placement.
+// The `behavior` family of the diagnostic-message catalog: behavior bodies and statements: functions, callable modifiers, handlers, domain services, `throw`, loops and statement placement.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -13,14 +13,12 @@ export const segments = [
   "fail",
   "return",
   "statement",
-  "match",
   "can",
   "unused",
   "function",
   "callable",
   "handler",
   "domain",
-  "extern",
   "throw",
   "loop",
   "if",
@@ -113,8 +111,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/handlers.ts
   // ----------------------------------------------------------------------
-  "loom.extern-handler-has-body": (p: { kind: unknown; name: unknown }) =>
-    `extern ${p.kind} '${p.name}': it has no body — the implementation is a scaffold-once, user-owned file the generated wrapper calls after the header's 'requires' gates pass. Move this statement into that file (a gate into the header: 'extern requires <expr>;'), or drop 'extern' to write the handler in Loom.`,
   "loom.handler-duplicate": (p: { kind: unknown; record: unknown; handlers: unknown }) =>
     `${p.kind} '${p.record}' is caught by '${p.handlers}'. A record has at most one handler; keep one and give the others their own record.`,
   "loom.handler-one-record": (p: {
@@ -138,9 +134,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/match.ts
   // ----------------------------------------------------------------------
-  "loom.match-subject-not-simple":
-    `A variant 'match' subject must be a simple reference or let-bound name — not a call. ` +
-    `Bind the result to a 'let' first, then match on that name (avoids double-evaluation).`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/seed.ts
@@ -239,12 +232,6 @@ export const messages = {
     `status and no api \`httpStatus ${p.name} -> <code>\` mapping, so it defaults to 500. Add ` +
     `a \`httpStatus ${p.name} -> <code>\` line to the api serving this context to set an ` +
     `explicit status.`,
-  "loom.extern-on-private-operation": (p: { name: unknown; opName: unknown }) =>
-    `aggregate '${p.name}' operation '${p.opName}': 'extern' isn't valid on a private operation. ` +
-    `Private operations are callable only from inside the aggregate, so there's nowhere for an external handler to plug in. Make the operation public, or drop 'extern'.`,
-  "loom.extern-body-not-precondition": (p: { name: unknown; opName: unknown; kind: unknown }) =>
-    `aggregate '${p.name}' operation '${p.opName}': an 'extern' body may only contain 'precondition' statements (found '${p.kind}'). ` +
-    `The user-supplied handler owns mutation, emit, and any other logic — leave the .ddd body to the checks that run before it, and write a 'requires' gate in the header.`,
   "loom.loop-gate-not-implied": (p: {
     where: unknown;
     loopVar: unknown;
@@ -255,32 +242,6 @@ export const messages = {
     `${p.where} calls '${p.op}' on every '${p.loopVar}' in '${p.source}', but the read's predicate does not ` +
     `include the operation's gate '${p.gate}' — every row that fails it aborts the loop with 409 Disallowed. ` +
     `Add the gate's conjuncts to the criterion or retrieval the read runs (\`… && ${p.gate}\`).`,
-
-  // The `match { … }` shape rules and the `expect(…).<matcher>(…)` vocabulary.
-  "loom.match-empty": "Empty 'match { }' — must declare at least one arm or an 'else' branch.",
-  "loom.match-no-else":
-    "'match' expression has no 'else' arm — when no arm matches, the expression is undefined. Add 'else => …' for exhaustive coverage.",
-  "loom.match-non-union-subject": (p: { subjectType: unknown }) =>
-    `variant 'match' subject is not a union — its type is ${
-      p.subjectType
-    }. A variant match discriminates an 'or'-union value by variant.`,
-  "loom.match-unknown-variant": (p: { varType: unknown; variants: unknown }) =>
-    `variant 'match' arm names '${p.varType}', which is not a variant of the subject union {${p.variants}}.`,
-  "loom.match-unknown-variant#no-result": (p: { varType: unknown }) =>
-    `Variant 'match' arm names '${p.varType}', but the operation returns nothing, so no value of ` +
-    `any type is answered.  Write its success arm \`Ok => …\`.`,
-  "loom.match-unknown-variant#answer": (p: { varType: unknown; answers: unknown }) =>
-    `Variant 'match' arm names '${p.varType}', but the route answers '${p.answers}'.  Write its ` +
-    `success arm \`${p.answers} answer => …\`; \`else\` runs when the write fails.`,
-  "loom.match-unknown-variant#ok-binding": (p: { binding: unknown }) =>
-    `The \`Ok\` arm binds '${p.binding}', but the operation returns nothing.  Write \`Ok => …\`.`,
-  "loom.match-unknown-variant#ok-on-value": () =>
-    "`Ok => …` is the success arm of an operation that returns nothing.  This 'match' is on a " +
-    "value: name each arm by its type.",
-  "loom.match-duplicate-variant": (p: { varType: unknown }) =>
-    `variant 'match' matches '${p.varType}' more than once — each variant may appear in at most one arm.`,
-  "loom.match-non-exhaustive": (p: { missingTags: unknown }) =>
-    `variant 'match' does not cover ${p.missingTags} and has no 'else' arm — the expression is undefined for those variants. Add the missing arm(s) or an 'else => …'.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/toplevel-function.ts
@@ -392,15 +353,6 @@ export const messages = {
     `an 'if' (or an 'else if' chain) with no final 'else' leaves one path with no value.`,
 
   // ----------------------------------------------------------------------
-  // src/language/validators/ui.ts
-  // ----------------------------------------------------------------------
-  "loom.extern-component-has-body": (p: { name: unknown; externPath: unknown }) =>
-    `Extern component '${p.name}' must not declare a 'body:' — its rendering is owned by the hand-written module at '${p.externPath}'. Remove the body, or drop 'extern from' to make it a normal component.`,
-
-  "loom.extern-function-shadows-stdlib": (p: { name: unknown }) =>
-    `extern function '${p.name}' shadows a walker-stdlib primitive.  Pick a different name.`,
-
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/domain-service-checks.ts
   // ----------------------------------------------------------------------
   "loom.domain-service-no-principal": (p: { where: unknown }) =>
@@ -482,33 +434,6 @@ export const messages = {
   // give-up-reporting pass these become ordinary reported diagnostics with
   // no change to the emitters.
   // --------------------------------------------------------------------
-  "loom.match-await-arg-mismatch": (p: {
-    where: unknown;
-    aggregate: unknown;
-    op: unknown;
-    length: unknown;
-    sig: unknown;
-    paramsLength: unknown;
-    length2: unknown;
-  }) =>
-    `\`match await ${p.aggregate}.${p.op}(…)\` passes ${p.length} ` +
-    `argument(s), but operation \`${p.op}(${p.sig})\` expects ${p.paramsLength} ` +
-    `(${p.length2} required).  The awaited call's ` +
-    `arguments build the request payload — a mismatch ships a broken request.  Pass one argument ` +
-    `per parameter, in order.`,
-  "loom.match-await-arg-type": (p: {
-    where: unknown;
-    aggregate: unknown;
-    op: unknown;
-    argFam: unknown;
-    value: unknown;
-    name: unknown;
-    type: unknown;
-    paramFam: unknown;
-  }) =>
-    `\`match await ${p.aggregate}.${p.op}(…)\` passes a ${p.argFam} ` +
-    `literal (\`${p.value}\`) for parameter \`${p.name}: ${p.type}\` ` +
-    `(a ${p.paramFam} type).  The argument encodes into the request payload — pass a ${p.paramFam} value.`,
   "loom.method-call-unresolved-receiver": (p: {
     where: unknown;
     receiver: unknown;

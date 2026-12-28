@@ -14,7 +14,7 @@ import {
   browserCanReachNetwork,
   dumpPreviewDiagnostics,
   fatalConsoleErrors,
-  recordAndGenerate,
+  generateOk,
   startFromExample,
   waitForBundle,
 } from "./_helpers";
@@ -78,9 +78,9 @@ test("chakra@v3 preview boots without runtime errors", async ({ page }) => {
   }
 
   const tBundleStart = Date.now();
-  // The database is created only from recorded migrations — record the
-  // example's initial migration before the first Boot.
-  await recordAndGenerate(page);
+  // The storybook declares no aggregate, so there is no table and no migration
+  // to record: Generate, then Bundle.
+  await generateOk(page, "chakra-v3 storybook");
   await page.getByTestId("btn-bundle").click();
   try {
     await waitForBundle(page);
@@ -124,7 +124,7 @@ test("chakra@v3 preview boots without runtime errors", async ({ page }) => {
   const iframe = page.frameLocator('[data-testid="preview-iframe"]');
 
   try {
-    await expect(iframe.getByText("Loom UI Storybook").first()).toBeVisible({
+    await expect(iframe.getByRole("heading", { name: "Loom UI Storybook" })).toBeVisible({
       timeout: 60_000,
     });
   } catch (e) {

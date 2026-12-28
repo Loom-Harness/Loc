@@ -39,7 +39,7 @@ describe("`matches` on a non-string receiver is the user's member", () => {
   it("calls a record's own `matches(…)` with its declared arity", async () => {
     const c = await codes(model("let ok = r.matches(Tow, city)\n      return ok"));
     expect(c.filter((x) => x.startsWith("loom.matches"))).toEqual([]);
-    expect(c.filter((x) => x.startsWith("loom.") && x !== "loom.findall-no-page")).toEqual([]);
+    expect(c.filter((x) => x.startsWith("loom."))).toEqual([]);
   });
 
   it("still applies the intrinsic's arity rule to a string receiver", async () => {
@@ -65,7 +65,7 @@ describe("`transactional-no-effect` and a refused statement", () => {
     ctx(`
   aggregate Claim has crud { city: string  n: int  operation bump() { n := n + 1 } }
   criterion InCity(c: string) of Claim = this.city == c
-  workflow sweep transactional {
+  workflow sweep transactional: default {
     create(c: string) {
       ${body}
     }

@@ -34,6 +34,8 @@ const PINNED: Readonly<Record<string, number>> = {
   "src/generator/flutter/pack.ts": 2,
   // A synthesized `LetStmt` handed to the statement lowerer.
   "src/ir/lower/lower-workflow.ts": 1,
+  // The slot rewrite reads any IR node as the record of its keys.
+  "src/ir/plan/long-widening.ts": 1,
   // `LangiumParser`'s rule-entry surface is not in its declared type.
   "src/language/parse-errors.ts": 1,
   // The macro API's one pre-link → post-link bridge.

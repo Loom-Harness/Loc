@@ -5,6 +5,7 @@
 
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
+import { bodyTypeOf } from "../../../util/expr-body-type.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import {
@@ -18,7 +19,7 @@ import { skipsEntityHistoryRead } from "../history-read.js";
 import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
 import { lookupBuiltinIcon } from "../icons.js";
 import { actionButtonLabel } from "../model-text-sites.js";
-import { opGateFor, opRequiresClientGate } from "../op-gate.js";
+import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
 import { queryShape } from "../paged-query.js";
 import { isReferencePair } from "../reference-pair.js";
 import { addImport, renderPrimitive } from "../render-primitive.js";
@@ -107,7 +108,7 @@ export function emitIdLink(
 /** Whether the aggregate ships a `display` member on the wire — the
  *  `derived display` the scaffold and the id-select picker label by, or a
  *  plain field of that name. */
-function carriesDisplay(agg: WalkerAggregate): boolean {
+export function carriesDisplay(agg: WalkerAggregate): boolean {
   return agg.display || agg.fields.some((f) => f.name === "display");
 }
 
@@ -364,7 +365,11 @@ export function emitAction(
       `Action(${instanceName}.${opName}): no public operation '${opName}' on ${agg.name}`,
     );
   }
-  if (rowAgg) return gateAction(emitRowAction(call, ctx, agg, op, opRef.receiver), op, ctx, depth);
+  const record = emitExpr(opRef.receiver, ctx);
+  if (rowAgg) {
+    const row = emitRowAction(call, ctx, agg, op, opRef.receiver);
+    return gateAction(row, op, record, ctx, depth);
+  }
   // Hoist the mutation hook to function top (React requires hooks at
   // component scope, not inside the onClick handler).
   const localVar = lowerFirst(op.baseName);
@@ -383,7 +388,7 @@ export function emitAction(
   // (`routeIdExpr`, `_walker/primitives/forms.ts` → `id ?? ""`); it changes no
   // loaded-state behaviour, since the coalesce is only reachable while the
   // receiver is still pending.
-  const idExpr = `${emitExpr(opRef.receiver, ctx)}?.id ?? ""`;
+  const idExpr = `${record}?.id ?? ""`;
   const drafts = isReferencePair(ctx);
   if (!ctx.actionMutations.some((m) => m.localVar === localVar)) {
     ctx.actionMutations.push({
@@ -429,7 +434,7 @@ export function emitAction(
         )
       : "",
   });
-  return gateAction(button, op, ctx, depth);
+  return gateAction(button, op, record, ctx, depth);
 }
 
 /** A ROW-scoped `Action { o.<op> }` — one button per row of a `Table` column
@@ -536,8 +541,14 @@ function emitRowAction(
  *  `requires`, or ANY predicate touches `this.<field>` / params (not
  *  client-evaluable — `tryRenderGate` returns null), the button stays
  *  ungated; the backend 403 still enforces the gate (defence-in-depth). */
-function gateAction(button: string, op: WalkerOperation, ctx: WalkContext, depth: number): string {
-  const clientGate = opRequiresClientGate(op, ctx);
+function gateAction(
+  button: string,
+  op: WalkerOperation,
+  record: string,
+  ctx: WalkContext,
+  depth: number,
+): string {
+  const clientGate = opTriggerShown(op, record, ctx);
   if (clientGate !== null) {
     return ctx.target.renderConditionalChild(clientGate, button, "null", depth);
   }
@@ -1127,7 +1138,7 @@ function componentAttr(
   // dynamic-attr form (`name={expr}` JSX vs `:name="expr"` v-bind).
   // `renderAttrBinding` returns the attr with a leading separator
   // space; the open-tag assembly adds its own, so trim it here.
-  const value = emitArgument(expr, ctx);
+  const value = emitArgument(asPropValue(expr, paramType), ctx);
   // React's router types the record page's own `id` as possibly absent.
   const mayBeAbsent =
     ctx.target.framework === "react" &&
@@ -1136,6 +1147,20 @@ function componentAttr(
     expr.name === "id" &&
     paramType?.kind === "id";
   return ctx.target.renderAttrBinding(name, mayBeAbsent ? `${value} ?? ""` : value).trimStart();
+}
+
+/** An `int` given to a `long` prop is one, as it is in a field of that type. */
+function asPropValue(expr: ExprIR, type: TypeIR | undefined): ExprIR {
+  const declared = type?.kind === "optional" ? type.inner : type;
+  return declared?.kind === "primitive" && declared.name === "long" ? asLongProp(expr) : expr;
+}
+
+function asLongProp(expr: ExprIR): ExprIR {
+  const from = bodyTypeOf(expr);
+  const value = from?.kind === "optional" ? from.inner : from;
+  if (value?.kind !== "primitive" || value.name !== "int") return expr;
+  const absent = from?.kind === "optional" ? { optional: true as const } : {};
+  return { kind: "convert", target: "long", from: "int", value: expr, ...absent };
 }
 
 /** Render a lambda passed to an `action`-typed component param as a TS

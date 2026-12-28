@@ -29,7 +29,7 @@ system WorkflowTxContinuation {
 
       aggregate Note is optimisticallyConcurrent, has crud { text: string }
 
-      workflow Hold transactional {
+      workflow Hold transactional: default {
         holdOf: Account id
         amount: int
         create(account: Account id, amt: int): Hold or Declined {

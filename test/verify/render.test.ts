@@ -64,9 +64,9 @@ const SOURCE = `
     test e2e "session can be started" against api verifies TC-002 { expect(1 + 1).toBe(2) }
   }
 
-  testCase TC-001 verifies AC-001 { covers [ Identity.Auth.LoginSession.start ] }
-  testCase TC-002 verifies AC-002 { covers [ Identity.Auth.LoginSession.start ] }
-  testCase TC-003 verifies AC-003 { covers [ Identity.Auth.LoginSession.start ] }
+  testCase TC-001 verifies AC-001 { covers: [ Identity.Auth.LoginSession.start ] }
+  testCase TC-002 verifies AC-002 { covers: [ Identity.Auth.LoginSession.start ] }
+  testCase TC-003 verifies AC-003 { covers: [ Identity.Auth.LoginSession.start ] }
 `;
 
 const RESULTS: TestOutcome[] = [

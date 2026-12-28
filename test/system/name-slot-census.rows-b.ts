@@ -66,6 +66,9 @@ export const ROWS_B: Record<string, SlotRow> = {
     ),
   },
   "OgImageProp.value": { free: "the og:image URL a page publishes in its meta tags" },
+  "OidcConfig.audienceClaim": {
+    free: "a claim name of the identity provider's own access token; no declaration carries it",
+  },
   "OidcConfig.scopes": {
     free: "OAuth scope strings the identity provider defines, opaque to the model",
   },
@@ -246,7 +249,7 @@ system S {
 
   "Projection.key": {
     resolves: "loom.projection-key-unknown",
-    fixture: fx(thing(undefined, "    projection P keyed by nope { label: string? }"), "nope"),
+    fixture: fx(thing(undefined, "    projection P key: nope { label: string? }"), "nope"),
   },
 
   "NameRef.name": {

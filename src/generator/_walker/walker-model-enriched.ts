@@ -26,6 +26,7 @@ import { modelTextContextOf } from "../../ir/util/model-text-owner.js";
 import {
   clientActionGates,
   isPermissionQueryOp,
+  maskedWrites,
   operationFormParams,
 } from "../../ir/util/op-gates.js";
 import { isPagedAllRead } from "../../ir/util/paged-all.js";
@@ -64,14 +65,15 @@ export function walkerModelOf(opts: {
  *  its own preconditions; given no `agg`, its preconditions alone. */
 function walkerOperationOf(
   op: OperationIR,
-  agg?: Pick<AggregateIR, "name" | "invariants" | "capabilities">,
+  agg?: Pick<AggregateIR, "name" | "invariants" | "capabilities" | "fields">,
 ): WalkerOperation {
   const clientGates = clientActionGates(op);
+  const masked = agg ? maskedWrites(agg, op) : [];
   return {
     name: op.name,
     baseName: `${upperFirst(op.name)}${agg?.name ?? ""}`,
     visibility: op.visibility,
-    segment: snake(op.routeSlug ?? op.name),
+    segment: snake(op.name),
     ifMatch: op.name === "update" && !!agg && aggregateIsVersioned(agg),
     params: op.params,
     formParams: operationFormParams(op),
@@ -79,6 +81,7 @@ function walkerOperationOf(
     // fact the contract path reads off the api surface.
     gated: isPermissionQueryOp(op),
     ...(clientGates ? { clientGates } : {}),
+    ...(masked.length > 0 ? { maskedWrites: masked } : {}),
     invariants: operationWireInvariants(agg, op),
   };
 }
@@ -195,6 +198,13 @@ function buildModel(opts: {
       // A root-level `error` belongs to whichever context returns it.
       !aggregates.has(name) &&
       contexts.some((c) => c.payloads.some((p) => p.name === name && p.kind === "error")),
+    errors: contexts.flatMap((c) =>
+      c.payloads
+        .filter((p) => p.kind === "error" && !p.builtin && !p.synthesized)
+        .map((p) => ({ context: c.name, name: p.name })),
+    ),
+    contextOfProjection: (name) =>
+      contexts.find((c) => c.projections.some((p) => p.name === name))?.name,
     modelTextOwner: (typeName, home) => modelTextContextOf(typeName, home && bcOf(home), contexts),
     formSpecEnv: (home) =>
       formSpecEnvOf(home, (name) => aggregates.get(name)?.agg.display === true, bcByAggregate),

@@ -48,7 +48,10 @@ function reviveEventTs(event: string, json: string, contexts: readonly BoundedCo
     const read = reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, at, contexts);
     return `${f.name}: ${f.default ? `${at} === undefined ? ${renderModuleExpr(f.default)} : ${read}` : read}`;
   });
-  return `({ ...${needed.length > 0 ? stored : o}${fields.map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
+  // An event with no field names nothing the cast could overlap on, so its tag
+  // is written out (TS2352 otherwise).
+  const tag = declared.length === 0 ? [`type: ${JSON.stringify(event)}`] : [];
+  return `({ ...${needed.length > 0 ? stored : o}${[...tag, ...fields].map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
 }
 
 /** The checks a stored event passes before a listener sees it.  A row of an
@@ -531,6 +534,7 @@ function emitDeliveryRelay(
   if (entersTenants) {
     out.push(
       `      const refused = err as { refusedTenant?: string; refusedState?: string } | null;`,
+      `      const named = refused?.refusedTenant === undefined ? error : ${T.sql}\`case when \${${T.schema}.${OUTBOX}.tenant} is null then \${error + " (tenant " + JSON.stringify(refused.refusedTenant) + ")"} else \${error} end\`;`,
     );
   }
   if (stamps) {
@@ -541,7 +545,7 @@ function emitDeliveryRelay(
     );
   }
   out.push(
-    `      await tx.update(${T.schema}.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: error${stamps ? ", ...parkedUnder" : ""} }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
+    `      await tx.update(${T.schema}.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: ${entersTenants ? "named" : "error"}${stamps ? ", ...parkedUnder" : ""} }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
   );
   out.push(`      if (dead) {`);
   out.push(

@@ -1,8 +1,10 @@
-import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
+import type { ContractProjection, FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
 import { gridRouteRead } from "../../ir/plan/grid-read.js";
+import { holdsLong } from "../../ir/plan/long-widening.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { replacesShell } from "../../ir/plan/page-frame.js";
+import { pageAccess, visitorReach } from "../../ir/plan/public-pages.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import {
@@ -12,6 +14,7 @@ import {
 } from "../../ir/util/awaited-calls.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
+import { landingPage } from "../../ir/util/landing-page.js";
 import { forEachUiExpr } from "../../ir/util/model-exprs.js";
 import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
 import { namedTypes } from "../../ir/util/named-types.js";
@@ -33,9 +36,10 @@ import {
   projectPackageName,
   systemNamespace,
 } from "../../util/system-namespace.js";
+import { longClaimNames } from "../_expr/js-long.js";
 import { contractAggregate, frontendAggregatesOfContract } from "../_frontend/aggregate-model.js";
-import { buildApiModule } from "../_frontend/api-module.js";
-import { AUTH_SESSION_TS, authGateTsx } from "../_frontend/auth-ui.js";
+import { buildApiModule, recordRefsToEntities } from "../_frontend/api-module.js";
+import { authGateTsx, authSessionTs } from "../_frontend/auth-ui.js";
 import { HIGHLIGHT_MODULE_VITE_TS } from "../_frontend/code-highlight.js";
 import { valueObjectIndexOfContract } from "../_frontend/component-prop-type.js";
 import {
@@ -58,6 +62,7 @@ import {
 import { LIB_SCHEMAS_PROV_TS, PROV_LINEAGE_SCHEMA_BLOCK } from "../_frontend/lib-schemas.js";
 import { localeDir } from "../_frontend/locale-meta.js";
 import { uiUsesLocaleSwitcher } from "../_frontend/locale-switcher-use.js";
+import { LONG_MODULE_TS } from "../_frontend/long-module.js";
 import { navPageNameFallbacks } from "../_frontend/menu-emitter.js";
 import { MONEY_TEXT_SOURCE } from "../_frontend/money-format.js";
 import { buildPageModuleIndex } from "../_frontend/page-identity.js";
@@ -83,9 +88,11 @@ import {
   buildWorkflowsApiModule,
   workflowsModuleScopeOfContract,
 } from "../_frontend/workflows-module.js";
+import { withLiveRuleTexts } from "../_i18n/rule-text.js";
 import { kitFile } from "../_kit/kit.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
+import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
 import { requireDesign } from "../_packs/require-design.js";
 import { emitShellFiles, emitShellGlobs } from "../_packs/shell-emits.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
@@ -108,6 +115,7 @@ import {
   reactLibFieldErrorTs,
   reactLibFormFailureTsx,
 } from "./emit-templates.js";
+import { REACT_ENUMS_PATH, renderEnumsModule } from "./enums-module.js";
 import {
   emitExternFrames,
   frameImports,
@@ -128,10 +136,12 @@ import {
 import { PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX } from "./page-per-path.js";
 import { keptStores, renderOwnStores, withPageUser } from "./page-user.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
+import { publicPagesAuthGateTsx } from "./public-pages.js";
 import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
 import { routeParamsModule } from "./route-params.js";
+import { REACT_SORT_HEADER, REACT_SORT_HEADER_PATH, SORT_HEADER_MARKER } from "./sort-header.js";
 import { StateTypes } from "./state-type.js";
 import { renderZustandStoreModule } from "./store-builder.js";
 import { defaultNavSections } from "./templating/preparers/app-shell.js";
@@ -216,6 +226,23 @@ export function generateReactFromContract(
   host: FrontendHost,
   options: GenerateReactOptions = {},
 ): Map<string, string> {
+  return withLiveRuleTexts(isLivePack(requireDesign(host)), () =>
+    reactProject(contract, host, options),
+  );
+}
+
+/** Whether `design` is a pack that still takes new rendering: a live built-in
+ *  one, or the author's own. */
+function isLivePack(design: string): boolean {
+  const family = parseBuiltinDesignRef(design)?.family;
+  return !(family && PACK_FAMILY_FACTS[family]?.frozen);
+}
+
+function reactProject(
+  contract: FrontendContract,
+  host: FrontendHost,
+  options: GenerateReactOptions,
+): Map<string, string> {
   const out = emissionSink("generator/react/from-contract");
   const contextNames = host.contexts;
   const contractUi = contractUiOf(contract);
@@ -246,8 +273,7 @@ export function generateReactFromContract(
   // pass (e.g. "mantine@v9") and is always declared.
   const design = requireDesign(host);
   const pack = loadPack(resolvePackDir(design, host.designBaseDir));
-  const packFamily = parseBuiltinDesignRef(design)?.family;
-  const livePack = !(packFamily && PACK_FAMILY_FACTS[packFamily]?.frozen);
+  const livePack = isLivePack(design);
 
   // Page metamodel routing.  Every deployable rendering a React ui declares a
   // `ui:` binding (validator rule `loom.web-deployable-missing-ui`
@@ -307,6 +333,10 @@ export function generateReactFromContract(
   // AND its target backend enforces auth (so `useSession()` / the verified claims
   // are available client-side).  Gates `page { requires … }` rendering below.
   const authUi = host.authUi;
+  // The pages that show without sign-in, and what they reach; undefined when
+  // the ui has none.
+  const reached = authUi ? visitorReach(ui, contractUi.components) : undefined;
+  const reach = reached && reached.pages.size > 0 ? reached : undefined;
   // i18n (M-T1.11 React runtime): when this UI has extractable user-visible
   // strings, page/component bodies emit `{t("<key>", "<default>")}` for literal
   // text slots (keyed to the catalog) and the app ships an `src/i18n.ts` shim +
@@ -335,6 +365,7 @@ export function generateReactFromContract(
     crashPanel: pack.manifest.crashPanel === true,
     readFailures: livePack,
     liveProblems: true,
+    errorTexts: livePack,
     drafts: livePack,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
@@ -351,6 +382,7 @@ export function generateReactFromContract(
     pack,
     topLevelComponents: contractUi.components,
     authUi,
+    ...(reach ? { visitors: reach } : {}),
     sourcemap: options.sourcemap,
     ...(options.sourceOrigins ? { sourceOrigins: options.sourceOrigins } : {}),
     i18nEnabled,
@@ -397,6 +429,7 @@ export function generateReactFromContract(
   }
   const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
     walkerTarget: tsxTarget,
+    everyBody: true,
     spellPath: kebabFile,
     rowLink: "href",
     fillsOptional: livePack,
@@ -454,9 +487,12 @@ export function generateReactFromContract(
   const clientProjs = clientProjections(contract, contextNames);
   const routeReads = routeReadsOf(ui);
   const returned = new Set(routeReads.flatMap((r) => namedTypes(r.returnType)));
-  const rowsOnly = (contract.wire.foldedProjections ?? []).filter(
-    (p) => [...contextNames].includes(p.context) && returned.has(p.name),
-  );
+  const rowsOnly = [
+    ...(contract.wire.foldedProjections ?? []).filter(
+      (p) => [...contextNames].includes(p.context) && returned.has(p.name),
+    ),
+    ...handWrittenRecords(contract, returned),
+  ];
   if (clientProjs.length > 0 || rowsOnly.length > 0) {
     out.set(
       "src/api/projections.ts",
@@ -511,18 +547,30 @@ export function generateReactFromContract(
   out.set("src/api/config.ts", kitFile("react", "src/api/config.ts"));
   out.set(
     "src/api/config.params.ts",
-    `export const DEFAULT_API_BASE = ${JSON.stringify(apiBaseUrl)};\n`,
+    `export const DEFAULT_API_BASE = ${JSON.stringify(apiBaseUrl)};\nexport const DEFAULT_MAX_UPLOAD_BYTES: number | undefined = ${host.maxUploadBytes};\n`,
   );
   if (authUi) {
-    out.set("src/auth/session.ts", AUTH_SESSION_TS);
+    out.set("src/auth/session.ts", authSessionTs(longClaimNames(contract.ui.user?.fields ?? [])));
     out.set(
       "src/auth/AuthGate.tsx",
-      authGateTsx(i18nEnabled, orgSwitch !== undefined, livePack, ownStores.length > 0),
+      reach
+        ? publicPagesAuthGateTsx(pageAccess(ui), {
+            i18n: i18nEnabled,
+            tenantSwitch: orgSwitch !== undefined,
+            routerPackage: ROUTER_PACKAGE,
+            ownStores: ownStores.length > 0,
+          })
+        : authGateTsx(i18nEnabled, orgSwitch !== undefined, livePack, ownStores.length > 0),
     );
     if (ownStores.length > 0) {
       out.set(
         "src/auth/own-stores.ts",
-        renderOwnStores(ownStores, systemNamespace(host.system), (s) => kebabFile(snake(s.name))),
+        renderOwnStores(
+          ownStores,
+          systemNamespace(host.system),
+          (s) => kebabFile(snake(s.name)),
+          reach !== undefined,
+        ),
       );
     }
   }
@@ -580,6 +628,8 @@ export function generateReactFromContract(
     }
     out.set(DRAFT_PARAMS_PATH, draftParamsTs(host.dedupesRequests === true));
     out.set(WRITE_PATH, WRITE_TS);
+    if ([...out.values()].some((text) => text.includes('/platform/use-cell"')))
+      out.set("src/platform/use-cell.ts", kitFile("react", "src/platform/use-cell.ts"));
   }
   out.set("src/logger.ts", kitFile("react", "src/logger.ts"));
   // The ROOT boundary sits OUTSIDE App.tsx, so it can't reuse the app-shell's
@@ -634,7 +684,10 @@ export function generateReactFromContract(
   const themeFonts = prepareThemeFonts(host.theme, pack.manifest.name);
   out.set(
     "src/main.tsx",
-    withFontImports(renderMain(pack, routerBasename, authUi, routeReads.length > 0), themeFonts),
+    withFontImports(
+      renderMain(pack, routerBasename, authUi, routeReads.length > 0, i18nEnabled),
+      themeFonts,
+    ),
   );
   // Explicit pages with non-conventional names need
   // to register their import + route in App.tsx so React Router
@@ -651,13 +704,14 @@ export function generateReactFromContract(
   const navGates = navLinkGates(ui, authUi);
   // The `frame:` clauses: the ui's own replaces the default shell, an area's
   // becomes a layout route of its own (`frames-emitter.ts`).
-  const walkedFrames = walkFrames(ui, pack, contractUi.components, i18nEnabled, navGates);
+  const walkedFrames = walkFrames(ui, pack, contractUi.components, i18nEnabled, navGates, reach);
   const uiFrame = walkedFrames.find((f) => f.key === "");
   for (const [path, content] of emitExternFrames(ui, {
     authUi,
     i18nEnabled,
     sourceLocale: host.sourceLocale,
     routerPackage: ROUTER_PACKAGE,
+    ...(reach ? { reach } : {}),
   })) {
     out.set(path, content);
   }
@@ -667,6 +721,7 @@ export function generateReactFromContract(
       name: f.name.replace(/Layout$/, ""),
       usesNavigate: f.usesNavigate,
       usesCurrentUser: f.usesCurrentUser,
+      visitors: f.visitors,
       storeDecls: f.storeDecls,
       routes: extraRouteSplit.areaFrames.get(f.key) ?? [],
       frameJsx: f.jsx,
@@ -677,7 +732,14 @@ export function generateReactFromContract(
       ),
     }));
   // An area's `subframe:` is a layout route inside the frame that wraps its pages.
-  const walkedSubframes = walkSubframes(ui, pack, contractUi.components, i18nEnabled, navGates);
+  const walkedSubframes = walkSubframes(
+    ui,
+    pack,
+    contractUi.components,
+    i18nEnabled,
+    navGates,
+    reach,
+  );
   const subframeShell = {
     layouts: walkedSubframes.map((s) => ({
       name: s.name,
@@ -685,6 +747,7 @@ export function generateReactFromContract(
       jsx: s.jsx,
       usesNavigate: s.usesNavigate,
       usesCurrentUser: s.usesCurrentUser,
+      visitors: s.visitors,
       storeDecls: s.storeDecls,
     })),
     routes: extraRouteSplit.subframed.flatMap((g) => g.routes),
@@ -750,8 +813,14 @@ export function generateReactFromContract(
     ui,
     pageCtx,
     authUi,
-    defaultNavSections(scaffoldedAggregates, scaffoldedWorkflows, ui.pages, authUi),
-    { nameLabelKeys: true },
+    defaultNavSections(
+      scaffoldedAggregates,
+      scaffoldedWorkflows,
+      ui.pages,
+      authUi,
+      reach?.frames.has("") ?? false,
+    ),
+    { nameLabelKeys: true, visitors: reach?.frames.has("") ?? false },
   );
 
   // The aggregates whose api serves a create, read off the contract's
@@ -796,16 +865,21 @@ export function generateReactFromContract(
         notFoundJsx: uiFrame.notFoundJsx,
         usesNavigate: uiFrame.usesNavigate,
         usesCurrentUser: uiFrame.usesCurrentUser,
+        visitors: uiFrame.visitors,
         storeDecls: uiFrame.storeDecls,
       },
       subframeShell,
       orgSwitch !== undefined,
+      reach && { shell: reach.frames.has(""), liveVisitors: host.realtime.visitors },
     ),
   );
   if (livePack) out.set(PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX);
   if (orgSwitch) {
     out.set(REACT_TENANT_LIB_PATH, renderTenantModule(orgSwitch));
-    out.set(REACT_ORG_SWITCH_PATH, renderOrgSwitchModule(orgSwitch, i18nEnabled));
+    out.set(
+      REACT_ORG_SWITCH_PATH,
+      renderOrgSwitchModule(orgSwitch, i18nEnabled, reach !== undefined),
+    );
   }
   // The gateway's apps, when a page or layout renders `Apps {}`.
   if ([...out.values()].some((c) => c.includes('lib/apps"'))) {
@@ -820,11 +894,14 @@ export function generateReactFromContract(
   // `decimal.js` is conditional in the React package.json — only
   // pulled in when at least one served context uses a money field /
   // expression.  Mirrors the Hono backend's conditional dep gate.
-  // A page's money route parameter is read into a `Decimal` too.
+  // A page or store that spells a `Decimal` of its own (a money route
+  // parameter, a value object with an amount in a state) needs it too.
   const usesMoney =
     contractUsesMoney(contract, contextNames) ||
     uiUsesMoney(ui) ||
-    [...pages.values()].some((c) => c.includes('from "decimal.js"'));
+    [...(isBuiltinFrozenPack(pack.manifest.name) ? pages : out).values()].some((c) =>
+      c.includes('from "decimal.js"'),
+    );
   // Provenance surfaces the co-located lineage sibling on the wire (a
   // `provLineageSchema` field on the provenanced aggregate's response), so the
   // scaffold's `ProvenanceInfo` "?" disclosure has a typed lineage to read.
@@ -835,7 +912,7 @@ export function generateReactFromContract(
   // block (money already imports `z`) or, money-free, ships the standalone
   // provenance file.  Emitted only when something in the project uses either.
   // The form text-parse rule every form's request schema parses through.
-  out.set("src/lib/form-text.ts", formTextModuleTs("zod", livePack));
+  out.set("src/lib/form-text.ts", formTextModuleTs("zod", "number", livePack));
   if (usesMoney || usesProvenance) {
     let schemas = usesMoney ? REACT_LIB_SCHEMAS_MONEY_TS : "";
     if (usesProvenance) {
@@ -928,6 +1005,17 @@ export function generateReactFromContract(
   if ([...out.values()].some((c) => c.includes(REF_LABEL_MARKER))) {
     out.set(REACT_REF_LABEL_PATH, REACT_REF_LABEL);
   }
+  if ([...out.values()].some((c) => c.includes(SORT_HEADER_MARKER))) {
+    out.set(REACT_SORT_HEADER_PATH, REACT_SORT_HEADER);
+  }
+  const enums = renderEnumsModule(out.values(), emitCtx.walkerModel);
+  if (enums) out.set(REACT_ENUMS_PATH, enums);
+  // A `long` has its JSON form from this module, so the entry loads it first.
+  if (holdsLong(ui) || [...out.values()].some((c) => /"\.[./]*(?:\/lib)?\/long"/.test(c))) {
+    out.set("src/lib/long.ts", LONG_MODULE_TS);
+    out.replace("src/lib/form-text.ts", formTextModuleTs("zod", "digits", livePack));
+    out.replace("src/main.tsx", `import "./lib/long";\n${out.get("src/main.tsx")}`);
+  }
   emitShellFiles(pack, out, {
     brand: brandTokens(host.theme),
     fontFamily: host.theme?.fontFamily,
@@ -960,9 +1048,8 @@ export function generateReactFromContract(
 // ---------------------------------------------------------------------------
 // index.html shell — page metadata + favicon projection.
 //
-// Picks the route-`/` page (or the first page when no `/` page is
-// declared) as the source of static SEO metadata.  Falls back to the
-// deployable's own name when the chosen page declares no title.
+// The landing page (`landingPage`) is the source of the static title and metadata;
+// any other page declaring metadata is refused (`loom.page-metadata-misplaced`).
 //
 // The favicon path on the deployable is platform-neutral text — the
 // generator emits the path verbatim into `<link rel="icon" href="…">`.
@@ -983,7 +1070,7 @@ interface IndexHtmlVM {
 }
 
 function prepareIndexHtmlVM(host: FrontendHost, ui: UiIR, i18nEnabled: boolean): IndexHtmlVM {
-  const page = pickMetadataPage(ui.pages);
+  const page = landingPage(ui.pages);
   // Fallback order: the landing page's own static `title:`, then the SYSTEM
   // name, then the deployable's.  The deployable name is an infrastructure
   // identifier (`webApp`) — it named the browser tab of every scaffolded app,
@@ -1007,16 +1094,6 @@ function prepareIndexHtmlVM(host: FrontendHost, ui: UiIR, i18nEnabled: boolean):
     canonical: metadata?.canonical,
     favicon: host.favicon,
   };
-}
-
-/** Pick the page whose metadata projects into the shell.  The
- *  route-`/` page wins when one exists (it's what the user lands on
- *  cold); otherwise the first declared page is the natural pick (the
- *  scaffold-synthesised `Home` page lives there for scaffolded
- *  UIs).  Returns undefined when the ui has no pages — index.html
- *  then falls back to the system-name title with no meta tags. */
-function pickMetadataPage(pages: PageIR[]): PageIR | undefined {
-  return pages.find((p) => p.route === "/") ?? pages[0];
 }
 
 /** Extract a string title from a page's title expression, when the
@@ -1066,10 +1143,27 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
         wire: p.wire,
         type: p.type,
       })),
-      returnType: op.responseType,
+      returnType: recordRefsToEntities(op.responseType),
     });
   });
   return [...reads.values()];
+}
+
+/** The records among `names` that belong to no aggregate or part, so no
+ *  aggregate module holds their schema, each named without its `Response`
+ *  suffix.  A record names no other hand-written record. */
+function handWrittenRecords(
+  contract: FrontendContract,
+  names: ReadonlySet<string>,
+): Pick<ContractProjection, "name" | "fields">[] {
+  const { records, responses } = contract.wire;
+  return [...names].flatMap((name) => {
+    if (responses.some((r) => r.entity === name)) return [];
+    const record = records.find(
+      (r) => !r.generic && (r.name === name || r.name === `${name}Response`),
+    );
+    return record ? [{ name, fields: record.fields }] : [];
+  });
 }
 
 /** The writes the actions of `hosts` await that go out through `routes.ts`, one

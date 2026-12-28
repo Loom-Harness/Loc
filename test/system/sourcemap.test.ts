@@ -94,7 +94,7 @@ system SourceMapDemo {
       // fragment()'s uniqueness rule then honestly skips BOTH — wiping every
       // workflow region there (observed live when this fixture first used a
       // copy of confirmOrder's body).
-      workflow archiveOrder transactional {
+      workflow archiveOrder transactional: default {
         create(productId: Product id) {
           let product = Product.get(productId)
           send DiscontinueProduct { id: product.id }
@@ -417,7 +417,7 @@ describe("debug/sourcemap.json", () => {
           if (!targetCol) continue;
           const row = rows[target[0] - 1]!;
           const text = row.slice(targetCol[0] - 1, targetCol[1] - 1);
-          if (/\b(Ids|DomainError)\./.test(row)) after++;
+          if (/\b(?:(?:Ids|DomainError)\.|checkedInt\()/.test(row)) after++;
           const count = (ch: string): number => text.split(ch).length;
           const whole =
             text.length === targetCol[1] - targetCol[0] &&

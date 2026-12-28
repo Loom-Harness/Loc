@@ -2,6 +2,7 @@
 [factory-let].bypassCaps
 [if-let].findMethod
 [if].elseBody
+[if].overEnum — only a `match` written over an enum value, which a frozen target refuses
 [not-found].detail
 [not-found].subject
 [op-call].fromRecord

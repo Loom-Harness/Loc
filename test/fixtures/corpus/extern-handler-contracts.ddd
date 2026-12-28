@@ -27,7 +27,7 @@ system ExternHandlerContracts {
       command Ask { sku: string, level: Level, price: Price }
       response AsOrderResultResult { n: int }
       event Counted { order: Order id }
-      projection Totals keyed by order {
+      projection Totals key: order {
         order: Order id
         count: int
         on(c: Counted) { count := 1 }

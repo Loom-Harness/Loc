@@ -103,10 +103,12 @@ import { wirePackChromeImport } from "./render-primitive.js";
 import { readPartValue, viewOverAnswer } from "./shared/api-answer.js";
 import { describeReceiver, positionalArgs } from "./shared/args.js";
 import { wholeListFact } from "./shared/whole-list.js";
+import { STORE_NOW, type StateNow, withinAction } from "./state-now.js";
 import type {
   ChildSlot,
   DataBinding,
   InterpolationAbsence,
+  LiveWalkerSeams,
   RenderPosition,
   WalkerTarget,
   WalkScope,
@@ -486,6 +488,10 @@ export function walkBody(
   storeReserved: ReadonlySet<string> | undefined = undefined,
   /** See `WalkEnv.awaiting`. */
   awaiting: ReadonlyMap<string, string[]> = new Map(),
+  /** See `WalkEnv.visitors`. */
+  visitors = false,
+  /** See `WalkEnv.stateNow`. */
+  stateNow: StateNow | undefined = undefined,
 ): WalkResult {
   const apiParamNames = new Map<string, string>();
   for (const p of apiParams) apiParamNames.set(p.name, p.apiName);
@@ -501,7 +507,9 @@ export function walkBody(
     pageRoutes,
     navGates,
     awaiting,
+    ...(stateNow !== undefined ? { stateNow } : {}),
     authUi,
+    ...(visitors ? { visitors } : {}),
     i18nPrefix,
     usedParams: new Set(),
     usesNavigate: false,
@@ -636,6 +644,14 @@ export interface WalkEnv {
   stateNames: ReadonlySet<string>;
   /** The page's actions and what a run of each awaits (`awaitingActions`). */
   awaiting?: ReadonlyMap<string, string[]>;
+  /** What an action reads as it is at that moment (`state-now.ts`).  Unset on a
+   *  target whose state is read in place, and on a frozen pack. */
+  stateNow?: StateNow;
+  /** Set while the statements of an action render. */
+  inAction?: boolean;
+  /** Set in a store's own module, which binds no store action: a call goes
+   *  through the store it names. */
+  storeCallNow?: { readonly own: string; render(store: string, action: string): string };
   /** Page/component `derived` binding names.  A body ref to one resolves
    *  to the hoisted computed (read with the same per-framework idiom as a
    *  state read — React bare, Vue `.value` in handler, Angular `()`); the
@@ -670,6 +686,9 @@ export interface WalkEnv {
    *  operation's `requires` predicate is currentUser-only (the action-level
    *  mirror of the page `requires` guard).  False → no button is gated. */
   authUi: boolean;
+  /** Somebody who is not signed in can have this body on screen (`visitorReach`,
+   *  `src/ir/plan/public-pages.ts`): the `currentUser` its host binds may be null. */
+  visitors?: boolean;
   apiParamNames: ReadonlyMap<string, string>;
   /** Lambda params bound in the current sub-walk
    *  (source-side name → emitted JS name).  `Column("ID", o => o.id)`
@@ -1028,6 +1047,8 @@ export interface OperationFormState extends FormStateBase {
    *  `<Agg>Response`) — the `record` prop annotation.  Present iff
    *  `recordVar` is. */
   recordType?: string;
+  /** The loaded record the form acts on, as the page names it. */
+  record?: string;
   /** Present iff the operation carries a `when` state gate — the trigger
    *  queries the backend's `GET /{id}/can_<op>` companion and is disabled
    *  while it answers `allowed: false`.  Absent ⇒ no probe query, output
@@ -1147,6 +1168,8 @@ export function walk(
       }
       if (expr.lit === "bool") return ctx.target.renderInterpolation(expr.value);
       if (expr.lit === "null") return ctx.target.renderInterpolation("null");
+      if (expr.lit === "now")
+        return ctx.target.renderInterpolation(ctx.target.exprLiteral(expr.lit, expr.value));
       return ctx.target.renderInterpolation(expr.value);
     case "ref":
       // Refs to a lambda-bound param resolve to its
@@ -1561,8 +1584,9 @@ function wireTsOfActionParam(action: ActionIR): string | undefined {
     case "guid":
       return "string";
     case "int":
-    case "long":
       return "number";
+    case "long":
+      return "bigint";
     case "bool":
       return "boolean";
     default:
@@ -1984,6 +2008,10 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
             `store: ${ctx.target.framework} not yet implemented (\`${expr.storeName}.${expr.name}\` read)`,
           );
         }
+        if (ctx.inAction && ctx.stateNow && ctx.target.renderStoreFieldNow) {
+          recordStoreUse(ctx, expr.storeName, STORE_NOW);
+          return ctx.target.renderStoreFieldNow({ storeName: expr.storeName, field: expr.name });
+        }
         recordStoreUse(ctx, expr.storeName, expr.name);
         return storeFieldReadUseSite(ctx, expr.storeName, expr.name);
       }
@@ -1999,11 +2027,15 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
           field: { name: expr.name, type: { kind: "primitive" as const, name: "string" as const } },
           name: expr.name,
         };
+        if (ctx.inAction && ctx.stateNow?.cells.has(expr.name) && ctx.target.renderStateNow)
+          return ctx.target.renderStateNow(expr.name);
         return ctx.target.renderStateRead(stateRef, "handler");
       }
       // A `derived` binding — read like a state field (handler position),
       // no `usesState` (hoisted as a computed, not `useState`).
       if (ctx.derivedNames.has(expr.name)) {
+        const now = ctx.inAction ? ctx.stateNow?.derived.get(expr.name) : undefined;
+        if (now) return `(${emitExpr(now, ctx)})`;
         return renderDerived(ctx, expr.name, "handler");
       }
       if (ctx.paramNames.has(expr.name)) {
@@ -2031,6 +2063,14 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
       // Last, after the name-scoped lookups above, so a state / param / shell
       // local of the same name still wins (lowering already shadows it too).
       if (expr.refKind === "enum-value") return ctx.target.exprLiteral("string", expr.name);
+      // The session user itself, as in `currentUser != null`.
+      if (expr.refKind === "current-user") {
+        const live = ctx.target as typeof ctx.target & Partial<LiveWalkerSeams>;
+        if (live.renderCurrentUser) {
+          ctx.usesCurrentUser = true;
+          return live.renderCurrentUser();
+        }
+      }
       return `/* unresolved: ${expr.name} */ undefined`;
     case "binary": {
       const left = emitExpr(expr.left, ctx);
@@ -2146,7 +2186,12 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
       // Implicit-string-concat in page bodies (`"Active: " + count`) injects a
       // `convert` IR node around the non-string operand; the leaf emits the
       // per-language cast (`String(x)` on JS, `string x` on F#).
-      return ctx.target.exprConvert(emitExpr(expr.value, ctx), expr.target, expr.from);
+      return ctx.target.exprConvert(
+        emitExpr(expr.value, ctx),
+        expr.target,
+        expr.from,
+        expr.optional,
+      );
     case "paren":
       // Explicit grouping — `(a + b) * c`.  Every walker target embeds a
       // language that groups with round brackets (JS, F#, Dart), so this needs
@@ -2437,6 +2482,13 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
         expr.fields.map((f) => ({ name: f.name, value: emitExpr(f.value, ctx) })),
       )})`;
     case "action-ref": {
+      // `x => ship(x.id)`: a lambda's body calls the action.  A handler slot
+      // binds a call with arguments itself, so one here is always a lambda's.
+      if (expr.callArgs && !expr.storeName) {
+        ctx.usedActions?.add(expr.actionName);
+        const args = expr.callArgs.map((a) => emitArgument(a, ctx)).join(", ");
+        return `${targetIdent(ctx, expr.actionName)}(${args})`;
+      }
       // A bare handler reference in VALUE position (`onClick: myAction`).  The
       // primitives that take a handler slot resolve this themselves; reaching
       // here means it is being used as a value, so emit the bound local — the
@@ -2522,6 +2574,10 @@ function declaredValueObject(
  *  statements.  emit / call statements fall through to a comment —
  *  the frontend doesn't run domain logic. */
 export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
+  return withinAction(ctx, true, () => stmtText(stmt, ctx));
+}
+
+function stmtText(stmt: StmtIR, ctx: WalkContext): string {
   switch (stmt.kind) {
     case "assign": {
       const seg = stmt.target.segments;
@@ -2558,7 +2614,7 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
           field: { name: root, type: { kind: "primitive" as const, name: "string" as const } },
           name: root,
         };
-        const rootRead = ctx.target.renderStateRead(stateRef, "handler");
+        const rootRead = stateRootNow(root, ctx) ?? ctx.target.renderStateRead(stateRef, "handler");
         const read = seg.length === 1 ? rootRead : [rootRead, ...seg.slice(1)].join(".");
         const rhs = emitExpr(stmt.value, ctx);
         // Collection target → append / remove-by-value (immutable; the
@@ -2569,8 +2625,10 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
           ? stmt.kind === "add"
             ? `[...${read}, ${rhs}]`
             : `${read}.filter((__v) => __v !== ${rhs})`
-          : `${read} ${stmt.kind === "add" ? "+" : "-"} ${rhs}`;
-        return stateWrite(seg, value, ctx);
+          : ctx.stateNow && isMoney(stmt.elementType)
+            ? `Decimal.${stmt.kind === "add" ? "add" : "sub"}(${read}, ${rhs})`
+            : `${read} ${stmt.kind === "add" ? "+" : "-"} ${rhs}`;
+        return stateWrite(seg, value, ctx, true);
       }
       return unsupportedPageStmt(
         `'${stmt.kind === "add" ? "+=" : "-="}' on '${seg.join(".")}'`,
@@ -2603,8 +2661,12 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
             `store: ${ctx.target.framework} not yet implemented (\`${stmt.store}.${stmt.name}()\` call)`,
           );
         }
-        recordStoreAction(ctx, stmt.store, stmt.name, stmt.awaits);
+        if (!ctx.storeCallNow) recordStoreAction(ctx, stmt.store, stmt.name, stmt.awaits);
         const callArgs = stmt.args.map((a) => emitArgument(a, ctx)).join(", ");
+        if (ctx.storeCallNow) {
+          if (stmt.store !== ctx.storeCallNow.own) recordStoreUse(ctx, stmt.store, STORE_NOW);
+          return `${ctx.storeCallNow.render(stmt.store, stmt.name)}(${callArgs});`;
+        }
         // Use-site call form is per-frontend (see the expr-position twin
         // above): React → bound local `clear(args)`; Angular → injected member
         // `this.cart.clear(args)`.
@@ -2805,14 +2867,15 @@ function emitVariantMatch(
     // definite `string`.  Coerce with the same `id ?? ""` idiom the
     // delete-button confirm handler uses — on a detail page the id is
     // always present at runtime, so the fallback never fires.
-    // An instance named by something only the action sees (its parameter, a `let`) cannot be read where
+    // An instance named by something only the action sees (its parameter, a `let`, the state it
+    // has just changed) cannot be read where
     // the hook is hoisted, so the call binds the per-call hook and hands it the record.
     let perCall = false;
     if (detected.instanceId) {
       walkExprDeep(detected.instanceId, (e) => {
         if (e.kind !== "ref") return;
         if (ctx.lambdaParams.has(e.name)) perCall = true;
-        if (e.refKind === "let" && isReferencePair(ctx)) perCall = true;
+        if (isReferencePair(ctx) && !ctx.paramNames.has(e.name)) perCall = true;
       });
     }
     // A draft names its record when the button is pressed, so one hook serves
@@ -2943,9 +3006,31 @@ function emitVariantMatch(
  *  target whose nested-write idiom differs (Vue refs mutate in place)
  *  revisits this seam when its walker integration lands.  The trailing
  *  `;` is statement-position context. */
-function stateWrite(seg: readonly string[], valueJs: string, ctx: WalkContext): string {
+function stateWrite(
+  seg: readonly string[],
+  valueJs: string,
+  ctx: WalkContext,
+  /** The value is built from the state's own (`+=`, `-=`). */
+  fromOwn = false,
+): string {
   ctx.usesState = true;
   const root = seg[0]!;
+  // A change that builds on the state's own value builds on the one it has now:
+  // the cell's, or the one React hands the setter's updater.
+  if (ctx.stateNow && ctx.target.renderStateUpdate && (fromOwn || seg.length > 1)) {
+    const now = stateRootNow(root, ctx) ?? root;
+    let value = valueJs;
+    for (let i = seg.length - 1; i >= 1; i--) {
+      value = `{ ...${[now, ...seg.slice(1, i)].join(".")}, ${seg[i]!}: ${value} }`;
+    }
+    const cell = now !== root;
+    if (!cell)
+      return `${ctx.target.renderStateUpdate(root, seg.length > 1 ? `(${value})` : value)};`;
+    return `${ctx.target.renderStateWrite(
+      { field: { name: root, type: { kind: "primitive", name: "string" } }, name: root },
+      value,
+    )};`;
+  }
   // Single-segment write delegates to the target's setter/assignment;
   // a multi-segment (nested) write goes through the dedicated seam,
   // since the idiom diverges (React immutable spread vs Vue/Svelte
@@ -2959,6 +3044,13 @@ function stateWrite(seg: readonly string[], valueJs: string, ctx: WalkContext): 
   }
   return `${ctx.target.renderNestedStateWrite(seg, valueJs)};`;
 }
+
+/** The current value of the state `root`, when the action asks its cell. */
+function stateRootNow(root: string, ctx: WalkContext): string | undefined {
+  return ctx.stateNow?.cells.has(root) ? ctx.target.renderStateNow?.(root) : undefined;
+}
+
+const isMoney = (t: TypeIR): boolean => t.kind === "primitive" && t.name === "money";
 
 function unsupportedPageStmt(what: string, why: string): never {
   throw new Error(`react: unsupported ${what} in a page event handler — ${why}.`);

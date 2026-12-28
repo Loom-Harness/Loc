@@ -32,7 +32,7 @@ system MaskHandlerResults {
       commandHandler XTake(cmd: XTake): Employee extern;
       query Either { id: Employee id }
       queryHandler Either(q: Either): Employee or Gone { let e = Employee.get(q.id) return e }
-      workflow Lookup transactional {
+      workflow Lookup transactional: default {
         create(id: Employee id): Employee or Gone { let e = Employee.get(id) return e }
       }
     }

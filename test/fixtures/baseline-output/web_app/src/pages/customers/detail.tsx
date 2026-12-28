@@ -119,7 +119,7 @@ function UpdateCustomerDialog({ mutation, id, record }: { mutation: ReturnType<t
 }
 
 export default function CustomerDetail() {
-  const { id } = useParams<{ id: string }>();
+  const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const customer = useCustomerById(id);
   const deleteCustomer = useDeleteCustomer();

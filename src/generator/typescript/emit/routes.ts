@@ -1,4 +1,8 @@
-import { DEFAULT_BODY_LIMIT, DEFAULT_UPLOAD_LIMIT } from "../../../ir/plan/body-limit.js";
+import {
+  DEFAULT_BODY_LIMIT,
+  DEFAULT_UPLOAD_LIMIT,
+  LARGEST_UPLOAD_LIMIT,
+} from "../../../ir/plan/body-limit.js";
 import type { PartnerLinkPlan } from "../../../ir/plan/cross-org-emit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
 import {
@@ -197,11 +201,11 @@ function renderTestMemberRoute(
  *  registers neither, so it has no way to move time. */
 function renderTestClockRoute(
   usingMikro: boolean,
-  timerTables: readonly string[],
+  timerResets: readonly string[],
   noMigrator: boolean,
 ): string[] {
-  const clear = timerTables.map((t) => {
-    const statement = JSON.stringify(`delete from ${t}`);
+  const clear = timerResets.map((sql) => {
+    const statement = JSON.stringify(sql);
     return usingMikro
       ? `        await db.getConnection().execute(${statement});`
       : noMigrator
@@ -286,7 +290,7 @@ function renderTestResetRoute(
   /** The project ships no migrator module (it owns no migrations): the reset
    *  runs on the handle it was given. */
   noMigrator = false,
-  testClock?: { timerTables: readonly string[] },
+  testClock?: { timerResets: readonly string[] },
   testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
   testMembers?: { database: string | undefined },
 ): string[] {
@@ -382,7 +386,7 @@ function renderTestResetRoute(
         : ["      return targets;", noMigrator ? "      })();" : "      });"]),
     `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "resetWire"))}(targets.length), 200);`,
     "    });",
-    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables, noMigrator) : []),
+    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerResets, noMigrator) : []),
     ...(testDelivery?.settle
       ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
       : []),
@@ -425,7 +429,7 @@ export function renderHttpIndex(
     opensWork?: boolean;
     /** The model's tests move time (`advance`): the test-clock hook is
      *  registered beside the reset, under the same opt-in. */
-    testClock?: { timerTables: readonly string[] };
+    testClock?: { timerResets: readonly string[] };
     /** The model's tests settle or fail a send: those hooks, under the reset's
      *  opt-in.  \`outbox\` is false on a deployable with no durable delivery. */
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
@@ -777,8 +781,8 @@ export function renderHttpIndex(
       ? [
           // PG unique_violation, read through drizzle's wrapper exactly as the
           // aggregate router reads it (SQLSTATE on `err` OR on `err.cause`).
-          `    if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505")) {`,
-          `      ${renderHonoBaseLogCall("disallowed", `message: (err as { constraint?: string }).constraint ?? (err as { cause?: { constraint?: string } }).cause?.constraint ?? "unique_violation", status: ${rootUniquenessStatus}`)}`,
+          `    if (${T.sqlState}(err) === "23505") {`,
+          `      ${renderHonoBaseLogCall("disallowed", `message: ${T.violatedConstraint}(err) ?? "unique_violation", status: ${rootUniquenessStatus}`)}`,
           '      recordDomainFault("disallowed");',
           `      return problem(${rootUniquenessStatus}, ${JSON.stringify(wireTitle("unique-conflict"))}, ${JSON.stringify(wireFixedDetail("unique-conflict"))}, ${JSON.stringify(wireCode("unique-conflict"))});`,
           "    }",
@@ -916,6 +920,10 @@ export function renderHttpIndex(
       ...(fileUpload
         ? [
             `  const maxUpload = Number(process.env.${RUNTIME_ENV.maxUploadBytes} ?? ${DEFAULT_UPLOAD_LIMIT});`,
+            // `!(… <= …)` also refuses text that is no number, which would lift the limit.
+            `  if (!(maxUpload <= ${LARGEST_UPLOAD_LIMIT})) {`,
+            `    throw new Error(\`${RUNTIME_ENV.maxUploadBytes} must be a number of bytes up to ${LARGEST_UPLOAD_LIMIT}: a file's size is a 32-bit integer. Got "\${process.env.${RUNTIME_ENV.maxUploadBytes}}".\`);`,
+            "  }",
             '  app.use("*", limitBody((path) => (path === "/files" || path === "/api/files" ? maxUpload : maxBody)));',
           ]
         : ['  app.use("*", limitBody(() => maxBody));']),

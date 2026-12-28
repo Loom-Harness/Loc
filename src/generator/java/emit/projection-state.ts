@@ -61,7 +61,7 @@ function correlationField(proj: ProjectionIR): FieldIR {
   return f;
 }
 
-/** The correlation field's id class (`OrderId`) — always id-shaped (`keyed by`
+/** The correlation field's id class (`OrderId`) — always id-shaped (`key:`
  *  is required and names an id-typed field, enforced by IR validation). */
 export function projectionCorrIdClass(proj: ProjectionIR): string {
   const t = correlationField(proj).type;

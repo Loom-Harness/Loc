@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // The node backend's importable symbols, as `ref()` markers.  Interpolate one
-// — `new ${T.PgBoss}(…)` — and the module's finalizer (`TsOutputMap` →
+// — `new ${T.Redis}(…)` — and the module's finalizer (`TsOutputMap` →
 // `finalizeTsModule`) spells it and derives its import.  A project module is
 // named from the project root (`~/domain/ids`); the finalizer makes the
 // specifier relative to the importing file.  `TT` holds the same symbols for
@@ -25,11 +25,10 @@ import {
 } from "./layout.js";
 
 const TS_SYM = {
-  PgBoss: tsNamed("pg-boss", "PgBoss"),
   startRelayLoop: tsNamed(outboxModule("relay-loop"), "startRelayLoop"),
   backoffMs: tsNamed(outboxModule("relay-loop"), "backoffMs"),
-  CronBoss: tsNamed(schedulerModule("cron-boss"), "CronBoss"),
-  createInProcessCronBoss: tsNamed(schedulerModule("cron-boss"), "createInProcessCronBoss"),
+  createCronTick: tsNamed(schedulerModule("cron-tick"), "createCronTick"),
+  scheduledAtOrBefore: tsNamed(schedulerModule("cron-tick"), "scheduledAtOrBefore"),
   installTestClock: tsNamed(NODE_MODULES.testClock, "installTestClock"),
   advanceTestClock: tsNamed(NODE_MODULES.testClock, "advanceTestClock"),
   resetTestClock: tsNamed(NODE_MODULES.testClock, "resetTestClock"),
@@ -38,7 +37,6 @@ const TS_SYM = {
   failSends: tsNamed(NODE_MODULES.testFaults, "failSends"),
   clearSendFaults: tsNamed(NODE_MODULES.testFaults, "clearSendFaults"),
   createIntervalTick: tsNamed(schedulerModule("interval-tick"), "createIntervalTick"),
-  CronExpressionParser: tsNamed("cron-parser", "CronExpressionParser"),
   Ids: tsNamespace(barrel("ids"), "Ids"),
   AuditEntry: tsNamed(NODE_MODULES.entityHistory, "AuditEntry"),
   AuditEntryResponse: tsNamed(NODE_MODULES.entityHistory, "AuditEntryResponse"),
@@ -75,7 +73,6 @@ const TS_SYM = {
   migrate: tsNamed(NODE_MODULES.migrate, "migrate"),
   asMigrator: tsNamed(NODE_MODULES.migrate, "asMigrator"),
   requireRuntimeRole: tsNamed(NODE_MODULES.migrate, "requireRuntimeRole"),
-  grantRuntimeSchema: tsNamed(NODE_MODULES.migrate, "grantRuntimeSchema"),
   schemaGaps: tsNamed(NODE_MODULES.migrate, "schemaGaps"),
   runSeeds: tsNamed(NODE_MODULES.seed, "runSeeds"),
   eq: tsNamed("drizzle-orm", "eq"),
@@ -95,7 +92,9 @@ const TS_SYM = {
   isNull: tsNamed("drizzle-orm", "isNull"),
   and: tsNamed("drizzle-orm", "and"),
   MikroLockMode: tsNamed("@mikro-orm/core", "LockMode"),
-  NoopDomainEventDispatcher: tsNamed(barrel("events"), "NoopDomainEventDispatcher"),
+  // From the module that declares it: a context's `events` may declare an event of
+  // this name, which hides the value it re-exports.
+  NoopDomainEventDispatcher: tsNamed(NODE_MODULES.hostEvents, "NoopDomainEventDispatcher"),
   createInProcessDispatcher: tsNamed(NODE_MODULES.workflows, "createInProcessDispatcher"),
   createOutboxDispatcher: tsNamed(NODE_MODULES.workflows, "createOutboxDispatcher"),
   startOutboxRelay: tsNamed(NODE_MODULES.workflows, "startOutboxRelay"),
@@ -173,6 +172,8 @@ const TS_SYM = {
   randomUUID: tsNamed("node:crypto", "randomUUID"),
   databaseUnavailable: tsNamed(obsModule("database"), "databaseUnavailable"),
   refusedCommit: tsNamed(NODE_MODULES.refusedCommit, "refusedCommit"),
+  sqlState: tsNamed(NODE_MODULES.sqlState, "sqlState"),
+  violatedConstraint: tsNamed(NODE_MODULES.sqlState, "violatedConstraint"),
   wasRefused: tsNamed(NODE_MODULES.refusedCommit, "wasRefused"),
   mayHaveEffects: tsNamed(NODE_MODULES.refusedCommit, "mayHaveEffects"),
   requestLog: tsNamed(obsModule("als"), "requestLog"),
@@ -225,6 +226,8 @@ const TS_SYM = {
   storedDecimal: tsNamed(NODE_MODULES.storedNumbers, "storedDecimal"),
   finite: tsNamed(NODE_MODULES.storedNumbers, "finite"),
   storable: tsNamed(NODE_MODULES.storedNumbers, "storable"),
+  checkedInt: tsNamed(NODE_MODULES.integers, "checkedInt"),
+  checkedLong: tsNamed(NODE_MODULES.integers, "checkedLong"),
   AggregateNotFoundError: tsNamed(NODE_MODULES.errors, "AggregateNotFoundError"),
   ConcurrencyError: tsNamed(NODE_MODULES.errors, "ConcurrencyError"),
   SavePreconditionError: tsNamed(NODE_MODULES.errors, "SavePreconditionError"),
@@ -257,6 +260,7 @@ const TS_SYM = {
   readPart: tsNamed(NODE_MODULES.problemDetails, "readPart"),
   answerProblem: tsNamed(NODE_MODULES.wire, "answerProblem"),
   moneySchema: tsNamed(NODE_MODULES.libSchemas, "moneySchema"),
+  longSchema: tsNamed(NODE_MODULES.long, "longSchema"),
   JsonValue: tsNamed(NODE_MODULES.jsonValue, "JsonValue"),
   Events: tsNamespace(barrel("events"), "Events"),
   raw: tsNamed("@mikro-orm/core", "raw"),

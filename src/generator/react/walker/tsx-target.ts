@@ -29,11 +29,7 @@ import { routeHookName, routeWriteHookName } from "../../_frontend/routes-module
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
 import type { DetectedApiCall } from "../../_walker/api-hook-detector.js";
-import {
-  jsExprLeavesFor,
-  renderJsAbsentOrdering,
-  renderJsMoneyBinary,
-} from "../../_walker/js-expr-leaves.js";
+import { renderJsAbsentOrdering, renderJsMoneyBinary } from "../../_walker/js-expr-leaves.js";
 import {
   defaultInitForJs,
   escapeJsFamilyText,
@@ -58,7 +54,7 @@ import type {
   StateRef,
   VariantMatchSpec,
 } from "../../_walker/target.js";
-import { componentRef, externFunctionRef, R } from "../react-symbols.js";
+import { componentRef, externFunctionRef, R, storeHookRef } from "../react-symbols.js";
 import {
   admitsBothAbsences,
   isJson,
@@ -67,7 +63,8 @@ import {
   startsEmpty,
 } from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
-import { reactStateSetter } from "./state-setter.js";
+import { reactLeavesFor } from "./long-leaves.js";
+import { reactStateNow, reactStateSetter } from "./state-setter.js";
 
 /** The clock read `now()` renders as. */
 export const CLOCK_READ_JS = "new Date().toISOString()";
@@ -132,7 +129,7 @@ export function asExpression(rendered: string): string {
   return rendered.startsWith("{") && rendered.endsWith("}") ? `<>${rendered}</>` : rendered;
 }
 
-const LEAVES = jsExprLeavesFor(R.Decimal);
+const LEAVES = reactLeavesFor(R.Decimal);
 
 export const tsxTarget: LiveWalkerTarget = {
   framework: "react",
@@ -198,7 +195,7 @@ export const tsxTarget: LiveWalkerTarget = {
 
   importedCallee(name, extern) {
     if (extern) return externFunctionRef(name);
-    return name === "toast" ? R.toast : name === "signOut" ? R.signOut : undefined;
+    return name === "toast" || name === "signOut" || name === "signIn" ? R[name] : undefined;
   },
 
   /** `setStep(value)` — the `set<Pascal>` convention React's
@@ -209,6 +206,12 @@ export const tsxTarget: LiveWalkerTarget = {
     const setter = reactStateSetter(name);
     return `${setter}(${value})`;
   },
+
+  renderStateNow: (name) => `${reactStateNow(name)}.current`,
+
+  renderStateUpdate: (name, value) => `${reactStateSetter(name)}((${name}) => ${value})`,
+
+  renderStoreFieldNow: (ref) => `${storeHookRef(ref.storeName)}.getState().${ref.field}`,
 
   /** Immutable nested update: build the spread inside-out, then call the
    *  root's setter — `setOrder({ ...order, shipping: { ...order.shipping,
@@ -246,17 +249,20 @@ export const tsxTarget: LiveWalkerTarget = {
     const setK = reactStateSetter(k);
     const setD = reactStateSetter(d);
     const q = JSON.stringify(field);
+    if (spec.asComponent) {
+      const onSort = `(key, dir) => { ${setK}(key); ${setD}(dir); }`;
+      return `<SortHeader field=${q} sortKey={${k}} sortDir={${d}} onSort={${onSort}}>${header}</SortHeader>`;
+    }
     const onClick =
       `() => { if (${k} === ${q}) { ${setD}(${d} === "asc" ? "desc" : "asc"); } ` +
       `else { ${setK}(${q}); ${setD}("asc"); } }`;
     const arrow = `{${k} === ${q} ? (${d} === "asc" ? " ↑" : " ↓") : ""}`;
-    const indicator = spec.quietArrow ? `<span aria-hidden="true">${arrow}</span>` : arrow;
     // A real `<button>` (not a `<span onClick>`) so the sort control is
     // keyboard-focusable and carries an implicit ARIA role — the a11y gates
     // (svelte-check `--fail-on-warnings`, axe) reject a clickable span.  The
     // style resets the native button chrome so it still reads as a header.
     const style = `{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }`;
-    return `<button type="button" style={${style}} onClick={${onClick}}>${header}${indicator}</button>`;
+    return `<button type="button" style={${style}} onClick={${onClick}}>${header}${arrow}</button>`;
   },
 
   /** Sort the rows array by the active `sortKey` column in `sortDir`
@@ -629,6 +635,10 @@ export const tsxTarget: LiveWalkerTarget = {
   renderLocaleSwitcher(_call, ctx) {
     addImport(ctx, "../lib/locale-switcher", "LocaleSwitcher");
     return "<LocaleSwitcher />";
+  },
+
+  renderCurrentUser() {
+    return "currentUser";
   },
 
   renderOrgSwitch(_call, ctx) {

@@ -62,7 +62,12 @@ system TransactionalWorkflowPostCommitDispatch {
       // The consumer: records the peer's balance as it reads it.
       workflow onDebit {
         a: Acct id
-        create(e: Debited) by e.acct {
+        create(e: Debited) by e.acct { }
+      }
+
+      // Runs on every debit; `onDebit` starts once per account.
+      workflow Journal {
+        on(e: Debited) {
           let p = Acct.get(e.peer)
           send CreateAudit { note: "debited", peerBalance: p.balance }
         }
@@ -70,7 +75,7 @@ system TransactionalWorkflowPostCommitDispatch {
 
       // Commits.  `s` is saved (and its `Debited` drained) inside the branch,
       // before `d` is credited.
-      workflow debitOnce transactional {
+      workflow debitOnce transactional: default {
         create(name: string, dst: Acct id) {
           if let s = Acct.find(Named(name)) {
             send DebitAcct { id: s.id, amount: 10, peer: dst }
@@ -81,7 +86,7 @@ system TransactionalWorkflowPostCommitDispatch {
 
       // Always rolls back: the same drain, then the overdraft's precondition
       // fails.
-      workflow debitThenOverdraw transactional {
+      workflow debitThenOverdraw transactional: default {
         create(name: string, dst: Acct id) {
           if let s = Acct.find(Named(name)) {
             send DebitAcct { id: s.id, amount: 10, peer: dst }
@@ -153,6 +158,7 @@ language Domain {
   term Acct { plural: Accts }
   term Audit { plural: Audits }
   term onDebit { plural: onDebits }
+  term Journal { plural: Journals }
   term debitOnce { plural: debitOnces }
   term debitThenOverdraw { plural: debitThenOverdraws }
 }

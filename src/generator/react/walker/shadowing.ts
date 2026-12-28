@@ -52,6 +52,7 @@ export function componentTags(
 const EFFECTS = [
   { effect: R.toast, name: "toast", as: "showToast" },
   { effect: R.signOut, name: "signOut", as: "endSession" },
+  { effect: R.signIn, name: "signIn", as: "startSignIn" },
 ] as const;
 
 /** `code`, not yet finalized, with each effect the model hides under its other
@@ -78,6 +79,7 @@ function freeName(name: string, model: ModelNames): string {
 const SHELL_FUNCTIONS = [
   { name: "t", as: "translate", from: /i18n"$/ },
   { name: "navigate", as: "goTo", from: undefined },
+  { name: "ariaSort", as: "ariaSortOf", from: /lib\/sort-header"$/ },
 ] as const;
 
 export interface ModelNames {
@@ -99,7 +101,15 @@ export function unshadowShell(source: string, moduleName: string, model: ModelNa
       `export default function ${moduleName}View(`,
     );
   }
-  for (const fn of SHELL_FUNCTIONS) {
+  // The enum label functions the page imports (`lib/enums.ts`).
+  const enumLabels = [...out.matchAll(/^import \{ (.*) \} from "[^"]*lib\/enums";$/gm)]
+    .flatMap(([, list]) => list!.split(", "))
+    .filter((name) => name.endsWith("Label"));
+  const shellNames = [
+    ...SHELL_FUNCTIONS,
+    ...enumLabels.map((name) => ({ name, as: `${name}Of`, from: /lib\/enums"$/ })),
+  ];
+  for (const fn of shellNames) {
     if (!namesIt(model, fn.name)) continue;
     const next = freeName(fn.as, model);
     let renamed = out;

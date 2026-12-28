@@ -25,7 +25,7 @@ system FoldInitialValuesSys {
 
       event ArticleViewed { articleRef: Article id }
 
-      projection ArticleStats keyed by articleRef {
+      projection ArticleStats key: articleRef {
         articleRef: Article id
         views: int
         spent: money

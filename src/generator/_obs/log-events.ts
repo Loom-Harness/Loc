@@ -128,6 +128,13 @@ export const LogEvents = {
     level: "error",
     fields: ["host", "path", "reason"],
   },
+  // `fetchOutside` did not fetch an address a user gave; `reason` is the refusal
+  // the adapter reads, `host` is absent when the address named none.
+  outsideFetchRefused: {
+    event: "outside_fetch_refused",
+    level: "warn",
+    fields: ["reason", "host"],
+  },
   // Sign-out could not revoke the refresh token at the IdP (unreachable, slow or
   // refused).  The browser is signed out; the token lives until it expires.
   authRevokeFailed: { event: "auth_revoke_failed", level: "warn", fields: ["reason"] },
@@ -177,6 +184,12 @@ export const LogEvents = {
   /** An event found no instance of its own tenant, while a row stored before
    *  instances carried a tenant holds its correlation key: that row is not
    *  resumed, so the event is dropped or starts a new instance. */
+  // A start event for a key that already has an instance.
+  instanceStartSkipped: {
+    event: "workflow_start_skipped",
+    level: "info",
+    fields: ["workflow", "event_type", "key"],
+  },
   instanceUnresumed: {
     event: "workflow_instance_unresumed",
     level: "warn",
@@ -340,6 +353,18 @@ export const LogEvents = {
     event: "delivery_tenant_blocked",
     level: "warn",
     fields: ["tenant_context", "delivery_id", "event_type"],
+  },
+  /** The operator put a parked delivery with no tenant back for the relay. */
+  parkedDeliveryRetried: {
+    event: "parked_delivery_retried",
+    level: "warn",
+    fields: ["delivery_id", "database", "event_type", "listener"],
+  },
+  /** The operator discarded a parked delivery with no tenant, for good. */
+  parkedDeliveryDiscarded: {
+    event: "parked_delivery_discarded",
+    level: "warn",
+    fields: ["delivery_id", "database", "event_type", "listener"],
   },
   /** The tenant purge job ran without `--confirm`: what it would delete from one
    *  database.  Fields as on `tenantPurged`. */

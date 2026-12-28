@@ -24,9 +24,10 @@ import { join } from "node:path";
 import pg from "pg";
 
 /** `source` with its elixir deployable re-targeted at node: the same model,
- *  generated on the backend whose migrations the SQL renderer writes. */
+ *  generated on the backend whose migrations the SQL renderer writes.  The design
+ *  pack is Phoenix's own; a node deployable without a ui refuses one. */
 export function onNode(source) {
-  const head = /(\bdeployable\s+\w+\s*\{[^{}]*?platform:\s*)elixir\b/;
+  const head = /(\bdeployable\s+\w+\s*\{[^{}]*?platform:\s*)elixir\b(\s+design:\s*\w+)?/;
   if (!head.test(source)) throw new Error("shared-schema: no `platform: elixir` deployable to re-target");
   return source.replace(head, "$1node");
 }

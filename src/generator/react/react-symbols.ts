@@ -5,7 +5,7 @@
 // that uses it lives.
 // ---------------------------------------------------------------------------
 
-import { lowerFirst } from "../../util/naming.js";
+import { kebabFile, lowerFirst, snake } from "../../util/naming.js";
 import type { PropNames } from "../_frontend/component-prop-type.js";
 import {
   componentImportSpecifier,
@@ -14,6 +14,7 @@ import {
 import { mapMarkers, ref, resolveMarkers } from "../_imports/symbol.js";
 import { refType, tsDefault, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
+import { storeHookName } from "../_walker/js-target-helpers.js";
 import type { ImportMap } from "../_walker/walker-core.js";
 
 const AUTH_GATE = "~/src/auth/AuthGate";
@@ -45,10 +46,12 @@ export const R = {
   useSession: named(AUTH_GATE, "useSession"),
   toast: named(TOAST, "toast"),
   signOut: named(SESSION, "signOut"),
+  signIn: named(SESSION, "signIn"),
   /** decimal.js's class.  A file imports it as a value, also where only a type
    *  names it. */
   Decimal: ref(tsDefault(DECIMAL, "Decimal")),
   ActionHandler: refType(tsNamed(USE_ACTION, "ActionHandler")),
+  useOptionalSession: named(AUTH_GATE, "useOptionalSession"),
   create: named("zustand", "create"),
   persist: named(ZUSTAND_MIDDLEWARE, "persist"),
   createJSONStorage: named(ZUSTAND_MIDDLEWARE, "createJSONStorage"),
@@ -142,6 +145,10 @@ export const recordSlots = (records: Iterable<string>): string[] =>
  *  (`../api/order`). */
 export const oneHopRef = (from: string, name: string): string => named(rootModule(from), name);
 
+/** A store's hook. */
+export const storeHookRef = (store: string): string =>
+  oneHopRef(`../stores/${kebabFile(snake(store))}`, storeHookName(store));
+
 const rootModule = (from: string): string =>
   from.startsWith("../") ? `~/src/${from.slice(3)}` : from;
 
@@ -154,7 +161,10 @@ export const zustandSlots = (): string[] => [
 export const decimalSlot = (plain = false): string =>
   tsImportSlot(DECIMAL, { plain: plain ? ["default as Decimal"] : [] });
 /** The lines of the effects a view calls. */
-export const effectSlots = (): string[] => [tsImportSlot(TOAST), tsImportSlot(SESSION)];
+export const effectSlots = (): string[] => [
+  tsImportSlot(TOAST),
+  tsImportSlot(SESSION, { order: ["signIn", "signOut"] }),
+];
 export const actionTypeSlot = (): string =>
   tsImportSlot(USE_ACTION, { order: ["ActionHandler"], exclusive: true });
 export const authSlot = (): string => tsImportSlot(AUTH_GATE);

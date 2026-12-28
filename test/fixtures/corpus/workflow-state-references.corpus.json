@@ -1,0 +1,49 @@
+{
+  "title": "a workflow's state row, its event stream and a folded projection's row are saved with the references their save admits, to a row beside them and to one in the deployable's other database",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is what a save stores; these reads and the plain destroy only have to be served, and the registry (`Org`) serves no rows the harness principal can read.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/clients/{id}": "getById",
+      "route:GET /api/clients": "autoFindAll",
+      "route:DELETE /api/notes/{id}": "unwritten",
+      "route:GET /api/notes": "autoFindAll",
+      "route:GET /api/projections/links": "unwritten",
+      "route:GET /api/workflows/cleanup/instances": "unwritten"
+    }
+  },
+  "authzGate": {
+    "//": "The harness's identities share one tenant; the fixture's `test e2e` names callers of two.",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/clients": "sharedTenancyIdentity",
+    "getById GET /api/clients/{id}": "sharedTenancyIdentity",
+    "find GET /api/clients": "sharedTenancyIdentity",
+    "create POST /api/notes": "sharedTenancyIdentity",
+    "getById GET /api/notes/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "operation POST /api/notes/{id}/link": "sharedTenancyIdentity",
+    "operation POST /api/notes/{id}/pin": "sharedTenancyIdentity",
+    "find GET /api/notes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/clients/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/clients": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/link": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/pin": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "sharedTenancyIdentity"
+  }
+}

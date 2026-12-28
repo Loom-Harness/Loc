@@ -224,6 +224,20 @@
     "paramName",
     "stateField"
   ],
+  "audienceClaim": [
+    "callArg",
+    "enumValue",
+    "fieldName",
+    "fieldNameAfterField",
+    "functionName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "operationName",
+    "paramName",
+    "stateField"
+  ],
   "auth": [
     "callArg",
     "enumValue",
@@ -1370,20 +1384,6 @@
     "paramName",
     "stateField"
   ],
-  "isolation": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "isolationLevel": [
     "callArg",
     "enumValue",
@@ -1456,20 +1456,6 @@
     "stateField"
   ],
   "keyPrefix": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
-  "keyed": [
     "callArg",
     "enumValue",
     "fieldName",
@@ -2436,20 +2422,6 @@
     "paramName",
     "stateField"
   ],
-  "sessions": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "shape": [
     "callArg",
     "enumValue",
@@ -2895,20 +2867,6 @@
   "unique": [],
   "unless": [],
   "updated": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
-  "urlStyle": [
     "callArg",
     "enumValue",
     "fieldName",

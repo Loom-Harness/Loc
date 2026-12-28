@@ -28,9 +28,9 @@ export function withFileNames(source: string): string {
 }
 
 /** Each `FileRef` member and its JSON scalar. */
-export const FILE_REF_MEMBERS: ReadonlyMap<string, "string" | "long"> = new Map([
+export const FILE_REF_MEMBERS: ReadonlyMap<string, "string" | "int"> = new Map([
   ["url", "string"],
   ["key", "string"],
   ["contentType", "string"],
-  ["size", "long"],
+  ["size", "int"],
 ]);

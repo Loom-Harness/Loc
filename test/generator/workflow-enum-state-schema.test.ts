@@ -65,7 +65,7 @@ const system = (framework: string | null, ownedByAggregate: boolean) => `system 
   }
   ui WebApp {
     ${framework ? `framework: ${framework}` : ""}
-    page Home { route: "/"  title: "Home" }
+    page Home { route: "/"  title: "Home"  body: Stack { } }
   }
   storage pg { type: postgres }
   resource claimsState { for: Claims, kind: state, use: pg }
@@ -140,7 +140,7 @@ describe("a workflow whose state field is an enum binds the schema it names", ()
   it("node seeds a fresh saga row with a real enum member, not an empty string", async () => {
     const files = await generateSystemFiles(system(null, false));
     const src = files.get("api/host/workflows.ts")!;
-    expect(src).toContain('?? { doc: key, claimState: "Filed" }');
+    expect(src).toContain('= { doc: key, claimState: "Filed" };');
     expect(src, "no empty-string default for an enum column").not.toContain('claimState: ""');
   });
 

@@ -28,7 +28,7 @@ system WorkflowSendStart {
 
       // Caught by a workflow create that answers a result.
       command OpenTab { acct: Account id, n: int }
-      workflow Tab transactional {
+      workflow Tab transactional: default {
         create(cmd: OpenTab): int {
           send Credit { acct: cmd.acct, n: cmd.n }
           return cmd.n * 10
@@ -37,21 +37,21 @@ system WorkflowSendStart {
 
       // A positional create catches the implicit `StartHold`; it answers no
       // result, so a start answers the instance's id.
-      workflow Hold transactional {
+      workflow Hold transactional: default {
         acct: Account id
         create(acct: Account id, n: int) {
           send Credit { acct: acct, n: n }
         }
       }
 
-      workflow Opener transactional {
+      workflow Opener transactional: default {
         create(acct: Account id) {
           let r = send OpenTab { acct: acct, n: 2 }
           send Credit { acct: acct, n: r }
         }
       }
 
-      workflow Holder transactional {
+      workflow Holder transactional: default {
         create(acct: Account id) {
           let h = send StartHold { acct: acct, n: 3 }
           send Credit { acct: h, n: 1 }
@@ -60,7 +60,7 @@ system WorkflowSendStart {
 
       // The start joins the body's transaction: the later failure rolls the
       // started workflow's credit back with everything else.
-      workflow OpenThenFail transactional {
+      workflow OpenThenFail transactional: default {
         create(acct: Account id) {
           send OpenTab { acct: acct, n: 5 }
           send Credit { acct: acct, n: -1 }
@@ -106,17 +106,21 @@ system WorkflowSendStart {
     expect(BankApi.tab(acct: a.id, n: -1)).toThrow(422)
     expect(BankApi.getAccountById(id: a.id).bal).toBe(30)
 
-    // A positional start away from its command route.
-    BankApi.hold(acct: a.id, n: 2)
-    expect(BankApi.getAccountById(id: a.id).bal).toBe(32)
+    // A positional start away from its command route, on a second account:
+    // `a` already has its instance.
+    let b = BankApi.createAccount(name: "b", bal: 0)
+    BankApi.hold(acct: b.id, n: 2)
+    expect(BankApi.getAccountById(id: b.id).bal).toBe(2)
 
     // The workflows' own command routes and the remaining derived routes.
     expect(BankApi.openTab(acct: a.id, n: 1)).toBe(10)
-    BankApi.startHold(acct: a.id, n: 1)
-    expect(BankApi.getAccountById(id: a.id).bal).toBe(34)
+    // `startHolder` and `hold` started these instances already.
+    expect(BankApi.startHold(acct: a.id, n: 1)).toThrow(409)
+    expect(BankApi.startHold(acct: b.id, n: 1)).toThrow(409)
+    expect(BankApi.getAccountById(id: a.id).bal).toBe(31)
     BankApi.creditAccount(id: a.id, n: 1)
     BankApi.updateAccount(id: a.id, name: "a2", bal: 35)
-    expect(BankApi.listAccounts().total).toBe(1)
+    expect(BankApi.listAccounts().total).toBe(2)
     BankApi.destroyAccount(id: a.id)
   }
 }

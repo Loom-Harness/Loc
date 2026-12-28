@@ -10,7 +10,13 @@ import {
   isEnvAuthValue,
 } from "../../language/generated/ast.js";
 import { menuValue } from "../../language/validators/value-menus.js";
-import { DEFAULT_SCOPES, OIDC_ENV_DEFAULTS } from "../../util/auth-providers.js";
+import {
+  AUDIENCE_CLAIM,
+  DEFAULT_SCOPES,
+  OIDC_ENV_DEFAULTS,
+  PROVIDER_SHAPES,
+  STANDARD_HANDSHAKE,
+} from "../../util/auth-providers.js";
 import type { AuthIR, AuthValueIR, ClaimMappingIR, OidcConfigIR } from "../types/loom-ir.js";
 
 function lowerAuthValue(v: AuthConfigValue | undefined): AuthValueIR | undefined {
@@ -36,6 +42,8 @@ export function lowerAuth(node: AuthBlock): AuthIR {
         ? [...DEFAULT_SCOPES]
         : [];
 
+  const shape = node.provider ? PROVIDER_SHAPES[node.provider] : undefined;
+
   const oidc: OidcConfigIR = {
     issuer: lowerAuthValue(oidcNode?.issuer) ?? fromEnv("issuer"),
     clientId: lowerAuthValue(oidcNode?.clientId) ?? fromEnv("clientId"),
@@ -46,6 +54,9 @@ export function lowerAuth(node: AuthBlock): AuthIR {
       kind: "env",
       env: OIDC_ENV_DEFAULTS.audience,
     },
+    audienceClaim: oidcNode?.audienceClaim ?? shape?.token.audienceClaim ?? AUDIENCE_CLAIM,
+    ...(shape?.token.tokenUse ? { tokenUse: shape.token.tokenUse } : {}),
+    handshake: shape?.handshake ?? STANDARD_HANDSHAKE,
     scopes,
   };
 
@@ -55,7 +66,6 @@ export function lowerAuth(node: AuthBlock): AuthIR {
   return {
     provider: node.provider,
     oidc,
-    sessions: (menuValue(node, "sessions") ?? "cookie") as AuthIR["sessions"],
     claims,
     // The LANGUAGE DEFAULT is `denyByDefault` — an `auth { … }` block that
     // writes no `enforcement:` gets the deny-by-default posture; the opt-in

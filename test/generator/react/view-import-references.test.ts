@@ -11,7 +11,6 @@ const app = (ui: string): string => `
     auth {
       enforcement: opt
       oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }
-      sessions: cookie
     }
     subdomain M { context Sales has handlers { aggregate Order { code: string } } }
     api SalesApi has routes(of: M)

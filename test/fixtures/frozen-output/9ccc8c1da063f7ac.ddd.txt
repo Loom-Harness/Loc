@@ -29,7 +29,7 @@ system CoalesceRewrite {
 
       // The mutating tier: the op's `label` param is substituted by the
       // workflow's argument wherever the op is inlined.
-      workflow TagNote transactional {
+      workflow TagNote transactional: default {
         create(note: Note id, label: string?) {
           send MarkNote { id: note, l: label ?? "untagged" }
         }

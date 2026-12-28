@@ -7,12 +7,14 @@ import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { type BodyEntry, bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
 import { gatesAheadOfCount } from "../../../../ir/plan/rate-limit.js";
-import type {
-  BoundedContextIR,
-  RateLimitIR,
-  WorkflowIR,
-  WorkflowStmtIR,
+import {
+  type BoundedContextIR,
+  exprUsesCurrentUser,
+  type RateLimitIR,
+  type WorkflowIR,
+  type WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
+import { untestedPrincipalReads } from "../../../../ir/util/principal-presence.js";
 import { bodyActs } from "../body-acts.js";
 import { WORK } from "../body-frame.js";
 import {
@@ -124,5 +126,12 @@ export function takeLine(
 ): string {
   const count = ref(tsNamed(NODE_MODULES.rateLimit, "countCall"));
   const key = renderExprWithParams(limit.key, paramExprs, "this", readScopeOf(ctx));
-  return `${pad}${inDispatch ? "if (__entry) " : ""}await ${WORK}.run((db) => ${count}(db, ${JSON.stringify(limit.bucket)}, String(${key}), ${limit.max}, ${limit.windowMs}));`;
+  // A key that tests for a caller counts nobody by something the request chose.
+  // Those counts have a bucket of their own, or a visitor could use up a member's.
+  const forBoth = exprUsesCurrentUser(limit.key) && untestedPrincipalReads(limit.key).length === 0;
+  const own = JSON.stringify(limit.bucket);
+  const bucket = forBoth
+    ? `currentUser == null ? ${JSON.stringify(`${limit.bucket}#visitor`)} : ${own}`
+    : own;
+  return `${pad}${inDispatch ? "if (__entry) " : ""}await ${WORK}.run((db) => ${count}(db, ${bucket}, String(${key}), ${limit.max}, ${limit.windowMs}));`;
 }

@@ -295,7 +295,7 @@ consumes it and not only `ephemeral` channels carry it, so a model with no
 channel at all still delivers its listeners through these rows. Every row of one raise shares a
 `message_id`, which is the event id each listener claims in the consumer inbox,
 and a keyed listener's row carries its `order_key` (the handler's `by`, or the
-projection's `keyed by` field).
+projection's `key:` field).
 
 The delivery columns are added to `__outbox` beside the original ones, each
 nullable or defaulted, so an existing table reaches the shape through an
@@ -336,6 +336,21 @@ the poll and the claim are the per-event ones (node on drizzle picks one
 delivery row at a time, above):
 <!-- tracked: #6018 — a booted relay leg per backend asserting batch, claim and outage behaviour; `test/system/channel-delivery-policy-census.test.ts` holds the shared numbers and `test/system/outbox-retention-dead-letter.test.ts` the poll, dead-letter and retention -->
 
+- **Confirm.** On `platform: node` a RabbitMQ publish is done once the broker
+  has confirmed the message; one that is not confirmed within 10 seconds is
+  published again, and the consumer's inbox drops the copy.
+- **A consumer that has never run.** RabbitMQ drops an event no queue is bound
+  for. The generated definitions declare every consumer's queue. On a broker
+  without them, a `platform: node` publisher declares the missing queues of a
+  `retention: work` channel itself before it publishes. If its user may not, an
+  event that no queue takes stays in the outbox, with those behind it, until
+  one does. With the generated rights, load the new definitions into the broker
+  before you deploy a new consumer: until its queue exists, it misses the events
+  that another consumer's queue takes.
+- **A broker that is down at start.** On `platform: node` an app starts without
+  its RabbitMQ or Kafka broker and connects once the broker is there; events
+  wait in the outbox meanwhile. The first try comes before the port opens, and
+  Kafka's takes about 10 seconds to fail. Each failed try logs `channel_consume_failed`.
 - **Poll.** The relay drains the *pending* rows, `WHERE dispatched_at IS NULL
   AND dead_at IS NULL ORDER BY occurred_at`, 50 per pass every 500 ms. The
   partial index `_outbox_pending_idx` carries the same predicate, so the
@@ -511,7 +526,7 @@ return subscribeRealtime(onEvent, () => {
 A ui listens to a folded projection, or to a workflow with state, with `on <Name>.updated(k)`. After the fold saves a row, or a workflow's command or reaction commits an instance, the producing process tells the browser stream its key and nothing else; the browser reads the row through the authorised read. A handler supports `toast(<expr>)` and `refetch(…)`, with `k` bound to the key as text.
 
 ```ddd
-projection OrderBoard keyed by order {
+projection OrderBoard key: order {
   order: Order id
   placed: int
   on(e: OrderPlaced) { placed := placed + 1 }
@@ -564,6 +579,8 @@ storage cache { type: redis }
 channelSource liveBus { for: Live, use: cache }
 deployable api { … channels: [liveBus] }
 ```
+
+A browser that has not signed in has a stream only where some of what the deployable broadcasts is public: it receives those events as notices (name and source ids), and nothing else ([language reference](language-reference/15-ui-pages-structure.md#live-events--on-contextevent)).
 
 In a system with tenancy, a tenant event reaches only the browsers of its tenant:
 a browser joins the room of the tenant its request operates in, and an event is

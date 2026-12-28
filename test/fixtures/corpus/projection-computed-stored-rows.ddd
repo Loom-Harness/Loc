@@ -19,7 +19,7 @@ system ComputedStoredRows {
 
       event Weighed { parcel: Parcel id, rate: decimal, due: money, fee: Fee? }
 
-      projection Tariff keyed by parcel {
+      projection Tariff key: parcel {
         parcel: Parcel id
         rate: decimal
         due: money
@@ -48,6 +48,7 @@ system ComputedStoredRows {
         due: money
         fee: Fee?
         create(e: Weighed) by e.parcel { due := e.due  fee := e.fee }
+        on(e: Weighed) by e.parcel { due := e.due  fee := e.fee }
       }
 
       projection Bills {

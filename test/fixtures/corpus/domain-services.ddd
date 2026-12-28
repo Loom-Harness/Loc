@@ -113,14 +113,14 @@ system DomainSvc {
         }
       }
 
-      workflow RegisterAccount transactional {
+      workflow RegisterAccount transactional: default {
         create(holder: string, balance: Money) {
           precondition Registration.isHolderFree(holder)
           send CreateAccount { holder: holder, balance: balance }
         }
       }
 
-      workflow MoveMoney transactional {
+      workflow MoveMoney transactional: default {
         create(source: Account id, dest: Account id, amount: Money) {
           let s = Account.get(source)
           // The cross-aggregate `function` call (see `tier` above).  Always

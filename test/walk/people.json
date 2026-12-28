@@ -1,0 +1,75 @@
+[
+  {
+    "username": "ann",
+    "password": "x",
+    "claims": {
+      "sub": "00000000-0000-0000-0000-0000000000a1",
+      "id": "00000000-0000-0000-0000-0000000000a1",
+      "tenantId": "00000000-0000-4000-8000-00000000aa00",
+      "tenant_id": "00000000-0000-4000-8000-00000000aa00",
+      "role": "staff",
+      "realm_access": {
+        "roles": [
+          "user"
+        ]
+      },
+      "permissions": []
+    }
+  },
+  {
+    "username": "adm",
+    "password": "x",
+    "claims": {
+      "sub": "00000000-0000-0000-0000-0000000000a2",
+      "id": "00000000-0000-0000-0000-0000000000a2",
+      "tenantId": "00000000-0000-4000-8000-00000000aa00",
+      "tenant_id": "00000000-0000-4000-8000-00000000aa00",
+      "role": "hr",
+      "realm_access": {
+        "roles": [
+          "admin"
+        ]
+      },
+      "permissions": [
+        "core.projectsArchive",
+        "projectsArchive"
+      ]
+    }
+  },
+  {
+    "username": "bob",
+    "password": "x",
+    "claims": {
+      "sub": "00000000-0000-0000-0000-0000000000b1",
+      "id": "00000000-0000-0000-0000-0000000000b1",
+      "tenantId": "00000000-0000-4000-8000-00000000bb00",
+      "tenant_id": "00000000-0000-4000-8000-00000000bb00",
+      "role": "hr",
+      "realm_access": {
+        "roles": [
+          "admin"
+        ]
+      },
+      "permissions": []
+    }
+  },
+  {
+    "username": "mia",
+    "password": "x",
+    "claims": {
+      "sub": "00000000-0000-0000-0000-0000000000a3",
+      "id": "00000000-0000-0000-0000-0000000000a3",
+      "tenantId": "00000000-0000-4000-8000-00000000aa00",
+      "tenant_id": "00000000-0000-4000-8000-00000000aa00",
+      "role": "staff",
+      "realm_access": {
+        "roles": [
+          "people.employeesManage"
+        ]
+      },
+      "permissions": [
+        "people.employeesManage"
+      ]
+    }
+  }
+]

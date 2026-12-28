@@ -8,9 +8,11 @@
 
 import { ref } from "../_imports/symbol.js";
 import { finalizeTsModule, refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
+import { LONG_SCHEMAS } from "./long-module.js";
 
 const LIB_SCHEMAS = "~/src/lib/schemas";
 const FORM_TEXT = "~/src/lib/form-text";
+const LONG = "~/src/lib/long";
 const WRITE = "~/src/lib/write";
 /** A module beside the api modules, whose folder `apiFolder` decides. */
 const CLIENT = "~@api/client";
@@ -30,6 +32,7 @@ const FORM_NUMBER = ["formNumber", "formNumberOpt", "formNumberList"] as const;
 export const S = {
   ...named(LIB_SCHEMAS, ["moneySchema", "provLineageSchema", ...MONEY_TEXT]),
   ...named(FORM_TEXT, FORM_NUMBER),
+  ...named(LONG, LONG_SCHEMAS),
   ...named(WRITE, ["useWrite"]),
   ...named(CLIENT, ["api", "ifMatch", "pathSegment"]),
 };
@@ -50,6 +53,7 @@ export const writeSlot = (): string => tsImportSlot(WRITE);
 export const formTextSlots = (): string[] => [
   tsImportSlot(FORM_TEXT, { order: FORM_NUMBER }),
   tsImportSlot(LIB_SCHEMAS, { order: MONEY_TEXT, exclusive: true }),
+  tsImportSlot(LONG, { order: LONG_SCHEMAS }),
 ];
 
 /** The import line of one shared read schema, placed after the api client's. */

@@ -640,6 +640,28 @@ target is reported as a warning.  The reference backend renders the foreign
 check; a frozen backend keeps the context-local reach above.
 <!-- gate: `test/fixtures/corpus/foreign-id-check.ddd` -->
 
+A **workflow's state** and a **folded projection's row** hold references too, and
+their save checks them the same way (`stateReferences`): a state row's fields, the
+key and the events of an `eventLog` workflow, a fold's row in a tenant.  A start a
+request makes is refused as an aggregate's save is, with the 422.  A save for an
+event refuses a row of another tenant, so the delivery fails, and admits a row that
+no longer exists: an event may be about one that was just deleted.  A reference to
+shared data is stored as given, and `unchecked` opts a field out.  The reference
+backend renders this check.
+
+```ddd
+workflow Review {
+  note: Note id                                   // tenantOwned: checked on save
+  create(note: Note id) { }
+}
+```
+
+```ts
+// node: host/workflows.store.ts, inside save()
+await admitsNote(work, added([state.note], [held?.note]));
+```
+<!-- gate: `test/fixtures/corpus/workflow-state-references.ddd` -->
+
 The probe is decided once in `src/ir/plan/ref-scope.ts` (`admittedReferences`)
 and rendered in each backend's repository **save**, before the row is written
 (`test/system/ref-admission-census.test.ts` pins it per backend and adapter), so it
@@ -788,7 +810,7 @@ that a frozen backend and `node` both host is refused
 
 ## Folded projections — rows carry the event's tenant
 
-A folded projection (`projection P keyed by k { on(e: Ev) { … } }`) writes
+A folded projection (`projection P key: k { on(e: Ev) { … } }`) writes
 rows no tenant command owns. In a tenant system, a fold over tenant events
 (see [An event's tenant and shared data](#an-events-tenant-and-shared-data)) is
 **tenant-scoped**:
@@ -814,7 +836,7 @@ aggregate Acct is tenantOwned, optimisticallyConcurrent has crud {
   owner: string
   operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
 }
-projection Totals keyed by acct {
+projection Totals key: acct {
   acct: Acct id
   paid: int
   on(e: Paid) { paid := e.amount }
@@ -848,7 +870,7 @@ every tenant, in a table of its own, and each read lays it beside the tenant's r
 by key:
 
 ```ddd
-projection StockBoard keyed by product {
+projection StockBoard key: product {
   product: Catalogue.Product id
   units: int
   price: money
@@ -949,6 +971,18 @@ A parked delivery that had a tenant keeps it. One that had none (its event is sh
 `membership using` erases a person tenant by tenant: one shared event for each of the person's tenants, so each tenant's part succeeds or parks on its own. The request answers as soon as it is stored, so it says the erasure was accepted, not done: the erasure is complete only when no delivery of it is parked.
 
 A closed tenant keeps its part parked as its dead letter, which nobody can see while it is closed. The part of a tenant with no registry row parks without a tenant and is listed to nobody in the app: it shows only in the log line, so that is where an operator looks. When the tenant is reopened its admins see the parked erasure in their dead-letter list and retry it; when it is purged, the purge job removes the person's rows with the rest. Plan the purge when you close a tenant, and before answering the person look for `delivery_tenant_blocked` with the erasure's event name (`<Member>EraseDue`).
+
+### Parked deliveries with no tenant
+
+A tenant's admins see their tenant's dead letters. A parked delivery with no tenant is in nobody's list, so a node app under a tenancy (drizzle) ships an operator job for them, run by whoever operates the deployment:
+
+```bash
+docker compose run --rm api node dist/dead-letters.js list
+docker compose run --rm api node dist/dead-letters.js retry <id> --confirm
+docker compose run --rm api node dist/dead-letters.js discard <id> --confirm
+```
+
+`list` prints one line per delivery: id, database, event, listener, attempts, age and the reason (a refused tenant is named there), never the payload. `retry` puts the delivery back for the relay; `discard` deletes it for good. Each change is logged (`parked_delivery_retried`, `parked_delivery_discarded`). The metric `outbox_parked_deliveries` counts every parked delivery, these included, so an alert on it tells an operator there is something to list.
 
 ## Reactors and timers — the system principal's tenant
 

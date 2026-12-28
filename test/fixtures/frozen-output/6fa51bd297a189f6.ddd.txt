@@ -64,7 +64,7 @@ system WorkflowTwoHandlesDocumentEventlog {
 
       // Both handles change the row: the second save is stale (409) and the
       // transactional workflow persists neither hit.
-      workflow hitTwice transactional {
+      workflow hitTwice transactional: default {
         create(n: Note id) {
           send HitNote { id: n }
           send HitNote { id: n }
@@ -88,7 +88,7 @@ system WorkflowTwoHandlesDocumentEventlog {
       // Both handles withdraw against the balance each folded: the second
       // append is stale (409) and neither withdrawal survives — without the
       // check both land and the account overdraws past its precondition.
-      workflow withdrawTwice transactional {
+      workflow withdrawTwice transactional: default {
         create(a: Account id, amount: int) {
           send WithdrawAccount { id: a, amount: amount }
           send WithdrawAccount { id: a, amount: amount }

@@ -1,0 +1,28 @@
+{
+  "title": "rules over a list, an optional enum ordering and an event with no field, on node",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "deployables": [
+    "api"
+  ],
+  "note": "`advance` renders on the live targets only (`stmt:advance@e2e`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:POST /api/boxes/{id}/update": "crudishUpdate",
+      "route:DELETE /api/boxes/{id}": "destroy",
+      "route:GET /api/boxes": "autoFindAll",
+      "route:POST /api/sweeps": "create",
+      "route:POST /api/sweeps/{id}/update": "crudishUpdate",
+      "route:DELETE /api/sweeps/{id}": "destroy",
+      "route:GET /api/sweeps/{id}": "getById"
+    }
+  }
+}

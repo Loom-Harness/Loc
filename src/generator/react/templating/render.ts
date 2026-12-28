@@ -19,9 +19,11 @@
 // ---------------------------------------------------------------------------
 
 import type { BoundedContextIR, PageIR, ThemeIR } from "../../../ir/types/loom-ir.js";
+import { sessionTexts } from "../../_frontend/auth-ui.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
+import { currentUserBinding } from "../public-pages.js";
 import { unshadowPages } from "../walker/shadowing.js";
 import { prepareAppShellVM } from "./preparers/app-shell.js";
 import { prepareThemeVM } from "./preparers/theme.js";
@@ -44,6 +46,13 @@ export function renderTheme(t: ThemeIR | undefined, pack: LoadedPack): string {
   return pack.render("theme", prepareThemeVM(t));
 }
 
+/** One layout's `currentUser` line and the hook it calls; neither when the
+ *  layout reads no session. */
+interface SessionBinding {
+  readonly hook: string | undefined;
+  readonly line: string;
+}
+
 /** Render `src/App.tsx` — routing + provider chain + sidebar. */
 export function renderAppShell(
   aggs: readonly import("./preparers/app-shell.js").AppShellAggregate[],
@@ -62,6 +71,8 @@ export function renderAppShell(
         usesNavigate: boolean;
         /** The frame renders a gated `NavLink`: the wrapper binds `currentUser`. */
         usesCurrentUser?: boolean;
+        /** The frame wraps a public page. */
+        visitors?: boolean;
         storeDecls?: string;
         routes: import("./preparers/app-shell.js").ExtraPageRoute[];
         frameJsx?: string;
@@ -107,6 +118,7 @@ export function renderAppShell(
         notFoundJsx: string;
         usesNavigate: boolean;
         usesCurrentUser: boolean;
+        visitors: boolean;
         storeDecls: string;
       }
     | undefined = undefined,
@@ -120,6 +132,7 @@ export function renderAppShell(
           jsx: string;
           usesNavigate: boolean;
           usesCurrentUser: boolean;
+          visitors: boolean;
           storeDecls: string;
         }>;
         routes: ReadonlyArray<import("./preparers/app-shell.js").ExtraPageRoute>;
@@ -130,7 +143,11 @@ export function renderAppShell(
   /** The ui places a tenant switcher: the root re-renders when the tab's tenant
    *  changes, so the links that carry it follow. */
   tenantSwitchable = false,
+  /** Set on a ui with public pages; `shell` when one of them renders in the
+   *  generated shell. */
+  publicPages: { shell: boolean; liveVisitors: boolean } | undefined = undefined,
 ): string {
+  const shellVisitors = uiFrame === undefined && (publicPages?.shell ?? false);
   const vm = prepareAppShellVM(
     aggs,
     workflows,
@@ -149,7 +166,29 @@ export function renderAppShell(
     uiPages,
     localeSwitchable,
     subframes?.routes ?? [],
+    shellVisitors,
   );
+  // Each layout binds `currentUser` when its markup reads it.  The generated
+  // shell under a public page always does: it offers Sign in or Sign out.
+  const bind = (reads: boolean | undefined, visitors: boolean | undefined): SessionBinding =>
+    reads ? currentUserBinding(visitors ?? false) : { hook: undefined, line: "" };
+  const shellSession = bind(vm.navUsesSession || shellVisitors, shellVisitors);
+  const uiFrameSession = bind(uiFrame?.usesCurrentUser, uiFrame?.visitors);
+  const areaSessions = (namedLayouts ?? []).map((l) => bind(l.usesCurrentUser, l.visitors));
+  const subframeSessions = (subframes?.layouts ?? []).map((l) =>
+    bind(l.usesCurrentUser, l.visitors),
+  );
+  // Live events ride the session.  Where visitors have a stream too it opens
+  // for either, and anew when the session changes; else a visitor opens none.
+  const realtimePerSession = hasRealtimeHandlers && publicPages !== undefined;
+  const realtimeSignedInOnly = realtimePerSession && !publicPages.liveVisitors;
+  const sessionHooks = [
+    shellSession,
+    uiFrameSession,
+    ...areaSessions,
+    ...subframeSessions,
+    ...(realtimePerSession ? [currentUserBinding(true)] : []),
+  ].flatMap((s) => s.hook ?? []);
   const app = pack.render("app-shell", {
     hasRealtimeHandlers,
     // `page-per-path.ts`; a frozen pack keeps a page mounted across records.
@@ -171,15 +210,22 @@ export function renderAppShell(
     uiFrameNotFoundJsx: uiFrame?.notFoundJsx ?? "",
     uiFrameUsesNavigate: uiFrame?.usesNavigate ?? false,
     uiFrameUsesSession: uiFrame?.usesCurrentUser ?? false,
+    uiFrameSessionLine: uiFrameSession.line,
+    shellSessionLine: shellSession.line,
+    shellVisitors,
+    signInText: sessionTexts(i18nEnabled, (call) => `{${call}}`).signIn,
+    realtimePerSession,
+    realtimeSignedInOnly,
+    namedLayouts: vm.namedLayouts.map((l, i) => ({ ...l, sessionLine: areaSessions[i]!.line })),
     uiFrameStoreDecls: uiFrame?.storeDecls ?? "",
-    // `useSession` is imported once, for whichever of the sidebar, the ui frame
-    // and the layouts binds the session user.
-    importsUseSession:
-      vm.navUsesSession ||
-      (uiFrame?.usesCurrentUser ?? false) ||
-      (subframes?.layouts.some((l) => l.usesCurrentUser) ?? false) ||
-      vm.namedLayouts.some((nl) => nl.usesCurrentUser === true),
-    subframeLayouts: subframes?.layouts ?? [],
+    // Each session hook is imported once, for whichever of the sidebar, the ui
+    // frame and the layouts binds the session user.
+    importsUseSession: sessionHooks.length > 0,
+    sessionHooks: [...new Set(sessionHooks)].sort().join(", "),
+    subframeLayouts: (subframes?.layouts ?? []).map((l, i) => ({
+      ...l,
+      sessionLine: subframeSessions[i]!.line,
+    })),
     shellSubframesJsx: subframes?.shellRoutesJsx ?? "",
     outOfShellSubframesJsx: subframes?.outOfShellRoutesJsx ?? "",
     uiFrameUsesRouterLink:
@@ -212,12 +258,14 @@ export function renderMain(
   basename?: string,
   authUi = false,
   routeReads = false,
+  i18nEnabled = false,
 ): string {
   return pack.render("main", {
     routerPackage: ROUTER_PACKAGE,
     basename,
     authUi,
     routeReads,
+    i18nEnabled,
   });
 }
 

@@ -29,6 +29,8 @@ export const messages = {
     `ui '${p.ui}' listens to '${p.event}', whose field '${p.field}' is \`sensitive(…)\`. A push to a browser is no audited read, so it may not carry the value. Drop the field from the event, and let the page read it (\`refetch(<Aggregate>)\`).`,
   "loom.ui-listener-row-ruled-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source not every signed-in user may read (a row rule, or a read gate on an event no tenant owns), so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
+  "loom.ui-listener-visitor-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
+    `ui '${p.ui}' is used without sign-in too and reads '${p.field}' of '${p.event}': a visitor receives that event as a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
   "loom.ui-slot-type": (p: {
     primitive: unknown;
     slot: unknown;
@@ -41,6 +43,12 @@ export const messages = {
     `\`${p.primitive}\` shows text, and '${p.actual}' has none.${misfitBranch(p.branch)} Name a field of it, or list its rows with \`For\` or \`Table\`.`,
   "loom.component-missing-arg": (p: { label: unknown; missing: unknown }) =>
     `${p.label} is used without ${p.missing}, which it requires. Pass it, or give the parameter a default.`,
+  "loom.ui-type-not-served": (
+    p: Record<"name" | "context" | "ui" | "deployable" | "backend", unknown>,
+  ) =>
+    `'${p.name}' is declared in context '${p.context}', which '${p.backend}' does not host, and the frontend ` +
+    `'${p.deployable}' of ui '${p.ui}' knows only the types of '${p.backend}'. Host '${p.context}' on ` +
+    `'${p.backend}' and serve its api there, or declare the type at the root of the file.`,
   "loom.ui-target-unknown": (p: {
     primitive: unknown;
     slot: unknown;
@@ -298,13 +306,8 @@ export const messages = {
     `render (deployable '${p.dName}'): a page, component or store has no aggregate ` +
     `instance in scope. Bind the record through a page param, \`state\`, or a QueryView ` +
     `\`data:\` lambda, and read its fields off that name.`,
-  "loom.ui-gate-expr-unsupported": (p: {
-    where: unknown;
-    kind: unknown;
-    detail: unknown;
-    fw: unknown;
-  }) =>
-    `${p.where} ${p.detail}. Every closed-table gate renderer implements the SAME client-evaluable subset — \`currentUser\` and its claim chain, enum members, string/bool/int/long/decimal literals, \`.contains(…)\` membership, comparisons, boolean operators, \`!\`, parentheses and a ternary — and THROWS on anything else (\`expression kind '${p.kind}' is not supported in a UI gate\`): src/generator/_frontend/gate-expr.ts (React/Vue/Svelte/Angular), src/generator/feliz/auth-gate.ts (Feliz), src/generator/flutter/auth-gate.ts (Flutter). So on '${p.fw}' this \`.ddd\` validates and then CRASHES \`ddd generate system\` with a raw stack trace. Rewrite the gate over the claims themselves (\`requires currentUser.role == admin\`), or put the computation on the backend gate (\`operation … requires\`, which is the enforcing half anyway).`,
+  "loom.ui-gate-expr-unsupported": (p: { where: unknown; detail: unknown; fw: unknown }) =>
+    `${p.where} ${p.detail}. The app on '${p.fw}' evaluates a page gate itself, and it can evaluate \`currentUser\` and its claim chain, enum members, string/bool/int/long/decimal literals, \`.contains(…)\` membership, comparisons, boolean operators, \`!\`, parentheses and a ternary. Rewrite the gate over the claims themselves (\`requires currentUser.role == admin\`), or put the computation on the backend gate (\`operation … requires\`, which is the enforcing half anyway).`,
 
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
@@ -459,7 +462,7 @@ export const messages = {
     name: unknown;
   }) =>
     `reads projection '${p.member}' (\`${p.name}.${p.member}\`), which a ui ` +
-    `cannot consume. Only an UNKEYED QUERY-TIME projection (no 'keyed by', a 'from … select' ` +
+    `cannot consume. Only an UNKEYED QUERY-TIME projection (no 'key:', a 'from … select' ` +
     `comprehension — whole-table singleton or 'group by' list) is readable from a page today. ` +
     `A keyed projection returns rows parameterised by key and a folded one is read by key off ` +
     `its materialized table; neither has a frontend client yet, so this would emit an ` +

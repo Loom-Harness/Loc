@@ -248,7 +248,6 @@ AuthBlock:
         (
             ('provider' ':' provider=ID ','?)
           | ('oidc' oidc=OidcConfig ','?)
-          | ('sessions' ':' sessions=SessionMode ','?)
           | ('claims' ':' claims=ClaimsMap ','?)
           | ('enforcement' ':' enforcement=Enforcement ','?)
         )*
@@ -261,6 +260,9 @@ OidcConfig:
           | ('clientId' ':' clientId=AuthConfigValue ','?)
           | ('clientSecret' ':' clientSecret=AuthConfigValue ','?)
           | ('audience' ':' audience=AuthConfigValue ','?)
+            // The access-token claim that carries the audience: `aud` unless
+            // the provider names it elsewhere (AWS Cognito: `client_id`).
+          | ('audienceClaim' ':' audienceClaim=STRING ','?)
           | ('scopes' ':' ('[' scopes+=STRING (',' scopes+=STRING)* ','? ']' | scopes+=STRING) ','?)
         )*
     '}';
@@ -282,9 +284,6 @@ ClaimsMap:
 // admissible.
 ClaimEntry:
     field=LooseName ':' path=STRING;
-
-SessionMode returns string:
-    Word;
 
 Enforcement returns string:
     Word;
@@ -703,8 +702,7 @@ Api:
     'api' name=ID header=DeclHeader?
         ('{'
             (
-                ('urlStyle' ':' urlStyle=('literal' | 'resource') ','?)
-              | (statuses+=ApiStatus ','?)
+                (statuses+=ApiStatus ','?)
               | (routes+=Route ','?)
             )*
         '}')?;
@@ -1049,8 +1047,7 @@ Solution:
     'solution' name=TraceId 'for' requirement=[Requirement:TraceId] '{'
         (
             ('title' ':' title=STRING ','?)
-          | ('entitles' '[' (entitles+=[Targetable:QualifiedName]
-                         (',' entitles+=[Targetable:QualifiedName])* ','?)? ']' ','?)
+          | ('entitles' ':' ('[' (entitles+=[Targetable:QualifiedName] (',' entitles+=[Targetable:QualifiedName])* ','?)? ']' | entitles+=[Targetable:QualifiedName]) ','?)
         )*
     '}';
 
@@ -1058,8 +1055,7 @@ TestCase:
     'testCase' name=TraceId 'verifies' requirement=[Requirement:TraceId] '{'
         (
             ('title' ':' title=STRING ','?)
-          | ('covers' '[' (covers+=[Targetable:QualifiedName]
-                       (',' covers+=[Targetable:QualifiedName])* ','?)? ']' ','?)
+          | ('covers' ':' ('[' (covers+=[Targetable:QualifiedName] (',' covers+=[Targetable:QualifiedName])* ','?)? ']' | covers+=[Targetable:QualifiedName]) ','?)
         )*
     '}';
 
@@ -1164,7 +1160,7 @@ ContextMember returns ContextMember:
 // grammar.
 CommandHandler:
     CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        (':' returnType=TypeRef)? ('isolation' '(' isolation=IsolationLevel ')')?
+        (':' returnType=TypeRef)? ('isolationLevel' ':' isolationLevel=IsolationLevel)?
         CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
@@ -1394,7 +1390,7 @@ SavePreconditionEvent returns string:
 // `this`.  One member lists write join points or read ones, never both.
 ObserveDecl:
     'observe' events+=ObserveEvent (',' events+=ObserveEvent)*
-    ('(' tags+=ID (',' tags+=ID)* ','? ')')? ('when' guard=Expression)? '{'
+    ('(' tags+=ID (',' tags+=ID)* ','? ')')? ('when' guard=CondExpr)? '{'
         body+=Statement*
     '}';
 
@@ -1738,20 +1734,17 @@ fragment IgnoringClause:
 // body reuses operation-body Statement rules (precondition, let, emit,
 // call) but the validator restricts mutation forms (`:=`, `+=`, `-=`)
 // to operation bodies only.
+// `persistedAs:` and `transactional:` are header settings, written `key: value` in any
+// order (D-HEADER-MODIFIER-PLACEMENT).  `transactional: default` names no level.
 Workflow:
-    'workflow' name=ID ('persistedAs' ':' eventSourced?='eventLog')?
-        (transactional?='transactional' ('(' isolation=IsolationLevel ')')?)?
-    // The instance-READ gate, on the declaration header like every other gate
-    // in the language (`operation … requires`, `projection … requires`).  It guards `GET /workflows/<wf>/instances` and
-    // `.../instances/{id}` — the compiler-derived reads that publish every
-    // instance's correlation id and state, and which had no author surface to
-    // gate until this clause existed.
-    //
-    // It does NOT gate the command entries: a `create` carries its own
-    // `requires` in its body, and "who may start this workflow" is a different
-    // question from "who may read its state" — which is the entire reason the
-    // read needs a gate of its own.
-    ('requires' gate=Expression)?
+    'workflow' name=ID
+        (
+            ('persistedAs' ':' eventSourced?='eventLog' ','?)
+          | ('transactional' ':' transactional=TransactionLevel ','?)
+        )*
+    // The instance-READ gate: it guards `GET /workflows/<wf>/instances` and
+    // `.../instances/{id}`, not the command entries, whose `create` carries its own.
+    ('requires' gate=CondExpr)?
     '{'
         members+=WorkflowMember*
     '}';
@@ -1825,25 +1818,29 @@ OnDecl:
 CorrelationExpr infers Expression:
     NameRef ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+)?;
 
-// SQL-92 isolation levels, for `transactional(<level>)` on a workflow and
-// `isolation(<level>)` on a command handler.  The default (when omitted) is
+// SQL-92 isolation levels, for `transactional: <level>` on a workflow and
+// `isolationLevel: <level>` on a command handler.  The default (when omitted, or
+// `transactional: default`) is
 // the state dataSource's `isolationLevel:`, else the connection's level
 // (Postgres = read committed; SQL Server = read committed).
 IsolationLevel returns string:
+    Word;
+
+TransactionLevel returns string:
     Word;
 
 // Projection — a read model folded from FOREIGN events.  The passive
 // read-half of an event-sourced workflow: declared state fields (`Property`)
 // + pure `on(e: Event)` folds, keyed by a correlation column.  No command
 // side (no create/emit, no operations) — a projection originates
-// nothing, it only reflects.  `keyed by` is REQUIRED (no inference, unlike a
+// nothing, it only reflects.  A fold's `key:` is REQUIRED (no inference, unlike a
 // workflow's derived correlation field): a read-model schema routinely
 // carries several foreign ids, so a single-id rule would be ambiguous.  `key`
 // is a plain name (like `Channel`'s `key:`), resolved to a declared state
 // field by the validator (`loom.projection-key-*`).
 Projection:
     'projection' name=ID ('(' (params+=Parameter (',' params+=Parameter)* ','?)? ')')?
-    ('keyed' 'by' key=LooseName)?
+    ('key' ':' key=LooseName)?
     // The authorization gate rides the DECLARATION HEADER, like every other
     // gate in the language (`operation … requires`, `create … requires`,
     // `commandHandler … requires`) — not inside the body among the
@@ -1852,7 +1849,7 @@ Projection:
     // hold it); a validator then rejected the folded case as if that were a
     // semantic law rather than an artifact of which production held the keyword.
     // Both kinds carry it now, and both ENFORCE it.
-    ('requires' gate=Expression)? '{'
+    ('requires' gate=CondExpr)? '{'
         (members+=ProjectionMember ','?)*
         ProjectionQueryClauses
     '}';
@@ -2283,10 +2280,10 @@ fragment CallableSigModifiers:
 // (`loom.requires-in-body`).  A gate is a `CondExpr`, as an `if` condition is:
 // the declaration's body block follows it, and a full `Expression` would read
 // `requires currentUser.role == admin { … }` as a builder call `admin { … }`.
-// A `??` or ternary gate is parenthesised.  A `rateLimited` clause comes last:
+// A ternary, `match` or `Name { … }` in a gate is parenthesised.  A `rateLimited` clause comes last:
 // it is not a gate but a count, taken once every gate has passed.
 fragment CallableGates:
-    ('requires' gates+=CondExpr)* ('when' when=Expression)? (limits+=RateLimit)*;
+    ('requires' gates+=CondExpr)* ('when' when=CondExpr)? (limits+=RateLimit)*;
 
 // `rateLimited(5, per: hours(1), by: currentUser.id)`: at most 5 calls per hour
 // and key.  The arguments are ordinary call arguments, checked by
@@ -2430,22 +2427,27 @@ Name returns string:
 // repository `all(…)` sort slot on `PostfixSuffix`, never an ordinary named
 // argument whose value is a list (`[code]` would parse both ways).
 SoftKeywordsExceptSort returns string:
-      'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'allow'  | 'app' | 'apps' | 'at' | 'attachment'
-      | 'api' | 'area' | 'asc' | 'audience' | 'auth'
-      | 'body' | 'bytes'  | 'by'  | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
+    SoftKeywordsNoType | 'action' | 'bytes' | 'date' | 'money' | 'slot';
+
+// The soft keywords that spell no type.  The five above also open a type, so a
+// rule that admits a type or a word (`VariantArm`) takes the word from here.
+SoftKeywordsNoType returns string:
+      'abstract'  | 'adapter' | 'adapters' | 'against' | 'allow'  | 'app' | 'apps' | 'at' | 'attachment'
+      | 'api' | 'area' | 'asc' | 'audience' | 'audienceClaim' | 'auth'
+      | 'body'   | 'by'  | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'
        | 'covers' | 'criterion' | 'cron'
-      | 'dataSources' | 'date' | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
+      | 'dataSources'  | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
       | 'design'  | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'exposed'
        | 'enforcement' | 'entitles' | 'env'  | 'error' | 'event'
       | 'eventLog' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
       | 'flutter'  | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'
       | 'i18n' | 'immutable' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
-      | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join'  | 'key' | 'keyed'
+      | 'internal' | 'is' | 'isolationLevel' | 'issuer' | 'java' | 'join'  | 'key'
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' 
  | 'managed' | 'mask' | 'migration' | 'mock'
- | 'money' | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
+  | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
       | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
@@ -2453,11 +2455,11 @@ SoftKeywordsExceptSort returns string:
       | 'readonly'     | 'reply'
        | 'requirement' | 'resource' | 'response' | 'retention'
       | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select'
-      | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'sessions' | 'share'
-      | 'shape'   | 'slot' 
+      | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'share'
+      | 'shape'    
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain'  | 'tablePrefix' | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
-      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'updated' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
+      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'updated' | 'ui' | 'unchecked' | 'use' | 'user' | 'using'
  | 'valueObject' | 'verifies'   | 'workflow' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final' | 'version';
@@ -2627,7 +2629,8 @@ MatchStmt:
     '}';
 
 VariantStmtArm:
-    varType=TypeAtom (binding=ID)? '=>' ('{' body+=Statement* '}' | body+=Statement);
+    (varType=TypeAtom (binding=ID)? | valueName=ArmValueWord | absent?='null')
+    '=>' ('{' body+=Statement* '}' | body+=Statement);
 
 // `if let <var> = <source> { <then> } else { <else> }` — bind an optional
 // retrieval result (`Repo.find(<Criterion>)`) and branch on its presence.
@@ -2868,11 +2871,12 @@ Expression:
 //   * variant-match — `match SUBJECT { VariantType binding => value, … }`
 //     dispatches a `or`-union scrutinee by variant, optionally binding
 //     the matched variant to a name narrowed to that variant's type.
+//     Over an enum value the arms name the enum's values instead.
 // The `subject` is the disambiguator: present ⇒ arms parse as variant
 // arms (`varType ...`), absent ⇒ as boolean arms (`cond ...`).  This
 // resolves the `Type binding =>` vs `cond =>` ambiguity — a single
 // arm rule could not tell a bare-NameRef cond from a bare type atom.
-// Validator may warn on non-exhaustive matches that lack `else`.
+// The validator refuses a match that lacks `else` where a value could be missing.
 MatchExpr:
     'match' (subject=MatchSubject '{'
                  (varArms+=VariantArm (','? varArms+=VariantArm)* ','?)?
@@ -2932,8 +2936,21 @@ MatchScrutinee infers Expression:
 // `varType` reuses `TypeAtom` (the same atom shape a union variant is
 // declared with); `binding` is optional (`NotFound => x` is legal
 // alongside `NotFound n => x`).
+//
+// Over an enum subject (`match status { Draft => … }`) an arm names a value.
+// A value whose name is an identifier or a type keyword parses as `varType`, a
+// value named by any other soft keyword (`enum Role { user, admin }`) as
+// `valueName`, and `null` is the arm of an absent value.  `enumArmName`
+// (`src/language/enum-match.ts`) reads the name whichever way it parsed.
 VariantArm:
-    varType=TypeAtom (binding=ID)? '=>' value=Expression;
+    (varType=TypeAtom (binding=ID)? | valueName=ArmValueWord | absent?='null') '=>' value=Expression;
+
+// An enum value whose name is a word of the language.  An identifier or a type
+// word is left to `TypeAtom`, so the two alternatives of an arm never overlap.
+ArmValueWord returns string:
+    SoftKeywordsNoType
+    | 'await' | 'contains' | 'create' | 'destroy' | 'from' | 'ignoring' | 'page' | 'where'
+    | 'sort' | 'notFound';
 
 TernaryExpr infers Expression:
     CoalesceExpr (
@@ -3253,7 +3270,7 @@ ListLit:
 // LL(*) selection on bare-positional entries whose token is a soft
 // keyword (e.g. `Card { title, Slot {} }`).
 BuilderCall:
-    type=ID '{'
+    type=ContextQualifiedName '{'
         (entries+=BuilderEntry (',' entries+=BuilderEntry)* ','?)?
     '}';
 

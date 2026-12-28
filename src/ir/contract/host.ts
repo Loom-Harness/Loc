@@ -10,8 +10,11 @@
 // re-derives.
 
 import { noticeType } from "../../util/read-model-notice.js";
+import { isLivePlatform } from "../enrich/builtin-hosting.js";
+import { DEFAULT_UPLOAD_LIMIT } from "../plan/body-limit.js";
 import { dedupesRequests } from "../plan/effect-key.js";
 import { announcedReadModels } from "../plan/read-model-notices.js";
+import { visitorStreamTypes } from "../plan/visitor-stream.js";
 import type { DeployableIR, SystemIR, ThemeIR } from "../types/loom-ir.js";
 import { sourceLocaleOf } from "../types/loom-ir.js";
 import { backendServesRealtime, realtimeEventTypes } from "../util/channels.js";
@@ -40,6 +43,8 @@ export interface FrontendHost {
   sourceLocale: string;
   /** The `targets:` backend, when the deployable names one that resolves. */
   target?: { name: string; port: number };
+  /** The largest file the backend accepts by default, when it limits uploads. */
+  maxUploadBytes?: number;
   /** The apis the client reads through, in declaration order: its target's
    *  `serves`, or its own when the bundle is embedded in the backend. */
   serves: string[];
@@ -60,6 +65,9 @@ export interface FrontendHost {
    *  sorted, and none when the wire is not served. */
   realtime: {
     served: boolean;
+    /** A browser that has not signed in has a stream too: some of what the
+     *  contexts broadcast is public (`visitorStreamTypes`). */
+    visitors: boolean;
     credential: RealtimeStreamCredential;
     eventTypes: string[];
   };
@@ -85,6 +93,9 @@ export function buildFrontendHost(sys: SystemIR, deployable: DeployableIR): Fron
     ...(sys.theme !== undefined ? { theme: sys.theme } : {}),
     sourceLocale: sourceLocaleOf(sys),
     ...(target ? { target: { name: target.name, port: target.port } } : {}),
+    ...(isLivePlatform((target ?? deployable).platform)
+      ? { maxUploadBytes: DEFAULT_UPLOAD_LIMIT }
+      : {}),
     serves: [...(target ?? deployable).serves],
     contexts: contexts.map((c) => c.name),
     ...(dedupesRequests(target ?? deployable) ? { dedupesRequests: true as const } : {}),
@@ -92,6 +103,7 @@ export function buildFrontendHost(sys: SystemIR, deployable: DeployableIR): Fron
     authUi: !!(deployable.auth?.ui && target?.auth?.required && sys.user),
     realtime: {
       served,
+      visitors: served && contexts.some((c) => visitorStreamTypes(c, sys).size > 0),
       credential: realtimeStreamCredential(deployable, target, sys.user),
       eventTypes: served
         ? [

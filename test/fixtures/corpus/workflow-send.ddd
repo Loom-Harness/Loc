@@ -48,7 +48,12 @@ system WorkflowSend {
 
       workflow Noter {
         a: Account id
-        create(e: Credited) by e.acct {
+        create(e: Credited) by e.acct { }
+      }
+
+      // Runs on every credit; `Noter` starts once per account.
+      workflow Journal {
+        on(e: Credited) {
           send CreateEntry { n: e.n }
         }
       }
@@ -90,14 +95,14 @@ system WorkflowSend {
       queryHandler QuoteHandler(q: Quote): int { return q.n * 2 }
 
       // The second send fails: the first rolls back with it.
-      workflow SendFails transactional {
+      workflow SendFails transactional: default {
         create(acct: Account id) {
           send Credit { acct: acct, n: 3 }
           send Credit { acct: acct, n: -1 }
         }
       }
 
-      workflow TxFails transactional {
+      workflow TxFails transactional: default {
         create(acct: Account id) {
           send Credit { acct: acct, n: 100 }
           send Credit { acct: acct, n: 1 }
@@ -105,7 +110,7 @@ system WorkflowSend {
         }
       }
 
-      workflow TxOk transactional {
+      workflow TxOk transactional: default {
         create(acct: Account id) {
           send Credit { acct: acct, n: 2 }
           send Credit { acct: acct, n: 3 }
@@ -114,7 +119,7 @@ system WorkflowSend {
 
       // The handler's expected failure rolls back its own part only; the workflow
       // matches it and carries on, and its later send commits with the body.
-      workflow Tolerant transactional {
+      workflow Tolerant transactional: default {
         create(acct: Account id, n: int) {
           send Credit { acct: acct, n: 1 }
           let r = send Take { acct: acct, n: n }
@@ -136,7 +141,7 @@ system WorkflowSend {
       // The work that follows a block is a reaction to its event: `Collect`
       // credits `acct` and announces it; `Forward` credits `other` in a
       // transaction of its own, once `Collect` has committed.
-      workflow Collect transactional {
+      workflow Collect transactional: default {
         create(acct: Account id, other: Account id) {
           send Credit { acct: acct, n: 10 }
           emit Collected { acct: acct, other: other }
@@ -152,7 +157,7 @@ system WorkflowSend {
       // Undoing after a later failure is a reaction to the failure event: the
       // handler's expected failure is matched, the refusal is announced, and
       // `Apology` records it.
-      workflow Withdraw transactional {
+      workflow Withdraw transactional: default {
         create(acct: Account id, n: int) {
           let r = send Take { acct: acct, n: n }
           match r {
@@ -257,6 +262,7 @@ language Domain {
   term Account { plural: Accounts }
   term Entry { plural: Entries }
   term Noter { plural: Noters }
+  term Journal { plural: Journals }
   term SendFails { plural: SendFailses }
   term TxFails { plural: TxFailses }
   term TxOk { plural: TxOks }

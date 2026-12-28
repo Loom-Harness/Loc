@@ -48,11 +48,17 @@ system TransactionalWorkflowEventRollback {
       // The consumer whose side effect must not survive a rollback.
       workflow onDebit {
         a: Acct id
-        create(e: Debited) by e.acct { send CreateAudit { note: "debited" } }
+        create(e: Debited) by e.acct { }
+      }
+
+      // Runs on every debit; `onDebit` starts once per account.
+      workflow Journal {
+        on(e: Debited) {
+          precondition e.amount > 0 send CreateAudit { note: "debited" } }
       }
 
       // Commits: its `Debited` reaches the reactor once, after the commit.
-      workflow debitOnce transactional {
+      workflow debitOnce transactional: default {
         create(src: Acct id) {
           send DebitAcct { id: src, amount: 10 }
         }
@@ -60,7 +66,7 @@ system TransactionalWorkflowEventRollback {
 
       // Always rolls back: the second debit is refused (422), after the first
       // command's save has already drained its `Debited`.
-      workflow debitTwice transactional {
+      workflow debitTwice transactional: default {
         create(src: Acct id) {
           send DebitAcct { id: src, amount: 10 }
           send DebitAcct { id: src, amount: 1000 }
@@ -125,6 +131,7 @@ language Domain {
   term Acct { plural: Accts }
   term Audit { plural: Audits }
   term onDebit { plural: onDebits }
+  term Journal { plural: Journals }
   term debitOnce { plural: debitOnces }
   term debitTwice { plural: debitTwices }
 }

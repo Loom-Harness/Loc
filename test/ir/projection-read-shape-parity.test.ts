@@ -47,14 +47,14 @@ function corpusSources(): { file: string; text: string }[] {
 
 /** One model per projection FLAVOR, added because the corpus does not reach
  *  every clause on its own — measured: with the corpus alone, mutations that
- *  drop the `keyed by` narrowing or the SHORTHAND arm both stay green,
+ *  drop the `key:` narrowing or the SHORTHAND arm both stay green,
  *  because every keyed projection the corpus declares is also FOLDED and so
  *  is already excluded one clause earlier.  A parity gate that cannot go red
  *  for two of its four clauses is not pinning them. */
 const FLAVORS: { file: string; text: string }[] = [
   {
     file: "<inline:keyed-query-time>",
-    text: model(`      projection ByRef keyed by ref {
+    text: model(`      projection ByRef key: ref {
         ref: string
         gross: money
         from Claim as c
@@ -84,7 +84,7 @@ const FLAVORS: { file: string; text: string }[] = [
     // read by key, which is a different route shape and a different binding.
     // Reaches the query-time clause, which the corpus alone leaves green.
     file: "<inline:folded>",
-    text: model(`      projection Ledger keyed by claimId {
+    text: model(`      projection Ledger key: claimId {
         claimId: Claim id
         total: money
         on(e: Filed) by e.claimId { total := total + e.amount }
@@ -93,7 +93,7 @@ const FLAVORS: { file: string; text: string }[] = [
   {
     // FOLDED and UNKEYED — a running total with no correlation column.  This
     // is the one flavor that reaches the QUERY-TIME clause on its own: the
-    // keyed folded model above is already excluded by the `keyed by`
+    // keyed folded model above is already excluded by the `key:`
     // narrowing one line later, so without this row that clause could be
     // deleted and the gate would stay green.
     file: "<inline:folded-singleton>",

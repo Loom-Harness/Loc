@@ -8,11 +8,14 @@
 //   - a `provider:` must name a known preset
 //   - without a `provider:`, `oidc { … }` needs an `issuer` and a `clientId`
 //   - OIDC always needs a `clientId`
+//   - `audienceClaim:` is a claim's name
 //   - every `claims:` entry must target a real `user { … }` field
+//   - a field that is no list may not read a claim that is one: every token would
+//     be refused
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { KNOWN_PROVIDERS, REFUSED_PROVIDERS } from "../../util/auth-providers.js";
+import { claimHoldsList, KNOWN_PROVIDERS, REFUSED_PROVIDERS } from "../../util/auth-providers.js";
 import { type AuthBlock, isUserBlock, type System } from "../generated/ast.js";
 
 export function checkAuthBlock(
@@ -35,13 +38,11 @@ export function checkAuthBlock(
   const provider = auth.provider;
   const refused = REFUSED_PROVIDERS.find((p) => p === provider);
   if (refused !== undefined) {
-    accept(
-      "error",
-      refused === "google"
-        ? diagMessage("loom.auth-provider-unsupported#google")
-        : diagMessage("loom.auth-provider-unsupported#cognito"),
-      { node: auth, property: "provider", code: "loom.auth-provider-unsupported" },
-    );
+    accept("error", diagMessage("loom.auth-provider-unsupported"), {
+      node: auth,
+      property: "provider",
+      code: "loom.auth-provider-unsupported",
+    });
   } else if (provider !== undefined && !KNOWN_PROVIDERS.includes(provider)) {
     accept(
       "error",
@@ -70,13 +71,43 @@ export function checkAuthBlock(
     });
   }
 
-  // 4. Claim mappings must target real user fields.
+  // 4. The audience claim is a name.  An empty one would name no claim, and every
+  //    token would be refused.
+  const claim = auth.oidc?.audienceClaim;
+  if (claim !== undefined && !/^\S+$/.test(claim)) {
+    accept("error", diagMessage("loom.auth-audience-claim-invalid", { claim }), {
+      node: auth.oidc!,
+      property: "audienceClaim",
+      code: "loom.auth-audience-claim-invalid",
+    });
+  }
+
+  // 5. Claim mappings must target real user fields.
   for (const entry of auth.claims?.entries ?? []) {
     if (!userFields.has(entry.field)) {
       accept("error", diagMessage("loom.auth-unknown-claim-field", { field: entry.field }), {
         node: entry,
         property: "field",
         code: "loom.auth-unknown-claim-field",
+      });
+    }
+  }
+  // 5. The claim each field reads: its mapping's, else the one of its own name.
+  for (const field of userBlock.fields) {
+    if (field.type.array) continue;
+    const entry = auth.claims?.entries.find((e) => e.field === field.name);
+    const path = entry?.path ?? field.name;
+    const holds = claimHoldsList(path);
+    if (holds === undefined) continue;
+    if (holds === "list") {
+      accept("error", diagMessage("loom.auth-claim-is-list", { field: field.name, path }), {
+        node: entry ?? field,
+        code: "loom.auth-claim-is-list",
+      });
+    } else {
+      accept("warning", diagMessage("loom.auth-claim-may-be-list", { field: field.name, path }), {
+        node: entry ?? field,
+        code: "loom.auth-claim-may-be-list",
       });
     }
   }

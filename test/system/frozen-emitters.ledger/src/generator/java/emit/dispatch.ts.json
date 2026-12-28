@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "ed862b2f09304b1b331392008af21a78597f67276cab9c70cf2b281cda461718"
+  "kind": "byte-identical",
+  "why": "comments name the header settings by their new spelling; no output changes",
+  "reviewUntil": "2027-01-26",
+  "hash": "9d9784771a2e0e6d7e82f2cc2ea08469dcfc811ec364106e223c4825b9f4b3f0"
 }

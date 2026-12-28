@@ -49,35 +49,35 @@ export const TRIAGE: Readonly<Record<string, string>> = {
     "the runtime `bypass.All` path of a criterion read (`Repo.run` / `Repo.find … ignoring *`) on `Order`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
   "loom-ef-bypass-lifts-every-filter @ inheritance-read-restrictions/dotnet/d/Fleet/Infrastructure/Repositories/DriverRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
     "the runtime `bypass.All` path of a criterion read (`Repo.run` / `Repo.find … ignoring *`) on `Driver`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
-  "loom-aggregation-without-tenant-floor-ts @ lifecycle-guard-scaffolded/node/d/host/query-projections.ts :: const [row] = await db.select({ shipments: count() }).from(schema.shipments);":
+  "loom-aggregation-without-tenant-floor-ts @ lifecycle-guard-scaffolded/node/d/host/query-projections.store.ts :: const [row] = await db.select({ shipments: count() }).from(schema.shipments);":
     "`ShipmentTotals` counts `shipments`; the model declares no tenancy (no `tenancy using`, no `tenantOwned`), so a `Shipment` row belongs to no tenant and there is no floor to carry",
   "loom-ef-bypass-lifts-every-filter @ mask-gates/dotnet/d/Staff/Infrastructure/Repositories/DeskRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
     "`Desk` declares no query filter at all, so `IgnoreQueryFilters()` here would lift nothing; and `FindTakenAsync`'s one caller, `DesksOverHandler`, passes no bypass",
   "loom-ef-bypass-lifts-every-filter @ mask-gates/dotnet/d/Staff/Infrastructure/Repositories/EmpRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
     "`Emp` declares no query filter at all, so `IgnoreQueryFilters()` here would lift nothing; and `FindPaidAsync`'s one caller, `Payroll.cs`, passes no bypass",
-  "loom-aggregation-without-tenant-floor-ts @ paged-lists/node/d/host/query-projections.ts :: const [row] = await db.select({ parcels: count(), worth: sum(schema.shipping.worth) }).from(schema.shipping);":
+  "loom-aggregation-without-tenant-floor-ts @ paged-lists/node/d/host/query-projections.store.ts :: const [row] = await db.select({ parcels: count(), worth: sum(schema.shipping.worth) }).from(schema.shipping);":
     "`ShippingTotals` sums `shipping`; `paged-lists` declares no tenancy, so there is no floor to carry, and the projection keeps its own `requires currentUser.role == agent`",
-  "loom-aggregation-without-tenant-floor-ts @ paged-lists/node/d/host/query-projections.ts :: const rows = await db.select({ code: schema.orders.code, sold: count() }).from(schema.orders).groupBy(schema.orders.code).orderBy(schema.orders.code);":
+  "loom-aggregation-without-tenant-floor-ts @ paged-lists/node/d/host/query-projections.store.ts :: const rows = await db.select({ code: schema.orders.code, sold: count() }).from(schema.orders).groupBy(schema.orders.code).orderBy(schema.orders.code);":
     "a grouped `OrdersByCode` read of `orders`; `paged-lists` declares no tenancy, so there is no floor to carry, and the projection keeps its own `requires currentUser.role == agent`",
-  "loom-aggregation-without-tenant-floor-ts @ paged-lists/node/d/host/query-projections.ts :: const rows = await db.select({ code: schema.orders.code, sold: count() }).from(schema.orders).groupBy(schema.orders.code).orderBy(schema.orders.code).limit(pageSize).offset((page - 1) * pageSize);":
+  "loom-aggregation-without-tenant-floor-ts @ paged-lists/node/d/host/query-projections.store.ts :: const rows = await db.select({ code: schema.orders.code, sold: count() }).from(schema.orders).groupBy(schema.orders.code).orderBy(schema.orders.code).limit(pageSize).offset((page - 1) * pageSize);":
     "the paged form of `OrdersByCode`; same table and same `requires` gate as its unpaged read, and `paged-lists` declares no tenancy",
-  "loom-aggregation-without-tenant-floor-ts @ projection-source-mask/node/d/host/query-projections.ts :: const [counted] = await db.select({ value: count() }).from(schema.startses);":
+  "loom-aggregation-without-tenant-floor-ts @ projection-source-mask/node/d/host/query-projections.store.ts :: const [counted] = await db.select({ value: count() }).from(schema.startses);":
     "the row count behind the paged `StartRow` list; `projection-source-mask` declares no tenancy (no `tenancy using`, no `tenantOwned`), so there is no floor to carry",
-  "loom-aggregation-without-tenant-floor-ts @ projection-source-mask/node/d/host/query-projections.ts :: const [row] = await db.select({ people: count(), total: sum(schema.emps.pay) }).from(schema.emps);":
+  "loom-aggregation-without-tenant-floor-ts @ projection-source-mask/node/d/host/query-projections.store.ts :: const [row] = await db.select({ people: count(), total: sum(schema.emps.pay) }).from(schema.emps);":
     "`PayTotals` sums `emps`; `projection-source-mask` declares no tenancy (no `tenancy using`, no `tenantOwned`), so there is no floor to carry, and the masked sum is nulled in `payTotalsWire`",
-  "loom-aggregation-without-tenant-floor-ts @ projection-source-mask/node/d/host/query-projections.ts :: const rows = await db.select({ team: schema.emps.team, people: count(), top: max(schema.emps.pay) }).from(schema.emps).groupBy(schema.emps.team).orderBy(schema.emps.team);":
+  "loom-aggregation-without-tenant-floor-ts @ projection-source-mask/node/d/host/query-projections.store.ts :: const rows = await db.select({ team: schema.emps.team, people: count(), top: max(schema.emps.pay) }).from(schema.emps).groupBy(schema.emps.team).orderBy(schema.emps.team);":
     "`TeamPay` groups `emps`; `projection-source-mask` declares no tenancy (no `tenancy using`, no `tenantOwned`), so there is no floor to carry, and the masked maximum is nulled in `teamPayWire`",
-  "loom-aggregation-without-tenant-floor-ts @ projection-source-mask/node/d/host/query-projections.ts :: const rows = await db.select({ team: schema.emps.team, people: count(), top: max(schema.emps.pay) }).from(schema.emps).groupBy(schema.emps.team).orderBy(schema.emps.team).limit(pageSize).offset((page - 1) * pageSize);":
+  "loom-aggregation-without-tenant-floor-ts @ projection-source-mask/node/d/host/query-projections.store.ts :: const rows = await db.select({ team: schema.emps.team, people: count(), top: max(schema.emps.pay) }).from(schema.emps).groupBy(schema.emps.team).orderBy(schema.emps.team).limit(pageSize).offset((page - 1) * pageSize);":
     "the paged form of `TeamPay`; same table as its unpaged read, and `projection-source-mask` declares no tenancy (no `tenancy using`, no `tenantOwned`), so there is no floor to carry, and the masked maximum is nulled in `teamPayWire`",
-  "loom-aggregation-without-tenant-floor-ts @ projection-source-mask/node/d/host/query-projections.ts :: const rows = await db.select({ pay: schema.emps.pay, people: count() }).from(schema.emps).groupBy(schema.emps.pay).orderBy(schema.emps.pay);":
+  "loom-aggregation-without-tenant-floor-ts @ projection-source-mask/node/d/host/query-projections.store.ts :: const rows = await db.select({ pay: schema.emps.pay, people: count() }).from(schema.emps).groupBy(schema.emps.pay).orderBy(schema.emps.pay);":
     "`PayBand` groups `emps`; `projection-source-mask` declares no tenancy (no `tenancy using`, no `tenantOwned`), so there is no floor to carry, and the read refuses a caller the mask refuses",
-  "loom-aggregation-without-tenant-floor-ts @ projection-source-mask/node/d/host/query-projections.ts :: const rows = await db.select({ pay: schema.emps.pay, people: count() }).from(schema.emps).groupBy(schema.emps.pay).orderBy(schema.emps.pay).limit(pageSize).offset((page - 1) * pageSize);":
+  "loom-aggregation-without-tenant-floor-ts @ projection-source-mask/node/d/host/query-projections.store.ts :: const rows = await db.select({ pay: schema.emps.pay, people: count() }).from(schema.emps).groupBy(schema.emps.pay).orderBy(schema.emps.pay).limit(pageSize).offset((page - 1) * pageSize);":
     "the paged form of `PayBand`; same table and same mask gate as its unpaged read, and `projection-source-mask` declares no tenancy (no `tenancy using`, no `tenantOwned`), so there is no floor to carry, and the read refuses a caller the mask refuses",
   "loom-ef-bypass-lifts-every-filter @ principal-read-filter/dotnet/d/Work/Infrastructure/Repositories/WorkOrderRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
     "the runtime `bypass.All` path of a criterion read (`Repo.run` / `Repo.find … ignoring *`) on `WorkOrder`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
-  "loom-aggregation-without-tenant-floor-ts @ read-audit/node/d/host/query-projections.ts :: const [row] = await db.select({ visits: count() }).from(schema.visits);":
+  "loom-aggregation-without-tenant-floor-ts @ read-audit/node/d/host/query-projections.store.ts :: const [row] = await db.select({ visits: count() }).from(schema.visits);":
     "`VisitTotals` counts `visits`; `read-audit` declares no tenancy (no `tenancy using`, no `tenantOwned`), so there is no floor to carry",
-  'loom-aggregation-without-tenant-floor-ts @ row-rules-ignoring/node/d/host/query-projections.ts :: const [row] = await db.select({ orders: count() }).from(schema.orders).where(orderScope({ ignoring: ["tenantOwned"] }));':
+  'loom-aggregation-without-tenant-floor-ts @ row-rules-ignoring/node/d/host/query-projections.store.ts :: const [row] = await db.select({ orders: count() }).from(schema.orders).where(orderScope({ ignoring: ["tenantOwned"], by: work.caller }));':
     "the author wrote `ignoring tenantOwned` on this projection, which is what the fixture tests; its row rules still apply",
   "loom-ef-bypass-lifts-every-filter @ sast~leak-shapes/dotnet/d/Store/Infrastructure/Repositories/OrderRepository.cs :: var result = await _db.Orders.IgnoreQueryFilters().Where(new OrdersByCodeCriterion(c).ToExpression()).OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);":
     "the fixture's deliberate no-deny half: `Orders.find(OrdersByCode(c)) ignoring *` on `Order`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive (its deny half, `Secret`, carries the F2-ADP-1 seed)",
@@ -122,8 +122,8 @@ export const SEEDS: readonly Seed[] = [
     rule: "loom-aggregation-without-tenant-floor-ts",
     fixture: LEAK_SHAPES_ID,
     backend: "node",
-    file: /host\/query-projections\.ts$/,
-    from: "const [row] = await db.select({ total: count() }).from(schema.orders).where(orderScope());",
+    file: /host\/query-projections\.store\.ts$/,
+    from: "const [row] = await db.select({ total: count() }).from(schema.orders).where(orderScope({ by: work.caller }));",
     to: "const [row] = await db.select({ total: count() }).from(schema.orders);",
     defect: "audit A1: the aggregation read the source table with only its own `where`",
   },

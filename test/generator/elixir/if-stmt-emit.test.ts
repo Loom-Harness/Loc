@@ -24,11 +24,14 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
-async function diagnose(src: string): Promise<{ code?: string; message: string }[]> {
+async function diagnose(
+  src: string,
+): Promise<{ code?: string; severity: string; message: string }[]> {
   const { model, errors } = await parseString(src);
   if (errors.length) throw new Error(`unexpected parse errors:\n${errors.join("\n")}`);
   return validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => ({
     code: d.code,
+    severity: d.severity,
     message: d.message,
   }));
 }
@@ -159,7 +162,7 @@ describe("phoenix generator — the `if` statement (M-T6.59)", () => {
 
 describe("phoenix generator — an `if` that decides per path renders one body per path", () => {
   const errorsOf = async (src: string): Promise<string[]> =>
-    (await diagnose(src)).map((d) => d.code ?? "").filter((c) => c.startsWith("loom."));
+    (await diagnose(src)).filter((d) => d.severity === "error").map((d) => d.code ?? "");
 
   it("an early `return` in an OPERATION: the rest of the body runs only on the other path", async () => {
     const src = sys(`

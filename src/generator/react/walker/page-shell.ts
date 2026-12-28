@@ -63,6 +63,7 @@ import {
   innerNames,
   storeReservedNames,
 } from "../../_walker/shared/store-reads.js";
+import { planStateNow, STORE_NOW } from "../../_walker/state-now.js";
 import type { DataBinding } from "../../_walker/target.js";
 import {
   awaitingActions,
@@ -85,6 +86,7 @@ import type {
 } from "../body-walker.js";
 import { emitExpr, walkBodyToTsx } from "../body-walker.js";
 import { idTargetHookVar } from "../form-helpers.js";
+import { currentUserBinding } from "../public-pages.js";
 import {
   actionTypeSlot,
   authSlot,
@@ -111,7 +113,7 @@ import { ABSENT, StateTypes, stateType } from "../state-type.js";
 import { importsSaidIn, srcPrefixFrom, takeReactSpecifiers } from "./import-lines.js";
 import { aliasEffects, componentTags, type ModelNames, unshadowShell } from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
-import { reactStateSetter } from "./state-setter.js";
+import { reactStateNow, reactStateSetter } from "./state-setter.js";
 import { asExpression, CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
 
 /** Map each aggregate-typed param to its aggregate name, so the
@@ -252,6 +254,9 @@ export function renderCustomLayoutPage(
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
   /** Declared value objects by name — a cell of one is spelled from its fields. */
   valueObjects: ReadonlyMap<string, PropValueObject> = new Map(),
+  /** The page shows without sign-in (`isPublicPage`), so its `currentUser` may be
+   *  null. */
+  visitors = false,
 ): string {
   // The packs and the shims below spell their paths from the file.
   const srcImportPrefix = srcPrefixFrom(emitPath);
@@ -263,6 +268,7 @@ export function renderCustomLayoutPage(
   const derivedNames = new Set(derived.map((d) => d.name));
   // Planned before the walk, so every use site and the hoisted binding agree.
   const storeReserved = storeReservedNames({ stateNames, paramNames, derived, actions, body });
+  const stateNow = cells ? planStateNow({ state, derived, actions, body }) : undefined;
   const {
     tsx,
     imports,
@@ -298,6 +304,8 @@ export function renderCustomLayoutPage(
     navGates,
     storeReserved,
     awaitingActions(actions, (store, action) => storeMemberLocal(store, action, storeReserved)),
+    visitors,
+    stateNow,
   );
   // Page-derived bindings → hoisted `useMemo` computeds, in declaration
   // order (a derived may reference state, params, and EARLIER derived).
@@ -384,6 +392,7 @@ export function renderCustomLayoutPage(
       actionTests: testedInActions(actions),
       target: tsxTarget,
       storeReserved,
+      ...(stateNow ? { stateNow } : {}),
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
@@ -592,6 +601,7 @@ export function renderCustomLayoutPage(
   const routeIdParam = effectiveUsesRouteId && !paramNames.has("id");
   const needsUseParams = hasParams || effectiveUsesRouteId;
   const navigates = usesNavigate || usesNavigateForActions || form.usesNavigate;
+
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
   const scope = {
     paramNames,
@@ -602,7 +612,12 @@ export function renderCustomLayoutPage(
     ...(cells && i18nPrefix !== undefined ? { i18nPrefix } : {}),
   };
   const stateLines = effectiveUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session, cells, scope)}\n`).join("")
+    ? state
+        .map(
+          (f) =>
+            `  ${renderUseState(f, pack, session, cells, scope, stateNow?.cells.has(f.name))}\n`,
+        )
+        .join("")
     : "";
   const typeEntries = params.map((p) => `${p.name}: ${typeRefAsTsString(p)}`);
   if (routeIdParam) typeEntries.push("id: string");
@@ -628,7 +643,12 @@ export function renderCustomLayoutPage(
   // fails.  The guard lands AFTER every hook (useSession is itself a hook, so it
   // stays unconditional) and right before the body `return`, keeping the
   // rules-of-hooks contract intact while short-circuiting the render.
-  const gate = renderPageGate(requires, session.usesCurrentUser, i18nPrefix !== undefined);
+  const gate = renderPageGate(
+    requires,
+    session.usesCurrentUser,
+    i18nPrefix !== undefined,
+    visitors,
+  );
   const store = renderStoreWiring(storeUses, storeReserved);
   // Module-scope declarations a primitive hoisted out of the body (DataGrid's
   // generated child component + its column defs).  They sit between the
@@ -642,10 +662,11 @@ export function renderCustomLayoutPage(
   const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${pageName}() {
 ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedLines}${apiHookDecls}${actionWiring.decls}${form.decls}${tail}  return (
-    ${indentJsx(tsx, "    ")}
+    ${indentJsx(asExpression(tsx), "    ")}
   );
 }
 `;
+  if (/\buseCell</.test(stateLines)) addImportToMap(imports, "../platform/use-cell", "useCell");
   const packImports = plainSlots(
     isBuiltinFrozenPack(pack.manifest.name) ? imports : importsSaidIn(belowImports, imports),
   );
@@ -741,13 +762,14 @@ function renderPageGate(
   requires: ExprIR | undefined,
   usesCurrentUser: boolean,
   i18n = false,
+  visitors = false,
 ): { binding: string; guard: string } {
   if (!requires && !usesCurrentUser) return { binding: "", guard: "" };
   // Dynamic JWT claims → the session user is loosely typed; the cast keeps
   // chained claim access (`currentUser.tenant.tier`) and membership (`.includes`)
   // clean under the generated project's `strict` tsconfig.  `any` (not
   // `unknown`) because an `unknown` claim can't be indexed/called past one hop.
-  const binding = `  const currentUser = ${R.useSession}().user as Record<string, any>;`;
+  const user = currentUserBinding(visitors);
   // The Forbidden short-circuit only fires for a page-level `requires`.
   const text = forbiddenTexts(i18n, (call) => `{${call}}`);
   const forbidden = requires
@@ -763,7 +785,7 @@ function renderPageGate(
       ].join("\n")
     : "";
   return {
-    binding: `${binding}\n`,
+    binding: user.line.replace(user.hook, R[user.hook]),
     guard: forbidden ? `${forbidden}\n` : "",
   };
 }
@@ -798,6 +820,7 @@ export function renderStoreWiring(
     const names = storeImports(storeName, usedStores.get(storeName)!);
     hooks.push(...names.map((name) => ({ from, name })));
     for (const member of [...usedStores.get(storeName)!].sort()) {
+      if (member === STORE_NOW) continue;
       const hooked = storeAwaitingAction(member);
       if (hooked !== undefined) {
         const local = storeMemberLocal(storeName, hooked, reserved);
@@ -1106,6 +1129,8 @@ export function renderUserComponentFile(
   /** Menu-link gates by route (`navLinkGates`): a `NavLink` to a gated page
    *  renders behind the gate, which binds `currentUser` like an action gate. */
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
+  /** A public page renders the component, so its `currentUser` may be null. */
+  visitors = false,
 ): string {
   const paramNames = new Set(params.map((p) => p.name));
   const cells = isBuiltinFrozenPack(pack.manifest.name)
@@ -1115,6 +1140,7 @@ export function renderUserComponentFile(
   const derivedNames = new Set(derived.map((d) => d.name));
   // Planned before the walk, so every use site and the hoisted binding agree.
   const storeReserved = storeReservedNames({ stateNames, paramNames, derived, actions, body });
+  const stateNow = cells ? planStateNow({ state, derived, actions, body }) : undefined;
   const {
     tsx,
     imports,
@@ -1150,6 +1176,8 @@ export function renderUserComponentFile(
     navGates,
     storeReserved,
     awaitingActions(actions, (store, action) => storeMemberLocal(store, action, storeReserved)),
+    visitors,
+    stateNow,
   );
   // Component-derived bindings → hoisted `useMemo` computeds (same as the
   // page shell). Body refs resolve to the bare const via `derivedNames`.
@@ -1222,6 +1250,7 @@ export function renderUserComponentFile(
       actionTests: testedInActions(actions),
       target: tsxTarget,
       storeReserved,
+      ...(stateNow ? { stateNow } : {}),
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
@@ -1405,7 +1434,12 @@ export function renderUserComponentFile(
     ...(cells && i18nPrefix !== undefined ? { i18nPrefix } : {}),
   };
   const stateLines = compUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session, cells, scope)}\n`).join("")
+    ? state
+        .map(
+          (f) =>
+            `  ${renderUseState(f, pack, session, cells, scope, stateNow?.cells.has(f.name))}\n`,
+        )
+        .join("")
     : "";
   const propsType =
     propLines.length > 0 ? `\nexport interface ${name}Props {\n${propLines.join("\n")}\n}\n` : "";
@@ -1420,7 +1454,7 @@ export function renderUserComponentFile(
   // never has a page-level `requires`, so this is binding-only — no
   // Forbidden short-circuit.  Components sit one hop from `src/`, so the
   // `useSession` shim resolves via `../`.
-  const gate = renderPageGate(undefined, session.usesCurrentUser);
+  const gate = renderPageGate(undefined, session.usesCurrentUser, false, visitors);
   // Suppress used-prop warnings — params declared but unused at
   // walker-emit time (e.g. typed pass-through to a child component
   // not yet wired) shouldn't trigger TS lint noise.  We reference
@@ -1440,6 +1474,7 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
   );
 }
 `;
+  if (/\buseCell</.test(stateLines)) addImportToMap(imports, "../platform/use-cell", "useCell");
   const packImports = plainSlots(
     isBuiltinFrozenPack(pack.manifest.name) ? imports : importsSaidIn(belowImports, imports),
   );
@@ -1671,6 +1706,8 @@ function renderUseState(
   session: { usesCurrentUser: boolean },
   cells: StateTypes | undefined,
   scope: InitScope,
+  /** An action asks for the state's value at that moment. */
+  cell = false,
 ): string {
   const setter = reactStateSetter(field.name);
   const tsType = cells ? cells.cell(field) : stateTypeAsTsString(field.type);
@@ -1678,6 +1715,8 @@ function renderUseState(
     field.init !== undefined
       ? renderInitExpr(field.init, pack, session, scope)
       : zeroValueForType(field.type);
+  if (cell)
+    return `const [${field.name}, ${setter}, ${reactStateNow(field.name)}] = useCell<${tsType}>(${init});`;
   return `const [${field.name}, ${setter}] = ${R.useState}<${tsType}>(${init});`;
 }
 

@@ -10,6 +10,7 @@ import { forEachModelExpr } from "../../util/model-exprs.js";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isStdlibError, STRUCTURAL_CONFLICT_ERRORS } from "../../../util/error-defaults.js";
 import { bodyTypeOf } from "../../../util/expr-body-type.js";
+import { intrinsicFor } from "../../../util/intrinsics.js";
 import { snake } from "../../../util/naming.js";
 import { tableNameFor } from "../../../util/storage-names.js";
 import { buildCreateInput } from "../../enrich/wire-projection.js";
@@ -782,7 +783,8 @@ export function validateExprIntegrity(loom: EnrichedLoomModel, diags: LoomDiagno
 //   * loom.match-unknown-variant    (ERROR)   — an arm names a type outside the
 //                                               subject's union variant set.
 //   * loom.match-duplicate-variant  (ERROR)   — same variant matched twice.
-//   * loom.match-non-exhaustive     (WARNING) — arms miss a variant and no else.
+//   * loom.match-non-exhaustive     (ERROR)   — arms miss a variant and no else;
+//                                               a WARNING on the statement form.
 // The AST validator owns the syntactic constraints (empty match,
 // subject-not-simple); these are the type-grounded ones.
 // ---------------------------------------------------------------------------
@@ -790,17 +792,22 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
   // An `onResult:` arm set over a write that answers nothing matches its
   // outcome, not a union: gated here as that, and skipped by the generic walk.
   const onResultOfNothing = new Set<ExprIR>();
+  // The arms of every other `onResult:` run effects, so it gives no value.
+  const onResultMatches = new Set<ExprIR>();
   for (const sys of loom.systems) {
     for (const ui of sys.uis) {
       for (const f of formResultSitesOf(ui)) {
         const match = f.onResult.kind === "lambda" ? f.onResult.body : undefined;
-        if (match?.kind !== "match" || !f.write) continue;
+        if (match?.kind !== "match") continue;
+        onResultMatches.add(match);
+        if (!f.write) continue;
         if (!writeAnswersNothing(sys, f.write.aggregate, f.write.verb)) continue;
         onResultOfNothing.add(match);
         checkVariantMatchShape(
           {
             arms: match.variantArms,
             hasElse: match.otherwise !== undefined,
+            isValue: false,
             answersNothing: true,
           },
           `${ui.name}/${f.site}`,
@@ -817,7 +824,12 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
       // gets exactly the same ones — see that module's header for the reach
       // gap this closes (audit finding F56).
       checkVariantMatchShape(
-        { subjectType: e.subjectType, arms: e.variantArms, hasElse: e.otherwise !== undefined },
+        {
+          subjectType: e.subjectType,
+          arms: e.variantArms,
+          hasElse: e.otherwise !== undefined,
+          isValue: !onResultMatches.has(e),
+        },
         source,
         diags,
       );
@@ -837,7 +849,12 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
         walkStmtsDeep(top, (s) => {
           if (s.kind !== "variant-match") return;
           checkVariantMatchShape(
-            { subjectType: s.subjectType, arms: s.arms, hasElse: s.elseBody !== undefined },
+            {
+              subjectType: s.subjectType,
+              arms: s.arms,
+              hasElse: s.elseBody !== undefined,
+              isValue: false,
+            },
             `${ctx.name}/${where}`,
             diags,
           );
@@ -849,7 +866,12 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
         walkWorkflowStmtsDeep(top, (s) => {
           if (s.kind !== "variant-match") return;
           checkVariantMatchShape(
-            { subjectType: s.subjectType, arms: s.arms, hasElse: s.elseBody !== undefined },
+            {
+              subjectType: s.subjectType,
+              arms: s.arms,
+              hasElse: s.elseBody !== undefined,
+              isValue: false,
+            },
             `${ctx.name}/${where}`,
             diags,
           );
@@ -903,6 +925,7 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
                   subjectType,
                   arms: s.arms,
                   hasElse: s.elseBody !== undefined,
+                  isValue: false,
                   answersNothing,
                   ...(answer.kind === "value" && answer.type.kind !== "union"
                     ? { answers: typeText(answer.type) }
@@ -1055,7 +1078,18 @@ export function validateFunctionBlockBodies(ctx: BoundedContextIR, diags: LoomDi
             }),
           );
         }
-        if (e.kind === "method-call") {
+        // A scalar intrinsic (`s.trim()`, `d.startOfDay()`) is a pure built-in
+        // over its receiver; only a collection op or a non-catalogue method on
+        // a receiver is impure here.  The receiver and arguments are still
+        // swept by `walkExprsInStmt`, so an impure argument is still flagged.
+        if (
+          e.kind === "method-call" &&
+          !(
+            !e.isCollectionOp &&
+            e.receiverType.kind === "primitive" &&
+            intrinsicFor(e.receiverType.name, e.member) !== undefined
+          )
+        ) {
           push(diagMessage("loom.function-block-impure#method-call", { member: e.member }));
         }
       });

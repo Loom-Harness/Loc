@@ -1,4 +1,5 @@
 import { requiredAuth } from "../../../generator/_auth/required-auth.js";
+import { rabbitConsumerQueues } from "../../../generator/_channels/auth.js";
 import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
@@ -6,9 +7,11 @@ import {
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { connectionOf, readingBeside } from "../../../generator/typescript/emit/database-handle.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
+import { renderLongModule } from "../../../generator/typescript/emit/long.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
+import type { StateProbe } from "../../../generator/typescript/state-ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import {
   aggregateCrossOrgEmits,
@@ -37,6 +40,7 @@ import {
   routedPolymorphicRead,
   workflowsDedupe,
 } from "../../../ir/plan/index.js";
+import { holdsLong } from "../../../ir/plan/long-widening.js";
 import {
   contextReadsCommand,
   observerAppendTargets,
@@ -47,8 +51,9 @@ import {
   systemPrincipalIdValue,
   systemSlots,
 } from "../../../ir/plan/principal-copy.js";
+import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
-import { foreignReferences } from "../../../ir/plan/ref-scope.js";
+import { foreignReferences, stateReferences, workflowHolders } from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
   referencedDeleteAnswer,
@@ -176,6 +181,8 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
 import {
+  integerFunctions,
+  renderIntegers,
   renderStoredNumbers,
   storedNumberFunctions,
   TS_NUMERIC,
@@ -214,7 +221,13 @@ import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/cl
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
-import { anonymousRoutes, entrySurface, httpEntries } from "../../../ir/plan/entry-surface.js";
+import {
+  anonymousRoutes,
+  entrySurface,
+  httpEntries,
+  optionalSignInRoutes,
+  requiresSignIn,
+} from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
@@ -235,7 +248,8 @@ import {
   workflowNotices,
 } from "../../../ir/plan/read-model-notices.js";
 import { hasReadObservers } from "../../../ir/plan/read-observers.js";
-import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
+import { reachedWorkflowStarts, sentHandler } from "../../../ir/plan/route-handler.js";
 import { mountRounds } from "../../../ir/plan/route-order.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { servicePrincipals, usesWithUser } from "../../../ir/plan/service-principals.js";
@@ -246,6 +260,7 @@ import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
 import { servesSeatMember } from "../../../ir/plan/test-members.js";
 import { recordsUploads } from "../../../ir/plan/upload-records.js";
+import { visitorStreamTypes } from "../../../ir/plan/visitor-stream.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -351,7 +366,7 @@ import { bindTenantStatesLine, renderClosedOrgDelivery } from "./closed-org-buil
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { renderEffectKeys } from "./effect-key-builder.js";
-import { raisesNotImplemented } from "./error-ladder.js";
+import { raisesNotImplemented, renderErrorAnswers } from "./error-ladder.js";
 import {
   buildContextBusFile,
   buildContextDispatchFile,
@@ -371,6 +386,8 @@ import {
   jobEntries,
   type OpsJobs,
   renderJobDatabases,
+  renderParkedJob,
+  renderParkedStore,
   renderPurgeAuditJob,
   renderPurgeStore,
   renderPurgeTenantJob,
@@ -639,7 +656,13 @@ export class ForbiddenError extends Error {
  *  HTTP 409 (Conflict — the request is well-formed and authorized,
  *  but the aggregate's current state disallows it). */
 export class DisallowedError extends Error {
-  constructor(message: string) { super(message); this.name = "DisallowedError"; }
+  /** The refusal's wire code: the state gate's, or a more exact one. */
+  readonly problemCode: string;
+  constructor(message: string, problemCode: string = ${JSON.stringify(wireCode("state-gate"))}) {
+    super(message);
+    this.name = "DisallowedError";
+    this.problemCode = problemCode;
+  }
 }
 ${
   emitNotImplemented
@@ -1041,6 +1064,10 @@ ${limits ? LIMIT_BODY_TS : ""}${rawBody ? RAW_BODY_TS : ""}`;
 
 /** The ceiling every request body stands under (`src/ir/plan/body-limit.ts`). */
 const LIMIT_BODY_TS = `
+/** A size as a person reads it: whole or tenths of a megabyte, else bytes. */
+const sizeOf = (bytes: number): string =>
+  bytes < 104858 ? \`\${bytes} bytes\` : \`\${Math.round(bytes / 104857.6) / 10} MB\`;
+
 /** Refuses a body over \`maxFor(path)\` bytes with ${RAW_BODY_TOO_LARGE}: by its Content-Length, or by
  *  counting where it has none, and then no more than the maximum is held.
  *  It stands before every reader of the body, the ones ahead of sign-in included. */
@@ -1050,7 +1077,7 @@ export function limitBody(maxFor: (path: string) => number): MiddlewareHandler {
     if (raw.body === null) return next();
     const max = maxFor(c.req.path);
     const tooLarge = (): HTTPException =>
-      new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The request body is larger than \${max} bytes.\` });
+      new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The request body is larger than \${sizeOf(max)}.\` });
     const length = raw.headers.get("Content-Length");
     if (length !== null) {
       if (Number(length) > max) throw tooLarge();
@@ -1174,16 +1201,22 @@ function ownsIntervalTimers(system: { deployable: DeployableIR; sys: SystemIR })
   return ownedTimerSources(system).some((ts) => ts.cadence.kind === "every");
 }
 
-/** The timer bookkeeping tables a clock reset clears: a period claimed in the
- *  moved clock's future would otherwise hold the timer back. */
-function claimedTimerTables(
+/** What a clock reset does to the timers' bookkeeping: a period or a scheduled
+ *  time claimed in the moved clock's future would otherwise hold the timer
+ *  back.  An `every:` claim is dropped, so the current period fires; a `cron:`
+ *  mark comes back to the wall clock, so no past time fires. */
+function timerClockResets(
   system: { deployable: DeployableIR; sys: SystemIR },
   tables: SystemTables,
 ): string[] {
   const timers = ownedTimerSources(system);
   return [
-    ...(timers.some((t) => t.cadence.kind !== "cron") ? [tables.ref("timer")] : []),
-    ...(anyTimerUsesCron(timers) ? [tables.ref("timerRuns")] : []),
+    ...(timers.some((t) => t.cadence.kind !== "cron")
+      ? [`delete from ${tables.ref("timer")}`]
+      : []),
+    ...(anyTimerUsesCron(timers)
+      ? [`update ${tables.ref("timerRuns")} set last_fired_at = now()`]
+      : []),
   ];
 }
 
@@ -1649,10 +1682,13 @@ export function generateTypeScriptForContexts(
   const recordEntry = (ctx: EnrichedBoundedContextIR, record: string, fn: string): void => {
     const payload = ctx.payloads.find((p) => p.name === record);
     const returnType = handlerFor(ctx, record)?.returnType;
+    const sent = sentHandler(ctx, record);
+    const patched = sent?.kind === "command" ? handlerPatchedFields(ctx, sent.handler) : undefined;
     sentRecords.set(`${ctx.name}.${record}`, {
       module: dispatchModule(ctx.name),
       fn,
       fields: payload?.fields ?? [],
+      ...(patched?.size ? { patched } : {}),
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
       ...(returnType ? { resultTs: structuralResultTs(returnType, ctx, answerRecords(ctx)) } : {}),
@@ -1777,10 +1813,33 @@ export function generateTypeScriptForContexts(
     out.set(path, text);
     if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   };
+  // The references a workflow's or a fold's save checks (`stateReferences`).
+  const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
+  const stateProbesFor = (
+    holder: Parameters<typeof stateReferences>[0],
+    home: string | undefined,
+  ): StateProbe[] => {
+    const ctx = contexts.find((c) => c.name === home);
+    if (!ctx) return [];
+    const deployment = { sys: system.sys, dep: system.deployable };
+    return stateReferences(holder, ctx, sysContexts, deployment).flatMap((ref) => {
+      const producer = contexts.find((c) => c.name === ref.context);
+      const target = producer?.aggregates.find((a) => a.name === ref.target);
+      return producer && target ? [{ ref, target, producer }] : [];
+    });
+  };
   const workflowStore = buildWorkflowStoreFile(merged, {
     usingMikro,
     streamContextOf: resolveStreamContext,
     databaseOf: (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
+    refsOf: (wf) =>
+      workflowHolders(wf, sysContexts).map((h) => ({
+        record: h.name,
+        probes: stateProbesFor(
+          h,
+          owningContextOf((c) => c.workflows, wf.name),
+        ),
+      })),
   });
   if (workflowStore) writeStore(NODE_FILES.workflowStore, workflowStore);
   if (merged.projections.some(isMaterializedProjection)) {
@@ -1793,6 +1852,11 @@ export function generateTypeScriptForContexts(
         dedupe: foldsDedupe(merged, chPlan.receivesDurable),
         databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
         noticed,
+        refsOf: (p) =>
+          stateProbesFor(
+            { name: p.name, fields: p.stateFields },
+            owningContextOf((c) => c.projections, p.name),
+          ),
       }),
     );
     const folds = buildProjectionsFile(
@@ -1990,7 +2054,7 @@ export function generateTypeScriptForContexts(
       ...(usesWork ? { opensWork: true } : {}),
       ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
-        ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
+        ? { testClock: { timerResets: timerClockResets(system, systemTables) } }
         : {}),
       ...(system && (usesSettle(system.sys) || usesSendFaults(system.sys))
         ? {
@@ -2057,6 +2121,9 @@ export function generateTypeScriptForContexts(
       system.sys,
       !!noticeBackplane(channelBindings, system.deployable.name),
       channelBindings.some((b) => fansOutToReplicas(b, chPlan.streamedFromBroker)),
+      system.sys && requiresSignIn(system.deployable, system.sys)
+        ? visitorStreamTypes(merged, system.sys)
+        : undefined,
     );
     if (realtimeFile) {
       out.set(NODE_FILES.realtime, realtimeFile.routes);
@@ -2212,7 +2279,6 @@ export function generateTypeScriptForContexts(
   // The references into another hosted context a save checks
   // (`foreignReferences`): on the writer's storage by a probe in its own
   // transaction, on another one through the producer's read port.
-  const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
   // The membership table's repository guards a new pending row
   // (`invite-guard.ts`).
   const members = membershipRole(system.sys);
@@ -2651,6 +2717,7 @@ export function generateTypeScriptForContexts(
       membershipFeedRoutes(surface, system.sys),
       usesWork,
       refusesInBlocks,
+      optionalSignInRoutes(surface),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
@@ -2784,11 +2851,15 @@ export function generateTypeScriptForContexts(
     const histories = passHistories(chainPasses(system.sys, system.migrations ?? []));
     const all = databasesOf(system.sys, system.deployable);
     const aged = agedTables(histories);
-    if (!closable && aged.length === 0) return undefined;
+    // MikroORM keeps one outbox row per event and no tenant on it.
+    const parkedIn =
+      !usingMikro && system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
+    if (!closable && aged.length === 0 && parkedIn === undefined) return undefined;
     return {
       persistence: usingMikro ? "mikroorm" : "drizzle",
       databases: all,
       aged,
+      ...(parkedIn === undefined ? {} : { parkedIn }),
       ...(closable
         ? {
             tenant: {
@@ -2804,7 +2875,12 @@ export function generateTypeScriptForContexts(
     };
   })();
   if (jobs) {
-    writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    if (jobs.tenant || jobs.aged.length > 0)
+      writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    if (jobs.parkedIn) {
+      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parkedIn));
+      out.set(NODE_FILES.deadLettersJob, renderParkedJob());
+    }
     out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
     if (jobs.tenant) out.set(NODE_FILES.purgeTenant, renderPurgeTenantJob(jobs.tenant));
     if (jobs.aged.length > 0) out.set(NODE_FILES.purgeAudit, renderPurgeAuditJob());
@@ -2886,7 +2962,11 @@ export function generateTypeScriptForContexts(
   // setting stops the process before it serves.
   const portFiles = emitPortsRuntime(system.sys, system.deployable, contexts);
   for (const [path, content] of portFiles) out.set(path, content);
-  if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
+  if (portFiles.size > 0) {
+    resourceImports.push(`import "${resourceModule("ports")}";`);
+    // For a hand-written adapter: nothing generated imports it.
+    out.set(NODE_FILES.fetchOutside, kitFile("node", NODE_FILES.fetchOutside));
+  }
   // What effect keys start with, where the request-key check or a body reads it.
   if ([...out.values()].some((text) => text.includes('/effect-keys"')))
     out.set(NODE_FILES.effectKeys, renderEffectKeys());
@@ -2907,6 +2987,23 @@ export function generateTypeScriptForContexts(
   if ([...out.values()].some((text) => text.includes(isolationModule)))
     out.set(NODE_FILES.routeIsolation, kitFile("node", NODE_FILES.routeIsolation));
 
+  // The error answers ship where a router uses them.
+  if (
+    [...out.values()].some((text) =>
+      text.includes(`${NODE_FILES.errorAnswers.replace(/\.ts$/, "")}"`),
+    )
+  ) {
+    out.set(
+      NODE_FILES.errorAnswers,
+      renderErrorAnswers({
+        contexts,
+        externBody: emitNotImplemented,
+        referencedDelete: handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
+        rateLimited: contexts.some((c) => rateLimitsOf(c).length > 0),
+      }),
+    );
+  }
+
   // The write-only marks ship where a schema has such a member, the `json` schema
   // where a request carries one, the reply writer where a route has a `reply { … }`
   // block, `serve()` where there is a route, and the refused commit's answer where an
@@ -2917,11 +3014,15 @@ export function generateTypeScriptForContexts(
     NODE_FILES.reply,
     NODE_FILES.route,
     NODE_FILES.refusedCommit,
+    NODE_FILES.sqlState,
   ]) {
     const module = `/${file.replace(/\.ts$/, "")}"`;
     if ([...out.values()].some((text) => text.includes(module)))
       out.set(file, kitFile("node", file));
   }
+  // `serve()` imports the check of what a request may carry.
+  if (out.has(NODE_FILES.route))
+    out.set(NODE_FILES.knownInput, kitFile("node", NODE_FILES.knownInput));
 
   // The test clock ships as kit source, only for a model whose tests move time.
   if (system && usesTestClock(system.sys)) {
@@ -2949,13 +3050,12 @@ export function generateTypeScriptForContexts(
         systemTables,
         usesTestClock(system.sys),
         authRequired,
-        usingMikro,
       ),
     );
     writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
     if (anyTimerUsesCron(ownedTimers)) {
-      out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
+      out.set(schedulerFile("cron-tick"), kitFile("node", schedulerFile("cron-tick")));
     }
     if (ownedTimers.some((t) => t.cadence.kind !== "cron")) {
       out.set(schedulerFile("interval-tick"), kitFile("node", schedulerFile("interval-tick")));
@@ -2980,6 +3080,7 @@ export function generateTypeScriptForContexts(
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
         merged,
+        rabbitConsumerQueues(system.sys),
       ),
     );
   }
@@ -3002,6 +3103,19 @@ export function generateTypeScriptForContexts(
 
   const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));
   if (storedNumbers.size > 0) out.set(NODE_FILES.storedNumbers, renderStoredNumbers(storedNumbers));
+  const integers = new Set([...out.values()].flatMap(integerFunctions));
+  if (integers.size > 0) out.set(NODE_FILES.integers, renderIntegers(integers));
+
+  // A `long` has its JSON form from this module, so the app loads it first.
+  if ([...contexts, system.sys.user].some(holdsLong)) {
+    out.set(NODE_FILES.long, renderLongModule());
+    const app = out.get(NODE_FILES.hostApp);
+    if (app)
+      out.replace(
+        NODE_FILES.hostApp,
+        app.replace(/^import /m, `import "${NODE_MODULES.long}";\nimport `),
+      );
+  }
 
   // A typed api client reading a callee's money imports the schema helper too.
   const projectUsesMoney =
@@ -3296,8 +3410,6 @@ function projectPackageJson(
     : { ...pins.dependencies };
   const devDependencies = {
     ...(mikro ? { ...devDepsNoDrizzle } : { ...pins.devDependencies }),
-    // pg-boss (the durable cron-timer store, scheduling.md) ships its
-    // own types, so no @types devDep is needed for the timer path.
     // Types for the amqplib broker dep — devDep so the
     // generated project's `tsc --noEmit` resolves `import amqp from "amqplib"`.
     ...(opts.withRabbitChannels ? { "@types/amqplib": "0.10.8" } : {}),
@@ -3350,11 +3462,9 @@ function projectPackageJson(
           // OIDC token verification (D-AUTH-OIDC) — jose owns JWKS fetch +
           // signature/claims validation in the generated verifier.
           ...(opts.withOidc ? { jose: JOSE_VERSION } : {}),
-          // Durable timer scheduler (scheduling.md) — pg-boss runs
-          // cron: timers as Postgres-backed durable jobs (single-fire + retry);
-          // cron-parser computes the previous boundary for the coalesce-once
-          // catch-up.  An `every:`-only deployable needs neither (in-process).
-          ...(opts.withCronTimers ? { "pg-boss": "12.38.0", "cron-parser": "5.10.2" } : {}),
+          // cron-parser reads a `cron:` timer's scheduled times; an
+          // `every:`-only deployable needs no dependency.
+          ...(opts.withCronTimers ? { "cron-parser": "5.10.2" } : {}),
           // Broker transport — ioredis (MIT, design §6a)
           // speaks RESP to the compose-provisioned Valkey sidecar.
           ...(opts.withRedisChannels ? { ioredis: "5.11.1" } : {}),
@@ -3755,7 +3865,7 @@ function indentBlock(text: string): string {
  *
  * `opts` carries the browser's answers, each defaulting to the deployed
  * behaviour: `infra: "in-process"` (no broker and no second Postgres connection — the
- * brokers become one in-memory transport and `cron:` timers run in-process),
+ * brokers become one in-memory transport),
  * and `channelTransport` (the seam an emulated broker plugs into).
  */
 function renderProjectBootTs(cfg: ProjectEntryConfig): string {
@@ -3900,6 +4010,16 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     cfg.dropsClosedOrgs
       ? `${T.dropClosedOrgs}(${dispatcher}${handle === undefined ? "" : `, ${handle}`})`
       : dispatcher;
+  // A tick goes out the way a command's events do: a durable one is captured
+  // in the outbox, a broker-bound one published.
+  const timerChain = (): string => {
+    const captured = outboxRelay
+      ? `${T.createOutboxDispatcher}(db, inProcessEvents)`
+      : "inProcessEvents";
+    return timerTicksOverBroker
+      ? `${T.channelPublishTee}(channelTransports, ${captured})`
+      : captured;
+  };
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
 const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
@@ -3977,7 +4097,8 @@ ${
   hasChannelConsumers
     ? // Awaited before `bootApp` resolves, so before `serve()`: the port
       // opens — and /ready answers 200 — only once every binding is
-      // subscribed.  An envelope published into the gap is dropped by the
+      // subscribed, or its broker found to be away (it is then subscribed when
+      // the broker is back).  An envelope published into the gap is dropped by the
       // broker on an ephemeral channel and never redelivered.
       `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar});\n`
     : ""
@@ -4021,15 +4142,10 @@ const stopOutboxRelay = (): void => {
 }${
   hasTimers
     ? `// Timer sources: infrastructure fires tick events on a
-// wall-clock cadence.  cron: timers run on pg-boss (durable, retried,
-// single-fire across replicas); every: timers run in-process under an
-// advisory lock.  \`infra: "in-process"\` runs both in this process alone:
-// no pg-boss (it opens its own Postgres connection) and no lock.
-const stopTimers = await ${T.startTimerScheduler}(db, ${
-        timerTicksOverBroker
-          ? `${T.channelPublishTee}(channelTransports, inProcessEvents)`
-          : "inProcessEvents"
-      }, { infra: opts.infra });
+// wall-clock cadence.  A tick is an ordinary event, raised once for its
+// scheduled time or period across replicas: a durable one is recorded in the
+// outbox, like a command's events.
+const stopTimers = await ${T.startTimerScheduler}(db, ${timerChain()});
 `
     : ""
 }`;
@@ -4113,8 +4229,8 @@ import { createApp } from "${NODE_MODULES.hostApp}";
  *  behaviour; a host with no broker or no second Postgres connection sets them. */
 export interface BootOptions {
   /** \`"external"\` (default): broker drivers from CHANNEL_*_URL and
-   *  pg-boss for \`cron:\` timers.  \`"in-process"\`: one in-memory transport for
-   *  every channel binding and an in-process \`cron:\` loop — no durability,
+   *  timers over the database.  \`"in-process"\`: one in-memory transport for
+   *  every channel binding — no durability,
    *  no retry, no cross-replica single-fire. */
   infra?: "external" | "in-process";${
     cfg.databases

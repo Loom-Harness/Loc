@@ -53,7 +53,9 @@ import { runTenantGateChecks } from "./tenant-gate.mjs";
 import { runTestMemberHookChecks } from "./test-member-hook.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runClosedOrgChecks } from "./closed-org.mjs";
+import { runPublicRoutesChecks } from "./public-routes.mjs";
 import { runRouteMatchChecks } from "./route-match.mjs";
+import { runUnknownInputChecks } from "./unknown-input.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
 import { runCallerCopyRenameChecks } from "./caller-copy-rename.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
@@ -85,9 +87,13 @@ import { runListenerOnlyChecks } from "./listener-only.mjs";
 import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
 import { runFileAccessChecks } from "./file-access.mjs";
+import { reportChecks } from "./mikro-app.mjs";
+import { runPartOrderChecks } from "./part-order.mjs";
 import { runFileLinkChecks } from "./file-link.mjs";
 import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
+import { runWorkflowStartAnswerChecks } from "./workflow-start-answer.mjs";
+import { runCronTickChecks } from "./cron-tick.mjs";
 import { closeFastHost, compareFastRun, comparesFast, FAST_CASES, runFastRunChecks } from "./fast-run.mjs";
 import { checkDealer, coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
@@ -239,7 +245,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, cal
 ${recorderPreamble()}
 ${MIGRATOR_IMPORT}
 ${SCHEMA_AGREEMENT_IMPORT}
-import { servedDocumentGaps } from ${J(join(HERE, "served-document.mjs"))};
+import { servedDocumentGaps } from ${J(join(REPO, "src/conformance/served-document.ts"))};
 import { loadApiTests } from ${J(join(REPO, "web/src/testing/run-api-tests.ts"))};
 import { createHarness, runTests } from ${J(join(REPO, "web/src/testing/harness.ts"))};
 import { computeVerification } from ${J(join(REPO, "src/verify/verification.ts"))};
@@ -492,9 +498,7 @@ async function runCase(c) {
         /export function createChannelTransports\b/.test(readFileSync(channelsPath, "utf8")) &&
         existsSync(bootPath)) ||
       relayBoot;
-    // A model whose tests move time runs its timers: they start in `bootApp`,
-    // with the in-process `cron:` loop (pg-boss needs a Postgres connection of
-    // its own, which PGlite cannot give it).
+    // A model whose tests move time runs its timers: they start in `bootApp`.
     const clockBoot = existsSync(join(deplDir, "platform", "test-clock.ts")) && existsSync(bootPath);
     // The operating-tenant switch gate reads the registry and writes the access
     // record through what `bootApp` binds (`registerOrgRegistry`,
@@ -715,6 +719,28 @@ if (runsCheck("eventlog-destroy")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// What a second start of a workflow instance answers (workflow-start-answer.mjs).
+if (runsCheck("workflow-start-answer")) {
+  process.stdout.write("\n▶ workflow-start-answer\n");
+  const checks = await runWorkflowStartAnswerChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A `cron:` tick is claimed once per scheduled time, with its delivery rows (cron-tick.mjs).
+if (runsCheck("cron-tick")) {
+  process.stdout.write("\n▶ cron-tick\n");
+  const checks = await runCronTickChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // A timer's listener runs as the system principal (timer-principal.mjs).
 if (runsCheck("timer-principal")) {
   process.stdout.write("\n▶ timer-principal\n");
@@ -877,11 +903,34 @@ if (runsCheck("closed-org")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// Who a `requires true` route takes its caller for (public-routes.mjs): every kind
+// of caller and credential, where a `test e2e` block has one principal.
+if (runsCheck("public-routes")) {
+  process.stdout.write("\n▶ public-routes\n");
+  const checks = await runPublicRoutesChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // Which route's rule a request is held to (route-match.mjs), with no token and
 // with one, which a `test e2e` block's one signed-in principal cannot tell.
 if (runsCheck("route-match")) {
   process.stdout.write("\n▶ route-match\n");
   const checks = await runRouteMatchChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// What a request may not carry (unknown-input.mjs): a typed client cannot send it.
+if (runsCheck("unknown-input")) {
+  process.stdout.write("\n▶ unknown-input\n");
+  const checks = await runUnknownInputChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -1069,6 +1118,14 @@ if (runsCheck("request-dedupe")) {
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The part-order checks (part-order.mjs): a part list reads back in the order
+// its parts were added, a few hundred times over and with its rows moved about,
+// which one `test e2e` block cannot do.
+if (runsCheck("part-order")) {
+  process.stdout.write("\n▶ part-order\n");
+  if (!reportChecks(await runPartOrderChecks())) deliveryFailed = 1;
 }
 
 // The file-access checks (file-access.mjs): who is answered an uploaded file,
