@@ -110,6 +110,7 @@ import {
   reactLibFieldErrorTs,
   reactLibFormFailureTsx,
 } from "./emit-templates.js";
+import { REACT_ENUMS_PATH, renderEnumsModule } from "./enums-module.js";
 import {
   emitExternFrames,
   frameImports,
@@ -134,6 +135,7 @@ import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
 import { routeParamsModule } from "./route-params.js";
+import { REACT_SORT_HEADER, REACT_SORT_HEADER_PATH, SORT_HEADER_MARKER } from "./sort-header.js";
 import { StateTypes } from "./state-type.js";
 import { renderZustandStoreModule } from "./store-builder.js";
 import { defaultNavSections } from "./templating/preparers/app-shell.js";
@@ -958,6 +960,11 @@ function reactProject(
   if ([...out.values()].some((c) => c.includes(REF_LABEL_MARKER))) {
     out.set(REACT_REF_LABEL_PATH, REACT_REF_LABEL);
   }
+  if ([...out.values()].some((c) => c.includes(SORT_HEADER_MARKER))) {
+    out.set(REACT_SORT_HEADER_PATH, REACT_SORT_HEADER);
+  }
+  const enums = renderEnumsModule(out.values(), emitCtx.walkerModel);
+  if (enums) out.set(REACT_ENUMS_PATH, enums);
   emitShellFiles(pack, out, {
     brand: brandTokens(host.theme),
     fontFamily: host.theme?.fontFamily,
