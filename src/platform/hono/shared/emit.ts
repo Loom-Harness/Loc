@@ -2777,7 +2777,8 @@ export function generateTypeScriptForContexts(
         apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
       }),
   );
-  // The multi-row writes a drizzle save makes.
+  // What a save writes, compared with the stored rows, and the multi-row writes of a drizzle one.
+  out.set(NODE_FILES.changes, kitFile("node", NODE_FILES.changes));
   if (system.deployable.persistence !== "mikroorm") {
     out.set(NODE_FILES.batch, kitFile("node", NODE_FILES.batch));
   }

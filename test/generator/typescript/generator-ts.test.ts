@@ -328,7 +328,7 @@ language Domain { term Cart { plural: Carts } }
       expect(apiRoutes(filesOff)).not.toMatch(/event: "wire_in"/);
     });
 
-    it("--trace on: repository wraps findById + save in tx_begin/tx_commit/tx_rollback + child_synced per upsert", async () => {
+    it("--trace on: repository wraps findById + save in tx_begin/tx_commit/tx_rollback + child_synced per written part", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
@@ -344,15 +344,14 @@ language Domain { term Cart { plural: Carts } }
       expect(repo).toMatch(
         /requestLog\(\)\.trace\(\{ event: "tx_rollback", .*error: txErr instanceof Error \? txErr\.message : String\(txErr\) \}\)/,
       );
-      // child_synced per upsert in the save's child loop — action read
-      // from `existing<Part>Ids` (set before the upsert) so it tags
-      // insert vs update without a second round-trip.
-      expect(repo).toMatch(
-        /const orderLineAction = existingOrderLineIds\.has\(orderLine\.id as string\) \? "update" : "insert";/,
-      );
-      expect(repo).toMatch(
-        /requestLog\(\)\.trace\(\{ event: "child_synced", parent: "Order", part: "OrderLine", id: orderLine\.id as string, action: orderLineAction \}\)/,
-      );
+      // child_synced per part row the save writes; an unchanged one logs nothing.
+      for (const [rows, action] of [
+        ["added", "insert"],
+        ["changed", "update"],
+      ])
+        expect(repo).toContain(
+          `for (const row of orderLineChanges.${rows}) requestLog().trace({ event: "child_synced", parent: "Order", part: "OrderLine", id: row.id, action: "${action}" });`,
+        );
     });
 
     it("--trace off: repository stays free of tx_* + child_synced (no try/catch wrap)", async () => {

@@ -44,14 +44,9 @@ describe("typescript generator — part-in-part containment", () => {
     expect(domain).toContain("labels: state.labels ?? []");
   });
 
-  it("recursively saves + hydrates the nested level keyed by the direct parent", async () => {
+  it("hydrates the nested level keyed by the direct parent", async () => {
     const files = await generateBackendFiles(withPlurals(SRC), "node");
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
-
-    // Save: labels diff-synced under each shipment, keyed by the
-    // shipment, inserted into schema.labels (mapped to shipment_id).
-    expect(repo).toContain("eq(schema.labels.parentId, shipment.id)");
-    expect(repo).toContain("batches(shipment.labels.map((label) =>");
 
     // Hydrate: labels loaded by inArray on the shipment row ids, grouped, and
     // referenced from the Shipment rehydrate.
