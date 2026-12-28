@@ -106,17 +106,21 @@ system WorkflowSendStart {
     expect(BankApi.tab(acct: a.id, n: -1)).toThrow(422)
     expect(BankApi.getAccountById(id: a.id).bal).toBe(30)
 
-    // A positional start away from its command route.
-    BankApi.hold(acct: a.id, n: 2)
-    expect(BankApi.getAccountById(id: a.id).bal).toBe(32)
+    // A positional start away from its command route, on a second account:
+    // `a` already has its instance.
+    let b = BankApi.createAccount(name: "b", bal: 0)
+    BankApi.hold(acct: b.id, n: 2)
+    expect(BankApi.getAccountById(id: b.id).bal).toBe(2)
 
     // The workflows' own command routes and the remaining derived routes.
     expect(BankApi.openTab(acct: a.id, n: 1)).toBe(10)
-    BankApi.startHold(acct: a.id, n: 1)
-    expect(BankApi.getAccountById(id: a.id).bal).toBe(34)
+    // `startHolder` and `hold` started these instances already.
+    expect(BankApi.startHold(acct: a.id, n: 1)).toThrow(409)
+    expect(BankApi.startHold(acct: b.id, n: 1)).toThrow(409)
+    expect(BankApi.getAccountById(id: a.id).bal).toBe(31)
     BankApi.creditAccount(id: a.id, n: 1)
     BankApi.updateAccount(id: a.id, name: "a2", bal: 35)
-    expect(BankApi.listAccounts().total).toBe(1)
+    expect(BankApi.listAccounts().total).toBe(2)
     BankApi.destroyAccount(id: a.id)
   }
 }

@@ -62,6 +62,9 @@ system WorkflowSaveOnceEffects {
         create(e: Bumped) by e.counter {
           send CreateTally { counter: e.counter, n: e.n }
         }
+        on(e: Bumped) by e.counter {
+          send CreateTally { counter: e.counter, n: e.n }
+        }
       }
     }
   }
