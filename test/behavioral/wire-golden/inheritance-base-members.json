@@ -91,7 +91,7 @@
         "errors": [
           {
             "code": "Staff.Person.rule.longEnough",
-            "message": "Long enough",
+            "message": "Not met: long enough",
             "params": {
               "name": "Al"
             },
@@ -115,7 +115,7 @@
         "errors": [
           {
             "code": "Staff.Party.rule.codeIsNotEmpty",
-            "message": "Code is not empty",
+            "message": "Not met: code is not empty",
             "params": {
               "code": ""
             },
@@ -139,7 +139,7 @@
         "errors": [
           {
             "code": "Staff.Party.rule.codeIsShort",
-            "message": "Code is short",
+            "message": "Not met: code is short",
             "params": {
               "code": "123456789"
             },
@@ -163,7 +163,7 @@
         "errors": [
           {
             "code": "Staff.Driver.rule.longEnough",
-            "message": "Long enough",
+            "message": "Not met: long enough",
             "params": {
               "license": "B"
             },
@@ -187,7 +187,7 @@
         "errors": [
           {
             "code": "Staff.Person.rule.longEnough",
-            "message": "Long enough",
+            "message": "Not met: long enough",
             "params": {
               "name": "Al"
             },

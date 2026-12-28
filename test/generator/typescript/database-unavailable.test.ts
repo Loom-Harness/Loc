@@ -46,16 +46,17 @@ describe("node: a request that gets no database connection", () => {
       ].map(corpus),
     ]) {
       for (const [path, text] of await sourcesOf(source)) {
-        for (const at of text.matchAll(/\.onError\(\(err, c\) => \{\n(.*)\n(.*)\n/g)) {
+        for (const at of text.matchAll(/(?:\.onError\(|return )\(err, c\) => \{\n(.*)\n(.*)\n/g)) {
           handlers++;
           expect(at[1], path).toContain(
             "const refused = databaseUnavailable(err, c) ?? refusedCommit(err, c);",
           );
           expect(at[2], path).toContain("if (refused) return refused;");
         }
-        expect(text.match(/\.onError\(/g)?.length ?? 0, path).toBe(
-          text.match(/ = databaseUnavailable\(err, c\)/g)?.length ?? 0,
-        );
+        expect(
+          text.match(/(?:\.onError\((?!answerErrors\()|return \(err, c\) => )/g)?.length ?? 0,
+          path,
+        ).toBe(text.match(/ = databaseUnavailable\(err, c\)/g)?.length ?? 0);
       }
     }
     expect(handlers).toBeGreaterThan(5);

@@ -92,7 +92,9 @@ system WorkflowResultValues {
     expect(hold.amount).toBe("2.5000")
     expect(hold.rate).toBe(0.5)
     expect(hold.involved.count()).toBe(1)
-    expect(MoneyApi.startHold(account: a.id, amt: "99.5")).toThrow(409)
+    // A second account: `a` already has its instance.
+    let poor = MoneyApi.createAccount(owner: "Bo", balance: "10")
+    expect(MoneyApi.startHold(account: poor.id, amt: "99.5")).toThrow(409)
   }
 
   test e2e "a workflow answers the account its condition picks" against d {

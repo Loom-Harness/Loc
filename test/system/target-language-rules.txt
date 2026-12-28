@@ -98,7 +98,7 @@ nothing to write @ 03-domain-modeling.md#valueobject <= A value object is stored
 loom.column-name-collision @ 14-apis-storage-resources-channels.md#column-names <= Two fields of one table that give one column are refused (`loom.column-name-collision`).
 loom.collection-mutation-non-collection @ 06-behavior-and-statements.md#counting-in-a-number <= In an operation the number has to be there: an optional one is refused, and the message names `n := (n ?? 0) + …`.
 loom.assign-into-value-object @ 06-behavior-and-statements.md#assignment----- <= A value object never changes: a write into one of its fields or lists is refused, and the model replaces the value:
-loom.containment-order-lost @ 03-domain-modeling.md#entity-parts--contains <= No position is stored, so setting a part list to a sorted one is refused; sort where the list is read, or by a field of its own.
+loom.containment-order-lost @ 03-domain-modeling.md#entity-parts--contains <= No position is stored, so setting a part list to its parts in another order (a sort, or a list written out) is refused; sort where the list is read, or by a field of its own.
 nothing to write @ 03-domain-modeling.md#valueobject <= Loading trusts the store: value-object and part invariants are not re-run when a row is read.
 loom.valueobject-no-required-field @ 03-domain-modeling.md#valueobject <= An optional value object stored as columns is absent when all of its required columns are empty, on every backend; a value object with no required field gets a hint, since it can never read as absent.
 nothing to write @ 05-expressions.md#money-arithmetic-closed <= Plain `decimal` arithmetic and `Money` round half-even on node; the frozen backends keep their half-away SQL `round`, a listed known difference.
@@ -178,7 +178,6 @@ loom.effect-in-transaction @ 13-workflows.md#resource-consumption <= Allowed in 
 run time @ 13-workflows.md#resource-consumption <= Inside a reaction, which is a durable listener, the call carries that generated idempotency key, retries with backoff under the one retry policy (network errors, 5xx and 429 are retried with the same key; any other 4xx is final), then the dead letters.
 loom.workflow-step-cross-storage @ 13-workflows.md#transactional--isolation <= A send that cannot join its transaction is refused (`loom.workflow-step-cross-storage`).
 nothing to write @ none <= today
-nothing to write @ none <= coming
 nothing to write @ 13-workflows.md#returning-a-result <= A read inside a workflow body sees the rows as the body has already changed them.
 nothing to write @ none <= In the block's single write a newly created aggregate is written before any row that references it.
 loom.effect-in-transaction @ 13-workflows.md#resource-consumption <= The `loom.effect-in-transaction` hint fires for an outside call that runs before a commit: in a command handler, an `on` body, or a workflow `create` that writes something, `transactional` or not; it is never an error, and reads are never flagged.
@@ -225,7 +224,7 @@ loom.channel-consumer-unwired loom.channel-duplicate-carrier loom.channel-produc
 loom.removed-repository @ 10-repositories-and-queries.md#reads-go-through-the-aggregate <= Reads go through the aggregate's own name; there is no `repository` declaration (`repository X for Y` is an error).
 loom.unknown-method @ 10-repositories-and-queries.md#the-repository-verbs <= The receiver is the aggregate's name, like `Order.create(…)`, `P.all()` and `W.instances()`; this is not active record: there is no `order.save()` and no instance-side load, the unit of work still saves at exit and `remove` is the only explicit write.
 nothing to write @ 10-repositories-and-queries.md#criterion <= Named, reusable, pushable.
-nothing to write @ none <= The compiler plans a bulk load or a join; a hand-written by-ids read is two queries, not N+1.
+loom.member-through-id @ 05-expressions.md#member-access--calls <= `owner.name` on an `Owner id` is an error in every body.
 nothing to write @ 10-repositories-and-queries.md#query-time--from--select- <= Aggregated in SQL.
 loom.migration-projection-fill @ 10-repositories-and-queries.md#folded--key--one-event <= A folded projection added in a generation, over events already stored, must state its initial fill or the generation is refused: a migration step `OrderBoard := select o.id, o.total from Order as o` over the current rows, or `OrderBoard empty`, and `migrate add` refuses without one.
 loom.event-stream-field-reserved @ 13-workflows.md#body-vocabulary <= `Account.events(id)` returns a typed union per event-sourced aggregate (`AccountEvent`, here `Deposited or Withdrawn`), flat on the wire like every union: each element carries the event's declared fields plus `occurredAt` and `version`, so an event such an aggregate folds may not declare a field of either name.

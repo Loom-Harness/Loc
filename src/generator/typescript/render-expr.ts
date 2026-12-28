@@ -27,7 +27,6 @@ import { collectionReceiver, jsCollectionRenderers } from "../_expr/js-collectio
 import { jsIntrinsicRenderers } from "../_expr/js-intrinsics.js";
 import {
   JS_LONG_INTRINSICS,
-  jsCheckedInt,
   jsLongConvert,
   jsLongLiteral,
   jsLongOperands,
@@ -1054,11 +1053,13 @@ function renderMoneyOp(left: string, right: string, op: MoneyOp, ctx: TsRenderCo
   }
 }
 
-/** Range-check an integer `+ - *` result (RS-48).  It throws the `DomainError`
- *  every generated router already catches, carrying the arithmetic-overflow
- *  class code its answer names. */
+/** Range-check an integer `+ - *` result (RS-48), at int32 for an `int` and at
+ *  int64 for a `long`.  `kernel/integers.ts` holds the checks; they throw the
+ *  `DomainError` every generated router already catches, carrying the
+ *  arithmetic-overflow class code its answer names. */
 function tsCheckedInt(expr: string, kind: IntegralKind | null): string {
-  return kind === null ? expr : jsCheckedInt(expr, kind, `${T.DomainError}.arithmeticOverflow()`);
+  if (kind === null) return expr;
+  return `${kind === "int" ? T.checkedInt : T.checkedLong}(${expr})`;
 }
 
 /** `datetime ==/!= datetime` by instant (B-13), or null to fall through.

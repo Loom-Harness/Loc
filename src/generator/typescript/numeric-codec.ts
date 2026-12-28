@@ -1,6 +1,7 @@
 import { isNumberSized } from "../../ir/enrich/codec.js";
 import { lines } from "../../util/code-builder.js";
 import { type DecimalSize, MONEY_SIZE } from "../../util/exact-decimal.js";
+import { DECLARED_INT_RANGE, type IntegralKind } from "../_expr/checked-int.js";
 import type { NumericTarget } from "../_numeric/target.js";
 import { tsMoneyColumnLabel, tsMoneyIntegerDigits } from "./codec-spelling.js";
 import { T } from "./ts-symbols.js";
@@ -90,13 +91,43 @@ export function tsExact(size: DecimalSize, boundary: ExactBoundary, e: string): 
 /** The digits of a number or a `Decimal`, never in exponent form. */
 export const tsDigits = (e: string): string => `new ${T.Decimal}(${e}).toFixed()`;
 
-/** The functions of `kernel/stored-numbers.ts` that `module` imports. */
-export function storedNumberFunctions(module: string): string[] {
-  const clause = /import \{([^}]*)\} from "[^"]*\/stored-numbers";/.exec(module)?.[1] ?? "";
+/** The functions `module` imports from `kernel/<name>.ts`. */
+function kernelImports(module: string, name: "stored-numbers" | "integers"): string[] {
+  const clause = new RegExp(`import \\{([^}]*)\\} from "[^"]*/${name}";`).exec(module)?.[1] ?? "";
   return clause
     .split(",")
     .map((n) => n.trim().split(/\s+as\s+/)[0]!)
     .filter((n) => n !== "");
+}
+
+/** The functions of `kernel/stored-numbers.ts` that `module` imports. */
+export const storedNumberFunctions = (module: string): string[] =>
+  kernelImports(module, "stored-numbers");
+
+/** The functions of `kernel/integers.ts` that `module` imports. */
+export const integerFunctions = (module: string): string[] => kernelImports(module, "integers");
+
+/** `kernel/integers.ts` — the range check around integer arithmetic (RS-48).
+ *  `used` names the functions the project imports. */
+export function renderIntegers(used: ReadonlySet<string>): string {
+  const check = (name: string, kind: IntegralKind): string[] => {
+    const { min, max } = DECLARED_INT_RANGE[kind];
+    const [type, unit] = kind === "long" ? ["bigint", "n"] : ["number", ""];
+    return [
+      "",
+      `/** \`value\`, refused when \`${kind}\` arithmetic left the range ${min} to ${max}. */`,
+      `export function ${name}(value: ${type}): ${type} {`,
+      `  if (value < ${min}${unit} || value > ${max}${unit}) throw ${T.DomainError}.arithmeticOverflow();`,
+      "  return value;",
+      "}",
+    ];
+  };
+  return lines(
+    "// Auto-generated.",
+    used.has("checkedInt") && check("checkedInt", "int"),
+    used.has("checkedLong") && check("checkedLong", "long"),
+    "",
+  );
 }
 
 /** `kernel/stored-numbers.ts` — the text form of a `money` / `decimal` value a

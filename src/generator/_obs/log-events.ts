@@ -181,6 +181,12 @@ export const LogEvents = {
   // An inbound event reached an `on(...)` reactor but no persisted workflow
   // instance existed for its correlation key — the continuation is dropped
   // (channels.md drop+log policy).  `event_type` mirrors `event_dispatched`.
+  // A start event for a key that already has an instance.
+  instanceStartSkipped: {
+    event: "workflow_start_skipped",
+    level: "info",
+    fields: ["workflow", "event_type", "key"],
+  },
   eventUnrouted: {
     event: "event_unrouted",
     level: "warn",

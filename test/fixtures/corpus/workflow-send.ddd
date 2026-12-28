@@ -48,7 +48,12 @@ system WorkflowSend {
 
       workflow Noter {
         a: Account id
-        create(e: Credited) by e.acct {
+        create(e: Credited) by e.acct { }
+      }
+
+      // Runs on every credit; `Noter` starts once per account.
+      workflow Journal {
+        on(e: Credited) {
           send CreateEntry { n: e.n }
         }
       }
@@ -257,6 +262,7 @@ language Domain {
   term Account { plural: Accounts }
   term Entry { plural: Entries }
   term Noter { plural: Noters }
+  term Journal { plural: Journals }
   term SendFails { plural: SendFailses }
   term TxFails { plural: TxFailses }
   term TxOk { plural: TxOks }

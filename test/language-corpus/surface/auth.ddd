@@ -1,6 +1,7 @@
 // Surface fixture: the authorization layer no shipped model writes — a role
 // catalogue with `grants`, a permission that `implies` others, a cookie
-// session with an OIDC client secret and scopes, `denyByDefault`, a declared
+// session with an OIDC client secret, scopes and a named audience claim,
+// `denyByDefault`, a declared
 // service principal run through `with currentUser`, the policy ladder (`read`
 // gate, `allow local` / `allow own`, `deny`, `allow share`),
 // the audit store, a `can` query, and a test that runs `as { … }` a principal.
@@ -22,6 +23,7 @@ system Desk {
       issuer: env("OIDC_ISSUER")
       clientId: env("OIDC_CLIENT_ID")
       clientSecret: env("OIDC_CLIENT_SECRET")
+      audienceClaim: "client_id"
       scopes: ["openid", "profile"]
     }
   }

@@ -162,6 +162,7 @@ export {
   checkUi,
 } from "./ui.js";
 export { checkUiAggregateCalls } from "./ui-aggregate-calls.js";
+export { checkUiForeignTypes } from "./ui-foreign-types.js";
 export { checkUnhandledResults } from "./unhandled-result.js";
 export { checkUnions } from "./unions.js";
 export { checkUseHandles } from "./use-handle.js";

@@ -453,6 +453,32 @@ export function goldenForFrozenLists(
   });
 }
 
+const NOT_MET = "Not met: ";
+
+/** The golden as a FROZEN backend words it: a rule without a message of its own
+ *  answers its bare name there ("Email looks right"), where node says that it
+ *  does not hold ("Not met: email looks right").  The code, the pointer, the
+ *  params and a rule's own message stay compared as recorded. */
+export function goldenForFrozenRuleTexts(golden: readonly WireEntry[]): WireEntry[] {
+  const bare = (text: Json): Json => {
+    if (typeof text !== "string" || !text.startsWith(NOT_MET)) return text;
+    const name = text.slice(NOT_MET.length);
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  };
+  const reword = (v: Json): Json => {
+    if (Array.isArray(v)) return v.map(reword);
+    if (v === null || typeof v !== "object") return v;
+    const byRule = typeof v.code === "string" && v.code.includes(".rule.");
+    return Object.fromEntries(
+      Object.entries(v).map(([key, value]) => [
+        key,
+        byRule && (key === "message" || key === "detail") ? bare(value) : reword(value),
+      ]),
+    );
+  };
+  return golden.map((g) => ({ ...g, body: g.body === undefined ? g.body : reword(g.body) }));
+}
+
 /** `rows` in the order `like` holds the same rows, those it does not hold last. */
 function inOrderOf(rows: readonly Json[], like: readonly Json[]): Json[] {
   const left = [...rows];

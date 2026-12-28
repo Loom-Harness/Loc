@@ -321,6 +321,7 @@ export const AMBIENT_TS_NAMES: ReadonlySet<string> = new Set([
   "TextDecoder",
   "TextEncoder",
   "ThisType",
+  "TypeError",
   "URL",
   "URLSearchParams",
   "Uint8Array",

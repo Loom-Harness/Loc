@@ -55,7 +55,7 @@ The verbs are `get`, `find`, `getBy`, `findBy`, `all` and `remove` ([D-REPO-VERB
 
 - **`find` is overloaded on its argument.** A reference to a declared `criterion` (`Active`, `ByRef(r)`) is the criterion read — the first match. Any other argument is an id, and the call is the by-id read. A `retrieval` is a list, so `find(<Retrieval>)` is refused (`loom.repo-find-retrieval`) — run it with `all`.
 - **`get` takes an id only.** `get(<Criterion>)` is refused (`loom.repo-get-criterion`), and the message points at `find`.
-- **`all` runs a criterion or a retrieval**, or with no argument reads the whole collection. An inline predicate is not an argument: declare it as a `criterion` and pass the name (`loom.repo-all-arg`). `page: { offset?, limit? }` bounds the read. In a workflow body an `all(<Criterion>)` without `page:` is warned about (`loom.findall-no-page`).
+- **`all` runs a criterion or a retrieval**, or with no argument reads the whole collection. An inline predicate is not an argument: declare it as a `criterion` and pass the name (`loom.repo-all-arg`). `page: { offset?, limit? }` bounds the read. A workflow that answers the list of an `all(<Criterion>)` without `page:` is warned about (`loom.findall-no-page`); a body that works through the rows itself needs them all.
 - **`remove` is the one write.** It deletes the aggregate and yields no value.
 - **`history(id)` reads a row's audit trail**: one entry per recorded change, oldest first. It binds with `let` in a `queryHandler` body; anywhere else it is `loom.history-read-placement`, and on an aggregate that keeps no trail (it is not `is changeAudited`, or its response record has no diffable field) it is `loom.history-not-audited`. It answers what the `GET /<aggs>/{id}/history` route `routes` prints answers, through the same reader on each backend: the trail's gate and the aggregate's read gate run first (`policy { read AuditEntry requires … }`; with no such line the read answers 403), the row is resolved through the entity read (so an absent or out-of-scope row is the same 404), and every value is shown [as recorded](../audit.md#values-are-shown-as-recorded).
 
@@ -770,7 +770,7 @@ end
 ```
 ::: end
 
-The inline twin inside a handler / workflow body is `Agg.all(<Criterion>(args), page: { offset: 0, limit: N })` (optionally `… ignoring …`, see below): the criterion must exist on that aggregate with the right arity (`loom.findall-criterion-mismatch` / `-criterion-arity`; an undeclared name is `loom.workflow-run-unknown-retrieval`), and in a workflow body the `page:` bound is mandatory — an unbounded list read is `loom.findall-no-page`.
+The inline twin inside a handler / workflow body is `Agg.all(<Criterion>(args), page: { offset: 0, limit: N })` (optionally `… ignoring …`, see below): the criterion must exist on that aggregate with the right arity (`loom.findall-criterion-mismatch` / `-criterion-arity`; an undeclared name is `loom.workflow-run-unknown-retrieval`), and a workflow that answers the list bounds it with `page:` (`loom.findall-no-page`).
 
 A read position (an api `GET`/`HEAD` route, a `queryHandler`, a `reading` service) may not reach the mutating repository face — a read-method route bound to a mutating `commandHandler` is `loom.read-context-repo-write`. Domain-service reads have their own rules (`loom.domain-service-read-unsupported`, `-cross-context-read` — [chapter 23](23-domain-services-and-seeds.md)), and a repository read inside a test `expect(...)` must be `let`-bound first (`loom.integration-find-must-bind` — [chapter 18](18-testing.md)).
 

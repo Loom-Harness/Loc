@@ -15,6 +15,7 @@
 // here are the principal's claims (`claimShapes`, the rule the node verifier
 // applies) and the deployable's port.
 
+import { tokenAudienceLines } from "../../../../generator/_auth/audience.js";
 import { claimShapes, UUID_PATTERN } from "../../../../generator/_auth/claim-decode.js";
 import { kitFile } from "../../../../generator/_kit/kit.js";
 import { NODE_FILES } from "../../../../generator/typescript/layout.js";
@@ -32,6 +33,7 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../../ir/util/wire-policy.js";
+import { type AccessTokenShape, AUDIENCE_CLAIM } from "../../../../util/auth-providers.js";
 import { indent, type LinesPart, lines } from "../../../../util/code-builder.js";
 import { emissionSink } from "../../../../util/emission-sink.js";
 import { serviceSlug } from "../../../../util/service-slug.js";
@@ -356,6 +358,7 @@ function authTs(input: SkeletonShellInput): string {
   const fields = input.sys.user?.fields ?? [];
   const shapes = claimShapes(fields, { claims: input.sys.auth?.claims ?? [] });
   const idShape = shapes.some((s) => s.field.name === "id");
+  const token: AccessTokenShape = input.sys.auth?.oidc ?? { audienceClaim: AUDIENCE_CLAIM };
   const iface = [
     ...(idShape ? [] : ["  id: string;"]),
     ...shapes.map((s) => {
@@ -392,7 +395,7 @@ function authTs(input: SkeletonShellInput): string {
   return file(
     "// Generated (skeleton form C).  Sign-in: the bearer token is",
     "// verified against the issuer OIDC_ISSUER names (RS256; `iss`, `exp`, and",
-    "// `aud` against OIDC_AUDIENCE), and `currentUser` is built from its",
+    `// \`${token.audienceClaim}\` against OIDC_AUDIENCE), and \`currentUser\` is built from its`,
     "// claims alone: `id` from `sub`, every other field from the claim the",
     "// model's `auth { claims: … }` maps it to, else the claim named like it.  A",
     "// token missing a required claim, or carrying one of the wrong type, is",
@@ -431,7 +434,7 @@ function authTs(input: SkeletonShellInput): string {
     "",
     "/** The caller a token names, or null when it does not verify. */",
     "export async function verifyToken(token: string): Promise<CurrentUser | null> {",
-    "  // An empty audience would skip the `aud` check and admit a token minted",
+    "  // An empty audience would skip its check and admit a token minted",
     "  // for another client of the same issuer.",
     "  if (!config.oidc.issuer || !config.oidc.audience) return null;",
     "  try {",
@@ -439,8 +442,9 @@ function authTs(input: SkeletonShellInput): string {
     "    const { payload } = await jwtVerify(token, keys, {",
     "      issuer: iss,",
     `      algorithms: ["RS256"],`,
-    "      audience: config.oidc.audience,",
+    ...(token.audienceClaim === AUDIENCE_CLAIM ? ["      audience: config.oidc.audience,"] : []),
     "    });",
+    ...tokenAudienceLines(token, "config.oidc.audience").map((l) => `    ${l}`),
     "    return userOf(payload);",
     "  } catch {",
     "    return null;",

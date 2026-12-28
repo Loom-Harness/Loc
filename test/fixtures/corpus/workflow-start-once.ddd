@@ -1,0 +1,101 @@
+// A workflow instance is started once per key.
+//
+//   a second command start     is refused with 409, and nothing its body sends happens
+//   a `send StartX`            gets the same refusal, and its own block rolls back
+//   a second start event       is skipped
+//   an event-sourced workflow  follows the same rule
+system WorkflowStartOnce {
+  subdomain Ops {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud {
+        ref: string
+        operation place() { emit Placed { order: id } }
+      }
+      aggregate Note is optimisticallyConcurrent, has crud { label: string }
+      event Placed { order: Order id }
+      event Audited { order: Order id }
+      channel Feed { carries: Placed  delivery: queue  retention: work }
+
+      workflow Fulfil {
+        order: Order id
+        create(order: Order id, label: string) {
+          precondition label != ""
+          let kind = label
+          if kind == "secret" {
+            precondition label == ""
+          }
+          send CreateNote { label: label }
+        }
+      }
+      // Writes a note of its own, then starts `Fulfil`.
+      workflow Kickoff {
+        create(order: Order id) {
+          send CreateNote { label: "kickoff" }
+          send StartFulfil { order: order, label: "sent" }
+        }
+      }
+      workflow Watch {
+        order: Order id
+        create(e: Placed) by e.order {
+          send CreateNote { label: "placed" }
+        }
+      }
+      workflow Audit persistedAs: eventLog {
+        order: Order id
+        create(order: Order id) {
+          emit Audited { order: order }
+          send CreateNote { label: "audit" }
+        }
+        apply(e: Audited) { order := e.order }
+      }
+    }
+  }
+  api OrdersApi has routes(of: Ops)
+  storage pg { type: postgres }
+  resource state { for: Orders, kind: state, use: pg }
+  resource log { for: Orders, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [state, log]
+    serves: OrdersApi
+    port: 4000
+  }
+
+  test e2e "a command starts an instance once" against d {
+    let o = OrdersApi.createOrder(ref: "a")
+    OrdersApi.startFulfil(order: o.id, label: "first")
+    expect(OrdersApi.startFulfil(order: o.id, label: "again")).toThrow(409)
+    expect(OrdersApi.startKickoff(order: o.id)).toThrow(409)
+    expect(OrdersApi.listNotes().total).toBe(1)
+    let other = OrdersApi.createOrder(ref: "b")
+    OrdersApi.startKickoff(order: other.id)
+    expect(OrdersApi.listNotes().total).toBe(3)
+  }
+
+  test e2e "a second start event is skipped" against d {
+    let o = OrdersApi.createOrder(ref: "c")
+    let before = OrdersApi.listNotes()
+    OrdersApi.placeOrder(id: o.id)
+    OrdersApi.placeOrder(id: o.id)
+    settle
+    expect(OrdersApi.listNotes().total).toBe(before.total + 1)
+  }
+
+  test e2e "an event-sourced workflow starts once" against d {
+    let o = OrdersApi.createOrder(ref: "d")
+    let before = OrdersApi.listNotes()
+    OrdersApi.startAudit(order: o.id)
+    expect(OrdersApi.startAudit(order: o.id)).toThrow(409)
+    expect(OrdersApi.listNotes().total).toBe(before.total + 1)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Note { plural: Notes }
+  term Fulfil { plural: Fulfils }
+  term Kickoff { plural: Kickoffs }
+  term Watch { plural: Watches }
+  term Audit { plural: Audits }
+}

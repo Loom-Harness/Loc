@@ -294,8 +294,8 @@ A test that cannot run this way is listed with the reason, never as passed:
 - a ui test, which needs a browser;
 - a test against a backend that is not node;
 - a `test e2e` of a model with several node deployables, with state in several
-  databases, or with a resource outside the process (object store, mailer,
-  queue, remote api, redis cache). Its `test` blocks still run;
+  databases, on `persistence: mikroorm`, or with a resource outside the process
+  (object store, mailer, queue, remote api, redis cache). Its `test` blocks still run;
 - any test of a model with an extern implementation it cannot find. `-o <dir>`
   names the generated tree that holds yours.
 
@@ -606,7 +606,7 @@ the repair surface, and `ddd migrate remove`, which reads only the chain.
 | `ddd i18n init <file> <locale>` | scaffold an empty `locales/<locale>/<ns>.json` set (untranslated = absent) and the source lock if absent; the source language gets no scaffold; `en-XA` is generated (see Pseudo-locale) |
 | `ddd i18n sync <file> [--locale l] [--keep-stale]` | three-way merge every locale (one file at a time), then advance the lock; migrates a flat `locales/<locale>.json` tree to the split layout and lifts legacy `TODO:` / conflict-block / `_stale.*` values out of band; `--keep-stale` parks source-deleted translations in `locales/.sync/stale/` |
 | `ddd i18n status <file>` | what `sync` would do, including a pending layout or legacy-marker migration; exits non-zero if anything is pending |
-| `ddd i18n check <file> [--strict]` | per locale: invalid ICU, placeholder-set or plural-form mismatches against the source, untranslated keys, translations needing review, keys the source no longer emits, leftover legacy markers; plus source overrides the source no longer emits. It also names each rule whose message is only its name (`emailLooksRight` reads "Email looks right" under a wrong address), with the directory to word it in, and the texts an app shows as written because it uses the value too ([i18n.md](i18n.md#what-is-translated)); neither is a finding. `--strict` exits non-zero on any finding, or when there are no locale files at all (the CI gate) |
+| `ddd i18n check <file> [--strict]` | per locale: invalid ICU, placeholder-set or plural-form mismatches against the source, untranslated keys, translations needing review, keys the source no longer emits, leftover legacy markers; plus source overrides the source no longer emits. It also names each rule whose message is only its name (`emailLooksRight` reads "Not met: email looks right" under a wrong address), with the directory to word it in, each error whose message is only its name, and the texts an app shows as written because it uses the value too ([i18n.md](i18n.md#what-is-translated)); none of them is a finding. `--strict` exits non-zero on any finding, or when there are no locale files at all (the CI gate) |
 | `ddd i18n approve <file> [keys…] [--locale l]` | clear the needs-review flag on translations that still read right after a source change (every open flag when no key is given) |
 | `ddd i18n export <file> --locale l [--format xliff\|po] [-o out]` | write one locale as XLIFF 1.2 (default) or gettext PO for a translation tool; default path `locales/.sync/exchange/<locale>.xlf\|.po` |
 | `ddd i18n import <file> <exchange> [--locale l] [--format xliff\|po]` | read a translated XLIFF / PO back into the locale files; units with invalid ICU, placeholders or plural forms are rejected and reported (exit 1), the rest are written |
@@ -1664,12 +1664,16 @@ counted, and no more than the limit is kept.
 | Variable | Default | Applies to |
 | -------- | ------- | ---------- |
 | `MAX_BODY_BYTES` | `1048576` (1 MB) | every request body except an upload |
-| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | `POST /files`; the app does not start with a value over `2147483647` |
+| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | file uploads; the app does not start with a value over `2147483647` |
 
 Declared [`bytes(max: N)`](language-reference/04-type-system.md#byte-strings--bytesmax-n)
 fields come on top of `MAX_BODY_BYTES`, at their base64 size, so a model that
 allows a 5 MB attachment needs no setting. A proxy in front with a smaller limit
 still refuses first.
+
+A React app refuses a file over 25 MB before it sends it, and says so on the
+field. If you change `MAX_UPLOAD_BYTES`, build the web image with the same number
+in `VITE_MAX_UPLOAD_BYTES`.
 
 `OUTSIDE_FETCH_ALLOW` names the internal hosts an adapter may call for a user
 ([Calling an address a user typed in](extern.md#calling-an-address-a-user-typed-in-node)).

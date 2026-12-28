@@ -417,7 +417,7 @@ describe("debug/sourcemap.json", () => {
           if (!targetCol) continue;
           const row = rows[target[0] - 1]!;
           const text = row.slice(targetCol[0] - 1, targetCol[1] - 1);
-          if (/\b(Ids|DomainError)\./.test(row)) after++;
+          if (/\b(?:(?:Ids|DomainError)\.|checkedInt\()/.test(row)) after++;
           const count = (ch: string): number => text.split(ch).length;
           const whole =
             text.length === targetCol[1] - targetCol[0] &&

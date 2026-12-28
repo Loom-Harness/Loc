@@ -93,7 +93,7 @@ The full list lives in `src/generator/_obs/log-events.ts`. Highlights:
 
 **Domain narrative** (info — emitted on every domain action):
 `aggregate_created`, `operation_invoked`, `event_dispatched`,
-`workflow_started`, `workflow_completed`.
+`workflow_started`, `workflow_completed`, and on node `workflow_start_skipped` (info: a start event for a key that already has an instance).
 
 A route served by an explicit handler (`handlers` + `routes`, or a
 hand-written handler) announces the domain operations its body performs exactly

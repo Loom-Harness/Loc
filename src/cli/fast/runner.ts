@@ -212,7 +212,7 @@ async function signIn(plan: SignInPlan): Promise<string> {
   issuer = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const client = "ddd-test";
   provider.configure({
-    realms: [{ issuer, clientId: client, audience: client }],
+    realms: [{ issuer, clientId: client, audience: client, ...plan.token }],
     personas: [{ username: "caller", claims: {} }],
   });
   Object.assign(process.env, {

@@ -224,6 +224,20 @@
     "paramName",
     "stateField"
   ],
+  "audienceClaim": [
+    "callArg",
+    "enumValue",
+    "fieldName",
+    "fieldNameAfterField",
+    "functionName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "operationName",
+    "paramName",
+    "stateField"
+  ],
   "auth": [
     "callArg",
     "enumValue",

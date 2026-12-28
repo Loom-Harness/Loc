@@ -13,6 +13,7 @@
 // Keycloak would mint for the same user, and the generated verifier reads it
 // the same way.  Pure: files + env in, setup out.
 
+import { DECLARED_AUDIENCE_MAPPER } from "../../../src/util/auth-providers.js";
 import type { OidcPersona, OidcRealm } from "../runtime/infra/oidc.js";
 
 interface FileLike {
@@ -21,6 +22,7 @@ interface FileLike {
 }
 
 interface RealmMapper {
+  name?: string;
   protocolMapper?: string;
   config?: Record<string, string>;
 }
@@ -41,6 +43,7 @@ interface RealmJson {
   users?: RealmUser[];
 }
 
+const HARDCODED_CLAIM = "oidc-hardcoded-claim-mapper";
 const REALM_FILE = /(^|\/)keycloak\/realm\.json$/;
 
 export interface OidcSetup {
@@ -119,8 +122,23 @@ export function personaClaims(user: RealmUser, mappers: readonly RealmMapper[]):
   return claims;
 }
 
-/** The `aud` the realm's audience mapper puts in an access token, or null. */
+/** The realm's mapper of the audience to a claim other than `aud`. */
+const otherAudienceClaim = (mappers: readonly RealmMapper[]): RealmMapper | undefined =>
+  mappers.find((m) => m.name === DECLARED_AUDIENCE_MAPPER && m.protocolMapper === HARDCODED_CLAIM);
+
+/** What the realm's access tokens carry beside `aud` and the claims. */
+function tokenShape(mappers: readonly RealmMapper[]): Pick<OidcRealm, "audienceClaim" | "tokenUse"> {
+  const audienceClaim = otherAudienceClaim(mappers)?.config?.["claim.name"]?.replaceAll("\\.", ".");
+  const tokenUse = mappers.find(
+    (m) => m.protocolMapper === HARDCODED_CLAIM && m.config?.["claim.name"] === "token_use",
+  )?.config?.["claim.value"];
+  return { ...(audienceClaim ? { audienceClaim } : {}), ...(tokenUse ? { tokenUse } : {}) };
+}
+
+/** The audience the realm's mapper puts in an access token, or null. */
 function mappedAudience(clientId: string, mappers: readonly RealmMapper[]): string | null {
+  const other = otherAudienceClaim(mappers)?.config?.["claim.value"];
+  if (other) return other;
   for (const m of mappers) {
     if (m.protocolMapper !== "oidc-audience-mapper" || !m.config) continue;
     if (m.config["included.custom.audience"]) return m.config["included.custom.audience"];
@@ -156,6 +174,7 @@ export function oidcSetup(
       issuer,
       clientId,
       audience: env.OIDC_AUDIENCE ?? mappedAudience(clientId, mappers) ?? clientId,
+      ...tokenShape(mappers),
     });
   }
   if (realms.length === 0) return null;

@@ -212,9 +212,9 @@ export interface SortableHeaderSpec {
   sortKey: StateRef;
   /** Page-state field holding the active direction (`"asc"` / `"desc"`). */
   sortDir: StateRef;
-  /** The header cell states the order itself (`aria-sort`), so the arrow is kept
-   *  out of the button's name. */
-  quietArrow?: boolean;
+  /** Render the shared `SortHeader` component (`react/sort-header.ts`) instead of
+   *  the button written out: the reference frontend and pack. */
+  asComponent?: boolean;
 }
 
 /** What a target needs to sort a `Table`'s rows client-side (the

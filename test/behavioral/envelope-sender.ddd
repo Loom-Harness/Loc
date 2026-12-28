@@ -31,6 +31,10 @@ system EnvelopeSender {
           send Jot { text: "placed" }
           emit Echoed { order: e.order }
         }
+        on(e: Placed) by e.order {
+          send Jot { text: "placed" }
+          emit Echoed { order: e.order }
+        }
       }
     }
   }

@@ -34,6 +34,7 @@ const ROWS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     clientId: inSystem(`auth { oidc { clientId: "a"  clientId: "b" } }`),
     clientSecret: inSystem(`auth { oidc { clientSecret: "a"  clientSecret: "b" } }`),
     audience: inSystem(`auth { oidc { audience: "a"  audience: "b" } }`),
+    audienceClaim: inSystem(`auth { oidc { audienceClaim: "client_id"  audienceClaim: "azp" } }`),
     scopes: inSystem(`auth { oidc { scopes: ["a"]  scopes: ["b"] } }`),
   },
   Deployable: {

@@ -237,6 +237,11 @@ const PINNED: Record<string, Pin> = {
     reason:
       "Per-validation-run contents cache: `withModelContentsCache` installs a fresh map for one synchronous `DddValidator.check` and clears it in a `finally` (a nested call reuses the outer map); outside a run `modelContents` walks fresh.",
   },
+  "src/generator/_i18n/rule-text.ts:live": {
+    discipline: "scoped-restore",
+    reason:
+      "`withLiveRuleTexts` saves the previous value and restores it in a `finally`; `namedRuleText` only reads it.",
+  },
   "src/generator/_i18n/source-text.ts:active": {
     discipline: "scoped-restore",
     reason:

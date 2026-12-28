@@ -1493,7 +1493,7 @@ language Domain { term Doc { plural: Docs } term Tag { plural: Tags } term Artic
 `;
     const { errors } = await emit(src);
     expect(
-      errors.some((e) => /cannot declare 'contains tags'/.test(e)),
+      errors.some((e) => /cannot hold the part field 'tags'/.test(e)),
       `expected loom.abstract-aggregate-contains, got: ${errors.join(" | ")}`,
     ).toBe(true);
     // …and NOT under the adapter code any more: the same `.ddd` is refused with

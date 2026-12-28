@@ -372,11 +372,11 @@
       "status": 422,
       "body": {
         "code": "People.Member.create.rule.emailMustBeGiven",
-        "detail": "Email must be given",
+        "detail": "Not met: email must be given",
         "errors": [
           {
             "code": "People.Member.create.rule.emailMustBeGiven",
-            "message": "Email must be given",
+            "message": "Not met: email must be given",
             "params": {
               "email": null
             },

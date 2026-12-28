@@ -271,6 +271,12 @@ const PROBES: readonly Probe[] = [
     onlyTargets: ["shadcn"],
   },
   {
+    primitive: "Chart",
+    body: `Chart { kind: "bar", of: ShopApi.listPerName(), x: r => r.name, y: r => r.many, label: "SlotChartLabel" }`,
+    sentinels: { chartLabel: "SlotChartLabel" },
+    onlyTargets: ["shadcn"],
+  },
+  {
     primitive: "Divider",
     body: `Divider { label: "SlotDividerLabel" }`,
     sentinels: { dividerLabel: "SlotDividerLabel" },
@@ -408,13 +414,23 @@ const phoenixSystem = (t: Target, body: string, state: string): string =>
   }
 `);
 
+/** What a `Chart` plots; only the one pack that renders its slot declares it. */
+const PER_NAME = `
+        projection PerName {
+          name: string
+          many: int
+          from Product as p
+          group by p.name
+          select name = p.name, many = count()
+        }`;
+
 const system = (t: Target, body: string, state: string): string =>
   bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
       context Cat has handlers {
-        aggregate Product { name: string }
+        aggregate Product { name: string }${body.startsWith("Chart") ? PER_NAME : ""}
       }
     }
     storage db { type: postgres }

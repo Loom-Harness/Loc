@@ -73,6 +73,13 @@ async function instanceListProbe(page, origin) {
     return ids();
   };
   const first = await shows("Page 1 of 2", 10);
+  // A row is known by its order's `display` and opens the instance.
+  const links = rows.getByRole("link");
+  await links.filter({ hasText: /^P-\d+$/ }).first().waitFor({ timeout: 15000 }).catch(() => {});
+  const shown = await links.evaluateAll((all) => all.map((a) => [a.textContent, a.getAttribute("href")]));
+  for (const [text, href] of shown)
+    if (!/^(P-\d+|SO-7)$/.test(text) || !href.startsWith("/workflows/ship/instances/"))
+      why.push(`an instance is listed as "${text}", linking to ${href}`);
   await pager.getByRole("button", { name: "Next" }).click();
   const second = await shows("Page 2 of 2", 2);
   if (new Set([...first, ...second]).size !== 12) why.push("the two pages do not hold every row once");

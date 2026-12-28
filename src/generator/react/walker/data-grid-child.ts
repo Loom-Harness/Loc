@@ -68,7 +68,7 @@ export function renderReactDataGridChild(spec: DataGridSpec, ctx: WalkContext): 
   // a SEPARATE file, where the page's import map would be the wrong place).
   // React is the easy case — the child is a module decl in the PAGE's own file,
   // so `t` on the page's import block is exactly the binding it resolves
-  // against, and `renderImportLines` rewrites `../i18n` to the page's depth.
+  // against, and `plainSlots` spells `../i18n` from the page's depth.
   // Gated on the RENDERED body so a pack that bakes in no chrome gets no
   // import; i18n off never emits the call at all, so output stays identical.
   const body = spec.renderBody();

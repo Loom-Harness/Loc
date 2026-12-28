@@ -104,8 +104,12 @@ describe("Chart walker emit (react + shadcn)", () => {
   it("wraps the chart in role=img with a derived aria-label", async () => {
     const page = await dashPage();
     expect(page).toContain('role="img"');
-    expect(page).toContain('aria-label="Bar chart of SalesByStatus: revenue by status"');
-    expect(page).toContain('aria-label="Line chart of SalesByStatus: orders by status"');
+    const name = (kind: string, y: string) =>
+      new RegExp(
+        `aria-label=\\{ \\[t\\("chrome\\.\\w+", "${kind}"\\), t\\([^)]*"${y}"\\), t\\([^)]*"Status"\\)\\]`,
+      );
+    expect(page).toMatch(name("Bar chart", "Revenue"));
+    expect(page).toMatch(name("Line chart", "Orders"));
   });
 
   it("passes testid: through to the wrapper", async () => {

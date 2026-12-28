@@ -2,13 +2,51 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
+/** Whether the table is taller than the window, on a tablet or wider. */
+function useTooTall(box: React.RefObject<HTMLDivElement | null>, watch: boolean): boolean {
+  const [tooTall, setTooTall] = React.useState(false);
+  React.useEffect(() => {
+    const table = box.current?.firstElementChild;
+    if (!watch || !table || typeof ResizeObserver === "undefined") return;
+    const measure = () =>
+      setTooTall(
+        table.getBoundingClientRect().height > window.innerHeight &&
+          window.matchMedia("(min-width: 48rem)").matches,
+      );
+    const seen = new ResizeObserver(measure);
+    seen.observe(table);
+    window.addEventListener("resize", measure);
+    return () => {
+      seen.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [box, watch]);
+  return tooTall;
+}
+
+/** `sticky` keeps the header in view: a table taller than the window scrolls in
+ *  its own box, by keyboard too.  One that fits, a phone and a printed page show
+ *  the plain table. */
+export const Table = React.forwardRef<
+  HTMLTableElement,
+  React.HTMLAttributes<HTMLTableElement> & { sticky?: boolean }
+>(({ className, sticky = false, ...props }, ref) => {
+  const box = React.useRef<HTMLDivElement>(null);
+  const boxed = useTooTall(box, sticky);
+  return (
+    <div
+      ref={box}
+      tabIndex={boxed ? 0 : undefined}
+      className={cn(
+        "relative w-full overflow-auto",
+        boxed &&
+          "not-print:max-h-[80vh] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring not-print:[&_th]:sticky not-print:[&_th]:top-0 not-print:[&_th]:z-10 not-print:[&_th]:bg-background not-print:[&_th]:shadow-[inset_0_-1px_0_var(--color-border)]",
+      )}
+    >
       <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
-  ),
-);
+  );
+});
 Table.displayName = "Table";
 
 export const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(

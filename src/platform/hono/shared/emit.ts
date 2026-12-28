@@ -1,4 +1,5 @@
 import { requiredAuth } from "../../../generator/_auth/required-auth.js";
+import { rabbitConsumerQueues } from "../../../generator/_channels/auth.js";
 import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
@@ -50,6 +51,7 @@ import {
   systemPrincipalIdValue,
   systemSlots,
 } from "../../../ir/plan/principal-copy.js";
+import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences, stateReferences, workflowHolders } from "../../../ir/plan/ref-scope.js";
 import {
@@ -176,6 +178,8 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
 import {
+  integerFunctions,
+  renderIntegers,
   renderStoredNumbers,
   storedNumberFunctions,
   tsDigits,
@@ -242,7 +246,8 @@ import {
   workflowNotices,
 } from "../../../ir/plan/read-model-notices.js";
 import { hasReadObservers } from "../../../ir/plan/read-observers.js";
-import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
+import { reachedWorkflowStarts, sentHandler } from "../../../ir/plan/route-handler.js";
 import { mountRounds } from "../../../ir/plan/route-order.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { servicePrincipals, usesWithUser } from "../../../ir/plan/service-principals.js";
@@ -359,7 +364,7 @@ import { bindTenantStatesLine, renderClosedOrgDelivery } from "./closed-org-buil
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { renderEffectKeys } from "./effect-key-builder.js";
-import { raisesNotImplemented } from "./error-ladder.js";
+import { raisesNotImplemented, renderErrorAnswers } from "./error-ladder.js";
 import {
   buildContextBusFile,
   buildContextDispatchFile,
@@ -649,7 +654,13 @@ export class ForbiddenError extends Error {
  *  HTTP 409 (Conflict — the request is well-formed and authorized,
  *  but the aggregate's current state disallows it). */
 export class DisallowedError extends Error {
-  constructor(message: string) { super(message); this.name = "DisallowedError"; }
+  /** The refusal's wire code: the state gate's, or a more exact one. */
+  readonly problemCode: string;
+  constructor(message: string, problemCode: string = ${JSON.stringify(wireCode("state-gate"))}) {
+    super(message);
+    this.name = "DisallowedError";
+    this.problemCode = problemCode;
+  }
 }
 ${
   emitNotImplemented
@@ -1051,6 +1062,10 @@ ${limits ? LIMIT_BODY_TS : ""}${rawBody ? RAW_BODY_TS : ""}`;
 
 /** The ceiling every request body stands under (`src/ir/plan/body-limit.ts`). */
 const LIMIT_BODY_TS = `
+/** A size as a person reads it: whole or tenths of a megabyte, else bytes. */
+const sizeOf = (bytes: number): string =>
+  bytes < 104858 ? \`\${bytes} bytes\` : \`\${Math.round(bytes / 104857.6) / 10} MB\`;
+
 /** Refuses a body over \`maxFor(path)\` bytes with ${RAW_BODY_TOO_LARGE}: by its Content-Length, or by
  *  counting where it has none, and then no more than the maximum is held.
  *  It stands before every reader of the body, the ones ahead of sign-in included. */
@@ -1060,7 +1075,7 @@ export function limitBody(maxFor: (path: string) => number): MiddlewareHandler {
     if (raw.body === null) return next();
     const max = maxFor(c.req.path);
     const tooLarge = (): HTTPException =>
-      new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The request body is larger than \${max} bytes.\` });
+      new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The request body is larger than \${sizeOf(max)}.\` });
     const length = raw.headers.get("Content-Length");
     if (length !== null) {
       if (Number(length) > max) throw tooLarge();
@@ -1665,10 +1680,13 @@ export function generateTypeScriptForContexts(
   const recordEntry = (ctx: EnrichedBoundedContextIR, record: string, fn: string): void => {
     const payload = ctx.payloads.find((p) => p.name === record);
     const returnType = handlerFor(ctx, record)?.returnType;
+    const sent = sentHandler(ctx, record);
+    const patched = sent?.kind === "command" ? handlerPatchedFields(ctx, sent.handler) : undefined;
     sentRecords.set(`${ctx.name}.${record}`, {
       module: dispatchModule(ctx.name),
       fn,
       fields: payload?.fields ?? [],
+      ...(patched?.size ? { patched } : {}),
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
       ...(returnType ? { resultTs: structuralResultTs(returnType, ctx, answerRecords(ctx)) } : {}),
@@ -2967,6 +2985,23 @@ export function generateTypeScriptForContexts(
   if ([...out.values()].some((text) => text.includes(isolationModule)))
     out.set(NODE_FILES.routeIsolation, kitFile("node", NODE_FILES.routeIsolation));
 
+  // The error answers ship where a router uses them.
+  if (
+    [...out.values()].some((text) =>
+      text.includes(`${NODE_FILES.errorAnswers.replace(/\.ts$/, "")}"`),
+    )
+  ) {
+    out.set(
+      NODE_FILES.errorAnswers,
+      renderErrorAnswers({
+        contexts,
+        externBody: emitNotImplemented,
+        referencedDelete: handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
+        rateLimited: contexts.some((c) => rateLimitsOf(c).length > 0),
+      }),
+    );
+  }
+
   // The write-only marks ship where a schema has such a member, the `json` schema
   // where a request carries one, the reply writer where a route has a `reply { … }`
   // block, `serve()` where there is a route, and the refused commit's answer where an
@@ -2977,6 +3012,7 @@ export function generateTypeScriptForContexts(
     NODE_FILES.reply,
     NODE_FILES.route,
     NODE_FILES.refusedCommit,
+    NODE_FILES.sqlState,
   ]) {
     const module = `/${file.replace(/\.ts$/, "")}"`;
     if ([...out.values()].some((text) => text.includes(module)))
@@ -3042,6 +3078,7 @@ export function generateTypeScriptForContexts(
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
         merged,
+        rabbitConsumerQueues(system.sys),
       ),
     );
   }
@@ -3064,6 +3101,8 @@ export function generateTypeScriptForContexts(
 
   const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));
   if (storedNumbers.size > 0) out.set(NODE_FILES.storedNumbers, renderStoredNumbers(storedNumbers));
+  const integers = new Set([...out.values()].flatMap(integerFunctions));
+  if (integers.size > 0) out.set(NODE_FILES.integers, renderIntegers(integers));
 
   // A `long` has its JSON form from this module, so the app loads it first.
   if ([...contexts, system.sys.user].some(holdsLong)) {
@@ -4089,7 +4128,8 @@ ${
   hasChannelConsumers
     ? // Awaited before `bootApp` resolves, so before `serve()`: the port
       // opens — and /ready answers 200 — only once every binding is
-      // subscribed.  An envelope published into the gap is dropped by the
+      // subscribed, or its broker found to be away (it is then subscribed when
+      // the broker is back).  An envelope published into the gap is dropped by the
       // broker on an ephemeral channel and never redelivered.
       `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar});\n`
     : ""

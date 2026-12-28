@@ -63,6 +63,11 @@ export const CHANNEL_CONSUMER = {
   maxAttempts: 5,
 } as const;
 
+/** How long the node publisher waits for RabbitMQ to confirm that it holds a message.
+ *  One that is not confirmed in time counts as unpublished: it is sent again, and the
+ *  consumer's inbox drops the copy. */
+export const RABBIT_CONFIRM_TIMEOUT_MS = 10_000;
+
 /** The flags of every RabbitMQ exchange and queue Loom declares, on every
  *  backend and in the broker's boot-time definitions.  A redeclare whose flags
  *  differ from the existing object is refused (`406 PRECONDITION_FAILED

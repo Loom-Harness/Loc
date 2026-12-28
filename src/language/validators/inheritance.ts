@@ -14,6 +14,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
 import { TENANT_FIELD } from "../../util/tenant-names.js";
 import { declaredLayoutOf, declaredShapeOf } from "../binding-layout.js";
+import { isInferredContainment } from "../containment.js";
 import type { Aggregate, IdType, Model } from "../generated/ast.js";
 import {
   isAggregate,
@@ -22,6 +23,7 @@ import {
   isDestroy,
   isIdType,
   isOperation,
+  isProperty,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
@@ -116,7 +118,8 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
       }
     }
 
-    // Rule 3b — an abstract base declares no `contains` either.  Same v1
+    // Rule 3b — an abstract base holds no parts either, with or without the
+    // word `contains`.  Same v1
     // reasoning as Rule 3, one step further: a containment needs an owner that
     // can be READ and WRITTEN, and an abstract base has neither.  It owns no
     // repository and concretes do not
@@ -151,7 +154,7 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
     // is what `dapper-tph-parts.ddd` / `mikroorm-inheritance-parts.ddd` cover.
     if (agg.isAbstract) {
       for (const m of agg.members) {
-        if (isContainment(m)) {
+        if (isContainment(m) || (isProperty(m) && isInferredContainment(m))) {
           accept(
             "error",
             diagMessage("loom.abstract-aggregate-contains", { name: agg.name, member: m.name }),

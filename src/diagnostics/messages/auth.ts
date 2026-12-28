@@ -43,10 +43,10 @@ export const messages = {
     "auth block requires a `user { … }` block to define the identity shape.",
   "loom.auth-unknown-provider": (p: { provider: unknown; knownProviders: unknown }) =>
     `unknown auth provider '${p.provider}'.  Known providers: ${p.knownProviders} (or omit \`provider:\` and supply a raw \`oidc { issuer }\`).`,
-  "loom.auth-provider-unsupported#google":
+  "loom.auth-provider-unsupported":
     "`provider: google` cannot sign a caller in: a Google access token is opaque, so a server has no signature or audience to check on it. Name a provider that issues signed access tokens; one such as Keycloak can offer Google as a login of its own.",
-  "loom.auth-provider-unsupported#cognito":
-    "`provider: cognito` cannot sign a caller in yet: an AWS Cognito access token carries no `aud` claim, and a server accepts only a token that names its audience there. Name a provider that puts the audience in its access tokens; one such as Keycloak can offer Cognito as a login of its own.",
+  "loom.auth-audience-claim-invalid": (p: { claim: unknown }) =>
+    `'audienceClaim: ${JSON.stringify(p.claim)}' names no claim. Write the name of the access-token claim that carries the audience, such as "client_id", or leave it out for "aud".`,
   "loom.auth-missing-issuer":
     "`auth` names no `provider:` and no issuer. Write `auth { provider: keycloak }`, which reads the issuer, client and audience from OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_AUDIENCE, or add `issuer:` to the `oidc { … }` block.",
   "loom.auth-missing-client-id":
@@ -205,7 +205,7 @@ export const messages = {
   }) =>
     `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Its body comes from \`${p.macroName}\`, which takes no gate argument. Declare '${p.name}.${p.opName}' yourself with its own \`requires\`: the declared member replaces the generated one.`,
   "loom.default-deny-ungated#denybydefault-workflow": (p: { label: unknown }) =>
-    `denyByDefault: workflow '${p.label}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` (use \`requires true\` to allow anonymous access).`,
+    `denyByDefault: workflow '${p.label}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Write it on the \`create\`, after its parameters: \`create(…) requires <expr> { … }\` (use \`requires true\` to allow anonymous access). A \`requires\` on the workflow's own header gates its instance reads instead.`,
   "loom.default-deny-ungated#denybydefault-find-is-reachable": (p: {
     name: unknown;
     findName: unknown;

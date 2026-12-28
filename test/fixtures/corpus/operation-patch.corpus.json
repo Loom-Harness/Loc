@@ -1,5 +1,5 @@
 {
-  "title": "patch(\u2026) in operation update: the scaffolded and a hand-written handler keep an absent field, clear on null and run the update's gate; a plain assigning update clears no required field",
+  "title": "patch(…) in operation update: the scaffolded and a hand-written handler keep an absent field, clear on null and run the update's gate, and a `send` keeps the fields it leaves out; a plain assigning update clears no required field",
   "doc": "scaffold-macros",
   "backends": [
     "node"
@@ -42,5 +42,11 @@
   "authzGate": {
     "//": "`requires title != \"locked\"` reads the merged title, not the caller; the fixture's `test e2e` drives its 403 and its 204.",
     "operation POST /api/cards/{id}/update": "rowDataGate"
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the `null` a `send` writes into an optional field (`note: null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    }
   }
 }

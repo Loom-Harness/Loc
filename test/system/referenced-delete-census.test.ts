@@ -129,8 +129,11 @@ describe("referenced-delete census", () => {
     );
     // The api's explicit routes and the workflow's send.
     expectReach("routers reaching a deleting dispatch", routers.length, 2);
+    // A router answers it in its own handler or through the shared one.
+    const answers = (text: string) => /instanceof ReferencedInUseError\b/.test(text);
+    const shared = files.get("d/platform/error-answers.ts") ?? "";
     const bare = routers
-      .filter(([, text]) => !/instanceof ReferencedInUseError\b/.test(text))
+      .filter(([, text]) => !answers(text) && !(text.includes("answerErrors(") && answers(shared)))
       .map(([p]) => p);
     expect(bare).toEqual([]);
   });

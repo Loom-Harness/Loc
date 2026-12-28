@@ -66,6 +66,9 @@ export const ROWS_B: Record<string, SlotRow> = {
     ),
   },
   "OgImageProp.value": { free: "the og:image URL a page publishes in its meta tags" },
+  "OidcConfig.audienceClaim": {
+    free: "a claim name of the identity provider's own access token; no declaration carries it",
+  },
   "OidcConfig.scopes": {
     free: "OAuth scope strings the identity provider defines, opaque to the model",
   },

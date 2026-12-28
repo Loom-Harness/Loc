@@ -108,6 +108,10 @@ const FORBIDDEN_DETAIL = "Forbidden: currentUser.level > 2";
  *  could not carry an rule text at all; it is pinned by its own
  *  `describe` at the bottom of this file (M-T6.20 path 2). */
 const AUTHORED_DETAIL = "Reprice positive";
+
+/** A rule's text without a message of its own: node says that it is not met. */
+const saidBy = (platform: string, name: string): string =>
+  platform === "node" ? `Not met: ${name.charAt(0).toLowerCase()}${name.slice(1)}` : name;
 /** RS-17 — the 409 rung.  The detail names the operation, the aggregate AND
  *  the failed `when` predicate's source, and the title is the ERROR NAME
  *  (`errorTitle` humanises `Disallowed`) on all five.  This predicate DOES
@@ -135,7 +139,7 @@ describe("RS-15 — domain-floor denials are 422 with an occurrence-specific det
 
     it(`${platform}: an rule text clause wins over the derived detail`, async () => {
       const out = await emit(platform);
-      expect(out).toContain(AUTHORED_DETAIL);
+      expect(out).toContain(saidBy(platform, AUTHORED_DETAIL));
       expect(out, "derived detail emitted despite an rule text").not.toContain(
         "Precondition failed: to > 0",
       );
@@ -229,7 +233,7 @@ describe("RS-15 — the raise path carries the rule text too (M-T6.20 path 2)", 
     it(`${platform}: a function precondition's rule text reaches the thrown fault`, async () => {
       const files = await generateSystemFiles(RAISE_SOURCE(platform));
       const out = calledText(files);
-      expect(out).toContain(FUNCTION_AUTHORED_DETAIL);
+      expect(out).toContain(saidBy(platform, FUNCTION_AUTHORED_DETAIL));
       expect(out, "derived detail emitted despite an rule text").not.toContain(
         "Precondition failed: amount > 0",
       );
@@ -328,7 +332,11 @@ describe("B-02 — a workflow / commandHandler precondition keeps its rule text"
         );
         const throwSite = out
           .split("\n")
-          .filter((l) => l.includes(JSON.stringify(c.text)) && l.includes(JSON.stringify(code)));
+          .filter(
+            (l) =>
+              l.includes(JSON.stringify(saidBy(platform, c.text))) &&
+              l.includes(JSON.stringify(code)),
+          );
         expect(throwSite.length, `no throw site carries "${c.text}" with ${code}`).toBeGreaterThan(
           0,
         );
