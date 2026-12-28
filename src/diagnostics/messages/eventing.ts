@@ -217,6 +217,10 @@ export const messages = {
     `that in \`channels: [...]\` on both deployables, or host '${p.ctxName}' on '${p.name}'.`,
   "loom.channel-internal-event": (p: { event: unknown; chName: unknown; csName: unknown }) =>
     `channel '${p.chName}' sends '${p.event}' to the broker of '${p.csName}', and no deployable of the system reads it, so it leaves the system, yet '${p.event}' is internal to its context. Write 'published event ${p.event} { … }'.`,
+  "loom.channel-two-brokers": (p: { chName: unknown; csNames: unknown }) =>
+    `channel '${p.chName}' is wired to two brokers, ${p.csNames}. Each event is published to one of them, ` +
+    `so a consumer at the other would never receive it. List one of the bindings in every ` +
+    `deployable's \`channels:\`.`,
   "loom.channel-duplicate-carrier": (p: { name: unknown; event: unknown; channels: unknown }) =>
     `Deployable '${p.name}' listens to '${p.event}', and listed channels '${p.channels}' would ` +
     `each feed that listener, so it would receive every event twice. List one of them.`,

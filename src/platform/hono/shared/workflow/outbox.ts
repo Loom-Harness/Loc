@@ -91,6 +91,10 @@ const RELAY_HALT_ON_BROKER_DOWN = [
   `            }`,
 ].join("\n");
 
+/** The event reached its broker and no queue took it: its delivery waits, spending no
+ *  attempt, and the pass goes on. */
+const UNROUTED = `err instanceof Error && err.name === "UnroutedEventError"`;
+
 /** The pass's end and the relay's schedule: a failed pass (database or
  *  broker unreachable) is logged, and the next one waits the policy's capped
  *  exponential backoff; a clean pass resets it. */
@@ -566,6 +570,13 @@ function emitDeliveryRelay(
   );
   out.push(`    } catch (err) {`);
   out.push(`      if (err instanceof Error && err.name === "BrokerUnavailableError") return err;`);
+  out.push(`      if (${UNROUTED}) {`);
+  out.push(`        ${OUTBOX_RELAY_ERROR_LOG}`);
+  out.push(
+    `        await tx.update(${T.schema}.${OUTBOX}).set({ nextAttemptAt: new Date(Date.now() + ${OUTBOX_RELAY.unroutedRetryMs}), lastError: err.message }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
+  );
+  out.push(`        return undefined;`);
+  out.push(`      }`);
   out.push(`      const attempts = row.attempts + 1;`);
   out.push(`      const dead = attempts >= maxAttempts;`);
   out.push(`      const retryDelayMs = ${T.backoffMs}(intervalMs, attempts);`);
@@ -754,6 +765,8 @@ function emitMikroOutboxMachinery(
     `  const retentionMs = outboxRetentionDays() * 86_400_000;`,
     `  let lastPurge = Date.now();`,
     `  let draining = false;`,
+    `  /** The event types whose broker has no queue for them, and when each is tried again. */`,
+    `  const unrouted = new ${jsGlobal("Map")}<string, number>();`,
     `  const drain = async (): Promise<boolean> => {`,
     `    if (draining) return true;`,
     `    draining = true;`,
@@ -764,29 +777,41 @@ function emitMikroOutboxMachinery(
     // transaction, exactly like the drizzle relay above.
     `      let halted: unknown;`,
     `      await ${settle}em.transactional(async (tx) => {`,
-    `        const rows = await tx.find(`,
-    `          ${ROW},`,
-    `          { dispatchedAt: null, deadAt: null },`,
-    `          { orderBy: { occurredAt: "asc" }, limit: batchSize, lockMode: ${T.LockMode}.PESSIMISTIC_PARTIAL_WRITE },`,
-    `        );`,
-    `        for (const row of rows) {`,
-    `          try {`,
+    `        let waiting: string[];`,
+    `        let rows: ${ROW}[];`,
+    `        do {`,
+    `          waiting = [...unrouted].filter(([, until]) => until > Date.now()).map(([type]) => type);`,
+    `          rows = await tx.find(`,
+    `            ${ROW},`,
+    `            { dispatchedAt: null, deadAt: null, type: { $nin: waiting } },`,
+    `            { orderBy: { occurredAt: "asc" }, limit: batchSize, lockMode: ${T.LockMode}.PESSIMISTIC_PARTIAL_WRITE },`,
+    `          );`,
+    `          for (const row of rows) {`,
+    `            if ((unrouted.get(row.type) ?? 0) > Date.now()) continue;`,
+    `            try {`,
     // The outbox row id rides on the dispatched event as its event id, so
     // every consumer's inbox claim no-ops on redelivery — identical to the
     // drizzle relay above.
-    ...redeliver("            "),
-    `            await tx.nativeUpdate(${ROW}, { id: row.id }, { dispatchedAt: new Date() });`,
-    `          } catch (err) {`,
-    RELAY_HALT_ON_BROKER_DOWN,
-    `            const attempts = row.attempts + 1;`,
-    `            const dead = attempts >= maxAttempts;`,
-    `            const error = err instanceof Error ? err.message : String(err);`,
-    `            await tx.nativeUpdate(${ROW}, { id: row.id }, { attempts, deadAt: dead ? new Date() : null, lastError: error });`,
-    `            if (dead) {`,
-    `              ${T.baseLogger}.warn({ event: "event_dead_lettered", id: row.id, type: row.type, attempts, error });`,
+    ...redeliver("              "),
+    `              await tx.nativeUpdate(${ROW}, { id: row.id }, { dispatchedAt: new Date() });`,
+    `            } catch (err) {`,
+    RELAY_HALT_ON_BROKER_DOWN.replaceAll(/^/gm, "  "),
+    `              if (${UNROUTED}) {`,
+    `                ${OUTBOX_RELAY_ERROR_LOG}`,
+    `                unrouted.set(row.type, Date.now() + ${OUTBOX_RELAY.unroutedRetryMs});`,
+    `                continue;`,
+    `              }`,
+    `              const attempts = row.attempts + 1;`,
+    `              const dead = attempts >= maxAttempts;`,
+    `              const error = err instanceof Error ? err.message : String(err);`,
+    `              await tx.nativeUpdate(${ROW}, { id: row.id }, { attempts, deadAt: dead ? new Date() : null, lastError: error });`,
+    `              if (dead) {`,
+    `                ${T.baseLogger}.warn({ event: "event_dead_lettered", id: row.id, type: row.type, attempts, error });`,
+    `              }`,
     `            }`,
     `          }`,
-    `        }`,
+    `          // Events that wait do not use up the batch of the others.`,
+    `        } while (halted === undefined && rows.length === batchSize && rows.some((r) => !waiting.includes(r.type) && unrouted.has(r.type)));`,
     `      })${settled};`,
     `      if (halted) throw halted;`,
     ...relayPassTail(),

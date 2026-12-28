@@ -355,8 +355,9 @@ delivery row at a time, above):
   for. The generated definitions declare every consumer's queue. On a broker
   without them, a `platform: node` publisher declares the missing queues of a
   `retention: work` channel itself before it publishes. If its user may not, an
-  event that no queue takes stays in the outbox, with those behind it, until
-  one does. With the generated rights, load the new definitions into the broker
+  event that no queue takes stays in the outbox and is tried again every five
+  seconds, spending no attempt. Later events of its key wait with it (on
+  `persistence: mikroorm`, every later event of its type); the others go out. With the generated rights, load the new definitions into the broker
   before you deploy a new consumer: until its queue exists, it misses the events
   that another consumer's queue takes.
 - **A broker that is down at start.** On `platform: node` an app starts without
@@ -657,6 +658,7 @@ deployable billing { platform: node, contexts: [Billing], channels: [ordersBus, 
 |---|---|
 | a listened event reaches the deployable on no listed channel | `loom.channel-consumer-unwired` |
 | two listed channels carry a listened event, so it would arrive twice | `loom.channel-duplicate-carrier` |
+| the deployables list bindings of one channel to two brokers, and each event is published to one of them | `loom.channel-two-brokers` |
 | the deployable raises an event on a broker-bound channel it does not list | `loom.channel-producer-unlisted` |
 | a listed channel the deployable neither publishes to (hosts its context), listens to, nor relays to a ui | `loom.deployable-channel-unrelated` |
 
