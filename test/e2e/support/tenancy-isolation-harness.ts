@@ -13,8 +13,12 @@ import { expect } from "vitest";
 import { withAuthBlock } from "../../../scripts/codemod-auth-block.mjs";
 import { bearer, startTestIssuer } from "../../support/bearer.mjs";
 
-/** Someone signing up: signed in, and in no tenant yet. */
-const signingUp = (): Record<string, string> => claims("none");
+/** Two tenants the registry need not hold: only a tenant's own rows are asked for. */
+const TENANT_A = "00000000-0000-4000-8000-0000000000a1";
+const TENANT_B = "00000000-0000-4000-8000-0000000000b2";
+
+/** Someone signing up: signed in, and in a tenant of nobody's yet. */
+const signingUp = (): Record<string, string> => claims("00000000-0000-4000-8000-0000000000ff");
 
 /** Write a model that signs its callers in, and start the issuer its server
  *  will trust: the servers inherit its settings from this process. */
@@ -169,7 +173,7 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   // stamp copies it from the claim).
   const created = await fetch(`${base}/api/invoices`, {
     method: "POST",
-    headers: claims("org-a"),
+    headers: claims(TENANT_A),
     body: JSON.stringify({ number: "INV-1", amountDue: 42 }),
   });
   expect(created.status, await created.clone().text()).toBe(201);
@@ -179,21 +183,21 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   // tenant-a sees its own row (proves stamp and filter AGREE — the pre-1a.0 bug
   // failed exactly here: the stamp wrote the actor id, the filter read the
   // claim, so a created row was invisible to its own creator).
-  const ownRead = await fetch(`${base}/api/invoices/${id}`, { headers: claims("org-a") });
+  const ownRead = await fetch(`${base}/api/invoices/${id}`, { headers: claims(TENANT_A) });
   expect(ownRead.status).toBe(200);
   expect(((await ownRead.json()) as { number: string }).number).toBe("INV-1");
 
   // tenant-b gets 404 on the same id — existence hidden, not 403.
-  const crossRead = await fetch(`${base}/api/invoices/${id}`, { headers: claims("org-b") });
+  const crossRead = await fetch(`${base}/api/invoices/${id}`, { headers: claims(TENANT_B) });
   expect(crossRead.status).toBe(404);
 
   // tenant-b's list does not contain the row; tenant-a's does.
   const listB = listedRows<{ id: string }>(
-    await (await fetch(`${base}/api/invoices`, { headers: claims("org-b") })).json(),
+    await (await fetch(`${base}/api/invoices`, { headers: claims(TENANT_B) })).json(),
   );
   expect(listB.map((r) => r.id)).not.toContain(id);
   const listA = listedRows<{ id: string }>(
-    await (await fetch(`${base}/api/invoices`, { headers: claims("org-a") })).json(),
+    await (await fetch(`${base}/api/invoices`, { headers: claims(TENANT_A) })).json(),
   );
   expect(listA.map((r) => r.id)).toContain(id);
 
@@ -201,7 +205,7 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   // input; the schema strips/rejects it rather than honouring it).
   const smuggle = await fetch(`${base}/api/invoices`, {
     method: "POST",
-    headers: claims("org-b"),
+    headers: claims(TENANT_B),
     body: JSON.stringify({
       number: "INV-2",
       amountDue: 1,
@@ -211,9 +215,9 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   if (smuggle.status === 201) {
     const { id: id2 } = (await smuggle.json()) as { id: string };
     // Stamped with tenant-b (the claim), not the smuggled tenant-a value.
-    const asA = await fetch(`${base}/api/invoices/${id2}`, { headers: claims("org-a") });
+    const asA = await fetch(`${base}/api/invoices/${id2}`, { headers: claims(TENANT_A) });
     expect(asA.status).toBe(404);
-    const asB = await fetch(`${base}/api/invoices/${id2}`, { headers: claims("org-b") });
+    const asB = await fetch(`${base}/api/invoices/${id2}`, { headers: claims(TENANT_B) });
     expect(asB.status).toBe(200);
   } else {
     expect([400, 422]).toContain(smuggle.status);
@@ -222,12 +226,12 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   // crossTenant reference data is visible to every tenant.
   const planCreate = await fetch(`${base}/api/plans`, {
     method: "POST",
-    headers: claims("org-a"),
+    headers: claims(TENANT_A),
     body: JSON.stringify({ code: "basic", monthlyPrice: 10 }),
   });
   expect(planCreate.status, await planCreate.clone().text()).toBe(201);
   const { id: planId } = (await planCreate.json()) as { id: string };
-  const planAsB = await fetch(`${base}/api/plans/${planId}`, { headers: claims("org-b") });
+  const planAsB = await fetch(`${base}/api/plans/${planId}`, { headers: claims(TENANT_B) });
   expect(planAsB.status).toBe(200);
 
   await assertReferenceAdmission(base, { foreignInvoice: id, crossTenantPlan: planId });
@@ -271,32 +275,24 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   );
   expect(orgList.map((o) => o.id)).toEqual([orgAId]);
 
-  // --- a MALFORMED tenant claim is an ordinary empty read, not a 500 (M-T3.7(c)) ---
-  // The registry's id is a `guid` and the claim a `string`, so the self-scope
-  // is the one comparison whose principal side can fail to PARSE.  An
-  // authenticated token carrying `tenantId: "not-a-guid"` must land where a
-  // foreign-but-well-formed claim lands — empty list, 404 by id — not on the
-  // backend's uuid parser (`IllegalArgumentException` / `Ecto.Query.CastError` /
-  // pg `invalid input syntax for type uuid` → 500 + stack trace).
-  //
-  // Every OTHER claim this harness sends is a real tenant id, which is exactly why
-  // this stayed invisible: the shape was in the fixture, only the malformed
-  // VALUE was missing.  Assert the STATUS, not just the emptiness — the read
-  // already failed closed, so a 500 body would parse to zero rows and look
-  // identical.
+  // --- a MALFORMED tenant claim shows nothing, and is never a 500 ---
+  // A live backend stores a tenant as an id and refuses the token at the door (401).  A
+  // frozen one stores it as text: the claim matches no row, so a list is empty and a
+  // read by id is 404.  Assert the STATUS, not just the emptiness: a 500 body would
+  // parse to zero rows and look identical.
   const malformed = claims("not-a-guid");
-  const badList = await fetch(`${base}/api/organizations`, { headers: malformed });
-  expect(badList.status, await badList.clone().text()).toBe(200);
+  const asked = (path: string): Promise<Response> =>
+    fetch(`${base}/api/${path}`, { headers: malformed });
+  const badList = await asked("organizations");
+  const badGet = await asked(`organizations/${orgAId}`);
+  const badInvoices = await asked("invoices");
+  const answers = [badList.status, badGet.status, badInvoices.status];
+  if (badList.status === 401) {
+    expect(answers).toEqual([401, 401, 401]);
+    return;
+  }
+  expect(answers).toEqual([200, 404, 200]);
   expect(listedRows<{ id: string }>(await badList.json())).toEqual([]);
-
-  const badGet = await fetch(`${base}/api/organizations/${orgAId}`, { headers: malformed });
-  expect(badGet.status, await badGet.clone().text()).toBe(404);
-
-  // The tenant floor (a `string` column vs the same `string` claim) never had a
-  // parse to fail, so it must stay unchanged: still 200, still scoped to
-  // nothing this principal owns.
-  const badInvoices = await fetch(`${base}/api/invoices`, { headers: malformed });
-  expect(badInvoices.status, await badInvoices.clone().text()).toBe(200);
   expect(listedRows<{ id: string }>(await badInvoices.json()).map((r) => r.id)).not.toContain(id);
 }
 
@@ -330,7 +326,7 @@ async function assertReferenceAdmission(
   base: string,
   refs: { foreignInvoice: string; crossTenantPlan: string },
 ): Promise<void> {
-  const asB = claims("org-b");
+  const asB = claims(TENANT_B);
   const post = (url: string, body: unknown): Promise<Response> =>
     fetch(`${base}${url}`, { method: "POST", headers: asB, body: JSON.stringify(body) });
   const missing = "00000000-0000-4000-8000-000000000001";
@@ -636,11 +632,11 @@ export async function assertTenantContextGate(
   const orgAB = await createOrg("A.B");
   const orgZ = await createOrg("Z");
 
-  // The accounts table — located by its `scope` column, which the deployable's
+  // The accounts table — located by its `scope` reference (`scope_id` on node), which the deployable's
   // runtime tables (`__…`) also have a namesake of.
   const acctTable = runSql(
     pg,
-    "SELECT format('%I.%I', table_schema, table_name) FROM information_schema.columns WHERE lower(column_name) = 'scope' AND table_name NOT LIKE '\\_\\_%' LIMIT 1",
+    "SELECT format('%I.%I', table_schema, table_name) FROM information_schema.columns WHERE lower(column_name) IN ('scope', 'scope_id') AND table_name NOT LIKE '\\_\\_%' LIMIT 1",
   );
   expect(acctTable, "could not locate the accounts table via information_schema").toBeTruthy();
   const tenantOf = (label: string): string =>
@@ -727,9 +723,10 @@ export async function assertTenantContextGate(
   expect(reverse.status, reverse.body).toBe(403);
   expect(rowCount("reverse-s")).toBe("0");
 
-  // === (3) A forged header on a token with no tenancy claim: 403, no write. ===
+  // === (3) A forged header on a token with no tenancy claim: refused, no write.  A
+  // live backend refuses the token itself (401), a frozen one the switch (403). ===
   const forged = await create(actingAs("", orgA), "forged");
-  expect(forged.status, forged.body).toBe(403);
+  expect([401, 403], forged.body).toContain(forged.status);
   expect(rowCount("forged")).toBe("0");
 
   // === (4) Reads anchor on the operating tenant (the home tenant here). ===
