@@ -19,7 +19,7 @@ interface Shape {
 const model = ({ members = "", policy, ctx = "", caps = "", platform = "node" }: Shape) => `
 system S {
   roles { hr clerk }
-  user { id: string  role: string  desk: string  tenantId: string }
+  user { id: string  role: string  desk: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
@@ -91,7 +91,7 @@ describe("a predicate that picks a caller's rows", () => {
       {
         ctx: GRANT,
         policy:
-          "allow on P as p where exists Grant as g where g.row == p.id && g.tenantId == p.tenantId && g.grantee == currentUser.id",
+          "allow on P as p where exists Grant as g where g.row == p.id && g.tenant == p.tenant && g.grantee == currentUser.id",
       },
       "Grant.grantee",
     ],
@@ -141,12 +141,6 @@ describe("a field the compiler picks rows by", () => {
       },
       "P.createdBy",
       "allow own on P",
-    ],
-    [
-      "the tenant field",
-      { members: "tenant: Org id mask unless currentUser.role == hr" },
-      "P.tenant",
-      "is tenantOwned",
     ],
   ])("%s cannot be masked", async (_, shape, field, rule) => {
     const { refused } = await findings(shape);

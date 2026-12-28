@@ -81,6 +81,7 @@ import {
   type DeclaredTenancy,
   declaredTenancies,
   projectMembers,
+  type TenancyDecl,
   tenancyAt,
   tenancyEntries,
 } from "../language/tenancy-scope.js";
@@ -1307,15 +1308,7 @@ function expandCapability(
       resolveSelfTypes(m as AstNode, agg.name, buildRef);
       if (cap.name === "tenantOwned") {
         const tenancy = tenancyAt(agg, inv.tenancies);
-        typeTenantField(m as AstNode, tenancy?.registry);
-        // A membership is read by its own user in every tenant they belong to, so
-        // each row names its tenant on the wire.
-        if (
-          isProperty(m) &&
-          m.name === TENANT_FIELD &&
-          agg.name === boundAggregate(tenancy, "membership")
-        )
-          m.access = "managed";
+        completeTenantField(m as AstNode, agg, tenancy);
         resolveTenancyAnchor(m as AstNode, tenancy?.claim, inv.tenancies.length > 0);
       }
       // Tag a spliced `filter` / `stamp` / save-time `precondition` / `observe` member with the
@@ -1367,9 +1360,17 @@ function resolveSelfTypes(root: AstNode, hostName: string, buildRef: BuildRef): 
  *  one that names no registry row owns no rows, so no save looks it up.  The
  *  prelude is built with no project in sight, so it declares a `string` there; a
  *  project with no tenancy keeps it and is refused
- *  (`loom.tenant-owned-without-tenancy`). */
-function typeTenantField(member: AstNode, registry: string | undefined): void {
-  if (!registry || !isProperty(member) || member.name !== TENANT_FIELD) return;
+ *  (`loom.tenant-owned-without-tenancy`).  A membership is read by its own user in
+ *  every tenant they belong to, so each row names its tenant on the wire. */
+export function completeTenantField(
+  member: AstNode,
+  host: Aggregate,
+  tenancy: TenancyDecl | undefined,
+): void {
+  if (!isProperty(member) || member.name !== TENANT_FIELD) return;
+  if (host.name === boundAggregate(tenancy, "membership")) member.access = "managed";
+  const registry = tenancy?.registry;
+  if (!registry) return;
   const type = idRef(registry);
   Object.assign(type, { $container: member, $containerProperty: "type" });
   member.type = type;

@@ -481,7 +481,7 @@ export default defineMacro({
       ]),
       eventDecl(n.erased, [field("erasure", idRef(n.erasure)), field("user", userType(uid))]),
       // Shared: it is raised in no tenant, so a closed one does not drop it.
-      eventDecl(n.eraseDue, [field("user", userType(uid)), field("tenant", primType("string"))]),
+      eventDecl(n.eraseDue, [field("user", userType(uid)), field("tenant", idRef(registry))]),
       repositoryDecl(n.repository, host.name),
       criterionDecl(
         n.criterion,

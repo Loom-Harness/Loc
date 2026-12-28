@@ -175,6 +175,11 @@
       "app": "service-principal-gates/d",
       "finding": "gate write Booking POST /api/book/spend",
       "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+    },
+    {
+      "app": "shared-audit-no-tenant/d",
+      "finding": "tenancy read Org GET /api/rates/{id}/history",
+      "why": "a change-audited aggregate outside tenancy keeps the stored copy of who changed it, their tenant included (docs/tenancy.md, who acted in a tenant's history)"
     }
   ],
   "refused": [

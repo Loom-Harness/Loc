@@ -33,10 +33,11 @@ import type { TextEdit } from "vscode-languageserver";
 import type { MacroDefinition, OriginToken } from "../../macros/api/define.js";
 import { _withOrigin } from "../../macros/api/factories.js";
 import { area } from "../../macros/api/ui-factories.js";
-import { macroFacts, resolveMacroArgs } from "../../macros/expander.js";
+import { completeTenantField, macroFacts, resolveMacroArgs } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
 import { inLanguageOf } from "../../util/naming.js";
+import { projectSystemMembers } from "../composed-roots.js";
 import { renderHeader, wordedCalls } from "../decl-header.js";
 import {
   type Aggregate,
@@ -57,6 +58,7 @@ import {
 } from "../generated/ast.js";
 import { projectLanguage } from "../language-terms.js";
 import { atColumn, joinDecls, printStructural } from "../print/index.js";
+import { tenancyAt, tenancyDecls } from "../tenancy-scope.js";
 
 const DEST_PROP = "$destination" as const;
 /** The transient key the expander's `ExpandContext.sibling` sets; the unfold's
@@ -268,9 +270,23 @@ function unfoldCapability(
       ? [host as Aggregate]
       : ((host as BoundedContext).members ?? []).filter(isAggregate);
   if (targets.length === 0) return undefined;
+  // `tenantOwned`'s field takes its type from the host's tenancy, as the expander
+  // writes it; the capability itself is declared with none in sight.
+  const tenancies = tenancyDecls(projectSystemMembers(host));
+  const membersFor = (target: Aggregate) => {
+    if (cap.name !== "tenantOwned") return members;
+    const own = members.map((m) =>
+      AstUtils.copyAstNode(m, (_node, _property, _refNode, $refText) => ({
+        $refText,
+        ref: undefined,
+      })),
+    );
+    for (const m of own) completeTenantField(m, target, tenancyAt(target, tenancies));
+    return own;
+  };
   const edits: TextEdit[] = [];
   for (const target of targets) {
-    const insertEdit = buildInsertEdit(document, target, members);
+    const insertEdit = buildInsertEdit(document, target, membersFor(target));
     if (insertEdit) edits.push(insertEdit);
   }
   if (edits.length === 0) return undefined;

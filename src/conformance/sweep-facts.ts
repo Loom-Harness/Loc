@@ -196,8 +196,8 @@ export interface SweepFacts {
    *  by a caller of another one, stored in the tenant he entered. */
   readonly accessRecords?: string;
   readonly tables: readonly TableFacts[];
-  /** By field name, the table a reference named like another aggregate points
-   *  at (`partner: Org id` beside `aggregate Partner`). */
+  /** By field name, the table a reference whose name does not say it points at
+   *  (`grantee: Org id`, or `partner: Org id` beside `aggregate Partner`). */
   readonly misleading?: Readonly<Record<string, string>>;
   /** The rows a predicate asks about across a read gate. */
   readonly asks: readonly AskedRow[];
@@ -344,17 +344,18 @@ function factsOf(
   };
 }
 
-/** The references named like an aggregate they do not point at (`partner: Org id`
- *  beside `aggregate Partner`), by field, with the table their ids are rows of.
- *  A name that points at two tables is left out: it says nothing. */
+/** The references whose name does not say what they point at (`grantee: Org id`, or
+ *  `partner: Org id` beside `aggregate Partner`), by field, with the table their ids
+ *  are rows of.  A name that points at two tables is left out: it says nothing. */
 function misleadingReferences(pool: readonly AggregateIR[]): Record<string, string> {
-  const named = new Map(pool.map((a) => [snake(a.name), a]));
+  const tableNamed = (field: string): string | undefined => {
+    const like = pool.find((a) => snake(a.name) === field);
+    return like && tableOf(like, pool);
+  };
   const byName = new Map(pool.map((a) => [a.name, a]));
   const targets = new Map<string, Set<string>>();
   for (const f of pool.flatMap((a) => [...a.fields, ...a.parts.flatMap((p) => p.fields)])) {
-    const like = named.get(snake(f.name).replace(/_id$/, ""));
-    if (!like) continue;
-    const key = snake(like.name);
+    const key = snake(f.name).replace(/_id$/, "");
     const ids = new Set<string>();
     collectIdTargets(f.type, ids);
     for (const target of [...ids].map((id) => byName.get(id))) {
@@ -364,7 +365,7 @@ function misleadingReferences(pool: readonly AggregateIR[]): Record<string, stri
   return Object.fromEntries(
     [...targets].flatMap(([field, tables]) => {
       const [table, other] = tables;
-      return table && !other && table !== tableOf(named.get(field)!, pool) ? [[field, table]] : [];
+      return table && !other && table !== tableNamed(field) ? [[field, table]] : [];
     }),
   );
 }

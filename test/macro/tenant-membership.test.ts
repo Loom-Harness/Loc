@@ -25,7 +25,7 @@ import { theSystem } from "../_helpers/system-view.js";
 const system = (body: string, entry?: string): string => `
 system Mem {
   roles { admin grants [membersManage] }
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain Core {
     tenancy using Org${entry === undefined ? "" : ` { membership using Member(${entry}) }`}
     sensitivity { pii }
@@ -51,7 +51,6 @@ const HAND = `
         name: string sensitive(pii) of this = "" mask unless MemberProfileReader()
         email: string? sensitive(pii) of this mask unless MemberProfileReader()
         invitedAt: datetime? managed = now()
-        derived tenant: string = tenantId
         status: MemberStatus managed = MemberStatus.invited
         stamp onCreate { invitedAt := now() }
         create(email: string?, role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
@@ -88,7 +87,7 @@ const HAND = `
         }
       }
       event MemberUserErased { erasure: MemberErasure id  user: string }
-      event MemberEraseDue { user: string  tenant: string }
+      event MemberEraseDue { user: string  tenant: Org id }
       criterion MemberOfUser(u: string) of Member = user == u
       criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
       projection MyOrg requires !currentUser.isSystem {
@@ -98,8 +97,8 @@ const HAND = `
         from Member as m
         where m.user == currentUser.id && m.status == active
         ignoring tenantOwned
-        join Org as o on m.tenantId
-        select tenant = m.tenantId, name = o.name, role = m.role
+        join Org as o on m.tenant
+        select tenant = m.tenant, name = o.name, role = m.role
       }
       query MyMemberships { }
       queryHandler MyMemberships(query: MyMemberships): MyOrg[] requires !currentUser.isSystem {
@@ -116,7 +115,7 @@ const HAND = `
         create(e: MemberUserErased) by e.erasure {
           let rows = Member.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
           for m in rows {
-            emit MemberEraseDue { user: e.user, tenant: m.tenantId }
+            emit MemberEraseDue { user: e.user, tenant: m.tenant }
           }
         }
       }
@@ -160,6 +159,12 @@ describe("`membership using` — the `tenantMembership` macro", () => {
   it("expands to the hand-written declarations", async () => {
     const hand = await declarations(system(HAND));
     const macro = await declarations(system(MACRO, ENTRY));
+    // The membership's own read names each row's tenant, so only a bound membership's
+    // `tenant` is on the wire; by hand it stays `internal`.
+    hand.set(
+      "Aggregate Member",
+      hand.get("Aggregate Member")!.replace("unchecked internal", "unchecked managed"),
+    );
     // The tenancy block, not this macro, writes the founding (`OrgFounded` and
     // the registry create's `owner`) and the registry's search once a
     // membership exists: `test/macro/registry-founding.test.ts` pins them.
@@ -177,7 +182,7 @@ describe("`membership using` — the `tenantMembership` macro", () => {
     for (const [key, text] of hand) {
       const got = macro.get(key)!;
       // The host's members are the same set; `tenantOwned` splices its own
-      // (tenantId, its stamp and filter) ahead of the macro's, where a hand-written
+      // (tenant, its stamp and filter) ahead of the macro's, where a hand-written
       // body would hold them after.
       // A hand-written read prints as authored (`Member.all`); the macro builds the
       // repository spelling directly (`Members.all`) — the same read.

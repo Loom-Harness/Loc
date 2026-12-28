@@ -131,7 +131,7 @@ function buildSoftDeletable(): Capability {
  * operates in, every create is stamped with it, and `internal` keeps `tenant`
  * out of client create/update inputs.  Rows carry `tenant` only
  * (D-TENANCY-FLAT).  Its type is the id of the tenancy's registry, which the
- * expander writes (`typeTenantField`).
+ * expander writes (`completeTenantField`).
  *
  * Both sides anchor on `currentTenant` — the operating tenant: the
  * caller's home tenant (the `tenant: user.<claim>` claim) unless the request's
