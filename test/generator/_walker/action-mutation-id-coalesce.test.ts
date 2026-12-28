@@ -62,29 +62,17 @@ function find(files: Map<string, string>, suffix: string): string {
   throw new Error(`no file ending ${suffix}; got ${[...files.keys()].join(", ")}`);
 }
 
-/** The generated client's own hook signature — the half of the mismatch that
- *  makes an un-coalesced argument a type error.  Asserted so the test fails
- *  loudly if the client ever starts accepting `string | undefined` (at which
- *  point the page assertions below would be pinning a shape that no longer
- *  proves anything). */
-const HOOK_SIGNATURE = "export function useSoftDeleteProject(id: string) {";
-
 describe("Action mutation hoist coalesces the optional-chained receiver id", () => {
   it("react: the scaffolded Detail page hoists a `string`, not `string | undefined`", async () => {
     const files = await generateSystemFiles(withPlurals(SYS));
-    // Half one of the mismatch: the hook demands a non-optional id.
-    expect(find(files, "api/project.ts"), "client hook signature changed").toContain(
-      HOOK_SIGNATURE,
-    );
-
     const src = find(files, "src/pages/projects/detail.tsx");
-    // Half two: the page must satisfy it.
+    // A write that names no record goes to `/projects//…`.
     expect(src, "uncoalesced Action id hoist").toContain(
-      'const softDeleteProject = useSoftDeleteProject(project.data?.id ?? "");',
+      'softDeleteProject.click({ id: project.data?.id ?? "" }',
     );
     // The uncoalesced spelling, which the containment above would not exclude
     // if the coalesce were appended somewhere else on the line.
-    expect(src).not.toContain("useSoftDeleteProject(project.data?.id)");
+    expect(src).not.toContain("{ id: project.data?.id }");
 
     // The `?.` itself must SURVIVE — the coalesce is not licence to drop the
     // guard that keeps the page from dereferencing pending query data.
@@ -92,6 +80,6 @@ describe("Action mutation hoist coalesces the optional-chained receiver id", () 
 
     // Control: a sibling hoist on the same page coalesces the route id the
     // same way, so this is one convention, not a fallback of its own.
-    expect(src).toMatch(/useRestoreProject\(id \?\? ""\)/);
+    expect(src).toMatch(/<RestoreProjectDialog mutation=\{ restore \} id=\{ id \?\? "" \}/);
   });
 });

@@ -1,10 +1,15 @@
-import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
+import type { ContractProjection, FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
 import { gridRouteRead } from "../../ir/plan/grid-read.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { replacesShell } from "../../ir/plan/page-frame.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
+import {
+  awaitedCallsOf,
+  awaitingHosts,
+  awaitingStoreActions,
+} from "../../ir/util/awaited-calls.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
 import { forEachUiExpr } from "../../ir/util/model-exprs.js";
@@ -15,20 +20,21 @@ import { API_BASE_PATH } from "../../util/api-base.js";
 import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { withFileNames } from "../../util/file-ref.js";
-import { humanize, kebabFile, lowerFirst, snake, upperFirst } from "../../util/naming.js";
+import { humanize, kebabFile, lowerFirst, snake } from "../../util/naming.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
 } from "../../util/security-headers.js";
+import { routeSegmentFor } from "../../util/storage-names.js";
 import {
   e2ePackageName,
   projectPackageName,
   systemNamespace,
 } from "../../util/system-namespace.js";
 import { contractAggregate, frontendAggregatesOfContract } from "../_frontend/aggregate-model.js";
-import { buildApiModule } from "../_frontend/api-module.js";
+import { buildApiModule, recordRefsToEntities } from "../_frontend/api-module.js";
 import { AUTH_SESSION_TS, authGateTsx } from "../_frontend/auth-ui.js";
 import { HIGHLIGHT_MODULE_VITE_TS } from "../_frontend/code-highlight.js";
 import { valueObjectIndexOfContract } from "../_frontend/component-prop-type.js";
@@ -60,7 +66,14 @@ import { emitPageObjectsForUi } from "../_frontend/page-objects-emit.js";
 import { buildProjectionsApiModule } from "../_frontend/projections-module.js";
 import { renderRealtimeClient } from "../_frontend/realtime.js";
 import { REFUSAL_TOAST_PATH } from "../_frontend/refusal-toast.js";
-import { buildRoutesApiModule, type RouteRead } from "../_frontend/routes-module.js";
+import {
+  buildRoutesApiModule,
+  needsSend,
+  type RouteRead,
+  type RouteWrite,
+  sentThroughRoutes,
+} from "../_frontend/routes-module.js";
+import { routesModuleScope } from "../_frontend/routes-scope.js";
 import { jsxChromeText as shellChromeText } from "../_frontend/shell-chrome.js";
 import { brandTokens, prepareThemeFonts, withFontImports } from "../_frontend/theme-preparer.js";
 import { contractUsesMoney, contractUsesProvenance } from "../_frontend/usage-flags.js";
@@ -73,6 +86,7 @@ import {
 import { kitFile } from "../_kit/kit.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
+import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
 import { requireDesign } from "../_packs/require-design.js";
 import { emitShellFiles, emitShellGlobs } from "../_packs/shell-emits.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
@@ -93,6 +107,7 @@ import {
   REACT_LIB_ZOD_RESOLVER_TS,
   reactLibApplyServerErrorsTs,
   reactLibFieldErrorTs,
+  reactLibFormFailureTsx,
 } from "./emit-templates.js";
 import {
   emitExternFrames,
@@ -112,6 +127,7 @@ import {
   withTenantHeaders,
 } from "./org-switch.js";
 import { PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX } from "./page-per-path.js";
+import { keptStores, renderOwnStores, withPageUser } from "./page-user.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
@@ -128,6 +144,7 @@ import {
   uiUsesToastEffect,
 } from "./toast-runtime.js";
 import { tsxTarget } from "./walker/tsx-target.js";
+import { DRAFT_PARAMS_PATH, draftParamsTs, WRITE_PATH, WRITE_TS } from "./write-runtime.js";
 
 // ---------------------------------------------------------------------------
 // React + React Query + Zod + Mantine generator.
@@ -271,7 +288,7 @@ export function generateReactFromContract(
         records: contract.wire.records,
         perCallOps,
         rulesSkipLeftOut: livePack,
-        refreshesAll: livePack,
+        drafts: livePack,
       }),
     );
   }
@@ -319,6 +336,7 @@ export function generateReactFromContract(
     crashPanel: pack.manifest.crashPanel === true,
     readFailures: livePack,
     liveProblems: true,
+    drafts: livePack,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
   const emitCtx = {
@@ -356,6 +374,7 @@ export function generateReactFromContract(
       packChrome,
       host.sourceLocale,
       formScope,
+      livePack ? contextNames : [],
     );
     for (const [locale, content] of translated) {
       out.set(`src/locales/${locale}.json`, content);
@@ -388,6 +407,8 @@ export function generateReactFromContract(
   // Store modules (named-actions-and-stores.md §3, Stage 5) — one Zustand
   // module per `store Cart { … }` at `src/stores/<snake>.ts`.  Page/component
   // shells import these (`../stores/cart`) and bind the hook per used member.
+  // Under a sign-in, a store the browser keeps belongs to the user who filled it.
+  const ownStores = livePack && authUi ? keptStores(ui.stores) : [];
   for (const store of ui.stores) {
     out.set(
       `src/stores/${kebabFile(snake(store.name))}.ts`,
@@ -397,7 +418,16 @@ export function generateReactFromContract(
         livePack
           ? new StateTypes(new Set(pageCtx.aggregateNames), emitCtx.valueObjects)
           : undefined,
+        livePack
+          ? {
+              pack,
+              model: emitCtx.walkerModel,
+              apiParams: ui.apiParams,
+              awaiting: awaitingStoreActions(ui),
+            }
+          : undefined,
         livePack && i18nEnabled ? `${ui.name}.store.${store.name}` : undefined,
+        ownStores.includes(store),
       ),
     );
   }
@@ -413,7 +443,7 @@ export function generateReactFromContract(
       buildWorkflowsApiModule(
         clientWfs,
         workflowsModuleScopeOfContract(contract, contextNames, host.serves),
-        { refreshesAll: livePack },
+        { drafts: livePack },
       ),
     );
   }
@@ -425,9 +455,12 @@ export function generateReactFromContract(
   const clientProjs = clientProjections(contract, contextNames);
   const routeReads = routeReadsOf(ui);
   const returned = new Set(routeReads.flatMap((r) => namedTypes(r.returnType)));
-  const rowsOnly = (contract.wire.foldedProjections ?? []).filter(
-    (p) => [...contextNames].includes(p.context) && returned.has(p.name),
-  );
+  const rowsOnly = [
+    ...(contract.wire.foldedProjections ?? []).filter(
+      (p) => [...contextNames].includes(p.context) && returned.has(p.name),
+    ),
+    ...handWrittenRecords(contract, returned),
+  ];
   if (clientProjs.length > 0 || rowsOnly.length > 0) {
     out.set(
       "src/api/projections.ts",
@@ -443,18 +476,19 @@ export function generateReactFromContract(
     );
   }
 
-  if (routeReads.length > 0) {
-    const exported = new Map<string, string>();
-    for (const [path, src] of out) {
-      if (!path.startsWith("src/api/")) continue;
-      for (const m of src.matchAll(/^export const (\w+) =/gm)) {
-        if (!exported.has(m[1]!)) exported.set(m[1]!, `./${path.slice("src/api/".length, -3)}`);
-      }
-    }
-    const listSchemas = new Set(
-      clientProjs.filter((p) => p.many).map((p) => `${upperFirst(p.name)}Response`),
+  const routeWrites = livePack
+    ? routeWritesOf([...awaitingHosts(ui), ...contractUi.components])
+    : [];
+  if (routeReads.length + routeWrites.length > 0) {
+    const listed = clientProjs.filter((p) => p.many).map((p) => p.name);
+    const scope = routesModuleScope(
+      contract,
+      out,
+      listed,
+      new Set(pageCtx.aggregateNames),
+      emitCtx.valueObjects,
     );
-    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported, { listSchemas }));
+    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, scope, { writes: routeWrites }));
   }
 
   for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host), livePack)) {
@@ -467,7 +501,8 @@ export function generateReactFromContract(
   // `page { requires … }` gate).  Drives the session client + route guard emits.
   // A frozen pack keeps the client it was frozen with.
   const kitSource = kitFile("react", "src/api/client.ts");
-  const kitClient = livePack ? withAttemptKeys(kitSource) : kitSource;
+  const keyed = livePack ? withAttemptKeys(kitSource, routeWrites.some(needsSend)) : kitSource;
+  const kitClient = livePack && authUi ? withPageUser(keyed) : keyed;
   out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
     "src/api/client.params.ts",
@@ -484,7 +519,16 @@ export function generateReactFromContract(
   );
   if (authUi) {
     out.set("src/auth/session.ts", AUTH_SESSION_TS);
-    out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled, orgSwitch !== undefined, livePack));
+    out.set(
+      "src/auth/AuthGate.tsx",
+      authGateTsx(i18nEnabled, orgSwitch !== undefined, livePack, ownStores.length > 0),
+    );
+    if (ownStores.length > 0) {
+      out.set(
+        "src/auth/own-stores.ts",
+        renderOwnStores(ownStores, systemNamespace(host.system), (s) => kebabFile(snake(s.name))),
+      );
+    }
   }
   // Realtime SSE client (channels.md Part I): when the targeted backend
   // exposes the realtime wire (any `delivery: broadcast` channel; Hono is
@@ -505,6 +549,7 @@ export function generateReactFromContract(
         "API_BASE_URL",
         host.realtime.credential,
         livePack && listens,
+        livePack && authUi,
       ),
     );
   }
@@ -533,7 +578,14 @@ export function generateReactFromContract(
   // logger.  Output flows through console.* so the playground App-log
   // stream and Playwright console capture pick it up.
   if (livePack) {
-    out.set("src/platform/use-action.ts", kitFile("react", "src/platform/use-action.ts"));
+    for (const file of ["use-action", "attempt-key", "draft"]) {
+      const path = `src/platform/${file}.ts`;
+      out.set(path, kitFile("react", path));
+    }
+    out.set(DRAFT_PARAMS_PATH, draftParamsTs(host.dedupesRequests === true));
+    out.set(WRITE_PATH, WRITE_TS);
+    if ([...out.values()].some((text) => text.includes('/platform/use-cell"')))
+      out.set("src/platform/use-cell.ts", kitFile("react", "src/platform/use-cell.ts"));
   }
   out.set("src/logger.ts", kitFile("react", "src/logger.ts"));
   // The ROOT boundary sits OUTSIDE App.tsx, so it can't reuse the app-shell's
@@ -560,7 +612,10 @@ export function generateReactFromContract(
   // See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/frontend-acl.md.
   out.set("src/lib/strict-field-map.ts", REACT_LIB_STRICT_FIELD_MAP_TS);
   out.set("src/lib/apply-server-errors.ts", reactLibApplyServerErrorsTs(i18nEnabled, livePack));
-  out.set("src/lib/form-failure.tsx", REACT_LIB_FORM_FAILURE_TSX);
+  out.set(
+    "src/lib/form-failure.tsx",
+    livePack ? reactLibFormFailureTsx(i18nEnabled) : REACT_LIB_FORM_FAILURE_TSX,
+  );
   if (livePack) out.set(READ_FAILURE_PATH, reactLibReadFailureTsx(i18nEnabled));
   out.set(REFUSAL_TOAST_PATH, reactRefusalToast(pack, livePack));
   out.set("src/lib/field-error.ts", reactLibFieldErrorTs(i18nEnabled));
@@ -710,48 +765,50 @@ export function generateReactFromContract(
   const creatable = new Set(
     contract.wire.operations.filter((o) => o.kind === "create").map((o) => o.aggregate),
   );
-  const shell = renderAppShell(
-    scaffoldedAggregates.map((a) => ({ name: a.name, creatable: creatable.has(a.name) })),
-    scaffoldedWorkflows,
-    host.system,
-    sidebarOverride,
-    extraRoutes,
-    pack,
-    hasScaffoldHome,
-    outOfShellRoutes,
-    namedLayouts,
-    layoutImports,
-    observableWorkflows,
-    hasRealtimeHandlers,
-    hasWorkflowsIndex,
-    authUi,
-    i18nEnabled,
-    // Where each conventional page ACTUALLY landed.  The shell's
-    // per-aggregate / -workflow loops must NOT rebuild
-    // `./pages/<plural>/list` by convention: that diverges from
-    // `page.emitPath` the moment the author re-declares a scaffold page
-    // inside an `area { … }`, and the shell then imports the scaffolded
-    // module while the author's page becomes a silently unreachable file.
-    buildPageModuleIndex(ui, pageCtx),
-    // The ui's pages, so a DEFAULT sidebar entry inherits the `requires`
-    // gate of the page it links to (M-T3.15-C3): a scaffolded List page
-    // clones the `find all … requires` gate that guards the very read it
-    // makes, so an ungated default entry advertised a route the backend
-    // refuses.
-    ui.pages,
-    localeSwitchable,
-    uiFrame && {
-      jsx: uiFrame.jsx,
-      notFoundJsx: uiFrame.notFoundJsx,
-      usesNavigate: uiFrame.usesNavigate,
-      usesCurrentUser: uiFrame.usesCurrentUser,
-      storeDecls: uiFrame.storeDecls,
-    },
-    subframeShell,
-    orgSwitch !== undefined,
+  out.set(
+    "src/App.tsx",
+    renderAppShell(
+      scaffoldedAggregates.map((a) => ({ name: a.name, creatable: creatable.has(a.name) })),
+      scaffoldedWorkflows,
+      host.system,
+      sidebarOverride,
+      extraRoutes,
+      pack,
+      hasScaffoldHome,
+      outOfShellRoutes,
+      namedLayouts,
+      layoutImports,
+      observableWorkflows,
+      hasRealtimeHandlers,
+      hasWorkflowsIndex,
+      authUi,
+      i18nEnabled,
+      // Where each conventional page ACTUALLY landed.  The shell's
+      // per-aggregate / -workflow loops must NOT rebuild
+      // `./pages/<plural>/list` by convention: that diverges from
+      // `page.emitPath` the moment the author re-declares a scaffold page
+      // inside an `area { … }`, and the shell then imports the scaffolded
+      // module while the author's page becomes a silently unreachable file.
+      buildPageModuleIndex(ui, pageCtx),
+      // The ui's pages, so a DEFAULT sidebar entry inherits the `requires`
+      // gate of the page it links to (M-T3.15-C3): a scaffolded List page
+      // clones the `find all … requires` gate that guards the very read it
+      // makes, so an ungated default entry advertised a route the backend
+      // refuses.
+      ui.pages,
+      localeSwitchable,
+      uiFrame && {
+        jsx: uiFrame.jsx,
+        notFoundJsx: uiFrame.notFoundJsx,
+        usesNavigate: uiFrame.usesNavigate,
+        usesCurrentUser: uiFrame.usesCurrentUser,
+        storeDecls: uiFrame.storeDecls,
+      },
+      subframeShell,
+      orgSwitch !== undefined,
+    ),
   );
-  out.set("src/App.tsx", shell.app);
-  if (shell.importsPagePerPath) out.set(PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX);
+  if (livePack) out.set(PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX);
   if (orgSwitch) {
     out.set(REACT_TENANT_LIB_PATH, renderTenantModule(orgSwitch));
     out.set(REACT_ORG_SWITCH_PATH, renderOrgSwitchModule(orgSwitch, i18nEnabled));
@@ -769,11 +826,14 @@ export function generateReactFromContract(
   // `decimal.js` is conditional in the React package.json — only
   // pulled in when at least one served context uses a money field /
   // expression.  Mirrors the Hono backend's conditional dep gate.
-  // A page's money route parameter is read into a `Decimal` too.
+  // A page or store that spells a `Decimal` of its own (a money route
+  // parameter, a value object with an amount in a state) needs it too.
   const usesMoney =
     contractUsesMoney(contract, contextNames) ||
     uiUsesMoney(ui) ||
-    [...pages.values()].some((c) => c.includes('from "decimal.js"'));
+    [...(isBuiltinFrozenPack(pack.manifest.name) ? pages : out).values()].some((c) =>
+      c.includes('from "decimal.js"'),
+    );
   // Provenance surfaces the co-located lineage sibling on the wire (a
   // `provLineageSchema` field on the provenanced aggregate's response), so the
   // scaffold's `ProvenanceInfo` "?" disclosure has a typed lineage to read.
@@ -784,7 +844,7 @@ export function generateReactFromContract(
   // block (money already imports `z`) or, money-free, ships the standalone
   // provenance file.  Emitted only when something in the project uses either.
   // The form text-parse rule every form's request schema parses through.
-  out.set("src/lib/form-text.ts", formTextModuleTs("zod"));
+  out.set("src/lib/form-text.ts", formTextModuleTs("zod", livePack));
   if (usesMoney || usesProvenance) {
     let schemas = usesMoney ? REACT_LIB_SCHEMAS_MONEY_TS : "";
     if (usesProvenance) {
@@ -1002,7 +1062,7 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
   forEachUiExpr(ui, ({ expr: e }) => {
     if (e.kind !== "call" || e.callKind !== "page-api-op" || links.has(e)) return;
     const op = e.pageApiOp;
-    if (op.kind !== "route" || !op.responseType) return;
+    if (op.kind !== "route" || op.method !== "GET" || !op.responseType) return;
     const seen = reads.get(op.operationId);
     reads.set(op.operationId, {
       once: seen?.once === true || !whole.has(e),
@@ -1015,8 +1075,44 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
         wire: p.wire,
         type: p.type,
       })),
-      returnType: op.responseType,
+      returnType: recordRefsToEntities(op.responseType),
     });
   });
   return [...reads.values()];
+}
+
+/** The records among `names` that belong to no aggregate or part, so no
+ *  aggregate module holds their schema, each named without its `Response`
+ *  suffix.  A record names no other hand-written record. */
+function handWrittenRecords(
+  contract: FrontendContract,
+  names: ReadonlySet<string>,
+): Pick<ContractProjection, "name" | "fields">[] {
+  const { records, responses } = contract.wire;
+  return [...names].flatMap((name) => {
+    if (responses.some((r) => r.entity === name)) return [];
+    const record = records.find(
+      (r) => !r.generic && (r.name === name || r.name === `${name}Response`),
+    );
+    return record ? [{ name, fields: record.fields }] : [];
+  });
+}
+
+/** The writes the actions of `hosts` await that go out through `routes.ts`, one
+ *  per operation id. */
+function routeWritesOf(hosts: Parameters<typeof awaitedCallsOf>[0]): RouteWrite[] {
+  const writes = new Map<string, RouteWrite>();
+  for (const { pageApiOp: op } of awaitedCallsOf(hosts)) {
+    if (!op.sent || !sentThroughRoutes(op)) continue;
+    writes.set(op.operationId, {
+      operationId: op.operationId,
+      method: op.method,
+      path: op.path,
+      sent: op.sent,
+      ...(op.kind === "operation" && op.sent.ifMatch
+        ? { guard: { tag: routeSegmentFor(op.aggregate), id: "id" } }
+        : {}),
+    });
+  }
+  return [...writes.values()];
 }

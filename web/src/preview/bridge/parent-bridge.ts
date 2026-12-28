@@ -70,6 +70,12 @@ interface NavigateForward {
   url: string;
 }
 
+/** The app asked for a reload of its page, at the route it is on. */
+interface RestartForward {
+  kind: "restart";
+  path: string;
+}
+
 /** The persona the preview's login page signed in as (null: cancelled). */
 interface LoginPickForward {
   kind: "login-pick";
@@ -136,6 +142,8 @@ export class SandboxBridge {
     /** Notified with the backend path of a navigation the preview cancelled
      *  (see `NavigateForward`). */
     private readonly onNavigate?: (url: string) => void,
+    /** Notified with the app route a reloaded page starts at again. */
+    private readonly onRestart?: (path: string) => void,
   ) {}
 
   /** Show the identity provider's login page in the preview; resolves with
@@ -150,12 +158,6 @@ export class SandboxBridge {
       this.loginPick = resolve;
       this.port.postMessage({ kind: "login", issuer, personas: [...personas] });
     });
-  }
-
-  /** Point the preview's history at the app route `path` (before a reload
-   *  remounts the app there). */
-  showRoute(path: string): void {
-    this.port?.postMessage({ kind: "route", path });
   }
 
   /** The parent-side port, available after the handshake; null before
@@ -227,10 +229,15 @@ export class SandboxBridge {
       | AppLogForward
       | SelectedForward
       | NavigateForward
+      | RestartForward
       | LoginPickForward
       | undefined;
     if (data && data.kind === "navigate") {
       this.onNavigate?.(data.url);
+      return;
+    }
+    if (data && data.kind === "restart") {
+      this.onRestart?.(data.path);
       return;
     }
     if (data && data.kind === "login-pick") {

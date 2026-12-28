@@ -56,6 +56,9 @@ const SORTED = [
    *  binding, the calls on it and their effect key render on the live
    *  targets only (`src/ir/plan/ports.ts`). */
   "decl:port@context",
+  /** A value object as the initial value of a store field
+   *  (`place: Place = Place { … }`, `src/ir/util/store-init.ts`). */
+  "default:storeValueObject@ui",
   /** A default on a stored event's field: a logged payload lacking the field
    *  reads it on replay (`src/ir/plan/stored-events.ts`). */
   "default:storedEvent@replay",
@@ -140,8 +143,12 @@ const SORTED = [
    *  (`matchedType`, `src/ir/lower/lower-types.ts`). */
   "match:namedUnion@body",
   /** An `Ok => …` match arm in a page: the success arm of an operation that
-   *  answers nothing (`awaitsNothing`, `src/ir/plan/awaited-result.ts`). */
+   *  answers nothing (`awaitedAnswer`, `src/ir/plan/awaited-result.ts`). */
   "match:okArm@ui",
+  /** `match await` on a routed write that is no aggregate operation: a create,
+   *  a destroy, a `commandHandler` or a workflow start (`awaitedWrite`,
+   *  `src/ir/plan/awaited-result.ts`). */
+  "match:routedWrite@ui",
   /** An `internal` or `secret` field of an event, a folded projection or a
    *  workflow's state (`isNeverRead`, `src/ir/util/wire-access.ts`): the reads
    *  of the reference leave it out. */

@@ -34,7 +34,7 @@ test("presigned S3 URL from the preview iframe reaches the object store", async 
   await page.getByTestId("devtools-tab-backend").click();
   await page.getByTestId("btn-boot").click();
   await expect(page.getByTestId("backend-status")).toHaveText("booted", { timeout: 600_000 });
-  await expect(page.frameLocator('[data-testid="preview-iframe"]').getByText(/Products|Orders|Home/i).first()).toBeVisible({
+  await expect(page.frameLocator('[data-testid="preview-iframe"]').getByTestId("home")).toBeVisible({
     timeout: 60_000,
   });
 

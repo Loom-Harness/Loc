@@ -75,17 +75,6 @@ const FORBIDDEN: { what: string; re: RegExp }[] = [
  *  names a file and a substring of the one line it covers. */
 const WAIVERS: { file: string; line: string; reason: string }[] = [
   {
-    file: "src/platform/hono/shared/scheduler-builder.ts",
-    line: "singletonKey: prev.toISOString()",
-    reason:
-      "a pg-boss dedupe key for a timer boundary, never stored as a field or sent on the wire",
-  },
-  {
-    file: "src/platform/hono/shared/scheduler-builder.ts",
-    line: "boundary: prev.toISOString()",
-    reason: "a timer catch-up log line — operability output, not a domain value",
-  },
-  {
     file: "src/platform/hono/shared/observability-builder.ts",
     line: "v instanceof Date ? v.toISOString() : String(v)",
     reason:

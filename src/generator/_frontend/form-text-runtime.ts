@@ -28,7 +28,12 @@ function ruleLiteral(r: FormTextRule): string {
 /** `src/lib/form-text.ts`.  `host` adds the form library's half: `zod` the
  *  request-schema builders the React, Vue and Svelte forms validate through,
  *  `angular` the reactive-forms validator and the submit-time parse. */
-export function formTextModuleTs(host: "zod" | "angular" | "none"): string {
+export function formTextModuleTs(
+  host: "zod" | "angular" | "none",
+  /** A decimal the record holds is the value itself: JavaScript spells a small
+   *  one `1e-7`, which is no text a user may type. */
+  keepsHeld = false,
+): string {
   const zod = host === "zod";
   const rules = FORM_TEXT_KINDS.map((k) => ruleLiteral(formTextRule(k))).join("\n");
   const out = [
@@ -70,6 +75,12 @@ export function formTextModuleTs(host: "zod" | "angular" | "none"): string {
     " *  the text it spells. */",
     "export function parseFormText(kind: FormTextKind, input: unknown, optional: boolean): FormTextOutcome {",
     "  const rule = RULES[kind];",
+    ...(keepsHeld
+      ? [
+          "  // A decimal the record holds: its spelling may carry an exponent.",
+          `  if (kind === "decimal" && typeof input === "number" && Number.isFinite(input)) return { ok: true, value: input };`,
+        ]
+      : []),
     `  const text = input === null || input === undefined ? "" : String(input).trim();`,
     `  if (text === "") return { ok: true, value: optional ? null : rule.blankZero };`,
     "  if (!rule.grammar.test(text)) return refused(rule.refusal, text);",

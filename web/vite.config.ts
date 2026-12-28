@@ -278,6 +278,10 @@ export default defineConfig({
       "monaco-editor",
       "monaco-languageclient",
       "monaco-languageclient/vscodeApiWrapper",
+      // The workers' own entries: found only once a worker starts, each would
+      // reload the page under the user.
+      "@codingame/monaco-vscode-editor-api/esm/vs/editor/editor.worker.js",
+      "vscode-languageserver/browser",
       "vscode-languageclient/browser.js",
       "vscode-languageserver-protocol/browser.js",
     ],

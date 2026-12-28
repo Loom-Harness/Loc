@@ -182,7 +182,7 @@ the browser's answers, each announced at warn level in the runtime log:
 | Option | Preview behaviour | Why |
 |---|---|---|
 | `channelTransport` — channels | every `channelSource` binding rides the infra worker's emulated broker (below) through a stateless facade per deployable | no real redis / rabbitmq / kafka in a browser |
-| `infra: "in-process"` — `cron:` timers | an in-process loop at each cron boundary (`timer_cron_in_process`) instead of pg-boss | pg-boss opens its own Postgres connection, which PGlite cannot give it; no durability, retry or cross-replica single-fire |
+| `infra: "in-process"` — `cron:` timers | unchanged: each poll claims its scheduled time in `__timer_runs` | the claim and the tick's delivery rows are one short transaction |
 | `infra: "in-process"` — `every:` timers | unchanged: each poll claims its period in `__timer`, so two deployables sharing a storage fire once per period | the claim is one autocommitted statement, which PGlite's single connection runs between the tick's writes |
 
 The worker serves its RPCs one at a time (`runtime.worker.ts`): the bundle's
@@ -192,8 +192,7 @@ filters and stamps, the request logger — survives the awaits inside a request
 only while no other request interleaves. Work a deployable starts outside a
 request (a channel consumer, a timer) can still interleave with one.
 
-The broker and job-queue client packages (`ioredis`, `kafkajs`, `amqplib`,
-`pg-boss`) are swapped at bundle time for stubs whose constructors throw
+The broker client packages (`ioredis`, `kafkajs`, `amqplib`) are swapped at bundle time for stubs whose constructors throw
 (`BROWSER_STUBBED_PACKAGES` in `src/engine/npm/esbuild-vfs-plugin.ts`): their
 module bodies cannot evaluate in a worker, and the preview never constructs
 them. **Reset** stops what boot started before it closes PGlite.

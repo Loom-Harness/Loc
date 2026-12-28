@@ -160,6 +160,11 @@ export function externFunctionUserSpecifier(externPath: string): string {
   return `${upToSrc(EXTERN_FUNCTION_DIR)}${externModuleRel(externPath)}`;
 }
 
+/** The import specifier the user's module uses for a function's signature. */
+export function externFunctionSignatureAlias(name: string): string {
+  return `@/lib/${EXTERN_DIR}/${name}.signature`;
+}
+
 /** The import specifier a call site uses for an extern function's shim.
  *  `libPrefix` is the importer's path to `src/lib/`, trailing slash included
  *  (`../lib/`, `../../lib/`, `$lib/`). */

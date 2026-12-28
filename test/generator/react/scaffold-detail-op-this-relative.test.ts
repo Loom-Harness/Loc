@@ -33,11 +33,13 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
     expect(tsx, "detail page generated").toBeDefined();
     // The dialog takes the typed record prop and seeds from it.
     expect(tsx!).toMatch(
-      /function RetagOrderDialog\(\{ mutation, record \}: \{[^\n]*record: OrderResponse \}\)/,
+      /function RetagOrderDialog\(\{ mutation, id, record \}: \{[^\n]*record: OrderResponse \}\)/,
     );
     expect(tsx!).toMatch(/defaultValues:\s*\{[^}]*memo:\s*record\.customerId/);
     // The call site, inside the QueryView's data branch, passes the loaded record.
-    expect(tsx!).toMatch(/<RetagOrderDialog mutation=\{ retag \} record=\{ order\.data! \} \/>/);
+    expect(tsx!).toMatch(
+      /<RetagOrderDialog mutation=\{ retag \} id=\{ id \?\? "" \} record=\{ order\.data! \} \/>/,
+    );
   });
 
   it("a constant-only op still seeds without a record prop (no this-default)", async () => {
@@ -63,6 +65,6 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
     const tsx = files.get("web/src/pages/orders/detail.tsx");
     // Constant seeds its literal; no record prop is threaded (no this-default).
     expect(tsx!).toMatch(/defaultValues:\s*\{[^}]*label:\s*"urgent"/);
-    expect(tsx!).toMatch(/function FlagOrderDialog\(\{ mutation \}/);
+    expect(tsx!).toMatch(/function FlagOrderDialog\(\{ mutation, id \}/);
   });
 });

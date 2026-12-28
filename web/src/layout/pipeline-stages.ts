@@ -93,7 +93,9 @@ function deriveGenerate(c: StageInputs): StageView {
 
 function deriveBundle(c: StageInputs): StageView {
   const base = { id: "bundle" as const, label: STAGE.bundle, hint: STAGE_HINT.bundle };
-  if (c.pipeline.bundling) {
+  // A queued click counts as running: the wait for Generate can take many
+  // seconds, and an idle button reads as a click that did nothing.
+  if (c.pipeline.bundling || c.pipeline.bundleQueued) {
     return { ...base, state: "running", count: null, blocker: null, enabled: false };
   }
   if (!c.generateSuccess || c.generateSuccess.files.length === 0) {

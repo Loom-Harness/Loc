@@ -8,6 +8,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Context } from "hono";
 import { requestLog } from "~/platform/obs/als";
+import { baseLogger } from "~/platform/obs/log";
 import { CALLS_OTHER_SYSTEMS } from "~/platform/obs/service";
 import { answerProblem } from "~/platform/wire";
 
@@ -45,17 +46,115 @@ function changes(query: unknown): boolean {
 type Taken = (err: unknown, client: unknown, release: unknown) => void;
 interface Client {
   query(...args: unknown[]): unknown;
+  on(event: "error" | "drain" | "end", listener: () => void): unknown;
+  connect(): Promise<unknown>;
+  end(): Promise<void>;
+  /** The server process behind the connection, as the server named it. */
+  processID?: number | null;
+}
+interface PoolOptions {
+  keepAlive?: boolean;
+  keepAliveInitialDelayMillis?: number;
+  password?: unknown;
 }
 interface Pool {
+  options: PoolOptions;
+  Client: new (options: PoolOptions & { query_timeout: number }) => Client;
   on(event: "connect", listener: (client: Client) => void): unknown;
   connect(taken?: Taken): Promise<unknown> | undefined;
 }
 
+/** How long a connection is silent before the system asks the other end whether it
+ *  is still there. */
+const KEEP_ALIVE_MS = 10_000;
+/** How long a statement goes unanswered before the server is asked about it. */
+export const UNANSWERED_MS = 30_000;
+
+/** Which of `pids` the server is not working for: the process is gone, or it waits
+ *  for a statement.  None when a pooler stands between: its names are not the
+ *  server's. */
+async function abandoned(pool: Pool, pids: number[]): Promise<Set<number>> {
+  // `pg-pool` hides the password from a copy of its options.
+  const { password } = pool.options;
+  const asking = new pool.Client({ ...pool.options, password, query_timeout: 5000 });
+  asking.on("error", () => undefined);
+  try {
+    await asking.connect();
+    const { rows } = (await asking.query(
+      "select pg_backend_pid() as self, array(select pid from pg_stat_activity where pid = any($1::int[]) and coalesce(state, '') not like 'idle%') as busy",
+      [pids],
+    )) as { rows: { self: number; busy: number[] }[] };
+    const { self, busy } = rows[0]!;
+    if (self !== asking.processID) return new Set();
+    return new Set(pids.filter((pid) => !busy.includes(pid)));
+  } finally {
+    void asking.end().catch(() => undefined);
+  }
+}
+
+/** End each connection whose statement the server no longer works on.  A database
+ *  host that vanishes (a failover) closes nothing, and the system gives a sent
+ *  statement up after a quarter of an hour at best; the relay and the timers, which
+ *  run one pass at a time, would stand still that long.  A statement that is only
+ *  slow, or waits for a lock, is left alone.  The server has to say no at two looks
+ *  running: at one, the answer may still be on its way. */
+function watchUnanswered(pool: Pool): (client: Client) => void {
+  const sentAt = new Map<Client, number>();
+  /** What the last look heard "no" about, with when it was sent. */
+  let doubted = new Map<Client, number>();
+  let asking = false;
+  const look = async (): Promise<void> => {
+    const late = [...sentAt].filter(([c, at]) => c.processID && Date.now() - at >= UNANSWERED_MS);
+    if (asking || late.length === 0) return;
+    asking = true;
+    try {
+      const gone = await abandoned(
+        pool,
+        late.map(([client]) => client.processID!),
+      );
+      const before = doubted;
+      doubted = new Map(late.filter(([client]) => gone.has(client.processID!)));
+      for (const [client, at] of doubted) {
+        if (before.get(client) !== at || sentAt.get(client) !== at) continue;
+        sentAt.delete(client);
+        baseLogger.warn({ event: "db_disconnected", reason: "the server never answered" });
+        void client.end().catch(() => undefined);
+      }
+    } catch {
+      // No connection to ask on: the database is away.  Asked again at the next look.
+    } finally {
+      asking = false;
+    }
+  };
+  setInterval(() => void look(), UNANSWERED_MS / 2).unref();
+  return (client) => {
+    const query = client.query.bind(client);
+    client.query = (...args) => {
+      // A cursor holds its connection between two reads, with nothing asked.
+      if (typeof (args[0] as { submit?: unknown } | null)?.submit !== "function")
+        sentAt.set(client, Date.now());
+      return query(...args);
+    };
+    const settled = (): void => void sentAt.delete(client);
+    client.on("drain", settled);
+    client.on("end", settled);
+  };
+}
+
 /** Watch a `pg` pool: a connection it cannot give out fails as
- *  `DatabaseUnavailable`, and each changing statement is noted on its request. */
+ *  `DatabaseUnavailable`, each changing statement is noted on its request, and a
+ *  connection that is lost fails the work on it, and only that. */
 export function watchDatabase<P extends object>(watched: P): P {
   const pool = watched as unknown as Pool;
+  pool.options.keepAlive = true;
+  pool.options.keepAliveInitialDelayMillis = KEEP_ALIVE_MS;
+  const unanswered = watchUnanswered(pool);
   pool.on("connect", (client) => {
+    // `pg-pool` listens on idle connections only.  One that drops while its
+    // transaction waits for something else would end the process; the
+    // transaction's next statement fails instead.
+    client.on("error", () => undefined);
+    unanswered(client);
     const query = client.query.bind(client);
     client.query = (...args) => {
       const request = sent.getStore();

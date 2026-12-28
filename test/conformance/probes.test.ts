@@ -532,6 +532,22 @@ describe("what a probe sends to a server that is right", async () => {
     );
   });
 
+  it("asks a `can` route as a caller its read gate admits, and refuses one it does not", async () => {
+    const can = (await probesFor("policy-read-before-write")).probes.filter(
+      (p) => p.entry === "GET /api/tasks/{id}/can_bump",
+    );
+    const attackOf = (kind: string) => {
+      const p = can.find((x) => x.rule.kind === kind)!;
+      const attack = p.steps.find((s) => s.role === "attack")!;
+      const by = "principal" in attack.as ? p.principals[attack.as.principal]! : undefined;
+      return { role: by?.claims.role, expect: attack.expect[0] };
+    };
+    expect(attackOf("tenancy")).toEqual({ role: "agent", expect: { kind: "status", in: [404] } });
+    const refused = attackOf("requires");
+    expect(refused.role).not.toBe("agent");
+    expect(refused.expect).toEqual({ kind: "status", in: [403] });
+  });
+
   it("reads a provenanced value where the answer carries it", async () => {
     const p = (await probesFor("mask-reads")).probes.find(
       (x) => x.rule.statement.includes("Employee.cost") && x.entry === "GET /api/employees/{id}",

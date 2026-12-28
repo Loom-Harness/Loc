@@ -49,7 +49,14 @@ export function pseudoLocalize(message: string): string {
     throw e;
   }
   const pad = ` ${"~".repeat(Math.max(2, Math.ceil(letterCount(nodes) * 0.3)))}`;
-  return `[${printIcu(mapText(nodes))}${pad}]`;
+  const mapped = mapText(nodes);
+  // The runtime shows a text without placeholders as it is written, so quoting
+  // would show.
+  const plain = mapped.every((n) => n.kind === "text") && !/'[{}]/.test(message);
+  const body = plain
+    ? mapped.map((n) => (n.kind === "text" ? n.value : "")).join("")
+    : printIcu(mapped);
+  return `[${body}${pad}]`;
 }
 
 /** Pseudo-localize a whole catalog. */
