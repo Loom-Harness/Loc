@@ -4,7 +4,7 @@ A `language` block is the model's ubiquitous-language dictionary. Each `term` na
 
 Generated names never inflect by rule. A name is exposed under its declared plural when the dictionary has one, and otherwise exactly as written: `aggregate Box` with no term is `/box` and `listBox`.
 
-A term can name an aggregate, a part, a workflow or a projection; an aggregate a capability declares (`CategoryShare`); and, under `urlStyle: resource`, an operation, whose route segment is its plural. An aggregate with no declared plural is read through `<Aggregate>Repository` in generated code.
+A term can name an aggregate, a part, a workflow or a projection, and an aggregate a capability declares (`CategoryShare`). An aggregate with no declared plural is read through `<Aggregate>Repository` in generated code.
 
 ```ddd
 language Sales {

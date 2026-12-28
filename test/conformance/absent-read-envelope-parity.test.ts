@@ -71,7 +71,7 @@ system S {
         delivery: broadcast
         retention: ephemeral
       }
-      projection OrderBoard keyed by orderRef {
+      projection OrderBoard key: orderRef {
         orderRef: Order id
         status: string
         at: datetime?

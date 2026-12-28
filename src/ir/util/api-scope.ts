@@ -1,7 +1,7 @@
 // The subdomains an `api` serves.  `api X has routes(of: S)` names one; an
 // api of hand-written `route`s only is scoped by its own routes: the subdomain
 // of each route's target context, in declaration order.  Every per-api fact
-// keyed by subdomain — `urlStyle`, `httpStatus` overrides, the contexts a
+// keyed by subdomain — `httpStatus` overrides, the contexts a
 // service client sees, the exposed surface — reads it here.
 
 import type { ApiIR } from "../types/loom-ir.js";

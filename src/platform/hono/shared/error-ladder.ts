@@ -25,6 +25,7 @@ import { domainFloorAnswer } from "../../../generator/typescript/value-object-pr
 import { aggregateCanConflict } from "../../../ir/enrich/version-check.js";
 import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import { RATE_LIMITED_PROBLEM_CODE, RATE_LIMITED_STATUS } from "../../../ir/plan/rate-limit.js";
+import { startsCanRefuseReference } from "../../../ir/plan/ref-scope.js";
 import { referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
 import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import type {
@@ -98,10 +99,13 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   const { aggregates, contexts } = scope;
   const structuralMap: StructuralStatuses = contexts[0]?.structuralErrorStatuses;
   const named = scope.aggregate ? `aggregate: ${JSON.stringify(scope.aggregate)}, ` : "";
-  const hasDangling = writesCanTripDanglingReference(
-    contexts.flatMap((c) => c.aggregates),
-    aggregates,
-  );
+  const hasDangling =
+    writesCanTripDanglingReference(
+      contexts.flatMap((c) => c.aggregates),
+      aggregates,
+    ) ||
+    // A route may start a workflow, whose state's save refuses one too.
+    (scope.aggregate === undefined && startsCanRefuseReference(contexts));
   const hasUniqueKeys = aggregatesHaveUniqueKeys(aggregates);
   const canConflict = aggregates.some((a) => aggregateCanConflict(a));
   const floorAnswer = contexts.some(nodeHasDomainFloorAnswer);

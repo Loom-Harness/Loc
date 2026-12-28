@@ -24,12 +24,12 @@ const SOURCE = `
 
   solution SOL-001 for US-001 {
     title: "Login via aggregate"
-    entitles [ Identity.Auth.LoginSession.start, AuthApi ]
+    entitles: [ Identity.Auth.LoginSession.start, AuthApi ]
   }
 
   testCase TC-001 verifies AC-001 {
     title: "Successful login"
-    covers [ Identity.Auth.LoginSession.start ]
+    covers: [ Identity.Auth.LoginSession.start ]
   }
 `;
 
@@ -145,13 +145,13 @@ describe("traceability IR", () => {
             }
           }
         }
-        ui Admin { page Home { title: "Home" } }
+        ui Admin { page Home { title: "Home" body: Stack { } } }
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
         deployable Api { platform: node  contexts: [Orders]  dataSources: [ordersState]  serves: none }
       }
       testCase TC-1 verifies NFR-1 {
-        covers [ Sales.Orders.Order.total, Sales.Orders.Order.nonNegative, Admin.Home ]
+        covers: [ Sales.Orders.Order.total, Sales.Orders.Order.nonNegative, Admin.Home ]
       }
     `;
     const loom = await build(source);
@@ -198,10 +198,10 @@ describe("traceability IR", () => {
         resource ordersState { for: Orders, kind: state, use: pg }
         deployable Api { platform: node  contexts: [Orders]  dataSources: [ordersState]  serves: none }
       }
-      solution S-1 for US-1 { entitles [ Sales.Orders.Order.total, Sales.Orders.Order.ship ] }
-      solution S-2 for US-2 { entitles [ Sales.Orders.Order.ship ] }
-      testCase TC-1 verifies AC-1 { covers [ Sales.Orders.Order.total ] }
-      testCase TC-2 verifies US-2 { covers [ Sales.Orders.Order.ship ] }
+      solution S-1 for US-1 { entitles: [ Sales.Orders.Order.total, Sales.Orders.Order.ship ] }
+      solution S-2 for US-2 { entitles: [ Sales.Orders.Order.ship ] }
+      testCase TC-1 verifies AC-1 { covers: [ Sales.Orders.Order.total ] }
+      testCase TC-2 verifies US-2 { covers: [ Sales.Orders.Order.ship ] }
     `;
     const t = (await build(source)).traceability!;
     // TC-2 covers `ship` but verifies US-2, so US-1's entitlement stays open;

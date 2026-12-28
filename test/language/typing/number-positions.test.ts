@@ -12,6 +12,8 @@ import { parseString } from "../../_helpers/parse.js";
 
 /** A number no model writes elsewhere. */
 const MARK = "77031";
+/** The mark past 2^53, where a double has lost the last digit. */
+const PAST_DOUBLE = "9077031254740993";
 
 const errorsOf = async (source: string): Promise<string[]> => {
   const { model, diagnostics } = await parseString(source, { validate: true });
@@ -39,6 +41,7 @@ const CASES = NUMBER_POSITIONS.flatMap((p) =>
     ["money", `-${MARK}`],
     ["decimal", MARK],
     ["long", MARK],
+    ["long", PAST_DOUBLE],
   ]
     .filter(([type]) => p.types?.includes(type!) ?? true)
     .map(([type, number]) => [p.what, type!, number!, p] as const),

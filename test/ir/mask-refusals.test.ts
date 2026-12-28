@@ -348,7 +348,7 @@ describe("a command a body sends", () => {
     ctx: `command In { p: P id  v: int }
       commandHandler Inn(cmd: In) { let x = P.get(cmd.p)  x.raise(cmd.v) }
       command Go { p: P id  to: int }
-      workflow Going transactional { create(cmd: Go) ${header} { ${body} } }`,
+      workflow Going transactional: default { create(cmd: Go) ${header} { ${body} } }`,
   });
 
   it("is refused where it runs as another principal", async () => {

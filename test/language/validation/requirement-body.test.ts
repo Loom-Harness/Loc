@@ -68,7 +68,7 @@ describe("traceability targets", () => {
       await parseString(`${SYSTEM.replace("precondition ship", "precondition positive")}
       requirement US-1 { type: UserStory  title: "t" }
       testCase TC-1 verifies US-1 {
-        covers [ Sales.Orders.Order.total, Sales.Orders.Order.ship, Sales.Orders.Order.positive ]
+        covers: [ Sales.Orders.Order.total, Sales.Orders.Order.ship, Sales.Orders.Order.positive ]
       }
     `);
     expect(errors).toEqual([]);
@@ -77,7 +77,7 @@ describe("traceability targets", () => {
   it("refuses a name two declarations export", async () => {
     const { errors } = await parseString(`${SYSTEM}
       requirement US-1 { type: UserStory  title: "t" }
-      testCase TC-1 verifies US-1 { covers [ Sales.Orders.Order.ship ] }
+      testCase TC-1 verifies US-1 { covers: [ Sales.Orders.Order.ship ] }
     `);
     expect(errors.some((e) => /'Sales.Orders.Order.ship' names 2 declarations/.test(e))).toBe(true);
   });
@@ -86,7 +86,7 @@ describe("traceability targets", () => {
     const { errors } =
       await parseString(`${SYSTEM.replace("total: int", "total: int\n        invariant total >= 0")}
       requirement US-1 { type: UserStory  title: "t" }
-      testCase TC-1 verifies US-1 { covers [ Sales.Orders.Order ] }
+      testCase TC-1 verifies US-1 { covers: [ Sales.Orders.Order ] }
     `);
     expect(errors).toEqual([]);
   });

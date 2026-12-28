@@ -68,13 +68,13 @@ describe("checked integer arithmetic (RS-48)", () => {
     expect(wireCode("arithmetic-overflow")).toBe("problem.arithmetic-overflow");
   });
 
-  it("node range-checks int32 and the safe-integer ceiling, throwing DomainError", () => {
+  it("node range-checks int32 and int64, throwing DomainError", () => {
     const sum = spellMarkers(renderModuleExpr(intSum));
     expect(sum).toContain("(stock + n)");
     expect(sum).toContain("__v < -2147483648 || __v > 2147483647");
     expect(sum).toContain("throw DomainError.arithmeticOverflow()");
     expect(renderModuleExpr(longProduct)).toContain(
-      "__v < -9007199254740991 || __v > 9007199254740991",
+      "__v < -9223372036854775808n || __v > 9223372036854775807n",
     );
     expect(renderModuleExpr(intNeg)).toContain("(-n)");
     expect(renderModuleExpr(lit("1"))).toBe("1");

@@ -91,7 +91,7 @@ ${use}
     ["a workflow subscription", "    workflow book { on(e: Billing.Invoiced) { } }"],
     [
       "a projection fold",
-      "    projection Totals keyed by invoice { invoice: Billing.Invoice id\n n: int\n on(e: Billing.Invoiced) { n := n + 1 } }",
+      "    projection Totals key: invoice { invoice: Billing.Invoice id\n n: int\n on(e: Billing.Invoiced) { n := n + 1 } }",
     ],
     [
       "a send",

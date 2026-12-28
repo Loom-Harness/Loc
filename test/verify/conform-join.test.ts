@@ -15,9 +15,9 @@ const SOURCE = `${corpusSourceFor("tenancy-gated", "node")}
 requirement US-1 { type: UserStory title: "Only an agent writes an invoice off" }
 requirement US-2 { type: UserStory title: "Billing works" }
 requirement US-3 { type: UserStory title: "Payments" }
-solution SOL-1 for US-1 { title: "gated write-off" entitles [Core.Billing.Invoice.writeOff] }
-solution SOL-2 for US-2 { title: "billing" entitles [Core.Billing] }
-solution SOL-3 for US-3 { title: "payments" entitles [Core.Billing.Payment] }
+solution SOL-1 for US-1 { title: "gated write-off" entitles: [Core.Billing.Invoice.writeOff] }
+solution SOL-2 for US-2 { title: "billing" entitles: [Core.Billing] }
+solution SOL-3 for US-3 { title: "payments" entitles: [Core.Billing.Payment] }
 `;
 
 const writeOff = { context: "Billing", aggregate: "Invoice", operation: "writeOff" };

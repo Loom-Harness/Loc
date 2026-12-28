@@ -19,7 +19,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  ui WebApp { framework: vue  page Home { route: "/" } }
+  ui WebApp { framework: vue  page Home { route: "/" body: Stack { } } }
   deployable app {
     platform: ${platformSource(platform)}
     design: vuetify

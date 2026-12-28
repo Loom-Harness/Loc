@@ -1,17 +1,27 @@
-// Property blocks whose clauses parse in any order: the grammar admits every
-// clause, so a missing or repeated one is reported here.  Also the separator
+// Clauses that parse in any order: the grammar admits every one of them any
+// number of times, so a missing or repeated one is reported here.  A repeat is
+// read off the source of every node, not off a list.  Also the separator
 // rule shared by every block: a comma between members is optional, but one
 // block that writes it after some members and not after others is flagged.
 
 import {
   type AstNode,
   type CstNode,
+  GrammarAST,
   GrammarUtils,
   isCompositeCstNode,
+  isLeafCstNode,
   type ValidationAcceptor,
 } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import type { Model } from "../generated/ast.js";
+import { headerCalls } from "../decl-header.js";
+import {
+  type DeclHeader,
+  isDeclHeader,
+  isOidcConfig,
+  isProperty,
+  type Model,
+} from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
 interface BlockKeys {
@@ -19,67 +29,108 @@ interface BlockKeys {
   readonly label: string;
   /** AST property → the clause keyword; every one must appear. */
   readonly required: Readonly<Record<string, string>>;
-  /** AST property → the clause keyword; none may appear twice. */
-  readonly single: Readonly<Record<string, string>>;
 }
 
 const BLOCKS: Readonly<Record<string, BlockKeys>> = {
-  Deployable: {
-    label: "deployable",
-    required: { platform: "platform" },
-    single: {
-      platform: "platform",
-      port: "port",
-      auth: "auth",
-      design: "design",
-      favicon: "favicon",
-    },
-  },
-  Storage: {
-    label: "storage",
-    required: { type: "type" },
-    single: { type: "type", instance: "instance", connection: "connection" },
-  },
-  Resource: {
-    label: "resource",
-    required: {},
-    single: {
-      context: "for",
-      kind: "kind",
-      use: "use",
-      schema: "schema",
-      tablePrefix: "tablePrefix",
-      keyPrefix: "keyPrefix",
-      ttl: "ttl",
-      isolationLevel: "isolationLevel",
-      readonly: "readonly",
-      shape: "shape",
-    },
-  },
-  Channel: {
-    label: "channel",
-    required: { carries: "carries" },
-    single: { delivery: "delivery", retention: "retention", key: "key" },
-  },
-  ChannelSource: {
-    label: "channelSource",
-    required: { channel: "for" },
-    single: { channel: "for", use: "use" },
-  },
-  TimerSource: {
-    label: "timerSource",
-    required: { event: "for" },
-    single: { event: "for", cron: "cron", every: "every" },
-  },
-  Solution: { label: "solution", required: {}, single: { title: "title" } },
-  TestCase: { label: "testCase", required: {}, single: { title: "title" } },
-  Retrieval: {
-    label: "retrieval",
-    required: {},
-    single: { where: "where" },
-  },
-  Api: { label: "api", required: {}, single: { urlStyle: "urlStyle" } },
+  Deployable: { label: "deployable", required: { platform: "platform" } },
+  Storage: { label: "storage", required: { type: "type" } },
+  Channel: { label: "channel", required: { carries: "carries" } },
+  ChannelSource: { label: "channelSource", required: { channel: "for" } },
+  TimerSource: { label: "timerSource", required: { event: "for" } },
 };
+
+interface Repeat {
+  readonly key: string;
+  readonly at: CstNode;
+  /** The other word, where two modifiers set one thing (`managed immutable`). */
+  readonly other?: string;
+}
+
+/** The repeated clauses and modifiers of `node`, each with its second occurrence: a
+ *  value the grammar holds once and the source writes twice, or a `key:` written twice
+ *  whose values the parser would join. */
+function repeats(node: AstNode): Repeat[] {
+  const root = node.$cstNode;
+  if (!root) return [];
+  // The node's own tokens, a nested node being one of them.
+  const tokens: CstNode[] = [];
+  const held = new Map<string, CstNode[]>();
+  const walk = (cst: CstNode, assigned: boolean): void => {
+    if (isLeafCstNode(cst) && cst.hidden) return;
+    const own = cst.astNode === node;
+    const assignment = assigned || !own ? undefined : GrammarUtils.findAssignment(cst);
+    if (assignment && assignment.operator !== "+=") {
+      const at = held.get(assignment.feature);
+      if (at) at.push(cst);
+      else held.set(assignment.feature, [cst]);
+    }
+    if (own && isCompositeCstNode(cst))
+      for (const c of cst.content) walk(c, assigned || assignment !== undefined);
+    else tokens.push(cst);
+  };
+  walk(root, false);
+
+  const out: Repeat[] = [];
+  const isWord = (t: CstNode | undefined): t is CstNode =>
+    t?.astNode === node && GrammarAST.isKeyword(t.grammarSource) && /^\w+$/.test(t.text);
+  // `key: …`, `key { … }` and `key [ … ]`.
+  const seen = new Set<string>();
+  tokens.forEach((token, i) => {
+    const next = tokens[i + 1]?.text;
+    if (!isWord(token) || !(next === ":" || (i > 0 && /^[{[]/.test(next ?? "")))) return;
+    const key = next === ":" ? `${token.text}:` : token.text;
+    if (seen.has(key) && !out.some((r) => r.key === key)) out.push({ key, at: token });
+    seen.add(key);
+  });
+  // A nested value the parser dropped for a later one hangs in no tree.
+  const lead = (t: CstNode | undefined): string | undefined =>
+    /^\w+(?::|(?=\())/.exec(t?.text ?? "")?.[0];
+  tokens.forEach((token, i) => {
+    const word = tokens[i - 1];
+    // What follows a `:` is the value of a clause the loop above has read.
+    if (token.astNode === node || token.astNode.$container || word?.text === ":") return;
+    const later = tokens.slice(i + 1);
+    const at = isWord(word)
+      ? later.find((t) => isWord(t) && t.text === word.text)
+      : later.find((t) => lead(t) !== undefined && lead(t) === lead(token));
+    const key = isWord(word) ? word.text : lead(token);
+    if (at && key && !out.some((r) => r.key === key)) out.push({ key, at });
+  });
+  // A value or a modifier with no `:`.
+  for (const [first, second] of held.values()) {
+    if (!first || !second) continue;
+    const word = tokens.filter((t) => t.end <= second.offset).at(-1);
+    if (word?.text === ":") continue;
+    if (isWord(word) && tokens.some((t) => t !== word && t.text === word.text))
+      out.push({ key: word.text, at: word });
+    else if (first.text === second.text) out.push({ key: second.text, at: second });
+    else out.push({ key: second.text, at: second, other: first.text });
+  }
+  return out;
+}
+
+/** The header items (`is timestamped, timestamped`) a declaration names twice, the
+ *  same item with the same arguments. */
+function repeatedItems(header: DeclHeader): Repeat[] {
+  const seen = new Set<string>();
+  return headerCalls(header).flatMap((call) => {
+    const at = call.$cstNode;
+    const key = at?.text.replace(/\s+/g, " ");
+    if (!at || !key) return [];
+    if (seen.has(key)) return [{ key, at }];
+    seen.add(key);
+    return [];
+  });
+}
+
+/** What a message calls the node that repeats a clause. */
+function ownerWord(node: AstNode): string {
+  if (isProperty(node)) return `field '${node.name}'`;
+  if (isOidcConfig(node)) return "oidc";
+  return (
+    BLOCKS[node.$type]?.label ?? (blockWord(node.$cstNode?.text ?? "") || node.$type.toLowerCase())
+  );
+}
 
 /** A required clause is present when its AST property holds a value. */
 function present(node: AstNode, prop: string): boolean {
@@ -195,16 +246,17 @@ export function checkBlockKeys(model: Model, accept: ValidationAcceptor): void {
           );
         }
       }
-      for (const [prop, keyword] of Object.entries(spec.single)) {
-        const cst = node.$cstNode ? GrammarUtils.findNodesForProperty(node.$cstNode, prop) : [];
-        if (cst.length > 1) {
-          accept(
-            "error",
-            diagMessage("loom.block-key-duplicate", { block: spec.label, key: keyword }),
-            { node, range: cst[1]!.range, code: "loom.block-key-duplicate" },
-          );
-        }
-      }
+    }
+    const found = isDeclHeader(node) ? repeatedItems(node) : repeats(node);
+    for (const { key, at, other } of found) {
+      const block = ownerWord(isDeclHeader(node) ? node.$container : node);
+      accept(
+        "error",
+        other === undefined
+          ? diagMessage("loom.block-key-duplicate", { block, key })
+          : diagMessage("loom.block-key-duplicate#one-of", { block, key, other }),
+        { node, range: at.range, code: "loom.block-key-duplicate" },
+      );
     }
     if (COMMA_BLOCKS.has(node.$type) && node.$cstNode) {
       const flags = separatorFlags(

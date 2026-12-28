@@ -159,12 +159,16 @@ const NAME_RULE_CORE: ReadonlySet<string> = (() => {
   return core.size > 0 ? core : COMMON_SOFT;
 })();
 
+/** The rules that hold name words without `ID`: the shared set, and the words an
+ *  enum value may be named by in a `match` arm. */
+const NAME_WORD_RULES = new Set(["SoftKeywordsExceptSort", "ArmValueWord"]);
+
 /** True for the shape of every "a name goes here" rule (`LooseName`,
  *  `Name`, `CallArgName`, `MacroArgName`, …): a flat alternation that
  *  admits `ID` and the shared soft-keyword core.  Read off the grammar so a new
  *  name rule is picked up without a list to maintain. */
 function isNameRule(rule: GrammarAST.ParserRule): boolean {
-  if (rule.name === "SoftKeywordsExceptSort") return true;
+  if (NAME_WORD_RULES.has(rule.name)) return true;
   const choices = flatChoices(rule);
   return !!choices && choices.has("ID") && [...NAME_RULE_CORE].every((k) => choices.has(k));
 }

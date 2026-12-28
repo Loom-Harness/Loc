@@ -9,7 +9,7 @@ system S {
         day: date?
         price: money?
         qty: int?
-        big: long?
+        big: int?
         ratio: decimal?
         flag: bool?
         note: string?
@@ -18,7 +18,7 @@ system S {
       }
       aggregate Booking persistedAs: eventLog {
         note: string
-        create open(at: datetime?, day: date?, price: money?, qty: int?, big: long?, ratio: decimal?, flag: bool?, note: string?, kind: Kind?, other: Booking id?) {
+        create open(at: datetime?, day: date?, price: money?, qty: int?, big: int?, ratio: decimal?, flag: bool?, note: string?, kind: Kind?, other: Booking id?) {
           emit Opened { booking: id, at: at, day: day, price: price, qty: qty, big: big, ratio: ratio, flag: flag, note: note, kind: kind, other: other }
         }
         apply(e: Opened) { note := "x" }

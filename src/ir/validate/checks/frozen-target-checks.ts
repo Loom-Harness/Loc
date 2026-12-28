@@ -14,7 +14,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isGrammarKeyword } from "../../../language/soft-keywords.js";
-import { frozenUiTarget } from "../../../platform/frozen-ui.js";
+import { frozenUiTarget, frozenUiTargets } from "../../../platform/frozen-ui.js";
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
 import {
   frameworkFacts,
@@ -52,11 +52,13 @@ import {
 import { callGates } from "../../plan/gate-ladder.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { queuedAuditSubjects } from "../../plan/handler-audit.js";
+import { handlerHatch } from "../../plan/handler-hatch.js";
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { ignoresStamps } from "../../plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { linkOnlyRoutes } from "../../plan/link-tenant.js";
+import { type LongUse, longClaimsOf, longUsesOf, longUsesOfUi } from "../../plan/long-surface.js";
 import { projectionRowMasks } from "../../plan/mask-points.js";
 import { contextsOf } from "../../plan/mask-stores.js";
 import { membershipRole } from "../../plan/membership-role.js";
@@ -65,6 +67,7 @@ import { hasObservers } from "../../plan/observers.js";
 import { orgSwitchCallsOf } from "../../plan/org-switch.js";
 import { pageCallsOf } from "../../plan/page-calls.js";
 import { partWritesOf, selectsPartById } from "../../plan/part-writes.js";
+import { isPublicPage } from "../../plan/public-pages.js";
 import {
   authoredRoutesToScaffoldedQueryReads,
   isScaffoldedQueryRead,
@@ -89,9 +92,11 @@ import type {
   DeclaredSystemIR,
   DeployableIR,
   ExprIR,
+  StmtIR,
   SystemIR,
   TypeIR,
   UiIR,
+  WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
 import { awaitedCallsOf, awaitingHosts } from "../../util/awaited-calls.js";
@@ -108,9 +113,10 @@ import { hasListMembership } from "../../util/list-membership.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { pagedRowRead, pagingControls, returnedListRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
+import { handlesVisitors } from "../../util/principal-presence.js";
 import { routedPagedRun } from "../../util/routed-handler.js";
 import { tenancySlot } from "../../util/row-scope.js";
-import { uiSignOutHosts } from "../../util/sign-out-effect.js";
+import { type SessionEffect, sessionEffectHosts } from "../../util/session-effects.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -122,6 +128,16 @@ import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
 
+/** The rules that decide who may write an aggregate, and which of its rows.  A share
+ *  counts whichever access it opens: a row it opens to be read is one a write
+ *  has to be asked about. */
+const writeRules = (ctx: BoundedContextIR): { aggregate: string; source: string }[] => [
+  ...(ctx.policyWriteGates ?? []),
+  ...(ctx.policyWriteLevels ?? []),
+  ...(ctx.policyDenies ?? []).filter((d) => d.access === "write"),
+  ...(ctx.policyRowRules ?? []),
+];
+
 const hiddenValueObjectFields = (ctx: BoundedContextIR): ConstructUse[] =>
   ctx.valueObjects.flatMap((vo) =>
     vo.fields
@@ -132,6 +148,12 @@ const hiddenValueObjectFields = (ctx: BoundedContextIR): ConstructUse[] =>
         origin: f.origin,
       })),
   );
+
+const longConstruct = (u: LongUse): ConstructUse => ({
+  what: `'${u.where}'`,
+  source: u.where,
+  ...(u.origin ? { origin: u.origin } : {}),
+});
 
 /** The reads of `ctx` whose condition `matches`. */
 const queryConditions = (
@@ -161,6 +183,16 @@ export interface PostFreezeRow {
   readonly ui?: (ui: UiIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
   readonly system?: (sys: DeclaredSystemIR) => ConstructUse[];
 }
+
+const sessionEffectRow = (effect: SessionEffect): PostFreezeRow => ({
+  label: `the \`${effect}()\` effect`,
+  ui: (ui) =>
+    sessionEffectHosts(ui, effect).map((h) => ({
+      what: `${h.where} (\`${effect}()\`)`,
+      source: ui.name,
+      origin: h.origin,
+    })),
+});
 
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
  *  construct cannot be listed without its detector. */
@@ -467,7 +499,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       })),
   },
   "clause:isolation@commandHandler": {
-    label: "`isolation(<level>)`",
+    label: "`isolationLevel: <level>`",
     backend: (ctx) =>
       (ctx.commandHandlers ?? [])
         .filter((h) => h.isolation)
@@ -521,15 +553,8 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         );
     },
   },
-  "effect:signOut@action": {
-    label: "the `signOut()` effect",
-    ui: (ui) =>
-      uiSignOutHosts(ui).map((h) => ({
-        what: `${h.where} (\`signOut()\`)`,
-        source: ui.name,
-        origin: h.origin,
-      })),
-  },
+  "effect:signIn@action": sessionEffectRow("signIn"),
+  "effect:signOut@action": sessionEffectRow("signOut"),
   "expr:existsCrossContext@query": {
     label: "an `exists` over another context's aggregate",
     backend: (ctx) =>
@@ -842,6 +867,45 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           origin: p.origin,
         })),
   },
+  "match:enumValue@body": {
+    label: "a `match` on an enum value",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (expr.kind === "match" && expr.overEnum)
+          uses.push({ what: `'${source}'`, source, origin: undefined });
+      });
+      eachContextBody(ctx, {}, (body) => {
+        const visit = (s: StmtIR | WorkflowStmtIR): void => {
+          if (s.kind === "if" && s.overEnum)
+            uses.push({ what: `'${body.source}'`, source: body.source, origin: s.origin });
+        };
+        if (body.form === "workflow") {
+          for (const top of body.stmts) walkWorkflowStmtsDeep(top, visit);
+        } else if (body.form === "stmts") {
+          for (const top of body.stmts) walkStmtsDeep(top, visit);
+        }
+      });
+      return uses;
+    },
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "match" && expr.overEnum)
+          uses.push({ what: `'${source}'`, source, origin: undefined });
+      });
+      allUiBodies(ui, (b) => {
+        if (b.form !== "stmts") return;
+        for (const top of b.stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "if" && s.overEnum)
+              uses.push({ what: `\`${entryName(b)}\``, source: ui.name, origin: s.origin });
+          });
+        }
+      });
+      return uses;
+    },
+  },
   "match:namedUnion@body": {
     label: "a `match` on a value of a named union",
     backend: (ctx) => {
@@ -942,6 +1006,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
     backend: (ctx) => keywordNamedMembers(ctx),
   },
+  "page:public@ui": {
+    label: "a page shown without sign-in (`requires true` under `auth: ui`)",
+    ui: (ui, _sys, d) =>
+      d.auth?.ui || d.auth?.required
+        ? ui.pages.filter(isPublicPage).map((p) => ({
+            what: `page '${p.name}' of ui '${ui.name}'`,
+            source: ui.name,
+            origin: p.origin,
+          }))
+        : [],
+  },
   "param:inputOnly@create": {
     label: "an input-only create param (named by no field, read by the create's body)",
     backend: (ctx) =>
@@ -997,6 +1072,30 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
         .filter((l) => l.level === "crossTenant")
         .map((l) => ({ what: `\`${l.source}\``, source: `${ctx.name}/policy` })),
+  },
+  "policy:writeRule@externHandler": {
+    label: "a hand-written (`extern`) handler beside write rules",
+    backend: (ctx) => {
+      const byName = new Map(ctx.aggregates.map((a) => [a.name, a]));
+      const ruleOf = (name: string): string | undefined => {
+        for (let a = byName.get(name); a; a = byName.get(a.extendsAggregate ?? "")) {
+          const rule = writeRules(ctx).find((r) => r.aggregate === a!.name);
+          if (rule) return rule.source;
+        }
+        return undefined;
+      };
+      return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].flatMap((h) => {
+        const reached = handlerHatch(h, ctx, undefined)?.ctx.repositories ?? [];
+        const rule = reached.map((r) => ruleOf(r.aggName)).find((r) => r !== undefined);
+        if (rule === undefined) return [];
+        return [
+          {
+            what: `extern handler '${ctx.name}.${h.name}' (\`${rule}\`)`,
+            source: `${ctx.name}/handler/${h.name}`,
+          },
+        ];
+      });
+    },
   },
   "primitive:InstanceView@body": {
     label: "`InstanceView`",
@@ -1168,6 +1267,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "read:visitorPrincipal@handler": {
+    label: "a handler that tests whether anybody is signed in (`currentUser != null`)",
+    backend: (ctx) =>
+      [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter(handlesVisitors)
+        .map((h) => ({
+          what: `handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+          origin: h.origin,
+        })),
   },
   "realtime:rowRuledNotice@channel": {
     label: "a browser notice for a row-ruled source's event (a broadcast channel carries it)",
@@ -1642,6 +1752,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/${p.kind}/${p.name}`,
         })),
   },
+  "type:long@wire": {
+    label: "a `long`, a decimal string on the wire",
+    backend: (ctx) => longUsesOf(ctx).map(longConstruct),
+    // A ui's api client carries every record its host's contexts serve.
+    ui: (ui, sys, d) => {
+      const hosted = new Set(d.contextNames);
+      return [
+        ...longUsesOfUi(ui),
+        ...sys.subdomains
+          .flatMap((s) => s.contexts)
+          .filter((c) => hosted.has(c.name))
+          .flatMap(longUsesOf),
+      ].map(longConstruct);
+    },
+    system: (sys) => longClaimsOf(sys.user).map(longConstruct),
+  },
   "type:structuralRecord@body": {
     label: "a record answered where another record with the same fields is named",
     backend: (ctx) =>
@@ -1774,6 +1900,30 @@ function warnPublicOnlyAudit(
 
 /** Refuse every use of a post-freeze construct on a frozen target.  `rows`
  *  defaults to the shipped list; a test passes its own. */
+/** One warning per deployable that generates for a frozen target, naming each. */
+export function warnExperimentalTargets(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  const backends = new Set(backendPlatformNames());
+  for (const d of sys.deployables) {
+    const frozenBackend = backends.has(d.platform) && factsFor(d.platform)?.frozen === true;
+    const targets = new Set([
+      ...(frozenBackend ? [`platform ${d.platform}`] : []),
+      ...mountedUis(sys, d).flatMap(({ fw }) => frozenUiTargets(fw, d)),
+    ]);
+    if (targets.size === 0) continue;
+    diags.push({
+      severity: "warning",
+      code: "loom.target-experimental",
+      message: diagMessage("loom.target-experimental", {
+        dName: d.name,
+        targets: [...targets].join(", "),
+        backends: liveBackends(),
+        uis: liveUiTargets(),
+      }),
+      source: `${sys.name}/${d.name}`,
+    });
+  }
+}
+
 export function validateFrozenTargets(
   sys: SystemIR,
   diags: LoomDiagnostic[],

@@ -443,17 +443,16 @@ function rows<T>(body: unknown): T[] {
 /** The seeded v1 row's value fingerprint — asserted to survive forward-migration. */
 export const SEED = { name: "Widget", price: 9.99, status: "draft", stage: "draft" } as const;
 
-/** POST a v1 Product `{name, price}` and return its id. */
-export async function seedV1Product(base: string): Promise<string> {
+/** POST a v1 Product and return its id.  `more` holds the fields its model has
+ *  beside `name` and `price`: a create refuses one it does not declare. */
+export async function seedV1Product(
+  base: string,
+  more: Record<string, string> = { status: SEED.status, stage: SEED.stage },
+): Promise<string> {
   const r = await fetch(`${base}/api/products`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      name: SEED.name,
-      price: String(SEED.price),
-      status: SEED.status,
-      stage: SEED.stage,
-    }),
+    body: JSON.stringify({ name: SEED.name, price: String(SEED.price), ...more }),
   });
   expect(r.status, `seed create: ${await r.clone().text()}`).toBe(201);
   const { id } = (await r.json()) as { id: string };
@@ -1667,7 +1666,7 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
     ).toHaveLength(2);
 
     const v1 = await boot(pg);
-    const id = await seedV1Product(v1.base);
+    const id = await seedV1Product(v1.base, {});
     v1.stop();
     await settle();
     // Two context chains, two histories, each in its own context's schema, and
@@ -2446,9 +2445,9 @@ export async function runStoredEventEvolutionGate(
 
     // A retype of a logged field is refused by the same chain.
     // The balance it adds up to is folded, not stored, and widens with it.
-    const widened = v2.replace("balance: int", "balance: long");
+    const widened = v2.replace("balance: int", "balance: decimal");
     expect(widened).not.toBe(v2);
-    const retyped = widened.replace("amount: int, note", "amount: long, note");
+    const retyped = widened.replace("amount: int, note", "amount: decimal, note");
     expect(retyped).not.toBe(widened);
     expect(() => generate(retyped, driver.platform, tree)).toThrow(/loom\.migration-stored-event/);
     return { replayed };

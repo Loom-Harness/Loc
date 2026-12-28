@@ -573,7 +573,7 @@ function renderFoldIsolation(): string {
 // Handler module
 // ---------------------------------------------------------------------------
 
-/** The isolation pin of a reaction of a `transactional(<level>)` workflow, or
+/** The isolation pin of a reaction of a `transactional: <level>` workflow, or
  *  undefined at the connection default.  Its statement runs first in the
  *  reaction's own `Repo.transaction`, ahead of any inbox claim. */
 function reactionIsolation(

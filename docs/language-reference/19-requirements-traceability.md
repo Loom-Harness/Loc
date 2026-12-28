@@ -47,7 +47,7 @@ system Shop {
 
 solution SOL-001 for US-001 {
   title: "Login handled by the LoginSession aggregate"
-  entitles [
+  entitles: [
     Identity.Auth.LoginSession.start,
     apiNode
   ]
@@ -55,7 +55,7 @@ solution SOL-001 for US-001 {
 
 testCase TC-001 verifies AC-001 {
   title: "Successful login"
-  covers [ Identity.Auth.LoginSession.start ]
+  covers: [ Identity.Auth.LoginSession.start ]
 }
 ```
 
@@ -162,16 +162,16 @@ Names are **ticket-style ids** — `US-001`, `AC-001`, `SOL-001`, `TC-001` — b
 Solution:
   'solution' name=TraceId 'for' requirement=[Requirement:TraceId] '{'
     ('title' ':' title=STRING)?
-    ('entitles' '[' (entitles+=[Targetable:QualifiedName] (',' …)* ','?)? ']')?
+    ('entitles' ':' '[' (entitles+=[Targetable:QualifiedName] (',' …)* ','?)? ']')?
   '}';
 ```
 
-The design rationale ("talkback") for one requirement. `for` links it to the requirement it justifies; `entitles [...]` lists the concrete code symbols that requirement legitimises.
+The design rationale ("talkback") for one requirement. `for` links it to the requirement it justifies; `entitles: [...]` lists the concrete code symbols that requirement legitimises.
 
 ```ddd
 solution SOL-001 for US-001 {
   title: "Login handled by the LoginSession aggregate"
-  entitles [
+  entitles: [
     Identity.Auth.LoginSession.start,
     apiNode
   ]
@@ -197,16 +197,16 @@ Entitles:
 TestCase:
   'testCase' name=TraceId 'verifies' requirement=[Requirement:TraceId] '{'
     ('title' ':' title=STRING)?
-    ('covers' '[' (covers+=[Targetable:QualifiedName] (',' …)* ','?)? ']')?
+    ('covers' ':' '[' (covers+=[Targetable:QualifiedName] (',' …)* ','?)? ']')?
   '}';
 ```
 
-A verification artefact: `verifies` links it to the requirement it tests, `covers [...]` lists the code it exercises. The executable-test back-link (see [`verifies` from tests](#verifies-from-tests)) is what marks a test case actually *run*.
+A verification artefact: `verifies` links it to the requirement it tests, `covers: [...]` lists the code it exercises. The executable-test back-link (see [`verifies` from tests](#verifies-from-tests)) is what marks a test case actually *run*.
 
 ```ddd
 testCase TC-001 verifies AC-001 {
   title: "Successful login"
-  covers [ Identity.Auth.LoginSession.start ]
+  covers: [ Identity.Auth.LoginSession.start ]
 }
 ```
 
@@ -239,7 +239,7 @@ Both `entitles` and `covers` take **qualified cross-references** to any named de
 
 ```
 testCase TC-007 verifies AC-007 {
-  covers [ Identity.Auth.LoginSession.attempts, Identity.Auth.LoginSession.attemptsBounded,
+  covers: [ Identity.Auth.LoginSession.attempts, Identity.Auth.LoginSession.attemptsBounded,
            Identity.Auth.SessionsRead, Portal.SignIn ]
 }
 ```
@@ -255,8 +255,8 @@ The kind each reference reports (`field`, `invariant`, `page`, `command`, …) i
 | Hierarchy | Requirement → Requirement | `parent` |
 | Justification | Solution → Requirement | `for` |
 | Verification | TestCase → Requirement | `verifies` |
-| Entitlement | Solution → code symbol | `entitles [...]` |
-| Coverage | TestCase → code symbol | `covers [...]` |
+| Entitlement | Solution → code symbol | `entitles: [...]` |
+| Coverage | TestCase → code symbol | `covers: [...]` |
 | Execution | `test` / `test e2e` → TestCase | `verifies` |
 
 ## `verifies` from tests

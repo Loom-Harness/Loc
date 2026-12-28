@@ -2,7 +2,7 @@
 //
 // Derived on demand from `creates` / `destroys` rather than stored beside
 // them: a stored copy has to be re-pointed every time a pass rebuilds those
-// arrays (enrichment stamps `routeSlug` onto fresh objects), and a pass that
+// arrays, and a pass that
 // forgets leaves readers holding a stale operation.
 
 import type { OperationIR } from "../types/loom-ir.js";

@@ -35,7 +35,7 @@ const system = (platform: string, gate: string) => `system Shop {
     context Orders has handlers {
       aggregate Order { code: string }
       event OrderPlaced { order: Order id  code: string }
-      projection OrderBook keyed by order ${gate}{
+      projection OrderBook key: order ${gate}{
         order: Order id
         code: string
         on(e: OrderPlaced) { code := e.code }

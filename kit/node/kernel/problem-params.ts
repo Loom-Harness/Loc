@@ -29,6 +29,8 @@ export function echoedParams(value: unknown): ProblemParams {
     return true;
   };
   const take = (v: unknown, depth: number): ProblemValue => {
+    // A 64-bit integer is its digits on the wire.
+    if (typeof v === "bigint") return take(v.toString(), depth);
     if (typeof v === "string") return fits(v.length + 1) ? v : undefined;
     if (v === null || typeof v === "boolean") return fits(1) ? v : undefined;
     if (typeof v === "number") return Number.isFinite(v) && fits(1) ? v : undefined;

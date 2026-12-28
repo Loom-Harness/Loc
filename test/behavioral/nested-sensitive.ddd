@@ -38,6 +38,12 @@ system NestedSensitive {
         operation note(text: string, body: string) { notes += Note { text: text, body: body } }
         operation rate() { score := contact.rank * 2 + secretRank }
       }
+      // A visitor may write one and not read it.
+      aggregate Signup {
+        email: string
+        riskScore: int managed = 0
+        create(email: string) requires true
+      }
       channel Moves { carries: Moved  delivery: broadcast  retention: ephemeral }
     }
   }
@@ -62,4 +68,5 @@ language Domain {
   term Org { plural: Orgs }
   term Account { plural: Accounts }
   term Note { plural: Notes }
+  term Signup { plural: Signups }
 }

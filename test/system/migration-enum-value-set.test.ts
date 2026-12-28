@@ -336,7 +336,7 @@ language Domain { term Appt { plural: Appts } }
     ${decl}
     aggregate Appt { label: string  skill: Skill }
     event Booked { appt: Appt id  skill: Skill }
-    projection SkillByAppt keyed by appt {
+    projection SkillByAppt key: appt {
       appt: Appt id
       last: Skill
       on(e: Booked) { appt := e.appt  last := e.skill }

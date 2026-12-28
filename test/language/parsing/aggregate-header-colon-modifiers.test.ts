@@ -1,4 +1,3 @@
-// Gate for D-HEADER-MODIFIER-PLACEMENT (docs/decisions).
 // The aggregate-header enum-axis modifiers are COLON clauses
 // (`persistedAs: eventLog`); there is no paren form.
 

@@ -126,7 +126,7 @@ system StorefrontDotnet {
       // one DB transaction; a failing precondition throws
       // DomainException → 400 with the violated rule, and the
       // transaction rolls back.
-      workflow checkout transactional {
+      workflow checkout transactional: default {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }

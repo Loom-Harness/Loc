@@ -46,7 +46,7 @@ system WorkflowEndCommit {
         }
       }
 
-      workflow BumpThenFailAtomically transactional {
+      workflow BumpThenFailAtomically transactional: default {
         create(o: Order id) {
           if let c = Counter.find(ForOrder(o)) { send BumpCounter { id: c.id } }
           send BoomOrder { id: o }

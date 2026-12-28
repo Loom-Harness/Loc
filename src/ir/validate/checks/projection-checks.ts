@@ -1,12 +1,12 @@
 // -------------------------------------------------------------------------
 // Projection checks (projection.md) — the read-model fold contract.
 //
-// A `projection <Name> keyed by <field>` folds FOREIGN events into a derived,
+// A `projection <Name> key: <field>` folds FOREIGN events into a derived,
 // queryable read model.  It is the passive read-half of an event-sourced
 // workflow, so its handlers carry the same PURE-fold discipline as an
 // aggregate/workflow `apply(...)`:
 //
-//   - `keyed by X` must name a declared, id-shaped state field.
+//   - `key: X` must name a declared, id-shaped state field.
 //   - every subscribed event must be routable to the key (carry the key field,
 //     or supply an explicit `by <expr>`).
 //   - one handler per event type.
@@ -14,7 +14,7 @@
 //     repository / operation calls, no guards.  A handler that must read a repo
 //     is a reactor, not a projection.
 //
-// Grammar makes `keyed by` mandatory, so a missing key is a parse error, not a
+// Grammar makes `key:` mandatory, so a missing key is a parse error, not a
 // check here.
 // -------------------------------------------------------------------------
 
@@ -125,7 +125,7 @@ export function validateProjections(
   sys?: SystemIR,
 ): void {
   for (const proj of ctx.projections) {
-    // Keyed projections name a routing key; a SINGLETON (no `keyed by`) has no
+    // Keyed projections name a routing key; a SINGLETON (no `key:`) has no
     // key to validate — its `correlationField` is undefined (the singleton
     // discriminant).
     if (proj.correlationField !== undefined) validateKey(ctx, proj, diags);
@@ -808,7 +808,7 @@ function checkAggregateDeclaredType(
  *     AGGREGATE `from` source (the table the SQL groups over); no source,
  *     a workflow / projection source, or event folds are all rejected.
  *   - `loom.projection-groupby-keyed-invalid` — a grouped projection's
- *     rows are the groups, not id-keyed entities; `keyed by` doesn't apply.
+ *     rows are the groups, not id-keyed entities; `key:` doesn't apply.
  *   - `loom.projection-groupby-join-invalid` — a `join` is an app-level
  *     bulk load AFTER the query, so its columns can't participate in a SQL
  *     GROUP BY.
@@ -1007,7 +1007,7 @@ function validateHandlers(
     seen.add(h.event);
 
     // Routability: with no explicit `by`, the event must carry the key field
-    // by name so the runtime can route by `e.<key>`.  With no `keyed by` at
+    // by name so the runtime can route by `e.<key>`.  With no `key:` at
     // all there is no key column to route to, so an explicit `by` does not
     // help either — the row has nowhere to store the routed key.
     const keyless = proj.correlationField === undefined;

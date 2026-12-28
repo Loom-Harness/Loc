@@ -945,7 +945,6 @@ function lowerSystem(
       return {
         name: a.name,
         sourceModule: scaffoldApiSubdomain(a),
-        urlStyle: a.urlStyle === "resource" ? "resource" : "literal",
         errorStatuses: Object.fromEntries(entries.filter(([n]) => !sent.has(n))),
         routeStatuses: Object.fromEntries(entries.filter(([n]) => sent.has(n))),
         routes: (a.routes ?? []).map(lowerRoute),

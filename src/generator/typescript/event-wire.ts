@@ -1,5 +1,5 @@
-// The wire form of an event's fields: a `datetime` and a `money` spelled as a
-// REST read spells them.  The browser frame and the broker envelope's `data`
+// The wire form of an event's fields: a `datetime`, a `money` and a `long` spelled
+// as a REST read spells them.  The browser frame and the broker envelope's `data`
 // are both written through it.
 
 import type { EnrichedBoundedContextIR, EventIR, FieldIR, TypeIR } from "../../ir/types/loom-ir.js";
@@ -9,11 +9,11 @@ import { barrel } from "./layout.js";
 import { wireProjectionValue } from "./repository-wire-builder.js";
 
 /** Whether a value of `t` has a wire form `JSON.stringify` does not give it:
- *  a `datetime` or a `money`, at any depth. */
+ *  a `datetime`, a `money` or a `long`, at any depth. */
 function needsEncoding(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
   switch (t.kind) {
     case "primitive":
-      return t.name === "datetime" || t.name === "money";
+      return t.name === "datetime" || t.name === "money" || t.name === "long";
     case "optional":
       return needsEncoding(t.inner, ctx);
     case "array":

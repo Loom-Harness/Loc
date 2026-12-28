@@ -101,7 +101,6 @@ system DevPlatform {
             audience: "loom-api"
             scopes: ["openid", "profile"]
         }
-        sessions: jwt
         claims: {
             role: "role",
             permissions: "realm_access.roles"
@@ -182,7 +181,7 @@ system DevPlatform {
                 description: string?
                 visibility: Visibility
                 active: bool immutable
-                sequence: long
+                sequence: int
                 externalId: guid?
                 tags: string[]?
                 budget: decimal check budgetCannotBeNegative: budget >= 0
@@ -437,7 +436,7 @@ system DevPlatform {
             }
 
             // Transactional workflow with explicit isolation level.
-            workflow promoteToProduction transactional(serializable) {
+            workflow promoteToProduction transactional: serializable {
               create(buildId: Build id) requires currentUser.role == admin {
                   send PromoteBuild { id: buildId, env: "production" }
               }
@@ -719,14 +718,10 @@ system DevPlatform {
             }
         }
 
-        // Kitchen-sink page — the remaining walker primitives + the page
-        // metadata props (description / ogImage / canonical) + Sticky.
+        // Kitchen-sink page — the remaining walker primitives + Sticky.
         page Kitchen(id: Project id) {
             route: "/kitchen/:id"
             title: "Kitchen sink"
-            description: "Every remaining primitive on one page"
-            ogImage: "/og-kitchen.png"
-            canonical: "https://console.example.com/kitchen"
             state {
                 notes: string = ""
                 vis: string = "Private"
@@ -767,9 +762,13 @@ system DevPlatform {
     // ----- UI 2: no api params.  A plain page body
     //             with no api dependency, mounted via `ui:` sugar. -----
     ui Ops {
+        // The landing page carries the app's metadata.
         page BuildBoard {
             route: "/builds"
             title: "Builds"
+            description: "Build status overview"
+            ogImage: "/og-builds.png"
+            canonical: "https://ops.example.com/builds"
             body: Stack {
                 Heading { "Build board", level: 2 },
                 Text { "Build status overview" },
@@ -974,7 +973,7 @@ system DevPlatform {
 // ---------------------------------------------------------------------------
 solution SOL-001 for US-001 {
     title: "Projects own their pipelines; registerProject orchestrates setup"
-    entitles [
+    entitles: [
         Projects.Catalog.Project.rename,
         Projects.Catalog.Project.archive,
         Projects.Catalog.registerProject,
@@ -984,7 +983,7 @@ solution SOL-001 for US-001 {
 
 solution SOL-002 for US-002 {
     title: "Builds promote through the Delivery context"
-    entitles [
+    entitles: [
         Delivery.Builds.Build.promote,
         DeliveryApi
     ]
@@ -992,12 +991,12 @@ solution SOL-002 for US-002 {
 
 testCase TC-001 verifies AC-001 {
     title: "Renaming a project to empty is rejected"
-    covers [ Projects.Catalog.Project.rename ]
+    covers: [ Projects.Catalog.Project.rename ]
 }
 
 testCase TC-002 verifies US-002 {
     title: "Promote a passing build"
-    covers [
+    covers: [
         Delivery.Builds.Build.promote
     ]
 }

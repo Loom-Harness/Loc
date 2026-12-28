@@ -49,7 +49,7 @@ export function collidingDerivedNames(
 /** Names a React page or component file binds beside its own declarations: the
  *  navigator and the session hooks' results, and the module imports a body
  *  calls. */
-const SHELL_NAMES = ["api", "currentUser", "navigate", "signOut", "t", "toast"];
+const SHELL_NAMES = ["api", "currentUser", "navigate", "signIn", "signOut", "t", "toast"];
 
 /** Every name a page or component binds inside its body and its actions: the
  *  parameters of lambdas and actions, `let`s and the variables of `match` arms. */

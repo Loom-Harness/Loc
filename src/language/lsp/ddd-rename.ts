@@ -32,7 +32,7 @@ import { newErrors, RenameRefused } from "./rename-check.js";
 // computed by the shared `member-refs` resolver (which honours `ddd-scope`'s
 // same-aggregate constraint and local-binding shadowing).
 //
-// A dotted reference (`covers [ Sales.Orders.Order.total ]`,
+// A dotted reference (`covers: [ Sales.Orders.Order.total ]`,
 // `Customers.Customer id`) names its target through every ancestor, so a
 // rename rewrites the one segment that spells the renamed declaration — in
 // references to the declaration itself and to anything declared inside it.

@@ -48,7 +48,7 @@ system Banking {
         return o.id
       }
 
-      workflow RegisterAccount transactional {
+      workflow RegisterAccount transactional: default {
         create(source: string, dest: string, balance: Cost) {
           precondition Registration.isEmailAvailable(source)
           send CreateAccount { holder: dest, balance: balance }
