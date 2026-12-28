@@ -374,7 +374,7 @@ serve(app,
     request: { params: z.object({ id: z.string().uuid() }) },
     responses: {
       200: { description: "OK", content: { "application/json": { schema: z.object({ allowed: z.boolean() }) } } },
-      404: { description: "Not Found", content: { "application/problem+json": { schema: ProblemDetails } } },
+      ...problems(404),
     },
   }),
   async (c) => {
@@ -566,7 +566,11 @@ aggregate Order is optimisticallyConcurrent {
 ```ts
 this._status = Status.Placed;
 this._notes.push("line");
-{ const removed = "draft"; const kept = this._notes.filter((e) => !(e === (removed))); this._notes.splice(0, this._notes.length, ...__kept); }
+{
+  const removed = "draft";
+  const kept = this._notes.filter((e) => e !== removed);
+  this._notes.splice(0, this._notes.length, ...kept);
+}
 ```
 == dotnet
 ```csharp
