@@ -233,8 +233,13 @@ describe("hono OIDC turnkey auth — codegen", () => {
         [[1], "refused"],
       ],
       big: [
-        ["9007199254740991", 9007199254740991],
-        ["9007199254740993", "refused"], // a number cannot hold it
+        [7, 7n],
+        ["9007199254740993", 9007199254740993n],
+        [2 ** 53, "refused"], // a JSON number this large has lost its last digits
+        ["-9223372036854775808", -9223372036854775808n],
+        ["9223372036854775808", "refused"],
+        ["1.5", "refused"],
+        ["", null],
       ],
       ratio: [
         [1.5, 1.5],
@@ -269,10 +274,10 @@ describe("hono OIDC turnkey auth — codegen", () => {
       lvls: [
         [
           [4, "10"],
-          [4, 10],
+          [4n, 10n],
         ],
         [[4, "x"], "refused"],
-        ["10", [10]],
+        ["10", [10n]],
       ],
     };
     for (const [field, rows] of Object.entries(cases)) {
