@@ -21,7 +21,9 @@ questions go to ARCHLEAD; ARCHC reads and attacks heads.
   generator/hono without a failure left.
 - After train R: tsc, the test typecheck, about 2500 focused tests, both fixtures on node
   (9 and 9) and MikroORM (7 and 7) with no wire difference.
-- NOT run after train R: full suite, pairwise, compile sweep.
+- After train R, on fe5aeb624e: full suite 2726 files passed, 112 skipped, 0 failed (one file
+  rerun alone after a worker died); pairwise corpus 1, pairwise tsc 26, compile sweep 24 pass.
+  NOT run on the #3380 head: these four.
 - Corpus comparison of the last fix (every stored part put in a second place is copied):
   7 of 2270 cells differ, all explained. Five are the edited fixture `part-writes`, two are
   `contained-part-rebuild` and `repeated-parts` on node, which now copy.
