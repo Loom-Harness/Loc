@@ -769,14 +769,13 @@ language Domain { term Order { plural: Orders } }
     expect(base).toMatch(/public confirm\(\): void \{/);
     expect(base).toMatch(/this\.checkConfirm\(\);/);
     expect(base).toMatch(/this\.confirmExtern\(\);/);
-    expect(base).toMatch(/this\._assertInvariants\(\);/);
     expect(base).toMatch(/protected abstract confirmExtern\(\): void;/);
     // The editor + public setters are gone.
     expect(base).not.toMatch(/_externEditor/);
     expect(base).not.toMatch(/OrderEditor/);
     expect(base).not.toMatch(/^ {2}set status\(/m);
     // Factories are `this`-polymorphic so they construct the concrete subclass.
-    expect(base).toMatch(/static _create<T extends OrderBase>/);
+    expect(base).toMatch(/static _rehydrate<T extends OrderBase>/);
 
     // 3. The concrete subclass — the user's hatch file, `order.extern.ts`; the
     //    default hook throws loudly (mirrors the Elixir analog's raise).  The

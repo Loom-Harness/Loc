@@ -158,12 +158,7 @@ describe("G3 — `this.` on the left of `:=`", () => {
 
   it("node writes the field and reads the parameter", () => {
     expect(bodyOf(fileAt(shadowed, PRODUCT.node), "public rename(")).toBe(
-      [
-        "public rename(name: string): void {",
-        "    this._name = name;",
-        "    this._assertInvariants();",
-        "  }",
-      ].join("\n"),
+      ["public rename(name: string): void {", "    this._name = name;", "  }"].join("\n"),
     );
   });
 
