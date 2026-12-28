@@ -118,9 +118,11 @@ describe("D1 — React router imports the module the page emitter wrote", () => 
 
     expect(dash).toContain("export default function OpsDashboard(");
     expect(invoices).toContain("export default function OpsBillingInvoices(");
-    expect(app).toContain('const OpsDashboard = React.lazy(() => import("./pages/ops/dashboard"))');
     expect(app).toContain(
-      'const OpsBillingInvoices = React.lazy(() => import("./pages/ops/billing/invoices"))',
+      'const OpsDashboard = pagePerPath(React.lazy(() => import("./pages/ops/dashboard")))',
+    );
+    expect(app).toContain(
+      'const OpsBillingInvoices = pagePerPath(React.lazy(() => import("./pages/ops/billing/invoices")))',
     );
   });
 });
@@ -210,9 +212,11 @@ describe("D6 — same-named pages across areas do not produce duplicate identifi
   it("React: distinct component identifiers", async () => {
     const files = await generateSystemFiles(DUPLICATE_NAME_ACROSS_AREAS(REACT));
     const app = files.get("web/src/App.tsx")!;
-    expect(app).toContain('const OpsDashboard = React.lazy(() => import("./pages/ops/dashboard"))');
     expect(app).toContain(
-      'const FinanceDashboard = React.lazy(() => import("./pages/finance/dashboard"))',
+      'const OpsDashboard = pagePerPath(React.lazy(() => import("./pages/ops/dashboard")))',
+    );
+    expect(app).toContain(
+      'const FinanceDashboard = pagePerPath(React.lazy(() => import("./pages/finance/dashboard")))',
     );
     const imports = app.split("\n").filter((l) => l.startsWith("import "));
     expect(new Set(imports).size).toBe(imports.length);
@@ -281,7 +285,7 @@ describe("area-less pages keep their pre-existing identifiers", () => {
     expect(files.has("web/src/pages/dashboard.tsx")).toBe(true);
     expect(files.has("web/e2e/pages/dashboard.ts")).toBe(true);
     expect(files.get("web/src/App.tsx")!).toContain(
-      'const Dashboard = React.lazy(() => import("./pages/dashboard"))',
+      'const Dashboard = pagePerPath(React.lazy(() => import("./pages/dashboard")))',
     );
   });
 });

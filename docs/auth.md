@@ -2738,6 +2738,28 @@ after a sign-out in another tab; a tab notices at its next request. With the
 app says that it could not reach the server and offers to try again. A tenant
 chosen in the [tenant switcher](language-reference/15-ui-pages-structure.md#the-tenant-switcher)
 is dropped when a different user signs in on the tab.
+
+Every tab of a browser shares the session cookie, so each page says whose it is.
+A node backend with an `auth { oidc }` block names the session's user, and their
+home tenant, on `/auth/me`; the React app sends that back with every request, and
+the backend refuses one whose session is now another user's:
+
+```http
+POST /api/customers                      # the page was opened by Ann,
+X-Session-User: ann                      # Bob has signed in in another tab
+401 Unauthorized
+X-Session-User: bob
+```
+
+The page then starts over as the user who is signed in. It also asks when another
+tab signs in, when it gets the focus and when the back button restores it. The
+same user signing in again changes nothing. The header grants nothing, and a
+caller that sends none is judged by its token alone.
+
+A live event stream names the user in its address (`?sessionUser=`), so it is
+refused when it reconnects under another session. A stream that is already open
+runs until the page starts over. A link the browser follows itself, such as a
+file download, carries no such name and answers as the user who is signed in.
 <!-- gate: `test/harness/fake-oidc.test.ts` -->
 
 ### Requests from another origin's page

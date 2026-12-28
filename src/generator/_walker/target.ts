@@ -629,6 +629,8 @@ export interface VariantMatchArm {
   /** The arm's already-rendered body statements (each `;`-terminated, via the
    *  shared `emitStmt` — state writes / navigate / …). */
   body: readonly string[];
+  /** The variant crosses as `{ type, value }`: the binding is its `value`. */
+  carried?: true;
 }
 
 /** Everything the shared walker-core resolves for a `variant-match` StmtIR —
@@ -647,6 +649,9 @@ export interface VariantMatchSpec {
   /** Already-rendered arguments spliced into `<mutationVar>.mutateAsync(<args>)`
    *  — the op's request payload built from the awaited call's args (or `{}`). */
   mutateArgs: string;
+  /** What the write is about, for a target that sends it through a draft
+   *  (`<mutationVar>.press(<mutateTarget>).send(<mutateArgs>)`). */
+  mutateTarget?: string;
   /** The op's `or`-union response type name (`PlaceOrderOrderResponse`) — the
    *  discriminated union the frontend api-module emits, which the page-shell has
    *  been told to import.  A statically-typed target (TSX) annotates `result`
@@ -669,6 +674,10 @@ export interface VariantMatchSpec {
   /** The operation answers nothing: the `Ok` arm's statements, run when the
    *  write succeeds, and `elseBody` when it is refused.  No result is read. */
   okBody?: readonly string[];
+  /** The write answers one plain value: the arm binds it, at `path` on what the
+   *  mutation answers.  `absent`: the value may be missing, which `else`
+   *  answers. */
+  answer?: { path: string; absent: boolean };
   /** The ui takes new rendering: an arm runs only for the failure it names. */
   live?: boolean;
 }
@@ -779,6 +788,17 @@ export interface WalkerTarget {
    *  `assign(socket, :step, value)` form.  `value` is already
    *  rendered via `renderExpression`. */
   renderStateWrite(ref: StateRef, value: string): string;
+
+  /** The value a state has while an action runs, for a state planned as a cell
+   *  (`state-now.ts`). */
+  renderStateNow?(name: string): string;
+
+  /** A change of a state from its own current value, bound to the state's name
+   *  in `value`. */
+  renderStateUpdate?(name: string, value: string): string;
+
+  /** The value a store's field has while an action runs. */
+  renderStoreFieldNow?(ref: { storeName: string; field: string }): string;
 
   /** Render a write to a MULTI-SEGMENT state target (`order.shipping.zip
    *  := v`, `cart.items += x`).  `segments` is the full dotted path (its

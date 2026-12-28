@@ -347,6 +347,18 @@ export const LogEvents = {
     level: "warn",
     fields: ["tenant_context", "delivery_id", "event_type"],
   },
+  /** The operator put a parked delivery with no tenant back for the relay. */
+  parkedDeliveryRetried: {
+    event: "parked_delivery_retried",
+    level: "warn",
+    fields: ["delivery_id", "database", "event_type", "listener"],
+  },
+  /** The operator discarded a parked delivery with no tenant, for good. */
+  parkedDeliveryDiscarded: {
+    event: "parked_delivery_discarded",
+    level: "warn",
+    fields: ["delivery_id", "database", "event_type", "listener"],
+  },
   /** The tenant purge job ran without `--confirm`: what it would delete from one
    *  database.  Fields as on `tenantPurged`. */
   tenantPurgePlanned: {

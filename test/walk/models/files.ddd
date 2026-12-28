@@ -1,0 +1,16 @@
+system Fl {
+  roles { hr, staff }
+  user { id: string role: string permissions: string[] tenantId: string }
+  auth { enforcement: opt provider: keycloak claims: { permissions: "realm_access.roles" } }
+  subdomain S { context C has handlers {
+    aggregate Paper has crud { title: string  file: File  extra: File?  derived display: string = title }
+    policy { read Paper requires currentUser.role == hr }
+  } }
+  api Api has routes(of: S)
+  ui Web has pages(of: [Api]), home { }
+  storage fs { type: localDisk } resource fl { for: C, kind: objectStore, use: fs }
+  storage pg { type: postgres } resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st, fl] serves: Api port: 4000 auth: required }
+  deployable w { platform: web targets: d ui: Web { Api: d } design: shadcn port: 4001 auth: ui }
+}
+language Domain { term Paper { plural: Papers } }

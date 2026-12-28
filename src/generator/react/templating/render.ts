@@ -44,8 +44,7 @@ export function renderTheme(t: ThemeIR | undefined, pack: LoadedPack): string {
   return pack.render("theme", prepareThemeVM(t));
 }
 
-/** Render `src/App.tsx` — routing + provider chain + sidebar — and say whether it
- *  imports `src/lib/page-per-path.tsx`. */
+/** Render `src/App.tsx` — routing + provider chain + sidebar. */
 export function renderAppShell(
   aggs: readonly import("./preparers/app-shell.js").AppShellAggregate[],
   workflows: readonly { readonly name: string }[],
@@ -131,7 +130,7 @@ export function renderAppShell(
   /** The ui places a tenant switcher: the root re-renders when the tab's tenant
    *  changes, so the links that carry it follow. */
   tenantSwitchable = false,
-): { app: string; importsPagePerPath: boolean } {
+): string {
   const vm = prepareAppShellVM(
     aggs,
     workflows,
@@ -150,10 +149,11 @@ export function renderAppShell(
     uiPages,
     localeSwitchable,
     subframes?.routes ?? [],
-    !isBuiltinFrozenPack(pack.manifest?.name),
   );
   const app = pack.render("app-shell", {
     hasRealtimeHandlers,
+    // `page-per-path.ts`; a frozen pack keeps a page mounted across records.
+    pagesPerPath: !isBuiltinFrozenPack(pack.manifest?.name),
     ...vm,
     ...(tenantSwitchable
       ? {
@@ -197,13 +197,10 @@ export function renderAppShell(
       (subframes?.layouts ?? []).some((l) => l.usesNavigate),
     routerPackage: ROUTER_PACKAGE,
   });
-  return {
-    app: unshadowPages(
-      app,
-      vm.lazyPages.map((p) => p.specifier),
-    ),
-    importsPagePerPath: vm.importsPagePerPath ?? false,
-  };
+  return unshadowPages(
+    app,
+    vm.lazyPages.map((p) => p.specifier),
+  );
 }
 
 /** Render `src/main.tsx` — provider chain + React-Query client.

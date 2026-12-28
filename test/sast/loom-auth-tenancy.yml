@@ -6,11 +6,11 @@
 # `.github/workflows/sast-generated.yml`).  Two rule families:
 #
 #   forbidden — a hit is a finding; the harness fails on any hit not triaged in
-#               `test/sast/triage.ts` (and on a triage row no hit matches);
+#               `test/sast/registers.ts` (and on a triage row no hit matches);
 #   required  — the pattern MUST fire on every backend of a fixture that carries
 #               the feature (metadata.required-when); zero hits is the finding.
 #
-# Every rule is proved by the harness on every run: `test/sast/seeds.ts` re-seeds
+# Every rule is proved by the harness on every run: `test/sast/registers.ts` re-seeds
 # the historical defect each rule exists for into a COPY of the emitted tree and
 # asserts the rule names it.  The two tenancy rules re-find the two historical
 # leaks the authz missions name — F2-ADP-1 (#2668 wave 1: `ignoring *` lifting
@@ -43,11 +43,11 @@ rules:
       A query-time aggregation (count/sum/avg/min/max) reads a table with no
       tenant floor — a cross-tenant COUNT/SUM (audit A1,
       `projection-agg-filters`).  The floor is the aggregate's read-scope helper
-      (`<agg>Scope()`, <ctx>/read-scopes.ts), or a `tenantId` conjunct, ANDed into
+      (`<agg>Scope()`, host/read-scopes.ts), or a `tenantId` conjunct, ANDed into
       the same read; a helper call that drops `tenantOwned` / `tenancy` / `*`
       is no floor.
     paths:
-      include: ["**/host/query-projections.ts"]
+      include: ["**/host/query-projections.store.ts"]
     pattern-regex: '^(?![^\n]*(?:tenantId|\b\w+Scope\((?![^)\n]*(?:tenantOwned|tenancy|"\*"))))[^\n]*\.select\(\{[^\n]*\b(?:count|sum|avg|min|max)\([^\n]*\.from\(schema\.\w+\)'
     metadata: { family: forbidden, leak: A1 }
 

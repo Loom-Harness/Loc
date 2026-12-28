@@ -2,9 +2,9 @@
 {{indent}}<form onSubmit={form.handleSubmit(async (values) => {{{submitBody}}})}{{{testidAttr}}}>
 {{innerIndent}}<div className="flex flex-col gap-4">
 {{#each fieldHtmls}}{{../deepIndent}}{{{this}}}
-{{/each}}{{deepIndent}}<FormFailure error={form.formState.errors.root?.submit} testid="{{errorTestid}}" />
+{{/each}}{{deepIndent}}<FormFailure error={form.formState.errors.root?.submit} testid="{{errorTestid}}"{{#if earlierHref}} href={ {{{earlierHref}}} }{{/if}} />
 {{deepIndent}}<div className="mt-4 flex justify-end gap-2">
-{{deeperIndent}}<Button type="submit" disabled={ {{submitPendingExpr}} } data-testid="{{submitTestid}}">{{{submitLabel}}}</Button>
+{{deeperIndent}}<Button type="submit" disabled={ {{submitPendingExpr}} || form.formState.isSubmitting } data-testid="{{submitTestid}}">{{{submitLabel}}}</Button>
 {{deepIndent}}</div>
 {{innerIndent}}</div>
 {{indent}}</form>

@@ -43,14 +43,16 @@ describe("React canonical-destroy → useDelete hook", () => {
     const mod = files.get("web/src/api/widget.ts");
     expect(mod, "widget.ts api module should be emitted").toBeDefined();
     expect(mod).toContain("export function useDeleteWidget()");
-    expect(mod).toContain("await api.delete(`/widgets/${pathSegment(id)}`);");
+    expect(mod).toContain("await api.delete(`/widgets/${pathSegment(to.id)}`, headers);");
   });
 
   it("adds the api.delete helper to the shared client", async () => {
     const files = await generateSystemFiles(withPlurals(FIXTURE));
     const client = files.get("web/src/api/client.ts");
-    // Routes through `request` — same shape as get/post.
-    expect(client).toContain('delete: (path: string) => request(path, { method: "DELETE"');
+    // A write goes out under a key, as `post` does.
+    expect(client).toMatch(
+      /delete: \(path: string, headers\?: .*\n.*method: "DELETE", headers: \{ \[ATTEMPT_KEY\]: attemptKey\(\)/,
+    );
   });
 
   it("does NOT emit useDelete for a plain aggregate (gating)", async () => {

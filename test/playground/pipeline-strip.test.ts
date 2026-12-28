@@ -6,6 +6,7 @@ import {
   describePendingMigration,
 } from "../../web/src/layout/pending-migration.js";
 import { deriveStages, nextStage, type StageInputs } from "../../web/src/layout/pipeline-stages.js";
+import { pipelineReducer } from "../../web/src/pipeline/reducer.js";
 import { initialPipelineState, type PipelineState } from "../../web/src/pipeline/state.js";
 
 // The pipeline strip's state derivation (M-T8.16 slice 1) — the pure half of
@@ -96,6 +97,26 @@ describe("deriveStages", () => {
     const s = byId(inputs({ errorCount: 1, pipeline: { generating: true } }));
     expect(s.generate).toMatchObject({ state: "running", enabled: false });
     expect(nextStage(deriveStages(inputs({ pipeline: { bundling: true } })))).toBeNull();
+  });
+
+  it("a Bundle click waiting for the running Generate shows as running, not idle", () => {
+    const state = pipelineReducer(
+      { ...initialPipelineState, generating: true },
+      { type: "BUNDLE_QUEUED" },
+    );
+    const during = inputs({
+      generateSuccess: generated,
+      generateResult: generated,
+      pipeline: state,
+    });
+    expect(byId(during).bundle).toMatchObject({ state: "running", enabled: false });
+
+    // Generate landed and no bundle follows (it failed, or the project changed).
+    const after = pipelineReducer(state, { type: "BUNDLE_UNQUEUED" });
+    expect(byId(inputs({ ...during, pipeline: after })).bundle).toMatchObject({
+      state: "idle",
+      enabled: true,
+    });
   });
 
   it("a failed generate is failed with its error count", () => {

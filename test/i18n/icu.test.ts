@@ -180,6 +180,10 @@ describe("pseudoLocalize (en-XA)", () => {
     expect(validateTranslation("Use '{x}' don''t {name}", out, "en")).toEqual([]);
   });
 
+  it("leaves the apostrophe of a text without placeholders single", () => {
+    expect(pseudoLocalize("Couldn't load")).toMatch(/^\[[^']+'[^']+\]$/);
+  });
+
   it("leaves a message that is not valid ICU alone", () => {
     expect(pseudoLocalize("broken {")).toBe("broken {");
   });

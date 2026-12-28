@@ -361,6 +361,8 @@ describe("pack-render reachability — static", () => {
     // …and the guarded arm is found, not folded into the unguarded set.
     // `primitive-dropdown` is probed while frontends roll the menu button out.
     expect([...guarded].sort()).toEqual([
+      // Falls back to the plain text input.
+      "field-input-json",
       "primitive-dropdown",
       "primitive-modal-controlled",
       // A pack without a pager of its own gets the target's plain one.

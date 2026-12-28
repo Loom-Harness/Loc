@@ -1,0 +1,9 @@
+system S {
+  user { id: guid  admin: bool }
+  subdomain D { context C has handlers {
+    enum St { Open, Shut }
+    aggregate Seat has crud { name: string  open: bool  st: St  operation go() { } operation x() requires currentUser.admin { } }
+    
+  } }
+}
+language Domain { term Seat { plural: Seats } }

@@ -5,6 +5,8 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.store-current-user-unbound":
+    "15-ui-pages-structure.md#store--shared-client-state-with-a-lifetime",
   "loom.store-init-not-constant":
     "15-ui-pages-structure.md#store--shared-client-state-with-a-lifetime",
 };

@@ -411,8 +411,8 @@ On `platform: node`, every command a deployable with a database serves is dedupe
 | --- | --- |
 | the same request | the first status and body; nothing runs again |
 | a different method, path, query or body | 422 |
-| another caller | 403 |
-| while the first is still running, however long that takes | 409 |
+| another caller | 403 `problem.request-key-taken` |
+| while the first is still running, however long that takes | 409 `problem.request-running` |
 
 A request without the header runs as usual. A 5xx or a 429 answer releases the key, so a retry runs again. Keys are kept at least 24 hours. A running request renews its hold on the key; if its process dies, a retry takes the key over after 30 seconds. A request at `repeatable read` or `serializable` does not renew: one that runs longer than 30 seconds can lose the key to a retry; it is then rolled back, so the change is made once.
 

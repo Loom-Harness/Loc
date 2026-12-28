@@ -85,10 +85,13 @@ import { runListenerOnlyChecks } from "./listener-only.mjs";
 import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
 import { runFileAccessChecks } from "./file-access.mjs";
+import { reportChecks } from "./mikro-app.mjs";
+import { runPartOrderChecks } from "./part-order.mjs";
 import { runFileLinkChecks } from "./file-link.mjs";
 import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
 import { runWorkflowStartAnswerChecks } from "./workflow-start-answer.mjs";
+import { runCronTickChecks } from "./cron-tick.mjs";
 import { closeFastHost, compareFastRun, comparesFast, FAST_CASES, runFastRunChecks } from "./fast-run.mjs";
 import { checkDealer, coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
@@ -240,7 +243,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, cal
 ${recorderPreamble()}
 ${MIGRATOR_IMPORT}
 ${SCHEMA_AGREEMENT_IMPORT}
-import { servedDocumentGaps } from ${J(join(HERE, "served-document.mjs"))};
+import { servedDocumentGaps } from ${J(join(REPO, "src/conformance/served-document.ts"))};
 import { loadApiTests } from ${J(join(REPO, "web/src/testing/run-api-tests.ts"))};
 import { createHarness, runTests } from ${J(join(REPO, "web/src/testing/harness.ts"))};
 import { computeVerification } from ${J(join(REPO, "src/verify/verification.ts"))};
@@ -493,9 +496,7 @@ async function runCase(c) {
         /export function createChannelTransports\b/.test(readFileSync(channelsPath, "utf8")) &&
         existsSync(bootPath)) ||
       relayBoot;
-    // A model whose tests move time runs its timers: they start in `bootApp`,
-    // with the in-process `cron:` loop (pg-boss needs a Postgres connection of
-    // its own, which PGlite cannot give it).
+    // A model whose tests move time runs its timers: they start in `bootApp`.
     const clockBoot = existsSync(join(deplDir, "platform", "test-clock.ts")) && existsSync(bootPath);
     // The operating-tenant switch gate reads the registry and writes the access
     // record through what `bootApp` binds (`registerOrgRegistry`,
@@ -720,6 +721,17 @@ if (runsCheck("eventlog-destroy")) {
 if (runsCheck("workflow-start-answer")) {
   process.stdout.write("\n▶ workflow-start-answer\n");
   const checks = await runWorkflowStartAnswerChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A `cron:` tick is claimed once per scheduled time, with its delivery rows (cron-tick.mjs).
+if (runsCheck("cron-tick")) {
+  process.stdout.write("\n▶ cron-tick\n");
+  const checks = await runCronTickChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -1081,6 +1093,14 @@ if (runsCheck("request-dedupe")) {
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The part-order checks (part-order.mjs): a part list reads back in the order
+// its parts were added, a few hundred times over and with its rows moved about,
+// which one `test e2e` block cannot do.
+if (runsCheck("part-order")) {
+  process.stdout.write("\n▶ part-order\n");
+  if (!reportChecks(await runPartOrderChecks())) deliveryFailed = 1;
 }
 
 // The file-access checks (file-access.mjs): who is answered an uploaded file,

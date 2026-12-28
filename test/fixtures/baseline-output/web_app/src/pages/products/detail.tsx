@@ -1,13 +1,13 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
-import { useParams, useNavigate, Link as RouterLink } from "react-router";
+import { useParams, Link as RouterLink } from "react-router";
+import { useNavigate } from "../../lib/page-per-path";
 import { ApiError } from "../../api/client";
 import { ProductResponse, UpdateProductRequest, type UpdateProductFormState, useUpdateProduct } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { FormFailure } from "../../lib/form-failure";
 import { KeyValueRow, MoneyValue } from "../../lib/format";
-import { showRefusalToast } from "../../lib/refusal-toast";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,26 +21,19 @@ import { useForm } from "react-hook-form";
 import { toast as sonnerToast } from "sonner";
 import { useProductById } from "../../api/product";
 import { useDeleteProduct } from "../../api/product";
-function UpdateProductDialog({ mutation, record }: { mutation: ReturnType<typeof useUpdateProduct>; record: ProductResponse }) {
-  const [open, setOpen] = useState(false);
-  // The version the form was filled from.  The page may load a newer one while
-  // the dialog is open.
-  const [filledFrom, setFilledFrom] = useState(record.rowVersion);
+function UpdateProductDialog({ mutation, id, record }: { mutation: ReturnType<typeof useUpdateProduct>; id: string; record: ProductResponse }) {
+  // What the open dialog sends; there is none while it is closed.
+  const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
   const form = useForm<UpdateProductFormState, unknown, UpdateProductRequest>({
     resolver: zodResolver(UpdateProductRequest),
     defaultValues: { sku: record.sku, price: { ...record.price } },
   });
+  const setOpen = (opening: boolean) => {
+    if (opening) form.reset({ sku: record.sku, price: { ...record.price } });
+    setDraft(opening ? mutation.begin({ id, rowVersion: record.rowVersion }) : undefined);
+  };
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(opening) => {
-        if (opening) {
-          form.reset({ sku: record.sku, price: { ...record.price } });
-          setFilledFrom(record.rowVersion);
-        }
-        setOpen(opening);
-      }}
-    >
+    <Dialog open={draft !== undefined} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="default" data-testid="products-op-update">{t("Products.Product.op.update", "Update")}</Button>
       </DialogTrigger>
@@ -51,9 +44,9 @@ function UpdateProductDialog({ mutation, record }: { mutation: ReturnType<typeof
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(async (values) => {
+              if (!draft) throw new Error("a closed dialog has nothing to send");
               try {
-                if (record.rowVersion !== filledFrom) throw new ApiError(409, "Conflict");
-                await mutation.mutateAsync(values);
+                await draft.send(values);
                 sonnerToast.success(t("chrome.operationDone", "Done"));
                 setOpen(false);
               } catch (e) {
@@ -131,7 +124,7 @@ function UpdateProductDialog({ mutation, record }: { mutation: ReturnType<typeof
               <FormFailure error={form.formState.errors.root?.submit} testid="products-op-update-error" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("chrome.cancel", "Cancel")}</Button>
-                <Button type="submit" disabled={mutation.isPending} data-testid="products-op-update-submit">{t("Products.Product.op.update", "Update")}</Button>
+                <Button type="submit" disabled={mutation.isPending || form.formState.isSubmitting} data-testid="products-op-update-submit">{t("Products.Product.op.update", "Update")}</Button>
               </div>
             </div>
           </form>
@@ -142,11 +135,11 @@ function UpdateProductDialog({ mutation, record }: { mutation: ReturnType<typeof
 }
 
 export default function ProductDetail() {
-  const { id } = useParams<{ id: string }>();
+  const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const product = useProductById(id);
   const deleteProduct = useDeleteProduct();
-  const update = useUpdateProduct(id ?? "");
+  const update = useUpdateProduct();
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="products-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
@@ -181,11 +174,10 @@ export default function ProductDetail() {
               </div></CardContent>
             </Card>
             <div className="flex flex-row items-center gap-2">
-              <UpdateProductDialog mutation={ update } record={ product.data! } />
+              <UpdateProductDialog mutation={ update } id={ id ?? "" } record={ product.data! } />
     
             </div>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) void deleteProduct.mutateAsync(id ?? "").then(() => { navigate("/products"); }, showRefusalToast); }} disabled={deleteProduct.isPending} aria-busy={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
-    
+            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) deleteProduct.click({ id: id ?? "" }, undefined, () => { navigate("/products"); }); }} disabled={deleteProduct.isPending} aria-busy={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
           </div>
         ) }
       </>

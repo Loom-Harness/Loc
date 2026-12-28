@@ -26,6 +26,7 @@ import { modelTextContextOf } from "../../ir/util/model-text-owner.js";
 import {
   clientActionGates,
   isPermissionQueryOp,
+  maskedWrites,
   operationFormParams,
 } from "../../ir/util/op-gates.js";
 import { isPagedAllRead } from "../../ir/util/paged-all.js";
@@ -64,9 +65,10 @@ export function walkerModelOf(opts: {
  *  its own preconditions; given no `agg`, its preconditions alone. */
 function walkerOperationOf(
   op: OperationIR,
-  agg?: Pick<AggregateIR, "name" | "invariants" | "capabilities">,
+  agg?: Pick<AggregateIR, "name" | "invariants" | "capabilities" | "fields">,
 ): WalkerOperation {
   const clientGates = clientActionGates(op);
+  const masked = agg ? maskedWrites(agg, op) : [];
   return {
     name: op.name,
     baseName: `${upperFirst(op.name)}${agg?.name ?? ""}`,
@@ -79,6 +81,7 @@ function walkerOperationOf(
     // fact the contract path reads off the api surface.
     gated: isPermissionQueryOp(op),
     ...(clientGates ? { clientGates } : {}),
+    ...(masked.length > 0 ? { maskedWrites: masked } : {}),
     invariants: operationWireInvariants(agg, op),
   };
 }

@@ -371,6 +371,8 @@ import {
   jobEntries,
   type OpsJobs,
   renderJobDatabases,
+  renderParkedJob,
+  renderParkedStore,
   renderPurgeAuditJob,
   renderPurgeStore,
   renderPurgeTenantJob,
@@ -1180,16 +1182,22 @@ function ownsIntervalTimers(system: { deployable: DeployableIR; sys: SystemIR })
   return ownedTimerSources(system).some((ts) => ts.cadence.kind === "every");
 }
 
-/** The timer bookkeeping tables a clock reset clears: a period claimed in the
- *  moved clock's future would otherwise hold the timer back. */
-function claimedTimerTables(
+/** What a clock reset does to the timers' bookkeeping: a period or a scheduled
+ *  time claimed in the moved clock's future would otherwise hold the timer
+ *  back.  An `every:` claim is dropped, so the current period fires; a `cron:`
+ *  mark comes back to the wall clock, so no past time fires. */
+function timerClockResets(
   system: { deployable: DeployableIR; sys: SystemIR },
   tables: SystemTables,
 ): string[] {
   const timers = ownedTimerSources(system);
   return [
-    ...(timers.some((t) => t.cadence.kind !== "cron") ? [tables.ref("timer")] : []),
-    ...(anyTimerUsesCron(timers) ? [tables.ref("timerRuns")] : []),
+    ...(timers.some((t) => t.cadence.kind !== "cron")
+      ? [`delete from ${tables.ref("timer")}`]
+      : []),
+    ...(anyTimerUsesCron(timers)
+      ? [`update ${tables.ref("timerRuns")} set last_fired_at = now()`]
+      : []),
   ];
 }
 
@@ -1996,7 +2004,7 @@ export function generateTypeScriptForContexts(
       ...(usesWork ? { opensWork: true } : {}),
       ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
-        ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
+        ? { testClock: { timerResets: timerClockResets(system, systemTables) } }
         : {}),
       ...(system && (usesSettle(system.sys) || usesSendFaults(system.sys))
         ? {
@@ -2790,11 +2798,15 @@ export function generateTypeScriptForContexts(
     const histories = passHistories(chainPasses(system.sys, system.migrations ?? []));
     const all = databasesOf(system.sys, system.deployable);
     const aged = agedTables(histories);
-    if (!closable && aged.length === 0) return undefined;
+    // MikroORM keeps one outbox row per event and no tenant on it.
+    const parkedIn =
+      !usingMikro && system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
+    if (!closable && aged.length === 0 && parkedIn === undefined) return undefined;
     return {
       persistence: usingMikro ? "mikroorm" : "drizzle",
       databases: all,
       aged,
+      ...(parkedIn === undefined ? {} : { parkedIn }),
       ...(closable
         ? {
             tenant: {
@@ -2810,7 +2822,12 @@ export function generateTypeScriptForContexts(
     };
   })();
   if (jobs) {
-    writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    if (jobs.tenant || jobs.aged.length > 0)
+      writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    if (jobs.parkedIn) {
+      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parkedIn));
+      out.set(NODE_FILES.deadLettersJob, renderParkedJob());
+    }
     out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
     if (jobs.tenant) out.set(NODE_FILES.purgeTenant, renderPurgeTenantJob(jobs.tenant));
     if (jobs.aged.length > 0) out.set(NODE_FILES.purgeAudit, renderPurgeAuditJob());
@@ -2955,13 +2972,12 @@ export function generateTypeScriptForContexts(
         systemTables,
         usesTestClock(system.sys),
         authRequired,
-        usingMikro,
       ),
     );
     writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
     if (anyTimerUsesCron(ownedTimers)) {
-      out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
+      out.set(schedulerFile("cron-tick"), kitFile("node", schedulerFile("cron-tick")));
     }
     if (ownedTimers.some((t) => t.cadence.kind !== "cron")) {
       out.set(schedulerFile("interval-tick"), kitFile("node", schedulerFile("interval-tick")));
@@ -3302,8 +3318,6 @@ function projectPackageJson(
     : { ...pins.dependencies };
   const devDependencies = {
     ...(mikro ? { ...devDepsNoDrizzle } : { ...pins.devDependencies }),
-    // pg-boss (the durable cron-timer store, scheduling.md) ships its
-    // own types, so no @types devDep is needed for the timer path.
     // Types for the amqplib broker dep — devDep so the
     // generated project's `tsc --noEmit` resolves `import amqp from "amqplib"`.
     ...(opts.withRabbitChannels ? { "@types/amqplib": "0.10.8" } : {}),
@@ -3356,11 +3370,9 @@ function projectPackageJson(
           // OIDC token verification (D-AUTH-OIDC) — jose owns JWKS fetch +
           // signature/claims validation in the generated verifier.
           ...(opts.withOidc ? { jose: JOSE_VERSION } : {}),
-          // Durable timer scheduler (scheduling.md) — pg-boss runs
-          // cron: timers as Postgres-backed durable jobs (single-fire + retry);
-          // cron-parser computes the previous boundary for the coalesce-once
-          // catch-up.  An `every:`-only deployable needs neither (in-process).
-          ...(opts.withCronTimers ? { "pg-boss": "12.38.0", "cron-parser": "5.10.2" } : {}),
+          // cron-parser reads a `cron:` timer's scheduled times; an
+          // `every:`-only deployable needs no dependency.
+          ...(opts.withCronTimers ? { "cron-parser": "5.10.2" } : {}),
           // Broker transport — ioredis (MIT, design §6a)
           // speaks RESP to the compose-provisioned Valkey sidecar.
           ...(opts.withRedisChannels ? { ioredis: "5.11.1" } : {}),
@@ -3761,7 +3773,7 @@ function indentBlock(text: string): string {
  *
  * `opts` carries the browser's answers, each defaulting to the deployed
  * behaviour: `infra: "in-process"` (no broker and no second Postgres connection — the
- * brokers become one in-memory transport and `cron:` timers run in-process),
+ * brokers become one in-memory transport),
  * and `channelTransport` (the seam an emulated broker plugs into).
  */
 function renderProjectBootTs(cfg: ProjectEntryConfig): string {
@@ -3906,6 +3918,16 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     cfg.dropsClosedOrgs
       ? `${T.dropClosedOrgs}(${dispatcher}${handle === undefined ? "" : `, ${handle}`})`
       : dispatcher;
+  // A tick goes out the way a command's events do: a durable one is captured
+  // in the outbox, a broker-bound one published.
+  const timerChain = (): string => {
+    const captured = outboxRelay
+      ? `${T.createOutboxDispatcher}(db, inProcessEvents)`
+      : "inProcessEvents";
+    return timerTicksOverBroker
+      ? `${T.channelPublishTee}(channelTransports, ${captured})`
+      : captured;
+  };
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
 const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
@@ -4027,15 +4049,10 @@ const stopOutboxRelay = (): void => {
 }${
   hasTimers
     ? `// Timer sources: infrastructure fires tick events on a
-// wall-clock cadence.  cron: timers run on pg-boss (durable, retried,
-// single-fire across replicas); every: timers run in-process under an
-// advisory lock.  \`infra: "in-process"\` runs both in this process alone:
-// no pg-boss (it opens its own Postgres connection) and no lock.
-const stopTimers = await ${T.startTimerScheduler}(db, ${
-        timerTicksOverBroker
-          ? `${T.channelPublishTee}(channelTransports, inProcessEvents)`
-          : "inProcessEvents"
-      }, { infra: opts.infra });
+// wall-clock cadence.  A tick is an ordinary event, raised once for its
+// scheduled time or period across replicas: a durable one is recorded in the
+// outbox, like a command's events.
+const stopTimers = await ${T.startTimerScheduler}(db, ${timerChain()});
 `
     : ""
 }`;
@@ -4119,8 +4136,8 @@ import { createApp } from "${NODE_MODULES.hostApp}";
  *  behaviour; a host with no broker or no second Postgres connection sets them. */
 export interface BootOptions {
   /** \`"external"\` (default): broker drivers from CHANNEL_*_URL and
-   *  pg-boss for \`cron:\` timers.  \`"in-process"\`: one in-memory transport for
-   *  every channel binding and an in-process \`cron:\` loop — no durability,
+   *  timers over the database.  \`"in-process"\`: one in-memory transport for
+   *  every channel binding — no durability,
    *  no retry, no cross-replica single-fire. */
   infra?: "external" | "in-process";${
     cfg.databases

@@ -96,6 +96,9 @@ export const messages = {
     `'${p.name}' is a field, and a test runs outside any instance. Read it from the value you built: 'x.${p.name}'.`,
   "loom.unknown-name#not-a-value": (p: { name: unknown; what: unknown }) =>
     `'${p.name}' names ${p.what}, which is not a value. Read a row of it, or name the value you mean.`,
+  "loom.unknown-name#date-call":
+    "`date(…)` is no function: a date is not written out in an expression. Take it as a parameter " +
+    "or a field, or reckon from `today()` (`today().addDays(30)`).",
   "loom.unknown-name#not-callable": (p: { name: unknown; what: unknown }) =>
     `'${p.name}' names ${p.what}, not a function. Write it without the parentheses, or call a function.`,
   "loom.duplicate-declaration": (p: { ctx: unknown; kind: unknown; name: unknown }) =>
@@ -204,6 +207,9 @@ export const messages = {
     `Loom resolves a bare value from the SITE's type (a field or parameter default, a ':=' target, ` +
     `either side of a comparison); nothing here supplies one, and guessing would compile to a ` +
     `comparison between two different enums.`,
+  "loom.ambiguous-value-object": (p: { name: unknown; contexts: unknown; spellings: unknown }) =>
+    `'${p.name}' is a value object of several contexts (${p.contexts}). ` +
+    `Name the context: ${p.spellings}.`,
   "loom.scaffold-unexpanded": (p: { name: unknown }) =>
     `un-expanded scaffold primitive '${p.name}' — the scaffold macro could not resolve its ` +
     `target aggregate or workflow; check that the referenced symbol exists in the ` +

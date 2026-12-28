@@ -47,7 +47,7 @@ const ELEMENT_BODY = `QueryView { of: Api.listItem(), data: rows => Text { "ok" 
 describe("QueryView branch in expression position", () => {
   it("a `For` data branch is fragment-wrapped so the page parses", async () => {
     const tsx = await pageFor(FOR_BODY);
-    expect(tsx).toContain("<>{item.data.items.map((r, rIdx) => (");
+    expect(tsx).toContain("<>{allItem.data.map((r, rIdx) => (");
     expect(tsx).toContain("))}</>");
     // The bare brace block in expression position is what did not parse:
     // `&& (` on one line followed by a line whose first non-space char is `{`.
