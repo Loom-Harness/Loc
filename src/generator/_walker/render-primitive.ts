@@ -62,6 +62,8 @@ export function takeDecimalImport(imports: ImportMap): boolean {
   return imports.delete(DECIMAL_MODULE);
 }
 
+export { addImportToMap };
+
 /** Register the `t` import on the page's import map.  Chrome rendered straight
  *  INTO THE PAGE resolves `t` against the page's own import block and must ask
  *  for it; the hoisted-child helpers in `i18n-emit.ts` deliberately do not. */

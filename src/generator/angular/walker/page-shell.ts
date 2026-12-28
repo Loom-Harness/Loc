@@ -22,8 +22,7 @@ import { renderGateExpr } from "../../_frontend/gate-expr.js";
 import { usesToastEffect } from "../../_frontend/toast-effect.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
-import { addImportToMap } from "../../_walker/name-from.js";
-import { I18N_MODULE } from "../../_walker/render-primitive.js";
+import { addImportToMap, I18N_MODULE } from "../../_walker/render-primitive.js";
 import {
   closeUsedActions,
   emitExpr,
