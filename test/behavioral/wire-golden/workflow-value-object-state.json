@@ -52,7 +52,7 @@
     {
       "seq": 3,
       "method": "POST",
-      "path": "/api/persons/{id}/call",
+      "path": "/api/persons/{id}/enrol",
       "status": 204,
       "body": ""
     },
@@ -314,7 +314,7 @@
     {
       "seq": 22,
       "method": "POST",
-      "path": "/api/persons/{id}/call",
+      "path": "/api/persons/{id}/enrol",
       "status": 422,
       "body": {
         "code": "problem.field-invalid",
@@ -326,7 +326,7 @@
             "pointer": "/contact"
           }
         ],
-        "instance": "/api/persons/{id}/call",
+        "instance": "/api/persons/{id}/enrol",
         "status": 422,
         "title": "Validation failed",
         "type": "about:blank"

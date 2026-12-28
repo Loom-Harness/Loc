@@ -105,8 +105,8 @@ export interface StartedInstance {
 }
 
 /** The start's early exit when `exists`: the reactors that continue the
- *  instance run in the start's transaction, or, when every reactor reads
- *  another key, the event is not this instance's. */
+ *  instance run in the start's transaction.  With none the event is skipped
+ *  and logged: a start never runs twice for one key. */
 function continueInstance(
   exists: string,
   started: StartedInstance,
@@ -125,7 +125,7 @@ function continueInstance(
     ...(runs.length > 0
       ? runs
       : [
-          `    ${storeLog("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+          `    ${storeLog(started.guarded ? "eventUnrouted" : "instanceStartSkipped", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
         ]),
     `    return;`,
     `  }`,
@@ -234,21 +234,12 @@ export function emitHandlerFn(
     const fresh = allocateLiteral(wf, ctx);
     const stateType = workflowStateType(wf);
     if (trigger === "create") {
-      // Load-or-allocate: a starter creates the instance if its key is new.
-      if (started.guarded) {
-        out.push(`  const __found = await __run.load(__key);`);
-        out.push(...continueInstance("__found", started, wf, eventName, paramName));
-        if (scoped) out.push(`  if (${legacy}) {`, `    ${unresumed}`, `  }`);
-        out.push(`  const state: ${stateType} = ${fresh};`);
-      } else if (scoped) {
-        out.push(`  const __found = await __run.load(__key);`);
-        out.push(`  if (!__found && (${legacy})) {`);
-        out.push(`    ${unresumed}`);
-        out.push(`  }`);
-        out.push(`  const state: ${stateType} = __found ?? ${fresh};`);
-      } else {
-        out.push(`  const state: ${stateType} = (await __run.load(__key)) ?? ${fresh};`);
-      }
+      // A start allocates the instance; a key that has one is left to the
+      // continuations.
+      out.push(`  const __found = await __run.load(__key);`);
+      out.push(...continueInstance("__found", started, wf, eventName, paramName));
+      if (scoped) out.push(`  if (${legacy}) {`, `    ${unresumed}`, `  }`);
+      out.push(`  const state: ${stateType} = ${fresh};`);
     } else {
       // Route-to-existing, else drop + log: a continuation needs a started
       // instance.  `requestLog()` resolves the request-bound logger (the
@@ -387,7 +378,7 @@ export function emitEventSourcedHandlerFn(
     );
     out.push(`    return;`);
     out.push(`  }`);
-  } else if (started.guarded) {
+  } else {
     out.push(...continueInstance("__stored.started", started, wf, eventName, paramName));
   }
   // `state` is read by the body's `this.<field>` refs (thisName: "state"); a

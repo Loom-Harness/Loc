@@ -19,6 +19,7 @@
 import { DATABASE_UNAVAILABLE } from "../../ir/plan/database-unavailable.js";
 import { REQUEST_KEY_TAKEN, REQUEST_RUNNING } from "../../ir/plan/effect-key.js";
 import { CONCURRENT_WRITE } from "../../ir/plan/refused-commit.js";
+import { WORKFLOW_STARTED } from "../../ir/plan/workflow-start.js";
 import {
   type FieldRejectionReason,
   fieldCode,
@@ -90,6 +91,7 @@ export const WIRE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
 export const LIVE_WIRE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   [DATABASE_UNAVAILABLE.code]: DATABASE_UNAVAILABLE.detail,
   [CONCURRENT_WRITE.code]: CONCURRENT_WRITE.text,
+  [WORKFLOW_STARTED.code]: WORKFLOW_STARTED.text,
   [REQUEST_RUNNING.code]: REQUEST_RUNNING.text,
   [REQUEST_KEY_TAKEN.code]: REQUEST_KEY_TAKEN.text,
 };

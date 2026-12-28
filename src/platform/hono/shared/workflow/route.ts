@@ -44,6 +44,7 @@ import {
 } from "../../../../ir/plan/workflow-request.js";
 import type { SendIR } from "../../../../ir/plan/workflow-sends.js";
 import type { WorkflowStart } from "../../../../ir/plan/workflow-start.js";
+import { WORKFLOW_STARTED } from "../../../../ir/plan/workflow-start.js";
 import type {
   EnrichedBoundedContextIR,
   ExprIR,
@@ -53,7 +54,7 @@ import type {
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
 import { commandBodyOptional } from "../../../../ir/util/command-body.js";
-import { workflowEmits } from "../../../../ir/util/walk.js";
+import { walkWorkflowStmtsDeep, workflowEmits } from "../../../../ir/util/walk.js";
 import { reasonPhrase } from "../../../../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
@@ -457,6 +458,44 @@ function answerInWrite({ wf, ctx, result, er, home, writePoint }: RouteFacts) {
     : undefined;
 }
 
+/** The statements that only read or refuse, and the blocks, which are what
+ *  they hold. */
+const EFFECT_FREE: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
+  "precondition",
+  "requires",
+  "not-found",
+  "fail",
+  "expr-let",
+  "repo-let",
+  "repo-run",
+  "history-let",
+  "event-stream-let",
+  "instance-let",
+  "projection-let",
+  "if",
+  "if-let",
+  "variant-match",
+  "for-each",
+  "with-tenant",
+  "with-user",
+] as const);
+
+/** True when `st`, or a statement anywhere inside it, does more than read and
+ *  refuse. */
+function hasEffect(st: WorkflowStmtIR): boolean {
+  let effect = false;
+  walkWorkflowStmtsDeep(st, (inner) => {
+    if (!EFFECT_FREE.has(inner.kind)) effect = true;
+  });
+  return effect;
+}
+
+/** A command start of a key that has an instance changes nothing: it is
+ *  refused.  The answer names the key only on the start's own route, where the
+ *  caller sent it; a `send` may hold one the caller never saw. */
+const refuseStarted = (wf: WorkflowIR, key: string | undefined): string =>
+  `throw new ${T.DisallowedError}(\`workflow ${wf.name} already has an instance${key === undefined ? " for this key" : ` for \${${key}}`}\`, ${JSON.stringify(WORKFLOW_STARTED.code)});`;
+
 /** The body's statements and its one write, in the plan's order.  The
  *  transaction callback closes at the commit; only the spelling of each step is
  *  Hono's. */
@@ -515,12 +554,15 @@ function routeWrites(r: RouteFacts): string[] {
   head.push(...stores.open(repos, bodyInd));
   if (corrParam) {
     const fresh = allocateLiteral(wf, ctx, { keyExpr: corrParam.name });
+    // The load holds the instance to the end of the transaction
+    // (`createHoldsTransaction`), so of two first starts one is refused.
     head.push(
-      `${bodyInd}const state: ${workflowStateType(wf)} = (await ${run}.load(${corrParam.name})) ?? ${fresh};`,
+      `${bodyInd}const __started = (await ${run}.load(${corrParam.name})) !== undefined;`,
+      `${bodyInd}const state: ${workflowStateType(wf)} = ${fresh};`,
     );
   } else if (streamParam) {
     head.push(
-      `${bodyInd}const { state } = await ${run}.load(${streamKey});`,
+      `${bodyInd}const { state, started } = await ${run}.load(${streamKey});`,
       `${bodyInd}void state;`,
     );
   }
@@ -562,10 +604,35 @@ function routeWrites(r: RouteFacts): string[] {
   const chunks = [...reads, ...rest];
   const from = r.counted.gates;
   const mid = Math.max(from, reads.length);
+  // The refusal of a start whose key has an instance: after the gates, so a
+  // caller who may not start learns nothing about it, and before any effect.
+  // An outside call may be bound by a `let`, so the expressions are asked too.
+  const goesOutside = (st: WorkflowStmtIR): boolean =>
+    outsideEffects(
+      { statements: [st] },
+      { contexts: [ctx], commitsApart: (send) => leavesDatabase(r, send) },
+    ).length > 0;
+  const effectAt = wf.statements.findIndex(
+    (st, i) => i >= from && (hasEffect(st) || goesOutside(st)),
+  );
+  const refuseAt = Math.max(mid, effectAt < 0 ? wf.statements.length : effectAt);
+  const refusal =
+    corrParam || streamParam
+      ? [
+          `${ind}if (${corrParam ? "__started" : "started"}) ${refuseStarted(wf, dispatch ? undefined : corrParam ? corrParam.name : streamKey)}`,
+        ]
+      : [];
   pushRouteFragment(r, chunks.slice(from, mid), wf.statements.slice(from, mid));
-  pushRouteFragment(r, chunks.slice(mid), wf.statements.slice(mid));
+  pushRouteFragment(r, chunks.slice(mid, refuseAt), wf.statements.slice(mid, refuseAt));
+  pushRouteFragment(r, chunks.slice(refuseAt), wf.statements.slice(refuseAt));
   const written = [...renderPostBody(inner, leaves), ...renderPostBody(committed, leaves)];
-  const statements = [...rest.flat(), ...carried.tail];
+  const split = refuseAt - reads.length;
+  const statements = [
+    ...rest.slice(0, split).flat(),
+    ...refusal,
+    ...rest.slice(split).flat(),
+    ...carried.tail,
+  ];
   return [
     ...head,
     ...carried.head,
