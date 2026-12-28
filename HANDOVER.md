@@ -1,34 +1,32 @@
 # Handover: generated node + React code reads as if a person wrote it (#7449, #7747)
 
-State of 27 December 2026, 23:20 UTC. The full split of now, later and not worth it is the claim comment on #7449.
+State of 28 December 2026, 02:29 UTC. The full split of now, later and not worth it is the claim comment on #7449.
 
 ## Branches (all pushed, `main` @ ebccb4adb3 merged in, none on a train yet)
 
 | Order | Branch | Head | What |
 |---|---|---|---|
 | 1 | `claude/7449-checked-int` | 67bfcac629 | `checkedInt` / `checkedLong` in `kernel/integers.ts` replace the inline overflow function |
-| 2 | `claude/7449-error-answers` (contains 1) | ed77aec42a | the api's routers share `platform/error-answers.ts`; `sqlState(err)` in kit file `platform/sqlstate.ts` |
-| 3 | `claude/7449-react-shared` (on `main`) | daa58b549a | `lib/enums.ts` (label function and value list per enum) and `lib/sort-header.tsx`, React on shadcn only |
+| 2 | `claude/7449-error-answers` (contains 1) | b4d399b6c1 | the api's routers share `platform/error-answers.ts`; `sqlState(err)` in kit file `platform/sqlstate.ts` |
+| 3 | `claude/7449-react-shared` (on `main`) | 96307d559f | `lib/enums.ts` (label function and value list per enum) and `lib/sort-header.tsx`, React on shadcn only |
 
-2 and 3 merge without conflict. FIX1 takes the branches; nothing has been handed over yet. Ask the coordinator whether FIX1 still does.
+2 and 3 merge without conflict. FIX1 is archived, so the coordinator picks the train.
 
 ## Proven
 
-On both branches merged, **before** `main` with train R (#8959) came in:
-- Booted node suite on PGlite: no failed check, 425 wire results match. The first run stopped at `file-access` (no Docker); that case and the ones after it passed in a second run.
-- Frontend comparison: 75 of 764 cells differ, all in apps on React with shadcn. Frozen-output lock passes.
-- Node corpus: no router that serves a route gains or loses an error case (463 routers, 5,854 routes), so no status changes.
+On both branches merged, with `main` @ ebccb4adb3 in, unless said otherwise:
+- Strict compile sweep (`npm run test:tsc-corpus`): 454 of 454 pass.
+- Booted node suite: 4,357 passed, 0 failed; 440 wire results match.
+- Booted MikroORM suite: 2,752 passed, 0 failed, 36 listed expected failures.
+- Fast suite, in twelve parts: every test passes except four; those that failed read text that had moved, and are fixed and pass.
+- `tsc -b`, the test typecheck and lint.
+- Mutation proof: five seeded defects (SQLSTATE cause, the integer module and `checkedLong` written when unused, unused enum labels, `ariaSort` shadowing) each fail the test that names them.
+- Before `main` came in: frontend comparison, 75 of 764 cells differ, all in apps on React with shadcn. Node corpus, no router that serves a route gains or loses an error case (463 routers, 5,854 routes), so no status changes.
 
-**After** merging `main`:
-- `tsc -b`, the test typecheck, and 602 tests: kit, `_expr`, the shared React names, source map, module-state and frozen-emitter censuses.
+## Not proven
 
-## Not proven, do this first
-
-- **Strict compile sweep** (`npm run test:tsc-corpus`): cut off after two hours without a result. Only the storefront web app was typechecked by hand, and its api was not.
-- **MikroORM booted suite:** stopped before the end, on the tree before the merge. 141 wire results matched. The two cases that failed, `erase-closed-tenant` and `listener-cause`, are listed expected failures (#6867).
-- **Fast suite:** shards 1 to 6 of 8 ran before the merge. They failed 13 tests. 12 are fixed on the branches (11 read text that had moved, one was a module-level cache I removed); `playground-feature-examples` (`erp/main.ddd`) was a timeout under load and passed alone. Shards 7 and 8 and the four corpus shards have no result.
-- Nothing booted was repeated after train R came in.
-- No mutation proof was run for the new tests.
+- The browser suites and the compose suites were not run; the queue or a train has to.
+- After the four test fixes, only the three changed test files were run again. No compiler source changed after the runs above.
 
 ## Decided (ARCHLEAD, 27 December)
 
