@@ -93,6 +93,7 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
   ),
   // -- tenantOwned / tenantRegistry -----------------------------------------
   "src/ir/plan/ref-scope.ts#refScopeOf#hasTenantOwned": tenantOwned("The ref-scope plan"),
+  "src/ir/plan/ref-scope.ts#ownedByTenant#hasTenantOwned": tenantOwned("The ref-scope plan"),
   "src/ir/plan/event-org.ts#sharedContexts#eventOrg": tenantOwned("The shared-context list"),
   "src/ir/plan/event-org.ts#orglessTenantRefs#eventOrg": tenantOwned(
     "The org-less reference check",

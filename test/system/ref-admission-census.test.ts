@@ -26,7 +26,13 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { admittedReferences, foreignReferences } from "../../src/ir/plan/ref-scope.js";
+import { foldTenancyFor } from "../../src/ir/enrich/fold-tenancy.js";
+import {
+  admittedReferences,
+  foreignReferences,
+  stateReferences,
+  workflowHolders,
+} from "../../src/ir/plan/ref-scope.js";
 import { aggregateIsEventSourced } from "../../src/ir/util/resolve-datasource.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
@@ -197,6 +203,88 @@ async function foreignCheckingAggregates(
   }
   return [...out];
 }
+
+/** The corpus fixtures whose node deployable checks a reference of a workflow's
+ *  state or of a folded row, and the store files that do. */
+const STATE_FIXTURES = [
+  "listener-cause",
+  "membership-second-database",
+  "policy-system-rule",
+  "principal-copy",
+  "read-audit-tenant",
+  "registry-founded",
+  "row-rules-ignoring",
+  "shareable",
+  "system-gate",
+  "tenant-source",
+  "workflow-create-gate",
+  "workflow-instance-tenancy",
+  "workflow-state-references",
+] as const;
+
+/** `<store file>: <Target>` for each reference a save of `fixture` checks. */
+async function stateChecks(fixture: string): Promise<string[]> {
+  const loom = await buildLoomModel(withPlurals(corpusSourceFor(fixture, "node")));
+  const ctxs = enrichedContexts(loom);
+  const out = new Set<string>();
+  for (const sys of loom.systems)
+    for (const dep of sys.deployables.filter((d) => d.platform === "node"))
+      for (const ctx of ctxs.filter((c) => dep.contextNames.includes(c.name))) {
+        const of = (h: Parameters<typeof stateReferences>[0], file: string): void => {
+          for (const r of stateReferences(h, ctx, ctxs, { sys, dep }))
+            out.add(`${dep.name}/host/${file}: ${r.target}`);
+        };
+        for (const wf of ctx.workflows)
+          for (const h of workflowHolders(wf, ctxs)) of(h, "workflows.store.ts");
+        for (const p of ctx.projections.filter((x) => foldTenancyFor(x) !== undefined))
+          of({ name: p.name, fields: p.stateFields }, "projections.store.ts");
+      }
+  return [...out].sort();
+}
+
+describe("reference admission census — a workflow's state and a folded row check theirs", () => {
+  it("lists every corpus fixture with such a reference", async () => {
+    const dir = path.resolve(__dirname, "../fixtures/corpus");
+    const found: string[] = [];
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".ddd"))) {
+      const text = fs.readFileSync(path.join(dir, f), "utf8");
+      if (!text.includes("__PLATFORM__") || !/tenantOwned|multitenancy|policy/.test(text)) continue;
+      if (!/\b(workflow|projection|has registration)\b/.test(text)) continue;
+      if ((await stateChecks(f.replace(/\.ddd$/, ""))).length > 0)
+        found.push(f.replace(/\.ddd$/, ""));
+    }
+    expect(found.sort()).toEqual([...STATE_FIXTURES].sort());
+  }, 600_000);
+  for (const fixture of STATE_FIXTURES) {
+    for (const persistence of [undefined, "mikroorm"]) {
+      const source = corpusSourceFor(fixture, "node", persistence);
+      const refused =
+        persistence === "mikroorm" && /^\s*observe |is changeAudited|\breadAudited\b/m.test(source);
+      it.skipIf(refused)(
+        `${fixture} × ${persistence ? `node/${persistence}` : "node"}: each store calls its check`,
+        async () => {
+          const checks = await stateChecks(fixture);
+          expectReach(`${fixture} state references`, checks.length, 1);
+          const files = await generateSystemFiles(withPlurals(source));
+          for (const check of checks) {
+            const [file, target] = check.split(": ") as [string, string];
+            const text = [...files].find(([p]) => `/${p}`.endsWith(`/${file}`))?.[1] ?? "";
+            expect(text, check).toContain(`await admits${target}(work`);
+            expect(text, check).toContain(PROBE.node.probe);
+          }
+          // `rival<Target>` reads without the caller's scope: a call decides the refusal
+          // and nothing else.
+          for (const [p, text] of files)
+            for (const [line] of text.matchAll(/^.*\brival[A-Z]\w*\(.*$/gm))
+              expect(line, p).toMatch(
+                /^\s*(?:async (?:function )?rival\w+\(.*Promise<boolean> \{|if \(await (?:\w+\.)?rival\w+\(work, (?:ids|rest)\)\) throw danglingReferenceError\(\);)$/,
+              );
+        },
+        120_000,
+      );
+    }
+  }
+});
 
 describe("reference admission census — a reached foreign reference is probed on node", () => {
   it("lists every corpus fixture whose node deployable checks a foreign reference", async () => {

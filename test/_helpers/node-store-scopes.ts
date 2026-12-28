@@ -224,6 +224,27 @@ function keepsToHeldRow(q: Query, calls: NodeCalls): boolean {
   );
 }
 
+/** Whether a function answers only a yes or no that it compares with the scope: the
+ *  rows it reads stay in it.  Every `return` of its own uses the scope or is a constant. */
+function answersOfScope(
+  fn: ts.FunctionDeclaration,
+  from: ReadonlySet<ts.Node>,
+  calls: NodeCalls,
+): boolean {
+  if (fn.type?.getText().replace(/\s/g, "") !== "Promise<boolean>") return false;
+  const answers: ts.Expression[] = [];
+  const visit = (n: ts.Node): void => {
+    if (ts.isFunctionLike(n)) return;
+    if (ts.isReturnStatement(n) && n.expression) answers.push(n.expression);
+    ts.forEachChild(n, visit);
+  };
+  if (fn.body) visit(fn.body);
+  const constant = (e: ts.Expression): boolean =>
+    e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword;
+  const compared = answers.filter((e) => !constant(e));
+  return compared.length > 0 && compared.every((e) => uses(e, from, calls));
+}
+
 /** Whether an argument is a value with its type cast away. */
 function castAway(node: ts.Node): boolean {
   if (ts.isAsExpression(node) && /^(?:any|never|unknown)$/.test(node.type.getText())) return true;
@@ -264,7 +285,7 @@ export function storeScopes(
     }
     scoped.set(body, index);
     const from = derivedFrom(body.node.parameters[index]!, body, calls);
-    if (unscoped.has(body.label)) continue;
+    if (unscoped.has(body.label) || answersOfScope(body.node, from, calls)) continue;
     for (const q of queries) {
       const chain = chainOf(q.at);
       if (!uses(chain, from, calls) && !readsUnownedInstances(chain) && !narrowed(q))
