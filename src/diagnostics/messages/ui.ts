@@ -41,6 +41,12 @@ export const messages = {
     `\`${p.primitive}\` shows text, and '${p.actual}' has none.${misfitBranch(p.branch)} Name a field of it, or list its rows with \`For\` or \`Table\`.`,
   "loom.component-missing-arg": (p: { label: unknown; missing: unknown }) =>
     `${p.label} is used without ${p.missing}, which it requires. Pass it, or give the parameter a default.`,
+  "loom.ui-type-not-served": (
+    p: Record<"name" | "context" | "ui" | "deployable" | "backend", unknown>,
+  ) =>
+    `'${p.name}' is declared in context '${p.context}', which '${p.backend}' does not host, and the frontend ` +
+    `'${p.deployable}' of ui '${p.ui}' knows only the types of '${p.backend}'. Host '${p.context}' on ` +
+    `'${p.backend}' and serve its api there, or declare the type at the root of the file.`,
   "loom.ui-target-unknown": (p: {
     primitive: unknown;
     slot: unknown;

@@ -156,6 +156,7 @@ import {
   checkTypeReferences,
   checkUi,
   checkUiAggregateCalls,
+  checkUiForeignTypes,
   checkUncheckedPlacement,
   checkUnhandledResults,
   checkUnions,
@@ -574,6 +575,7 @@ export class DddValidator {
     guard("unknown-name-refs", model, () => checkUnknownNameRefs(model, accept, this.services));
     // Row 510: a declaration of another context is named `Context.Name`.
     guard("foreign-names", model, () => checkForeignNames(model, accept));
+    guard("ui-foreign-types", model, () => checkUiForeignTypes(model, accept));
     guard("subscription-names", model, () => checkSubscriptionNameClashes(model, accept));
     guard("hosted-subscription-names", model, () =>
       checkHostedSubscriptionNameClashes(model, accept),
