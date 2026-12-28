@@ -54,6 +54,7 @@ import type {
   ContainmentIR,
   DeployableIR,
   ExprIR,
+  FromContext,
   StmtIR,
   SystemIR,
   TypeIR,
@@ -62,9 +63,9 @@ import type {
 import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { isTphConcrete } from "../util/inheritance.js";
-import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
+import { homeOf } from "./declaration-home.js";
 import { findLadder, ladderPredicates } from "./gate-ladder.js";
 import { sharesStorage } from "./gathered-read.js";
 
@@ -93,6 +94,8 @@ export interface ScopedReference {
   field: string;
   /** The referenced aggregate. */
   target: string;
+  /** The context declaring the target, where that is not the writer's own. */
+  targetContext?: string;
   /** `X id[]`: every element resolves in the scope. */
   collection: boolean;
   /** `X id?`: an absent reference is admitted. */
@@ -133,7 +136,7 @@ export interface ContainStep {
 export function scopedReferences(
   agg: AggregateIR,
   hosted: readonly AggregateIR[],
-  elsewhere: (name: string) => AggregateIR | undefined = () => undefined,
+  elsewhere: (ref: FromContext & { name: string }) => AggregateIR | undefined = () => undefined,
 ): ScopedReference[] {
   const byName = new Map(hosted.map((a) => [a.name, a]));
   const parts = new Map(agg.parts.map((p) => [p.name, p]));
@@ -146,13 +149,14 @@ export function scopedReferences(
     for (const f of fields) {
       const ref = referenceShape(f.type);
       if (!ref) continue;
-      const local = byName.get(ref.target);
-      const target = local ?? elsewhere(ref.target);
+      const local = ref.context === undefined ? byName.get(ref.target) : undefined;
+      const target = local ?? elsewhere({ name: ref.target, context: ref.context });
       out.push({
         ...(part !== undefined ? { part } : {}),
         via,
         field: f.name,
         target: ref.target,
+        ...(ref.context !== undefined ? { targetContext: ref.context } : {}),
         collection: ref.collection,
         optional: ref.optional,
         unchecked: ref.unchecked,
@@ -209,7 +213,9 @@ export function subtypeReferences(
 
 function referenceShape(
   t: TypeIR,
-): { target: string; collection: boolean; optional: boolean; unchecked: boolean } | undefined {
+):
+  | { target: string; context?: string; collection: boolean; optional: boolean; unchecked: boolean }
+  | undefined {
   let cur = t;
   let collection = false;
   let optional = false;
@@ -223,7 +229,13 @@ function referenceShape(
     }
   }
   return cur.kind === "id"
-    ? { target: cur.targetName, collection, optional, unchecked: cur.unchecked === true }
+    ? {
+        target: cur.targetName,
+        context: cur.context,
+        collection,
+        optional,
+        unchecked: cur.unchecked === true,
+      }
     : undefined;
 }
 
@@ -257,12 +269,11 @@ export function foreignReferences(
     dep: Pick<DeployableIR, "contextNames" | "dataSourceNames">;
   },
 ): ForeignReference[] {
-  const own = new Set(ctx.aggregates.map((a) => a.name));
   const out: ForeignReference[] = [];
   for (const ref of scopedReferences(agg, ctx.aggregates)) {
-    if (own.has(ref.target)) continue;
-    const producer = declaringContext(ref.target, ctx as BoundedContextIR, contexts);
-    if (!producer || producer.name === ctx.name) continue;
+    if (ref.targetContext === undefined) continue;
+    const producer = homeOf({ context: ref.targetContext }, ctx as BoundedContextIR, contexts);
+    if (!producer?.aggregates.some((a) => a.name === ref.target)) continue;
     const { dep, sys } = deployment;
     const shares = dep.contextNames.includes(producer.name)
       ? sharesStorage(dep, sys, ctx.name, producer.name)

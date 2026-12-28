@@ -264,6 +264,7 @@ import {
   cstText,
   type Env,
   findValueObjectByName,
+  homeEnv,
   inAggregate,
   inValueObject,
   lowerAtom,
@@ -422,8 +423,10 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   // `Money` walker primitive in every page body, silently, on a model that
   // validated clean before.  That is a name-precedence ruling (which wins in a
   // ui body?), not a lookup fix, and it does not belong to this recursion.
+  const ambientContexts = new Map<string, BoundedContext>();
   const indexAggregatesDeep = (nodes: readonly AstNode[]): void => {
     for (const m of nodes) {
+      if (isBoundedContext(m) && !ambientContexts.has(m.name)) ambientContexts.set(m.name, m);
       if (isAggregate(m)) {
         if (!ambientEntities.has(m.name)) ambientEntities.set(m.name, m);
       }
@@ -449,6 +452,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     enums: ambientEnums,
     entities: ambientEntities,
     domainServices: ambientDomainServices,
+    contexts: ambientContexts,
     projections: ambientProjections,
     apiOperations: new Map(),
     apiRouteOperations: new Map(),
@@ -472,6 +476,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
       enums: ambientEnums,
       entities: ambientEntities,
       domainServices: ambientDomainServices,
+      contexts: ambientContexts,
       projections: ambientProjections,
       apiOperations,
       apiRouteOperations,
@@ -1755,7 +1760,7 @@ function lowerSeedValue(value: Expression, expected: TypeRef | undefined, env: E
   if (!expected) return lowerExpr(value, env);
   const t = lowerType(expected, env);
   if (isObjectLit(value) && t.kind === "valueobject") {
-    const vo = findValueObjectByName(env, t.name);
+    const vo = findValueObjectByName(homeEnv(env, t), t.name);
     if (vo) return objectLitToVoCtor(value, vo, env);
   }
   // A bare numeric literal promotes against the declared slot (`amount:

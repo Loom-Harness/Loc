@@ -25,13 +25,10 @@ import type {
 } from "../types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
 import { type FileHolderContext, holdsFiles } from "../util/file-field.js";
-import {
-  declaringContext,
-  projectionSourceAggregate,
-  projectionSourceContext,
-} from "../util/projection-source.js";
+import { projectionSourceAggregate, projectionSourceContext } from "../util/projection-source.js";
 import type { RowAccess } from "../util/row-scope.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
+import { homeOf } from "./declaration-home.js";
 import { reposNeeded } from "./repos-needed.js";
 
 /** How an entry reaches an aggregate's rows.
@@ -106,8 +103,9 @@ export function projectionReadTargets<C extends Ctx>(
     }
   }
   for (const j of p.query?.joins ?? []) {
-    const home = declaringContext(j.aggregate, host, contexts);
-    if (home) out.push(aggregate(home.name, j.aggregate, "read", "projectionJoin"));
+    const home = homeOf(j, host, contexts);
+    if (home?.aggregates.some((a) => a.name === j.aggregate))
+      out.push(aggregate(home.name, j.aggregate, "read", "projectionJoin"));
   }
   return out;
 }
@@ -155,8 +153,9 @@ export function bodyTargets<C extends BodyCtx>(
   saves: readonly { repoName: string; aggName: string }[] = [],
 ): RowScopeTarget[] {
   const out = reposNeeded(bodies, saves).flatMap((r) => {
-    const home = declaringContext(r.aggName, host, contexts);
-    return home ? [aggregate(home.name, r.aggName, "read", "body")] : [];
+    return host.aggregates.some((a) => a.name === r.aggName)
+      ? [aggregate(host.name, r.aggName, "read", "body")]
+      : [];
   });
   const hosts = [host, ...contexts.filter((c) => c !== host)];
   const read = new Set<string>();

@@ -39,7 +39,6 @@ import type {
 } from "../types/loom-ir.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { namedTypes } from "../util/named-types.js";
-import { declaringContext } from "../util/projection-source.js";
 import { isPublishedDecl, type PublishableDeclIR } from "./published-part.js";
 
 export { namedTypes };
@@ -242,7 +241,7 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
   ): "own" | "root" | undefined => {
     switch (kind) {
       case "aggregate":
-        return declaringContext(name, c, [c]) ? "own" : undefined;
+        return c.aggregates.some((a) => a.name === name) ? "own" : undefined;
       case "entity-part":
         return c.aggregates.some((a) => a.parts.some((p) => p.name === name)) ? "own" : undefined;
       case "event":

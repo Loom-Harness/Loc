@@ -579,11 +579,16 @@ export function schemaFromModule(
   const crossBySchema = new Map<string, ReadonlyMap<string, string>>();
   for (const ctx of module.contexts)
     crossBySchema.set(contextSchemaOf(ctx) ?? "", crossContextRefs(ctx));
+  const schemaOfContext = new Map(
+    module.contexts.map((c) => [c.name, contextSchemaOf(c)] as const),
+  );
   for (const t of tables) {
     const cross = crossBySchema.get(t.schema ?? "");
-    t.foreignKeys = t.foreignKeys.flatMap((fk) => {
-      if (bySchemaAndName.has(`${t.schema ?? ""}.${fk.refTable}`)) return [fk];
-      const refSchema = cross?.get(fk.refTable);
+    t.foreignKeys = t.foreignKeys.flatMap(({ refContext, ...fk }: FKShape & RefContext) => {
+      const inSchema =
+        refContext === undefined || (schemaOfContext.get(refContext) ?? "") === (t.schema ?? "");
+      if (inSchema && bySchemaAndName.has(`${t.schema ?? ""}.${fk.refTable}`)) return [fk];
+      const refSchema = cross?.get(`${refContext}.${fk.refTable}`);
       return refSchema === undefined ? [] : [{ ...fk, refSchema }];
     });
   }
@@ -1195,6 +1200,7 @@ function embeddedTableForAggregate(
       foreignKeys.push({
         column: mapped.column.name,
         refTable: mapped.fkRefTable,
+        ...refContextOf(mapped),
         onDelete: "restrict",
       });
       indexes.push({
@@ -3786,7 +3792,8 @@ function buildMigrationsIn(
         const producer = allSystemContexts.find((c) => c.name === ref.context)!;
         const target = producer.aggregates.find((a) => a.name === ref.target)!;
         const schema = schemaOf(target, producer) ?? contextSchemaOf(producer);
-        if (schema !== undefined) schemaOfTable.set(tableNameFor(ref.target), schema);
+        if (schema !== undefined)
+          schemaOfTable.set(`${ref.context}.${tableNameFor(ref.target)}`, schema);
       }
     }
     return schemaOfTable;
@@ -5847,6 +5854,7 @@ function tableForAggregate(
       foreignKeys.push({
         column: mapped.column.name,
         refTable: mapped.fkRefTable,
+        ...refContextOf(mapped),
         onDelete: "restrict",
       });
       indexes.push({
@@ -5920,7 +5928,12 @@ function tphTableForAggregate(
       const column = forceNullable ? { ...mapped.column, nullable: true } : mapped.column;
       columns.push(column);
       if (!mapped.fkRefTable) continue;
-      foreignKeys.push({ column: column.name, refTable: mapped.fkRefTable, onDelete: "restrict" });
+      foreignKeys.push({
+        column: column.name,
+        refTable: mapped.fkRefTable,
+        ...refContextOf(mapped),
+        onDelete: "restrict",
+      });
       indexes.push({
         name: `${tableName}_${column.name}_idx`,
         table: tableName,
@@ -6037,6 +6050,7 @@ function tableForPart(
       foreignKeys.push({
         column: mapped.column.name,
         refTable: mapped.fkRefTable,
+        ...refContextOf(mapped),
         onDelete: "restrict",
       });
       indexes.push({
@@ -6186,7 +6200,17 @@ interface MappedColumn {
   column: ColumnShape;
   /** Set iff this column references another aggregate's table. */
   fkRefTable?: string;
+  /** The context declaring that table's aggregate, where that is not the
+   *  column owner's own. */
+  fkRefContext?: string;
 }
+
+/** A foreign key under derivation names the context of its target; the shape
+ *  that is recorded names the schema (`FKShape.refSchema`). */
+type RefContext = { refContext?: string };
+
+const refContextOf = (m: MappedColumn): RefContext =>
+  m.fkRefContext === undefined ? {} : { refContext: m.fkRefContext };
 
 /** VO name → its field list, so a value-object field can be flattened into
  *  the parent table's columns rather than collapsed to one `json` column. */
@@ -6210,7 +6234,14 @@ function columnsForField(f: FieldIR, voLookup: VoLookup, ownerName: string): Map
   if (base.kind === "valueobject") {
     const voFields = voLookup.get(base.name);
     if (voFields) {
-      return flattenValueObject(columnOf(f), voFields, optional, columnOf(f), voLookup);
+      return flattenValueObject(
+        columnOf(f),
+        voFields,
+        optional,
+        columnOf(f),
+        voLookup,
+        base.context,
+      );
     }
   }
   // Value-object *array* (`charges: Money[]`): a parent stand-in column
@@ -6238,6 +6269,9 @@ function flattenValueObject(
   optional: boolean,
   group: string,
   voLookup: VoLookup,
+  /** The context declaring the value object, where that is not the owner's: an
+   *  id its fields name bare is of that context. */
+  home?: string,
 ): MappedColumn[] {
   return voFields.flatMap((vf): MappedColumn[] => {
     const name = leafColumn(prefix, vf);
@@ -6245,9 +6279,10 @@ function flattenValueObject(
     const vfBase = vf.type.kind === "optional" ? vf.type.inner : vf.type;
     if (vfBase.kind === "valueobject") {
       const inner = voLookup.get(vfBase.name);
-      if (inner) return flattenValueObject(name, inner, vfOptional, group, voLookup);
+      if (inner)
+        return flattenValueObject(name, inner, vfOptional, group, voLookup, vfBase.context ?? home);
     }
-    const { type, fkRefTable } = mapTypeToColumn(vfBase);
+    const { type, fkRefTable, fkRefContext = home } = mapTypeToColumn(vfBase);
     const enumOf = enumStoredBy(vfBase);
     return [
       {
@@ -6259,6 +6294,7 @@ function flattenValueObject(
           ...(enumOf !== undefined ? { enumOf } : {}),
         },
         fkRefTable,
+        ...(fkRefTable !== undefined && fkRefContext !== undefined ? { fkRefContext } : {}),
       },
     ];
   });
@@ -6530,7 +6566,7 @@ function finalizeChecks(
 }
 
 function mapField(f: FieldIR): MappedColumn {
-  const { type, fkRefTable } = mapTypeToColumn(f.type);
+  const { type, fkRefTable, fkRefContext } = mapTypeToColumn(f.type);
   const addColumnDefault = addColumnDefaultFor(f);
   const enumOf = enumStoredBy(f.type);
   return {
@@ -6542,6 +6578,7 @@ function mapField(f: FieldIR): MappedColumn {
       ...(enumOf !== undefined ? { enumOf } : {}),
     },
     fkRefTable,
+    ...(fkRefContext !== undefined ? { fkRefContext } : {}),
   };
 }
 
@@ -6571,6 +6608,7 @@ function addColumnDefaultFor(f: FieldIR): string | undefined {
 function mapTypeToColumn(t: TypeIR): {
   type: ColumnType;
   fkRefTable?: string;
+  fkRefContext?: string;
 } {
   switch (t.kind) {
     case "primitive":
@@ -6579,7 +6617,12 @@ function mapTypeToColumn(t: TypeIR): {
       return {
         type: idColumnType(),
         // An `unchecked` reference is a plain column: no foreign key.
-        ...(t.unchecked ? {} : { fkRefTable: tableNameFor(t.targetName) }),
+        ...(t.unchecked
+          ? {}
+          : {
+              fkRefTable: tableNameFor(t.targetName),
+              ...(t.context !== undefined ? { fkRefContext: t.context } : {}),
+            }),
       };
     case "enum":
       return { type: { kind: "text" } };

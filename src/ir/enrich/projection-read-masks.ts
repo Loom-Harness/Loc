@@ -14,13 +14,10 @@
 // read runs as: a row read as another principal keeps its labels
 // (`BodyScope.rowOf`).
 
+import { homeOf } from "../plan/declaration-home.js";
 import type { BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/projection.js";
-import {
-  declaringContext,
-  projectionSourceAggregate,
-  projectionSourceContext,
-} from "../util/projection-source.js";
+import { projectionSourceAggregate, projectionSourceContext } from "../util/projection-source.js";
 import { mapExprChildren, walkExprDeep } from "../util/walk.js";
 import { allMaskPredicates, conjoinPredicates, maskedMembersRead } from "./mask-members.js";
 
@@ -65,8 +62,7 @@ function sourcesOf(
   const from = projectionSourceAggregate(p, host, contexts);
   if (from) out.push(from.agg);
   for (const j of q?.joins ?? []) {
-    const home = declaringContext(j.aggregate, host, contexts);
-    const joined = home?.aggregates.find((a) => a.name === j.aggregate);
+    const joined = homeOf(j, host, contexts)?.aggregates.find((a) => a.name === j.aggregate);
     if (!joined) continue;
     out.push({ ...NO_MEMBERS, parts: joined.parts });
     joins.push({ alias: j.alias, src: joined });

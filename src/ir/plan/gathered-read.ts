@@ -28,9 +28,9 @@ import type {
   ProjectionIR,
   SystemIR,
 } from "../types/loom-ir.js";
-import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { walkExprDeep } from "../util/walk.js";
+import { homeOf } from "./declaration-home.js";
 import { findLadder, ladderPredicates } from "./gate-ladder.js";
 import { type ReadMask, readMasks } from "./mask-points.js";
 import { type ReadScope, rowScopeRestrictions } from "./row-scope.js";
@@ -169,8 +169,7 @@ export function gatheredRead<C extends BoundedContextIR>(
     const ctx = home === host.name ? host : scope.contexts.find((c) => c.name === home);
     add("from", ctx, q.source, q.sourceAlias);
   }
-  for (const j of q.joins)
-    add("join", declaringContext(j.aggregate, host, scope.contexts), j.aggregate, j.alias);
+  for (const j of q.joins) add("join", homeOf(j, host, scope.contexts), j.aggregate, j.alias);
   return out;
 }
 

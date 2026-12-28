@@ -1899,6 +1899,7 @@ export function deriveEventSubscriptions(
     for (const on of proj.handlers) {
       subs.push({
         event: on.event,
+        ...(on.eventContext ? { eventContext: on.eventContext } : {}),
         channel: carrier(on.event),
         workflow: proj.name,
         trigger: "on",
@@ -1911,6 +1912,7 @@ export function deriveEventSubscriptions(
     for (const on of wf.subscriptions ?? []) {
       subs.push({
         event: on.event,
+        ...(on.eventContext ? { eventContext: on.eventContext } : {}),
         channel: carrier(on.event),
         workflow: wf.name,
         trigger: "on",
@@ -1921,6 +1923,7 @@ export function deriveEventSubscriptions(
       if (create.triggerKind !== "event" || !create.eventRef || !create.eventBinding) continue;
       subs.push({
         event: create.eventRef,
+        ...(create.eventContext ? { eventContext: create.eventContext } : {}),
         channel: carrier(create.eventRef),
         workflow: wf.name,
         trigger: "create",

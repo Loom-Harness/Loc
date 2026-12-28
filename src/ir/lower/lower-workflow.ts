@@ -2,6 +2,7 @@ import { type AstNode, AstUtils } from "langium";
 import { contextMembers } from "../../language/builtin-libraries.js";
 import { matchedEnum, matchStmtHasElse } from "../../language/enum-match.js";
 import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
+import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
   BoundedContext,
@@ -125,6 +126,7 @@ import {
   findDomainServiceByName,
   findEntityByName,
   findPayloadByName,
+  homeEnv,
   inWorkflow,
   irNameOf,
   lowerArmType,
@@ -239,10 +241,12 @@ function lowerWorkflowCreate(
   const triggerKind: "event" | "command" = correlation ? "event" : "command";
   let eventBinding: string | undefined;
   let eventRef: string | undefined;
+  let eventContext: string | undefined;
   if (triggerKind === "event" && c.params.length === 1) {
     const t = lowerType(c.params[0].type, baseEnv);
     eventBinding = c.params[0].name;
     eventRef = t.kind === "entity" ? t.name : undefined;
+    eventContext = t.kind === "entity" ? t.context : undefined;
   }
   // `requires Expr` — the authorization gate (authorization.md §11.3).  A
   // relocated first-body `requires` statement: a bool pre-check that denies
@@ -285,6 +289,7 @@ function lowerWorkflowCreate(
     savesAtExit: computeSaves(statements, repoForAgg),
     ...(eventBinding ? { eventBinding } : {}),
     ...(eventRef ? { eventRef } : {}),
+    ...(eventContext ? { eventContext } : {}),
     ...(declared ? { returnType: declared } : {}),
     ...(returnValue ? { returnValue } : {}),
     ...(branchAnswer ? { branchAnswer } : {}),
@@ -818,8 +823,14 @@ function lowerOn(
   repoForAgg: Map<string, string>,
 ): OnIR {
   const eventName = o.event.ref?.name ?? o.event.$refText;
+  const { context } = foreignContextOf(o.event.ref, baseEnv.ctx);
   const inner = withBodyNames(
-    withLocal(baseEnv, o.param, "param", { kind: "entity", name: eventName, declKind: "event" }),
+    withLocal(baseEnv, o.param, "param", {
+      kind: "entity",
+      name: eventName,
+      declKind: "event",
+      ...(context ? { context } : {}),
+    }),
     o.body,
   );
   const correlation = o.correlation ? lowerExpr(o.correlation, inner) : undefined;
@@ -832,6 +843,7 @@ function lowerOn(
   );
   return {
     event: eventName,
+    ...(context ? { eventContext: context } : {}),
     param: o.param,
     ...(correlation ? { correlation } : {}),
     statements,
@@ -2150,7 +2162,10 @@ function rowPatchStmt(
   }
   const [cmd] = args;
   const type = cmd?.kind === "ref" && cmd.type?.kind === "entity" ? cmd.type : undefined;
-  const decl = type && type.declKind === "command" ? findPayloadByName(env, type.name) : undefined;
+  const decl =
+    type && type.declKind === "command"
+      ? findPayloadByName(homeEnv(env, type), type.name)
+      : undefined;
   if (!decl) return undefined;
   const record: PayloadIR = {
     name: decl.name,

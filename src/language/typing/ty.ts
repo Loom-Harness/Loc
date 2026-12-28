@@ -11,6 +11,7 @@
 // `toTypeIR` is the total projection onto the IR's name-keyed `TypeIR`, the
 // only way lowering obtains a type once a construct family has cut over.
 
+import type { AstNode } from "langium";
 import type {
   EntityDeclKind,
   GenericCtorName,
@@ -19,8 +20,10 @@ import type {
   TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { SCALAR_WIRE_JSON } from "../../util/scalar-wire-json.js";
+import { foreignContextOf } from "../foreign-context.js";
 import type {
   Aggregate,
+  BoundedContext,
   Create,
   EntityPart,
   EnumDecl,
@@ -244,37 +247,58 @@ export function wireOf(t: Ty): Ty {
 // The projection onto TypeIR (design §D3) — total, no lookups.
 // ---------------------------------------------------------------------------
 
+/** The declaration a record type names, where its shape is one a model declares. */
+function declaredRecord(shape: RecordShape): AstNode | undefined {
+  switch (shape.of) {
+    case "aggregate":
+    case "part":
+    case "event":
+    case "payload":
+    case "workflow":
+    case "projection":
+      return shape.ref;
+    default:
+      return undefined;
+  }
+}
+
 /** `unknown` projects to `primitive string`: a placeholder only a refused
  *  model carries — lowering records every read of one, and
- *  `loom.unresolved-type` refuses the model (`lower-expr.ts` `passType`). */
-export function toTypeIR(t: Ty): TypeIR {
+ *  `loom.unresolved-type` refuses the model (`lower-expr.ts` `passType`).  A
+ *  declaration of another context than `here` carries that context. */
+export function toTypeIR(t: Ty, here?: BoundedContext): TypeIR {
   switch (t.kind) {
     case "primitive":
       return { kind: "primitive", name: t.name };
     case "id":
-      return { kind: "id", targetName: t.name };
+      return { kind: "id", targetName: t.name, ...foreignContextOf(t.target, here) };
     case "enum":
-      return { kind: "enum", name: t.name };
+      return { kind: "enum", name: t.name, ...foreignContextOf(t.ref, here) };
     case "valueobject":
-      return { kind: "valueobject", name: t.name };
+      return { kind: "valueobject", name: t.name, ...foreignContextOf(t.ref, here) };
     case "record":
       // The IR has no wire view: a wire record projects to the record it views.
-      if (t.shape.of === "wire") return toTypeIR(t.shape.ref);
-      return { kind: "entity", name: recordName(t.shape), declKind: recordDeclKind(t.shape) };
+      if (t.shape.of === "wire") return toTypeIR(t.shape.ref, here);
+      return {
+        kind: "entity",
+        name: recordName(t.shape),
+        declKind: recordDeclKind(t.shape),
+        ...foreignContextOf(declaredRecord(t.shape), here),
+      };
     case "array":
-      return { kind: "array", element: toTypeIR(t.element) };
+      return { kind: "array", element: toTypeIR(t.element, here) };
     case "optional":
-      return { kind: "optional", inner: toTypeIR(t.inner) };
+      return { kind: "optional", inner: toTypeIR(t.inner, here) };
     case "union":
-      return { kind: "union", variants: t.variants.map(toTypeIR) };
+      return { kind: "union", variants: t.variants.map((v) => toTypeIR(v, here)) };
     case "none":
       return { kind: "none" };
     case "generic":
-      return { kind: "genericInstance", ctor: t.ctor, arg: toTypeIR(t.arg) };
+      return { kind: "genericInstance", ctor: t.ctor, arg: toTypeIR(t.arg, here) };
     case "slot":
       return { kind: "slot" };
     case "action":
-      return t.arg ? { kind: "action", arg: toTypeIR(t.arg) } : { kind: "action" };
+      return t.arg ? { kind: "action", arg: toTypeIR(t.arg, here) } : { kind: "action" };
     case "any":
     case "never":
     case "unknown":

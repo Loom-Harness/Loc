@@ -330,6 +330,9 @@ export type EnrichedValueObjectIR = ValueObjectIR;
 export interface EventSubscriptionIR {
   /** The carried event type the consumer subscribes to. */
   event: string;
+  /** The context the event is declared in, where that is not the subscriber's
+   *  own (`on(e: Sales.Moved)`). */
+  eventContext?: string;
   /** The channel (in this context) that carries `event` and routes it, or
    *  `undefined` when no declared channel does — an IMPLICIT in-process
    *  subscription (D-PROJECTION-IMPLICIT-SUB), which dispatches all the same.
