@@ -33,7 +33,7 @@
     },
     {
       "app": "refusal-in-service-block/d",
-      "finding": "gate write Order POST /api/workflows/relay",
+      "finding": "gate write Order POST /api/workflows/relaying",
       "why": "the model opens `relay` to everybody (`requires true`) and closes the order as the service principal `Booker`"
     },
     {
