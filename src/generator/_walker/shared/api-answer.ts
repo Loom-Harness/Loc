@@ -34,6 +34,7 @@ import { noteFailureTest, noteWait } from "../data-access.js";
 import { queryShape } from "../paged-query.js";
 import type { WalkContext } from "../walker-core.js";
 import { choosesElements, isElement } from "./cell-body.js";
+import { bindWholeList } from "./whole-list.js";
 
 type Call = Extract<ExprIR, { kind: "call" }>;
 
@@ -95,6 +96,12 @@ function rendersItself(e: ExprIR, ctx: WalkContext): boolean {
   return choosesElements(e, ctx);
 }
 
+const EVERY_ROW: ExprIR = {
+  kind: "lambda",
+  param: "$rows",
+  body: { kind: "ref", name: "$rows", refKind: "lambda" },
+};
+
 /** `<read>.<part>` where no element waits for the answer.  Where the page tests
  *  the read itself the answer may be missing: `order.data?.status`,
  *  `(rows.data?.items ?? [])`.  In an action it is there, because the page waits. */
@@ -104,16 +111,21 @@ export function readPartValue(
   emit: (e: ExprIR) => string,
 ): string | undefined {
   if (ctx.target.framework !== "react") return undefined;
+  // The state of a list read whole is that of the request which walks its pages.
+  const nameOf = (read: ApiRead): string =>
+    (ctx.wholeReads?.has(readKey(read)) && queryShape(read, ctx).paged
+      ? bindWholeList(read, EVERY_ROW, ctx)
+      : undefined) ?? emit(read);
   const nullTest = readNullTest(expr);
   if (nullTest) {
-    const read = emit(nullTest.receiver);
+    const read = nameOf((nullTest as { receiver: ApiRead }).receiver);
     if (nullTest.member === "error") noteFailureTest(ctx, read);
     return `(${read}.${nullTest.member} ${(expr as { op: string }).op} null)`;
   }
   if (expr.kind !== "member") return undefined;
   const own = readPart(expr);
   if (own && own.part !== "data") {
-    const read = emit(own.read);
+    const read = nameOf(own.read);
     if (own.part !== "isLoading") noteFailureTest(ctx, read);
     return own.part === "error" ? `${read}.error?.message` : `${read}.${own.part}`;
   }

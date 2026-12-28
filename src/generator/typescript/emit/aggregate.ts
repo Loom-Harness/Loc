@@ -1,4 +1,4 @@
-import { unionMembers } from "../../../generator/_payload/union-wire.js";
+import { type UnionMemberField, unionMembers } from "../../../generator/_payload/union-wire.js";
 import type { SourceMapSubRegion } from "../../../generator/_trace/sourcemap.js";
 import {
   isTenantScopedStream,
@@ -12,6 +12,7 @@ import {
   hasCreate,
   isRequiredCreateInput,
 } from "../../../ir/enrich/wire-projection.js";
+import { type CheckedStamp, checkedStamps } from "../../../ir/plan/checked-stamps.js";
 import { aggregateImportedFields } from "../../../ir/plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { invariantBreakIsDefect } from "../../../ir/plan/invariant-answer.js";
@@ -151,6 +152,9 @@ interface EntityShape {
   createUsesUser: boolean;
   /** Principal-valued `onCreate` stamps, for the factory to seed. */
   principalSeeds?: PrincipalSeed[];
+  /** The `onCreate` stamps an invariant reads: the factory evaluates them
+   *  before it asserts. */
+  checkedStamps?: CheckedStamp[];
   /** Stamped fields some `create … ignoring X` supplies itself: the factory
    *  takes them under `_imported`, and the insert keeps them. */
   importable?: string[];
@@ -314,6 +318,7 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     ],
     importable: aggregateImportedFields(ctx, a),
     principalSeeds: principalSeeds(a),
+    checkedStamps: checkedStamps(a),
   };
 }
 
@@ -421,11 +426,21 @@ export function renderOperationReturnType(
     if (m.shape === "none") return `{ type: "none" }`;
     if (m.shape === "scalar") return `{ type: "${m.tag}"; value: ${typeText(m.type)} }`;
     const body = m.fields
-      .map((f) => `${f.name}: ${f.isId ? "string" : typeText(f.type)}`)
+      .map((f) => `${f.name}: ${f.isId ? "string" : unionFieldType(f, typeText)}`)
       .join("; ");
     return `{ type: "${m.tag}"${body ? `; ${body}` : ""} }`;
   });
   return `(${members.join(" | ")})`;
+}
+
+/** The type of one field of a union arm.  A contained part is typed as the
+ *  aggregate's getter answers it: a list is read-only, a single part that may be
+ *  absent is null. */
+function unionFieldType(f: UnionMemberField, typeText: (t: TypeIR) => string): string {
+  const part = (t: TypeIR): boolean => t.kind === "entity" && t.declKind === "part";
+  const text = typeText(f.type);
+  if (f.type.kind === "array" && part(f.type.element)) return `readonly ${text}`;
+  return part(f.type) && f.optional ? `${text} | null` : text;
 }
 
 function renderEntity(
@@ -1099,17 +1114,45 @@ function renderEntity(
   // A principal-valued `onCreate` stamp is known before the create body runs,
   // and the body (and the events it emits) reads the field, so the factory
   // seeds it from the request principal.  Persist-time stamping writes the
-  // same value.  Without a create body the seed only matters for a field with
-  // no type-correct placeholder of its own (a non-optional `X id`).
+  // same value.  Without a create body the seed only matters for a field an
+  // invariant reads, or one with no type-correct placeholder of its own (a
+  // non-optional `X id`).
+  const stampsToCheck = e.isRoot && e.hasCreate && !e.eventSourced ? (e.checkedStamps ?? []) : [];
+  const checkedFields = new Set(stampsToCheck.map((s) => s.field));
   const principalInit = new Map<string, string>();
   if (e.isRoot && e.hasCreate && !e.eventSourced) {
     for (const s of e.principalSeeds ?? []) {
       const f = e.fields.find((x) => x.name === s.field);
       if (!f || createInputNames.has(f.name)) continue;
       const placeholder = f.optional ? "null" : serverInitSeedExpr(f.type);
-      if (e.createBody.length === 0 && !(placeholder === "null" && !f.optional)) continue;
+      const needed = checkedFields.has(f.name) || (placeholder === "null" && !f.optional);
+      if (e.createBody.length === 0 && !needed) continue;
       principalInit.set(f.name, principalValue(f, s.actorId, s.expr));
     }
+  }
+  // The other stamps an invariant reads: one of the clock or of constants is a
+  // field's first value too; one that reads the aggregate is assigned on the
+  // constructed instance, and the invariants are asserted after it.
+  const stampInit = new Map<string, string>();
+  const stampAssigns: string[] = [];
+  for (const s of stampsToCheck) {
+    if (createInputNames.has(s.field) || principalInit.has(s.field)) continue;
+    if (!s.readsInstance) {
+      stampInit.set(s.field, renderModuleExpr(s.value));
+      continue;
+    }
+    const conditions: string[] = [];
+    if (exprUsesCurrentUser(s.value)) {
+      principalUsesUser = true;
+      conditions.push("currentUser");
+    }
+    if (e.importable?.includes(s.field)) {
+      conditions.push(`input._imported?.${s.field} === undefined`);
+    }
+    const guard = conditions.length > 0 ? `if (${conditions.join(" && ")}) ` : "";
+    stampAssigns.push(
+      `    ${guard}inst.${tsBackingSlot(s.field)} = ${renderModuleExpr(s.value, { thisName: "inst" })};`,
+    );
   }
   const importable = new Set(e.importable ?? []);
   const fieldInit = (f: FieldIR): string =>
@@ -1117,6 +1160,8 @@ function renderEntity(
   const ownInit = (f: FieldIR): string => {
     const principal = principalInit.get(f.name);
     if (principal !== undefined) return principal;
+    const stamp = stampInit.get(f.name);
+    if (stamp !== undefined) return stamp;
     if (createInputNames.has(f.name)) {
       const dflt = factoryDefault(f);
       // `??`, not `||`: a caller passing an explicit `0`/`""`/`false` must keep
@@ -1269,7 +1314,8 @@ function renderEntity(
     importable.size === 0
       ? []
       : [`    inst.${suppliedStampsSlot(e.fields)} = Object.keys(input._imported ?? {});`];
-  const bindInstance = createBodyName !== undefined || keepImported.length > 0;
+  const bindInstance =
+    createBodyName !== undefined || keepImported.length > 0 || stampAssigns.length > 0;
   // Rendered ahead of the factory: a default that reads the principal decides
   // whether the factory binds one.
   const initLines = e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`);
@@ -1309,7 +1355,11 @@ function renderEntity(
           ...initLines,
           ...provFields.map((f) => `      ${tsProvSibling(f.name)}: null,`),
           ...e.contains.map((c) => `      ${c.name}: ${c.collection ? "[]" : "null"},`),
-          "    });",
+          stampAssigns.length > 0 ? "    }, true);" : "    });",
+          ...stampAssigns,
+          ...(stampAssigns.length > 0
+            ? [`    inst.${assertName}(${emitTrace ? '"<init>"' : ""});`]
+            : []),
           ...keepImported,
           // The create body (`createBodyStatements`) runs against the
           // constructed instance, exactly like an operation body: params as

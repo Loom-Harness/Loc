@@ -81,9 +81,10 @@ export interface ProjectionsModuleOptions {
    *  React/Vue put it two hops up from `src/api/`; Svelte's module lives at
    *  `src/lib/api/`, one hop below `src/lib/schemas.ts`. */
   schemasImport?: string;
-  /** Folded projections a route read returns: their row schema only, under the
-   *  name the route module parses with.  A page has no hook of its own for one. */
-  rowsOnly?: readonly ContractProjection[];
+  /** Folded projections and hand-written records a route read returns: their row
+   *  schema only, under the name the route module parses with, each after the
+   *  ones its fields name.  A page has no hook of its own for one. */
+  rowsOnly?: readonly Pick<ContractProjection, "name" | "fields">[];
   /** Import specifier for the form-text builders a value object's schema calls. */
   formTextImport?: string;
   /** The module's path in the generated project, for a generation error. */
@@ -116,8 +117,11 @@ export function buildProjectionsApiModule(
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { z } from "zod";`);
-  lines.push(`import { ${queryFactory} } from "${queryPackage}";`);
-  lines.push(`import { api } from "./client";`);
+  // Only a hook reads the server; a module of row schemas alone has none.
+  if (projections.length > 0) {
+    lines.push(`import { ${queryFactory} } from "${queryPackage}";`);
+    lines.push(`import { api } from "./client";`);
+  }
   if (scope.usesMoney) {
     lines.push(`import { moneySchema } from "${schemasImport}";`);
   }

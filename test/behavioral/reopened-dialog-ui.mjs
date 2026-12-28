@@ -23,6 +23,10 @@ export async function reopenedDialogProbe(browser, origin) {
     await page.getByTestId(`invoices-op-${op}`).click();
     await page.getByTestId(`invoices-op-${op}-form`).waitFor();
   };
+  const dismiss = async (op) => {
+    if ((await page.getByTestId(`invoices-op-${op}-form`).count()) > 0) await page.keyboard.press("Escape");
+    await page.getByTestId(`invoices-op-${op}-form`).waitFor({ state: "detached" });
+  };
   /** Press the dialog's button and wait until it closes on the saved record. */
   const save = async (op) => {
     await page.getByTestId(`invoices-op-${op}-submit`).click();
@@ -48,11 +52,10 @@ export async function reopenedDialogProbe(browser, origin) {
   await page.getByTestId("invoices-detail-number").getByText("INV-2").waitFor();
   await open("update");
   await input("update", "number").fill("CANCELLED");
-  await page.keyboard.press("Escape");
-  await page.getByTestId("invoices-op-update-form").waitFor({ state: "detached" });
+  await dismiss("update");
   await open("update");
   expect("Update after Cancel holds the number", await input("update", "number").inputValue(), "INV-2");
-  await page.keyboard.press("Escape");
+  await dismiss("update");
 
   // A second line starts empty.
   await open("addLine");
@@ -60,8 +63,43 @@ export async function reopenedDialogProbe(browser, origin) {
   await save("addLine");
   await open("addLine");
   expect("a second Add Line holds", await input("addLine", "what").inputValue(), "");
-  await page.keyboard.press("Escape");
+  await dismiss("addLine");
   await page.getByText("first", { exact: true }).waitFor();
+
+  // A double click submits once.
+  await open("addLine");
+  await input("addLine", "what").fill("once");
+  await page.getByTestId("invoices-op-addLine-submit").dblclick();
+  await page.getByText("once", { exact: true }).first().waitFor();
+  await page.waitForTimeout(500);
+  expect(
+    "lines after a double click",
+    (await read()).lines.filter((l) => l.what === "once").length,
+    1,
+  );
+  await dismiss("addLine");
+
+  // The server saves the update and its answer is lost.  The page loads the new
+  // version when the tab comes back; pressing Update again repeats the same save.
+  await open("update");
+  await input("update", "number").fill("LOST");
+  let answers = 0;
+  await page.route(`**/api/invoices/${id}/update`, async (route) => {
+    if (answers++ > 0) return route.continue();
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  await page.getByTestId("invoices-op-update-submit").click();
+  await page.getByTestId("invoices-op-update-error").waitFor({ timeout: 10_000 });
+  const stored = await read();
+  expect("the number the server saved", stored.number, "LOST");
+  await page.waitForTimeout(5_500);
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await page.getByTestId("invoices-detail-number").getByText("LOST").waitFor();
+  await save("update").catch(() => why.push("repeating a save whose answer was lost is refused"));
+  expect("the version after the repeat", (await read()).rowVersion, stored.rowVersion);
+  await page.unroute(`**/api/invoices/${id}/update`);
+  await dismiss("update");
 
   // Someone else saves while the dialog is open, and the page loads their
   // version when the tab comes back.  The form was filled from the older one.

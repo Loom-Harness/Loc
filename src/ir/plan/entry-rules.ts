@@ -134,7 +134,7 @@ export interface RuleGate {
   /** The predicate's source text, where the model spells one. */
   readonly source?: string;
   /** On a `can_<op>` probe the operation's gates fold into its `{ allowed }`
-   *  answer instead of refusing. */
+   *  answer instead of refusing.  The row's read gate refuses there too. */
   readonly folds?: true;
 }
 
@@ -219,7 +219,7 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
         rung: r.step === "domain" ? "inBody" : loaded ? "afterLoad" : "beforeLoad",
         expr: r.gate,
         ...(r.source !== undefined ? { source: r.source } : sourceOf(sources, r.gate)),
-        ...(entry.kind === "gateProbe" ? { folds: true as const } : {}),
+        ...(entry.kind === "gateProbe" && r.step !== "read" ? { folds: true as const } : {}),
       } satisfies RuleGate,
     ];
   });

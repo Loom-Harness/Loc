@@ -50,6 +50,7 @@ import { reportPartBatches } from "./part-batches.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
+import { runPartOrderChecksOnMikroorm } from "./part-order.mjs";
 import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
 import { runEffectKeyOwnerChecksOnMikroorm } from "./effect-key-owners.mjs";
 import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
@@ -516,6 +517,16 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("file-access"))) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) filesFailed = 1;
 }
 
+// The order of a part list (part-order.mjs): a few hundred requests, and rows
+// moved about between the write and the read.
+let partOrderBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("part-order"))) {
+  process.stdout.write("\n▶ part-order  [mikroorm]\n");
+  partOrderBad = !reportChecks(
+    await runPartOrderChecksOnMikroorm({ databaseUrl: DATABASE_URL, port: PORT }),
+  );
+}
+
 // Reading, retrying and discarding a dead letter (dead-letters-mikroorm.mjs):
 // a row parks only after five failed attempts, which outlasts a `test e2e`
 // block's per-request settle.
@@ -641,7 +652,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || partsBad > 0
+  failed || worksBad || partOrderBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || partsBad > 0
     ? 1
     : 0,
 );

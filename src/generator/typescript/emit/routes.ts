@@ -27,7 +27,7 @@ import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-bas
 import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
-import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
+import { RUNTIME_ENV, RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
@@ -197,11 +197,11 @@ function renderTestMemberRoute(
  *  registers neither, so it has no way to move time. */
 function renderTestClockRoute(
   usingMikro: boolean,
-  timerTables: readonly string[],
+  timerResets: readonly string[],
   noMigrator: boolean,
 ): string[] {
-  const clear = timerTables.map((t) => {
-    const statement = JSON.stringify(`delete from ${t}`);
+  const clear = timerResets.map((sql) => {
+    const statement = JSON.stringify(sql);
     return usingMikro
       ? `        await db.getConnection().execute(${statement});`
       : noMigrator
@@ -286,7 +286,7 @@ function renderTestResetRoute(
   /** The project ships no migrator module (it owns no migrations): the reset
    *  runs on the handle it was given. */
   noMigrator = false,
-  testClock?: { timerTables: readonly string[] },
+  testClock?: { timerResets: readonly string[] },
   testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
   testMembers?: { database: string | undefined },
 ): string[] {
@@ -382,7 +382,7 @@ function renderTestResetRoute(
         : ["      return targets;", noMigrator ? "      })();" : "      });"]),
     `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "resetWire"))}(targets.length), 200);`,
     "    });",
-    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables, noMigrator) : []),
+    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerResets, noMigrator) : []),
     ...(testDelivery?.settle
       ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
       : []),
@@ -425,7 +425,7 @@ export function renderHttpIndex(
     opensWork?: boolean;
     /** The model's tests move time (`advance`): the test-clock hook is
      *  registered beside the reset, under the same opt-in. */
-    testClock?: { timerTables: readonly string[] };
+    testClock?: { timerResets: readonly string[] };
     /** The model's tests settle or fail a send: those hooks, under the reset's
      *  opt-in.  \`outbox\` is false on a deployable with no durable delivery. */
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
@@ -906,6 +906,9 @@ export function renderHttpIndex(
       '            ? origin || "*"',
       "            : null,",
       "      credentials: true,",
+      ...(authRequired && options.cookieSession
+        ? [`      exposeHeaders: ["${RUNTIME_HEADERS.sessionUser}"],`]
+        : []),
       "    }),",
       "  );",
       `  // No request body over ${RUNTIME_ENV.maxBodyBytes} is read${fileUpload ? `, nor an upload over ${RUNTIME_ENV.maxUploadBytes}` : ""}.`,

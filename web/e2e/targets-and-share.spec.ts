@@ -5,7 +5,7 @@
 // regenerate actually ran against the new stack).
 
 import { expect, type Page, test } from "./_test";
-import { asRoot, readEditorSource, waitForPlaygroundReady } from "./_helpers";
+import { asRoot, readEditorSource, selectExample, waitForPlaygroundReady } from "./_helpers";
 
 const SHARED = asRoot(`system Shared {
   context Sales {
@@ -44,50 +44,54 @@ test("switching the frontend target React → Vue rewrites the clause and regene
 }) => {
   await page.goto("/");
   await waitForPlaygroundReady(page);
-
-  // The example's `theme` tokens are ones no Vue pack honours, so the switch
-  // would be refused (`loom.theme-token-unsupported`); it is taken out first.
-  const themed = await readEditorSource(page);
-  expect(themed).toMatch(/theme \{[^}]*\}/);
-  await page.evaluate(
-    (text) => (window as unknown as { __loomSetSource: (t: string) => void }).__loomSetSource(text),
-    themed.replace(/theme \{[^}]*\}/, ""),
-  );
+  // The back office of this example is a React app whose page draws no api data,
+  // which is what the frozen Vue target still renders; a page that calls its
+  // api is refused there (`loom.target-frozen-unsupported`).
+  await selectExample(page, /Four frontends/);
 
   // Wait for the first generate so the tree we compare against is real.
   await expect(page.getByTestId("btn-generate")).toHaveAttribute("data-state", "ok", {
     timeout: 60_000,
   });
-  expect(await downloadedNames(page)).toContain("web_app/src/App.tsx");
-  expect(await readEditorSource(page)).toContain("platform: web");
+  expect(await downloadedNames(page)).toContain("backoffice/src/App.tsx");
+  const before = await readEditorSource(page);
+  expect(clause(before, "ui Backoffice")).not.toContain("framework:");
 
   await page.getByTestId("btn-targets").click();
-  await page.getByTestId("target-platform-webApp").click();
+  await page.getByTestId("target-platform-backoffice").click();
   await page.getByRole("option", { name: "vue", exact: true }).click();
 
   // 1. The source now says vue — the patch landed on the bound ui's
   //    `framework:` clause, the deployable stays `platform: web`, and the rest
   //    of the file is untouched (the Hono backend is still node).
   await expect
-    .poll(async () => await readEditorSource(page), { timeout: 30_000 })
+    .poll(async () => clause(await readEditorSource(page), "ui Backoffice"), { timeout: 30_000 })
     .toContain("framework: vue");
   const source = await readEditorSource(page);
-  expect(source).toContain("platform: web");
-  expect(source).toContain("platform: node");
+  expect(clause(source, "deployable backoffice")).toContain("platform: web");
+  expect(clause(source, "deployable admin")).toBe(clause(before, "deployable admin"));
 
   // 2. …and the pipeline regenerated against the new stack: the generated
   //    tree now carries the Vue entry component instead of React's.  The file
-  //    COUNT is no proof — the sales-system React and Vue trees have the same
-  //    number of files — so read the names off the Download .zip archive.
+  //    COUNT is no proof — the two trees can have the same number of files —
+  //    so read the names off the Download .zip archive.
   await expect(page.getByTestId("btn-generate")).toHaveAttribute("data-state", "ok", {
     timeout: 60_000,
   });
   await page.keyboard.press("Escape");
   await expect
     .poll(async () => await downloadedNames(page), { timeout: 60_000 })
-    .toContain("web_app/src/App.vue");
-  expect(await downloadedNames(page)).not.toContain("web_app/src/App.tsx");
+    .toContain("backoffice/src/App.vue");
+  expect(await downloadedNames(page)).not.toContain("backoffice/src/App.tsx");
 });
+
+/** The declaration `head` opens, up to the brace that closes it at its own
+ *  indentation. */
+function clause(source: string, head: string): string {
+  const at = source.indexOf(`  ${head} {`);
+  if (at < 0) throw new Error(`no \`${head}\` in the source`);
+  return source.slice(at, source.indexOf("\n  }", at));
+}
 
 /** The generated project's file names, read off the Download .zip archive's
  *  central directory (each `PK\x01\x02` record: name length at +28, name at +46). */

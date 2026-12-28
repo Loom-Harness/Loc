@@ -120,6 +120,8 @@ export interface PipelineState {
   // to happen if an exception propagated past an early return).
   generating: boolean;
   bundling: boolean;
+  /** A Bundle click is waiting for the running Generate to finish. */
+  bundleQueued: boolean;
   booting: boolean;
   dispatching: boolean;
 }
@@ -133,6 +135,7 @@ export const initialPipelineState: PipelineState = {
   database: { kind: "unknown" },
   generating: false,
   bundling: false,
+  bundleQueued: false,
   booting: false,
   dispatching: false,
 };
@@ -149,6 +152,10 @@ export type PipelineAction =
   | { type: "GENERATE_START" }
   | { type: "GENERATE_DONE"; result: GenerateResult }
   // Bundle (one Bundle click does every Hono backend + every frontend)
+  /** A click that has to wait for the running Generate, and the end of that
+   *  wait (whether or not a bundle follows). */
+  | { type: "BUNDLE_QUEUED" }
+  | { type: "BUNDLE_UNQUEUED" }
   | { type: "BUNDLE_START" }
   | { type: "BUNDLE_DONE"; backends: BackendBundle[]; frontends: FrontendBundle[] }
   // Boot

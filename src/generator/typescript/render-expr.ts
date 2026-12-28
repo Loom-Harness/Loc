@@ -1137,10 +1137,12 @@ const FLIPPED_ORDERING: Record<string, BinOp | undefined> = {
 
 const ORDERINGS: ReadonlySet<BinOp> = new Set(["<", "<=", ">", ">="]);
 
-/** A `string?` / `datetime?` / `date?` operand: no `numericOpPlan` arm covers
- *  its absent side. */
+/** A `string?` / `datetime?` / `date?` / `guid?` / enum `?` operand: no
+ *  `numericOpPlan` arm covers its absent side. */
 function isAbsentOrdered(t: TypeIR | undefined): boolean {
-  if (t?.kind !== "optional" || t.inner.kind !== "primitive") return false;
+  if (t?.kind !== "optional") return false;
+  if (t.inner.kind === "enum") return true;
+  if (t.inner.kind !== "primitive") return false;
   return ["string", "datetime", "date", "guid"].includes(t.inner.name);
 }
 

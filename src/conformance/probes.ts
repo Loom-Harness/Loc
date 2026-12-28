@@ -252,7 +252,7 @@ export const ENTRY_KIND_PROBES = {
       "merge-patch",
     ],
   },
-  gateProbe: { families: ["authn", "tenancy-floor"] },
+  gateProbe: { families: ["authn", "tenancy-floor", "requires"] },
   find: { families: ["authn", "tenancy-floor", "requires", "mask"] },
   history: { families: ["authn", "tenancy-floor", "requires", "mask"] },
   workflowStart: { families: ["authn", "requires", "reference"] },
