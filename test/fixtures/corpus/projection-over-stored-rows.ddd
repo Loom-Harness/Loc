@@ -21,7 +21,7 @@ system StoredRows {
       event Rated { product: Product id, score: decimal, fee: money, at: datetime }
       event Judged { product: Product id, verdict: Verdict }
 
-      projection RatingBoard keyed by product {
+      projection RatingBoard key: product {
         product: Product id
         score: decimal
         fee: money

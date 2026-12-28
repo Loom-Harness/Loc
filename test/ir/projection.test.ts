@@ -1,6 +1,6 @@
 // Gate for D-PROJECTION-FOLD, D-PROJECTION-NOT-AGGREGATE, D-PROJECTION-ROW-SEED (docs/decisions).
 // Projection read models (projection.md) — the lowered `ProjectionIR`.
-// Covers the grammar surface, state-field lowering, the explicit `keyed by`
+// Covers the grammar surface, state-field lowering, the explicit `key:`
 // correlation field, and the pure `on(e: Event)` fold handlers.
 
 import { describe, expect, it } from "vitest";
@@ -26,7 +26,7 @@ system Shop {
         create place(customer: Customer id) {}
       }
 
-      projection OrderBook keyed by order {
+      projection OrderBook key: order {
         order:    Order id
         customer: Customer id
         status:   OrderStatus
@@ -102,7 +102,7 @@ describe("projection lowering", () => {
 describe("projection validation", () => {
   it("refuses a running total over an optional field without a default", async () => {
     const codes = await projectionErrors(`
-      projection OrderBook keyed by order {
+      projection OrderBook key: order {
         order: Order id
         seen: int?
         started: int? = 0
@@ -114,7 +114,7 @@ describe("projection validation", () => {
 
   it("refuses a required fold column with no zero and no default", async () => {
     const codes = await projectionErrors(`
-      projection OrderBook keyed by order {
+      projection OrderBook key: order {
         order: Order id
         status: OrderStatus
         placedAt: datetime?
@@ -128,7 +128,7 @@ describe("projection validation", () => {
 
   it("refuses an assignment to the key field (loom.projection-key-assign)", async () => {
     const codes = await projectionErrors(`
-      projection OrderBook keyed by order {
+      projection OrderBook key: order {
         order: Order id
         status: OrderStatus
         on(e: OrderPlaced) { order := e.order  status := Placed }
@@ -138,7 +138,7 @@ describe("projection validation", () => {
 
   it("accepts a fold that leaves the key to the allocation", async () => {
     const codes = await projectionErrors(`
-      projection OrderBook keyed by order {
+      projection OrderBook key: order {
         order: Order id
         status: OrderStatus
         on(e: OrderPlaced) { status := Placed }
@@ -146,9 +146,9 @@ describe("projection validation", () => {
     expect(codes).not.toContain("loom.projection-key-assign");
   });
 
-  it("rejects `keyed by` naming an undeclared field", async () => {
+  it("rejects `key:` naming an undeclared field", async () => {
     const errs = await projectionErrors(`
-      projection P keyed by nope {
+      projection P key: nope {
         order: Order id
         on(e: OrderPlaced) { order := e.order }
       }`);
@@ -157,7 +157,7 @@ describe("projection validation", () => {
 
   it("rejects a non-id key field", async () => {
     const errs = await projectionErrors(`
-      projection P keyed by status {
+      projection P key: status {
         status: OrderStatus
         on(e: OrderPlaced) { }
       }`);
@@ -166,7 +166,7 @@ describe("projection validation", () => {
 
   it("rejects an event with no field routable to the key", async () => {
     const errs = await projectionErrors(`
-      projection P keyed by order {
+      projection P key: order {
         order: Order id
         on(e: StockMoved) { }
       }`);
@@ -175,7 +175,7 @@ describe("projection validation", () => {
 
   it("rejects an impure fold that emits", async () => {
     const errs = await projectionErrors(`
-      projection P keyed by order {
+      projection P key: order {
         order: Order id
         on(e: OrderPlaced) { emit OrderShipped { order: e.order } }
       }`);
@@ -184,7 +184,7 @@ describe("projection validation", () => {
 
   it("rejects duplicate handlers for one event", async () => {
     const errs = await projectionErrors(`
-      projection P keyed by order {
+      projection P key: order {
         order: Order id
         on(e: OrderPlaced) { }
         on(e: OrderPlaced) { }

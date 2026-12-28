@@ -31,6 +31,7 @@ import type {
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
 import type { EntryResult } from "../../../../ir/util/entry-result.js";
+import { bodyCreatesNeedCurrentUser } from "../../../../ir/util/op-gates.js";
 import { workflowEmits } from "../../../../ir/util/walk.js";
 import { repositoryName } from "../../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
@@ -38,6 +39,7 @@ import { bodyActs } from "../body-acts.js";
 import {
   currentUserLine,
   inTransaction,
+  names,
   onDatabaseLine,
   raiseCollected,
   sentHandlerLevel,
@@ -64,7 +66,7 @@ import {
 } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import { maskBind } from "./responses.js";
-import { type Handler, handlerEntry } from "./shared.js";
+import { boundUser, type Handler, handlerEntry } from "./shared.js";
 
 /** What a concurrency-aware route shares with its dispatch: the request's
  *  `If-Match` going in, the loaded row's version coming back for the `ETag`. */
@@ -193,13 +195,19 @@ export function dispatchFunction(
     ...(isCounted(h, ctx) ? ["__entry = false"] : []),
     ...(handlerConcurrency(ctx, h) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ];
+  // A body that tests `currentUser` reads null for nobody (`boundUser`).
+  const user = boundUser(h, bodyCreatesNeedCurrentUser(h.statements, ctx));
+  const userLine =
+    user.orNull === "" || !names(body, "currentUser")
+      ? currentUserLine(body, "  ")
+      : [`  const currentUser = (${WORK}.caller.user${user.orNull}) as ${user.type};`];
   const lines = (database?: string): string[] => {
     const [work, ...rest] = params;
     const given = works && database !== undefined;
     return [
       `export async function ${dispatchName(record)}(${[given ? work!.replace(WORK, "__given") : work, ...rest].join(", ")}) {`,
       ...(given ? onDatabaseLine("__given", database, "  ") : []),
-      ...currentUserLine(body, "  "),
+      ...userLine,
       ...withoutUnread(body),
       `}`,
     ];

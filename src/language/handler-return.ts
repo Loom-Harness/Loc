@@ -22,6 +22,7 @@
 // body's own answer.
 
 import type { AstNode } from "langium";
+import { hasEmptyEnumElse } from "./enum-match.js";
 import {
   type IfLetStmt,
   isCommandHandler,
@@ -150,7 +151,7 @@ export function terminalReturns(body: readonly Statement[]): TerminalReturns | u
   if (!isMatchStmt(last) || last.varArms.length === 0) return undefined;
   const branches = [
     ...last.varArms.map((a) => a.body),
-    ...(last.elseBody.length > 0 ? [last.elseBody] : []),
+    ...(last.elseBody.length > 0 || hasEmptyEnumElse(last) ? [last.elseBody] : []),
   ];
   const returns: ReturnStmt[] = [];
   for (const b of branches) {

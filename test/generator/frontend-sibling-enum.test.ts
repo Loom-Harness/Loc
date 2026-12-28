@@ -26,7 +26,7 @@ system R {
         return o.id
       }
 
-      workflow fileClm transactional {
+      workflow fileClm transactional: default {
         create(kind: A.Kind, title: string) {
           send FileClm { kind: kind, title: title }
         }

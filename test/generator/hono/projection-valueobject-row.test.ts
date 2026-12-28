@@ -46,7 +46,7 @@ system V {
         }
       }
       event OrderPlaced { orderRef: Order id, st: Stamp, au: Audit }
-      projection OrderBoard keyed by orderRef {
+      projection OrderBoard key: orderRef {
         orderRef: Order id
         st: Stamp = Stamp { atTime: now(), who: "" }
         seen: Stamp?
@@ -129,7 +129,7 @@ system N {
         operation place() { emit OrderPlaced { orderRef: id, at: now() } }
       }
       event OrderPlaced { orderRef: Order id, at: datetime }
-      projection Plain keyed by orderRef {
+      projection Plain key: orderRef {
         orderRef: Order id
         at: datetime?
         on(e: OrderPlaced) { at := e.at }

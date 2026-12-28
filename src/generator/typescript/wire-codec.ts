@@ -48,10 +48,11 @@ export const TS_WIRE_DECODE: WireDecodeTarget = {
     // Elixir one (Decimal has no native JSON number form), so the narrow
     // admits both and the seam's own coercion settles it.
     decimal: (e) => numericEncode(TS_NUMERIC, "decimal", "repo-read", `${e} as string | number`),
-    // int/long/bool/string/guid/json are wire-identical: JSON carries them in
+    // A `long` crosses as its digits.
+    long: (e) => numericEncode(TS_NUMERIC, "long", "find-param", `${e} as string`),
+    // int/bool/string/guid/json are wire-identical: JSON carries them in
     // the host form already, so the only work is narrowing `unknown`.
     int: (e) => `${e} as number`,
-    long: (e) => `${e} as number`,
     bool: (e) => `${e} as boolean`,
     string: (e) => `${e} as string`,
     guid: (e) => `${e} as string`,

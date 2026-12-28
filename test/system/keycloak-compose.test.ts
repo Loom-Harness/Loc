@@ -43,7 +43,7 @@ system Helpdesk {
     context Tickets has handlers {
       policy Staff(): bool = currentUser.id != ""
       aggregate Ticket has crud(requires: Staff) { open: bool  derived display: string = "t" }
-      policy { read Ticket requires true }
+      policy { read Ticket requires currentUser.id != "" }
     }
   }
   storage primary { type: postgres }

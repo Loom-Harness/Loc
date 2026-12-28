@@ -5,11 +5,11 @@ system S {
       aggregate Account is optimisticallyConcurrent, has crud {
         holder: string
         balance: int
-        seq: long
+        seq: int
         rate: decimal
       }
       criterion ByMinBalance(min: int) of Account = this.balance >= min
-      criterion BySeq(lowest: long) of Account = this.seq >= lowest
+      criterion BySeq(lowest: int) of Account = this.seq >= lowest
       criterion ByRate(floor: decimal) of Account = this.rate >= floor
       criterion ByHolder(who: string) of Account = this.holder == who
 

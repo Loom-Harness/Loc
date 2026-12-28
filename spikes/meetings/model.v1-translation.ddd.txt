@@ -16,7 +16,6 @@ system MyMeetings {
       clientId: env("OIDC_CLIENT_ID")
       audience: env("OIDC_AUDIENCE")
     }
-    sessions: cookie
     claims: { memberId: "member_id" }
   }
 

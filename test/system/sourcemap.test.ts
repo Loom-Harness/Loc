@@ -94,7 +94,7 @@ system SourceMapDemo {
       // fragment()'s uniqueness rule then honestly skips BOTH — wiping every
       // workflow region there (observed live when this fixture first used a
       // copy of confirmOrder's body).
-      workflow archiveOrder transactional {
+      workflow archiveOrder transactional: default {
         create(productId: Product id) {
           let product = Product.get(productId)
           send DiscontinueProduct { id: product.id }

@@ -21,7 +21,7 @@ system SagaDurableCrossContext {
       }
       // A transactional workflow that emits the durable event: its outbox row
       // is written by the workflow's own transaction.
-      workflow Relog transactional {
+      workflow Relog transactional: default {
         create(p: Product id) {
           let x = Product.get(p)
           emit ProductLogged { product: x.id, at: now() }

@@ -18,7 +18,6 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/deployable.ts (M-T9.56 drain) ---------------
   "loom.frontend-targets-missing": "02-systems-and-topology.md#frontend-platforms--targets",
   "loom.frontend-targets-invalid": "02-systems-and-topology.md#frontend-platforms--targets",
-  "loom.frontend-contexts-ignored": "02-systems-and-topology.md#frontend-platforms--targets",
 
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
 };

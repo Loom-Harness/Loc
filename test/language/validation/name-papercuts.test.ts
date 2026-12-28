@@ -65,7 +65,7 @@ describe("`transactional-no-effect` and a refused statement", () => {
     ctx(`
   aggregate Claim has crud { city: string  n: int  operation bump() { n := n + 1 } }
   criterion InCity(c: string) of Claim = this.city == c
-  workflow sweep transactional {
+  workflow sweep transactional: default {
     create(c: string) {
       ${body}
     }

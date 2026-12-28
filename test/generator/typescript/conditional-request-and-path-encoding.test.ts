@@ -25,11 +25,11 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // (experience_gathered.md §59).
 const emit = generateSystemFiles;
 
-const SRC = (caps: string) => `
+const SRC = `
 system Acme {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order is optimisticallyConcurrent, has crud${caps} { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }
     }
   }
   api OrdersApi has routes(of: Core)
@@ -93,7 +93,7 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 
 describe("conditional requests — ETag out, If-Match in", () => {
   it("a versioned aggregate's by-id read publishes the tag the write expects back", async () => {
-    const files = await emit(SRC(" is optimisticallyConcurrent"));
+    const files = await emit(SRC);
     const routes = fileEndingWith(files, "-api/routes.ts");
     const dispatch = fileEndingWith(files, "/dispatch.ts");
     // The read hands the client a tag...
@@ -118,15 +118,13 @@ describe("conditional requests — ETag out, If-Match in", () => {
   // answer still publishes the tag.
   it("a routed by-id handler answering a union publishes the tag after the error answer", async () => {
     const files = await emit(
-      SRC(" is optimisticallyConcurrent")
-        .replace(
-          "      aggregate Order",
-          "      error Gone { why: string }\n      query Either { id: Order id }  queryHandler Either(q: Either): Order or Gone { let o = Order.get(q.id) return o }\n      aggregate Order",
-        )
-        .replace(
-          "routes(of: Core)",
-          'routes(of: Core) {\n    httpStatus Gone -> 410\n    route GET "/either/{id}" send Orders.Either\n  }',
-        ),
+      SRC.replace(
+        "      aggregate Order",
+        "      error Gone { why: string }\n      query Either { id: Order id }  queryHandler Either(q: Either): Order or Gone { let o = Order.get(q.id) return o }\n      aggregate Order",
+      ).replace(
+        "routes(of: Core)",
+        'routes(of: Core) {\n    httpStatus Gone -> 410\n    route GET "/either/{id}" send Orders.Either\n  }',
+      ),
     );
     const routes = fileEndingWith(files, "-api/routes.ts");
     const route = routes.slice(routes.indexOf('path: "/either/{id}"'));
@@ -138,7 +136,7 @@ describe("conditional requests — ETag out, If-Match in", () => {
   });
 
   it("parseIfMatch accepts the RFC forms and rejects the rest with a 400", async () => {
-    const files = await emit(SRC(" is optimisticallyConcurrent"));
+    const files = await emit(SRC);
     const problem = fileEndingWith(files, "platform/problem-details.ts");
     expect(problem).toContain("export function versionETag(version: number): string {");
     expect(problem).toContain('return `"${version}"`;');
@@ -209,7 +207,7 @@ describe("conditional requests — ETag out, If-Match in", () => {
 
 describe("path parameters are percent-encoded in the generated client", () => {
   it("every id interpolated into a client URL goes through seg()", async () => {
-    const files = await emit(SRC(""));
+    const files = await emit(SRC);
     const client = fileEndingWith(files, "src/api/client.ts");
     // `undefined` is in the parameter type because it is in the CALL SITES'
     // type — a by-id hook takes `id: string | undefined`.  Narrowing it broke

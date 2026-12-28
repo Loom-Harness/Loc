@@ -440,7 +440,7 @@ describe("page metamodel — IR shape", () => {
         system Acme {
           ui WebApp {
             framework: react
-            page Home { route: "/" }
+            page Home { route: "/" body: Stack { } }
           }
         }
       `);

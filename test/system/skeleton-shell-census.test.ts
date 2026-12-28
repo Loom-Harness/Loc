@@ -23,6 +23,9 @@ const ALLOWED = new Set([
   // Which claim names the audience: the sign-in's, not the surface's.
   "src/generator/_auth/audience.ts",
   "src/generator/_auth/claim-decode.ts",
+  "src/generator/_kit/kit.ts",
+  // The table of project file names, for the kit file the shell copies.
+  "src/generator/typescript/layout.ts",
   "src/ir/plan/referenced-delete.ts",
   // Orders the contract's own operations; it reads their method and path alone.
   "src/ir/plan/route-order.ts",

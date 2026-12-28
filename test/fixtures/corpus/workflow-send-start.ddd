@@ -28,7 +28,7 @@ system WorkflowSendStart {
 
       // Caught by a workflow create that answers a result.
       command OpenTab { acct: Account id, n: int }
-      workflow Tab transactional {
+      workflow Tab transactional: default {
         create(cmd: OpenTab): int {
           send Credit { acct: cmd.acct, n: cmd.n }
           return cmd.n * 10
@@ -37,21 +37,21 @@ system WorkflowSendStart {
 
       // A positional create catches the implicit `StartHold`; it answers no
       // result, so a start answers the instance's id.
-      workflow Hold transactional {
+      workflow Hold transactional: default {
         acct: Account id
         create(acct: Account id, n: int) {
           send Credit { acct: acct, n: n }
         }
       }
 
-      workflow Opener transactional {
+      workflow Opener transactional: default {
         create(acct: Account id) {
           let r = send OpenTab { acct: acct, n: 2 }
           send Credit { acct: acct, n: r }
         }
       }
 
-      workflow Holder transactional {
+      workflow Holder transactional: default {
         create(acct: Account id) {
           let h = send StartHold { acct: acct, n: 3 }
           send Credit { acct: h, n: 1 }
@@ -60,7 +60,7 @@ system WorkflowSendStart {
 
       // The start joins the body's transaction: the later failure rolls the
       // started workflow's credit back with everything else.
-      workflow OpenThenFail transactional {
+      workflow OpenThenFail transactional: default {
         create(acct: Account id) {
           send OpenTab { acct: acct, n: 5 }
           send Credit { acct: acct, n: -1 }

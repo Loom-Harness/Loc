@@ -49,13 +49,13 @@ system DeliverySys {
         create open(title: string) { emit Opened { journal: id, title: title, via: "app" } }
         apply(e: Opened) { title := e.title }
       }
-      projection Openings keyed by journal {
+      projection Openings key: journal {
         journal: Journal id
         via: string
         on(e: Opened) { via := e.via }
       }
       channel Feed { carries: [Posted, Opened]  delivery: queue  retention: work }
-      projection Trail keyed by account {
+      projection Trail key: account {
         account: Account id
         seen: string
         on(e: Posted) { seen := seen + "," + e.label }

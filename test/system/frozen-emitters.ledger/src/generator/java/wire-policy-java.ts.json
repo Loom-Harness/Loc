@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "the coercion table drops its unreachable long row: a long is refused on a frozen backend's wire, and int alone still gives the Integer logical type",
+  "reviewUntil": "2027-01-25",
+  "hash": "dc3cb38811611bb00e68037400990bd44be1cff1505786e5af53fe02ffe91edb"
+}

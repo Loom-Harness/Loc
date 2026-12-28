@@ -1496,7 +1496,7 @@ function renderHandler(
   // command-side twin of the reactor's omitted-`by` rule.
   const corrParam = commandCreateCorrelationParam(wf);
   const wfThis = corrParam ? "state" : "this";
-  // Effective isolation: workflow's `transactional(<level>)` wins; else
+  // Effective isolation: workflow's `transactional: <level>` wins; else
   // the state-kind dataSource for this context's `isolationLevel:`; else
   // undefined (connection default applies at runtime).
   const effectiveIsolation = bodyIsolation({ kind: "workflow", wf }, ctx, sys).level;

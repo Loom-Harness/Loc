@@ -26,7 +26,7 @@ system WorkflowReactions {
         a.credit(cmd.n)
       }
 
-      workflow Pay transactional {
+      workflow Pay transactional: default {
         create(acct: Account id, other: Account id) {
           send Credit { acct: acct, n: 1 }
           emit Paid { acct: acct, other: other }

@@ -39,7 +39,7 @@ const API = `
     test e2e "creates a widget" against api verifies TC-001 { expect(1 + 1).toBe(2) }
   }
 
-  testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }
+  testCase TC-001 verifies R-001 { covers: [ Core.Core.Widget.touch ] }
 `;
 
 function verify(loom: EnrichedLoomModel, results: TestOutcome[], serviceSlugs?: readonly string[]) {
@@ -149,7 +149,7 @@ describe("api-e2e replay-suffix normalization", () => {
         deployable dotnetApi { platform: dotnet  contexts: [Core]  serves: none }
         test e2e "creates a widget" against honoApi verifies TC-001 { expect(1 + 1).toBe(2) }
       }
-      testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }
+      testCase TC-001 verifies R-001 { covers: [ Core.Core.Widget.touch ] }
     `);
     const slugs = ["hono_api", "dotnet_api"];
     // Both green → VERIFIED.
@@ -245,8 +245,8 @@ describe("api-e2e replay-suffix normalization — what it must NOT match", () =>
         test e2e "creates a widget" against api verifies T1 { expect(1 + 1).toBe(2) }
         test e2e "creates a widget against api" against api verifies T2 { expect(1 + 1).toBe(2) }
       }
-      testCase T1 verifies R1 { covers [ Core.Core.Widget.touch ] }
-      testCase T2 verifies R2 { covers [ Core.Core.Widget.touch ] }
+      testCase T1 verifies R1 { covers: [ Core.Core.Widget.touch ] }
+      testCase T2 verifies R2 { covers: [ Core.Core.Widget.touch ] }
     `);
     const v = verify(
       loom,
@@ -273,7 +273,7 @@ describe("api-e2e replay-suffix normalization — what it must NOT match", () =>
         } }
         deployable api { platform: node  contexts: [Core]  serves: none }
       }
-      testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }
+      testCase TC-001 verifies R-001 { covers: [ Core.Core.Widget.touch ] }
     `);
     const v = verify(
       loom,
@@ -300,7 +300,7 @@ describe("ui-e2e spec-file suite normalization", () => {
       test e2e "creates a widget in the UI" against webApp verifies TC-001 { expect(1 + 1).toBe(2) }
     }
 
-    testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }
+    testCase TC-001 verifies R-001 { covers: [ Core.Core.Widget.touch ] }
   `;
 
   it("a Playwright result whose suite is the spec FILE joins", async () => {

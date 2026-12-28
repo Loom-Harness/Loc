@@ -33,7 +33,7 @@ system FoldOperatingTenant {
         operation view() { emit PlanViewed { plan: this.id } }
       }
       event PlanViewed is tenantOwned { plan: Plan id }
-      projection PlanViews keyed by plan {
+      projection PlanViews key: plan {
         plan: Plan id
         times: int
         on(e: PlanViewed) { times := times + 1 }

@@ -427,7 +427,7 @@ system W {
       }
       aggregate Org has crud { name: string }
       criterion AnyLedger of Ledger = hits >= 0
-      workflow touchLedgers transactional {
+      workflow touchLedgers transactional: default {
         create() {
           let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
           for l in rows { send TouchLedger { id: l.id } }
@@ -762,7 +762,7 @@ system M {
       platform,
       `command Credit { amount: int }
       commandHandler CreditHandler(cmd: Credit) { }
-      workflow Topup transactional {
+      workflow Topup transactional: default {
         create(amount: int) {
           send Credit { amount: amount }
         }
@@ -787,7 +787,7 @@ system M {
   "return:expected-failure@entry-point": (platform) =>
     ledgerWitness(
       platform,
-      `workflow W transactional { create(n: int): int or Insufficient { return n } }`,
+      `workflow W transactional: default { create(n: int): int or Insufficient { return n } }`,
     ),
   // A guard inside an operation's `match` arm.
   "stmt:match-arm-shape@body": (platform) =>

@@ -22,7 +22,7 @@ system FoldIsolationSys {
 
       event Charged { account: Account id, amount: money }
 
-      projection Totals keyed by account {
+      projection Totals key: account {
         account: Account id
         total: money
         on(e: Charged) {

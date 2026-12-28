@@ -5,6 +5,7 @@
 
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
+import { bodyTypeOf } from "../../../util/expr-body-type.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import {
@@ -1136,7 +1137,7 @@ function componentAttr(
   // dynamic-attr form (`name={expr}` JSX vs `:name="expr"` v-bind).
   // `renderAttrBinding` returns the attr with a leading separator
   // space; the open-tag assembly adds its own, so trim it here.
-  const value = emitArgument(expr, ctx);
+  const value = emitArgument(asPropValue(expr, paramType), ctx);
   // React's router types the record page's own `id` as possibly absent.
   const mayBeAbsent =
     ctx.target.framework === "react" &&
@@ -1145,6 +1146,20 @@ function componentAttr(
     expr.name === "id" &&
     paramType?.kind === "id";
   return ctx.target.renderAttrBinding(name, mayBeAbsent ? `${value} ?? ""` : value).trimStart();
+}
+
+/** An `int` given to a `long` prop is one, as it is in a field of that type. */
+function asPropValue(expr: ExprIR, type: TypeIR | undefined): ExprIR {
+  const declared = type?.kind === "optional" ? type.inner : type;
+  return declared?.kind === "primitive" && declared.name === "long" ? asLongProp(expr) : expr;
+}
+
+function asLongProp(expr: ExprIR): ExprIR {
+  const from = bodyTypeOf(expr);
+  const value = from?.kind === "optional" ? from.inner : from;
+  if (value?.kind !== "primitive" || value.name !== "int") return expr;
+  const absent = from?.kind === "optional" ? { optional: true as const } : {};
+  return { kind: "convert", target: "long", from: "int", value: expr, ...absent };
 }
 
 /** Render a lambda passed to an `action`-typed component param as a TS

@@ -13,7 +13,7 @@ const SOURCE = `system Answers {
     valueObject Fee { amount: money  tone: Tone }
     aggregate Order has crud { code: string  fee: Fee  contains lines: Line[]  entity Line { sku: string } }
     event Paid { order: Order id  amount: money }
-    projection Due keyed by order { order: Order id  paid: money  on(p: Paid) { paid := paid + p.amount } }
+    projection Due key: order { order: Order id  paid: money  on(p: Paid) { paid := paid + p.amount } }
     projection Codes { code: string  fee: Fee  from Order as o  select code = o.code, fee = o.fee }
     payload Quote { fee: Fee  note: string?  tones: Tone[] }
 

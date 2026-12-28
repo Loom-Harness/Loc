@@ -13,7 +13,7 @@
 // decided once here and each backend only renders them:
 //
 //   deliveryRows        the rows one raised event writes, per destination
-//   listenerOrderKey    the per-key ordering of a listener (`by` / `keyed by`)
+//   listenerOrderKey    the per-key ordering of a listener (`by` / `key:`)
 //   listenerDestination the destination (consumer key) of a listener row
 //   deliveryPickSql     the claim: the next deliverable row, per-key ordered
 //   DELIVERY_COLUMNS    the delivery columns of `_outbox`, all additive
@@ -71,8 +71,8 @@ export function workflowOrderKey(
 }
 
 /** The order key of one projection fold handler: its `by`, else the
- *  projection's `keyed by` field read off the handler's param.  A singleton
- *  projection (no `keyed by`) is keyless. */
+ *  projection's `key:` field read off the handler's param.  A singleton
+ *  projection (no `key:`) is keyless. */
 export function projectionOrderKey(
   p: Pick<ProjectionIR, "correlationField">,
   h: { correlation?: ExprIR; param: string },

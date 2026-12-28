@@ -328,7 +328,25 @@ Two lists compare with `==` / `!=` element by element, in order: the lengths mat
 
 `cond ? a : b` is the inline conditional. The condition must be `bool` (`loom.ternary-condition`) and the branches must **join** — one assignable to the other, both numeric, an optional and its inner, or a `null` literal against an optional (`loom.ternary-branches`: `qty > 0 ? "a" : 1` has no join). A null test in the condition **narrows** the tested value in the branch it proves safe ([Null narrowing](#null-narrowing)).
 
-`match { c1 => v1, c2 => v2, else => f }` is the predicate-arm form — the first arm whose `cond` is `true` wins; the optional `else` is the fallthrough. `match subject { Variant b => v, … }` is the **variant-match** form over an `or`-union value: each arm names a variant type and optionally binds it (narrowed); the subject must be a simple name or member read, not a call (`loom.match-subject-not-simple` — bind it with `let` first), must be a union or a `T?` (a `T?` is a presence check: the `T` arm runs when there is a value, `else` when there is none; anything else is `loom.match-non-union-subject` — an enum value written as an arm, `match p { Urgent => … }`, is reported as "a value of enum 'Priority', not a type" with the predicate-form rewrite `match { p == Urgent => … }`), and must cover every variant or carry `else` (`loom.match-non-exhaustive`, `loom.match-unknown-variant`, `loom.match-duplicate-variant`). See [Payloads & unions](09-payloads-and-unions.md) for unions and [UI primitives](16-ui-walker-primitives.md#match-in-markup--the-ternaryblock-split) for `match` in markup.
+`match { c1 => v1, c2 => v2, else => f }` is the predicate-arm form — the first arm whose `cond` is `true` wins; `else` is the fallthrough. A value needs it (`loom.match-no-else`), also when the conditions happen to cover every case: write the last one as `else`, or `else => null` where the value may be absent. Arms that build page elements may leave it out, and the page then shows nothing. `match subject { Variant b => v, … }` is the **variant-match** form over an `or`-union value: each arm names a variant type and optionally binds it (narrowed); the subject must be a simple name or member read, not a call (`loom.match-subject-not-simple` — bind it with `let` first), must be a union or a `T?` (a `T?` is a presence check: the `T` arm runs when there is a value, `else` when there is none; anything else is `loom.match-non-union-subject`), and must cover every variant or carry `else` (`loom.match-non-exhaustive`, `loom.match-unknown-variant`, `loom.match-duplicate-variant`). See [Payloads & unions](09-payloads-and-unions.md) for unions and [UI primitives](16-ui-walker-primitives.md#match-in-markup--the-ternaryblock-split) for `match` in markup.
+
+`match subject { Value => v, … }` over an **enum value** names the enum's values in its arms:
+
+```ddd
+enum Status { Draft, Placed, Shipped }
+aggregate Order is optimisticallyConcurrent {
+  status: Status
+  priority: Priority?
+  derived stage: string = match status { Draft => "draft", Placed => "placed", Shipped => "done" }
+  derived urgency: string = match priority { High => "urgent", null => "not set", else => "normal" }
+}
+```
+
+```ts
+get stage(): string { return (this._status === Status.Draft ? "draft" : (this._status === Status.Placed ? "placed" : "done")); }
+```
+
+An arm may be qualified (`Status.Draft`) and binds nothing. Where the subject may be absent, `null` is a case like the values. Every case needs an arm, or the `match` ends in `else` (`loom.match-non-exhaustive` names the ones that are missing); an enum that gains a value therefore fails the build at each `match` that lists them. A second arm for a value is `loom.match-duplicate-variant`, and a name the enum does not have, or a `null` arm on a value that is never absent, is `loom.match-unknown-variant`. The frozen targets refuse the form (`loom.target-frozen-unsupported`).
 
 Where an expected type is declared (a return, an assignment, an argument, a record or `emit` field, a condition), every branch of a `match`, `?:` or `??` has to fit it on its own, not only the branches' common type; the diagnostic names the branch that does not. `match { x => kind, else => 3 }` as a `string or Rejected` result is refused for `else => 3`.
 
@@ -1000,7 +1018,7 @@ The rules are one set, written once as the service's Loom operations, so every b
 | --- | --- |
 | `""` | `Empty` |
 | anything but the exact form — surrounding space, `+`, grouping (`1,5`), an exponent (`1e3`), `.5`, `5.`, a date not `yyyy-MM-dd` | `Malformed` |
-| int outside −2147483648…2147483647; long outside ±9007199254740991 (the largest integer every backend holds exactly); a decimal with more than 28 significant digits; a date that is no calendar day (`2026-02-29`, `2026-04-31`) or before year 1 | `OutOfRange` |
+| int outside −2147483648…2147483647; long outside int64 (−9223372036854775808…9223372036854775807); a decimal with more than 28 significant digits; a date that is no calendar day (`2026-02-29`, `2026-04-31`) or before year 1 | `OutOfRange` |
 
 Leading zeros are allowed and do not count toward a limit (`"007"` is 7), and `"-0"` is 0. A parse method on a nullable receiver needs the usual guard (`loom.nullable-receiver`); called with arguments, or outside a context (a page, an e2e body), it is `loom.intrinsic-parse`.
 
@@ -1116,7 +1134,7 @@ It is the operation's gate expression itself, with `this` rebound to `o` and the
 return c.json(((q.carrier !== o.code) && (!o.shipped)) as unknown, 200);
 ```
 
-Because the arguments are passed, a gate that reads a parameter is decided too. The arguments are any subset of the operation's parameters, by name (`can o.ship(c: "DHL")`) or in order: one no gate reads may be given or left out. Leaving out a parameter a gate reads is `loom.can-args`, naming it. In a page, `can SalesApi.shipOrder(id: o.id)` names the api's write and passes its arguments by name. The receiver must be a bound aggregate (`loom.can-receiver`) and the operation must be one it declares (`loom.can-operation`). `can` is a soft keyword: it starts a permission query only when a name, a `.` and an operation call follow.
+Because the arguments are passed, a gate that reads a parameter is decided too. The arguments are any subset of the operation's parameters, by name (`can o.ship(c: "DHL")`) or in order: one no gate reads may be given or left out. Leaving out a parameter a gate reads is `loom.can-args`, naming it. In a page, `can SalesApi.shipOrder(id: id)` names the api's write and passes its arguments by name. The receiver must be a bound aggregate (`loom.can-receiver`) and the operation must be one it declares (`loom.can-operation`). `can` is a soft keyword: it starts a permission query only when a name, a `.` and an operation call follow.
 
 ## `await`
 

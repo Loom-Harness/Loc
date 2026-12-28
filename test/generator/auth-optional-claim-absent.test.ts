@@ -31,7 +31,7 @@ system Helpdesk {
       issuer: env("OIDC_ISSUER")
       clientId: env("OIDC_CLIENT_ID")
     }
-    claims: { role: "realm_access.roles" }
+    claims: { role: "access.role" }
   }
   subdomain Support {
     context Tickets has handlers {
@@ -70,6 +70,6 @@ describe("an absent optional OIDC claim is null on every backend (H-10)", () => 
     expect(oidc).toContain(
       'customerId: (claimAs(claim(payload, "customerId"), "uuid") ?? null) as Ids.TicketId | null,',
     );
-    expect(oidc).toContain('["realm_access.roles", "string", "required"],');
+    expect(oidc).toContain('["access.role", "string", "required"],');
   });
 });

@@ -7,8 +7,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 // Vue generator — project-shape inventory (vue-frontend-plan.md
 // Slice 3).  Pins the emitted file set + the load-bearing content
 // seams: the shared api-module builder swapped to vue-query, the
-// vue-router route table, the Vuetify shell tier, and the stub page
-// SFCs that hold the slot until the walker slice.
+// vue-router route table, the Vuetify shell tier, and the page SFCs.
 // ---------------------------------------------------------------------------
 
 const SOURCE = `
@@ -25,6 +24,7 @@ const SOURCE = `
       page CustomerHome {
         route: "/"
         title: "Customers home"
+        body: Heading { "Customers home" }
       }
     }
     storage primary { type: postgres }
@@ -94,10 +94,9 @@ describe("vue generator — project shape", () => {
     expect(router).toContain("createWebHistory");
   });
 
-  it("page stubs carry the page testid + static title", async () => {
+  it("a page renders its body in a setup SFC", async () => {
     const files = await vueFiles();
     const page = files.get("src/pages/customer-home.vue")!;
-    expect(page).toContain('data-testid="page-customer-home"');
     expect(page).toContain("Customers home");
     expect(page).toContain('<script setup lang="ts">');
   });

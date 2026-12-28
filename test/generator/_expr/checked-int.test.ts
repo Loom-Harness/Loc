@@ -69,13 +69,15 @@ describe("checked integer arithmetic (RS-48)", () => {
     expect(wireCode("arithmetic-overflow")).toBe("problem.arithmetic-overflow");
   });
 
-  it("node range-checks int32 and the safe-integer ceiling, throwing DomainError", () => {
+  it("node range-checks int32 and int64, throwing DomainError", () => {
     expect(spellMarkers(renderModuleExpr(intSum))).toBe("checkedInt(stock + n)");
     expect(spellMarkers(renderModuleExpr(longProduct))).toBe("checkedLong(a * b)");
     expect(spellMarkers(renderModuleExpr(intNeg))).toBe("checkedInt(-n)");
     const kernel = spellMarkers(renderIntegers(new Set(["checkedInt", "checkedLong"])));
     expect(kernel).toContain("if (value < -2147483648 || value > 2147483647) throw DomainError");
-    expect(kernel).toContain("if (value < -9007199254740991 || value > 9007199254740991) throw");
+    expect(kernel).toContain(
+      "if (value < -9223372036854775808n || value > 9223372036854775807n) throw",
+    );
     expect(renderModuleExpr(lit("1"))).toBe("1");
   });
 

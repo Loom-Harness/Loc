@@ -48,9 +48,10 @@ function tickFieldValue(field: FieldIR, at: string): string {
         // The fire time's UTC calendar date — `datetime.toDate()`'s rule.
         return tsTodayCalendarDate();
       case "int":
-      case "long":
       case "decimal":
         return "0";
+      case "long":
+        return "0n";
       case "bool":
         return "false";
       case "string":

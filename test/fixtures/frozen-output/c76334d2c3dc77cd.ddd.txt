@@ -4,16 +4,16 @@ system DivProbe {
     context Ops has handlers {
 
       valueObject Slot {
-        offset: long
-        derived half: long = offset.divTrunc(2)
+        offset: int
+        derived half: int = offset.divTrunc(2)
       }
 
       aggregate Job is optimisticallyConcurrent, has crud {
         seq: int
-        big: long
+        big: int
         bay: Slot
         derived pairs: int = seq.divTrunc(2)
-        derived thirds: long = big.divTrunc(3)
+        derived thirds: int = big.divTrunc(3)
         invariant seq.divTrunc(2) >= 0
 
         operation advance(by: int) {

@@ -31,6 +31,7 @@ export const R = {
   /** The `useNavigate` of a live page: it ends with the user's visit. */
   useVisitNavigate: named(PAGE_PER_PATH, "useNavigate"),
   useSession: named(AUTH_GATE, "useSession"),
+  useOptionalSession: named(AUTH_GATE, "useOptionalSession"),
   create: named("zustand", "create"),
   persist: named(ZUSTAND_MIDDLEWARE, "persist"),
   createJSONStorage: named(ZUSTAND_MIDDLEWARE, "createJSONStorage"),

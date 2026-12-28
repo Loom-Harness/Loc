@@ -196,7 +196,7 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 //   reaction-level  each live backend's reaction emitter (`REACTION_LEVEL_READERS`)
 //               must read `bodyIsolation({ kind: "reaction", … }).level` and
 //               pin it on the reaction's own transaction: a reaction of a
-//               `transactional(<level>)` workflow runs at that level.
+//               `transactional: <level>` workflow runs at that level.
 //
 //   handler-tx  each live backend's command-handler emitter (`HANDLER_READERS`)
 //               must read `bodyIsolation(handlerScope(h, <role>))` with the

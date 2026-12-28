@@ -162,8 +162,8 @@ describe("fold tenancy — refusals", () => {
 
   it("refuses a query-time projection over a fold that also takes shared events", async () => {
     const over = MIXED.replace(
-      "      projection Bookings keyed by plan {",
-      "      projection Q { n: int  from Bookings as t  select n = count() }\n      projection Bookings keyed by plan {",
+      "      projection Bookings key: plan {",
+      "      projection Q { n: int  from Bookings as t  select n = count() }\n      projection Bookings key: plan {",
     );
     expect(await codes(over)).toEqual(["loom.tenancy-projection-over-scoped-fold"]);
   });
@@ -171,8 +171,8 @@ describe("fold tenancy — refusals", () => {
   it("refuses a query-time projection over a scoped fold, not over an exempt one", async () => {
     const over = (src: string) =>
       FIXTURE.replace(
-        "      projection Bookings keyed by plan {",
-        `      projection Q { n: int  from ${src} as t  select n = count() }\n      projection Bookings keyed by plan {`,
+        "      projection Bookings key: plan {",
+        `      projection Q { n: int  from ${src} as t  select n = count() }\n      projection Bookings key: plan {`,
       );
     expect(await codes(over("Totals"))).toEqual(["loom.tenancy-projection-over-scoped-fold"]);
     expect(await codes(over("Bookings"))).toEqual([]);

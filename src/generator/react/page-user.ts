@@ -64,6 +64,8 @@ export function renderOwnStores(
   stores: readonly StoreIR[],
   namespace: string,
   fileOf: (store: StoreIR) => string,
+  /** The ui has public pages, which show the stores to a visitor too. */
+  visitors = false,
 ): string {
   return `// Auto-generated.
 ${stores.map((s) => `import { ${storeHookName(s.name)} } from "../stores/${fileOf(s)}";`).join("\n")}
@@ -89,5 +91,21 @@ ${stores
   })
   .join("\n")}
 }
-`;
+${visitors ? visitorStores(stores, namespace) : ""}`;
 }
+
+/** The visitor's half: the copy under the store's own name, which names no user. */
+const visitorStores = (stores: readonly StoreIR[], namespace: string): string => `
+/** Open the copies a visitor works on.  \`signedOut\`: a user's copies are on
+ *  screen, and the visitor starts from empty ones. */
+export function openVisitorStores(signedOut: boolean): void {
+${stores
+  .map((s) => {
+    const hook = storeHookName(s.name);
+    return `  ${hook}.persist.setOptions({ name: ${JSON.stringify(storeStorageKey(namespace, s.name))} });
+  if (signedOut) ${hook}.setState(${hook}.getInitialState(), true);
+  else void ${hook}.persist.rehydrate();`;
+  })
+  .join("\n")}
+}
+`;

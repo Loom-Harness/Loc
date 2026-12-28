@@ -157,11 +157,6 @@ export interface ApiIR {
   /** The subdomain the api covers whole: `has routes(of: S)` names it; empty when the api's surface is only its explicit
    *  routes. */
   sourceModule: string;
-  /** URL slug style for lifecycle actions surfaced by this api.
-   *  `"literal"` (default) emits the action name verbatim; `"resource"`
-   *  pluralises it.  Drives `OperationIR.routeSlug` derivation in
-   *  enrichment (D-URLSTYLE / lifecycle-operations.md). */
-  urlStyle: "literal" | "resource";
   /** Per-error HTTP status overrides declared via `httpStatus <Error> -> <Code>`
    *  in the api block (exception-less.md A1).  Keyed by error-payload name; an
    *  error absent here falls back to the stdlib default

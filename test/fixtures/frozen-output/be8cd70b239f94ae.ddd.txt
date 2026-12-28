@@ -11,7 +11,7 @@ system Mon {
         due: datetime
         best: Bid
       }
-      workflow Settle transactional {
+      workflow Settle transactional: default {
         create(amount: money) {
           send CreateOrder { code: "x", price: amount, due: now(), best: Bid { offer: amount } }
         }

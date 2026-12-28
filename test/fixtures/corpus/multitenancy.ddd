@@ -36,7 +36,7 @@ system Multitenancy {
       event PlanPublished { plan: Plan id }
 
       // A fold over a shared event: one row, read by every tenant.
-      projection Publications keyed by plan {
+      projection Publications key: plan {
         plan: Plan id
         count: int
         on(e: PlanPublished) {

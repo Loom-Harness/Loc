@@ -13,7 +13,7 @@ system Shop {
         o.cancel()
         return o.id
       }
-      workflow cancelTwice transactional {
+      workflow cancelTwice transactional: default {
         create(src: Order id) {
           send CancelOrder { id: src }
           send CancelOrder { id: src }

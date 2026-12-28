@@ -1664,7 +1664,7 @@ counted, and no more than the limit is kept.
 | Variable | Default | Applies to |
 | -------- | ------- | ---------- |
 | `MAX_BODY_BYTES` | `1048576` (1 MB) | every request body except an upload |
-| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | file uploads |
+| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | file uploads; the app does not start with a value over `2147483647` |
 
 Declared [`bytes(max: N)`](language-reference/04-type-system.md#byte-strings--bytesmax-n)
 fields come on top of `MAX_BODY_BYTES`, at their base64 size, so a model that
@@ -1674,6 +1674,9 @@ still refuses first.
 A React app refuses a file over 25 MB before it sends it, and says so on the
 field. If you change `MAX_UPLOAD_BYTES`, build the web image with the same number
 in `VITE_MAX_UPLOAD_BYTES`.
+
+`OUTSIDE_FETCH_ALLOW` names the internal hosts an adapter may call for a user
+([Calling an address a user typed in](extern.md#calling-an-address-a-user-typed-in-node)).
 
 ### Proxy CAs (sandboxed builds)
 

@@ -249,7 +249,7 @@ system S {
 
   "Projection.key": {
     resolves: "loom.projection-key-unknown",
-    fixture: fx(thing(undefined, "    projection P keyed by nope { label: string? }"), "nope"),
+    fixture: fx(thing(undefined, "    projection P key: nope { label: string? }"), "nope"),
   },
 
   "NameRef.name": {

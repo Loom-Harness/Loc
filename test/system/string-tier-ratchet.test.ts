@@ -139,7 +139,7 @@ const CEILINGS: Record<string, number> = {
   react: 1600,
   svelte: 60,
   typescript: 1600, // the node pins for numeric criterion binding, run-method local renames and post-save version advance assert the emitted TS (the generated-project tsc leg is their runtime proof)
-  vue: 50,
+  vue: 49,
   walker: 200,
 };
 

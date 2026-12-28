@@ -252,12 +252,12 @@ To embed a list in a larger custom body, compose `QueryView` + `Table` directly
 |---|---|
 | `route:` | Path-with-`:params`. Path params bind to typed parameters. |
 | `title:` | String expression, may interpolate page data. |
-| `requires` | Auth predicate — same syntax as on operations. On a frontend with `auth: ui`, the page renders a client-side `<Forbidden/>` guard (evaluated against the session user) — the mirror of the backend's 403. Gates are `currentUser`-only (see [auth.md](auth.md)). |
+| `requires` | Auth predicate — same syntax as on operations. On a frontend with `auth: ui`, the page renders a client-side `<Forbidden/>` guard (evaluated against the session user) — the mirror of the backend's 403. Gates are `currentUser`-only (see [auth.md](auth.md)). `requires true` makes the page public: it shows without sign-in ([public pages](auth.md#public-pages)). |
 | `state { … }` | Reactive local fields (see §6). Multiple blocks merge. |
 | `derived <n>: T = <expr>` | Named computed binding over params / state (§6). |
 | `action <n>(…) { … }` | Named effect handler — the only place effects may live (§8). |
 | `body:` | Single expression. May be a `match`, a ternary, a component invocation, anything. |
-| `description:` / `ogImage:` / `canonical:` | Static SEO / social-graph metadata (string literals), projected into the generated `index.html` shell. |
+| `description:` / `ogImage:` / `canonical:` | Static SEO / social-graph metadata (string literals), projected into the generated `index.html` shell. Only on the landing page (`loom.page-metadata-misplaced`). |
 
 ---
 
@@ -1013,8 +1013,10 @@ The trigger stays disabled until the probe answers `allowed`.
 
 - `loom.api-call-unrouted-probe`: the api routes no probe for that write (a write with no `when`).
 - `loom.api-call-unknown-operation`: the api routes no operation of that name.
-- `loom.api-call-argument`: an argument is positional, names no parameter, or a required parameter is
-  missing.
+- `loom.api-call-argument`: an argument is positional, names no parameter, a required parameter is
+  missing, or a read or a probe takes a value of the row a `data:` or a `For` binds. A page starts
+  its calls when it opens, before it has the row, so such a call goes in a component that takes the
+  value as a parameter: `For { each: rows, r => Quote { sku: r.sku } }`.
 - `loom.api-call-unmatched`: a write is called anywhere but as the subject of `match await` — as a
   statement, bound to a `let`, passed as an argument or read in the body.  Nothing would send it.
 - `loom.api-use-not-a-call`: a `use` handle names something other than a call on an api operation.

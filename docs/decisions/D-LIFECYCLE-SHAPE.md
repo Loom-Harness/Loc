@@ -3,7 +3,7 @@
 **Reference:** [ch 06 § `create` / `destroy` — lifecycle actions](../language-reference/06-behavior-and-statements.md#create--destroy--lifecycle-actions), [ch 06 § `operation` — a mutating method](../language-reference/06-behavior-and-statements.md#operation--a-mutating-method)
 
 **Status:** design ruling behind the shipped `create` / `operation` /
-`destroy` surface (the URL half is D-LIFECYCLE-VERB / D-URLSTYLE).
+`destroy` surface (the URL half is D-LIFECYCLE-VERB).
 
 **Decision.**
 - No lifecycle route uses PATCH. The canonical edit is `operation update(…)` →
