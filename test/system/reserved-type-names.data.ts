@@ -30,6 +30,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Loaded",
     "New",
     "OpenHandles",
+    "Parked",
     "ReadOnlyRow",
     "Removed",
     "ResultOf",
