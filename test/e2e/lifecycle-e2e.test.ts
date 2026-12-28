@@ -22,9 +22,12 @@
 //                              restarted, it accepts IPv4, its log lines carry
 //                              the shared envelope.
 //   7. dead letter           — a reactor that fails every delivery is retried,
-//                              then parked in its DLQ under the generated broker
-//                              ACL.  After the checks above, because the unmet
-//                              form of this fact can crash-loop the consumer.
+//                              then parked: on node as a dead letter of the
+//                              app, elsewhere in its DLQ.  On node the DLQ holds
+//                              a message the consumer cannot read.  The DLQ
+//                              works under the generated broker ACL.  After the
+//                              checks above, because the unmet form of this
+//                              fact can crash-loop the consumer.
 //   8. competing relays      — a second replica joins; a backlog built while
 //                              the broker is down is drained by both relays at
 //                              once, and every envelope is published once.
@@ -530,16 +533,43 @@ describe.runIf(RUN)("lifecycle: reboot, regenerate, broker outage, DB pause", ()
           ops,
           "broker.deadLettersUnderAcl",
           broker.deadLettersUnderAcl,
-          "a reactor failing every delivery is parked in its DLQ",
+          "a reactor failing every delivery is parked, and so is a message no consumer can read",
           async () => {
-            await placeOrder("poison");
-            await waitFor("a message parked in a lifecycle.dlq.* queue", 90_000, async () => {
-              const queues = sh(
+            const poisoned = await placeOrder("poison");
+            const parkedInBroker = () =>
+              sh(
                 `${compose} exec -T bus rabbitmqctl -q list_queues -p lifecycle name messages`,
                 out,
-              );
-              return queues.split("\n").some((l) => /^lifecycle\.dlq\.\S+\s+[1-9]/.test(l.trim()));
-            });
+              )
+                .split("\n")
+                .some((l) => /^lifecycle\.dlq\.\S+\s+[1-9]/.test(l.trim()));
+            if (cell.backend === "node") {
+              // Node's consumer hands the event to the outbox relay, so the
+              // failing reactor parks as a dead letter of the app.  The broker's
+              // DLQ holds what the consumer cannot read: published here with the
+              // service's own credentials, so its broker rights are on the path.
+              await waitFor("a dead letter of the poisoned order", 120_000, async () => {
+                const rows = sh(
+                  `${compose} exec -T db psql -U postgres -d d -tAc ` +
+                    `'select payload::text from d.__outbox where dead_at is not null'`,
+                  out,
+                );
+                return rows.includes(poisoned.orderId);
+              });
+              expect(parkedInBroker(), "nothing parked in the broker yet").toBe(false);
+              const publish = [
+                'const { default: amqp } = await import("amqplib");',
+                "const c = await amqp.connect(process.env.CHANNEL_LIFECYCLE_BUS_URL);",
+                "const ch = await c.createConfirmChannel();",
+                'ch.publish("lifecycle.Orders.Lifecycle", "", Buffer.from("not-json{{"));',
+                "await ch.waitForConfirms();",
+                "await c.close();",
+              ].join(" ");
+              sh(`${compose} exec -T d node --input-type=module -e '${publish}'`, out);
+            }
+            await waitFor("a message parked in a lifecycle.dlq.* queue", 90_000, async () =>
+              parkedInBroker(),
+            );
           },
         );
 

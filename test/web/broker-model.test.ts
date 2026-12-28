@@ -149,7 +149,7 @@ describe("broker model — rabbitmq (queue, DLQ)", () => {
     ]);
   });
 
-  it("a nack is retried until the 5th attempt, then lands in loom.dlq.<address>", () => {
+  it("a nack is retried until the 5th attempt, then lands in loom.dlq.<deployable>.<address>", () => {
     const { model, received, publish } = harness();
     model.subscribe("shop", {
       transport: "rabbitmq",
@@ -166,7 +166,7 @@ describe("broker model — rabbitmq (queue, DLQ)", () => {
     }
     expect(outcomes).toEqual(["retried", "retried", "retried", "retried", "dead-lettered"]);
     expect(received).toHaveLength(5);
-    const dlq = model.inspect().rabbitmq.queues.find((q) => q.name === "loom.dlq.loom.A.Q");
+    const dlq = model.inspect().rabbitmq.queues.find((q) => q.name === "loom.dlq.shop.loom.A.Q");
     expect(dlq?.ready).toBe(1);
     expect(model.inspect().rabbitmq.queues.find((q) => q.name === "loom.A.Q.shop")?.ready).toBe(0);
   });

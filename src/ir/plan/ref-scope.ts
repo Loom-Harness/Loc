@@ -371,6 +371,37 @@ export function stateReferences(
   return [...own, ...foreign];
 }
 
+/** A reference a state row, a stored event or a folded row holds to an aggregate
+ *  the deployable does not host: nothing can ask for the row. */
+export interface UnreachableStateReference {
+  /** The declaration that saves it. */
+  owner: { kind: "workflow" | "projection"; name: string };
+  /** The record holding the field. */
+  holder: string;
+  field: string;
+  target: string;
+}
+
+/** The references of `ctx`'s workflows and folded projections `stateReferences`
+ *  would ask for if the deployable hosted the target. */
+export function unreachableStateReferences(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+  deployment: Parameters<typeof foreignReferences>[3],
+): UnreachableStateReference[] {
+  return stateHolders(ctx, contexts).flatMap(({ owner, holder }) =>
+    foreignReferences({ ...holder, parts: [], contains: [] }, ctx, contexts, deployment)
+      .filter((r) => r.reach === "unreachable")
+      .filter((r) => {
+        const target = contexts
+          .find((c) => c.name === r.context)
+          ?.aggregates.find((a) => a.name === r.target);
+        return target !== undefined && refScopeOf(loweredAggregate(target), true) === "row-tenant";
+      })
+      .map((r) => ({ owner, holder: holder.name, field: r.field, target: r.target })),
+  );
+}
+
 const ownedByTenant = (target: AggregateIR | undefined): boolean =>
   target !== undefined && hasTenantOwned(target);
 
@@ -381,13 +412,33 @@ export function contextStateReferences(
   contexts: readonly BoundedContextIR[],
   deployment: Parameters<typeof foreignReferences>[3],
 ): StateReference[] {
-  const of = (h: Pick<AggregateIR, "name" | "fields">): StateReference[] =>
-    stateReferences(h, ctx, contexts, deployment);
+  return stateHolders(ctx, contexts).flatMap(({ holder }) =>
+    stateReferences(holder, ctx, contexts, deployment),
+  );
+}
+
+/** Every record the workflows and folded projections of `ctx` save, with the
+ *  declaration that saves it. */
+function stateHolders(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): {
+  owner: UnreachableStateReference["owner"];
+  holder: Pick<AggregateIR, "name" | "fields">;
+}[] {
   return [
-    ...ctx.workflows.flatMap((wf) => workflowHolders(wf, contexts).flatMap(of)),
+    ...ctx.workflows.flatMap((wf) =>
+      workflowHolders(wf, contexts).map((holder) => ({
+        owner: { kind: "workflow" as const, name: wf.name },
+        holder,
+      })),
+    ),
     ...ctx.projections
       .filter((p) => foldTenancyFor(p) !== undefined)
-      .flatMap((p) => of({ name: p.name, fields: p.stateFields })),
+      .map((p) => ({
+        owner: { kind: "projection" as const, name: p.name },
+        holder: { name: p.name, fields: p.stateFields },
+      })),
   ];
 }
 

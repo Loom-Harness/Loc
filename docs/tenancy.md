@@ -651,8 +651,10 @@ key and the events of an `eventLog` workflow, a fold's row in a tenant.  A start
 request makes is refused as an aggregate's save is, with the 422.  A save for an
 event refuses a row of another tenant, so the delivery fails, and admits a row that
 no longer exists: an event may be about one that was just deleted.  A reference to
-shared data is stored as given, and `unchecked` opts a field out.  The reference
-backend renders this check.
+shared data is stored as given, and `unchecked` opts a field out.  A reference to an
+aggregate the deployable does not host cannot be checked and is
+`loom.tenancy-ref-unresolvable`, as on an aggregate.  The reference backend renders
+this check.
 
 ```ddd
 workflow Review {

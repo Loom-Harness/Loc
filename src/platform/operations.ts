@@ -59,7 +59,8 @@ export interface BrokerResilience {
    *  command committed is logged, never turned into an error response. */
   readonly publishFailureKeepsCommit: boolean;
   /** A consumer that keeps failing is retried a bounded number of times and
-   *  then dead-lettered — through an exchange the generated broker ACL allows. */
+   *  then dead-lettered: in the app where its relay delivers broker events
+   *  (node), else through an exchange the generated broker ACL allows. */
   readonly deadLettersUnderAcl: boolean;
   /** Two replicas' outbox relays drain one backlog and publish each row
    *  once: a pass claims its rows, skipping rows the other holds. */
