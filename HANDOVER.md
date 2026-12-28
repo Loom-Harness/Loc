@@ -1,10 +1,8 @@
 # Handover: #8825, the joined schema branch
-
 Branch `claude/8825-schema` @ `f0af6ffe02`, pushed. Every later piece builds on it.
 Plan fact and table classes: https://github.com/Loom-Harness/Loc/issues/8825#issuecomment-8143164728
 
 ## What it holds
-
 - main @ `f4d725274` (after train v13), merged in, no rebase
 - `claude/8825-reference-columns` @ `6cd441b873`: Fixes #8878 #8934
 - `claude/8873-stored-columns` @ `9dfdd00906`: Fixes #8873 #8968 #8969
@@ -43,7 +41,6 @@ New in this piece:
   turns `workflow-tenancy` and the instance-tenant gate red.
 
 ## Not run
-
 Leak sweeps, tenancy e2e, schema load, the shared-schema (Elixir) leg, compiling the generated
 corpus, booting any frozen backend.
 
@@ -65,7 +62,6 @@ files were outside this piece). In a model without a tenancy the runtime tables 
 nullable column. `audit_records.operating_tenant` exists only on frozen backends and stays text.
 
 ## Traps
-
 - main keeps adding models with `tenantId: string`. After each merge, parse every `.ddd` and
   look for `loom.tenancy-claim-type-mismatch`. `test/behavioral/public-routes.ddd` was one that
   only the typing differential reached. Seed rows name the field `tenant`, not `tenantId`.
@@ -79,6 +75,4 @@ nullable column. `audit_records.operating_tenant` exists only on frozen backends
   dozens of CLI tests fail. Use a second worktree for mutations.
 - MikroORM refuses a tenant's event-sourced aggregate (#4686), so `es-tenant-mixed-log` runs
   on Drizzle only.
-- `test/cli/advisory-surfaces.test.ts` has a 30 s limit and times out on a loaded machine; it
-  passes alone.
-- Times here: unit suite 90 min, Drizzle corpus in 3 shards about 35 min.
+- `test/cli/advisory-surfaces.test.ts` times out (30 s) on a loaded machine; it passes alone.
