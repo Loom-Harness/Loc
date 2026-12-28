@@ -215,19 +215,19 @@ describe("document save() applies the onCreate stamps", () => {
     expect(src).toContain('import { stampInsertThing } from "../platform/audit-stamp";');
     // The insert carries the stamped payload…
     expect(src).toMatch(
-      /\.insert\(schema\.things\)\.values\(\{[^}]*data: thing\._applyInsertStamps\(stampInsertThing\(data, stampedBy\(this\.#work\.caller\)\)\)/,
+      /\.insert\(schema\.things\)\.values\(\{[^}]*thingStoredDoc\(thing\._applyInsertStamps\(stampInsertThing\(data, stampedBy\(this\.#work\.caller\)\)\)\)/,
     );
   });
 
   it("does NOT stamp the UPDATE branch — it writes the whole blob", () => {
     // `stampUpdate` STRIPS the create-only fields so a relational partial `set`
     // cannot overwrite them.  A document update replaces the entire jsonb, so
-    // stripping `tenantId` would DELETE it from the row.  The rehydrated
-    // aggregate already carries it, so the update is correct writing `data`
-    // unchanged.
+    // stripping a stamped field would DELETE it from the row.  The rehydrated
+    // aggregate already carries it, so the update writes the whole of `data`.  The
+    // tenant stands in its own column, which an update leaves alone.
     const src = thingRepo();
     expect(src).not.toContain("stampUpdate");
-    expect(src).toMatch(/\.update\(schema\.things\)\.set\(\{ data,/);
+    expect(src).toMatch(/\.update\(schema\.things\)\.set\(\{ data: thingStoredDoc\(data\)\.data,/);
   });
 
   it("emits the helper it imports", () => {

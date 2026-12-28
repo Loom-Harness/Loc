@@ -189,7 +189,7 @@ loom.foreign-internal-declaration @ 02-systems-and-topology.md#published-declara
 nothing to write @ 13-workflows.md#delivery-retries-and-dead-letters <= Projection fold, workflow `on`, event-started `create`, reaction.
 nothing to write @ 14-apis-storage-resources-channels.md#channel--channelsource <= An event carried only by `retention: ephemeral` channels: each listener, server-side ones included, runs once after the commit as the system principal, in the tenant the event was raised in; a failure is logged and not retried, and nothing parks.
 nothing to write @ 13-workflows.md#delivery-retries-and-dead-letters <= Per listener and per key (`by`); a parked row holds back later rows of that key.
-nothing to write @ none <= Columns include `order_key`, `tenant`, `correlation_id`, `causation_id`, `origin`.
+nothing to write @ none <= Columns include `order_key`, `tenant_id`, `correlation_id`, `causation_id`, `origin`.
 nothing to write @ not built <= A deployable's own listeners are delivered locally at commit, never through the broker.
 loom.channel-retention-missing @ 14-apis-storage-resources-channels.md#channel--channelsource <= `delivery:` is `broadcast` or `queue`, `retention:` is `ephemeral`, `log` or `work` and is required (a channel without it is the error `loom.channel-retention-missing`, which names the three values and says `ephemeral` can lose events), and the compiler validates the pair.
 loom.channel-consumer-unwired loom.channel-duplicate-carrier loom.channel-producer-unlisted loom.deployable-channel-unrelated @ 14-apis-storage-resources-channels.md#channel--channelsource <= Four compile errors keep listings honest.

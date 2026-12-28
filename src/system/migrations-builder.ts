@@ -887,7 +887,10 @@ function idempotencyKeyTableShape(ownerModule: string, t: SystemTables): TableSh
     name: t.name.idempotencyKey,
     ...(t.schema === undefined ? {} : { schema: t.schema }),
     ownerModule,
-    columns: IDEMPOTENCY_COLUMNS.map((c) => ({
+    // A frozen backend's store has no tenant column: nothing there writes one.
+    columns: IDEMPOTENCY_COLUMNS.filter(
+      (c) => c.name !== TENANT_COLUMN || t !== FROZEN_SYSTEM_TABLES,
+    ).map((c) => ({
       name: c.name,
       type: { kind: c.type } as ColumnType,
       nullable: c.nullable,

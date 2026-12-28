@@ -66,11 +66,11 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
       .map(([, v]) => v)
       .join("\n");
     const log = sql.slice(sql.indexOf("main_events"));
-    expect(log).toMatch(/"tenant_id" TEXT NULL/);
+    expect(log).toMatch(/"tenant_id" UUID NOT NULL/);
     // Absence check: tenancy is flat, the log carries no hierarchy-path column.
     expect(log).not.toContain("data_key");
     const schema = file(files, "db/schema.ts");
-    expect(schema).toContain(`tenant: text("tenant_id"),`);
+    expect(schema).toContain(`tenant: uuid("tenant_id").notNull(),`);
     expect(schema).not.toContain("data_key");
   });
 

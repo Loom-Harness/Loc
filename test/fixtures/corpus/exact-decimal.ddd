@@ -99,6 +99,7 @@ system ExactDecimal {
     RatesApi.listRates()
     RatesApi.listRateTotals()
     RatesApi.getLastFx(key: r.id)
+    RatesApi.listLastFx()
     expect(RatesApi.ratesAbove(floor: "123456789024691357.0246913568", share: 0.5).count).toBe(1)
     expect(RatesApi.ratesAbove(floor: "123456789024691357.0246913569", share: 0.5).count).toBe(0)
   }
@@ -110,6 +111,10 @@ system ExactDecimal {
     expect(RatesApi.createRate(code: "a", fx: "1", price: money("1.23456"), cap: null, spread: { low: 0, high: null }, steps: [])).toThrow(422)
     let r = RatesApi.createRate(code: "b", fx: "999999999999999999.0", price: money("1"), cap: null, spread: { low: 0, high: null }, steps: [])
     expect(RatesApi.repriceRate(id: r.id, by: "10")).toThrow(422)
+    expect(RatesApi.updateRate(id: r.id, fx: "1.00000000001")).toThrow(422)
+    RatesApi.updateRate(id: r.id, fx: "1.0000000001")
+    expect(RatesApi.getRateById(id: r.id).fx).toBe("1.0000000001")
+    RatesApi.destroyRate(id: r.id)
   }
 }
 

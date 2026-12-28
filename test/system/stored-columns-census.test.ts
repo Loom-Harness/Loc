@@ -22,6 +22,7 @@ import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR, EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
 import { valueColumn, withColumnNaming } from "../../src/ir/util/column-name.js";
 import { tableNameFor } from "../../src/util/storage-names.js";
+import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT } from "../_helpers/ddd-corpus.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { schemaFromModule } from "../_helpers/live-schema.js";
@@ -193,7 +194,7 @@ describe("stored columns", () => {
       at.push(...found.at.map((d) => `${f}: ${d}`));
     }
     expect(at).toEqual([]);
-    expect(compared.drizzle).toBeGreaterThan(1000);
-    expect(compared.mikroorm).toBeGreaterThan(1000);
+    expectReach("tables of the Drizzle schemas", compared.drizzle, 1001);
+    expectReach("tables of the MikroORM entities", compared.mikroorm, 1001);
   }, 1_200_000);
 });

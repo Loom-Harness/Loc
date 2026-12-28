@@ -90,6 +90,8 @@ function derivedFrom(
         // A function, or a handle queried through, is not a value of the scope.
         if (!isFunction(n.initializer) && uses(n.initializer, from, calls)) {
           from.add(n);
+          // `const { tenant } = caller`: the names it takes out are declared by the elements.
+          if (ts.isObjectBindingPattern(n.name)) for (const e of n.name.elements) from.add(e);
           grew = true;
         }
       }

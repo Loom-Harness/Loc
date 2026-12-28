@@ -51,7 +51,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     edits: [
       {
         file: "work/read-scopes.ts",
-        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.drafts.tenantId, whose(use).operatingTenant)',
+        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.drafts.tenant, whose(use).operatingTenant)',
         replace: "undefined",
       },
     ],
@@ -90,12 +90,12 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     edits: [
       {
         file: "work/draft.repository.ts",
-        find: "eq(schema.drafts.tenantId, userOf(this.#work.caller).operatingTenant)",
+        find: "eq(schema.drafts.tenant, userOf(this.#work.caller).operatingTenant)",
         replace: "sql`true`",
       },
       {
         file: "work/read-scopes.ts",
-        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.drafts.tenantId, whose(use).operatingTenant)',
+        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.drafts.tenant, whose(use).operatingTenant)',
         replace: "undefined",
       },
       // The row's own check that its writer works in its tenant.

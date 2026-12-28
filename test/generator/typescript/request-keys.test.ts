@@ -52,7 +52,7 @@ const store = {
     const c = claims.get(key);
     return c !== undefined && c.scope !== scope;
   },
-  async claim(scope: string, key: string, request_hash: string) {
+  async claim(scope: string, key: string, _tenant: string | null, request_hash: string) {
     const c = claims.get(key);
     if (c && (c.status !== null || c.lockedUntil >= Date.now())) return undefined;
     const lockedUntil = Date.now() + IDEMPOTENCY_CLAIM_MS;
@@ -243,7 +243,7 @@ describe("the emitted request-key middleware", () => {
   });
 
   it("gives the key of a dead process to a retry once the claim runs out", async () => {
-    await store.claim("", "k", "");
+    await store.claim("", "k", null, "");
     // The caller's scope and this request's hash.
     const probe = send(m, () => answerIn(0), "probe");
     await vi.advanceTimersByTimeAsync(0);

@@ -50,7 +50,7 @@ function together(classes: readonly TenantClass[]): TenantClass {
 }
 
 /** The class of the rows of `agg`, a shared table's base included. */
-export function aggregateTenantClass(
+function aggregateTenantClass(
   agg: AggregateIR,
   pool: readonly AggregateIR[],
   sys: Tenancy,

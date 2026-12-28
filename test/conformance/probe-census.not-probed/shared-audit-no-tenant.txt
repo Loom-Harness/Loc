@@ -5,3 +5,4 @@ d: tenancy-floor on GET /api/audit_entries/pricing :: no create operation for Au
 d: tenancy-floor on GET /api/audit_entries/pricing/{id} :: no create operation for AuditEntry, so the gate cannot seed one
 d: tenancy-floor on GET /api/orgs :: no create operation for Org, so the gate cannot seed one
 d: tenancy-floor on GET /api/orgs/{id} :: no create operation for Org, so the gate cannot seed one
+d: tenancy-floor on GET /api/trail :: no create operation for AuditEntry, so the gate cannot seed one
