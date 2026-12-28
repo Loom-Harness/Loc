@@ -31,7 +31,7 @@ import type {
   SystemIR,
 } from "../types/loom-ir.js";
 import { byIdRouteFind } from "../util/read-gates.js";
-import { hasTenantOwned, hasTenantRegistry } from "../util/tenant-stance.js";
+import { hasTenantRegistry } from "../util/tenant-stance.js";
 import { concretes, gatheredRecord, recordMembers } from "./disclosures.js";
 import { findLadder, ladderPredicates } from "./gate-ladder.js";
 import {
@@ -109,7 +109,7 @@ export function readPorts<C extends BoundedContextIR>(
     for (const ref of contextStateReferences(ctx, contexts, deployment)) {
       if (ref.reach !== "port") continue;
       admitted.add(`${ref.context}.${ref.target}`);
-      rivals.add(`${ref.context}.${ref.target}`);
+      if (ref.owned) rivals.add(`${ref.context}.${ref.target}`);
     }
     for (const p of ctx.projections ?? []) {
       for (const source of gatheredRead<BoundedContextIR>(p, ctx, { contexts, deployment })) {
@@ -136,7 +136,7 @@ export function readPorts<C extends BoundedContextIR>(
         if (admitsByExistence(aggregate)) return { aggregate, existsOnly: true as const };
         const repo = context.repositories.find((r) => r.aggregateName === aggregate.name);
         const [gate] = ladderPredicates(findLadder(byIdRouteFind(repo)));
-        const asked = rivals.has(`${context.name}.${aggregate.name}`) && hasTenantOwned(aggregate);
+        const asked = rivals.has(`${context.name}.${aggregate.name}`);
         return {
           aggregate,
           ...(gate ? { gate } : {}),

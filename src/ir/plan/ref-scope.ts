@@ -298,6 +298,9 @@ export interface StateReference {
   /** `beside`: the target's table is in the database the save runs on.  `port`:
    *  it is in another one, so the save asks the producer's read port. */
   reach: "beside" | "port";
+  /** A tenant owns the target's rows.  Otherwise a level narrows who reads them,
+   *  which is asked of a user and not of a reaction. */
+  owned: boolean;
   /** The by-id read gate of a target in another context. */
   gate?: ExprIR;
 }
@@ -331,6 +334,7 @@ export function stateReferences(
         context: ctx.name,
         collection: r.collection,
         reach: "beside",
+        owned: ownedByTenant(ctx.aggregates.find((a) => a.name === r.target)),
       }),
     );
   const foreign = foreignReferences(record, ctx, contexts, deployment).flatMap(
@@ -347,6 +351,7 @@ export function stateReferences(
           context: r.context,
           collection: r.collection,
           reach: r.reach === "port" ? "port" : "beside",
+          owned: ownedByTenant(target),
           ...(r.gate ? { gate: r.gate } : {}),
         },
       ];
@@ -354,6 +359,9 @@ export function stateReferences(
   );
   return [...own, ...foreign];
 }
+
+const ownedByTenant = (target: AggregateIR | undefined): boolean =>
+  target !== undefined && hasTenantOwned(target);
 
 /** Every reference the workflows and folded projections of `ctx` save: of a
  *  state row, of each event a stream stores, and of a fold's row in a tenant. */

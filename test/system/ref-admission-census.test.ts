@@ -258,7 +258,8 @@ describe("reference admission census — a workflow's state and a folded row che
   for (const fixture of STATE_FIXTURES) {
     for (const persistence of [undefined, "mikroorm"]) {
       const source = corpusSourceFor(fixture, "node", persistence);
-      const refused = persistence === "mikroorm" && /^\s*observe |is changeAudited|\breadAudited\b/m.test(source);
+      const refused =
+        persistence === "mikroorm" && /^\s*observe |is changeAudited|\breadAudited\b/m.test(source);
       it.skipIf(refused)(
         `${fixture} × ${persistence ? `node/${persistence}` : "node"}: each store calls its check`,
         async () => {

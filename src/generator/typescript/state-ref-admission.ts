@@ -19,7 +19,6 @@ import type {
   EnrichedBoundedContextIR,
   FieldIR,
 } from "../../ir/types/loom-ir.js";
-import { hasTenantOwned } from "../../ir/util/tenant-stance.js";
 import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { ref as symbolRef } from "../_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../_imports/ts.js";
@@ -81,7 +80,7 @@ const handleLine = (usingMikro: boolean): string =>
 
 function admitsLines(probe: StateProbe, usingMikro: boolean): string[] {
   const { ref, target, producer } = probe;
-  const owned = hasTenantOwned(target);
+  const { owned } = ref;
   const head = [
     `/** Refuse a reference to a ${target.name} ${owned ? "of another tenant" : "the caller may not read"}.  An event may name a row that is`,
     " *  gone, so a reaction's missing one is let through. */",
