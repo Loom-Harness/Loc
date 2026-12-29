@@ -25,7 +25,7 @@
 //   undestined    a row written before the delivery columns
 //                 parks                                      → parkUndestinedSql
 //   older shape   a row whose event lacks a required field,
-//                 or is declared no more, parks and is not
+//                 or is declared no more, parks at once and is not
 //                 applied; a field with a default reads it   → reviveRelayed
 //   end-commit    a workflow's writes, state row and outbox
 //                 rows commit together; when its one commit
@@ -229,6 +229,8 @@ export async function run() {
       (await parkedOf(old)).length === 2 && (await parkedOf(old)).every((e) => e.includes("the stored Posted has no 'label'")) &&
         (await seen(old)) === null && (await entries(old)).length === 0,
       { parked: await parkedOf(old), trail: await seen(old), entries: await entries(old) });
+    const tries = (await q("select max(attempts)::int as n from d.__outbox where order_key in ('" + old + "', '" + gone + "') and dead_at is not null"))[0].n;
+    check("older shape: a stored event that does not decode parks at its first try", tries === 1, tries);
     check("older shape: an event that is no longer declared parks",
       (await parkedOf(gone)).length === 2 && (await parkedOf(gone)).every((e) => e.includes("Sent is no longer declared")), await parkedOf(gone));
     const via = async () => call("GET", "/api/projections/openings/" + journal).then((o) => o.via, () => null);

@@ -17,6 +17,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
 
+// A delivery that waits for its next try would outlast the checks: at the default of 12
+// tries it parks after half an hour, at 5 after 15 seconds.
+process.env.OUTBOX_MAX_ATTEMPTS ??= "5";
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;

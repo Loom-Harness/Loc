@@ -93,7 +93,7 @@ const SHAPES: Record<string, RelayShape> = {
   node: {
     poll: "where d.dispatched_at is null and d.dead_at is null",
     stalePoll: "lt(schema.outbox.attempts",
-    purge: ".delete(schema.outbox).where(lt(schema.outbox.dispatchedAt, cutoff))",
+    purge: ".delete(outbox).where(lt(outbox.dispatchedAt, cutoff))",
     dead: "deadAt: failure.retryAt === null ? new Date() : null",
     deadLog: 'event: "event_dead_lettered", id: message.id',
   },

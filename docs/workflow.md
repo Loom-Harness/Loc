@@ -1084,8 +1084,8 @@ carries its event. On the other backends, when a reaction must happen
 eventually, carry its event on a **durable** channel
 (`retention: work | log`, [channels.md](channels.md)). The event is then
 recorded in `__outbox` in the command's own transaction, and the relay
-delivers it at-least-once: it retries a failing reactor up to `maxAttempts`
-times, then logs `event_dead_lettered` and keeps the row. On node the stored and
+delivers it at-least-once: it retries a failing reactor (on node [for about half an
+hour](channels.md#retries-on-node), and one its own rule refuses not at all), then logs `event_dead_lettered` and keeps the row. On node the stored and
 logged error of a failed query names the constraint and no value of the row
 <!-- gate: `test/fixtures/corpus/dead-letter-error.ddd` -->. The relay, broker
 consumers, and the node timer scheduler deliberately use the **raising**

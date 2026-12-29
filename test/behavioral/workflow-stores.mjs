@@ -226,14 +226,20 @@ export async function run() {
       [member, (...args) => withWork(db, systemScope("a check"), quiet, (work) => openOutbox(work)[member](...args))]));
     const stored = async (label) => (await q("select id, attempts, dispatched_at, dead_at from d.__outbox where payload->>'label' = '" + label + "'"))[0];
     // One relay pass: the labels it sent, and what became of them.
-    const pass = async (send = async () => {}, { dead = false, down = false, limit = 10, isolation } = {}) => {
+    const pass = async (send = async () => {}, { dead = false, down = false, limit = 10, isolation, busy = [] } = {}) => {
       const sent = [], parked = [];
-      await box.deliver(limit, {
+      let held = true;
+      const relay = {
+        picked: () => { held = true; },
         send: async (m, work) => { sent.push(m.payload.label); await send(m, work); },
         failed: (m, err) => (down ? undefined : { attempts: m.attempts + 1, error: String(err.message), retryAt: dead ? null : new Date() }),
         parked: (m, f) => { parked.push([m.payload.label, f.attempts]); },
         isolation: () => isolation,
-      });
+      };
+      for (let taken = 0; held && taken < limit; taken++) {
+        held = false;
+        await box.deliver(busy, relay);
+      }
       return { sent, parked };
     };
     const fail = async () => { throw new Error("no"); };
@@ -276,6 +282,10 @@ export async function run() {
     await recordOutbox(db, [message("k1", "one", "k"), message("k2", "one", "k"), message("k1'", "two", "k"), message("j1", "one", "j")]);
     const held = await pass(async (m) => { if (m.payload.label === "k1") throw new Error("no"); }, { dead: true });
     check("per key: a parked message holds back its key for its listener only", same(held.sent, ["k1", "k1'", "j1"]) && same(held.parked, [["k1", 1]]), held);
+    await recordOutbox(db, [message("b1", "one"), message("b2", "two")]);
+    const others = await pass(undefined, { busy: ["one"] });
+    check("lanes: a message to a busy destination stays, and the others go", same(others.sent, ["b2"]) && (await stored("b1")).attempts === 0, others);
+    await pass();
     const counts = await box.parkedCounts();
     check("per key: the parked messages are counted by listener", same(counts, [{ listener: "one", count: 2 }]), counts);
 

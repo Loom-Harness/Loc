@@ -63,7 +63,7 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
     const letter = list.body?.items?.[0];
     check("read: the parked row lists as a DeadLetter, its payload without the row's origin",
       list.status === 200 && letter?.id === first.id && letter.type === "OrderPlaced" && letter.destination === "Orders/create/Fulfil.OrderPlaced" &&
-        letter.attempts === 5 && typeof letter.error === "string" && letter.payload?.order === first.order &&
+        letter.attempts === 1 && typeof letter.error === "string" && letter.payload?.order === first.order &&
         !("__origin" in letter.payload) && typeof letter.occurredAt === "string" && typeof letter.deadAt === "string", list);
     check("scope: another event's parked row and a delivered row are not listed", list.body?.total === 1, list);
     const byId = await send(operator, "GET", `/api/dead_letters/orders/${first.id}`);

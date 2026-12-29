@@ -125,7 +125,7 @@ describe("the shrinking list of modules on the bridge", async () => {
 const SIGNED_IN_BROKER = `
 system Acme {
   user { id: string }
-  auth { provider: keycloak }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Orders has handlers {
       aggregate Order has crud {

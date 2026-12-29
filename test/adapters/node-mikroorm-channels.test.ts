@@ -163,7 +163,7 @@ describe("MikroORM broker channels", () => {
     const files = await emit(durableProducer("mikroorm"));
     const boot = files.get("api/host/boot.ts") as string;
     expect(boot).toContain(
-      "const stopOutboxRelay = startOutboxRelay(db, channelPublishTee(channelTransports, inProcessEvents, { fromRelay: true }));",
+      "const stopOutboxRelay = startOutboxRelay(db, (work) => channelPublishTee(channelTransports, createInProcessDispatcher(work",
     );
     expect(boot).toContain(
       "const app = createApp(db, channelPublishTee(channelTransports, createOutboxDispatcher(requestEvents)));",

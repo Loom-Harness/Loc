@@ -15,8 +15,7 @@
 // the generated tree (LOOM_TS_BUILD).
 
 import { NodeFileSystem } from "langium/node";
-import ts from "typescript";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";

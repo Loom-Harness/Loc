@@ -80,6 +80,8 @@ export const RUNTIME_ENV = {
   testDatabaseUrl: "TEST_DATABASE_URL",
   /** Days a dispatched outbox row is kept before the purge deletes it. */
   outboxRetentionDays: "OUTBOX_RETENTION_DAYS",
+  /** The tries of an outbox delivery before it parks (`platform: node`). */
+  outboxMaxAttempts: "OUTBOX_MAX_ATTEMPTS",
   /** Days an audit entry is kept: read by the audit purge job alone, which has
    *  no default. */
   auditRetentionDays: "AUDIT_RETENTION_DAYS",

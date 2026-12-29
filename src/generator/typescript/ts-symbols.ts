@@ -25,9 +25,12 @@ import {
 } from "./layout.js";
 
 const TS_SYM = {
-  startRelayLoop: tsNamed(outboxModule("relay-loop"), "startRelayLoop"),
+  startRelay: tsNamed(outboxModule("relay-loop"), "startRelay"),
+  lanesFor: tsNamed(outboxModule("relay-loop"), "lanesFor"),
+  RELAY: tsNamed(outboxModule("relay-loop"), "RELAY"),
+  poolSize: tsNamed(obsModule("database"), "poolSize"),
   awaitDatabase: tsNamed(NODE_MODULES.awaitDatabase, "awaitDatabase"),
-  backoffMs: tsNamed(outboxModule("relay-loop"), "backoffMs"),
+  retryDelayMs: tsNamed(outboxModule("relay-loop"), "retryDelayMs"),
   createCronTick: tsNamed(schedulerModule("cron-tick"), "createCronTick"),
   scheduledAtOrBefore: tsNamed(schedulerModule("cron-tick"), "scheduledAtOrBefore"),
   installTestClock: tsNamed(NODE_MODULES.testClock, "installTestClock"),

@@ -598,7 +598,6 @@ export function buildWorkflowsFile(
       ...emitSubscriptionHandlers(
         ctx,
         bodies,
-        usingMikro,
         carriesOrigin,
         receivesDurable,
         sys,
@@ -662,9 +661,6 @@ function emitSubscriptionHandlers(
   ctx: EnrichedBoundedContextIR,
   /** Takes each reactor's and starter's function, in its workflow's module. */
   bodies: ReadonlyMap<string, WorkflowBodies>,
-  /** `persistence: mikroorm` — emit the correlation-state store + `db` param
-   *  types against the MikroORM EntityManager.  Default false → drizzle. */
-  usingMikro = false,
   /** Durable events carry their event origin through the outbox (ruling D1)
    *  — see `buildWorkflowsFile`. */
   carriesOrigin = false,

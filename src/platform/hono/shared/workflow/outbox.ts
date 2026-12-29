@@ -13,6 +13,7 @@ import {
   type DeliveryRow,
   frameDestination,
   type ListenerOrderKey,
+  oneAtATimeDestinations,
   tenantBoundDestinations,
 } from "../../../../ir/plan/delivery.js";
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
@@ -24,6 +25,7 @@ import {
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../../util/channels.js";
+import { RUNTIME_ENV } from "../../../../util/runtime-wire-names.js";
 import { pgIsolationLevel } from "../command-entry.js";
 import { reviveTs } from "../json-revive.js";
 import { renderExprWithParams } from "./shared.js";
@@ -50,8 +52,7 @@ function reviveEventTs(event: string, json: string, contexts: readonly BoundedCo
 
 /** The checks a stored event passes before a listener sees it.  A row of an
  *  older version of the app can hold an event in a shape no listener reads:
- *  its delivery fails, so it is retried, parks and shows among the dead
- *  letters. */
+ *  its delivery parks and shows among the dead letters. */
 function storedEventChecks(declared: readonly string[]): string[] {
   return [
     `/** \`payload\` as stored, or an error naming the first of \`needed\` it lacks. */`,
@@ -66,29 +67,25 @@ function storedEventChecks(declared: readonly string[]): string[] {
   ];
 }
 
-/** The relay's knobs, defaulting to the shared relay policy. */
-function relayOptionLines(): string[] {
-  return [
-    `  const intervalMs = opts.intervalMs ?? ${OUTBOX_RELAY.intervalMs};`,
-    `  const maxAttempts = opts.maxAttempts ?? ${OUTBOX_RELAY.maxAttempts};`,
-    `  const batchSize = opts.batchSize ?? ${OUTBOX_RELAY.batchSize};`,
-  ];
-}
-
-/** `outboxRetentionDays()` — the retention window read from the environment,
- *  falling back to the default on a missing, non-numeric or non-positive value. */
-function emitOutboxRetention(): string[] {
+/** The deployment's own numbers, read from the environment: a missing, non-numeric or
+ *  non-positive value is the default. */
+function emitDeploymentNumbers(): string[] {
   return [
     `/** Days a dispatched outbox row is kept before the relay purge deletes it. */`,
     `function outboxRetentionDays(): number {`,
     `  const days = Number.parseInt(process.env.${OUTBOX_RETENTION_ENV} ?? "", 10);`,
     `  return Number.isFinite(days) && days > 0 ? days : ${OUTBOX_RETENTION_DEFAULT_DAYS};`,
     `}`,
+    "",
+    `/** The tries of a delivery before it parks. */`,
+    `function outboxMaxAttempts(): number {`,
+    `  const attempts = Number.parseInt(process.env.${RUNTIME_ENV.outboxMaxAttempts} ?? "", 10);`,
+    `  return Number.isFinite(attempts) && attempts > 0 ? attempts : ${T.RELAY}.maxAttempts;`,
+    `}`,
   ];
 }
 
-/** The relay's per-tick failure log: a DB error anywhere in a drain pass is
- *  logged and retried next interval, never an unhandled rejection. */
+/** The log line of a failure that is no message's fault: it is tried again. */
 const OUTBOX_RELAY_ERROR_LOG = `${T.baseLogger}.warn({ event: "outbox_relay_error", error: err instanceof Error ? err.message : String(err) });`;
 
 /** Whether a durable event can hold a number that is not finite: a `decimal` or a
@@ -185,12 +182,24 @@ export function renderOutbox(args: {
     `  }`,
     `}`,
     "",
+    `/** The stored event does not decode, and never will. */`,
+    `class UnreadableEvent extends Error {}`,
+    "",
+    `/** \`reviveRelayed\`, or an \`UnreadableEvent\`. */`,
+    `function decoded(type: string, payload: Record<string, unknown>): Record<string, unknown> {`,
+    `  try {`,
+    `    return reviveRelayed(type, payload);`,
+    `  } catch (err) {`,
+    `    throw new UnreadableEvent(err instanceof Error ? err.message : String(err), { cause: err });`,
+    `  }`,
+    `}`,
+    "",
   );
   out.push(
     `const DURABLE_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${types.join(", ")}]);`,
   );
   out.push(``);
-  out.push(...emitOutboxRetention());
+  out.push(...emitDeploymentNumbers());
   out.push(``);
   out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf, queued), ``);
   out.push(
@@ -202,6 +211,7 @@ export function renderOutbox(args: {
       // The delivery plan's rows name their listeners, so the plan says which of
       // them a closed tenant may be handed.
       carriesOrigin && sys?.tenancy ? tenantBoundDestinations(delivery, contexts) : undefined,
+      oneAtATimeDestinations(delivery),
     ),
   );
   return declareLocals(`${out.join("\n")}\n`, NODE_FILES.outbox);
@@ -390,14 +400,17 @@ const store = (name: string): string => ref(tsNamed(NODE_MODULES.outboxStore, na
  *
  *  A failure takes the effects back, spends an attempt and backs the message off; at
  *  `maxAttempts` it parks (`dead_at`), which holds back the later ones of its key for
- *  that destination only.  An unreachable broker is no fault of the message: the pass
- *  ends there, spends no attempt, and backs the relay off. */
+ *  that destination only.  One its own rule refuses, or whose event does not decode, would
+ *  be refused again: it parks at once.  An unreachable broker is no fault of the message:
+ *  it spends no attempt, and its destination rests. */
 function emitRelay(
   carriesOrigin: boolean,
   isolations: ReadonlyMap<string, string>,
   /** Under a tenancy, where a delivery can be refused entry to a tenant: the
    *  destinations a closed tenant may be handed (`tenantBoundDestinations`). */
   tenantBound: ReadonlyMap<string, string> | undefined,
+  /** `oneAtATimeDestinations`. */
+  oneAtATime: ReadonlySet<string>,
 ): string[] {
   const stamps = tenantBound !== undefined && tenantBound.size > 0;
   const work = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>`;
@@ -408,7 +421,7 @@ function emitRelay(
     `${DELIVERY_ENVELOPE.frameKey}: FRAME_DESTINATION[message.type] === message.destination`,
   ].join(", ");
   const dispatched = (payload: string): string =>
-    `chain(work).dispatch({ ...reviveRelayed(message.type, ${payload}), ${marks} } as unknown as ${TT.Events}.DomainEvent)`;
+    `chain(work).dispatch({ ...decoded(message.type, ${payload}), ${marks} } as unknown as ${TT.Events}.DomainEvent)`;
   return [
     ...(pinned.length > 0
       ? [
@@ -427,21 +440,27 @@ function emitRelay(
           ``,
         ]
       : []),
+    ...(oneAtATime.size > 0
+      ? [
+          `/** The channels and folds: their messages go out one at a time. */`,
+          `const ONE_AT_A_TIME: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify([...oneAtATime].sort())});`,
+          ``,
+        ]
+      : []),
     `export function startOutboxRelay(`,
     `  connections: ${refType(tsNamed(NODE_MODULES.work, "Connections"))},`,
     `  chain: (work: ${work}) => ${TT.DomainEventDispatcher},`,
     `  /** \`database\`: the one whose outbox it drains, in an app with several. */`,
-    `  opts: { intervalMs?: number; maxAttempts?: number; batchSize?: number; database?: string } = {},`,
+    `  opts: { intervalMs?: number; maxAttempts?: number; retryMs?: number; lanes?: number; database?: string } = {},`,
     `): () => void {`,
-    ...relayOptionLines(),
+    `  const maxAttempts = opts.maxAttempts ?? outboxMaxAttempts();`,
     `  const retentionMs = outboxRetentionDays() * 86_400_000;`,
     `  let lastPurge = Date.now();`,
-    `  let draining = false;`,
     `  const outbox = <R>(body: (outbox: ReturnType<typeof ${store("openOutbox")}>) => Promise<R>): Promise<R> =>`,
     `    ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(connections, ${ref(tsNamed(NODE_MODULES.store, "systemScope"))}("outbox relay"), ${T.deliveryOf}(${T.NoopDomainEventDispatcher}), (work) =>`,
     `      body(${store("openOutbox")}(opts.database === undefined ? work : work.on(opts.database))),`,
     `    );`,
-    `  const relay: ${refType(tsNamed(NODE_MODULES.outboxStore, "OutboxRelay"))} = {`,
+    `  const relay: Omit<${refType(tsNamed(NODE_MODULES.outboxStore, "OutboxRelay"))}, "picked"> = {`,
     `    async send(message, work) {`,
     ...(carriesOrigin
       ? [
@@ -463,7 +482,8 @@ function emitRelay(
     `        return { attempts: message.attempts, error, retryAt: new Date(Date.now() + ${OUTBOX_RELAY.unroutedRetryMs}) };`,
     `      }`,
     `      const attempts = message.attempts + 1;`,
-    `      const retryAt = attempts >= maxAttempts ? null : new Date(Date.now() + ${T.backoffMs}(intervalMs, attempts));`,
+    `      const forGood = err instanceof ${T.DomainError} || err instanceof ${T.InvariantError} || err instanceof UnreadableEvent;`,
+    `      const retryAt = forGood || attempts >= maxAttempts ? null : new Date(Date.now() + ${T.retryDelayMs}(attempts, opts.retryMs));`,
     ...(tenantBound === undefined
       ? [`      return { attempts, error, retryAt };`]
       : [
@@ -507,26 +527,21 @@ function emitRelay(
     `      ${OUTBOX_RELAY_ERROR_LOG}`,
     `    }`,
     `  };`,
-    // A failed pass (database or broker unreachable) is logged, and the next one waits the
-    // policy's capped exponential backoff; a clean pass resets it.
-    `  const drain = async (): Promise<boolean> => {`,
-    `    if (draining) return true;`,
-    `    draining = true;`,
-    `    try {`,
-    `      await purge();`,
-    `      await outbox((outbox) => outbox.parkUndestined());`,
-    `      await outbox((outbox) => outbox.deliver(batchSize, relay));`,
-    `      return true;`,
-    `    } catch (err) {`,
-    `      ${OUTBOX_RELAY_ERROR_LOG}`,
-    `      return false;`,
-    `    } finally {`,
-    `      draining = false;`,
-    `    }`,
-    `  };`,
     // While the relay runs, its parked rows are counted on each scrape.
     `  const untrackParked = ${T.trackParkedDeliveries}(() => outbox((outbox) => outbox.parkedCounts()));`,
-    `  const stop = ${T.startRelayLoop}(drain, intervalMs);`,
+    `  const stop = ${T.startRelay}({`,
+    `    lanes: opts.lanes ?? ${T.lanesFor}(${T.poolSize}()),`,
+    `    intervalMs: opts.intervalMs ?? ${T.RELAY}.intervalMs,`,
+    `    atOnce: ${oneAtATime.size > 0 ? `(destination) => ONE_AT_A_TIME.has(destination) ? 1 : ${T.RELAY}.lanesPerDestination` : `() => ${T.RELAY}.lanesPerDestination`},`,
+    `    deliver: (busy, picked) => outbox((outbox) => outbox.deliver(busy, { ...relay, picked: (message) => picked(message.destination) })),`,
+    `    async tidy() {`,
+    `      await purge();`,
+    `      await outbox((outbox) => outbox.parkUndestined());`,
+    `    },`,
+    `    failed(err) {`,
+    `      ${OUTBOX_RELAY_ERROR_LOG}`,
+    `    },`,
+    `  });`,
     `  return () => {`,
     `    untrackParked();`,
     `    stop();`,

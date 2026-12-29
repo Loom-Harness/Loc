@@ -157,12 +157,23 @@ describe("the claim and the table", () => {
   });
 
   it("the pick holds a keyed row back behind an older undelivered row of its key", () => {
-    const sql = deliveryPickSql("1", TABLES);
+    const sql = deliveryPickSql(TABLES);
     expect(sql).toContain("p.order_key = d.order_key");
     expect(sql).toContain("p.dispatched_at is null and p.position < d.position");
     expect(sql).toContain("skip locked");
+    expect(sql).toContain("d.destination not in (select jsonb_array_elements_text($1::jsonb))");
     expect(sql).toContain("d.destination is not null");
     expect(parkUndestinedSql(TABLES)).toContain("destination is null");
+  });
+
+  it("a channel's rows and a fold's go out one at a time, a workflow's do not", () => {
+    const row = (kind: DeliveryRow["kind"], destination: string, projection?: string) =>
+      ({ kind, destination, subscription: { projection } }) as unknown as DeliveryRow;
+    const rows = new Map([
+      ["Posted", [row("listener", "fold", "Trail"), row("listener", "audit")]],
+      ["Opened", [row("channel", "bus"), row("listener", "audit")]],
+    ]);
+    expect([...oneAtATimeDestinations(rows)]).toEqual(["fold", "bus"]);
   });
 
   it("a kafka work queue starts at the earliest offset, a log at the latest", () => {

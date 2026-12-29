@@ -208,6 +208,21 @@ export function deliveryRows(
   return rows;
 }
 
+/** The destinations whose rows a process delivers one at a time; it may deliver a few to
+ *  any other at once, since the pick orders a keyed listener's.  A channel's rows carry no
+ *  key, and its broker keeps the order they are published in.  Two folds of one event
+ *  into one projection would only wait for each other's row. */
+export function oneAtATimeDestinations(
+  rows: ReadonlyMap<string, readonly DeliveryRow[]>,
+): ReadonlySet<string> {
+  return new Set(
+    [...rows.values()]
+      .flat()
+      .filter((r) => r.kind === "channel" || r.subscription?.projection !== undefined)
+      .map((r) => r.destination),
+  );
+}
+
 /** One listener row per local subscription to `event`: what a raise writes for a
  *  locally delivered event, and what the consumer writes for one it takes off a
  *  durable broker channel (`plan.queuedFromBroker`). */
@@ -281,22 +296,23 @@ export const DELIVERY_KEY_INDEX = {
   predicate: "dispatched_at IS NULL",
 } as const;
 
-/** The claim a relay runs inside the transaction that then delivers the row:
+/** The claim a relay runs inside the transaction that then delivers the row, to a
+ *  destination that is not in `$1`, a JSON list of names:
  *  the oldest deliverable row (undelivered, not parked, due), skipping a row
  *  another relay holds, and skipping a keyed row while an older undelivered
  *  row of the same destination and key exists — a parked row included, so a
- *  parked row holds back later rows of its key for that destination only.
- *  `limit` is the backend's placeholder or literal. */
-export function deliveryPickSql(limit: string, tables: SystemTables): string {
+ *  parked row holds back later rows of its key for that destination only. */
+export function deliveryPickSql(tables: SystemTables): string {
   const t = tables.ref("outbox");
   return [
     `select * from ${t} d`,
     `where d.dispatched_at is null and d.dead_at is null and d.destination is not null`,
+    `and d.destination not in (select jsonb_array_elements_text($1::jsonb))`,
     `and (d.next_attempt_at is null or d.next_attempt_at <= now())`,
     `and (d.order_key is null or not exists (`,
     `select 1 from ${t} p where p.destination = d.destination and p.order_key = d.order_key`,
     `and p.dispatched_at is null and p.position < d.position))`,
-    `order by d.position limit ${limit} for update of d skip locked`,
+    `order by d.position limit 1 for update of d skip locked`,
   ].join(" ");
 }
 

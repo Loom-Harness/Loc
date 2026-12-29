@@ -118,7 +118,7 @@ export async function run() {
     await ok(clerk, "POST", "/api/orders/" + order + "/place", {});
     await until(async () => (await parkedCount()) === 1);
     const raw = await q("select attempts, last_error from d.__outbox where dead_at is not null");
-    check("parks: the failing listener's row parks after five attempts", raw.length === 1 && raw[0].attempts === 5 && raw[0].last_error, raw);
+    check("parks: a listener refused by its own rule parks its row at the first attempt", raw.length === 1 && raw[0].attempts === 1 && raw[0].last_error, raw);
 
     if (${unwritten}) {
       const [row] = (await ok(reader, "GET", "/api/dead_letters/orders")).items;
@@ -144,7 +144,7 @@ export async function run() {
     const letter = list.body?.items?.[0];
     check("read: the parked row lists as a DeadLetter of its event, destination, attempts and error, its payload without the row's origin",
       list.status === 200 && list.body.items.length === 1 && letter.type === "OrderPlaced" &&
-        letter.attempts === 5 && typeof letter.error === "string" && letter.destination === "Orders/create/Fulfil.OrderPlaced" &&
+        letter.attempts === 1 && typeof letter.error === "string" && letter.destination === "Orders/create/Fulfil.OrderPlaced" &&
         letter.payload?.order === order && !("__origin" in letter.payload) && typeof letter.deadAt === "string", list);
     const byId = await send(reader, "GET", "/api/dead_letters/orders/" + letter?.id);
     check("read: the dead letter reads by id", byId.status === 200 && byId.body.id === letter?.id, byId);
