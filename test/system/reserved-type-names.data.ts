@@ -188,7 +188,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Counter",
     "CronExpressionParser",
     "Crypto",
-    "CurrentUser",
     // the mock's http/auth.ts constant; that unit binds no model name.
     "DEFAULT_USER",
     "DURABLE_CHANNEL_ROUTING",
@@ -292,7 +291,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "RepositoryPorts",
     "Request",
     "Required",
-    "Response",
     "ReturnType",
     "Routes",
     "RuntimeError",
@@ -1085,7 +1083,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "RequestResponseEndpoint",
     "RequestValidationError",
     "Resource",
-    "Response",
     "RetryStrategy",
     "RootModel",
     "RuntimeError",
@@ -1254,15 +1251,4 @@ export interface ProofWaiver {
   readonly blockedBy: string;
 }
 
-export const PROOF_WAIVERS: Readonly<Record<string, ProofWaiver>> = {
-  ...Object.fromEntries(
-    ["node", "node-mikroorm"].map((leg) => [
-      `Response/${leg}/valueobject`,
-      {
-        deferred: "the raw-writer check reads the class's own `new Response(` as an answer",
-        reviewUntil: "2027-02-15",
-        blockedBy: "#9018",
-      },
-    ]),
-  ),
-};
+export const PROOF_WAIVERS: Readonly<Record<string, ProofWaiver>> = {};
