@@ -23,7 +23,19 @@ const isScope = (p: ts.ParameterDeclaration): boolean =>
     (t) => ts.isTypeReferenceNode(t) && NARROWS.has(t.typeName.getText()),
   );
 /** A parameter `work: Work<StoreCaller>`: the scope is its caller. */
-const isWork = (p: ts.ParameterDeclaration): boolean => typeName(p) === "Work";
+const isWork = (p: ts.ParameterDeclaration): boolean => typeName(p) === "Work" && !saysSystem(p);
+/** `SystemScope` or `Work<SystemScope>`: the store says it works on every tenant's rows,
+ *  and `tsc` refuses it the work of any narrower caller. */
+const saysSystem = (p: ts.ParameterDeclaration): boolean =>
+  typeName(p) === "SystemScope" ||
+  (typeName(p) === "Work" &&
+    p.type !== undefined &&
+    ts.isTypeReferenceNode(p.type) &&
+    p.type.typeArguments?.length === 1 &&
+    p.type.typeArguments[0]!.getText() === "SystemScope");
+/** The capture of what a commit owes: it only inserts, and each row names the tenant its
+ *  event was raised in, which need not be the caller's. */
+const CAPTURE = "platform/outbox.store.ts#recordOutbox";
 
 /** A query of the store: where it is, and the table or entity it names. */
 interface Query {
@@ -264,7 +276,7 @@ export function storeScopes(
     const narrowed = (q: Query): boolean => behindReadScope(q, calls) || keepsToHeldRow(q, calls);
     const index = body.node.parameters.findIndex((p) => isScope(p) || isWork(p));
     if (index < 0) {
-      const says = body.node.parameters.some((p) => typeName(p) === "SystemScope");
+      const says = at === CAPTURE || body.node.parameters.some(saysSystem);
       const open = queries.filter((q) => !narrowed(q));
       if (open.length > 0 && !says && opensHandle(body.node))
         findings.add(`${at}: queries tenant rows and takes no scope`);

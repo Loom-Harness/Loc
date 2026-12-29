@@ -98,7 +98,7 @@ export const WIRE_WAIVERS: readonly WireWaiver[] = [
     request: "POST /__test/settle",
     path: "$.parked[*].error",
     kinds: ["value"],
-    reason: "by design — the two adapters word a failed query differently in a dead letter's error",
+    reason: "#6867 — the two adapters word a failed query differently in a dead letter's error",
   },
   // java's workflow route answers a send's still-referenced delete with the
   // generic subject ("This resource …"): the integrity advice that catches it
