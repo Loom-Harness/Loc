@@ -204,7 +204,13 @@ export function emitOutboxMachinery(
     ? `${ref(tsNamed(authModule("middleware"), "raisedOrigin"))}(event)`
     : `${T.currentEventOrigin}()`;
   // A tenant-less event carries no tenant: its relayed reaction runs tenant-less.
-  const orgless = carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set<string>();
+  const orgless =
+    carriesOrigin && sys !== undefined
+      ? orglessEventNames(
+          sys,
+          contexts.flatMap((c) => c.events),
+        )
+      : new Set<string>();
   const shared = [...durable].filter((t) => orgless.has(t)).sort();
   const originOf =
     shared.length === 0

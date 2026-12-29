@@ -79,10 +79,11 @@ describe("the view a tenancy gets", () => {
 
   it("a shared event carries no tenant in either view", async () => {
     const sys = await system(BOTH);
-    for (const d of ["clinics", "labs"])
-      expect(orglessEventNames(deployableView(sys, deployable(sys, d)))).toContain(
-        "CountryRenamed",
-      );
+    for (const d of ["clinics", "labs"]) {
+      const view = deployableView(sys, deployable(sys, d));
+      const events = view.subdomains.flatMap((s) => s.contexts).flatMap((c) => c.events);
+      expect(orglessEventNames(view, events)).toContain("CountryRenamed");
+    }
   });
 
   it("the declared system carries no single tenancy, and a reader that cannot choose throws", async () => {

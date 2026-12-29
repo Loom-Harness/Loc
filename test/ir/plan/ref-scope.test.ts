@@ -81,7 +81,7 @@ describe("ref-scope plan", () => {
     const all = ctxs.flatMap((c) => c.aggregates);
     const claim = other.aggregates.find((a) => a.name === "Claim")!;
     expect(
-      scopedReferences(claim, other.aggregates, (n) => all.find((a) => a.name === n)).map(
+      scopedReferences(claim, other.aggregates, ({ name }) => all.find((a) => a.name === name)).map(
         (r) => r.scope,
       ),
     ).toEqual(["unresolvable"]);

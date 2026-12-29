@@ -585,11 +585,16 @@ export function schemaFromModule(
   const crossBySchema = new Map<string, ReadonlyMap<string, string>>();
   for (const ctx of module.contexts)
     crossBySchema.set(contextSchemaOf(ctx) ?? "", crossContextRefs(ctx));
+  const schemaOfContext = new Map(
+    module.contexts.map((c) => [c.name, contextSchemaOf(c)] as const),
+  );
   for (const t of tables) {
     const cross = crossBySchema.get(t.schema ?? "");
-    t.foreignKeys = t.foreignKeys.flatMap((fk) => {
-      if (bySchemaAndName.has(`${t.schema ?? ""}.${fk.refTable}`)) return [fk];
-      const refSchema = cross?.get(fk.refTable);
+    t.foreignKeys = t.foreignKeys.flatMap(({ refContext, ...fk }: FKShape & RefContext) => {
+      const inSchema =
+        refContext === undefined || (schemaOfContext.get(refContext) ?? "") === (t.schema ?? "");
+      if (inSchema && bySchemaAndName.has(`${t.schema ?? ""}.${fk.refTable}`)) return [fk];
+      const refSchema = cross?.get(`${refContext}.${fk.refTable}`);
       return refSchema === undefined ? [] : [{ ...fk, refSchema }];
     });
   }
@@ -1264,6 +1269,7 @@ function embeddedTableForAggregate(
       foreignKeys.push({
         column: mapped.column.name,
         refTable: mapped.fkRefTable,
+        ...refContextOf(mapped),
         onDelete: "restrict",
       });
       indexes.push({
@@ -3953,7 +3959,8 @@ function buildMigrationsIn(
         const producer = allSystemContexts.find((c) => c.name === ref.context)!;
         const target = producer.aggregates.find((a) => a.name === ref.target)!;
         const schema = schemaOf(target, producer) ?? contextSchemaOf(producer);
-        if (schema !== undefined) schemaOfTable.set(tableNameFor(ref.target), schema);
+        if (schema !== undefined)
+          schemaOfTable.set(`${ref.context}.${tableNameFor(ref.target)}`, schema);
       }
     }
     return schemaOfTable;
@@ -6195,6 +6202,7 @@ function tableForAggregate(
       foreignKeys.push({
         column: mapped.column.name,
         refTable: mapped.fkRefTable,
+        ...refContextOf(mapped),
         onDelete: "restrict",
       });
       indexes.push({
@@ -6262,7 +6270,12 @@ function tphTableForAggregate(
       const column = forceNullable ? { ...mapped.column, nullable: true } : mapped.column;
       columns.push(column);
       if (!mapped.fkRefTable) continue;
-      foreignKeys.push({ column: column.name, refTable: mapped.fkRefTable, onDelete: "restrict" });
+      foreignKeys.push({
+        column: column.name,
+        refTable: mapped.fkRefTable,
+        ...refContextOf(mapped),
+        onDelete: "restrict",
+      });
       indexes.push({
         name: `${tableName}_${column.name}_idx`,
         table: tableName,
@@ -6376,6 +6389,7 @@ function tableForPart(
       foreignKeys.push({
         column: mapped.column.name,
         refTable: mapped.fkRefTable,
+        ...refContextOf(mapped),
         onDelete: "restrict",
       });
       indexes.push({
@@ -6432,7 +6446,14 @@ function tableForAssociation(
       // An `unchecked` collection names its targets without a constraint.
       ...(assoc.unchecked
         ? []
-        : [{ column: assoc.targetFk, refTable: targetTable, onDelete: "cascade" as const }]),
+        : [
+            {
+              column: assoc.targetFk,
+              refTable: targetTable,
+              ...(assoc.targetContext !== undefined ? { refContext: assoc.targetContext } : {}),
+              onDelete: "cascade" as const,
+            },
+          ]),
     ],
     indexes: [
       {
@@ -6506,7 +6527,17 @@ interface MappedColumn {
   column: ColumnShape;
   /** Set iff this column references another aggregate's table. */
   fkRefTable?: string;
+  /** The context declaring that table's aggregate, where that is not the
+   *  column owner's own. */
+  fkRefContext?: string;
 }
+
+/** A foreign key under derivation names the context of its target; the shape
+ *  that is recorded names the schema (`FKShape.refSchema`). */
+type RefContext = { refContext?: string };
+
+const refContextOf = (m: MappedColumn): RefContext =>
+  m.fkRefContext === undefined ? {} : { refContext: m.fkRefContext };
 
 /** Enum name → its declared member list.  An enum persists as `TEXT`, so
  *  `storedColumns` erases which enum a column came from and the value set
@@ -6541,7 +6572,7 @@ function columnsForField(
         ...(addColumnDefault !== undefined ? { addColumnDefault, default: addColumnDefault } : {}),
         ...(enumOf !== undefined ? { enumOf } : {}),
       },
-      fkRefTable: referencedTable(c.type),
+      ...reference(c),
     };
   });
 }
@@ -6550,10 +6581,16 @@ function columnShape(c: StoredColumn): ColumnShape {
   return { name: c.column, type: c.columnType, nullable: c.nullable };
 }
 
-/** The table a stored value of type `t` refers to.  An `unchecked` reference is
- *  a plain column: no foreign key. */
-function referencedTable(t: TypeIR): string | undefined {
-  return t.kind === "id" && !t.unchecked ? tableNameFor(t.targetName) : undefined;
+/** The table a stored column refers to, and the context that declares it.  An
+ *  `unchecked` reference is a plain column: no foreign key. */
+function reference(c: StoredColumn): Pick<MappedColumn, "fkRefTable" | "fkRefContext"> {
+  const { type } = c;
+  if (type.kind !== "id" || type.unchecked) return {};
+  const fkRefContext = type.context ?? c.home;
+  return {
+    fkRefTable: tableNameFor(type.targetName),
+    ...(fkRefContext !== undefined ? { fkRefContext } : {}),
+  };
 }
 
 /** `(a IS NULL AND b IS NULL AND o IS NULL) OR (a IS NOT NULL AND b IS NOT

@@ -104,7 +104,8 @@ export function claimAwareView<S extends SystemIR>(sys: S): S {
   let view = sys;
   if (reading) {
     const compares = tenantComparesOf(sys);
-    const subdomains = new Rewrite(reading, true, compares).of(sys.subdomains);
+    const contexts = new Set<object>(sys.subdomains.flatMap((s) => s.contexts));
+    const subdomains = new Rewrite(reading, true, compares, contexts).of(sys.subdomains);
     // A page compares for display alone, so only its gates are rewritten.
     const uis = new Rewrite(reading, false).of(sys.uis);
     if (subdomains !== sys.subdomains || uis !== sys.uis) view = { ...sys, subdomains, uis };
@@ -133,15 +134,19 @@ const isTop = (s: Scope): boolean =>
  *  identity, and a node two owners share stays shared. */
 class Rewrite {
   private readonly done = new WeakMap<object, unknown>();
+  /** The context the walk is in: a type that names none is of it. */
+  private home = "";
   constructor(
     private readonly reading: ClaimReading,
     /** Whether the row conditions of reads are rewritten too. */
     private readonly reads: boolean,
     private readonly compares?: TenantCompares,
+    private readonly contexts?: ReadonlySet<object>,
   ) {}
 
   of<T>(node: T, scope: Scope = TOP): T {
     if (!isObject(node)) return node;
+    if (this.contexts?.has(node)) this.home = node.name as string;
     // A node inside a block with claim-holding locals reads them, so its
     // rewrite belongs to that block.
     const shared = isTop(scope);
@@ -240,7 +245,7 @@ class Rewrite {
    *  `==` is false without one and `!=` is its opposite. */
   private compare(e: ExprIR, scope: Scope): ExprIR {
     if (!this.compares || (e.kind !== "binary" && e.kind !== "method-call")) return e;
-    const asked = tenantToAskFor(e, this.compares, scope.tenants, scope.held);
+    const asked = tenantToAskFor(e, this.compares, this.home, scope.tenants, scope.held);
     if (asked === undefined) return e;
     const differs = e.kind === "binary" && e.op === "!=";
     const inner = differs

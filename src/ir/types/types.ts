@@ -133,6 +133,13 @@ export function isPayloadDeclKind(k: EntityDeclKind): k is PayloadKind {
   return PAYLOAD_KINDS.has(k);
 }
 
+/** The context a reference names its declaration through: set where a context
+ *  names a declaration of ANOTHER context (`Sales.Order id`), absent for one of
+ *  its own or of the root.  A type names contexts from the place it is written
+ *  in, so a type read inside a declaration is looked up from that declaration's
+ *  home (`src/ir/plan/declaration-home.ts`). */
+export type FromContext = { context?: string };
+
 /** Canonical type-discriminated union for every type that appears in
  *  the IR — primitives, ids, enums, value objects, entities, arrays,
  *  optionals, and the UI-only `slot` marker.
@@ -165,16 +172,16 @@ export type TypeIR =
       precision?: number;
       scale?: number;
     }
-  | {
+  | ({
       kind: "id";
       targetName: string;
       /** The field declared `unchecked`: no save-time existence check, no
        *  foreign key, and following the id yields `X?`.  Carried on the type
        *  so every consumer of the reference reads one answer. */
       unchecked?: true;
-    }
-  | { kind: "enum"; name: string }
-  | { kind: "valueobject"; name: string }
+    } & FromContext)
+  | ({ kind: "enum"; name: string } & FromContext)
+  | ({ kind: "valueobject"; name: string } & FromContext)
   /** A named record: an aggregate, an entity part, a workflow's state, a
    *  projection row, a payload-family record (`payload` / `event` /
    *  `command` / `query` / `response` / `error`), the authentication
@@ -183,7 +190,12 @@ export type TypeIR =
    *  looking the name up again. */
   /** `createAnswer`: the value is what a typed api `create` answers, which on
    *  the wire is the `{ id }` envelope (RS-13), never the whole record. */
-  | { kind: "entity"; name: string; declKind: EntityDeclKind; createAnswer?: true }
+  | ({
+      kind: "entity";
+      name: string;
+      declKind: EntityDeclKind;
+      createAnswer?: true;
+    } & FromContext)
   | { kind: "array"; element: TypeIR }
   | { kind: "optional"; inner: TypeIR }
   /** Carrier-bounded generic payload instantiation — `Customer paged`.

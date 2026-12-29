@@ -32,26 +32,27 @@ export interface TenantCompares {
    *  timer or of a shared event. */
   readonly claims: ReadonlySet<string>;
   readonly registry: string;
-  /** The tenant field of each aggregate whose every row has a tenant: the column is NOT
-   *  NULL, so a compare with it asks for nothing.  The rows of a runtime table and of a
+  /** The tenant field of each aggregate (`<Context>.<Aggregate>`) whose every row has a
+   *  tenant: the column is NOT NULL, so a compare with it asks for nothing.  The rows of a runtime table and of a
    *  stream can have none, and the registry's own id is the tenant's. */
   readonly owned: ReadonlyMap<string, string>;
 }
+
+const aggregateKey = (context: string, name: string): string => `${context}.${name}`;
 
 export function tenantComparesOf(
   sys: Pick<SystemIR, "tenancy" | "subdomains">,
 ): TenantCompares | undefined {
   if (!sys.tenancy) return undefined;
   const owned = new Map<string, string>();
-  const notOwned = new Set<string>();
-  for (const agg of sys.subdomains.flatMap((s) => s.contexts).flatMap((c) => c.aggregates)) {
-    const field = tenantField(agg);
-    const always = field?.type.kind === "id" && !field.optional && agg.persistedAs !== "eventLog";
-    if (agg.name === sys.tenancy.registryName) owned.set(agg.name, "id");
-    else if (always) owned.set(agg.name, field.name);
-    else notOwned.add(agg.name);
-  }
-  for (const name of notOwned) owned.delete(name);
+  for (const ctx of sys.subdomains.flatMap((s) => s.contexts))
+    for (const agg of ctx.aggregates) {
+      const key = aggregateKey(ctx.name, agg.name);
+      const field = tenantField(agg);
+      if (agg.name === sys.tenancy.registryName) owned.set(key, "id");
+      else if (field?.type.kind === "id" && !field.optional && agg.persistedAs !== "eventLog")
+        owned.set(key, field.name);
+    }
   return {
     claims: new Set(callerTenantClaims(sys)),
     registry: sys.tenancy.registryName,
@@ -82,10 +83,12 @@ export function callerTenantRead(
 }
 
 /** What must be present for the tenant compare `e` to hold, or undefined where `e`
- *  compares no tenant or a conjunct beside it already asks. */
+ *  compares no tenant or a conjunct beside it already asks.  `home` is the context `e`
+ *  is written in. */
 export function tenantToAskFor(
   e: ExprIR,
   tenant: TenantCompares,
+  home: string,
   locals: TenantLocals,
   held: ReadonlySet<string>,
 ): ExprIR | undefined {
@@ -98,18 +101,18 @@ export function tenantToAskFor(
   if (sides.some(isNull)) return undefined;
   const read =
     callerTenantRead(sides[0], tenant, locals) ?? callerTenantRead(sides[1], tenant, locals);
-  if (read && e.op === "==" && sides.some((x) => isOwnedTenant(x, tenant))) return undefined;
+  if (read && e.op === "==" && sides.some((x) => isOwnedTenant(x, tenant, home))) return undefined;
   const asked = read ?? absentReference(e, sides, tenant.registry);
   const key = asked && heldKey(asked);
   return key !== undefined && !held.has(key) ? asked : undefined;
 }
 
 /** The tenant of a row that always has one. */
-function isOwnedTenant(x: ExprIR, { owned }: TenantCompares): boolean {
+function isOwnedTenant(x: ExprIR, { owned }: TenantCompares, home: string): boolean {
   return (
     x.kind === "member" &&
     x.receiverType.kind === "entity" &&
-    owned.get(x.receiverType.name) === x.member
+    owned.get(aggregateKey(x.receiverType.context ?? home, x.receiverType.name)) === x.member
   );
 }
 

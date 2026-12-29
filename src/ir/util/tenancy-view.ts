@@ -152,17 +152,11 @@ function viewOf(sys: DeclaredSystemIR, tenancy: TenancyIR | undefined): SystemIR
   const { registry: _registry, ...principal } = sys.user ?? { fields: [] };
   // A claim that is an id of another tenancy's row is none of this one's: a token for
   // this tenancy need not carry it, and no body here may read it.
-  const foreign = new Set(
-    sys.subdomains
-      .flatMap((s) => s.contexts)
-      .filter((c) => !contexts.has(c.name))
-      .flatMap((c) => c.aggregates.map((a) => a.name)),
-  );
   const user = {
     ...principal,
     fields: principal.fields.filter((f) => {
       const t = f.type.kind === "optional" ? f.type.inner : f.type;
-      return t.kind !== "id" || !foreign.has(t.targetName);
+      return t.kind !== "id" || t.context === undefined || contexts.has(t.context);
     }),
   };
   return {

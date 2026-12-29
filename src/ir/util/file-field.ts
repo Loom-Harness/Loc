@@ -15,6 +15,7 @@ import type {
   TypeIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { foreignValueObjects, type TypeScope } from "./reachable-types.js";
 
 /** True iff `t` is the `File` primitive, unwrapping `T?` / `T[]` wrappers. */
 export function typeIsFile(t: TypeIR): boolean {
@@ -66,11 +67,11 @@ export function aggregateHasFileField(
 /** The value objects an aggregate of a context may hold, declared there or in a
  *  sibling context. */
 export type FileHolderContext = Pick<BoundedContextIR, "aggregates" | "valueObjects"> & {
-  readonly siblingValueObjects?: readonly ValueObjectIR[];
+  readonly foreignTypes?: TypeScope["foreignTypes"];
 };
 
 /** Whether `agg`, declared in `ctx`, has a `File` field of its own or in a value
  *  object it holds. */
 export function holdsFiles(agg: AggregateIR, ctx: FileHolderContext): boolean {
-  return aggregateHasFileField(agg, [...ctx.valueObjects, ...(ctx.siblingValueObjects ?? [])]);
+  return aggregateHasFileField(agg, [...ctx.valueObjects, ...foreignValueObjects(ctx)]);
 }

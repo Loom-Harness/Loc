@@ -3,6 +3,7 @@ import { AstUtils } from "langium";
 import { auditEntryCandidate, isAuditEntryKeyword } from "../../language/builtin-audit-entries.js";
 import { contextMembers } from "../../language/builtin-libraries.js";
 import { catalogueEntry, permissionRuntimeString } from "../../language/catalogue.js";
+import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
   BoundedContext,
@@ -31,6 +32,7 @@ import type {
 import {
   isActionType,
   isAggregate,
+  isBoundedContext,
   isContainment,
   isDerivedProp,
   isDomainService,
@@ -459,6 +461,9 @@ export interface AmbientDeclIndex {
    *  `Pricing.quote(...)` resolves its receiver here when the service is
    *  declared in a sibling context (domain-services.md). */
   domainServices: ReadonlyMap<string, DomainService>;
+  /** Every context of the project by name: the home of a type that carries
+   *  its declaring context. */
+  contexts: ReadonlyMap<string, BoundedContext>;
   /** Project-global `projection` declarations (M-T5.33).  Widened for the same
    *  reason aggregates are (`indexAggregatesDeep`, lower.ts): a PAGE BODY
    *  reading `<apiHandle>.<Projection>` has no context in scope, so the
@@ -491,6 +496,7 @@ let ambientDeclIndex: AmbientDeclIndex = {
   enums: new Map(),
   entities: new Map(),
   domainServices: new Map(),
+  contexts: new Map(),
   projections: new Map(),
   apiOperations: new Map(),
   apiRouteOperations: new Map(),
@@ -512,6 +518,14 @@ export function findApiRouteOperation(
 
 export function setAmbientDeclIndex(index: AmbientDeclIndex): void {
   ambientDeclIndex = index;
+}
+
+/** `env` as the home of what `type` names reads names: a type of another context
+ *  is looked up in the context it carries, any other in `env`'s own. */
+export function homeEnv(env: Env, type: TypeIR): Env {
+  const context = "context" in type ? type.context : undefined;
+  const ctx = context === undefined ? undefined : ambientDeclIndex.contexts.get(context);
+  return ctx ? { ...env, ctx } : env;
 }
 
 /** Resolve a `domainService` by name — env-local context members first,
@@ -536,16 +550,25 @@ export function findPortByName(env: Env, name: string): PortDecl | undefined {
   return undefined;
 }
 
-export function lowerType(t: TypeRef | undefined, env?: Env): TypeIR {
+/** Where a type is lowered to: the context whose code reads it.  A lowering with
+ *  an env reads in that env's context, one without in the context the reference is
+ *  written in. */
+function readerOf(t: TypeRef | TypeAtom, reader: Env | undefined): BoundedContext | undefined {
+  return reader ? reader.ctx : AstUtils.getContainerOfType(t, isBoundedContext);
+}
+
+/** `reader` is the env whose code reads the type, where that is not the env its
+ *  names are looked up in. */
+export function lowerType(t: TypeRef | undefined, env?: Env, reader = env): TypeIR {
   if (!t) return { kind: "primitive", name: "string" };
-  const head = lowerAtom(t, env);
+  const head = lowerAtom(t, env, reader);
   // Anonymous `or` union (P4): the head atom plus each `or`-alternative atom.
   // `or` binds looser than the postfix ctors / array / optional (all folded
   // inside `lowerAtom`), so `string or int option` is `union[string, int
   // option]`.  Programmatically built TypeRef nodes may omit `alternatives`.
   const alts = (t.alternatives ?? []) as TypeAtom[];
   if (alts.length === 0) return head;
-  return canonicalUnion([head, ...alts.map((a) => lowerAtom(a, env))]);
+  return canonicalUnion([head, ...alts.map((a) => lowerAtom(a, env, reader))]);
 }
 
 /** Lower one type atom — `base` plus the postfix constructor / array /
@@ -553,8 +576,8 @@ export function lowerType(t: TypeRef | undefined, env?: Env): TypeIR {
  *  named-union `TypeAtom`).  Folds the postfix generic constructors
  *  left-to-right (P3).  Array/optional stay outermost so `customer paged[]` is array-of-(paged
  *  customer). */
-export function lowerAtom(t: TypeRef | TypeAtom, env?: Env): TypeIR {
-  let inner = lowerBase(t, env);
+export function lowerAtom(t: TypeRef | TypeAtom, env?: Env, reader = env): TypeIR {
+  let inner = lowerBase(t, env, reader);
   for (const ctor of t.ctors ?? []) {
     inner = { kind: "genericInstance", ctor, arg: inner };
   }
@@ -563,15 +586,18 @@ export function lowerAtom(t: TypeRef | TypeAtom, env?: Env): TypeIR {
   return inner;
 }
 
-function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
+function lowerBase(t: TypeRef | TypeAtom, env?: Env, reader = env): TypeIR {
   const base = t.base;
+  const from = (decl: AstNode | undefined) => foreignContextOf(decl, readerOf(t, reader));
   if (isPrimitiveType(base))
     return base.name === "bytes" && base.max !== undefined
       ? { kind: "primitive", name: "bytes", max: base.max }
       : { kind: "primitive", ...exactDecimalType(base) };
   if (isSlotType(base)) return { kind: "slot" };
   if (isActionType(base)) {
-    return base.arg ? { kind: "action", arg: lowerType(base.arg, env) } : { kind: "action" };
+    return base.arg
+      ? { kind: "action", arg: lowerType(base.arg, env, reader) }
+      : { kind: "action" };
   }
   if (isIdType(base)) {
     const target = base.target?.ref;
@@ -605,13 +631,16 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
     // Tracked separately from the "genuinely unresolved" case
     // because the text is authoritative for synthesised refs.
     const targetName = target?.name ?? base.target?.$refText ?? "Unknown";
-    return { kind: "id", targetName };
+    // Such a reference to another context's aggregate still carries its context.
+    const here = AstUtils.getContainerOfType(t, isBoundedContext) ?? env?.ctx;
+    const declared = target ?? findEntityByName({ ctx: here, locals: new Map() }, targetName);
+    return { kind: "id", targetName, ...from(declared) };
   }
   if (isNamedType(base)) {
     const target = base.target?.ref;
     if (target) {
-      if (isEnumDecl(target)) return { kind: "enum", name: target.name };
-      if (isValueObject(target)) return { kind: "valueobject", name: target.name };
+      if (isEnumDecl(target)) return { kind: "enum", name: target.name, ...from(target) };
+      if (isValueObject(target)) return { kind: "valueobject", name: target.name, ...from(target) };
       // Aggregates, parts, payload-family records (an event or payload as a
       // workflow command param type — `create(e: PaymentReceived) by …`) and a
       // workflow `create` naming its own workflow as its result
@@ -626,7 +655,7 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
         isWorkflow(target) ||
         isProjection(target)
       ) {
-        return entityTypeOf(target);
+        return { ...entityTypeOf(target), ...from(target) };
       }
     }
     // Macro-emitted reference without a `$refNode` — Langium's default
@@ -642,14 +671,16 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
     // of collapsing to `string`.
     const refText = base.target?.$refText;
     if (refText && env) {
-      if (findValueObjectByName(env, refText)) return { kind: "valueobject", name: refText };
-      if (findEnumByName(env, refText)) return { kind: "enum", name: refText };
+      const vo = findValueObjectByName(env, refText);
+      if (vo) return { kind: "valueobject", name: refText, ...from(vo) };
+      const enumDecl = findEnumByName(env, refText);
+      if (enumDecl) return { kind: "enum", name: refText, ...from(enumDecl) };
       const record =
         findEntityByName(env, refText) ??
         findEventByName(env, refText) ??
         findPayloadByName(env, refText) ??
         findProjectionByName(env, refText);
-      if (record) return entityTypeOf(record);
+      if (record) return { ...entityTypeOf(record), ...from(record) };
     }
     return { kind: "primitive", name: "string" };
   }
@@ -662,15 +693,15 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
  *  (`payload Change = Add or Drop`) matches as its spelled-out variants do. */
 export function matchedType(t: TypeIR | undefined, env: Env): TypeIR | undefined {
   if (t?.kind !== "entity") return t;
-  const variants = findPayloadByName(env, t.name)?.variants ?? [];
+  const variants = findPayloadByName(homeEnv(env, t), t.name)?.variants ?? [];
   return variants.length > 0
-    ? { kind: "union", variants: variants.map((v) => lowerAtom(v, env)) }
+    ? { kind: "union", variants: variants.map((v) => lowerAtom(v, homeEnv(env, t), env)) }
     : t;
 }
 
 export function entityTypeOf(
   decl: Aggregate | EntityPart | EventDecl | PayloadDecl | Workflow | Projection,
-): TypeIR {
+): Extract<TypeIR, { kind: "entity" }> {
   return { kind: "entity", name: decl.name, declKind: entityDeclKindOf(decl) };
 }
 
@@ -722,7 +753,8 @@ export function lowerCandidate(
     if (agg) return { type: entityTypeOf(agg), aggregate: agg };
   }
   const type = lowerType(owner.target);
-  const found = type.kind === "entity" ? findEntityByName(env, type.name) : undefined;
+  const found =
+    type.kind === "entity" ? findEntityByName(homeEnv(env, type), type.name) : undefined;
   return { type, aggregate: found && isAggregate(found) ? found : undefined };
 }
 

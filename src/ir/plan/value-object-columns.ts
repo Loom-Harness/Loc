@@ -37,6 +37,9 @@ export interface VoLeaf {
   readonly path: readonly string[];
   /** The leaf's own domain type, with `optional` already unwrapped. */
   readonly type: TypeIR;
+  /** The context declaring the value object that holds the leaf, where that is
+   *  not the owner's: an id the leaf names bare is of that context. */
+  readonly home?: string;
   /** True when the leaf's COLUMN is nullable — its own `T?`, or an optional
    *  ancestor (the field itself included when it is optional). */
   readonly nullable: boolean;
@@ -76,16 +79,22 @@ export function voLeaves(prop: string, t: TypeIR, scope: ValueObjectScope): VoLe
   }));
 }
 
-function leavesOf(prop: string, t: TypeIR, scope: ValueObjectScope): NamelessLeaf[] {
+function leavesOf(
+  prop: string,
+  t: TypeIR,
+  scope: ValueObjectScope,
+  outerHome?: string,
+): NamelessLeaf[] {
   const { inner, optional } = unwrap(t);
   if (inner.kind !== "valueobject") return [];
   const vo = findValueObjectInScope(scope, inner.name);
   if (!vo) return [];
+  const home = inner.context ?? outerHome;
   return vo.fields.flatMap((f): NamelessLeaf[] => {
     const { inner: fi, optional: fo } = unwrap(f.type);
     const selfOptional = fo || !!f.optional;
     const childProp = prop ? nestedKey(prop, f.name) : f.name;
-    const nested = leavesOf(childProp, fi, scope);
+    const nested = leavesOf(childProp, fi, scope, home);
     if (nested.length > 0) {
       return nested.map((l) => ({
         ...l,
@@ -101,6 +110,7 @@ function leavesOf(prop: string, t: TypeIR, scope: ValueObjectScope): NamelessLea
         path: [f.name],
         fields: [f],
         type: fi,
+        ...(home !== undefined ? { home } : {}),
         nullable: optional || selfOptional,
         viaOptional: optional,
         optional: selfOptional,

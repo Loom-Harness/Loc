@@ -7,8 +7,8 @@ union payload's variants, a monomorphized payload's carrier, a domain
 service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion,
 the shared `Bypassing`
 stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
-backend's view of the context), and the enrichment-derived maps and sibling
-pools (absent on a loose, single-context lowering), a seed row's
+backend's view of the context), and the enrichment-derived maps and foreign
+types (absent on a context that reaches none), a seed row's
 `label` (absent on an unlabelled row), the marks of a declaration that
 belongs to no one context: a payload's `systemLevel` and the `builtin` of an
 enum, value object and payload (absent on a context's own declaration),

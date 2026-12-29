@@ -18,6 +18,7 @@
 // ---------------------------------------------------------------------------
 
 import type { BoundedContextIR, DeclaredSystemIR, DeployableIR } from "../types/loom-ir.js";
+import { eventKey, listenedEvents } from "./event-key.js";
 import { walkStmtsDeep, workflowEmits } from "./walk.js";
 
 /** Contexts by name across every subdomain — the lookup both callers need. */
@@ -27,10 +28,10 @@ export function contextsByName(sys: DeclaredSystemIR): Map<string, BoundedContex
   return out;
 }
 
-/** The event names a deployable's hosted contexts consume — reactor `on`,
- *  event-triggered `create … by`, and projection folds: the same trigger set
- *  `deriveEventSubscriptions` wires for in-process dispatch. */
-export function consumedEventNames(
+/** The events a deployable's hosted contexts consume, by key (`eventKey`) —
+ *  reactor `on`, event-triggered `create … by`, and projection folds: the same
+ *  trigger set `deriveEventSubscriptions` wires for in-process dispatch. */
+export function consumedEvents(
   dep: Pick<DeployableIR, "contextNames">,
   ctxByName: ReadonlyMap<string, BoundedContextIR>,
 ): Set<string> {
@@ -38,22 +39,15 @@ export function consumedEventNames(
   for (const ctxName of dep.contextNames) {
     const ctx = ctxByName.get(ctxName);
     if (!ctx) continue;
-    for (const wf of ctx.workflows ?? []) {
-      for (const on of wf.subscriptions ?? []) consumed.add(on.event);
-      for (const create of wf.creates ?? []) {
-        if (create.triggerKind === "event" && create.eventRef) consumed.add(create.eventRef);
-      }
-    }
-    for (const proj of ctx.projections ?? [])
-      for (const on of proj.handlers) consumed.add(on.event);
+    for (const key of listenedEvents(ctx)) consumed.add(key);
   }
   return consumed;
 }
 
-/** The event names a deployable's hosted contexts raise: every `emit` of an
+/** The events a deployable's hosted contexts raise, by key: every `emit` of an
  *  aggregate's create, operation or destroy, of a workflow body and of a
  *  command handler. */
-export function raisedEventNames(
+export function raisedEvents(
   dep: Pick<DeployableIR, "contextNames">,
   ctxByName: ReadonlyMap<string, BoundedContextIR>,
 ): Set<string> {
@@ -65,13 +59,14 @@ export function raisedEventNames(
       for (const op of [...agg.creates, ...agg.operations, ...agg.destroys])
         for (const root of op.statements)
           walkStmtsDeep(root, (s) => {
-            if (s.kind === "emit") raised.add(s.eventName);
+            if (s.kind === "emit") raised.add(eventKey(ctxName, s.eventName));
           });
     const bodies = [
       ...(ctx.workflows ?? []).flatMap((wf) => [...wf.creates, ...(wf.subscriptions ?? [])]),
       ...(ctx.commandHandlers ?? []),
     ];
-    for (const b of bodies) for (const e of workflowEmits(b.statements)) raised.add(e.eventName);
+    for (const b of bodies)
+      for (const e of workflowEmits(b.statements)) raised.add(eventKey(ctxName, e.eventName));
   }
   return raised;
 }

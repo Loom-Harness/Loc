@@ -1,0 +1,77 @@
+// Two contexts declare an aggregate, an enum, a value object and an event of one
+// name, and a third names `Billing`'s.  `Sales` comes first and no deployable
+// hosts it, so a lookup by the bare name would find `Sales`'s: the foreign key
+// and the save's check would read `sales.orders`, `kind` would take `Sales`'s
+// values, `total` its fields, and the fold would copy its event.
+system NamesakeContexts {
+  subdomain Leads {
+    context Sales has handlers {
+      published enum Kind { quote, offer }
+      published valueObject Total { net: int }
+      published event Placed { order: Order id, code: string }
+      aggregate Order is optimisticallyConcurrent has crud { code: string }
+    }
+  }
+  subdomain Trade {
+    context Billing has handlers {
+      published enum Kind { draft, paid }
+      published valueObject Total { cents: int, currency: string }
+      published event Placed { order: Order id, kind: Kind, total: Total }
+      aggregate Order is optimisticallyConcurrent has crud {
+        bill: string
+        operation place(kind: Kind) {
+          emit Placed { order: id, kind: kind, total: Total { cents: 5, currency: "EUR" } }
+        }
+      }
+    }
+    context Shipping has handlers {
+      aggregate Parcel is optimisticallyConcurrent has crud {
+        order: Billing.Order id
+        kind: Billing.Kind
+        total: Billing.Total
+      }
+      projection PlacedOrders key: bill {
+        bill: Billing.Order id
+        kind: Billing.Kind?
+        on(e: Billing.Placed) by e.order { kind := e.kind }
+      }
+    }
+  }
+  api TradeApi has routes(of: Trade)
+  storage pg { type: postgres }
+  resource billing { for: Billing, kind: state, use: pg }
+  resource shipping { for: Shipping, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Billing, Shipping]
+    dataSources: [billing, shipping]
+    serves: TradeApi
+    port: 3000
+  }
+
+  test e2e "a namesake in another context never answers for the one named" against d {
+    let bill = TradeApi.createOrder(bill: "b1")
+    let p = TradeApi.createParcel(order: bill.id, kind: paid, total: { cents: 5, currency: "EUR" })
+    let read = TradeApi.getParcelById(id: p.id)
+    expect(read.order).toBe(bill.id)
+    expect(read.kind).toBe(paid)
+    expect(read.total.currency).toBe("EUR")
+    expect(TradeApi.createParcel(order: "00000000-0000-4000-8000-000000000001", kind: paid, total: { cents: 5, currency: "EUR" })).toThrow(422)
+    TradeApi.placeOrder(id: bill.id, kind: draft)
+    let placed = TradeApi.getPlacedOrders(key: bill.id)
+    expect(placed.kind).toBe(draft)
+    expect(TradeApi.listPlacedOrders().items.length).toBe(1)
+    expect(TradeApi.destroyOrder(id: bill.id)).toThrow(409)
+    TradeApi.updateParcel(id: p.id, order: bill.id, kind: draft, total: { cents: 7, currency: "USD" })
+    let parcels = TradeApi.listParcels()
+    expect(parcels.items.length).toBe(1)
+    expect(TradeApi.getParcelById(id: p.id).total.currency).toBe("USD")
+    TradeApi.updateOrder(id: bill.id, bill: "b2")
+    expect(TradeApi.getOrderById(id: bill.id).bill).toBe("b2")
+    expect(TradeApi.listOrders().items.length).toBe(1)
+    TradeApi.destroyParcel(id: p.id)
+    TradeApi.destroyOrder(id: bill.id)
+    expect(TradeApi.listOrders().items.length).toBe(0)
+  }
+}
+language L { term Order { plural: Orders } term Parcel { plural: Parcels } }

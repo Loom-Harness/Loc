@@ -66,6 +66,7 @@ import { runMembershipDefaultDenyChecks } from "./membership-default-deny.mjs";
 import { runNestedSensitiveChecks } from "./nested-sensitive.mjs";
 import { runWorkflowStoreChecks } from "./workflow-stores.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
+import { runNamesakeEventChecks } from "./namesake-events.mjs";
 import { runFoldConcurrencyChecks } from "./fold-concurrency.mjs";
 import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
 import { runSeedRefusedChecks } from "./seed-refused.mjs";
@@ -706,6 +707,17 @@ if (runsCheck("save-outbox-atomic")) {
 if (runsCheck("consumed-fold")) {
   process.stdout.write("\n▶ consumed-fold\n");
   const checks = await runConsumedFoldChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A listener is never handed another context's event of its name (namesake-events.mjs).
+if (runsCheck("namesake-events")) {
+  process.stdout.write("\n▶ namesake-events\n");
+  const checks = await runNamesakeEventChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

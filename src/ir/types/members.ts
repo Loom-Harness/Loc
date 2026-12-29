@@ -124,6 +124,8 @@ export interface AssociationIR {
   ownerAgg: string;
   /** The referenced aggregate (`Pokemon`). */
   targetAgg: string;
+  /** The context declaring it, where that is not the owner's. */
+  targetContext?: string;
   /** Join-table name, `snake(owner)_snake(field)` — distinct per
    * field even when several fields target the same aggregate. */
   joinTable: string;

@@ -312,3 +312,25 @@ describe("timerSource IR validation", () => {
     expect(diags.filter((d) => d.code === "loom.timer-event-tenant")).toEqual([]);
   });
 });
+
+describe("timerSource — a namesake of the tick", () => {
+  const night = (name: string) => `subdomain ${name}s {
+      context ${name} has handlers { event SweepTick { at: datetime } }
+    }
+`;
+  const first = (extra: string) => VALID.replace("  subdomain Ops", `  ${extra}  subdomain Ops`);
+
+  it("in a context no deployable hosts leaves the hosted tick alone", async () => {
+    expect(await timerDiags(first(night("Night")))).toEqual(await timerDiags(VALID));
+    const loom = await buildLoomModel(first(night("Night")));
+    expect(loom.systems[0]!.timerSources.map((t) => t.context)).toEqual(["Orders"]);
+  });
+
+  it("in a second hosted context is refused", async () => {
+    const both = first(night("Night")).replace(/contexts: \[Orders\]/, "contexts: [Orders, Night]");
+    expect(both).not.toBe(first(night("Night")));
+    expect((await timerDiags(both)).map((d) => [d.code, d.severity])).toEqual([
+      ["loom.timer-event-shape", "error"],
+    ]);
+  });
+});

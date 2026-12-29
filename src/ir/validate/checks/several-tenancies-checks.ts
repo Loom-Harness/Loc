@@ -166,11 +166,10 @@ function entersOrg(ctx: BoundedContextIR): boolean {
 // of reference, including one added to the IR later.
 // ---------------------------------------------------------------------------
 
-/** Keys whose content is not a reference this context makes: the lookup pools
- *  of every sibling's types, source spans, and texts shown to people. */
+/** Keys whose content is not a reference this context makes: the copies
+ *  of the foreign types it reaches, source spans, and texts shown to people. */
 const NOT_REFERENCES: ReadonlySet<string> = new Set([
-  "siblingValueObjects",
-  "siblingEnums",
+  "foreignTypes",
   "origin",
   "sql",
   "message",

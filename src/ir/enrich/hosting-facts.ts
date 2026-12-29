@@ -17,22 +17,11 @@
 import { platformOwnsBackend } from "../../language/validators/data/platform-rules.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, TimerSourceIR } from "../types/loom-ir.js";
 import { apiResourceBindings } from "../util/api-resource-binding.js";
+import { carriedKeys, eventKey, reactedEvents } from "../util/event-key.js";
 import { reactorBodies } from "../util/system-principal.js";
 import { walkWorkflowStmtExprsDeep } from "../util/walk.js";
 
 // ── Channels and timers ─────────────────────────────────────────────────────
-
-/** Event names a context reacts to — reactor `on(e)` and event-triggered
- *  `create(e) by …`. */
-export function reactedEventNames(ctx: BoundedContextIR): Set<string> {
-  const out = new Set<string>();
-  for (const wf of ctx.workflows ?? []) {
-    for (const on of wf.subscriptions ?? []) out.add(on.event);
-    for (const c of wf.creates ?? [])
-      if (c.triggerKind === "event" && c.eventRef) out.add(c.eventRef);
-  }
-  return out;
-}
 
 /** The deployable that runs a timer — the DB owner of the tick event's
  *  context (the single-fire lock owner and the DB owner coincide). */
@@ -43,16 +32,17 @@ export function timerOwner(
   return sys.subdomains.find((s) => s.contexts.some((c) => c.name === ts.context))?.migrationsOwner;
 }
 
-/** The channel names that carry `event` and that this deployable binds to a
+/** The channel names that carry `event` of the context `context` and that this deployable binds to a
  *  broker (`channels: [...]` naming a `channelSource` for the channel). */
 export function brokerBoundChannelsCarrying(
   sys: Pick<SystemIR, "subdomains" | "channelSources">,
   dep: Pick<DeployableIR, "channelSourceNames">,
+  context: string,
   event: string,
 ): string[] {
   const carrying = new Set<string>();
-  for (const sub of sys.subdomains)
-    for (const ctx of sub.contexts)
+  for (const ctx of sys.subdomains.flatMap((s) => s.contexts))
+    if (ctx.name === context)
       for (const ch of ctx.channels ?? []) if (ch.carries.includes(event)) carrying.add(ch.name);
   const listed = new Set(dep.channelSourceNames ?? []);
   const out: string[] = [];
@@ -63,11 +53,9 @@ export function brokerBoundChannelsCarrying(
   return out;
 }
 
-/** Is `event` carried by any channel of the system? */
-function eventIsChannelCarried(sys: Pick<SystemIR, "subdomains">, event: string): boolean {
-  return sys.subdomains.some((s) =>
-    s.contexts.some((c) => (c.channels ?? []).some((ch) => ch.carries.includes(event))),
-  );
+/** Is the event `key` carried by a channel of the system? */
+function eventIsChannelCarried(sys: Pick<SystemIR, "subdomains">, key: string): boolean {
+  return sys.subdomains.some((s) => s.contexts.some((c) => carriedKeys(c, () => true).has(key)));
 }
 
 /** Where a timer's tick goes.  `consumers` are the backend deployables hosting
@@ -80,14 +68,14 @@ export function timerTickEndpoints(
   ts: Pick<TimerSourceIR, "context" | "event">,
 ): { producer: string | undefined; consumers: DeployableIR[]; reachable: DeployableIR[] } {
   const producer = timerOwner(sys, ts);
+  const tick = eventKey(ts.context, ts.event);
   const reacting = new Set<string>();
   for (const sub of sys.subdomains)
-    for (const ctx of sub.contexts)
-      if (reactedEventNames(ctx).has(ts.event)) reacting.add(ctx.name);
+    for (const ctx of sub.contexts) if (reactedEvents(ctx).has(tick)) reacting.add(ctx.name);
   const consumers = sys.deployables.filter(
     (d) => platformOwnsBackend(d.platform) && d.contextNames.some((n) => reacting.has(n)),
   );
-  const carried = eventIsChannelCarried(sys, ts.event);
+  const carried = eventIsChannelCarried(sys, tick);
   const reachable = consumers.filter((d) => d.name === producer || carried);
   return { producer, consumers, reachable };
 }

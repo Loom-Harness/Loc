@@ -29,6 +29,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { isMaterializedProjection } from "../../types/loom-ir.js";
 import { loweredProjectionQuery, loweredWorkflow } from "../../types/lowered.js";
+import { homeOf } from "../../util/home-of.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -79,11 +80,15 @@ const gateText = (rule: string): string => rule.replace(/^[\s\S]*?\brequires\s+/
  *  takes every row from. */
 function foldedPastGate(
   p: ProjectionIR,
+  ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
 ): PolicyReadGateIR | undefined {
   if (!isMaterializedProjection(p) || (p.query && loweredProjectionQuery(p.query).requires))
     return undefined;
-  const gates = p.handlers.map((h) => gatedRaiser(h.event, contexts));
+  const gates = p.handlers.map((h) => {
+    const home = homeOf({ context: h.eventContext }, ctx, contexts);
+    return home && gatedRaiser(h.event, home);
+  });
   return gates.every((g) => g !== undefined && !admitsAll(g.gate)) ? gates[0] : undefined;
 }
 
@@ -91,7 +96,7 @@ export function validateProjectionReadGates(sys: DeclaredSystemIR, diags: LoomDi
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   for (const ctx of contexts) {
     for (const p of ctx.projections) {
-      const folded = foldedPastGate(p, contexts);
+      const folded = foldedPastGate(p, ctx, contexts);
       if (folded) {
         diags.push({
           severity: "warning",

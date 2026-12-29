@@ -241,7 +241,7 @@ export type WalkerReach = "aggregates" | "contexts";
 /** A context's type scope as the Frontend Contract carries it: the enums and
  *  value objects it declares plus the system-level ones, then the other
  *  contexts' declarations whose names it lacks.  The contract twin of a
- *  `BoundedContextIR`'s own and sibling pools. */
+ *  `BoundedContextIR`'s own and foreign types. */
 export type ContractHome = TypeScope<ContractEnum, ContractValueObject> & { readonly name: string };
 
 /** {@link ContractHome} for each of `names`, keyed by context name. */
@@ -271,9 +271,13 @@ export function contractHomes(
     out.set(name, {
       name,
       enums,
-      siblingEnums: w.enums.filter((e) => !isSystemDecl(e) && !enumNames.has(e.name)),
       valueObjects: vos,
-      siblingValueObjects: w.valueObjects.filter((v) => !isSystemDecl(v) && !voNames.has(v.name)),
+      foreignTypes: [
+        {
+          enums: w.enums.filter((e) => !isSystemDecl(e) && !enumNames.has(e.name)),
+          valueObjects: w.valueObjects.filter((v) => !isSystemDecl(v) && !voNames.has(v.name)),
+        },
+      ],
     });
   }
   return out;

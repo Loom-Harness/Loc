@@ -41,6 +41,8 @@ export interface StoredColumn {
   readonly path: readonly string[];
   /** The model type of the stored value, with `optional` unwrapped. */
   readonly type: TypeIR;
+  /** The context an id in `type` is of when it names none (`VoLeaf.home`). */
+  readonly home?: string;
   readonly columnType: ColumnType;
   readonly nullable: boolean;
 }
@@ -96,6 +98,7 @@ function leafColumns(
     column: l.column,
     path: l.path,
     type: l.type,
+    ...(l.home !== undefined ? { home: l.home } : {}),
     columnType: columnTypeOf(l.type),
     nullable: l.nullable || of.nullable,
   }));
