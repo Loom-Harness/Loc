@@ -24,7 +24,10 @@ import {
   realtimeNeedsQueryClient,
   toastImports,
 } from "../_frontend/realtime.js";
+import { finalizeFrontendModule, queryHooks } from "../_frontend/ts-frontend-symbols.js";
+import { tsImportSlot } from "../_imports/ts.js";
 import type { LoadedPack } from "../_packs/loader.js";
+import { R, tSlot } from "./react-symbols.js";
 
 /** Render `src/components/RealtimeHandlers.tsx` for a ui with at least
  *  one `on` handler.  Caller gates on `ui.notifications?.length`. */
@@ -38,15 +41,12 @@ export function buildRealtimeHandlers(
   const setup = pack.templates.has("realtime-toast-setup")
     ? pack.render("realtime-toast-setup", {}).trim()
     : null;
-  const cases = buildRealtimeSwitchCases(ui, pack, "        ", routeReads);
-  const translates = [...(ui.notifications ?? []), ...(ui.readModelListeners ?? [])].some((n) =>
-    n.toasts.some((m) => m.kind === "modelText"),
-  );
+  const cases = buildRealtimeSwitchCases(ui, pack, "        ", routeReads, R.t);
   // A `refetch(<Agg>)` handler needs the react-query client — invalidation
   // mirrors the mutation `onSuccess` path.  Toast-only uis skip it.
   const needsQc = reconnects || realtimeNeedsQueryClient(ui);
 
-  return lines(
+  const module = lines(
     "// Auto-generated.  Do not edit by hand.",
     "// Live-event handlers: each `on <channel>.<Event>`",
     "// declared on the ui renders the arriving event as a toast and/or",
@@ -54,13 +54,15 @@ export function buildRealtimeHandlers(
     "// root.  The authorized read stays the gate — event payloads carry no",
     "// privilege.",
     'import { useEffect } from "react";',
-    ...(needsQc ? ['import { useQueryClient } from "@tanstack/react-query";'] : []),
+    tsImportSlot("@tanstack/react-query"),
     'import { subscribeRealtime } from "../api/realtime";',
-    ...(translates ? ['import { t } from "../i18n";'] : []),
+    tSlot(),
     ...importLines,
     "",
     "export function RealtimeHandlers(): null {",
-    ...(needsQc ? ["  const queryClient = useQueryClient();"] : []),
+    ...(needsQc
+      ? [`  const queryClient = ${queryHooks("@tanstack/react-query").useQueryClient}();`]
+      : []),
     ...(setup ? [`  ${setup}`] : []),
     // The toast closure (chakra v2's hook-returned `toast`) is reference-
     // stable per provider; subscribing once on mount is the contract.
@@ -79,4 +81,5 @@ export function buildRealtimeHandlers(
     "}",
     "",
   );
+  return finalizeFrontendModule(module, "src/components/RealtimeHandlers.tsx");
 }

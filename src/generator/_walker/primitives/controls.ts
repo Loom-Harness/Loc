@@ -20,7 +20,7 @@ import { skipsEntityHistoryRead } from "../history-read.js";
 import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
 import { lookupBuiltinIcon } from "../icons.js";
 import { actionButtonLabel } from "../model-text-sites.js";
-import { refusalToast } from "../name-from.js";
+import { navigator, refusalToast } from "../name-from.js";
 import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
 import { queryShape } from "../paged-query.js";
 import { isReferencePair } from "../reference-pair.js";
@@ -178,7 +178,7 @@ export function emitButton(
       // targets (Angular `(click)`) get `router.navigateByUrl(<to>)` instead of
       // a JSX arrow.  JSX family: both seams are omitted → `() => navigate(<to>)`
       // (byte-identical to the prior hardcoded form).
-      const navExpr = ctx.target.renderNavigateExpr?.(to) ?? `navigate(${to})`;
+      const navExpr = ctx.target.renderNavigateExpr?.(to) ?? `${navigator(ctx)}(${to})`;
       onClickHandler = ctx.target.renderEventHandler
         ? ctx.target.renderEventHandler(undefined, navExpr)
         : `() => ${navExpr}`;

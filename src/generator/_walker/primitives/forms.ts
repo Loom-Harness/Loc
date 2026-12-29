@@ -59,7 +59,7 @@ import {
   workflowRunDefault,
   workflowRunModelText,
 } from "../model-text-sites.js";
-import { nameFrom, refusalToast, typeFrom } from "../name-from.js";
+import { nameFrom, navigator, refusalToast, typeFrom } from "../name-from.js";
 import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
 import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
@@ -248,7 +248,7 @@ export function emitDestroyForm(
   } else {
     ctx.usesNavigate = true;
     const list = `/${routeSegmentFor(agg.name)}`;
-    thenJs = `navigate(${JSON.stringify(hasRoute(ctx, list) ? list : "/")})`;
+    thenJs = `${navigator(ctx)}(${JSON.stringify(hasRoute(ctx, list) ? list : "/")})`;
   }
   // Both the prompt and the button label are user-visible English the EMITTER
   // builds from the aggregate name, so neither the content-hash extraction pass
@@ -1031,10 +1031,10 @@ function emitFormOfAggregate(
       ? // The form that stays on the page is emptied for the next record.
         `${isNavigation(thenArg) ? "" : "form.reset(); "}${emitActionThen(thenArg, ctx)}`
       : landing === "list"
-        ? `navigate("/${slug}")`
+        ? `${navigator(ctx)}("/${slug}")`
         : landing === "stay"
           ? "form.reset()"
-          : `navigate(\`/${slug}/\${created.id}\`)`;
+          : `${navigator(ctx)}(\`/${slug}/\${created.id}\`)`;
   const send = sendOf(ctx);
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
     ...earlierLink(
@@ -1126,11 +1126,11 @@ function emitFormRuns(
   const resultSegment = landing.kind === "record" ? landing.segment : undefined;
   const redirectStmt =
     landing.kind === "instance"
-      ? `navigate(\`${landing.route.replace("/:id", `/\${encodeURIComponent(String(values.${workflow.instanceKey}))}`)}\`)`
+      ? `${navigator(ctx)}(\`${landing.route.replace("/:id", `/\${encodeURIComponent(String(values.${workflow.instanceKey}))}`)}\`)`
       : resultSegment
-        ? `navigate(\`/${resultSegment}/\${result}\`)`
+        ? `${navigator(ctx)}(\`/${resultSegment}/\${result}\`)`
         : landing.kind === "index"
-          ? `navigate("/workflows")`
+          ? `${navigator(ctx)}("/workflows")`
           : "form.reset()";
   const wfFormStateType = formStateTypeFor(
     ctx,

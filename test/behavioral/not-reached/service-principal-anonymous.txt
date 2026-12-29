@@ -1,0 +1,6 @@
+d GET /api/notes/{id} (no row)
+d GET /api/tags/{id} (no row)
+d POST /api/book/{id}/note (input)
+d POST /api/lockers/{id}/tag (input)
+d POST /api/notes (input)
+d POST /api/tags (input)

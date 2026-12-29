@@ -250,6 +250,16 @@ export function aggregateHasZero(type: TypeIR): boolean {
 
 const NUMBERS: ReadonlySet<string> = new Set(["int", "long", "decimal", "money"]);
 
+/** Whether a column of this type can be added up, so that `sum` / `avg` over it
+ *  means something: only a number can.  Postgres defines neither aggregate over
+ *  text (an enum's column too), `boolean`, `uuid` or an instant.  A type that is
+ *  no single column is `loom.projection-columnless-source`'s. */
+export function isSummable(type: TypeIR): boolean {
+  const inner = type.kind === "optional" ? type.inner : type;
+  if (inner.kind === "id" || inner.kind === "enum") return false;
+  return inner.kind !== "primitive" || NUMBERS.has(inner.name);
+}
+
 /** Whether a column of this type has a smallest and a largest value, so that
  *  `min` / `max` over it means something.  Postgres defines neither aggregate
  *  over `uuid`, `boolean` or `json`.  A type that is no single column

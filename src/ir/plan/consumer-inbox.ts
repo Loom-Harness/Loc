@@ -28,6 +28,7 @@ import type {
   SystemIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { mergedFrom } from "../util/merge-contexts.js";
 import type { ChannelPlan } from "./channel-plan.js";
 import { foldsDedupe } from "./projection-fold.js";
 import type { SystemTables } from "./system-tables.js";
@@ -73,24 +74,25 @@ export function inboxConsumerKey(
   return `${context}/${kind}/${owner}.${event}${ordinal > 0 ? `#${ordinal + 1}` : ""}`;
 }
 
-/** The context that declares workflow or projection `owner`, from the
- *  system; `fallback` (the emitter's context) when there is no system or no
- *  declaring context.  A deployable that hosts several contexts emits them
- *  merged under one name, so the key must not use the merged name. */
+/** The context that declares workflow or projection `owner`: one of those `ctx`
+ *  stands for, so a namesake the deployable does not host never answers.  Where
+ *  a merged context does not say what it stands for, the system is searched;
+ *  `ctx`'s own name is the answer when nothing declares `owner`. */
 function declaringContext(
   sys: SystemIR | undefined,
   kind: InboxConsumerKind,
   owner: string,
-  fallback: string,
+  ctx: BoundedContextIR,
 ): string {
-  if (!sys) return fallback;
-  const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const declares = (c: BoundedContextIR): boolean =>
-    kind === "fold"
-      ? c.projections.some((p) => p.name === owner)
-      : c.workflows.some((w) => w.name === owner);
-  const own = contexts.find((c) => c.name === fallback && declares(c));
-  return (own ?? contexts.find(declares))?.name ?? fallback;
+    c[kind === "fold" ? "projections" : "workflows"].some((d) => d.name === owner);
+  const contexts = sys?.subdomains.flatMap((s) => s.contexts) ?? [];
+  const parts = mergedFrom(ctx);
+  const own =
+    parts[0] === ctx
+      ? contexts.find((c) => c.name === ctx.name && declares(c))
+      : parts.find(declares);
+  return (own ?? contexts.find(declares))?.name ?? ctx.name;
 }
 
 /** The consumer key of projection `projection`'s fold of `event`. */
@@ -101,7 +103,7 @@ export function foldConsumerKey(
   event: string,
 ): string {
   return inboxConsumerKey(
-    declaringContext(sys, "fold", projection, ctx.name),
+    declaringContext(sys, "fold", projection, ctx),
     "fold",
     projection,
     event,
@@ -134,7 +136,7 @@ export function workflowConsumerKey(
           same.findIndex((s) => s.param === sub.param),
         );
   return inboxConsumerKey(
-    declaringContext(sys, kind, sub.workflow, ctx.name),
+    declaringContext(sys, kind, sub.workflow, ctx),
     kind,
     sub.workflow,
     sub.event,
@@ -150,7 +152,7 @@ export function workflowStartKey(
   workflow: string,
   create?: string,
 ): string {
-  const context = declaringContext(sys, "create", workflow, ctx.name);
+  const context = declaringContext(sys, "create", workflow, ctx);
   return `${context}/create/${workflow}${create === undefined ? "" : `.${create}`}`;
 }
 

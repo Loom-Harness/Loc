@@ -4,6 +4,8 @@
 
 import type { UiIR } from "../../ir/types/loom-ir.js";
 import { type PageNameCtx, pageEmitName } from "../../ir/util/page-kind.js";
+import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
+import { finalizeFrontendModule } from "./ts-frontend-symbols.js";
 
 /** The spec's own helper of a suite that watches the calls of a page.  Only an
  *  answer of the backend itself counts (its errors are JSON): a preview server
@@ -12,10 +14,10 @@ import { type PageNameCtx, pageEmitName } from "../../ir/util/page-kind.js";
 const FAILED_CALLS = `
 /** Reads the api calls of the page that were refused as signed out or failed,
  *  once none is under way. */
-function failedCalls(page: Page): () => Promise<string[]> {
+function failedCalls(page: ${refType(tsNamed("@playwright/test", "Page"))}): () => Promise<string[]> {
   const failed: string[] = [];
   let open = 0;
-  const counts = (r: Request) =>
+  const counts = (r: ${refType(tsNamed("@playwright/test", "Request"))}) =>
     r.resourceType() !== "eventsource" && /\\/api\\/(?!auth\\/)/.test(new URL(r.url()).pathname);
   page.on("request", (r) => {
     if (counts(r)) open += 1;
@@ -153,9 +155,13 @@ export function smokeSpec(
         `});`,
     );
   }
-  return `// Auto-generated smoke spec.
-${watchesCalls ? 'import type { Page, Request } from "@playwright/test";\n' : ""}import { test, expect } from "./fixtures";
+  return finalizeFrontendModule(
+    `// Auto-generated smoke spec.
+${tsImportSlot("@playwright/test")}
+import { test, expect } from "./fixtures";
 ${calls.helper}
 ${cases.join("\n\n")}
-`;
+`,
+    "e2e/smoke.spec.ts",
+  );
 }

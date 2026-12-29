@@ -137,6 +137,7 @@ interface Case {
 
 const SCAN_KINDS = new Set([
   "chrome-role-undeclared",
+  "header-import-undeclared",
   "chrome-hole-heex",
   "template-syntax",
   "partial-unknown",
@@ -250,6 +251,17 @@ const CASES: Case[] = [
     },
     kind: "chrome-role-undeclared",
     text: /uses chrome role "boolTrue", which pack\.json's `chrome` map does not declare/,
+  },
+  {
+    name: "a template imports from a module pack.json does not name (template-references.ts#headerLine)",
+    shipped: "shadcn/v4",
+    system: reactSystem,
+    mutate: (_dir, m) => {
+      const imports = m.imports as Record<string, { from: string }[]>;
+      imports["app-shell"] = imports["app-shell"]!.filter((s) => s.from !== "lucide-react");
+    },
+    kind: "header-import-undeclared",
+    text: /template "app-shell" imports from "lucide-react", which pack\.json's `imports\["app-shell"\]` does not declare/,
   },
   {
     name: "a HEEx template passes ICU hole values (pack-chrome.ts#bind)",

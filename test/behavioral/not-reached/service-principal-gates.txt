@@ -1,2 +1,2 @@
 d POST /api/hold/audit (input)
-d POST /api/stays (failed)
+d POST /api/stays (input)

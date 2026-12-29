@@ -321,7 +321,7 @@ export function checkRecordTypeCalls(model: Model, accept: ValidationAcceptor): 
 
 /** Resolve a `BuilderCall` to the RECORD declaration it constructs — a value
  *  object, an entity part, or a record payload (`error`/`payload`/… with fields,
- *  not a `= A | B` union) — mirroring `checkBuilderCallType`'s record branches.
+ *  not a `= A or B` union) — mirroring `checkBuilderCallType`'s record branches.
  *  Returns undefined for components and unknown names (those aren't records;
  *  `checkBuilderCallType` owns their diagnostics), and for walker primitives
  *  spelled INSIDE a page/component body, where the name is the primitive rather

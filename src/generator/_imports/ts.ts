@@ -238,6 +238,9 @@ export interface TsImportSlotOptions {
   /** The slot renders ONLY the listed names — the rest of the module's names
    *  go to another slot for the same module (or after the leading imports). */
   readonly exclusive?: boolean;
+  /** Write the default export and the names as one statement
+   *  (`React, { useState }`). */
+  readonly withDefault?: boolean;
   /** Spell type-only names `{ type A }` even when every name is type-only
    *  (instead of `import type { A }`). */
   readonly inlineType?: boolean;
@@ -247,7 +250,7 @@ export interface TsImportSlotOptions {
  *  of `module` goes; the finalizer replaces it with that import, or removes
  *  it when nothing from `module` is referenced. */
 export function tsImportSlot(module: string, opts: TsImportSlotOptions = {}): string {
-  const flags = `${opts.exclusive ? "x" : ""}${opts.inlineType ? "i" : ""}`;
+  const flags = `${opts.exclusive ? "x" : ""}${opts.inlineType ? "i" : ""}${opts.withDefault ? "d" : ""}`;
   return `${SLOT_OPEN}${module}|${(opts.order ?? []).join(",")}|${flags}${SLOT_CLOSE}`;
 }
 
@@ -261,6 +264,7 @@ interface Slot {
   readonly order: readonly string[];
   readonly exclusive: boolean;
   readonly inlineType: boolean;
+  readonly withDefault: boolean;
 }
 
 function parseSlot(line: string): Slot | null {
@@ -271,6 +275,7 @@ function parseSlot(line: string): Slot | null {
     order: m[2] === "" ? [] : m[2]!.split(","),
     exclusive: m[3]!.includes("x"),
     inlineType: m[3]!.includes("i"),
+    withDefault: m[3]!.includes("d"),
   };
 }
 
@@ -626,7 +631,12 @@ function render(
     const allType = sorted.every((b) => b.typeOnly);
     const asType = allType && !slot?.inlineType;
     const specifiers = sorted.map((b) => (asType ? text(b) : `${typed(b)}${text(b)}`));
-    lines.push(braced(asType ? "import type" : "import", specifiers, spec, oneLine));
+    const own = slot?.withDefault
+      ? bindings.find((b) => b.sym.name === "default" && !b.typeOnly)
+      : undefined;
+    if (own !== undefined && !asType)
+      lines[0] = braced(`import ${spelling(own.sym)},`, specifiers, spec, oneLine);
+    else lines.push(braced(asType ? "import type" : "import", specifiers, spec, oneLine));
   }
   if (lines.length === 0) throw new Error(`ts import: nothing to render for '${module}'`);
   return lines;

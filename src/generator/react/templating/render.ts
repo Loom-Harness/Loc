@@ -20,11 +20,14 @@
 
 import type { BoundedContextIR, PageIR, ThemeIR } from "../../../ir/types/loom-ir.js";
 import { sessionTexts } from "../../_frontend/auth-ui.js";
+import { finalizeFrontendModule } from "../../_frontend/ts-frontend-symbols.js";
+import { spellMarkers } from "../../_imports/symbol.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
 import { currentUserBinding } from "../public-pages.js";
-import { unshadowPages } from "../walker/shadowing.js";
+import { importLineOf, importSlotOf, placeNavigate, R, SHELL } from "../react-symbols.js";
+import { placeShellNames } from "../walker/shadowing.js";
 import { prepareAppShellVM } from "./preparers/app-shell.js";
 import { prepareThemeVM } from "./preparers/theme.js";
 
@@ -146,6 +149,8 @@ export function renderAppShell(
   /** Set on a ui with public pages; `shell` when one of them renders in the
    *  generated shell. */
   publicPages: { shell: boolean; liveVisitors: boolean } | undefined = undefined,
+  /** The user components whose module is written by hand. */
+  externs: ReadonlySet<string> = new Set(),
 ): string {
   const shellVisitors = uiFrame === undefined && (publicPages?.shell ?? false);
   const vm = prepareAppShellVM(
@@ -189,19 +194,25 @@ export function renderAppShell(
     ...subframeSessions,
     ...(realtimePerSession ? [currentUserBinding(true)] : []),
   ].flatMap((s) => s.hook ?? []);
+  const imports = tenantSwitchable
+    ? [...vm.imports, { specifier: "{ useTenantChoice }", from: "./lib/tenant" }]
+    : vm.imports;
   const app = pack.render("app-shell", {
     hasRealtimeHandlers,
     // `page-per-path.ts`; a frozen pack keeps a page mounted across records.
     pagesPerPath: !isBuiltinFrozenPack(pack.manifest?.name),
     ...vm,
+    imports,
     ...(tenantSwitchable
       ? {
-          imports: [...vm.imports, { specifier: "{ useTenantChoice }", from: "./lib/tenant" }],
-          useLocaleStatement: [vm.useLocaleStatement, "useTenantChoice();"]
+          useLocaleStatement: [vm.useLocaleStatement, `${SHELL.useTenantChoice}();`]
             .filter(Boolean)
             .join("\n  "),
         }
       : {}),
+    importLines: imports
+      .map((i) => `${pack.references ? importSlotOf(i) : importLineOf(i)}\n`)
+      .join(""),
     // The ui's frame, flattened so the template reads defined values only.
     // App.tsx imports `RouterLink` under a frame only when something renders
     // one: the default not-found page, or a link in the frames' markup.
@@ -213,7 +224,7 @@ export function renderAppShell(
     uiFrameSessionLine: uiFrameSession.line,
     shellSessionLine: shellSession.line,
     shellVisitors,
-    signInText: sessionTexts(i18nEnabled, (call) => `{${call}}`).signIn,
+    signInText: sessionTexts(i18nEnabled, (call) => `{${call}}`, R.t).signIn,
     realtimePerSession,
     realtimeSignedInOnly,
     namedLayouts: vm.namedLayouts.map((l, i) => ({ ...l, sessionLine: areaSessions[i]!.line })),
@@ -236,17 +247,15 @@ export function renderAppShell(
           uiFrame.notFoundJsx,
           ...(namedLayouts ?? []).map((l) => l.frameJsx ?? ""),
           ...(subframes?.layouts ?? []).map((l) => l.jsx),
-        ].some((j) => j.includes("<RouterLink"))),
+        ].some((j) => spellMarkers(j).includes("<RouterLink"))),
     anyLayoutUsesNavigate:
       vm.anyLayoutUsesNavigate ||
       (uiFrame?.usesNavigate ?? false) ||
       (subframes?.layouts ?? []).some((l) => l.usesNavigate),
     routerPackage: ROUTER_PACKAGE,
   });
-  return unshadowPages(
-    app,
-    vm.lazyPages.map((p) => p.specifier),
-  );
+  const code = placeShellNames(placeNavigate(app, "navigate"), externs, !pack.references);
+  return finalizeFrontendModule(code, "src/App.tsx");
 }
 
 /** Render `src/main.tsx` — provider chain + React-Query client.
@@ -260,13 +269,14 @@ export function renderMain(
   routeReads = false,
   i18nEnabled = false,
 ): string {
-  return pack.render("main", {
+  const main = pack.render("main", {
     routerPackage: ROUTER_PACKAGE,
     basename,
     authUi,
     routeReads,
     i18nEnabled,
   });
+  return finalizeFrontendModule(main, "src/main.tsx");
 }
 
 // BoundedContextIR is re-exported below for callers that import it via this
