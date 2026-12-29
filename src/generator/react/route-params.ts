@@ -6,8 +6,9 @@
 // value that does not parse renders the not-found region instead of the body.
 
 import type { ParamIR, TypeIR } from "../../ir/types/loom-ir.js";
+import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
-import { R, routeParamRef } from "./react-symbols.js";
+import { R, routeParamRef, tSlot } from "./react-symbols.js";
 
 export interface RouteParamPlan {
   /** The `useParams` destructure entry of each parameter. */
@@ -95,10 +96,12 @@ export function routeParamPlan(
 
 export function routeParamsModule(i18nEnabled: boolean): string {
   const text = (key: string, english: string) =>
-    i18nEnabled ? `{t("chrome.${key}", "${english}")}` : english;
-  return `// Auto-generated.  Do not edit by hand.
+    i18nEnabled ? `{${R.t}("chrome.${key}", "${english}")}` : english;
+  return finalizeFrontendModule(
+    `// Auto-generated.  Do not edit by hand.
 import { Link as RouterLink } from "${ROUTER_PACKAGE}";
-${i18nEnabled ? 'import { t } from "../i18n";\n' : ""}
+${tSlot()}
+
 export function intParam(raw: string | undefined): number | undefined {
   const value = Number(raw);
   return /^-?\\d+$/.test(raw ?? "") && Number.isSafeInteger(value) ? value : undefined;
@@ -148,5 +151,7 @@ export function RouteNotFound() {
     </div>
   );
 }
-`;
+`,
+    "src/lib/route-params.tsx",
+  );
 }

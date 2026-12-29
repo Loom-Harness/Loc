@@ -10,12 +10,16 @@
 
 import { GATEWAY_APPS_PATH } from "../../util/api-base.js";
 import { gatewayAppTs } from "../_frontend/gateway-apps.js";
+import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
+import { R, tSlot } from "./react-symbols.js";
 
 export function renderAppsModule(i18nEnabled: boolean): string {
-  const name = i18nEnabled ? `t("chrome.apps", "Apps")` : `"Apps"`;
-  return `// Auto-generated.  Do not edit by hand.
+  const name = i18nEnabled ? `${R.t}("chrome.apps", "Apps")` : `"Apps"`;
+  return finalizeFrontendModule(
+    `// Auto-generated.  Do not edit by hand.
 import { useEffect, useState } from "react";
-${i18nEnabled ? 'import { t } from "../i18n";\n' : ""}
+${tSlot()}
+
 ${gatewayAppTs()}
 
 /** The apps the gateway in front of this app serves, one link each.  Renders
@@ -45,5 +49,7 @@ export function Apps() {
     </nav>
   );
 }
-`;
+`,
+    "src/lib/apps.tsx",
+  );
 }

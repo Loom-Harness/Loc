@@ -368,3 +368,56 @@ describe("validator — a declaration shadowing an enum case", () => {
     expect(cmp[0]).toContain("policy function");
   });
 });
+
+describe("validator — a role name hidden by something nearer", () => {
+  const model = (body: string) => `system S {
+  roles { member }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain D { context C has handlers {
+    aggregate Member { name: string }
+    ${body}
+  } }
+}`;
+  const loan = (field: string, op = "", rule = "") =>
+    model(`aggregate Loan { ${field}: Member id  who: string  ${op} }
+    policy { ${rule} }`);
+
+  it.each([
+    [
+      "a row rule's `when`, by a field of the row",
+      loan(
+        "member",
+        "",
+        "allow local on Loan as l when currentUser.role == member where l.who == currentUser.id",
+      ),
+      "field",
+    ],
+    [
+      "a gate, by a field",
+      loan("member", "operation a() requires member == currentUser.role { who := who }"),
+      "field",
+    ],
+    [
+      "a gate, by a parameter",
+      loan(
+        "lender",
+        "operation a(member: Member id) requires currentUser.role != member { who := who }",
+      ),
+      "parameter",
+    ],
+  ])("says so in %s", async (_name, source, kind) => {
+    const { errors } = await parseString(source);
+    const found = errors.filter((e) => e.includes("cannot compare"));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(`'member' here is the ${kind} 'member', which hides the role`);
+  });
+
+  it("keeps the plain message where no role has the name", async () => {
+    const { errors } = await parseString(
+      loan("lender", "operation a() requires currentUser.role == lender { who := who }"),
+    );
+    expect(errors.filter((e) => e.includes("cannot compare"))).toHaveLength(1);
+    expect(errors.join()).not.toContain("hides the role");
+  });
+});

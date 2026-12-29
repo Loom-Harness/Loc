@@ -35,66 +35,119 @@ const numeric = (t: TypeIR | undefined): Wide | undefined => {
   return p?.kind === "primitive" && p.name in RANK ? (p.name as Wide) : undefined;
 };
 
-/** The declarations of one context a call or a construction can name. */
+/** The declarations a body can name, by the reference and the context the body
+ *  stands in.  A slot it answers names the context of every type in it, so it can
+ *  be read from anywhere. */
 interface Scope {
-  readonly fields: (owner: string) => ReadonlyMap<string, TypeIR> | undefined;
+  readonly fields: (owner: string, context?: string) => Slots | undefined;
   /** The parameters of `member` on `owner` (an aggregate, part, value object,
    *  domain service, port, workflow). */
-  readonly params: (owner: string, member: string) => Sig | undefined;
-  readonly event: (name: string) => ReadonlyMap<string, TypeIR> | undefined;
-  readonly record: (name: string) => ReadonlyMap<string, TypeIR> | undefined;
+  readonly params: (owner: string, member: string, context?: string) => Sig | undefined;
+  readonly event: (name: string) => Slots | undefined;
+  readonly record: (name: string, context?: string) => Slots | undefined;
   readonly read: (aggregate: string, method: string) => Sig | undefined;
   readonly retrieval: (name: string) => Sig | undefined;
 }
+type Slots = ReadonlyMap<string, TypeIR>;
 
-const fieldMap = (fs: readonly Named[]): ReadonlyMap<string, TypeIR> =>
-  new Map(fs.map((f) => [f.name, slotOf(f)]));
+/** `t`, written in context `home`, naming the context of each type. */
+function namedFrom(home: string, t: TypeIR): TypeIR {
+  switch (t.kind) {
+    case "array":
+      return { ...t, element: namedFrom(home, t.element) };
+    case "optional":
+      return { ...t, inner: namedFrom(home, t.inner) };
+    case "union":
+      return { ...t, variants: t.variants.map((v) => namedFrom(home, v)) };
+    case "entity":
+    case "valueobject":
+      return { context: home, ...t };
+    default:
+      return t;
+  }
+}
 
-function scopeOf(contexts: readonly BoundedContextIR[]): Scope {
-  const fields = new Map<string, ReadonlyMap<string, TypeIR>>();
+/** What one context declares, by name. */
+interface Declared {
+  readonly fields: ReadonlyMap<string, Slots>;
+  readonly params: ReadonlyMap<string, Sig>;
+  readonly events: ReadonlyMap<string, Slots>;
+  readonly records: ReadonlyMap<string, Slots>;
+  readonly reads: ReadonlyMap<string, Sig>;
+  readonly retrievals: ReadonlyMap<string, Sig>;
+}
+
+function declaredBy(c: BoundedContextIR): Declared {
+  const slot = (f: Named): TypeIR => namedFrom(c.name, slotOf(f));
+  const slots = (fs: readonly Named[]): Slots => new Map(fs.map((f) => [f.name, slot(f)]));
+  const sig = (ps: readonly Named[]): Sig => ps.map(slot);
+  const fields = new Map<string, Slots>();
   const params = new Map<string, Sig>();
   const reads = new Map<string, Sig>();
-  const sig = (ps: readonly Named[]): Sig => ps.map(slotOf);
   type Callable = { readonly name: string; readonly params: readonly Named[] };
   const callables = (owner: string, list: readonly Callable[] | undefined): void => {
-    for (const c of list ?? []) params.set(`${owner}.${c.name}`, sig(c.params));
+    for (const m of list ?? []) params.set(`${owner}.${m.name}`, sig(m.params));
   };
-  for (const c of contexts) {
-    for (const a of c.aggregates) {
-      fields.set(a.name, fieldMap(a.fields));
-      callables(a.name, a.functions);
-      callables(a.name, a.operations);
-      for (const p of a.parts) {
-        fields.set(p.name, fieldMap(p.fields));
-        callables(p.name, p.functions);
-      }
+  for (const a of c.aggregates) {
+    fields.set(a.name, slots(a.fields));
+    callables(a.name, a.functions);
+    callables(a.name, a.operations);
+    for (const p of a.parts) {
+      fields.set(p.name, slots(p.fields));
+      callables(p.name, p.functions);
     }
-    for (const v of c.valueObjects) {
-      fields.set(v.name, fieldMap(v.fields));
-      callables(v.name, v.functions);
-    }
-    for (const s of c.domainServices) callables(s.name, s.operations);
-    for (const p of c.ports) callables(p.name, p.operations);
-    for (const w of c.workflows) callables(w.name, w.functions);
-    for (const r of c.repositories)
-      for (const f of r.finds) reads.set(`${r.aggregateName}.${f.name}`, sig(f.params));
   }
-  const events = new Map(
-    contexts.flatMap((c) => c.events).map((e) => [e.name, fieldMap(e.fields)]),
-  );
-  const records = new Map(
-    contexts.flatMap((c) => c.payloads).map((p) => [p.name, fieldMap(p.fields)]),
-  );
-  const retrievals = new Map(
-    contexts.flatMap((c) => c.retrievals).map((r) => [r.name, sig(r.params)]),
-  );
+  for (const v of c.valueObjects) {
+    fields.set(v.name, slots(v.fields));
+    callables(v.name, v.functions);
+  }
+  for (const s of c.domainServices) callables(s.name, s.operations);
+  for (const p of c.ports) callables(p.name, p.operations);
+  for (const w of c.workflows) callables(w.name, w.functions);
+  for (const r of c.repositories)
+    for (const f of r.finds) reads.set(`${r.aggregateName}.${f.name}`, sig(f.params));
   return {
-    fields: (owner) => fields.get(owner),
-    params: (owner, member) => params.get(`${owner}.${member}`),
-    event: (name) => events.get(name),
-    record: (name) => records.get(name),
-    read: (aggregate, method) => reads.get(`${aggregate}.${method}`),
-    retrieval: (name) => retrievals.get(name),
+    fields,
+    params,
+    reads,
+    events: new Map(c.events.map((e) => [e.name, slots(e.fields)])),
+    records: new Map(c.payloads.map((p) => [p.name, slots(p.fields)])),
+    retrievals: new Map(c.retrievals.map((r) => [r.name, sig(r.params)])),
+  };
+}
+
+/** The scope of a body in the context `here`.  Outside every context (a page, a
+ *  test) a bare name is the one declaration of that name, since two are refused
+ *  there; the built-in ones every context carries are all alike. */
+function scopesOf(contexts: readonly BoundedContextIR[]): (here: string | undefined) => Scope {
+  const all = new Map(contexts.map((c) => [c.name, declaredBy(c)]));
+  const scopeIn = (here: string | undefined): Scope => {
+    const from = <T>(home: string | undefined, get: (d: Declared) => T | undefined) => {
+      if (home !== undefined) {
+        const declared = all.get(home);
+        return declared && get(declared);
+      }
+      for (const d of all.values()) {
+        const found = get(d);
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    };
+    return {
+      fields: (owner, context) => from(context ?? here, (d) => d.fields.get(owner)),
+      params: (owner, member, context) =>
+        from(context ?? here, (d) => d.params.get(`${owner}.${member}`)),
+      event: (name) => from(here, (d) => d.events.get(name)),
+      record: (name, context) => from(context ?? here, (d) => d.records.get(name)),
+      read: (aggregate, method) => from(here, (d) => d.reads.get(`${aggregate}.${method}`)),
+      retrieval: (name) => from(here, (d) => d.retrievals.get(name)),
+    };
+  };
+  const scopes = new Map<string | undefined, Scope>();
+  return (here) => {
+    const scope = scopes.get(here) ?? scopeIn(here);
+    scopes.set(here, scope);
+    return scope;
   };
 }
 
@@ -167,14 +220,18 @@ function toSlot(e: ExprIR, slot: TypeIR | undefined, scope: Scope): ExprIR {
     return patch(e, { elements: mapSame(e.elements, (x) => toSlot(x, t.element, scope)) });
   if (e.kind === "object" && (t.kind === "entity" || t.kind === "valueobject"))
     return patch(e, {
-      fields: named(e.fields, scope.record(t.name) ?? scope.fields(t.name), scope),
+      fields: named(
+        e.fields,
+        scope.record(t.name, t.context) ?? scope.fields(t.name, t.context),
+        scope,
+      ),
     });
   return convertTo(e, slot);
 }
 
 function named<F extends { readonly name: string; readonly value: ExprIR }>(
   fields: readonly F[],
-  slots: ReadonlyMap<string, TypeIR> | undefined,
+  slots: Slots | undefined,
   scope: Scope,
 ): F[] {
   return mapSame(fields, (f) =>
@@ -207,7 +264,7 @@ function callSig(
   scope: Scope,
 ): Sig | undefined {
   const port = portCallOf(e);
-  if (port) return scope.params(port.port, port.op);
+  if (port) return scope.params(port.port, port.op, port.context);
   switch (e.callKind) {
     case "domain-service":
       return scope.params(e.serviceRef.service, e.serviceRef.op);
@@ -234,7 +291,7 @@ function methodSig(e: Extract<ExprIR, { kind: "method-call" }>, scope: Scope): S
       p === "long" || p === "decimal" ? { kind: "primitive", name: p } : undefined,
     );
   return recv.kind === "entity" || recv.kind === "valueobject"
-    ? scope.params(recv.name, e.member)
+    ? scope.params(recv.name, e.member, recv.context)
     : undefined;
 }
 
@@ -249,6 +306,8 @@ type Fields = readonly { readonly name: string; readonly value: ExprIR }[];
 /** What a body answers and what its bare calls resolve against. */
 interface At {
   readonly owner: string;
+  /** The context the node stands in; absent outside every context. */
+  readonly here?: string;
   readonly answers?: TypeIR;
 }
 
@@ -259,7 +318,7 @@ function widenNode(n: Node, at: At, scope: Scope): Node {
     patch(n, n[key] ? { [key]: toSlot(n[key] as ExprIR, slot, scope) } : {});
   const args = (key: string, sig: Sig | undefined): Node =>
     holds(key) ? patch(n, { [key]: positional(n[key] as ExprIR[], sig, scope) }) : n;
-  const fields = (key: string, slots: ReadonlyMap<string, TypeIR> | undefined): Node =>
+  const fields = (key: string, slots: Slots | undefined): Node =>
     holds(key) ? patch(n, { [key]: named(n[key] as Fields, slots, scope) }) : n;
   const name = (key: string): string => n[key] as string;
   const branches = (...es: (ExprIR | undefined)[]): Node => {
@@ -322,7 +381,7 @@ function widenNode(n: Node, at: At, scope: Scope): Node {
     case "emit":
       return fields("fields", scope.event(name("eventName")));
     case "send":
-      return fields("fields", scope.record(name("record")));
+      return fields("fields", scope.record(name("record"), n.context as string | undefined));
     case "factory-let":
       return fields("fields", scope.fields(name("aggName")));
     case "append":
@@ -389,7 +448,14 @@ export function holdsLong(root: unknown): boolean {
 /** `e` as a value of `slot`, for a value whose slot is not on the IR node that
  *  holds it (an argument of a test's request). */
 export function inSlot(e: ExprIR, slot: TypeIR, contexts: readonly BoundedContextIR[]): ExprIR {
-  return toSlot(e, slot, scopeOf(contexts));
+  return toSlot(e, slot, scopesOf(contexts)(undefined));
+}
+
+/** The context `n` holds declarations of: `n` is that context, or a group of
+ *  its declarations another one reaches (`foreignTypes`). */
+function contextNameOf(n: Node): string | undefined {
+  if (!Array.isArray(n.valueObjects) || !Array.isArray(n.enums)) return undefined;
+  return (n.context ?? n.name) as string | undefined;
 }
 
 const views = new WeakMap<object, object>();
@@ -409,7 +475,7 @@ export function withLongWidenings<
 function widened<
   S extends { readonly subdomains: readonly { readonly contexts: readonly BoundedContextIR[] }[] },
 >(sys: S): S {
-  const scope = scopeOf(sys.subdomains.flatMap((s) => s.contexts));
+  const scopeIn = scopesOf(sys.subdomains.flatMap((s) => s.contexts));
   // One node has one view, wherever it is listed.
   const done = new Map<unknown, unknown>();
   const visit = (v: unknown, at: At): unknown => {
@@ -421,14 +487,16 @@ function widened<
     if (Array.isArray(v)) out = mapSame(v, (x) => visit(x, at));
     else {
       const n = v as Node;
+      const here = contextNameOf(n) ?? at.here;
       const inner: At = {
+        ...(here === undefined ? {} : { here }),
         owner: typeof n.name === "string" && (n.functions || n.operations) ? n.name : at.owner,
         ...(n.returnType ? { answers: n.returnType as TypeIR } : { answers: at.answers }),
       };
       const children: Node = {};
       for (const [k, x] of Object.entries(n))
         if (!NOT_A_VALUE.has(k)) children[k] = visit(x, inner);
-      out = widenNode(patch(n, children), inner, scope);
+      out = widenNode(patch(n, children), inner, scopeIn(here));
     }
     done.set(v, out);
     return out;

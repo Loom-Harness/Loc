@@ -440,7 +440,7 @@ export const messages = {
     positions: unknown;
     inline: unknown;
   }) =>
-    `'${p.name}' is a named union ('payload ${p.name} = A | B'); it cannot be ${p.position}. ` +
+    `'${p.name}' is a named union ('payload ${p.name} = A or B'); it cannot be ${p.position}. ` +
     `A named union may be named only as ${p.positions}. Where a value is one of the variants, ` +
     `write the inline union ('A or B') in a position that admits it: ${p.inline}.`,
   "loom.union-position#built-variant": (p: { owner: unknown; union: unknown }) =>
@@ -555,6 +555,18 @@ export const messages = {
     `'${p.name}' here resolves to the ${p.kind} '${p.name}', not the '${p.enumName}' case ` +
     `of the same name — the ${p.kind} shadows the enum case. Write '${p.enumName}.${p.name}' ` +
     `for the case, or rename the ${p.kind}.`,
+  // A bare role name beside `currentUser.role` that something nearer than the
+  // catalogue answers to.  A role has no longer spelling, so one is renamed.
+  "loom.compare-type-mismatch#role-shadowed": (p: {
+    op: unknown;
+    lt: unknown;
+    rt: unknown;
+    name: unknown;
+    kind: unknown;
+  }) =>
+    `Operator '${p.op}' cannot compare '${p.lt}' with '${p.rt}'. ` +
+    `'${p.name}' here is the ${p.kind} '${p.name}', which hides the role of the same name in ` +
+    `\`roles { }\`. Rename the ${p.kind} or the role.`,
   "loom.collection-field-unpersisted#nested-in-value-object-document": (p: {
     owner: unknown;
     ownerName: unknown;

@@ -139,18 +139,20 @@ export function renderJsNavigate(
   routeTemplate: string,
   args: ReadonlyArray<{ name: string; value: string }>,
   stateExpr?: string,
+  /** How the file spells the function (`WalkerTarget.navigator`). */
+  navigate = "navigate",
 ): string {
   // Escape hatch: a non-object-literal second arg (the source's
   // `navigate(Page, someExpr)` shape) flows through pre-rendered.
   // Takes precedence over `args` — caller picks one path.
   if (stateExpr !== undefined) {
-    return `navigate(${JSON.stringify(routeTemplate)}, { state: ${stateExpr} })`;
+    return `${navigate}(${JSON.stringify(routeTemplate)}, { state: ${stateExpr} })`;
   }
   if (args.length === 0) {
-    return `navigate(${JSON.stringify(routeTemplate)})`;
+    return `${navigate}(${JSON.stringify(routeTemplate)})`;
   }
   const state = args.map((a) => `${a.name}: ${a.value}`).join(", ");
-  return `navigate(${JSON.stringify(routeTemplate)}, { state: { ${state} } })`;
+  return `${navigate}(${JSON.stringify(routeTemplate)}, { state: { ${state} } })`;
 }
 
 /** Text escaping for the `{}`-significant JSX-family text position —

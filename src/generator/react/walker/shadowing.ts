@@ -7,7 +7,16 @@
 // where the two actually meet — a file with no clash is returned as it is.
 
 import { mapMarkers, ref } from "../../_imports/symbol.js";
-import { enumLabelRef, enumLabelsIn, R } from "../react-symbols.js";
+import {
+  componentsIn,
+  enumLabelRef,
+  enumLabelsIn,
+  namesIn,
+  placeComponents,
+  placeNavigate,
+  placePages,
+  R,
+} from "../react-symbols.js";
 
 /** Every name the module binds at its top level, imports and declarations, one
  *  entry per binding. */
@@ -57,19 +66,23 @@ const FUNCTIONS = [
   { symbol: R.ariaSort, name: "ariaSort", as: "ariaSortOf" },
 ] as const;
 
-/** `code`, not yet finalized, with each imported function the model hides under
- *  its other name. */
+/** `code`, not yet finalized, with each function of the shell the model hides under
+ *  its other name: the imported ones, and `navigate`. */
 export function aliasImports(code: string, model: ModelNames): string {
   const labels = enumLabelsIn(code).map((name) => ({
     symbol: enumLabelRef(name),
     name,
     as: `${name}Of`,
   }));
+  const placed = placeNavigate(
+    code,
+    namesIt(model, "navigate") ? freeName("goTo", model) : "navigate",
+  );
   return [...FUNCTIONS, ...labels].reduce((text, { symbol, name, as }) => {
     if (!namesIt(model, name) || !text.includes(symbol)) return text;
     const local = freeName(as, model);
     return mapMarkers(text, (sym) => ref(ref(sym) === symbol ? { ...sym, alias: local } : sym));
-  }, code);
+  }, placed);
 }
 
 const namesIt = (model: ModelNames, name: string): boolean =>
@@ -89,40 +102,30 @@ export interface ModelNames {
   readonly actions: ReadonlySet<string>;
 }
 
-export function unshadowShell(source: string, moduleName: string, model: ModelNames): string {
-  let out = source;
-  const names = moduleBindings(out);
-  // The module's own function meets an import: the default export is imported
-  // under the importer's name, so this one is free to change.
-  if (bound(names, moduleName) > 1) {
-    out = out.replace(
-      `export default function ${moduleName}(`,
-      `export default function ${moduleName}View(`,
-    );
-  }
-  if (!namesIt(model, "navigate")) return out;
-  const next = freeName("goTo", model);
-  const renamed = out.replace("const navigate = useNavigate();", `const ${next} = useNavigate();`);
-  if (renamed === out) return out;
-  // An action of the same name is called too; the shell's call is the one whose
-  // argument is a literal path.
-  const call = model.actions.has("navigate") ? `(?=["\`])` : "";
-  return renamed.replace(new RegExp(`(?<![\\w$.])navigate\\(${call}`, "g"), `${next}(`);
-}
-
-/** `App.tsx` imports each page by its name; a page named like one of the
- *  shell's own bindings (`Outlet`, `Button`, `React`) is bound as `<Name>Page`. */
-export function unshadowPages(app: string, pages: readonly string[]): string {
-  const names = moduleBindings(app);
-  let out = app;
-  for (const page of new Set(pages)) {
-    if (bound(names, page) < 2) continue;
-    out = out
-      .replace(
-        new RegExp(`const ${page} = (?=(?:pagePerPath\\()?React\\.lazy\\()`),
-        `const ${page}Page = `,
+/** The module's own function meets an import: the default export is imported
+ *  under the importer's name, so this one is free to change. */
+export const unshadowModule = (source: string, moduleName: string): string =>
+  bound(moduleBindings(source), moduleName) > 1
+    ? source.replace(
+        `export default function ${moduleName}(`,
+        `export default function ${moduleName}View(`,
       )
-      .replaceAll(`element={<${page} />}`, `element={<${page}Page />}`);
-  }
-  return out;
+    : source;
+
+/** `App.tsx`, not yet finalized, with its user components and pages under their
+ *  local names.  One named like a binding of the shell (`Outlet`, `Button`,
+ *  `React`) gives way: `<Name>View`, `<Name>Page`.  A shell that writes its own
+ *  import lines imports a component under its own name (`ownLines`). */
+export function placeShellNames(
+  app: string,
+  externs: ReadonlySet<string>,
+  ownLines: boolean,
+): string {
+  const taken = new Set([...moduleBindings(app), ...namesIn(app)]);
+  const used = [...new Set(componentsIn(app))].sort();
+  const components = new Map(
+    used.map((c) => [c, !ownLines && taken.has(c) ? `${c}View` : c] as const),
+  );
+  for (const tag of components.values()) taken.add(tag);
+  return placePages(placeComponents(app, components, externs), taken);
 }

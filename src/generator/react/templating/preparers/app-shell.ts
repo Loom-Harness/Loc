@@ -14,11 +14,12 @@ import type { AggregateIR, PageIR } from "../../../../ir/types/loom-ir.js";
 import { humanize, kebabFile, plural, snake } from "../../../../util/naming.js";
 import { routeSegmentFor } from "../../../../util/storage-names.js";
 import { requiresJsField } from "../../../_frontend/menu-emitter.js";
-import { JSX_NAV_LABELS, withNavLabelTokens } from "../../../_frontend/nav-labels.js";
+import { jsxNavLabels, withNavLabelTokens } from "../../../_frontend/nav-labels.js";
 import {
   jsxChromeAttr as shellChromeAttr,
   jsxChromeText as shellChromeText,
 } from "../../../_frontend/shell-chrome.js";
+import { pageRef, R, SHELL } from "../../react-symbols.js";
 import type { AppShellVM, ImportVM, NavEntryVM, NavSectionVM, RouteVM } from "../view-models.js";
 
 function upperFirst(s: string): string {
@@ -227,7 +228,7 @@ export function prepareAppShellVM(
    *  which is the shape `React.lazy` requires. */
   const lazyPages: ImportVM[] = [];
   const lazyPage = (specifier: string, from: string): void => {
-    lazyPages.push({ specifier, from });
+    lazyPages.push({ specifier: pageRef(specifier), from });
   };
   const routes: RouteVM[] = [];
   // App.tsx sits at `src/App.tsx`, so the runtime shim is one hop away.
@@ -244,7 +245,7 @@ export function prepareAppShellVM(
   const userHasRootRoute = extraRoutes?.some((r) => r.route === "/") ?? false;
   if (!userHasRootRoute && hasScaffoldHome) {
     lazyPage("Home", moduleFor("home", "./pages/home"));
-    routes.push({ path: "/", elementJsx: "<Home />" });
+    routes.push({ path: "/", elementJsx: `<${pageRef("Home")} />` });
   }
 
   // Per-aggregate pages.
@@ -260,9 +261,9 @@ export function prepareAppShellVM(
     lazyPage(`${cap}List`, moduleFor(`agg:${agg.name}:list`, `./pages/${slug}/list`));
     if (hasNew) lazyPage(`${cap}New`, moduleFor(`agg:${agg.name}:new`, `./pages/${slug}/new`));
     lazyPage(`${cap}Detail`, moduleFor(`agg:${agg.name}:detail`, `./pages/${slug}/detail`));
-    routes.push({ path: `/${slug}`, elementJsx: `<${cap}List />` });
-    if (hasNew) routes.push({ path: `/${slug}/new`, elementJsx: `<${cap}New />` });
-    routes.push({ path: `/${slug}/:id`, elementJsx: `<${cap}Detail />` });
+    routes.push({ path: `/${slug}`, elementJsx: `<${pageRef(`${cap}List`)} />` });
+    if (hasNew) routes.push({ path: `/${slug}/new`, elementJsx: `<${pageRef(`${cap}New`)} />` });
+    routes.push({ path: `/${slug}/:id`, elementJsx: `<${pageRef(`${cap}Detail`)} />` });
   }
 
   // Per-workflow pages — index (only when the scaffold synthesised one)
@@ -270,13 +271,13 @@ export function prepareAppShellVM(
   if (workflows.length > 0) {
     if (hasWorkflowsIndex) {
       lazyPage("WorkflowsIndex", moduleFor("workflows-index", "./pages/workflows/index"));
-      routes.push({ path: "/workflows", elementJsx: "<WorkflowsIndex />" });
+      routes.push({ path: "/workflows", elementJsx: `<${pageRef("WorkflowsIndex")} />` });
     }
     for (const wf of workflows) {
       const slug = snake(wf.name);
       const cap = `${upperFirst(wf.name)}WorkflowPage`;
       lazyPage(cap, moduleFor(`wf:${wf.name}:form`, `./pages/workflows/${slug}`));
-      routes.push({ path: `/workflows/${slug}`, elementJsx: `<${cap} />` });
+      routes.push({ path: `/workflows/${slug}`, elementJsx: `<${pageRef(cap)} />` });
     }
   }
 
@@ -295,10 +296,13 @@ export function prepareAppShellVM(
       `${cap}InstanceDetail`,
       moduleFor(`wf:${wf.name}:instance-detail`, `./pages/workflows/${slug}/instance_detail`),
     );
-    routes.push({ path: `/workflows/${slug}/instances`, elementJsx: `<${cap}InstancesList />` });
+    routes.push({
+      path: `/workflows/${slug}/instances`,
+      elementJsx: `<${pageRef(`${cap}InstancesList`)} />`,
+    });
     routes.push({
       path: `/workflows/${slug}/instances/:id`,
-      elementJsx: `<${cap}InstanceDetail />`,
+      elementJsx: `<${pageRef(`${cap}InstanceDetail`)} />`,
     });
   }
 
@@ -312,7 +316,7 @@ export function prepareAppShellVM(
     lazyPage(extra.componentName, extra.importFrom);
     routes.push({
       path: extra.route,
-      elementJsx: `<${extra.componentName} />`,
+      elementJsx: `<${pageRef(extra.componentName)} />`,
     });
   }
 
@@ -327,7 +331,7 @@ export function prepareAppShellVM(
     lazyPage(extra.componentName, extra.importFrom);
     outOfShellRoutesVM.push({
       path: extra.route,
-      elementJsx: `<${extra.componentName} />`,
+      elementJsx: `<${pageRef(extra.componentName)} />`,
     });
   }
 
@@ -350,7 +354,7 @@ export function prepareAppShellVM(
     subframesJsx: nl.subframesJsx ?? "",
     routes: nl.routes.map((r) => ({
       path: r.route,
-      elementJsx: `<${r.componentName} />`,
+      elementJsx: `<${pageRef(r.componentName)} />`,
     })),
   }));
   for (const nl of namedLayouts ?? []) {
@@ -382,7 +386,7 @@ export function prepareAppShellVM(
   const finalNavSections = sidebarOverride ?? navSections;
   const navSectionsVM = withNavLabelTokens(
     finalNavSections,
-    i18nEnabled ? JSX_NAV_LABELS : undefined,
+    i18nEnabled ? jsxNavLabels(R.t) : undefined,
   ).map((section) => {
     // A heading over links that are ALL gated renders only while one gate
     // passes; a section with any ungated or external link always shows it.
@@ -432,27 +436,27 @@ export function prepareAppShellVM(
     // The header's language picker, and the root's subscription to the locale
     // store (a hook call must sit in a component body, so the template splices
     // it as the first statement of `App`).
-    localeSwitcherJsx: localeSwitchable ? "<LocaleSwitcher />" : "",
-    useLocaleStatement: localeSwitchable ? "useLocale();" : "",
+    localeSwitcherJsx: localeSwitchable ? `<${SHELL.LocaleSwitcher} />` : "",
+    useLocaleStatement: localeSwitchable ? `${SHELL.useLocale}();` : "",
     // Pack-chrome: raw source string when i18n is off (byte-identical), else a
     // React text-position `{t("chrome.<name>", "<default>")}` interpolation
     // keyed to `APP_SHELL_CHROME` (M-T1.11).
-    notFoundText: shellChromeText("notFound", i18nEnabled),
-    skipToContentText: shellChromeText("skipToContent", i18nEnabled),
-    routeLoadingAria: shellChromeAttr("aria-label", "routeLoading", i18nEnabled),
-    primaryNavAria: shellChromeAttr("aria-label", "primaryNav", i18nEnabled),
+    notFoundText: shellChromeText("notFound", i18nEnabled, R.t),
+    skipToContentText: shellChromeText("skipToContent", i18nEnabled, R.t),
+    routeLoadingAria: shellChromeAttr("aria-label", "routeLoading", i18nEnabled, R.t),
+    primaryNavAria: shellChromeAttr("aria-label", "primaryNav", i18nEnabled, R.t),
     // The error boundary's heading — TEXT position on shadcn (`<AlertTitle>`),
     // a `title=` prop on mantine's `<Alert>`.  Same key, two tokens.
-    errorTitleText: shellChromeText("somethingWentWrong", i18nEnabled),
-    errorTitleAttr: shellChromeAttr("title", "somethingWentWrong", i18nEnabled),
+    errorTitleText: shellChromeText("somethingWentWrong", i18nEnabled, R.t),
+    errorTitleAttr: shellChromeAttr("title", "somethingWentWrong", i18nEnabled, R.t),
     // The mobile nav toggle — chakra's "Open menu" vs shadcn's "Toggle
     // navigation"; each pack renders the token for the string it already spelt.
-    openMenuAria: shellChromeAttr("aria-label", "openMenu", i18nEnabled),
-    toggleNavAria: shellChromeAttr("aria-label", "toggleNavigation", i18nEnabled),
+    openMenuAria: shellChromeAttr("aria-label", "openMenu", i18nEnabled, R.t),
+    toggleNavAria: shellChromeAttr("aria-label", "toggleNavigation", i18nEnabled, R.t),
     // The recovery link, shared by the error boundary's button and the 404's
     // anchor.  The 404's "← " prefix stays literal in the template.
-    backToHomeText: shellChromeText("backToHome", i18nEnabled),
-    reloadText: shellChromeText("reload", i18nEnabled),
-    crashReferenceText: shellChromeText("crashReference", i18nEnabled),
+    backToHomeText: shellChromeText("backToHome", i18nEnabled, R.t),
+    reloadText: shellChromeText("reload", i18nEnabled, R.t),
+    crashReferenceText: shellChromeText("crashReference", i18nEnabled, R.t),
   };
 }

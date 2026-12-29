@@ -24,6 +24,7 @@ export interface PackDefect {
     | "chrome-message-forbidden-char"
     | "chrome-message-brace"
     | "chrome-role-undeclared"
+    | "header-import-undeclared"
     | "chrome-hole-heex"
     | "template-syntax"
     | "partial-unknown"

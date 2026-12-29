@@ -60,7 +60,9 @@ const t = (_code: string, fallback: string, _params?: Record<string, unknown>): 
  *  `aggregateProblemKey`); absent one, the generic `problem.<class>` stands.
  *  The probe is `t` with no values and a default no message can equal, so it
  *  reads the active locale's catalog and nothing else.  Raw module text. */
-export const PROBLEM_KEY_TS = `/** No catalog message is this string: \`t\` answers it for an absent key. */
+export const problemKeyTs = (
+  t = "t",
+): string => `/** No catalog message is this string: \`t\` answers it for an absent key. */
 const ABSENT_MESSAGE = "\\u0000";
 
 /** The catalog key a refusal is localized by: its aggregate's own sentence
@@ -70,13 +72,13 @@ export function problemKey(code: string, params?: Record<string, unknown>): stri
   const type = params?.type;
   if (typeof type !== "string" || !code.startsWith("problem.")) return code;
   const specific = \`\${type}.\${code}\`;
-  return t(specific, ABSENT_MESSAGE) === ABSENT_MESSAGE ? code : specific;
+  return ${t}(specific, ABSENT_MESSAGE) === ABSENT_MESSAGE ? code : specific;
 }
 `;
 
 /** `localizeProblem` + `issueCatalogCode`, the two helpers every TS runtime
  *  shares.  Raw module text (no escaping needed by the caller). */
-export const ERROR_CODE_HELPERS_TS = `${PROBLEM_KEY_TS}
+export const ERROR_CODE_HELPERS_TS = `${problemKeyTs()}
 /** The localized text of a refusal: its catalog \`code\` (or its aggregate's
  *  own sentence, \`problemKey\`), falling back to the English the server sent,
  *  its placeholders filled from \`params\`.  A message whose placeholders the
@@ -122,11 +124,13 @@ export function submitFailureTs(
   outages: readonly number[] = [],
   /** The frontend sends through drafts, whose `EarlierSave` has a message. */
   drafts = false,
+  /** How the module spells the translation function. */
+  t = "t",
 ): string {
   const chrome = (name: string): string => {
     const english = EARLIER_SAVE_CHROME[chromeKey(name)] ?? "";
     return i18n
-      ? `t(${JSON.stringify(chromeKey(name))}, ${JSON.stringify(english)})`
+      ? `${t}(${JSON.stringify(chromeKey(name))}, ${JSON.stringify(english)})`
       : JSON.stringify(english);
   };
   const earlier = drafts
@@ -138,7 +142,7 @@ export function submitFailureTs(
     : "";
   const unreachableEnglish = FORM_CHROME[chromeKey(UNREACHABLE_CHROME)] ?? "";
   const unreachable = i18n
-    ? `t(${JSON.stringify(chromeKey(UNREACHABLE_CHROME))}, ${JSON.stringify(unreachableEnglish)})`
+    ? `${t}(${JSON.stringify(chromeKey(UNREACHABLE_CHROME))}, ${JSON.stringify(unreachableEnglish)})`
     : JSON.stringify(unreachableEnglish);
   // The English of each code the table can answer.  Under i18n each reads
   // through the catalog (the active locale's text, keyed by its code); without
@@ -155,11 +159,11 @@ function problemEnglish(code: string): string {
 ${answerable
   .map(
     (code) =>
-      `    case ${JSON.stringify(code)}:\n      return t(${JSON.stringify(code)}, ${JSON.stringify(englishOf(code))});`,
+      `    case ${JSON.stringify(code)}:\n      return ${t}(${JSON.stringify(code)}, ${JSON.stringify(englishOf(code))});`,
   )
   .join("\n")}
     default:
-      return t(${JSON.stringify(FALLBACK_PROBLEM_CODE)}, ${JSON.stringify(englishOf(FALLBACK_PROBLEM_CODE))});
+      return ${t}(${JSON.stringify(FALLBACK_PROBLEM_CODE)}, ${JSON.stringify(englishOf(FALLBACK_PROBLEM_CODE))});
   }
 }`
     : `/** The English of each code the table can answer. */

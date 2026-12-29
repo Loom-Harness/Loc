@@ -140,7 +140,7 @@ function* walkHbs(node: unknown): Generator<HbsNode> {
 function templateSourceDefects(
   templateName: string,
   source: string,
-  manifest: { chrome?: Record<string, string> },
+  manifest: Pick<PackManifest, "chrome" | "imports">,
   format: PackFormat,
   partialNames: ReadonlySet<string>,
 ): PackDefect[] {
@@ -189,6 +189,19 @@ function templateSourceDefects(
     }
     const path = node.path as HbsNode | undefined;
     const helper = path?.type === "PathExpression" ? (path.original as string) : undefined;
+    if (helper === "importFrom") {
+      const from = (node.params as HbsNode[] | undefined)?.[0];
+      if (
+        from?.type === "StringLiteral" &&
+        !manifest.imports?.[templateName]?.some((s) => s.from === from.value)
+      ) {
+        push({
+          kind: "header-import-undeclared",
+          message: `template "${templateName}" imports from "${String(from.value)}", which pack.json's \`imports["${templateName}"]\` does not declare`,
+        });
+      }
+      continue;
+    }
     if (helper === undefined || !(helper in CHROME_ROLE_ARG)) continue;
     const roleArg = (node.params as HbsNode[] | undefined)?.[CHROME_ROLE_ARG[helper]];
     if (roleArg?.type !== "StringLiteral") continue;

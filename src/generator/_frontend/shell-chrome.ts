@@ -42,25 +42,25 @@ function entry(name: string): { key: string; english: string } {
 }
 
 /** The `t(key, default)` call itself, no framework wrapper. */
-function call(name: string): string {
+function call(name: string, t = "t"): string {
   const { key, english } = entry(name);
-  return `t(${JSON.stringify(key)}, ${JSON.stringify(english)})`;
+  return `${t}(${JSON.stringify(key)}, ${JSON.stringify(english)})`;
 }
 
 // --- React / Svelte (JSX-shaped) -------------------------------------------
 
 /** TEXT position, JSX form: `{t(…)}` under i18n, else the raw English.
  *  Shared by React and Svelte — both interpolate with single braces. */
-export function jsxChromeText(name: string, i18nEnabled: boolean): string {
-  return i18nEnabled ? `{${call(name)}}` : entry(name).english;
+export function jsxChromeText(name: string, i18nEnabled: boolean, t = "t"): string {
+  return i18nEnabled ? `{${call(name, t)}}` : entry(name).english;
 }
 
 /** ATTRIBUTE position, JSX form — a whole `<attr>=…` fragment with NO leading
  *  space (the template keeps the surrounding whitespace): `<attr>={t(…)}` under
  *  i18n, else the static `<attr>="<English>"`.  `attr` varies by pack —
  *  `aria-label` on a nav landmark or toggle, `title` on Mantine's `<Alert>`. */
-export function jsxChromeAttr(attr: string, name: string, i18nEnabled: boolean): string {
-  return i18nEnabled ? `${attr}={${call(name)}}` : `${attr}="${entry(name).english}"`;
+export function jsxChromeAttr(attr: string, name: string, i18nEnabled: boolean, t = "t"): string {
+  return i18nEnabled ? `${attr}={${call(name, t)}}` : `${attr}="${entry(name).english}"`;
 }
 
 // --- Vue --------------------------------------------------------------------

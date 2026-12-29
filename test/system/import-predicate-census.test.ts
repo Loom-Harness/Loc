@@ -35,21 +35,40 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 // each backend's compile/lint leg (ruff F401/F821, the TS binder gate in
 // emitted-symbol-binding.test.ts, `dotnet build`, `javac`).
 //
-// THE RULE.  Node has none, and React's count only falls: an import that depends on the model is written
-// through `ref(sym)` at its use, and a constant one stands in the module's header.
+// THE RULE.  Node and React have none: an import that depends on the model is written through
+// `ref(sym)` at its use, and a constant one stands in the module's header.  What is left in the
+// folders React shares with the frozen frontends is listed with its reason.
 // ---------------------------------------------------------------------------
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-/** The roots of each emitted surface.  React still has some: its live count, which
- *  the PR that removes sites lowers. */
+/** The roots of each emitted surface. */
 const SURFACES = {
   node: { roots: ["src/generator/typescript", "src/platform/hono"] },
-  react: {
-    roots: ["src/generator/react", "src/generator/_frontend", "src/generator/_walker"],
-    ceiling: 40,
-  },
+  react: { roots: ["src/generator/react", "src/generator/_frontend", "src/generator/_walker"] },
 } as const;
+
+/** The predicated imports left under React's roots: how many a file holds, and why. */
+const PREDICATED: Record<string, readonly [count: number, why: string]> = {
+  "src/generator/_frontend/api-module.ts": [
+    1,
+    "a frozen frontend imports all three query hooks, called or not",
+  ],
+  "src/generator/_frontend/auth-ui.ts": [2, "the guards of Vue and Angular, both frozen"],
+  "src/generator/_frontend/error-codes.ts": [
+    1,
+    "the error runtimes of Vue, Svelte and Angular, all frozen",
+  ],
+  "src/generator/_frontend/form-text-runtime.ts": [1, "Angular's form types; Angular is frozen"],
+  "src/generator/_frontend/projections-module.ts": [
+    1,
+    "a frozen frontend of a money model imports `moneySchema` unused",
+  ],
+  "src/generator/_frontend/routes-module.ts": [
+    1,
+    "the zod emitters every target shares spell `z` as plain text, and this reads the finished module",
+  ],
+};
 const ROOTS = Object.values(SURFACES).flatMap((s): readonly string[] => s.roots);
 
 const IMPORT_LITERAL = /["'`]import (type )?[{*\w]/;
@@ -82,10 +101,35 @@ function predicatedImportSites(
   return sites;
 }
 
-/** The calls that register a name beside the text that writes it.  A pack outside
- *  the live built-in one spells such names as plain text; on the live one the
- *  registration only places the import line. */
-const PLAIN_CEILING = 18;
+/** The calls that register a name beside the text that writes it: how many a file
+ *  holds, and why.  On the live built-in pack the registration only places the line,
+ *  and the import follows from the reference. */
+const PLACED: Record<string, readonly [count: number, why: string]> = {
+  "src/generator/_walker/name-from.ts": [
+    2,
+    "`nameFrom` and `typeFrom` themselves: they return the reference the caller writes",
+  ],
+  "src/generator/_walker/render-primitive.ts": [
+    3,
+    "`addImport` itself, and the names `pack.json` declares, which a frozen or user's pack spells as text",
+  ],
+  "src/generator/_walker/primitives/chart.ts": [
+    1,
+    "the declared names of one chart kind, which a frozen or user's pack spells as text",
+  ],
+  "src/generator/_walker/primitives/forms.ts": [
+    10,
+    "names the packs' form templates write: the live one gets references, a frozen or user's one text",
+  ],
+  "src/generator/react/walker/data-grid-child.ts": [
+    1,
+    "a frozen or user's grid template writes `flexRender` without declaring it",
+  ],
+  "src/generator/react/walker/tsx-target.ts": [
+    1,
+    "a user's number-field template writes `MoneyDraft` without declaring it",
+  ],
+};
 const PLAIN_NAME = /(?<!function )\b(?:addImportToMap|addImport)\(/g;
 
 function plainNameSites(): string[] {
@@ -99,6 +143,15 @@ function plainNameSites(): string[] {
     ),
   );
 }
+
+const perFile = (files: readonly string[]): Record<string, number> => {
+  const out: Record<string, number> = {};
+  for (const f of files) out[f] = (out[f] ?? 0) + 1;
+  return out;
+};
+
+const counts = (list: Record<string, readonly [number, string]>): Record<string, number> =>
+  Object.fromEntries(Object.entries(list).map(([file, [n]]) => [file, n]));
 
 /** Per-root file floors.  A root missing here fails (floor = Infinity).  A root that moved or emptied would scan
  *  nothing. */
@@ -128,25 +181,18 @@ describe("hand-predicated import census (M-T9.84)", () => {
     ).toEqual([]);
   });
 
-  it("react: predicated import sites equal the ratcheted ceiling", () => {
-    const { roots, ceiling } = SURFACES.react;
-    const n = predicatedImportSites(roots).length;
+  it("react: the predicated imports are the listed ones", () => {
     expect(
-      n,
-      n > ceiling
-        ? `react grew a hand-predicated import (${n} > ${ceiling}). Write the usage through ref(sym) so the import is derived instead of adding a predicate.`
-        : `react dropped to ${n} predicated import sites — lower its ceiling to ${n} in this PR.`,
-    ).toBe(ceiling);
+      perFile(predicatedImportSites(SURFACES.react.roots).map((x) => x.file)),
+      "Write the usage through ref(sym), so the import is derived from it; an entry of PREDICATED with no site left goes.",
+    ).toEqual(counts(PREDICATED));
   });
 
-  it("react: the names registered beside their text equal the ratcheted ceiling", () => {
-    const n = plainNameSites().length;
+  it("react: the names registered beside their text are the listed ones", () => {
     expect(
-      n,
-      n > PLAIN_CEILING
-        ? `react registers another name beside its text (${n} > ${PLAIN_CEILING}). Write the usage through ref(sym) instead.`
-        : `react dropped to ${n} registered-name sites — lower PLAIN_CEILING to ${n} in this PR.`,
-    ).toBe(PLAIN_CEILING);
+      perFile(plainNameSites()),
+      "Write the usage through nameFrom or ref(sym); an entry of PLACED with no site left goes.",
+    ).toEqual(counts(PLACED));
   });
 
   it("the detector reaches its target shapes (vacuity guard)", () => {

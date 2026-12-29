@@ -17,6 +17,9 @@
 //   loom.exists-unsupported#storage   either side is not a plain relational state
 //                                     table (event-sourced, document/embedded
 //                                     shape, an inheritance hierarchy)
+//   loom.exists-create-gate-own-rows  (warning) a create gate asks that no row of its
+//                                     own aggregate exists: it sees the caller's rows
+//                                     only, so it does not keep the key free
 //
 // In a query position every backend renders the quantifier as a correlated
 // `EXISTS (SELECT 1 FROM <table> WHERE …)` subquery: the QUERY_SITES below are
@@ -31,6 +34,8 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { factsFor } from "../../../platform/metadata.js";
 import type { QuerySite } from "../../../platform/target-facts.js";
+import { aggregateAt } from "../../plan/declaration-home.js";
+import { createLadder, ladderGates } from "../../plan/gate-ladder.js";
 import { sharesStorage } from "../../plan/gathered-read.js";
 import type {
   AggregateIR,
@@ -41,7 +46,7 @@ import type {
   ExprIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
-import { loweredAggregate } from "../../types/lowered.js";
+import { loweredAggregate, loweredUniqueKey } from "../../types/lowered.js";
 import { inAppExists } from "../../util/in-app-exists.js";
 import { forEachContextExpr, forEachModelExpr } from "../../util/model-exprs.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -117,6 +122,12 @@ export function validateExistsQuantifiers(loom: EnrichedLoomModel, diags: LoomDi
     });
   });
 
+  for (const ctx of [
+    ...loom.systems.flatMap((s) => s.subdomains.flatMap((d) => d.contexts)),
+    ...loom.contexts,
+  ])
+    for (const agg of ctx.aggregates) checkCreateGates(agg, `${ctx.name}/${agg.name}`, diags);
+
   // 3. A reference-collection membership a host cannot spell in a query.
   for (const sys of loom.systems) checkRefMembership(sys, diags);
 
@@ -126,6 +137,57 @@ export function validateExistsQuantifiers(loom: EnrichedLoomModel, diags: LoomDi
     for (const ctx of contexts) checkContext(ctx, diags, foreignLookup(ctx, contexts, sys));
   }
   for (const ctx of loom.contexts) checkContext(ctx, diags, () => undefined);
+}
+
+/** The `exists` nodes a gate needs to be false: under an odd number of `!`. */
+function negatedExists(e: ExprIR, negated = false): ExistsIR[] {
+  switch (e.kind) {
+    case "exists":
+      return negated ? [e] : [];
+    case "paren":
+      return negatedExists(e.inner, negated);
+    case "unary":
+      return e.op === "!" ? negatedExists(e.operand, !negated) : [];
+    case "binary":
+      return e.op === "&&" || e.op === "||"
+        ? [...negatedExists(e.left, negated), ...negatedExists(e.right, negated)]
+        : [];
+    default:
+      return [];
+  }
+}
+
+/** The fields of the row an `exists` quantifies over that its predicate reads. */
+function rowFields({ binding, where }: ExistsIR): Set<string> {
+  const read = new Set<string>();
+  walkExprDeep(where, (x) => {
+    if (x.kind === "member" && x.receiver.kind === "ref" && x.receiver.name === binding)
+      read.add(x.member);
+  });
+  return read;
+}
+
+/** A create gate `!exists <the aggregate itself>` reads the rows its caller may read, and
+ *  two creates at once both find none.  A `unique (…)` over fields the gate tests holds
+ *  the key, so the gate is then only the nicer refusal. */
+function checkCreateGates(agg: AggregateIR, source: string, diags: LoomDiagnostic[]): void {
+  for (const create of agg.creates ?? []) {
+    const own = ladderGates(createLadder(create), "requires")
+      .flatMap((g) => negatedExists(g.expr))
+      .filter((x) => x.context === undefined && x.aggregate === agg.name)
+      .find((x) => {
+        const read = rowFields(x);
+        return !agg.uniqueKeys.some((k) => loweredUniqueKey(k).columns.every((f) => read.has(f)));
+      });
+    if (!own) continue;
+    diags.push({
+      severity: "warning",
+      code: "loom.exists-create-gate-own-rows",
+      message: diagMessage("loom.exists-create-gate-own-rows", { aggregate: agg.name }),
+      source,
+      origin: own.origin ?? create.origin ?? agg.origin,
+    });
+  }
 }
 
 /** True when `e` tests membership of a reference collection (`X id[]`). */
@@ -148,7 +210,6 @@ function testsRefMembership(e: ExprIR | undefined): boolean {
  *  its own join-table SQL at every position, so it is judged at none. */
 function checkRefMembership(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((m) => m.contexts);
-  const aggs = new Map(contexts.flatMap((c) => c.aggregates).map((a) => [a.name, a]));
   const reported = new Set<string>();
   for (const ctx of contexts) {
     for (const host of sys.deployables) {
@@ -158,7 +219,7 @@ function checkRefMembership(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): voi
       const check = (e: ExprIR | undefined, site: QuerySite, source: string): void => {
         if (!underExists.includes(site) || reported.has(source)) return;
         for (const x of existsNodes(e)) {
-          const target = aggs.get(x.aggregate);
+          const target = aggregateAt(quantified(x), ctx, contexts)?.agg;
           const scope = target ? loweredAggregate(target).contextFilters : [];
           if (!testsRefMembership(x.where) && !scope.some(testsRefMembership)) continue;
           reported.add(source);
@@ -221,13 +282,14 @@ function foreignLookup(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
   sys: DeclaredSystemIR,
-): (name: string) => AggregateIR | undefined {
+): (x: ExistsIR) => AggregateIR | undefined {
   const hosts = sys.deployables.filter(
     (d) => d.targetName === undefined && d.contextNames.includes(ctx.name),
   );
-  return (name) => {
-    const owner = contexts.find((c) => c.aggregates.some((a) => a.name === name));
-    if (!owner || owner.name === ctx.name) return undefined;
+  return (x) => {
+    const found = aggregateAt(quantified(x), ctx, contexts);
+    if (!found || found.home === ctx) return undefined;
+    const owner = found.home;
     const reached =
       hosts.length > 0 &&
       hosts.every(
@@ -235,18 +297,26 @@ function foreignLookup(
           d.contextNames.includes(owner.name) &&
           sharesStorage(d, sys, ctx.name, owner.name) === true,
       );
-    return reached ? owner.aggregates.find((a) => a.name === name) : undefined;
+    return reached ? found.agg : undefined;
   };
 }
 
-/** The `exists` nodes in `ctx` that quantify an aggregate `ctx` does not
- *  declare. */
+/** The reference an `exists` names its aggregate by. */
+const quantified = (x: ExistsIR) => ({ name: x.aggregate, context: x.context });
+
+/** The `exists` nodes in `ctx` that quantify an aggregate of another context,
+ *  or one no context declares. */
 export function foreignExists(ctx: BoundedContextIR): ExistsIR[] {
   const own = new Set(ctx.aggregates.map((a) => a.name));
   const out: ExistsIR[] = [];
   forEachContextExpr(ctx, ({ expr }) => {
     walkExprDeep(expr, (x) => {
-      if (x.kind === "exists" && !own.has(x.aggregate) && !out.includes(x)) out.push(x);
+      if (
+        x.kind === "exists" &&
+        (x.context !== undefined || !own.has(x.aggregate)) &&
+        !out.includes(x)
+      )
+        out.push(x);
     });
   });
   return out;
@@ -288,14 +358,14 @@ export function guardedOpCalls(
 function checkContext(
   ctx: BoundedContextIR,
   diags: LoomDiagnostic[],
-  foreign: (name: string) => AggregateIR | undefined,
+  foreign: (x: ExistsIR) => AggregateIR | undefined,
 ): void {
   const byName = new Map(ctx.aggregates.map((a) => [a.name, a]));
   const reported = new WeakSet<ExistsIR>();
   const check = (e: ExprIR | undefined, host: AggregateIR | undefined, source: string): void => {
     for (const x of existsNodes(e)) {
       if (reported.has(x)) continue;
-      const target = byName.get(x.aggregate) ?? foreign(x.aggregate);
+      const target = x.context === undefined ? byName.get(x.aggregate) : foreign(x);
       if (!target) {
         reported.add(x);
         diags.push({
@@ -311,7 +381,7 @@ function checkContext(
         });
         continue;
       }
-      if (host && host.name === target.name) {
+      if (host === target) {
         reported.add(x);
         diags.push({
           severity: "error",

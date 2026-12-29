@@ -144,6 +144,13 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
       ),
     ],
   },
+  {
+    name: "CurrentUser",
+    category: "generated",
+    bindings: [
+      n("node", "the generated local currentUser, the caller, beside an aggregate's own variable"),
+    ],
+  },
   tsGlobal("Date"),
   {
     name: "Dispatch",
@@ -162,7 +169,6 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
       n(
         "node",
         "the generated module <context>/entities.ts, which an aggregate Entities would write",
-        "mikroorm",
       ),
     ],
   },
@@ -208,6 +214,7 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
     bindings: [contextModule("Public", "public.ts")],
   },
   tsGlobal("Record"),
+  tsGlobal("Response"),
   {
     name: "Schema",
     category: "generated",
@@ -235,6 +242,7 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
         "the nested row class __Row (DOTNET_RUNTIME.rowClass) of every Dapper repository, which hides a type of that name inside it",
         "dapper",
       ),
+      n("node", "the reserved prefix `__` of generated locals, which an emitted module drops"),
     ],
   },
 ];

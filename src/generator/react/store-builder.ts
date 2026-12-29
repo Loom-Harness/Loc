@@ -71,7 +71,7 @@ import {
 } from "./react-symbols.js";
 import { type StateTypes, stateType } from "./state-type.js";
 import { renderStoreWiring } from "./walker/page-shell.js";
-import { aliasImports, unshadowShell } from "./walker/shadowing.js";
+import { aliasImports } from "./walker/shadowing.js";
 import { tsxTarget } from "./walker/tsx-target.js";
 
 export { storeHookName };
@@ -570,7 +570,7 @@ export function renderZustandStoreModule(
     values: innerNames([], declared.actions),
     actions: new Set(declared.actions.map((a) => a.name)),
   };
-  return unshadowShell(finalizeFrontendModule(aliasImports(file, model), path), "", model);
+  return finalizeFrontendModule(aliasImports(file, model), path);
 }
 
 function renderStoreMembers(
