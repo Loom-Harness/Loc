@@ -203,7 +203,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     name: "a called operation's gate skipped at the call",
     model: "called-operation-gates",
     app: "d",
-    finding: "gate write Order.total POST /api/order/{id}/maybe",
+    finding: "gate write Order.total POST /api/orders/{id}/maybe",
     edits: [
       {
         file: "c/order.ts",
@@ -216,7 +216,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     name: "a called operation's gate missing ahead of its caller",
     model: "called-operation-gates",
     app: "d",
-    finding: "gate write Order.total POST /api/order/{id}/always",
+    finding: "gate write Order.total POST /api/orders/{id}/always",
     edits: [
       {
         file: "c/order.gates.ts",
