@@ -317,7 +317,7 @@ additive `migrate add`:
 | `message_id` | the message every row of one raise shares; the inbox claim key |
 | `kind`, `destination` | `listener` and the listener's consumer key, or `channel` and the broker address |
 | `order_key` | the listener's key; null for a keyless listener and a channel row |
-| `tenant`, `origin` | the event's tenant and its origin (the copy of the principal that raised it, with no user after a delivery between tenants), on a deployable with auth |
+| `tenant_id`, `origin` | the event's tenant and its origin (the copy of the principal that raised it, with no user after a delivery between tenants), on a deployable with auth |
 | `correlation_id`, `causation_id`, `reply_to_run` | written by the command outbox and the run driver |
 | `next_attempt_at`, `last_error` | the row's backoff and its last failure |
 
