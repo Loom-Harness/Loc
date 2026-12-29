@@ -2291,8 +2291,9 @@ refusing module and derives it as under `--allow-destructive` instead of throwin
 on the first. Everything else is `compatible`. A rename declared in a `migration`
 block is one rename on both sides: a compatible `RENAME COLUMN`, and a single
 `property-renamed` wire change, which is still breaking for clients. With no flag
-the committed chain is the schema baseline. The command exits `1` on a breaking
-change; see [`tools.md`](tools.md) § `diff`.
+the committed chain is the schema baseline and the wire is not compared. The
+command exits `1` on a breaking change and `2` when it finds none but did not
+compare the wire; see [`tools.md`](tools.md) § `diff`.
 
 See [`loom-artifacts.md`](loom-artifacts.md) for the full set of derived artifacts and
 [`technical.md`](technical.md) § Phase ⑨ for the orchestration walk-through.
