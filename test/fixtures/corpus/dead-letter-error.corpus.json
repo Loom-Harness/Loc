@@ -13,7 +13,7 @@
   "note": "a frozen target serves every field of an event and refuses the model",
   "typing": {
     "unknown{unresolved-name}": {
-      "n": 2,
+      "n": 3,
       "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"
     },
     "ir-differs": {
@@ -54,6 +54,11 @@
         "label": "a caller who is no operator cannot read the dead letters through the handler",
         "method": "GET",
         "path": "/api/error-mentions?type=Tagged&text=x"
+      },
+      {
+        "label": "a caller who is no operator cannot read their order",
+        "method": "GET",
+        "path": "/api/parked-order?type=Tagged"
       }
     ],
     "arms": {
