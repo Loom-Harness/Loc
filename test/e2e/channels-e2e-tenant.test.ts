@@ -104,15 +104,24 @@ function psqlScalar(db: string, sql: string): string {
 
 async function waitFor(probe: () => Promise<boolean>, ms: number, label: string): Promise<void> {
   const deadline = Date.now() + ms;
+  let last: unknown;
   while (Date.now() < deadline) {
-    if (await probe().catch(() => false)) return;
+    try {
+      if (await probe()) return;
+      last = undefined;
+    } catch (err) {
+      last = err;
+    }
     await new Promise((r) => setTimeout(r, 500));
   }
-  throw new Error(`timed out waiting for ${label}`);
+  throw new Error(`timed out waiting for ${label}`, { cause: last });
 }
 
 const ready = (port: number) => async (): Promise<boolean> =>
   (await fetch(`http://localhost:${port}/ready`)).ok;
+
+const ACME = "00000000-0000-4000-8000-0000000000a1";
+const GLOBEX = "00000000-0000-4000-8000-0000000000b2";
 
 const claimsOf = (tenantId: string): string => bearer({ id: `user-${tenantId}`, tenantId });
 
@@ -237,7 +246,7 @@ describe.skipIf(!ENABLED)(
       );
       return psqlScalar(
         "ship_api",
-        `select coalesce(tenant_id::text, '') || ':' || order_ref from "${schema}".shipments`,
+        `select coalesce(tenant_id::text, '') || ':' || order_ref_id from "${schema}".shipments`,
       )
         .split("\n")
         .filter(Boolean)
@@ -245,14 +254,14 @@ describe.skipIf(!ENABLED)(
     };
 
     it("stamps the reactor's create with the raiser's tenant", async () => {
-      const acme = await place("acme", "c1");
-      const globex = await place("globex", "c2");
+      const acme = await place(ACME, "c1");
+      const globex = await place(GLOBEX, "c2");
       await waitFor(
         async () => shipments().length >= 2,
         30_000,
         "both shipments created by the consumer",
       );
-      expect(shipments()).toEqual([`acme:${acme}`, `globex:${globex}`].sort());
+      expect(shipments()).toEqual([`${ACME}:${acme}`, `${GLOBEX}:${globex}`].sort());
     }, 120_000);
   },
 );
