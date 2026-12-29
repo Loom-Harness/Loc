@@ -260,6 +260,7 @@ const TS_SYM = {
   ProblemDetails: tsNamed(NODE_MODULES.problemDetails, "ProblemDetails"),
   problems: tsNamed(NODE_MODULES.problemDetails, "problems"),
   UuidString: tsNamed(NODE_MODULES.problemDetails, "UuidString"),
+  readUuid: tsNamed(NODE_MODULES.problemDetails, "readUuid"),
   frameworkProblemFields: tsNamed(NODE_MODULES.problemDetails, "frameworkProblemFields"),
   newApp: tsNamed(NODE_MODULES.problemDetails, "newApp"),
   problemParams: tsNamed(NODE_MODULES.problemDetails, "problemParams"),

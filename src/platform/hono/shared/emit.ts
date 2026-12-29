@@ -813,14 +813,21 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 ${valueObjectInvariants || domainFloorCodes ? domainFloorProblemTs(valueObjectInvariants, domainFloorCodes) : ""}
+const UUID = ${UUID_WIRE_REGEX_LITERAL};
+
+/** An id that comes from outside, in the lower case every stored id has, so that two
+ *  spellings of one id are one text; null for a text that is none. */
+export const readUuid = (text: string): string | null => (UUID.test(text) ? text.toLowerCase() : null);
+
 /** An id on the wire: 32 hex digits in the dashed uuid layout, checked here so
- *  that a malformed id never reaches the database driver.
+ *  that a malformed id never reaches the database driver, and read as \`readUuid\` does.
  *
  *  Unlike \`z.string().uuid()\` it accepts any version and variant digits, as
  *  Postgres does: an unknown but well-formed id answers 404, not 422. */
 export const UuidString = z
   .string()
-  .regex(${UUID_WIRE_REGEX_LITERAL}, ${JSON.stringify(fieldFixedMessage("malformed-id"))})
+  .regex(UUID, ${JSON.stringify(fieldFixedMessage("malformed-id"))})
+  .toLowerCase()
   .openapi({ format: "uuid" });
 
 /** An RFC 7807 problem body.  \`code\` is the catalog key a client localizes the

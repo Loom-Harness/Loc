@@ -151,7 +151,7 @@ export function emitAuthFiles(
   // never consulted and the principal is exactly the declared claims.
   const plan = tenantContextPlan(sys, hostedContextNames, tenantSource);
   out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership, sys.tenancy));
-  out.set(authFile("verifier"), renderVerifier(optional));
+  out.set(authFile("verifier"), renderVerifier(optional, idClaims(sys.user, sys.auth)));
   out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
   // What admits a tenant other than the caller's own, and whether it is recorded.
   const admission = orgAdmission(sys, hostedContextNames, tenantSource);
@@ -467,9 +467,32 @@ function renderUserTypes(
   );
 }
 
+/** The claims that hold ids. */
+const idClaims = (user: UserIR, auth: AuthIR | undefined): readonly ClaimShape[] =>
+  claimShapes(user.fields, { claims: auth?.claims ?? [] }).filter((s) => s.format === "uuid");
+
+/** `claims` with every id read as the rest of the edge reads one.  It is done here and not
+ *  in a verifier, so that a hand-written one is covered too. */
+function readIdClaims(ids: readonly ClaimShape[]): string {
+  const fields = ids.map(({ field: { name }, list }) => {
+    const value = `claims.${name}`;
+    const type = `UserClaims["${name}"]`;
+    if (list)
+      return `  ${name}: (${value}?.map((id) => ${T.readUuid}(id) ?? id) ?? ${value}) as ${type},`;
+    return `  ${name}: ${value} == null ? ${value} : ((${T.readUuid}(${value}) ?? ${value}) as ${type}),`;
+  });
+  return `/** An id is one text however the token spells it. */
+const withReadIds = (claims: UserClaims): UserClaims => ({
+  ...claims,
+${fields.join("\n")}
+});
+
+`;
+}
+
 /** `optional`: some route answers with or without sign-in, so the middleware asks
  *  whether a request presents a credential before it verifies one. */
-function renderVerifier(optional: boolean): string {
+function renderVerifier(optional: boolean, ids: readonly ClaimShape[]): string {
   return `// Auto-generated.
 import type { UserClaims } from "${authModule("user-types")}";
 
@@ -513,7 +536,7 @@ export function registerUserVerifier(fn: UserVerifier): void {
 }
 `
 }
-/** Internal — called by the middleware on every authenticated request. */
+${ids.length > 0 ? readIdClaims(ids) : ""}/** Internal — called by the middleware on every authenticated request. */
 export async function verifyUserOrThrow(req: Request): Promise<UserClaims> {
   if (!registered) {
     throw new Error(
@@ -526,7 +549,7 @@ export async function verifyUserOrThrow(req: Request): Promise<UserClaims> {
   if (result === null || result === undefined) {
     throw new Error("unauthorized");
   }
-  return result;
+  return ${ids.length > 0 ? "withReadIds(result)" : "result"};
 }
 
 /** Verify the verifier was registered.  The HTTP composer calls this
@@ -841,16 +864,17 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
      : "no other tenant (this deployable does not host the registry),"
 }
  *  and \`undefined\` (refuse) otherwise — fail-closed.  \`null\` is no tenant. */
-async function tenantContextFor(homeTenant: string | null, requested: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null | undefined> {
-  if (requested === undefined || requested === "") return homeTenant;
+async function tenantContextFor(homeTenant: string | null, header: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null | undefined> {
+  if (header === undefined || header === "") return homeTenant;
   ${named ? "" : "if (homeTenant === null) return undefined;"}
+  // A text that is no id names no tenant.
+  const requested = ${T.readUuid}(header);
+  if (requested === null) return undefined;
   if (requested === homeTenant) return requested;
   ${
     !admission
       ? "return undefined;"
       : [
-          "// A text that is no id names no tenant.",
-          `if (!${UUID_TEXT}.test(requested)) return undefined;`,
           "if (orgRegistry === null) return undefined;",
           ...admission.by.flatMap(admittedBy),
           "return undefined;",
@@ -1556,9 +1580,6 @@ function renderSystemPrincipal(
     "}",
   );
 }
-
-/** The shape of a tenant's id, as a regular expression in the emitted code. */
-const UUID_TEXT = "/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i";
 
 /** The tenant the principal `user` works in, as an expression over it; null when it
  *  has none. */
