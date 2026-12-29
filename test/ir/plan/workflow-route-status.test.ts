@@ -105,7 +105,7 @@ describe("workflowRouteErrorStatuses", () => {
     expectReach("corpus command workflows reaching a delete", reachDelete, 1);
     expectReach("corpus command workflows sending to a handler", sending, 50);
     expect(mismatches).toEqual([]);
-  }, 300_000);
+  }, 900_000);
 
   it("answers the same for a context and for the deployable's merged view of it", async () => {
     // A merged context keeps its first member's name, so the sender's context

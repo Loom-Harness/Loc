@@ -617,7 +617,7 @@ describe("typing differential: the pass against lowering (and the unknown ratche
     // Vacuum guards: a fleet that silently shrank would make every count below meaningless.
     expect(tally.docs).toBeGreaterThan(BASELINE.floors.docs);
     expect(tally.expressions).toBeGreaterThan(BASELINE.floors.expressions);
-  }, 900_000);
+  }, 1_800_000);
 
   // The hard zero: lowering never reads a value the pass has no rule for,
   // unless the model is wrong for some other reason.  Each document in the

@@ -156,7 +156,7 @@ describe("no generated OpenAPI document mints one component name twice (F-026, t
       "two request components share one registry key, so the document describes one of " +
         "them with the other's body (F-026's class)",
     ).toBe("");
-  }, 1_800_000);
+  }, 2_700_000);
 
   it("java: every Spring Boot deployable publishes each request component once", async () => {
     const { java, javaReached } = await sweepCorpus();

@@ -37,8 +37,8 @@ run time @ 07-invariants-derived-functions.md#invariant--a-checked-predicate <= 
 run time @ 06-behavior-and-statements.md#a-called-operations-gates <= An operation may call another of its aggregate; the called one's checks must pass, whoever calls it.
 unenforced #3844 until 2027-03-01 @ not built <= A hand-written route or a page call that sends it is a compile error.
 unenforced #3380 until 2027-03-01 @ not built <= Adding to or removing from the list inside its own loop is refused, a loop over a repository read stays in handlers, and invariants run once, at the end.
-unenforced #5179 until 2027-03-01 @ not built <= A write through a selection that is not a reference, a write into a value object and a write from outside the aggregate are refused.
-nothing to write @ not built <= An entity part declares operations (`entity Line { qty: int  operation setQty(q: int) { qty := q } }`).
+loom.assign-through-local loom.assign-into-value-object loom.handler-unrecognised-statement @ 06-behavior-and-statements.md#assignment----- <= A write through a selection that is not a reference, a write into a value object and a write from outside the aggregate are refused.
+nothing to write @ 06-behavior-and-statements.md#operations-of-a-part <= An entity part declares operations (`entity Line { qty: int  operation setQty(q: int) { qty := q } }`).
 nothing to write @ not built <= Everyone reads it, only the part's own operations write it.
 loom.create-param-required-omitted @ 06-behavior-and-statements.md#create--destroy--lifecycle-actions <= A required field the parameters leave out must be set by the body on every path.
 loom.create-param-overwritten @ 06-behavior-and-statements.md#create--destroy--lifecycle-actions <= The body never silently replaces what the caller sent: a field it always assigns without reading is no parameter (`loom.create-param-overwritten`).

@@ -31,6 +31,9 @@ export declare function withTimeouts<
   },
 >(jobs: readonly J[], workflow: string): J[];
 
+/** The failed stacks of a job that runs them all, as jobs of their own. */
+export declare function stacksOf(job: string, log: string): string[];
+
 export declare function alarm(
   mode: "red" | "recovered",
   run: unknown,

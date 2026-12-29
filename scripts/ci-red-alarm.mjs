@@ -91,6 +91,27 @@ export function kindsOfFailure(workflow, jobs) {
   return out.size ? out : new Map([["reference", []]]);
 }
 
+/** Jobs that run every backend, `workflow / job`: only their log says which failed. */
+const EVERY_STACK = ["Conformance full (nightly) / full"];
+
+/**
+ * The failed stacks of a job that runs them all, as jobs of their own.  A failure
+ * the log ties to no stack, or a log without one, keeps the job's own name, which
+ * counts as shared.
+ * @param {string} job
+ * @param {string} log
+ * @returns {string[]}
+ */
+export function stacksOf(job, log) {
+  const plain = log.replaceAll(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"), "");
+  const failures = [...plain.matchAll(/ FAIL +(.*)$/gm)].map((m) => m[1]);
+  const names = failures.map((f) => {
+    const stack = / > the (\w+) stack > /.exec(f)?.[1];
+    return stack ? `${job} (${stack})` : job;
+  });
+  return names.length ? [...new Set(names)] : [job];
+}
+
 /**
  * The newest run of every workflow.
  * @template {{ workflow_id: number, created_at: string }} R
@@ -149,6 +170,11 @@ export async function alarm(mode, run, { call, now = Date.now() }) {
       const batch = (await call(`/actions/runs/${r.id}/jobs?per_page=100&page=${page}`)).jobs;
       jobs.push(...batch);
       if (batch.length < 100) break;
+    }
+    for (const j of jobs.filter((x) => x.conclusion === "failure")) {
+      if (!EVERY_STACK.includes(`${r.name} / ${j.name}`)) continue;
+      const stacks = stacksOf(j.name, await call(`/actions/jobs/${j.id}/logs`));
+      jobs.splice(jobs.indexOf(j), 1, ...stacks.map((name) => ({ ...j, name })));
     }
     if (!jobs.some((j) => j.conclusion === "cancelled")) return jobs;
     const file = await call(`/contents/${r.path.split("@")[0]}?ref=${r.head_sha}`);
@@ -285,7 +311,7 @@ async function github(path, init) {
     body: init && JSON.stringify(init.json),
   });
   if (!res.ok) throw new Error(`${res.status} ${method} ${path}`);
-  return res.json();
+  return path.endsWith("/logs") ? res.text() : res.json();
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

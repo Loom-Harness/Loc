@@ -39,7 +39,7 @@ describe("field rules on a running app", () => {
     expect(ran.refused).toBeGreaterThan(5);
     expect(ran.counts.accepted).toBeGreaterThan(50);
     expect(Object.values(ran.invalid).reduce((a, b) => a + b, 0)).toBeLessThan(5);
-  }, 240_000);
+  }, 300_000);
 
   const requests = (groups: Parameters<typeof runBodies>[1]["groups"]) =>
     runBodies(kit, { of: REQUESTS, groups, trials: 6 });

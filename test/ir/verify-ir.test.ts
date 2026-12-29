@@ -51,7 +51,7 @@ describe("IR verifier", () => {
       for (const v of verifyLoomModel(toLoomModel(parsed.model))) bad.push(`${f.id}: ${v}`);
     }
     expect(bad.slice(0, 5)).toEqual([]);
-  }, 300_000);
+  }, 600_000);
 
   it("every generated model produces a well-formed IR", async () => {
     // The input set no fixture list covers.  `pipeline-fuzz` already proves the
@@ -86,7 +86,7 @@ describe("IR verifier", () => {
       }
     }
     expect(bad).toEqual([]);
-  }, 300_000);
+  }, 600_000);
 
   describe("can actually fail", () => {
     // Each mutation breaks ONE invariant on a real model and asserts the

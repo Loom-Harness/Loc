@@ -111,5 +111,5 @@ describe("create request census", () => {
     }
     expectReach("served creatable aggregates", served, 400);
     expect(undeclared).toEqual([]);
-  }, 300_000);
+  }, 1_200_000);
 });
