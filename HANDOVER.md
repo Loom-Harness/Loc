@@ -54,6 +54,8 @@ needed unless someone asks for it.
   `declaredAs` on the renamed event. Dispatch, outbox and inbox then need no emitter change, and the
   stored type is one word instead of `Sales.Placed`: say so to the coordinator, since the rule sent
   spells it with a dot. If `SalesPlaced` is itself declared, refuse, as above.
+  Decided by the coordinator on 29 December: the stored type stays `Sales.Placed`, so what is stored
+  takes the dotted name, not the renamed event's.
 - Places that must read `declaredAs`: the stream `type` in `repository-eventsourced-builder.ts`,
   `emit/mikroorm-event-sourced.ts`, `event-stream-read.ts`, `emit/stored-event.ts`; the envelope type in
   `emit/channels.ts`; the bare rows from before the clash in `workflow/outbox.ts` (`reviveRelayed`,
