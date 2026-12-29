@@ -158,9 +158,8 @@ function* standing(within: Unit): Generator<Unit> {
 
 /** `row` as what `u` keeps of `table` under `id`. */
 function hold(u: Unit, table: string, id: string, row: unknown): void {
-  let rows = u.kept.get(table);
-  if (rows === undefined) u.kept.set(table, (rows = new Map()));
-  rows.set(id, row);
+  const rows = u.kept.get(table) ?? new Map<string, unknown>();
+  u.kept.set(table, rows.set(id, row));
 }
 
 /** `u`, or the transaction that took its place. */
