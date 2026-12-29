@@ -60,7 +60,8 @@ import { isDerivedGate } from "../../util/op-gates.js";
 //                               parameter — the same state-machine shape spelled
 //                               in the body (`precondition status == Open;
 //                               status := Resolved`), i.e. exactly what a `when`
-//                               may say.
+//                               may say.  Reading it through a `function` or
+//                               `derived` of the aggregate counts the same.
 //
 // A `precondition` over OTHER fields only, or one that compares the field with
 // an argument (`precondition stockLevel >= qty`), validates the call's inputs
@@ -90,7 +91,7 @@ import type {
   OperationIR,
   StmtIR,
 } from "../../types/loom-ir.js";
-import { walkExprDeep, walkStmtsDeep } from "../../util/walk.js";
+import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** The `update` operation `crud` synthesised on this aggregate, if any.
@@ -120,22 +121,42 @@ function assignedFieldNames(statements: readonly StmtIR[]): Set<string> {
 }
 
 /** True when `e` is a pure state predicate over the field `fName` — it reads
- *  that field and no operation parameter (the shape `when` itself requires). */
-function isStateGateOn(e: ExprIR, fName: string): boolean {
+ *  that field and no operation parameter (the shape `when` itself requires).  A
+ *  read inside a `function` or a `derived` of the aggregate that `e` uses counts:
+ *  `precondition isMutable()` gates the field as `precondition status == Draft`
+ *  does.  A function's own parameters are not the operation's; what the
+ *  operation passes for them is in `e`. */
+function isStateGateOn(e: ExprIR, fName: string, agg: EnrichedAggregateIR): boolean {
   let readsField = false;
   let readsParam = false;
-  walkExprDeep(e, (x) => {
+  const followed = new Set<string>();
+  const read = (x: ExprIR, inOperation: boolean): void => {
+    if (x.kind === "call" && x.callKind === "function") {
+      const fn = agg.functions.find((c) => c.name === x.name);
+      if (!fn || followed.has(fn.name)) return;
+      followed.add(fn.name);
+      const inner = (y: ExprIR): void => read(y, false);
+      if ("expr" in fn.body) walkExprDeep(fn.body.expr, inner);
+      else for (const s of fn.body.stmts) walkStmtExprsDeep(s, inner);
+      return;
+    }
     if (x.kind !== "ref") return;
     if (x.refKind === "this-prop" && x.name === fName) readsField = true;
-    if (x.refKind === "param") readsParam = true;
-  });
+    if (x.refKind === "param" && inOperation) readsParam = true;
+    if (x.refKind === "this-derived" && !followed.has(x.name)) {
+      followed.add(x.name);
+      const derived = agg.derived.find((d) => d.name === x.name);
+      if (derived) walkExprDeep(derived.expr, (y) => read(y, false));
+    }
+  };
+  walkExprDeep(e, (x) => read(x, true));
   return readsField && !readsParam;
 }
 
 type Gate = "requires" | "when" | "precondition";
 
 /** Which gate on `op` guards the transition of `fName`, if any — see SCOPE. */
-function gateKind(op: OperationIR, fName: string): Gate | undefined {
+function gateKind(op: OperationIR, fName: string, agg: EnrichedAggregateIR): Gate | undefined {
   if (op.statements.some((s) => s.kind === "requires" && !isDerivedGate(s))) {
     return "requires";
   }
@@ -143,7 +164,7 @@ function gateKind(op: OperationIR, fName: string): Gate | undefined {
   let pre = false;
   for (const s of op.statements) {
     walkStmtsDeep(s, (x) => {
-      if (x.kind === "precondition" && isStateGateOn(x.expr, fName)) pre = true;
+      if (x.kind === "precondition" && isStateGateOn(x.expr, fName, agg)) pre = true;
     });
   }
   return pre ? "precondition" : undefined;
@@ -171,7 +192,7 @@ export function validateUpdateGateSuggestions(
           for (const op of agg.operations) {
             if (op === update || op.visibility === "private") continue;
             if (!assignedFieldNames(op.statements).has(f.name)) continue;
-            const gate = gateKind(op, f.name);
+            const gate = gateKind(op, f.name, agg);
             if (gate) {
               hit = { op, gate };
               break;

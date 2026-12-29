@@ -698,7 +698,8 @@ fix — it drops the field from the update surface while leaving the operation
 free to assign it (see [`auth.md`](auth.md) → "Guarded state transitions").
 The same holds for a `when`-gated transition (`operation close() when status ==
 Resolved { status := Closed }`) and for a `precondition` that reads the field it
-assigns (and no operation parameter).  Loom raises the warning `loom.update-gate-suggestion` when it sees any
+assigns (and no operation parameter), directly or through a `function` or
+`derived` of the aggregate.  Loom raises the warning `loom.update-gate-suggestion` when it sees any
 of these shapes (a counted warning, never an error); `managed = <default>`
 additionally keeps the field off `create` (see [`language.md`](language.md) →
 "Field access modifiers").
