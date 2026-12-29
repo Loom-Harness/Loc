@@ -429,6 +429,12 @@ export const messages = {
     `${p.owner}: ${p.first} and ${p.second} are both stored in column '${p.column}' of ` +
     `'${p.table}' — Postgres keeps the first 63 bytes of a column's name, and the two differ ` +
     `only after them. Shorten a field.`,
+  "loom.column-name-collision#subtypes": (
+    p: Record<"root" | "field" | "first" | "firstType" | "second" | "secondType", unknown>,
+  ) =>
+    `'${p.field}' is '${p.firstType}' in '${p.first}' and '${p.secondType}' in '${p.second}', and both ` +
+    `are stored in the shared table of '${p.root}', where one field name is one column. Rename one of the ` +
+    `fields, or store the subtypes in tables of their own (\`inheritanceUsing: { ${p.root}: ownTable }\`).`,
   "loom.persisted-table-collision": (p: {
     ctx: unknown;
     first: unknown;

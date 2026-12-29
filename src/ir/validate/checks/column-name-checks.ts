@@ -9,6 +9,10 @@
 // that creates it twice, or one member that reads the other's value, so the pair
 // is refused and both are named.
 //
+// The subtypes of one shared table may declare the same field, which is then one
+// column.  A column has one type and one target, so the field must be stored the
+// same way in each of them.
+//
 // The names are asked for as the deployable that hosts the context names them.
 // `test/ir/column-name-collision.test.ts` holds the columns listed here against
 // the ones the migration builder derives.
@@ -36,6 +40,7 @@ import type {
   EnrichedBoundedContextIR,
   EnrichedLoomModel,
   FieldIR,
+  TypeIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
 import {
@@ -47,6 +52,7 @@ import {
 } from "../../util/column-name.js";
 import { directParentName } from "../../util/containment-parent.js";
 import { isTphBase, isTphConcrete, tphConcretesOf } from "../../util/inheritance.js";
+import { typeLabel } from "../../util/type-label.js";
 import { valueCollectionsFor } from "../../util/value-collections.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -116,8 +122,12 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
     if (!isTphConcrete(agg, pool)) {
       const shared = isTphBase(agg, pool);
       // A subtype's fields sit in its root's table.  Two subtypes that declare the
-      // same name share its column by design.
-      const fields = [agg, ...(shared ? tphConcretesOf(agg, pool) : [])].flatMap((a) => a.fields);
+      // same name share its column by design; a list has none to share.
+      const fields = shared
+        ? [agg, ...tphConcretesOf(agg, pool)]
+            .flatMap((a) => a.fields)
+            .filter((f) => storedColumns(f, ctx, "tables").length > 0)
+        : agg.fields;
       const own = fields.filter((f, i) => fields.findIndex((g) => g.name === f.name) === i);
       out.push({
         table: tableNameFor(agg.name),
@@ -188,6 +198,43 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
   return out;
 }
 
+/** Two declarations of one field name in a shared table that are not stored alike. */
+interface SplitField {
+  readonly root: EnrichedAggregateIR;
+  readonly field: string;
+  readonly first: { readonly agg: string; readonly type: TypeIR };
+  readonly second: { readonly agg: string; readonly type: TypeIR };
+}
+
+function splitFieldsOf(ctx: EnrichedBoundedContextIR): SplitField[] {
+  const out: SplitField[] = [];
+  /** How the field is stored; empty for a list, which has tables of its own. */
+  const stored = (f: FieldIR): string =>
+    storedColumns(f, ctx, "tables")
+      .map((c) => `${c.column} ${JSON.stringify(c.columnType)} ${storedValue(c)}`)
+      .join("\n");
+  for (const root of ctx.aggregates.filter((a) => isTphBase(a, ctx.aggregates))) {
+    const seen = new Map<string, { agg: string; type: TypeIR; stored: string }>();
+    for (const agg of [root, ...tphConcretesOf(root, ctx.aggregates)]) {
+      for (const f of agg.fields) {
+        const own = { agg: agg.name, type: f.type, stored: stored(f) };
+        const first = seen.get(f.name);
+        if (own.stored === "" || first?.stored === own.stored) continue;
+        if (first === undefined) seen.set(f.name, own);
+        else out.push({ root, field: f.name, first, second: own });
+      }
+    }
+  }
+  return out;
+}
+
+/** What a column's type leaves open: the row a reference names, and the values an
+ *  enum's check admits. */
+function storedValue(c: { readonly type: TypeIR; readonly home?: string }): string {
+  if (c.type.kind === "id") return `${c.type.context ?? c.home ?? ""}.${c.type.targetName} id`;
+  return c.type.kind === "enum" ? c.type.name : "";
+}
+
 export function validateColumnNameCollisions(
   loom: EnrichedLoomModel,
   diags: LoomDiagnostic[],
@@ -196,6 +243,22 @@ export function validateColumnNameCollisions(
     const hosts = contextHosts(sys);
     for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
       const host = sys.deployables.find((d) => d.name === hosts.get(ctx.name));
+      for (const s of withColumnNaming(columnNamingOf(host), () => splitFieldsOf(ctx))) {
+        diags.push({
+          severity: "error",
+          code: "loom.column-name-collision",
+          message: diagMessage("loom.column-name-collision#subtypes", {
+            root: s.root.name,
+            field: s.field,
+            first: s.first.agg,
+            firstType: typeLabel(s.first.type),
+            second: s.second.agg,
+            secondType: typeLabel(s.second.type),
+          }),
+          source: `${ctx.name}/${s.second.agg}`,
+          origin: ctx.aggregates.find((a) => a.name === s.second.agg)?.origin,
+        });
+      }
       for (const t of withColumnNaming(columnNamingOf(host), () => tableColumnsOf(ctx))) {
         const first = new Map<string, Column>();
         for (const c of t.columns) {
