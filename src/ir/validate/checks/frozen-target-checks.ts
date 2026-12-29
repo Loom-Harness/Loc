@@ -527,6 +527,25 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "call:gatedOperation@body": {
+    label: "a call of an operation that has a `requires` or reads the caller",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "stmts" || (b.kind !== "operation" && b.kind !== "create")) return;
+        const judges =
+          b.stmts.some((s) => s.kind === "requires" && s.calledOp !== undefined) ||
+          operationCallsIn(b.stmts).some((c) => c.called !== undefined);
+        if (!b.aggregate || b.alias || !judges) return;
+        uses.push({
+          what: `'${b.aggregate.name}.${b.decl.name}'`,
+          source: `${ctx.name}/${b.aggregate.name}`,
+          origin: b.decl.origin,
+        });
+      });
+      return uses;
+    },
+  },
   "call:guardedOp@body": {
     label: "a call to an operation whose gate reads a repository through `exists`",
     backend: (ctx) =>
@@ -1627,25 +1646,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         }
       });
       return [...uses.values()];
-    },
-  },
-  "call:gatedOperation@body": {
-    label: "a call of an operation that has a `requires` or reads the caller",
-    backend: (ctx) => {
-      const uses: ConstructUse[] = [];
-      eachContextBody(ctx, {}, (b) => {
-        if (b.form !== "stmts" || (b.kind !== "operation" && b.kind !== "create")) return;
-        const judges =
-          b.stmts.some((s) => s.kind === "requires" && s.calledOp !== undefined) ||
-          operationCallsIn(b.stmts).some((c) => c.called !== undefined);
-        if (!b.aggregate || b.alias || !judges) return;
-        uses.push({
-          what: `'${b.aggregate.name}.${b.decl.name}'`,
-          source: `${ctx.name}/${b.aggregate.name}`,
-          origin: b.decl.origin,
-        });
-      });
-      return uses;
     },
   },
   "stmt:for@body": {

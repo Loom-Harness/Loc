@@ -335,7 +335,7 @@ function handingCaller(
 }
 
 /** `agg` with the `requires` of every operation a body of it calls judged. */
-export function applyCalledGates<A extends AggregateIR>(agg: A): A {
+function applyCalledGates<A extends AggregateIR>(agg: A): A {
   const bodies = [...agg.operations, ...agg.creates];
   if (!bodies.some((op) => op.statements.some((s) => callsOf(s).length > 0))) return agg;
   const eventSourced = agg.persistedAs === "eventLog";

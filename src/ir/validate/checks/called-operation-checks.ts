@@ -21,11 +21,11 @@
 //       a gate judged at the call, or one that reads an argument, is not part of what `can` answers
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { operationCallsIn } from "../../plan/called-operations.js";
+import { canLeavesOutCalled, operationCallsIn } from "../../plan/called-operations.js";
 import type { BoundedContextIR, ExprIR } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { readsRepository } from "../../util/in-app-exists.js";
-import { gateReadsParam, isPermissionQueryOp, operationGates } from "../../util/op-gates.js";
+import { operationGates } from "../../util/op-gates.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -119,13 +119,7 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
           }),
           ...at,
         });
-      } else if (
-        isPermissionQueryOp(caller) &&
-        (judged ||
-          operationGates(caller).some(
-            (g) => g.calledOp === name && (gateReadsParam(g) || readsRepository(g.expr)),
-          ))
-      ) {
+      } else if (canLeavesOutCalled(caller, name, judged)) {
         told.add(name);
         diags.push({
           severity: "warning",

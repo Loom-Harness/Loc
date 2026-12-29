@@ -46,7 +46,7 @@ function doorOf(b: Body): CallDoor | undefined {
   }
 }
 
-export function knownPrincipals(sys: SystemIR): ReadonlyMap<string, KnownPrincipal> {
+function knownPrincipals(sys: SystemIR): ReadonlyMap<string, KnownPrincipal> {
   const unknown = new Set(
     [sys.user && principalIdField(sys.user), sys.tenancy?.claimField, "operatingTenant"].filter(
       (c): c is string => typeof c === "string",

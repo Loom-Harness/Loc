@@ -2,7 +2,14 @@
 // the call (`CalledOperation.judged`, placed by `src/ir/enrich/called-gates.ts`).
 
 import type { AggregateIR, OperationIR, StmtIR } from "../types/loom-ir.js";
-import { operationBody, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
+import { readsRepository } from "../util/in-app-exists.js";
+import {
+  gateReadsParam,
+  isPermissionQueryOp,
+  operationBody,
+  operationGates,
+  type RequiresStmtIR,
+} from "../util/op-gates.js";
 import { callsOf, mayEnd, type OpCall } from "../util/operation-calls.js";
 
 /** Every call of a sibling operation in `body`, at any depth. */
@@ -57,3 +64,12 @@ export function operationsJudgedAtCall(
     ),
   );
 }
+
+/** Whether `can <caller>()` answers without a gate of the operation `name` it calls: one judged
+ *  at the call, or one ahead of the body that reads an argument or looks up a row. */
+export const canLeavesOutCalled = (caller: OperationIR, name: string, judged: boolean): boolean =>
+  isPermissionQueryOp(caller) &&
+  (judged ||
+    operationGates(caller).some(
+      (g) => g.calledOp === name && (gateReadsParam(g) || readsRepository(g.expr)),
+    ));
