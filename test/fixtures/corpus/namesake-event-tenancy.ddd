@@ -10,7 +10,7 @@ system NamesakeEvents {
 
   subdomain Archive {
     context Old has handlers {
-      aggregate Plan is optimisticallyConcurrent has crud { title: string }
+      aggregate Plan is optimisticallyConcurrent { title: string }
       published event PlanNoted { plan: Plan id, title: string, pay: int }
       published event Posted is tenantOwned {
         title: string
