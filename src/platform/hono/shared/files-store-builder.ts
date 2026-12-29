@@ -463,6 +463,8 @@ export function buildFilesStore(o: FilesStoreOptions): string {
             "      // the read finds nothing; read the other way round, a file deleted in",
             "      // between would be taken.",
             `      const late = as === "uploader" && (await ${records}.run((db) => ${T.uploadExpired}(db, file.key))) && !(await isHeld(work, file.key));`,
+            "      // A copy of a file whose row may go before this save ends.",
+            `      if (as === "row") await ${records}.run((db) => ${T.uploadCopied}(db, file.key));`,
             `      if (as !== null && !late) facts = (await ${get}(file.key)) ?? undefined;`,
             "      // The writer's own upload, but too old to take, or deleted for its age.",
             '      if (as === "uploader" && !facts) {',

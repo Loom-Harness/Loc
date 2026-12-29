@@ -46,6 +46,24 @@ export const VUE = {
 export const queryHooks = (queryPackage: string) =>
   named(queryPackage, ["useQuery", "useMutation", "useQueryClient"]);
 
+/** The React translation function. */
+export const T = ref(tsNamed("~/src/i18n", "t"));
+
+/** What React's sign-in guard takes from the app. */
+export const GATE = {
+  ...named(CLIENT, ["onSessionEnd", "pageUser"]),
+  ...named("~/src/lib/read-failure", ["ReadFailure", "isServerFailure"]),
+  ...named("~/src/lib/tenant", ["keepTenantFor"]),
+  ...named("~/src/auth/own-stores", ["openOwnStores", "openVisitorStores"]),
+};
+export const gateSlots = (): string =>
+  [
+    tsImportSlot("~/src/i18n"),
+    tsImportSlot("~/src/lib/read-failure", { order: ["ReadFailure"] }),
+    tsImportSlot("~/src/lib/tenant"),
+    tsImportSlot("~/src/auth/own-stores"),
+  ].join("\n");
+
 export const clientSlot = (): string => tsImportSlot(CLIENT);
 export const writeSlot = (): string => tsImportSlot(WRITE);
 

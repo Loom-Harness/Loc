@@ -1,18 +1,17 @@
 // Auto-generated.
-import React from "react";
+{{{importFrom "react"}}}
 // Named import — React 19's react-dom no longer re-exports the
 // client APIs through its default namespace.
-import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "{{routerPackage}}";
-import { {{#if routeReads}}MutationCache, {{/if}}QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "sonner";
+{{{importFrom "react-dom/client"}}}
+{{{importFrom "react-router"}}}
+{{{importFrom "@tanstack/react-query"}}}
+{{{importFrom "sonner"}}}
 import "./globals.css";
-import App from "./App";
-import { ApiError } from "./api/client";
-{{#if authUi}}import { AuthGate } from "./auth/AuthGate";
-{{/if}}import { ErrorBoundary } from "./ErrorBoundary";
-{{#if i18nEnabled}}import { getLocale, subscribe, t } from "./i18n";
-{{/if}}
+{{{importFrom "../App"}}}
+{{{importFrom "../api/client"}}}
+{{{importFrom "../auth/AuthGate"}}}
+{{{importFrom "../ErrorBoundary"}}}
+{{{importFrom "../i18n"}}}
 {{#if routeReads}}// A route read (`src/api/routes.ts`) can show any aggregate's data, so every
 // write that succeeds refetches the ones on screen.
 const queryClient: QueryClient = new QueryClient({

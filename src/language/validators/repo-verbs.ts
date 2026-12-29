@@ -54,6 +54,7 @@ import {
   type RepoVerbPosition,
   repositoryVerb,
 } from "../../util/repository-contract.js";
+import { contextMembers } from "../builtin-libraries.js";
 import { isFactoryMember } from "../factory-call.js";
 import {
   type Aggregate,
@@ -96,11 +97,12 @@ function contextOf(node: AstNode): { ctx: BoundedContext; inTest: boolean } | un
   return ctx ? { ctx, inTest: test !== undefined } : undefined;
 }
 
-/** Is `name` a repository receiver at `node`? */
+/** Is `name` a repository receiver at `node`?  A built-in aggregate's counts where the
+ *  context has it. */
 function isRepoReceiver(name: string, node: AstNode): BoundedContext | undefined {
   const where = contextOf(node);
   if (!where) return undefined;
-  const hit = where.ctx.members.some(
+  const hit = contextMembers(where.ctx).some(
     (m) => (isRepository(m) || (where.inTest && isAggregate(m))) && m.name === name,
   );
   return hit ? where.ctx : undefined;
@@ -433,7 +435,11 @@ export function checkRepoVerbs(model: Model, accept: ValidationAcceptor): void {
           node: s,
           code: "loom.repo-all-arg",
         });
-      } else checkCall(ctx, receiver, s, accept);
+      } else {
+        // The author wrote the aggregate's name; the macro layer put the repository's.
+        const written = (node.head as { $sourceName?: string }).$sourceName ?? receiver;
+        checkCall(ctx, written, s, accept);
+      }
     }
   }
 }

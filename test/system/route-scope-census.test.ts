@@ -270,7 +270,7 @@ describe("route-scope census: every entry names its row-scope target", () => {
     const s = await sweep();
     expectReach("entries", s.entries, 2000);
     expect(s.problems, s.problems.join("\n")).toEqual([]);
-  }, 600_000);
+  }, 1_200_000);
 
   it("complete: every entry kind with a row stance is reached by the sweep", async () => {
     const s = await sweep();

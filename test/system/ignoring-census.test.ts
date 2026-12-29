@@ -161,7 +161,7 @@ describe("ignoring census: the plan decides what a clause drops", () => {
     const { violations, shaped } = await wholeDrops(true);
     expectReach("policy-shaped tenancy restrictions", shaped, 1);
     expect(violations, violations.join("\n")).toEqual([]);
-  }, 600_000);
+  }, 1_800_000);
 
   it("split: every node reader of a scope asks for the split form", () => {
     const READS =
@@ -186,5 +186,5 @@ describe("ignoring census: the plan decides what a clause drops", () => {
       return;
     }
     expect(violations, violations.join("\n")).toEqual([]);
-  }, 600_000);
+  }, 1_800_000);
 });

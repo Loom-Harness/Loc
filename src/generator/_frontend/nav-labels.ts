@@ -39,15 +39,16 @@ export interface NavLabelSpelling {
 
 /** `t(key, message)` — the generated runtime's call, shared by every JS
  *  frontend (the same shape `_frontend/shell-chrome.ts` emits for chrome). */
-function call(key: string, message: string): string {
-  return `t(${JSON.stringify(key)}, ${JSON.stringify(message)})`;
+function call(key: string, message: string, t = "t"): string {
+  return `${t}(${JSON.stringify(key)}, ${JSON.stringify(message)})`;
 }
 
 /** React + Svelte — JSX-shaped single braces. */
-export const JSX_NAV_LABELS: NavLabelSpelling = {
-  text: (key, message) => `{${call(key, message)}}`,
-  attr: (attrName, key, message) => `${attrName}={${call(key, message)}}`,
-};
+export const jsxNavLabels = (t?: string): NavLabelSpelling => ({
+  text: (key, message) => `{${call(key, message, t)}}`,
+  attr: (attrName, key, message) => `${attrName}={${call(key, message, t)}}`,
+});
+export const JSX_NAV_LABELS = jsxNavLabels();
 
 /** Vue — a mustache in text position, a bound `:attr` (single-quoted, since the
  *  `t()` call carries double quotes) in attribute position. */

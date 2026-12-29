@@ -98,7 +98,7 @@ function deriveContext(
     const stored = target && loweredAggregate(target).writeScopeFilter;
     if (stored) {
       DERIVED.set(expr, expr.where);
-      expr.where = and(expr.where, rebindThis(stored, expr));
+      expr.where = and(expr.where, rebindThis(stored, expr, ctx.name));
     }
   });
   if (!any) return;
@@ -114,10 +114,11 @@ function deriveContext(
         const list = byRepo.get(repo.name) ?? [];
         const draft = existsFind("", x, target);
         if (!draft) continue;
+        const filter = draft.find.filter && movedTo(owner.name, draft.find.filter, ctx.name);
         const derived = {
           ...draft,
           find: named(
-            draft.find,
+            { ...draft.find, filter },
             [matchedName(x, target), `findFor${host.name}${pascal(op.name)}`],
             [...repo.finds, ...list],
           ),
@@ -379,10 +380,23 @@ function typeOf(e: ExprIR): TypeIR | undefined {
   }
 }
 
+/** `p`, written in context `from`, as context `to` holds it: an `exists` over
+ *  another context names it, one over `to` itself names none. */
+function movedTo(to: string, p: ExprIR, from: string): ExprIR {
+  if (from === to) return p;
+  const go = (e: ExprIR): ExprIR => {
+    const moved = mapExprChildren(e, go);
+    if (moved.kind !== "exists") return moved;
+    const { context = from, ...rest } = moved;
+    return context === to ? rest : { ...rest, context };
+  };
+  return go(p);
+}
+
 /** `p`, written in the quantified aggregate's context, with its `this` (and bare
- *  fields) rebound to the quantified row, for the body `x` stands in: an
- *  `exists` of `p` over its own context names that context there. */
-function rebindThis(p: ExprIR, x: ExistsIR): ExprIR {
+ *  fields) rebound to the quantified row, for the body `x` stands in, in context
+ *  `here`. */
+function rebindThis(p: ExprIR, x: ExistsIR, here: string): ExprIR {
   const from = x.context === undefined ? {} : { context: x.context };
   const rowType: TypeIR = {
     kind: "entity",
@@ -398,8 +412,7 @@ function rebindThis(p: ExprIR, x: ExistsIR): ExprIR {
     receiverType: rowType,
     memberType: { kind: "id", targetName: x.aggregate, ...from },
   };
-  const go = (written: ExprIR): ExprIR => {
-    const e: ExprIR = written.kind === "exists" ? { ...from, ...written } : written;
+  const go = (e: ExprIR): ExprIR => {
     // `deny write`: no row is writable.  Spelled as a test of the row (its
     // never-null key) because a query predicate must test a column — a bare
     // `false` is not one.
@@ -428,7 +441,7 @@ function rebindThis(p: ExprIR, x: ExistsIR): ExprIR {
     // the rebinding recurses into it too.
     return mapExprChildren(e, go);
   };
-  return go(p);
+  return go(movedTo(here, p, x.context ?? here));
 }
 
 function and(l: ExprIR, r: ExprIR): ExprIR {

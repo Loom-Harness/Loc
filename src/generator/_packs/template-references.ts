@@ -8,7 +8,7 @@
 
 import Handlebars from "handlebars";
 import { ref } from "../_imports/symbol.js";
-import { tsClause } from "../_imports/ts.js";
+import { tsClause, tsImportLine, tsImportSlot } from "../_imports/ts.js";
 import type { ImportSpec } from "./loader.js";
 
 /** A module as an emitter names it from one hop under `src/` (`../api/order`),
@@ -25,10 +25,47 @@ export const clauseRef = (from: string, clause: string): string =>
 export const clauseLocal = (clause: string): string =>
   clause.replace(/^type /, "").replace(/^.* as /, "");
 
-/** The templates that hold references: the ones a page's or component's file is
- *  assembled from.  A frame renders into `App.tsx`, a template itself. */
+/** The templates that hold references: the ones a page, a component or the app
+ *  shell is assembled from, and the shell and the entry themselves. */
 export const holdsReferences = (name: string): boolean =>
-  /^(primitive|field-input|form)-/.test(name) && !/^primitive-(sub)?frame$/.test(name);
+  /^(primitive|field-input|form)-/.test(name) || /^(realtime-toast|app-shell|main)$/.test(name);
+
+const HEADER_OPEN = "\uE006";
+const HEADER_CLOSE = "\uE007";
+const HEADER_LINE = new RegExp(`^${HEADER_OPEN}(.*)${HEADER_CLOSE}\n`, "gm");
+
+/** The line of a whole-file template that imports from `from`: `pack.json` lists
+ *  the names, and the ones the file writes are imported.  Where the templates hold
+ *  references this is the finalizer's slot; elsewhere `writeHeader` fills it. */
+export function headerLine(
+  template: string,
+  specs: readonly ImportSpec[],
+  from: string,
+  references: boolean,
+): string {
+  const spec = specs.find((s) => s.from === from);
+  if (spec === undefined)
+    throw new Error(`design pack: imports["${template}"] in pack.json names no "${from}"`);
+  if (!references) return `${HEADER_OPEN}${JSON.stringify(spec)}${HEADER_CLOSE}`;
+  return tsImportSlot(rootModule(from), {
+    order: spec.named.map((clause) => tsClause(from, clause).name!),
+    exclusive: true,
+    withDefault: true,
+  });
+}
+
+/** `text` with the header lines of a pack that spells plain names: each with the
+ *  names the file says. */
+export function writeHeader(text: string): string {
+  if (!text.includes(HEADER_OPEN)) return text;
+  const said = new Set(text.replace(HEADER_LINE, "").match(/[\w$]+/g));
+  return text.replace(HEADER_LINE, (_line, json: string) => {
+    const { from, named } = JSON.parse(json) as ImportSpec;
+    const names = named.filter((clause) => said.has(clauseLocal(clause)));
+    // The shell and the entry stand in `src/`, one above the folders a page's modules are named from.
+    return names.length === 0 ? "" : `${tsImportLine(from.replace(/^\.\.\//, "./"), names)}\n`;
+  });
+}
 
 /** `source` parsed, its static text naming what `specs` declares by reference. */
 export function referencedTemplate(source: string, specs: readonly ImportSpec[]): hbs.AST.Program {

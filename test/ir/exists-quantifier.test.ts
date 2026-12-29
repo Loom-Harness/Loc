@@ -232,6 +232,48 @@ describe("exists quantifier", () => {
     expect(JSON.stringify(node)).toContain('"lit":"null"');
   });
 
+  // The gate of `A` takes over the write rule of `B.Card`, whose `CardShare` is foreign to
+  // `A`; the read behind the gate stands in `B`, where `CardShare` is not.
+  it("admits a `for write` over another context's shared aggregate", async () => {
+    const mayWrite = "exists Card for write as c where c.id == card";
+    const c = await codes(`
+      system S {
+        user { id: guid  tenantId: string }
+        auth { provider: keycloak }
+        subdomain D {
+          tenancy using Org
+          context T { aggregate Org { name: string } }
+          context A has multitenancy {
+            aggregate Doc {
+              card: B.Card id
+              create(card: B.Card id) requires ${mayWrite} { }
+            }
+          }
+          context B has multitenancy {
+            aggregate CardShare {
+              card: Card id
+              grantee: string
+              create(card: Card id, grantee: string) requires ${mayWrite} { }
+            }
+            aggregate Card { label: string }
+            policy {
+              allow write on Card as k where exists CardShare as s
+                where s.card == k.id && s.tenantId == k.tenantId && s.grantee == currentUser.tenantId
+            }
+          }
+        }
+        storage pg { type: postgres }
+        resource t { for: T, kind: state, use: pg }
+        resource a { for: A, kind: state, use: pg }
+        resource b { for: B, kind: state, use: pg }
+        deployable d {
+          platform: node  contexts: [T, A, B]  dataSources: [t, a, b]
+          tenant: user.tenantId  port: 4000
+        }
+      }`);
+    expect(c.filter((x) => /^loom\.(exists|policy|share)/.test(x))).toEqual([]);
+  });
+
   describe("a reference-collection membership inside the quantifier", () => {
     const host = (platform: string) => `
   storage a { type: postgres }

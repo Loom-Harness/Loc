@@ -1,0 +1,9 @@
+// `avg` over a column that is no number: Postgres has no `avg(boolean)`.
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Ticket has crud { queue: string  breached: bool }
+    projection BreachRate { rate: decimal
+      from Ticket as t
+      select rate = avg(t.breached) }
+  } }
+}

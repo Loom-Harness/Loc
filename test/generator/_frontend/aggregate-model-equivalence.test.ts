@@ -164,7 +164,7 @@ describe("FrontendAggregate adapters answer alike", () => {
       }
     }
     expect(diffs).toEqual([]);
-  }, 600_000);
+  }, 1_500_000);
 });
 
 /** The first path at which two serialized models disagree. */

@@ -311,7 +311,7 @@ declaration (a payload field is refused — see [Position](#position)):
 
 ```
 aggregate Order {
-  operation locate(): Order or NotFound { … }   # tagged Order | NotFound wire
+  operation locate(): Order or NotFound { … }   # tagged `Order or NotFound` wire
 }
 ```
 
@@ -458,7 +458,7 @@ position table is in
 
 | Code | Rejects |
 |---|---|
-| `loom.union-duplicate-variant` | A repeated variant (`string or string`, `payload F = A \| A`) — the discriminator must be unambiguous. It is the declared name, so `Billing.Total or Total` is refused too. |
+| `loom.union-duplicate-variant` | A repeated variant (`string or string`, `payload F = A or A`) — the discriminator must be unambiguous. It is the declared name, so `Billing.Total or Total` is refused too. |
 | `loom.union-variant-not-carrier` | A `slot` variant — every variant must be a carrier type. |
 | `loom.union-position` | An inline `or` union outside an operation return, or outside a `commandHandler` / `queryHandler` result, or a workflow `create` result with an `error` variant (a payload field included); a named union outside a workflow `create` parameter or a union variant. |
 | `loom.transport-type-position` | An event or payload record named as a type outside a transport boundary (a workflow `create`, a handler's contract, a union variant) — a stored field or a domain signature. |

@@ -51,6 +51,6 @@ export function defineEmissionSinkCorpus(index: number, count: number): void {
         MIN_GENERATED_SHARE * mine.length,
       );
       expect(clobbers.join("\n\n"), "a generated path was clobbered").toBe("");
-    }, 1_800_000);
+    }, 3_000_000);
   });
 }

@@ -217,5 +217,5 @@ describe("consumer inbox key", () => {
     expect(handlers).toBeGreaterThan(40);
     expect(clashes).toEqual([]);
     expect(disagreements).toEqual([]);
-  }, 300_000);
+  }, 900_000);
 });

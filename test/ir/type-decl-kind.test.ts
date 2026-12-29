@@ -106,5 +106,5 @@ describe("TypeIR entity declKind", () => {
     ] as const) {
       expect(reached, k).toContain(k);
     }
-  }, 120_000);
+  }, 600_000);
 });

@@ -62,9 +62,10 @@ export function buildWalkerPageObject(input: WalkerPageObjectInput): string {
   // body-shape-dependent — sorting yields a friendlier diff).
   const sortedTestids = [...testids].sort();
 
-  const lines: string[] = [];
-  lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import type { Page, Locator } from "@playwright/test";`);
+  const lines: string[] = [
+    "// Auto-generated.  Do not edit by hand.",
+    `import type { Page, Locator } from "@playwright/test";`,
+  ];
   lines.push("");
   lines.push(`export class ${className} {`);
   if (hasParams) {

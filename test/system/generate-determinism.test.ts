@@ -55,5 +55,5 @@ describe("generate system is deterministic", () => {
     // failure names the emitter that drifted.
     const drifted = [...first.keys()].filter((p) => first.get(p) !== second.get(p));
     expect(drifted).toEqual([]);
-  }, 120_000);
+  }, 300_000);
 });

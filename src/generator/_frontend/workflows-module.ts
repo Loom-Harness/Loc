@@ -139,9 +139,11 @@ export function buildWorkflowsApiModule(
   // (`request-names.ts`).  Collision-free model ⇒ `base === upperFirst(name)`.
   const { names } = scope;
   const hook = queryHooks(queryPackage);
-  const lines: string[] = [];
-  lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { z } from "zod";`, ...formTextSlots());
+  const lines: string[] = [
+    "// Auto-generated.  Do not edit by hand.",
+    `import { z } from "zod";`,
+    ...formTextSlots(),
+  ];
   lines.push(tsImportSlot(queryPackage), writeSlot(), clientSlot(), schemaSlot("moneySchema"));
   const deps = collectSchemaDeps(workflows, scope);
   lines.push(...deps.slots, "", tsDeclSlot(deps.decls, [""]));
