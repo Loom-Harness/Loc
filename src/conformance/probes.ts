@@ -58,6 +58,7 @@ import type {
 import { maskedHistoryFields } from "../ir/util/audit-history.js";
 import { valueObjectWire } from "../ir/util/response-wire.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
+import { tenantField } from "../ir/util/tenant-field.js";
 import { printGateExpr } from "../ir/util/ui-gate.js";
 import { walkExprDeep, walkWorkflowStmtChildren } from "../ir/util/walk.js";
 import {
@@ -974,6 +975,20 @@ class Generator {
     return this.asRegistryRow(this.principal(wants, "A"), aggregate, idVar);
   }
 
+  /** The caller that seeds the row `A` acts on.  It is `A`, except on the tenant
+   *  registry: there `A`'s tenant claim is the seeded row's id, which exists only
+   *  after the create, so an ordinary caller `S` seeds it. */
+  private acting(
+    aggregate: string,
+    wants: readonly Want[],
+  ): { seeder: "A" | "S"; principals: Record<string, PrincipalSpec> } {
+    const seeder = this.principal(wants, "A");
+    const actor = this.asRegistryRow(seeder, aggregate, "row_id");
+    return actor === seeder
+      ? { seeder: "A", principals: { A: actor } }
+      : { seeder: "S", principals: { S: seeder, A: actor } };
+  }
+
   private maskedFields(aggregate: string): { name: string; pred?: ExprIR }[] {
     const found = this.findAggregate(aggregate);
     if (!found) return [];
@@ -1237,7 +1252,8 @@ class Generator {
       statement: `tenancy: ${aggName} ${stance ?? entry.tenancy} under \`tenant: user.${this.tenantField}\``,
     };
     if (entry.kind === "create") {
-      if (stance !== "tenantOwned" || !this.tenantField) return;
+      const field = tenantField(owner.agg)?.name;
+      if (stance !== "tenantOwned" || !field) return;
       // The tenant column is stamped from the principal.  A server refuses a
       // body naming another tenant (RS-50), or ignores the field and writes the
       // caller's tenant, so the other tenant cannot read the row.  A refusal
@@ -1252,7 +1268,7 @@ class Generator {
         role: "attack",
         body: {
           ...(last.body as Json),
-          [this.tenantField]: this.membership ? "{{org:B}}" : "{{tenant:B}}",
+          [field]: this.membership ? "{{org:B}}" : "{{tenant:B}}",
         },
       };
       this.push({
@@ -2068,7 +2084,8 @@ class Generator {
       statement: `concurrency: ${owner.agg.name} — ${c.etag ? "a read sends an ETag" : "a write honours If-Match"}`,
     };
     const wants = this.grantAll(entry, this.createEntry(owner.agg.name));
-    const s = this.seed(owner.agg.name, "A", "row");
+    const { seeder, principals } = this.acting(owner.agg.name, wants);
+    const s = this.seed(owner.agg.name, seeder, "row");
     const readPath = rowPath(read).replace("{id}", `{{${s.idVar}}}`);
     if (c.etag) {
       this.push({
@@ -2076,7 +2093,7 @@ class Generator {
         tier: "oracle",
         entry,
         title: "a by-id read answers an ETag",
-        principals: { A: this.owner(owner.agg.name, wants), C: this.reader(owner.agg.name) },
+        principals: { ...principals, C: this.reader(owner.agg.name) },
         steps: [
           ...s.steps,
           {
@@ -2104,7 +2121,7 @@ class Generator {
       tier: "oracle",
       entry,
       title: "a write with a stale If-Match answers 409; a malformed one 400",
-      principals: { A: this.owner(owner.agg.name, wants), C: this.reader(owner.agg.name) },
+      principals: { ...principals, C: this.reader(owner.agg.name) },
       steps: [
         ...s.steps,
         {
@@ -2154,7 +2171,8 @@ class Generator {
     const schema = requestSchemaOf(this.a.openapi, this.op(entry));
     const props = (schema?.properties ?? {}) as Record<string, Json>;
     const wants = this.grantAll(entry, this.createEntry(owner.agg.name));
-    const s = this.seed(owner.agg.name, "A", "row");
+    const { seeder, principals } = this.acting(owner.agg.name, wants);
+    const s = this.seed(owner.agg.name, seeder, "row");
     const refs = new Set(
       this.rulesOf(entry).saves.flatMap((x) => x.references.map((r) => r.field)),
     );
@@ -2196,7 +2214,7 @@ class Generator {
       tier: "oracle",
       entry,
       title: "an update naming one field keeps the others",
-      principals: { A: this.owner(owner.agg.name, wants), C: this.reader(owner.agg.name) },
+      principals: { ...principals, C: this.reader(owner.agg.name) },
       steps: [
         ...s.steps,
         {

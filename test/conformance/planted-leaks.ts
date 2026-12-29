@@ -52,7 +52,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
       {
         file: "billing-api/invoice.routes.ts",
         find: "export const CreateInvoiceRequest = z.object({",
-        replace: "export const CreateInvoiceRequest = z.object({ tenantId: z.string().optional(),",
+        replace: "export const CreateInvoiceRequest = z.object({ tenant: z.string().optional(),",
       },
       {
         file: "billing-api/routes.ts",
@@ -66,13 +66,13 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
       },
       {
         file: "billing/invoice.ts",
-        find: 'tenantId: "",',
-        replace: 'tenantId: (input as { tenantId?: string }).tenantId ?? "",',
+        find: "tenant: (null as unknown as Ids.OrganizationId),",
+        replace: "tenant: (input as { tenant?: string }).tenant as Ids.OrganizationId,",
       },
       {
         file: "platform/audit-stamp.ts",
-        find: "tenantId: currentUser.operatingTenant }",
-        replace: "tenantId: row.tenantId || currentUser.operatingTenant }",
+        find: "tenant: currentUser.operatingTenant }",
+        replace: "tenant: row.tenant || currentUser.operatingTenant }",
         everywhere: true,
       },
     ],
