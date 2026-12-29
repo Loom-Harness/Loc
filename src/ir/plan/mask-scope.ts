@@ -5,6 +5,8 @@ import { storedEventField } from "../../util/builtin-aggregates.js";
 import {
   type BodyScope,
   entityNameOf,
+  type HiddenMember,
+  hiddenMember,
   type Label,
   labelOf,
   NOBODY,
@@ -79,11 +81,12 @@ function joined(same: FieldIR[]): FieldIR {
 /** What several declarations of one name hide, together. */
 function join(labels: readonly Label[]): Label {
   if (labels.length <= 1) return labels[0] ?? NONE;
-  const out = new Map<string, ExprIR>();
-  for (const [key, pred] of labels.flatMap((l) => [...l])) {
+  const out = new Map<string, HiddenMember>();
+  for (const [key, m] of labels.flatMap((l) => [...l])) {
     const other = out.get(key);
-    const both = other && [other, pred];
-    out.set(key, both ? (both.find(revealsToNobody) ?? conjoinPredicates(both)!) : pred);
+    const both = other && [other.unless, m.unless];
+    const unless = both && (both.find(revealsToNobody) ?? conjoinPredicates(both)!);
+    out.set(key, unless ? { ...m, unless } : m);
   }
   return out;
 }
@@ -182,7 +185,7 @@ export function maskScope(
       const label = redacted.size
         ? redacted
         : field
-          ? new Map(hidden ? [[key, hidden]] : [])
+          ? new Map(hidden ? [hiddenMember(holder.name, member, hidden)] : [])
           : labelOf(holder.derived?.find((d) => d.name === member)?.expr, {
               memberLabel: (o, m) => scope.memberLabel(o ?? holder.name, m),
               functionOf: (o, n) => scope.functionOf(o ?? holder.name, n),
@@ -202,7 +205,7 @@ export function maskScope(
           const held = f.type.kind === "optional" ? f.type.inner : f.type;
           const row = held.kind === "array" ? held.element : held;
           return [
-            ...(hidden ? [[`${e.name}.${f.name}`, hidden] as const] : []),
+            ...(hidden ? [hiddenMember(e.name, f.name, hidden)] : []),
             ...(row.kind === "valueobject" ? scope.contentOf(row.name) : []),
           ];
         }),
@@ -277,7 +280,10 @@ export function maskScope(
       return new Map(
         p.stateFields.map(({ name }) => {
           const seenWhen = labelled.get(name);
-          return [name, seenWhen ? new Map([[`${projection}.${name}`, seenWhen]]) : NONE] as const;
+          return [
+            name,
+            seenWhen ? new Map([hiddenMember(projection, name, seenWhen)]) : NONE,
+          ] as const;
         }),
       );
     },

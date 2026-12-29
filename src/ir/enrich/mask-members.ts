@@ -19,11 +19,13 @@ import {
   exprKey,
   type FlowScope,
   functionLabel,
+  hiddenMember,
   type Label,
   labelOf,
   type MaskSinks,
   NOBODY,
   partMemberKey,
+  revealing,
 } from "./mask-flow.js";
 
 const BOOL: TypeIR = { kind: "primitive", name: "bool" };
@@ -99,9 +101,8 @@ export function allMaskPredicates(agg: MaskSource, hides?: Hides): Map<string, E
 export function flowScope(agg: MaskSource, masks: ReadonlyMap<string, ExprIR>): FlowScope {
   return {
     memberLabel: (part, member) => {
-      const key = part === undefined ? member : partMemberKey(part, member);
-      const pred = masks.get(key);
-      return new Map(pred ? [[key, pred]] : []);
+      const pred = masks.get(part === undefined ? member : partMemberKey(part, member));
+      return new Map(pred ? [hiddenMember(part, member, pred)] : []);
     },
     functionOf: (part, name) =>
       (part === undefined ? agg : agg.parts?.find((p) => p.name === part))?.functions.find(
@@ -125,8 +126,7 @@ export function maskedMembersRead(
 /** The predicate a caller must satisfy to see what `fn`, a `function` of
  *  `agg`, answers; undefined when it reads nothing masked. */
 export function functionMask(agg: MaskSource, fn: FunctionIR): ExprIR | undefined {
-  const reads = functionLabel(fn, flowScope(agg, allMaskPredicates(agg)));
-  return conjoinPredicates([...reads.values()]);
+  return conjoinPredicates(revealing(functionLabel(fn, flowScope(agg, allMaskPredicates(agg)))));
 }
 
 /** The fact: every masked wire member of an aggregate → its effective read
@@ -152,7 +152,7 @@ export function maskedReadPredicates(agg: MaskSource, hides: Hides = masked): Ma
     for (const d of pending) {
       if (out.has(d.name)) continue;
       const reads = labelOf(d.expr, flowScope(agg, new Map([...parts, ...out])));
-      const pred = conjoinPredicates([...reads.values()]);
+      const pred = conjoinPredicates(revealing(reads));
       if (pred) {
         out.set(d.name, pred);
         changed = true;

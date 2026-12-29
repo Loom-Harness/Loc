@@ -31,6 +31,7 @@ import {
   conditionLabel,
   type FlowScope,
   heldBy,
+  hiddenMember,
   type Label,
   labelOf,
   NOBODY,
@@ -83,10 +84,10 @@ export interface MaskedRefusals {
 const NONE: Label = new Map();
 
 const masked = (l: Label): string[] =>
-  [...l].filter(([, pred]) => !revealsToNobody(pred)).map(([via]) => via);
+  [...l].filter(([, m]) => !revealsToNobody(m.unless)).map(([via]) => via);
 
 const secrets = (l: Label): string[] =>
-  [...l].filter(([, pred]) => revealsToNobody(pred)).map(([via]) => via);
+  [...l].filter(([, m]) => revealsToNobody(m.unless)).map(([via]) => via);
 
 /** A rule every save of an entity checks. */
 interface SavedRule {
@@ -146,7 +147,7 @@ function readsOf(scope: BodyScope, owner: string, exprs: readonly ExprIR[]): Rul
   const reading: FlowScope = {
     // `exposed(…)` accepts that a value is seen; the rule reads it all the same.
     unwaived: true,
-    memberLabel: (o, member) => new Map([[partMemberKey(o ?? owner, member), NOBODY]]),
+    memberLabel: (o, member) => new Map([hiddenMember(o ?? owner, member, NOBODY)]),
     functionOf(o, name) {
       const fn = scope.functionOf(o ?? owner, name);
       if (fn && "expr" in fn.body) look(fn.body.expr);

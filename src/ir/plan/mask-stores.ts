@@ -11,11 +11,15 @@
 import {
   conjunctsOf,
   exprKey,
+  type FieldRef,
   followFold,
   followStores,
+  type HiddenMember,
+  hiddenMember,
   type Label,
   type MaskStore,
   NOBODY,
+  partMemberKey,
   revealsToNobody,
 } from "../enrich/mask-flow.js";
 import { existsReadGates, exposedLookups, readGatesOf } from "../enrich/mask-gates.js";
@@ -242,7 +246,7 @@ export function maskedStores(
     const field = store.field === undefined ? undefined : scope.fieldOf(store.owner, store.field);
     // A field nobody reads takes any value.
     if (field && scope.keepsSecret(store.owner, field.name)) continue;
-    for (const [via, pred] of store.carried) {
+    for (const [via, { unless: pred }] of store.carried) {
       if (TAKES[store.exit] === "field" && carries(field, pred)) continue;
       if (store.snapshot && recordsRows(store.owner, store.field)) continue;
       const target = store.field === undefined ? store.owner : `${store.owner}.${store.field}`;
@@ -300,7 +304,7 @@ export function unservedLineageInputs(
       if (store.exit !== "field" || !field?.provenanced || isNeverRead(field)) continue;
       const target = `${store.owner}.${field.name}`;
       const listed = hidden === "never" ? [store.carried, store.named] : [store.named];
-      for (const [via, pred] of listed.flatMap((l) => [...(l ?? [])])) {
+      for (const [via, { unless: pred }] of listed.flatMap((l) => [...(l ?? [])])) {
         if (hidden === "masked" && (carries(field, pred) || store.carried.has(via))) continue;
         const leak = { target, unit: store.at ?? unit, via, hidden };
         out.set(JSON.stringify(leak), leak);
@@ -375,7 +379,7 @@ export function migrationCopies(loom: LoomModel): { stores: MaskedStore[]; expos
     if (taker.keepsSecret(to.owner, to.field)) continue;
     const field = taker.fieldOf(to.owner, to.field);
     const target = `${to.owner}.${to.field}`;
-    for (const [via, pred] of carried) {
+    for (const [via, { unless: pred }] of carried) {
       if (carries(field, pred)) continue;
       const secret = revealsToNobody(pred);
       const leak = { exit: "field", unit: source, target, via, carriable: true, secret } as const;
@@ -409,6 +413,15 @@ export interface LoggedInClear {
 const STREAM = "stream:";
 
 const isStreamKey = (key: string): boolean => key.startsWith(STREAM);
+
+const streamKey = (event: string, field: string): string =>
+  `${STREAM}${partMemberKey(event, field)}`;
+
+/** The event field a stream label names. */
+function streamed({ owner, member }: HiddenMember): FieldRef {
+  if (owner === undefined) throw new Error(`the event of the streamed field '${member}' is lost`);
+  return { owner, field: member };
+}
 
 /** The events, by key, whose fields a route answers to a reader, each with what it
  *  answers.  An event-sourced aggregate's stream (the events it folds) and the
@@ -485,7 +498,7 @@ function foldsInto(
       const from = [...carried].filter(([key]) => isStreamKey(key));
       if (from.length === 0) return;
       const at = `${owner}.${field}`;
-      const held = state.get(at) ?? new Map<string, ExprIR>();
+      const held = state.get(at) ?? new Map<string, HiddenMember>();
       if (from.some(([key]) => !held.has(key))) {
         state.set(at, new Map([...held, ...from]));
         grew = true;
@@ -494,8 +507,8 @@ function foldsInto(
       const secret = target?.access === "secret";
       if (!target || !(secret || fieldMask(target))) return;
       const hides = fieldMask(target);
-      for (const [key] of from) {
-        const [event = "", eventField = ""] = key.slice(STREAM.length).split(".");
+      for (const [, source] of from) {
+        const { owner: event, field: eventField } = streamed(source);
         const sources = eventsNamed(ctx, event).map((e) =>
           e.fields.find((f) => f.name === eventField),
         );
@@ -523,8 +536,9 @@ function foldsInto(
             const read =
               f.access !== "secret" &&
               (answered.get(heardKey(fold, ctx.name)) === "all" || !fieldMask(f));
-            const key = `${STREAM}${fold.event}.${f.name}`;
-            return [f.name, new Map(read ? [[key, NOBODY]] : [])] as const;
+            const [, source] = hiddenMember(fold.event, f.name, NOBODY);
+            const label = read ? [[streamKey(fold.event, f.name), source] as const] : [];
+            return [f.name, new Map(label)] as const;
           }),
       );
       followFold(fold, holder.name, arrives, scope, {
@@ -557,9 +571,7 @@ export function maskedStateLoggedInClear(
     leaks.push(...found.leaks);
     if (found.dropped.size === 0) continue;
     const through = new Set(
-      foldsInto(ctx, contexts, holder, true).leaks.map(
-        (l) => `${STREAM}${l.event}.${l.eventField}`,
-      ),
+      foldsInto(ctx, contexts, holder, true).leaks.map((l) => streamKey(l.event, l.eventField)),
     );
     for (const [e, waived] of found.dropped) {
       const keys = [...waived.keys()].filter(isStreamKey);
