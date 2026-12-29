@@ -4,13 +4,17 @@
 // the bare name may take the first namesake or the last one.
 //
 // The assertion is absence of a difference, over code no one fixture exercises at
-// run time.
+// run time.  Beside a context the app does host, its events have other names, which
+// are no TypeScript identifiers; there the assertion is that every file parses.
+//
+// `node scripts/namesake-sweep.mjs` asks both of the whole corpus.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { withNamesakeContext } from "../_helpers/namesake-context.js";
+import { withHostedNamesakes, withNamesakeContext } from "../_helpers/namesake-context.js";
 
 const CORPUS = path.resolve(__dirname, "../fixtures/corpus");
 
@@ -66,4 +70,35 @@ describe("an unhosted context full of namesakes", () => {
     const app = await appCode(source);
     expect([...app].filter(([f, text]) => beside.get(f) !== text).map(([f]) => f)).toEqual([]);
   }, 60_000);
+});
+
+/** Models whose events, tenants and streams reach every table keyed by an event. */
+const HOSTED = ["listener-cause", "namesake-event-tenancy", "policy-system-rule", "tenant-with"];
+
+describe("a hosted context full of namesakes", () => {
+  const cases = HOSTED.flatMap((fixture) =>
+    (["drizzle", "mikroorm"] as const).map((persistence) => [fixture, persistence] as const),
+  );
+  it.each(cases)(
+    "leaves the code of %s on %s well formed",
+    async (fixture, persistence) => {
+      const source = fs
+        .readFileSync(path.join(CORPUS, `${fixture}.ddd`), "utf8")
+        .replaceAll("__PLATFORM__", `node { persistence: ${persistence} }`);
+      for (const at of ["first", "last"] as const) {
+        const files = await generateSystemFiles(withHostedNamesakes(source, at)!);
+        const code = [...files].filter(([f]) => /\.tsx?$/.test(f));
+        expect(code.some(([, text]) => text.includes('"Zaa.'))).toBe(true);
+        const broken = code.filter(([f, text]) => {
+          const file = ts.createSourceFile(f, text, ts.ScriptTarget.Latest);
+          return (file as unknown as { parseDiagnostics: unknown[] }).parseDiagnostics.length > 0;
+        });
+        expect(
+          broken.map(([f]) => f),
+          `with the namesakes ${at}`,
+        ).toEqual([]);
+      }
+    },
+    60_000,
+  );
 });
