@@ -52,8 +52,6 @@ subdomain Sales {
 
       function isMutable(): bool = status == Draft
 
-      // `unitPrice` comes from the caller on purpose: a sales rep agrees it with
-      // the customer.  In a self-service shop, read it from the catalog instead.
       operation addLine(productRef: string, description: string, unitPrice: Money, qty: int) {
         precondition linesCanOnlyBeAddedToDraftOrders: isMutable()
         precondition quantityMustBePositive: qty > 0
@@ -124,7 +122,7 @@ subdomain Sales {
     aggregate Quote is optimisticallyConcurrent, has crud {
       reference: string
       customerId: Customer id
-      status: QuoteStatus immutable = Draft
+      status: QuoteStatus = Draft
       amount: Money
       probability: Percentage
       validUntil: datetime

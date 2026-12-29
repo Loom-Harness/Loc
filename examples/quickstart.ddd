@@ -12,7 +12,8 @@ system Acme {
         placedAt: datetime
         contains lines: OrderLine[]
 
-        derived itemCount: int = lines.sum(l => l.quantity)
+        derived total: Money =
+          Money { amount: lines.sum(l => l.subtotal.amount), currency: USD }
 
         invariant confirmedOrderMustHaveLines: lines.count > 0 when status == Confirmed
 
@@ -25,15 +26,18 @@ system Acme {
           emit OrderConfirmed { order: id, at: now() }
         }
 
-        operation addLine(productId: Products.Product id, qty: int) {
+        operation addLine(productId: Products.Product id, qty: int, price: Money) {
           precondition linesCanOnlyBeAddedToDraftOrders: isMutable()
           precondition quantityMustBePositive: qty > 0
-          lines += OrderLine { productId: productId, quantity: qty }
+          lines += OrderLine { productId: productId, quantity: qty, unitPrice: price }
         }
 
         entity OrderLine {
           productId: Products.Product id
           quantity: int
+          unitPrice: Money
+          derived subtotal: Money =
+            Money { amount: unitPrice.amount * quantity, currency: unitPrice.currency }
           invariant lineQuantityMustBePositive: quantity > 0
         }
       }
@@ -74,11 +78,11 @@ system Acme {
   test e2e "create and confirm an order" against api {
     let prod = CatalogApi.createProduct(sku: "W-1", price: { amount: money("5.0"), currency: USD })
     let ord  = SalesApi.createOrder(customerId: "c-1", status: Draft, placedAt: "2024-01-01T00:00:00Z")
-    SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3)
+    SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: USD })
     SalesApi.confirmOrder(id: ord.id)
     let read = SalesApi.getOrderById(id: ord.id)
     expect(read.status).toBe(Confirmed)
-    expect(read.itemCount).toBe(3)
+    expect(read.lines.length).toBe(1)
   }
 }
 

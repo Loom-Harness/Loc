@@ -53,6 +53,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | A unique index | `unique (sku)` on the aggregate (not yet on `shape: document`, #7451) |
 | An index for a filter | `index: [Order.buyer]` on the context's `resource … kind: state`; the parser suggests it |
 | `[Authorize(Roles = "Admin")]` | `permissions { ordersAdmin }` in the subdomain + `policy IsAdmin(): bool = currentUser.permissions.contains(permissions.ordersAdmin)` + `requires IsAdmin()` |
+| `has crud` on an aggregate with its own operations (`confirm`, `debit`) | Write its `create` and operations; `has crud` is for simple records (SKILL.md, "The fields of `has crud`") |
 | `crud(requires: currentUser.role == admin)` | Name it: `policy CatalogAdmin(): bool = …` then `has crud(requires: CatalogAdmin)` |
 | Reading the `Authorization` header | The deployable's `auth: required` and the system's `auth { oidc { … } }`. Header bindings for auth are not the model's job (#7445) |
 | An internal-only command a job or reaction calls | `requires currentUser.isSystem`. The route still exists and answers 403 (#3844, #4053) |

@@ -133,11 +133,12 @@ system StorefrontSystem {
 
         function isMutable(): bool = status == Draft
 
-        operation addLine(productId: Product id, qty: int) {
+        operation addLine(productId: Product id, unitPrice: Money, qty: int) {
           precondition onlyDraftOrdersCanTakeNewLines: isMutable()
           precondition quantityMustBePositive: qty > 0
           lines += OrderLine {
             productId: productId,
+            unitPrice: unitPrice,
             quantity: qty
           }
         }
@@ -151,6 +152,7 @@ system StorefrontSystem {
 
         entity OrderLine {
           productId: Product id
+          unitPrice: Money
           quantity: int
           invariant lineQuantityMustBePositive: quantity > 0
         }
@@ -161,7 +163,7 @@ system StorefrontSystem {
             status: Draft,
             placedAt: "2024-01-01T00:00:00Z"
           )
-          order.addLine("00000000-0000-0000-0000-000000000002", 2)
+          order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: USD }, 2)
           order.confirm()
           expect(order.status).toBe(Confirmed)
           expect(order.lines.count).toBe(1)
@@ -173,9 +175,9 @@ system StorefrontSystem {
             status: Draft,
             placedAt: "2024-01-01T00:00:00Z"
           )
-          order.addLine("00000000-0000-0000-0000-000000000002", 2)
+          order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: USD }, 2)
           order.confirm()
-          expect(order.addLine("00000000-0000-0000-0000-000000000002", 1)).toThrow()
+          expect(order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: USD }, 1)).toThrow()
         }
       }
 
@@ -197,15 +199,14 @@ system StorefrontSystem {
       // one transaction.  If the wallet lacks the funds, `debit`'s
       // precondition throws and the order creation rolls back too.
       // Invoke via POST /workflows/checkout with body
-      //   { customerId, walletId, productId, qty }; the price is the product's
+      //   { customerId, walletId, productId, unitPrice: { amount, currency }, qty }
       workflow checkout transactional: default {
-        create(customerId: Customer id, walletId: Wallet id, productId: Product id, qty: int) {
+        create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
-          let price = Product.get(productId).price
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLine { id: order, productId: productId, qty: qty }
+          send AddLine { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
           send ConfirmOrder { id: order }
-          send DebitWallet { id: walletId, amount: Money { amount: price.amount * qty, currency: price.currency } }
+          send DebitWallet { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
         }
       }
     }
@@ -347,7 +348,7 @@ system StorefrontSystem {
     // workflow is the only thing that had ever built one), then rewritten
     // through the crud update while its containment stays untouched.
     let ord = StorefrontApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
-    StorefrontApi.addLine(id: ord.id, productId: prod.id, qty: 2)
+    StorefrontApi.addLine(id: ord.id, productId: prod.id, unitPrice: { amount: money("7.50"), currency: USD }, qty: 2)
     StorefrontApi.confirmOrder(id: ord.id)
     let readOrd = StorefrontApi.getOrderById(id: ord.id)
     expect(readOrd.status).toBe(Confirmed)
@@ -406,6 +407,7 @@ system StorefrontSystem {
     StorefrontApi.startCheckout(customerId: cust.id,
       walletId: wallet.id,
       productId: prod.id,
+      unitPrice: { amount: money("5.00"), currency: USD },
       qty: 3)
     let charged = StorefrontApi.getWalletById(id: wallet.id)
     expect(charged.balance.amount).toBe("35.0000")

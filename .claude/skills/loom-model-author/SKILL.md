@@ -156,11 +156,30 @@ body cannot load another aggregate, and a handler cannot call a `private` operat
 workflow that reads the price, or do not store it on the line. `internal operation` (#3844)
 will replace all of this.
 
-**The fields of `has crud`.** Its `update` writes every plain field, so a client can set
-`status: Confirmed` or a `balance` without going through `confirm()` or `debit()`. For each
-field an operation guards, write one word: `status: OrderStatus managed = Draft` (the server
-sets it on create too) or `status: OrderStatus immutable` (the client picks the first value
-only). The warning for this does not see a rule behind a helper function (#9061).
+**The fields of `has crud`.** `has crud` is for a simple record: plain fields, nothing to
+protect (a product, a category, an address book entry). It saves you the obvious create,
+update and delete. An aggregate with a life of its own (`Order.confirm()`,
+`Wallet.debit()`) is not one: leave `has crud` off and write its `create` and operations.
+
+```ddd
+aggregate Product is optimisticallyConcurrent, has crud(requires: CatalogAdmin) {
+  sku: string
+  price: money
+}
+aggregate Order is optimisticallyConcurrent {
+  customer: Customer id
+  status: OrderStatus = Draft
+  create(customer: Customer id) requires customer == currentUser.id { }
+  operation confirm() requires customer == currentUser.id when status == Draft { status := Confirmed }
+}
+```
+
+If you still use it on an aggregate where an operation changes a field, say so on that field,
+because the generated `update` writes every plain field: `status: OrderStatus managed = Draft`
+(the server sets it on create too) or `status: OrderStatus immutable` (the client picks the
+first value only). `loom.update-gate-suggestion` finds many of these, not all: it stays silent
+for an operation with no check, and for a check that compares the field with a parameter
+(`precondition balance >= amount`).
 
 Then **check the contract**: read the request schemas in `out/contracts/<deployable>.openapi.json`
 and look for a field the caller should not send. The full model is in

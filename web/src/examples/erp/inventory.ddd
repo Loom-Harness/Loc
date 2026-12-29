@@ -48,7 +48,7 @@ subdomain Inventory {
     aggregate StockItem is optimisticallyConcurrent, has crud {
       productId: Product id
       warehouseId: Warehouse id
-      onHand: Quantity immutable
+      onHand: Quantity
       reorderPoint: decimal = 0
       lastCountedAt: datetime managed
 

@@ -49,7 +49,7 @@ subdomain People {
       email: string sensitive(pii) of this check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == hr
       phone: string? sensitive(pii) of this mask unless currentUser.role == hr
       departmentRef: Department id
-      status: EmployeeStatus immutable = Active
+      status: EmployeeStatus = Active
       salary: money sensitive(pii) of this check salaryCannotBeNegative: salary >= 0 mask unless currentUser.role == hr
 
       invariant tenantIsRequired: tenantId.length > 0

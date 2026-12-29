@@ -28,7 +28,7 @@ subdomain Procurement {
     aggregate PurchaseOrder is optimisticallyConcurrent, has crud {
       reference: string
       supplierId: Supplier id
-      status: PurchaseOrderStatus immutable = Draft
+      status: PurchaseOrderStatus = Draft
       priority: Priority = Normal
       expectedAt: datetime
       // `provenanced`: every write to `total` is captured as a rule

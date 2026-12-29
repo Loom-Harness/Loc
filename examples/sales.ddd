@@ -18,7 +18,7 @@ context Sales has handlers {
   aggregate Customer is optimisticallyConcurrent, has crud {
     name: string check nameIsRequired: name.trim().length > 0
     email: string
-    verified: bool immutable
+    verified: bool
     invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
     operation verify() { verified := true }
   }
@@ -92,14 +92,6 @@ context Sales has handlers {
   }
 
 
-  // The caller names the product and the quantity; the price is the product's.
-  command AddOrderLine { id: Order id, productId: Product id, qty: int }
-  commandHandler AddOrderLine(cmd: AddOrderLine) {
-    let price = Product.get(cmd.productId).price
-    let order = Order.get(cmd.id)
-    order.addLine(cmd.productId, cmd.qty, price)
-  }
-
   // Reusable predicate (Specification pattern) over Customer.
   criterion NamedLike(needle: string) of Customer = this.name == needle
 
@@ -147,11 +139,7 @@ context Sales has handlers {
 system Sales {
   storage db { type: postgres }
   resource salesState { for: Sales, kind: state, use: db, index: [Customer.name, Order.status] }
-  api SalesApi has routes(of: Sales) {
-    // Takes the place of the derived `Order.addLine` route, whose body would
-    // let the caller set the price.
-    route POST "/orders/{id}/add_line" send Sales.AddOrderLine
-  }
+  api SalesApi has routes(of: Sales)
   deployable sales { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi }
 }
 

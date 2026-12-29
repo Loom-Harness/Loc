@@ -499,7 +499,11 @@
           {
             "id": "<volatile:key>",
             "productId": "<volatile:key>",
-            "quantity": 2
+            "quantity": 2,
+            "unitPrice": {
+              "amount": "7.5000",
+              "currency": "USD"
+            }
           }
         ],
         "placedAt": "<timestamp>",
@@ -527,7 +531,11 @@
           {
             "id": "<volatile:key>",
             "productId": "<volatile:key>",
-            "quantity": 2
+            "quantity": 2,
+            "unitPrice": {
+              "amount": "7.5000",
+              "currency": "USD"
+            }
           }
         ],
         "placedAt": "<timestamp>",
@@ -651,7 +659,11 @@
               {
                 "id": "<volatile:key>",
                 "productId": "<volatile:key>",
-                "quantity": 2
+                "quantity": 2,
+                "unitPrice": {
+                  "amount": "7.5000",
+                  "currency": "USD"
+                }
               }
             ],
             "placedAt": "<timestamp>",
