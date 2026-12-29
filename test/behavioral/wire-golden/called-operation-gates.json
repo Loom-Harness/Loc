@@ -5,7 +5,7 @@
     {
       "seq": 0,
       "method": "POST",
-      "path": "/api/order",
+      "path": "/api/orders",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -14,12 +14,12 @@
     {
       "seq": 1,
       "method": "POST",
-      "path": "/api/order/{id}/lift",
+      "path": "/api/orders/{id}/lift",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/lift",
+        "instance": "/api/orders/{id}/lift",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -28,12 +28,12 @@
     {
       "seq": 2,
       "method": "POST",
-      "path": "/api/order/{id}/always",
+      "path": "/api/orders/{id}/always",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/always",
+        "instance": "/api/orders/{id}/always",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -42,12 +42,12 @@
     {
       "seq": 3,
       "method": "POST",
-      "path": "/api/order/{id}/inside",
+      "path": "/api/orders/{id}/inside",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/inside",
+        "instance": "/api/orders/{id}/inside",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -56,12 +56,12 @@
     {
       "seq": 4,
       "method": "POST",
-      "path": "/api/order/{id}/chain",
+      "path": "/api/orders/{id}/chain",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/chain",
+        "instance": "/api/orders/{id}/chain",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -70,12 +70,12 @@
     {
       "seq": 5,
       "method": "POST",
-      "path": "/api/order/{id}/maybe",
+      "path": "/api/orders/{id}/maybe",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/maybe",
+        "instance": "/api/orders/{id}/maybe",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -84,12 +84,12 @@
     {
       "seq": 6,
       "method": "POST",
-      "path": "/api/order/{id}/each",
+      "path": "/api/orders/{id}/each",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/each",
+        "instance": "/api/orders/{id}/each",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -98,12 +98,12 @@
     {
       "seq": 7,
       "method": "POST",
-      "path": "/api/order/{id}/takes",
+      "path": "/api/orders/{id}/takes",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/takes",
+        "instance": "/api/orders/{id}/takes",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -112,12 +112,12 @@
     {
       "seq": 8,
       "method": "POST",
-      "path": "/api/order/{id}/unless_closed",
+      "path": "/api/orders/{id}/unless_closed",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/unless_closed",
+        "instance": "/api/orders/{id}/unless_closed",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -126,7 +126,7 @@
     {
       "seq": 9,
       "method": "GET",
-      "path": "/api/order/{id}/can_finish",
+      "path": "/api/orders/{id}/can_finish",
       "status": 200,
       "body": {
         "allowed": false
@@ -135,12 +135,12 @@
     {
       "seq": 10,
       "method": "POST",
-      "path": "/api/order/{id}/finish",
+      "path": "/api/orders/{id}/finish",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/finish",
+        "instance": "/api/orders/{id}/finish",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -149,12 +149,12 @@
     {
       "seq": 11,
       "method": "POST",
-      "path": "/api/order",
+      "path": "/api/orders",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order",
+        "instance": "/api/orders",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -177,7 +177,7 @@
     {
       "seq": 13,
       "method": "GET",
-      "path": "/api/order/{id}",
+      "path": "/api/orders/{id}",
       "status": 200,
       "body": {
         "by": "",
@@ -194,7 +194,7 @@
     {
       "seq": 14,
       "method": "GET",
-      "path": "/api/order",
+      "path": "/api/orders",
       "status": 200,
       "body": {
         "items": [
@@ -219,7 +219,7 @@
     {
       "seq": 15,
       "method": "POST",
-      "path": "/api/order",
+      "path": "/api/orders",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -228,42 +228,42 @@
     {
       "seq": 16,
       "method": "POST",
-      "path": "/api/order/{id}/maybe",
+      "path": "/api/orders/{id}/maybe",
       "status": 204,
       "body": ""
     },
     {
       "seq": 17,
       "method": "POST",
-      "path": "/api/order/{id}/each",
+      "path": "/api/orders/{id}/each",
       "status": 204,
       "body": ""
     },
     {
       "seq": 18,
       "method": "POST",
-      "path": "/api/order/{id}/takes",
+      "path": "/api/orders/{id}/takes",
       "status": 200,
       "body": 0
     },
     {
       "seq": 19,
       "method": "POST",
-      "path": "/api/order/{id}/shut",
+      "path": "/api/orders/{id}/shut",
       "status": 204,
       "body": ""
     },
     {
       "seq": 20,
       "method": "POST",
-      "path": "/api/order/{id}/unless_closed",
+      "path": "/api/orders/{id}/unless_closed",
       "status": 200,
       "body": "closed"
     },
     {
       "seq": 21,
       "method": "GET",
-      "path": "/api/order/{id}",
+      "path": "/api/orders/{id}",
       "status": 200,
       "body": {
         "by": "",
@@ -284,7 +284,7 @@
     {
       "seq": 22,
       "method": "POST",
-      "path": "/api/order",
+      "path": "/api/orders",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -293,12 +293,12 @@
     {
       "seq": 23,
       "method": "POST",
-      "path": "/api/order/{id}/passed",
+      "path": "/api/orders/{id}/passed",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/passed",
+        "instance": "/api/orders/{id}/passed",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -307,14 +307,14 @@
     {
       "seq": 24,
       "method": "POST",
-      "path": "/api/order/{id}/passed",
+      "path": "/api/orders/{id}/passed",
       "status": 204,
       "body": ""
     },
     {
       "seq": 25,
       "method": "GET",
-      "path": "/api/order/{id}",
+      "path": "/api/orders/{id}",
       "status": 200,
       "body": {
         "by": "",
@@ -331,12 +331,12 @@
     {
       "seq": 26,
       "method": "POST",
-      "path": "/api/order/{id}/reopen",
+      "path": "/api/orders/{id}/small",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/reopen",
+        "instance": "/api/orders/{id}/small",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -345,14 +345,14 @@
     {
       "seq": 27,
       "method": "POST",
-      "path": "/api/order/{id}/close",
+      "path": "/api/orders/{id}/small",
       "status": 204,
       "body": ""
     },
     {
       "seq": 28,
       "method": "GET",
-      "path": "/api/order/{id}",
+      "path": "/api/orders/{id}",
       "status": 200,
       "body": {
         "by": "",
@@ -362,86 +362,152 @@
         "open": true,
         "rowVersion": 3,
         "seen": "0",
-        "size": 48,
+        "size": 49,
         "total": 1
       }
     },
     {
       "seq": 29,
       "method": "POST",
-      "path": "/api/order",
+      "path": "/api/orders/{id}/reopen",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/reopen",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/orders/{id}/close",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "by": "",
+        "id": "<volatile:key>",
+        "log": [],
+        "name": "o",
+        "open": true,
+        "rowVersion": 4,
+        "seen": "0",
+        "size": 49,
+        "total": 1
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/orders",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
     },
     {
-      "seq": 30,
+      "seq": 33,
       "method": "POST",
-      "path": "/api/order/{id}/next",
+      "path": "/api/orders/{id}/not_five",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/next",
+        "instance": "/api/orders/{id}/not_five",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
-      "seq": 31,
+      "seq": 34,
       "method": "POST",
-      "path": "/api/order/{id}/pass_on",
+      "path": "/api/orders/{id}/maybe_five",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/pass_on",
+        "instance": "/api/orders/{id}/maybe_five",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
-      "seq": 32,
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/orders/{id}/next",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/next",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/orders/{id}/pass_on",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/pass_on",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
       "method": "GET",
       "path": "/api/may-next?order=<uuid>&q=4",
       "status": 200,
       "body": false
     },
     {
-      "seq": 33,
+      "seq": 38,
       "method": "GET",
       "path": "/api/may-next?order=<uuid>&q=5",
       "status": 200,
       "body": true
     },
     {
-      "seq": 34,
+      "seq": 39,
       "method": "GET",
       "path": "/api/may-see?k=5&order=<uuid>",
       "status": 200,
       "body": false
     },
     {
-      "seq": 35,
+      "seq": 40,
       "method": "GET",
       "path": "/api/may-see?k=6&order=<uuid>",
       "status": 200,
       "body": true
     },
     {
-      "seq": 36,
+      "seq": 41,
       "method": "POST",
-      "path": "/api/order/{id}/next",
+      "path": "/api/orders/{id}/next",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 37,
+      "seq": 42,
       "method": "GET",
-      "path": "/api/order/{id}",
+      "path": "/api/orders/{id}",
       "status": 200,
       "body": {
         "by": "",
@@ -456,72 +522,72 @@
       }
     },
     {
-      "seq": 38,
-      "method": "POST",
-      "path": "/api/order/{id}/seen_by",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/seen_by",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 39,
-      "method": "POST",
-      "path": "/api/order/{id}/seen_after",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/seen_after",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 40,
-      "method": "POST",
-      "path": "/api/order/{id}/sized_by",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/sized_by",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 41,
-      "method": "POST",
-      "path": "/api/order/{id}/seen_by",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 42,
-      "method": "POST",
-      "path": "/api/order/{id}/seen_after",
-      "status": 204,
-      "body": ""
-    },
-    {
       "seq": 43,
       "method": "POST",
-      "path": "/api/order/{id}/sized_by",
-      "status": 204,
-      "body": ""
+      "path": "/api/orders/{id}/seen_by",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/seen_by",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 44,
+      "method": "POST",
+      "path": "/api/orders/{id}/seen_after",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/seen_after",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/orders/{id}/sized_by",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/sized_by",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/orders/{id}/seen_by",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/orders/{id}/seen_after",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/orders/{id}/sized_by",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 49,
       "method": "GET",
-      "path": "/api/order/{id}",
+      "path": "/api/orders/{id}",
       "status": 200,
       "body": {
         "by": "",
@@ -541,83 +607,83 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 50,
       "method": "POST",
-      "path": "/api/order",
+      "path": "/api/orders",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
     },
     {
-      "seq": 46,
+      "seq": 51,
       "method": "POST",
-      "path": "/api/order/{id}/chain",
+      "path": "/api/orders/{id}/chain",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 47,
+      "seq": 52,
       "method": "POST",
-      "path": "/api/order/{id}/inside",
+      "path": "/api/orders/{id}/inside",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 48,
+      "seq": 53,
       "method": "POST",
-      "path": "/api/order/{id}/maybe",
+      "path": "/api/orders/{id}/maybe",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 49,
+      "seq": 54,
       "method": "POST",
-      "path": "/api/order/{id}/each",
+      "path": "/api/orders/{id}/each",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 50,
+      "seq": 55,
       "method": "POST",
-      "path": "/api/order/{id}/takes",
+      "path": "/api/orders/{id}/takes",
       "status": 200,
       "body": 37
     },
     {
-      "seq": 51,
+      "seq": 56,
       "method": "POST",
-      "path": "/api/order/{id}/unless_closed",
+      "path": "/api/orders/{id}/unless_closed",
       "status": 200,
       "body": "lifted"
     },
     {
-      "seq": 52,
+      "seq": 57,
       "method": "POST",
       "path": "/api/bulk",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 53,
+      "seq": 58,
       "method": "GET",
-      "path": "/api/order/{id}/can_finish",
+      "path": "/api/orders/{id}/can_finish",
       "status": 200,
       "body": {
         "allowed": true
       }
     },
     {
-      "seq": 54,
+      "seq": 59,
       "method": "POST",
-      "path": "/api/order/{id}/finish",
+      "path": "/api/orders/{id}/finish",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 55,
+      "seq": 60,
       "method": "GET",
-      "path": "/api/order/{id}",
+      "path": "/api/orders/{id}",
       "status": 200,
       "body": {
         "by": "h",
@@ -641,21 +707,21 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 61,
       "method": "PATCH",
-      "path": "/api/order",
+      "path": "/api/orders",
       "status": 405,
       "body": {
         "code": "problem.method-not-allowed",
-        "detail": "method PATCH is not supported for /api/order",
-        "instance": "/api/order",
+        "detail": "method PATCH is not supported for /api/orders",
+        "instance": "/api/orders",
         "status": 405,
         "title": "Method Not Allowed",
         "type": "about:blank"
       }
     },
     {
-      "seq": 57,
+      "seq": 62,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -669,21 +735,21 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 63,
       "method": "POST",
-      "path": "/api/order",
+      "path": "/api/orders",
       "status": 400,
       "body": {
         "code": "problem.malformed-body",
         "detail": "Malformed JSON in request body",
-        "instance": "/api/order",
+        "instance": "/api/orders",
         "status": 400,
         "title": "Bad Request",
         "type": "about:blank"
       }
     },
     {
-      "seq": 59,
+      "seq": 64,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -697,7 +763,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 65,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -707,14 +773,14 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 66,
       "method": "POST",
-      "path": "/api/order/{id}/shut",
+      "path": "/api/orders/{id}/shut",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/order/{id}/shut",
+        "instance": "/api/orders/{id}/shut",
         "params": {
           "type": "C.Order"
         },
@@ -724,14 +790,14 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 67,
       "method": "POST",
-      "path": "/api/order/{id}/shut",
+      "path": "/api/orders/{id}/shut",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/order/{id}/shut",
+        "instance": "/api/orders/{id}/shut",
         "params": {
           "type": "C.Order"
         },
@@ -741,14 +807,14 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 68,
       "method": "POST",
-      "path": "/api/order/{id}/shut",
+      "path": "/api/orders/{id}/shut",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/order/{id}/shut",
+        "instance": "/api/orders/{id}/shut",
         "params": {
           "type": "C.Order"
         },
@@ -758,9 +824,9 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 69,
       "method": "POST",
-      "path": "/api/order/{id}/maybe",
+      "path": "/api/orders/{id}/maybe",
       "status": 422,
       "body": {
         "code": "problem.field-invalid",
@@ -772,128 +838,58 @@
             "pointer": "/to"
           }
         ],
-        "instance": "/api/order/{id}/maybe",
+        "instance": "/api/orders/{id}/maybe",
         "status": 422,
         "title": "Validation failed",
         "type": "about:blank"
       }
     },
     {
-      "seq": 65,
+      "seq": 70,
       "method": "POST",
-      "path": "/api/order",
+      "path": "/api/orders",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
     },
     {
-      "seq": 66,
-      "method": "POST",
-      "path": "/api/order/{id}/lift",
-      "status": 401,
-      "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/order/{id}/lift",
-        "instance": "/api/order/{id}/lift",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 67,
-      "method": "POST",
-      "path": "/api/order/{id}/lift",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/lift",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 68,
-      "method": "POST",
-      "path": "/api/order/{id}/lift",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/lift",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 69,
-      "method": "POST",
-      "path": "/api/order/{id}/small",
-      "status": 401,
-      "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/order/{id}/small",
-        "instance": "/api/order/{id}/small",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 70,
-      "method": "POST",
-      "path": "/api/order/{id}/small",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/small",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 71,
       "method": "POST",
-      "path": "/api/order/{id}/small",
-      "status": 403,
+      "path": "/api/orders/{id}/lift",
+      "status": 401,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/small",
-        "status": 403,
-        "title": "Forbidden",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/orders/{id}/lift",
+        "instance": "/api/orders/{id}/lift",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
       "seq": 72,
       "method": "POST",
-      "path": "/api/order/{id}/reopen",
-      "status": 401,
+      "path": "/api/orders/{id}/lift",
+      "status": 403,
       "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/order/{id}/reopen",
-        "instance": "/api/order/{id}/reopen",
-        "status": 401,
-        "title": "Unauthorized",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/lift",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
       "seq": 73,
       "method": "POST",
-      "path": "/api/order/{id}/reopen",
+      "path": "/api/orders/{id}/lift",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/reopen",
+        "instance": "/api/orders/{id}/lift",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -902,40 +898,40 @@
     {
       "seq": 74,
       "method": "POST",
-      "path": "/api/order/{id}/reopen",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/reopen",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 75,
-      "method": "POST",
-      "path": "/api/order/{id}/always",
+      "path": "/api/orders/{id}/small",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/order/{id}/always",
-        "instance": "/api/order/{id}/always",
+        "detail": "no valid credentials for POST /api/orders/{id}/small",
+        "instance": "/api/orders/{id}/small",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
-      "seq": 76,
+      "seq": 75,
       "method": "POST",
-      "path": "/api/order/{id}/always",
+      "path": "/api/orders/{id}/small",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/always",
+        "instance": "/api/orders/{id}/small",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 76,
+      "method": "POST",
+      "path": "/api/orders/{id}/small",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/small",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -944,40 +940,40 @@
     {
       "seq": 77,
       "method": "POST",
-      "path": "/api/order/{id}/always",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/always",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 78,
-      "method": "POST",
-      "path": "/api/order/{id}/chain",
+      "path": "/api/orders/{id}/reopen",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/order/{id}/chain",
-        "instance": "/api/order/{id}/chain",
+        "detail": "no valid credentials for POST /api/orders/{id}/reopen",
+        "instance": "/api/orders/{id}/reopen",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
-      "seq": 79,
+      "seq": 78,
       "method": "POST",
-      "path": "/api/order/{id}/chain",
+      "path": "/api/orders/{id}/reopen",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/chain",
+        "instance": "/api/orders/{id}/reopen",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 79,
+      "method": "POST",
+      "path": "/api/orders/{id}/reopen",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/reopen",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -986,40 +982,40 @@
     {
       "seq": 80,
       "method": "POST",
-      "path": "/api/order/{id}/chain",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/chain",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 81,
-      "method": "POST",
-      "path": "/api/order/{id}/inside",
+      "path": "/api/orders/{id}/always",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/order/{id}/inside",
-        "instance": "/api/order/{id}/inside",
+        "detail": "no valid credentials for POST /api/orders/{id}/always",
+        "instance": "/api/orders/{id}/always",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
-      "seq": 82,
+      "seq": 81,
       "method": "POST",
-      "path": "/api/order/{id}/inside",
+      "path": "/api/orders/{id}/always",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/inside",
+        "instance": "/api/orders/{id}/always",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 82,
+      "method": "POST",
+      "path": "/api/orders/{id}/always",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/always",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1028,40 +1024,40 @@
     {
       "seq": 83,
       "method": "POST",
-      "path": "/api/order/{id}/inside",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/inside",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 84,
-      "method": "POST",
-      "path": "/api/order/{id}/passed",
+      "path": "/api/orders/{id}/chain",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/order/{id}/passed",
-        "instance": "/api/order/{id}/passed",
+        "detail": "no valid credentials for POST /api/orders/{id}/chain",
+        "instance": "/api/orders/{id}/chain",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
-      "seq": 85,
+      "seq": 84,
       "method": "POST",
-      "path": "/api/order/{id}/passed",
+      "path": "/api/orders/{id}/chain",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/passed",
+        "instance": "/api/orders/{id}/chain",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 85,
+      "method": "POST",
+      "path": "/api/orders/{id}/chain",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/chain",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1070,40 +1066,40 @@
     {
       "seq": 86,
       "method": "POST",
-      "path": "/api/order/{id}/passed",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/passed",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 87,
-      "method": "POST",
-      "path": "/api/order/{id}/next",
+      "path": "/api/orders/{id}/inside",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/order/{id}/next",
-        "instance": "/api/order/{id}/next",
+        "detail": "no valid credentials for POST /api/orders/{id}/inside",
+        "instance": "/api/orders/{id}/inside",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
-      "seq": 88,
+      "seq": 87,
       "method": "POST",
-      "path": "/api/order/{id}/next",
+      "path": "/api/orders/{id}/inside",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/next",
+        "instance": "/api/orders/{id}/inside",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 88,
+      "method": "POST",
+      "path": "/api/orders/{id}/inside",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/inside",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1112,40 +1108,40 @@
     {
       "seq": 89,
       "method": "POST",
-      "path": "/api/order/{id}/next",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/order/{id}/next",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 90,
-      "method": "POST",
-      "path": "/api/order/{id}/finish",
+      "path": "/api/orders/{id}/passed",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/order/{id}/finish",
-        "instance": "/api/order/{id}/finish",
+        "detail": "no valid credentials for POST /api/orders/{id}/passed",
+        "instance": "/api/orders/{id}/passed",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
-      "seq": 91,
+      "seq": 90,
       "method": "POST",
-      "path": "/api/order/{id}/finish",
+      "path": "/api/orders/{id}/passed",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/finish",
+        "instance": "/api/orders/{id}/passed",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 91,
+      "method": "POST",
+      "path": "/api/orders/{id}/passed",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/passed",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1154,12 +1150,334 @@
     {
       "seq": 92,
       "method": "POST",
-      "path": "/api/order/{id}/finish",
+      "path": "/api/orders/{id}/next",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/orders/{id}/next",
+        "instance": "/api/orders/{id}/next",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 93,
+      "method": "POST",
+      "path": "/api/orders/{id}/next",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/order/{id}/finish",
+        "instance": "/api/orders/{id}/next",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 94,
+      "method": "POST",
+      "path": "/api/orders/{id}/next",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/next",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 95,
+      "method": "POST",
+      "path": "/api/orders/{id}/finish",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/orders/{id}/finish",
+        "instance": "/api/orders/{id}/finish",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 96,
+      "method": "POST",
+      "path": "/api/orders/{id}/finish",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/finish",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 97,
+      "method": "POST",
+      "path": "/api/orders/{id}/finish",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/finish",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 98,
+      "method": "POST",
+      "path": "/api/orders/{id}/not_five",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/orders/{id}/not_five",
+        "instance": "/api/orders/{id}/not_five",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 99,
+      "method": "POST",
+      "path": "/api/orders/{id}/not_five",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/not_five",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 100,
+      "method": "POST",
+      "path": "/api/orders/{id}/not_five",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/not_five",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 101,
+      "method": "POST",
+      "path": "/api/orders/{id}/maybe_five",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/orders/{id}/maybe_five",
+        "instance": "/api/orders/{id}/maybe_five",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 102,
+      "method": "POST",
+      "path": "/api/orders/{id}/maybe_five",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/maybe_five",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 103,
+      "method": "POST",
+      "path": "/api/orders/{id}/maybe_five",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/maybe_five",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 104,
+      "method": "POST",
+      "path": "/api/orders/{id}/pass_on",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/orders/{id}/pass_on",
+        "instance": "/api/orders/{id}/pass_on",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 105,
+      "method": "POST",
+      "path": "/api/orders/{id}/pass_on",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/pass_on",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 106,
+      "method": "POST",
+      "path": "/api/orders/{id}/pass_on",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/pass_on",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 107,
+      "method": "POST",
+      "path": "/api/orders/{id}/seen_by",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/orders/{id}/seen_by",
+        "instance": "/api/orders/{id}/seen_by",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 108,
+      "method": "POST",
+      "path": "/api/orders/{id}/seen_by",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/seen_by",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 109,
+      "method": "POST",
+      "path": "/api/orders/{id}/seen_by",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/seen_by",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 110,
+      "method": "POST",
+      "path": "/api/orders/{id}/sized_by",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/orders/{id}/sized_by",
+        "instance": "/api/orders/{id}/sized_by",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 111,
+      "method": "POST",
+      "path": "/api/orders/{id}/sized_by",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/sized_by",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 112,
+      "method": "POST",
+      "path": "/api/orders/{id}/sized_by",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/sized_by",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 113,
+      "method": "POST",
+      "path": "/api/orders/{id}/seen_after",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/orders/{id}/seen_after",
+        "instance": "/api/orders/{id}/seen_after",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 114,
+      "method": "POST",
+      "path": "/api/orders/{id}/seen_after",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/seen_after",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 115,
+      "method": "POST",
+      "path": "/api/orders/{id}/seen_after",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/seen_after",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
