@@ -632,6 +632,48 @@
         "title": "Forbidden",
         "type": "about:blank"
       }
+    },
+    {
+      "seq": 51,
+      "method": "GET",
+      "path": "/api/parked-order?type=Tagged",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/parked-order",
+        "instance": "/api/parked-order",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/parked-order?type=Tagged",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/parked-order",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/parked-order?type=Tagged",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/parked-order",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     }
   ]
 }
