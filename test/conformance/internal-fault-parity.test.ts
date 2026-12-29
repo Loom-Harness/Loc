@@ -265,7 +265,8 @@ const FLOOR: Record<(typeof PLATFORMS)[number], FileAssertion[]> = {
     {
       why: "the sanitized 500 tail on the ROOT handler (not a sub-router's)",
       file: /(^|\/)host\/app\.ts$/,
-      shape: /frameworkProblem\(c, 500, "internal"\)/,
+      shape:
+        /problem\(500, "Internal Server Error", "internal", "problem\.internal", \{ requestId: traceId \}\)/,
     },
   ],
   dotnet: [

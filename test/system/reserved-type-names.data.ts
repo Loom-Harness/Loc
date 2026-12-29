@@ -35,6 +35,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "ResultOf",
     "StoredAnswer",
     "TenantScope",
+    "UndoneWork",
     "UuidString",
     "Wire",
     // The kit's request context, logger and tracing wiring (`kit/node/platform/obs`);
