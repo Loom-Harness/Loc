@@ -1,0 +1,138 @@
+// Which row an UPDATE or a DELETE of an aggregate's root names: the one with its id, in
+// the tenant it was loaded in.
+//
+//   … WHERE "id" = $1 AND "tenant_id" = $2
+//
+// The tenant comes from the record its load left (`kit/node/platform/gate.ts`), so it is
+// the stored row's and not what the object says by now.  A row that left the tenant since,
+// or was deleted, matches nothing, and the write is refused (`rowLost`).
+
+import { tenantWrites } from "../../ir/plan/tenant-writes.js";
+import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
+import { T } from "./ts-symbols.js";
+import { tsNotFoundThrow } from "./wire-policy-ts.js";
+
+/** Where the root's scalars live: their own columns, or the `data` document. */
+type Shape = "columns" | "document";
+
+interface TenantField {
+  readonly name: string;
+  readonly optional: boolean;
+}
+
+/** The field that names the tenant of a row of `agg`, if one does. */
+function tenantField(agg: EnrichedAggregateIR, ctx: BoundedContextIR): TenantField | undefined {
+  const name = tenantWrites(agg, ctx)?.field;
+  if (name === undefined || name === "id") return undefined;
+  const field = agg.fields.find((f) => f.name === name);
+  return { name, optional: field?.optional === true || field?.type.kind === "optional" };
+}
+
+/** The tenant of the row `aggregate`, as the write of a stored one names it. */
+const LOADED = `${T.loadedTenant}(aggregate)`;
+
+/** The parameter of a private `#delete` that takes the tenant, and `remove`'s argument for
+ *  it, each with its leading comma. */
+export function tenantOfDelete(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+): { readonly param: string; readonly arg: string } {
+  const field = tenantField(agg, ctx);
+  if (field === undefined) return { param: "", arg: "" };
+  return {
+    param: `, tenant: string${field.optional ? " | null" : ""}`,
+    arg: `, ${T.loadedTenant}(row)`,
+  };
+}
+
+/** The conjuncts of Drizzle's `${T.and}(…)` that name the stored row: that of `aggregate`, or
+ *  of `id` inside `#delete`. */
+export function drizzleStoredRow(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  table: string,
+  of: "aggregate" | "delete",
+  shape: Shape = "columns",
+): string[] {
+  const byId = `${T.eq}(${table}.id, ${of === "aggregate" ? "aggregate.id" : "id"})`;
+  const field = tenantField(agg, ctx);
+  if (field === undefined) return [byId];
+  const tenant = of === "aggregate" ? LOADED : "tenant";
+  const column =
+    shape === "columns"
+      ? `${table}.${field.name}`
+      : `${T.sql}\`\${${table}.data}->>${`'${field.name}'`}\``;
+  return [
+    byId,
+    field.optional
+      ? `${T.sql}\`\${${column}} is not distinct from \${${tenant}}\``
+      : `${T.eq}(${column}, ${tenant})`,
+  ];
+}
+
+/** Drizzle's `where` argument for `conjuncts`. */
+export const allOf = (conjuncts: readonly string[]): string =>
+  conjuncts.length === 1 ? conjuncts[0]! : `${T.and}(${conjuncts.join(", ")})`;
+
+/** The properties of a MikroORM `where` that name the stored row. */
+export function mikroStoredRow(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  of: "aggregate" | "delete",
+  shape: Shape = "columns",
+): string {
+  const byId = `id: ${of === "aggregate" ? "aggregate.id" : "id"} as string`;
+  const field = tenantField(agg, ctx);
+  if (field === undefined) return byId;
+  const own = `${field.name}: ${of === "aggregate" ? LOADED : "tenant"}`;
+  return `${byId}, ${shape === "columns" ? own : `data: { ${own} }`}`;
+}
+
+/** The refusal of a write that matched no row: another request deleted it or moved it to
+ *  another tenant since it was loaded.  A row of a tenant answers 409, as a transaction
+ *  the database refuses does, because the write cannot tell the two apart; any other row
+ *  can only be deleted, and answers 404 as a load of it does. */
+export function rowLost(
+  indent: string,
+  when: string,
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+): string {
+  const refusal =
+    tenantField(agg, ctx) === undefined
+      ? tsNotFoundThrow(agg.name, "aggregate.id as string")
+      : `throw new ${T.LostRow}("${agg.name}", aggregate.id as string);`;
+  return `${indent}if (${when}) ${refusal}`;
+}
+
+/** What a DELETE that names the row's tenant does when it matched none.  A row of no
+ *  tenant is gone already then, which is what its DELETE wants. */
+const deleteLost = (indent: string, when: string, agg: EnrichedAggregateIR): string =>
+  `${indent}if (${when}) throw new ${T.LostRow}("${agg.name}", id as string);`;
+
+/** The DELETE of a row that keeps no version, on Drizzle.  `statement` writes it, with
+ *  what follows its `where(…)`. */
+export function drizzleDeleteLines(
+  indent: string,
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  table: string,
+  statement: (rest: string) => string,
+): string[] {
+  if (tenantField(agg, ctx) === undefined) return [`${indent}${statement("")};`];
+  return [
+    `${indent}const deleted = ${statement(`.returning({ id: ${table}.id })`)};`,
+    deleteLost(indent, "deleted.length === 0", agg),
+  ];
+}
+
+/** The same on MikroORM, whose `statement` answers how many rows went. */
+export function mikroDeleteLines(
+  indent: string,
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  statement: string,
+): string[] {
+  if (tenantField(agg, ctx) === undefined) return [`${indent}${statement};`];
+  return [`${indent}const deleted = ${statement};`, deleteLost(indent, "deleted === 0", agg)];
+}

@@ -4,7 +4,7 @@
 //
 //   return this.#query(async (em) => { … });          // a read, or a single write
 //
-//   await this.#work.transaction(async (work) => {     // a save
+//   await this.#work.join(async (work) => {     // a save
 //     await this.#query(async (em) => { … }, work);
 //     await work.raise(raisedBy(work.caller, pendingEvents, …));
 //   });
@@ -58,7 +58,7 @@ export function queryLines(body: readonly (string | null | false)[], em = "em"):
 export function deleteLines(root: readonly string[], children: readonly string[]): string[] {
   if (children.length === 0) return queryLines(root);
   return [
-    "    await this.#work.transaction((work) =>",
+    "    await this.#work.join((work) =>",
     "      this.#query(async (em) => {",
     ...indented(indented([...root, ...children])),
     "      }, work),",
@@ -75,7 +75,7 @@ export function saveTransactionLines(
 ): string[] {
   const tenant = rowTenantOf(agg) ?? "undefined";
   return [
-    "    await this.#work.transaction(async (work) => {",
+    "    await this.#work.join(async (work) => {",
     "      await this.#query(async (em) => {",
     ...indented(indented(write)),
     "      }, work);",

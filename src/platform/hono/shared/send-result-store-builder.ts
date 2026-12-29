@@ -68,7 +68,7 @@ export function renderSendOnce(): string {
     " *  on that also stores its result.  A key already there answers the stored result and",
     " *  runs nothing, so it raises nothing; a send that throws stores nothing. */",
     `export function sendOnce<C, R>(work: ${W}<C>, key: string, send: (work: ${W}<C>) => Promise<R>): Promise<R> {`,
-    "  return work.transaction(async (work) => {",
+    "  return work.join(async (work) => {",
     `    const results = <A>(ask: (store: ReturnType<typeof ${open}>) => Promise<A>): Promise<A> =>`,
     `      work.run((db) => ask(${open}(db, ${T.systemScope}("send results"))));`,
     "    const done = await results((store) => store.claim(key));",

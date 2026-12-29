@@ -64,6 +64,8 @@ interface RowRecord {
 interface Owner {
   /** The tenant the row names; empty on a row that is not stored yet. */
   readonly tenant: () => unknown;
+  /** The one it was stored under when it was loaded; undefined until it is stored. */
+  stored?: unknown;
   /** The tenants of the callers it was loaded or made for. */
   readonly takenIn: Set<string | null>;
   /** The write rules of its aggregate admit rows of another tenant; each act asks them
@@ -199,10 +201,12 @@ export function asLoaded<Row extends object>(
     }
     if (!settled || same(held, row)) {
       record.owner?.takenIn.add(tenantOf(work));
+      if (record.owner !== undefined && settled) record.owner.stored = record.owner.tenant();
       return held;
     }
   }
   const made = { entry: entryOf(work), body, acts: [], owner: ownerOf(work, row, field, shared) };
+  if (made.owner !== undefined) made.owner.stored = made.owner.tenant();
   records.set(row, made);
   if (!alone) keep(made, row);
   return row;
@@ -385,11 +389,31 @@ export function onceSettled(row: object, body: () => Promise<void>): Promise<voi
   return afterwards(records.get(row)!.takenOn!, body);
 }
 
+/** The tenant `row` was stored under when it was loaded, which its UPDATE and its DELETE
+ *  name.  Only a store may import it. */
+export function loadedTenant<T = string>(row: object): T {
+  return records.get(row)!.owner!.stored as T;
+}
+
+/** A write matched no row: since `aggregate` was loaded, another request deleted it or
+ *  moved it to another tenant.  It carries the SQLSTATE of the refusal the database itself
+ *  gives a transaction whose row was changed under it, so it is answered as one
+ *  (`refused-commit.ts`). */
+export class LostRow extends Error {
+  readonly code = "40001";
+
+  constructor(aggregate: string, id: string) {
+    super(`${aggregate} ${id} was deleted or moved to another tenant by another request`);
+    this.name = "LostRow";
+  }
+}
+
 /** The new row is stored: the next act on it makes it a changed one. */
 export function stored(row: object): void {
   const record = records.get(row)!;
   record.passed = undefined;
   record.behind = true;
+  if (record.owner !== undefined) record.owner.stored = record.owner.tenant();
   keep(record, row);
 }
 

@@ -89,7 +89,7 @@ describe("read audit on node", () => {
     const recorder = (await generateSystemFiles(model("", "is readAudited", emits))).get(RECORDER)!;
     expect(recorder).toContain('raised.push({ type: "Seen", shape: served.shape })');
     expect(recorder).toMatch(
-      /work\.transaction\(async \(work\)[\s\S]*insertAll[\s\S]*work\.raise\(raisedBy\(work\.caller, raised\)\)/,
+      /work\.recording\(async \(work\)[\s\S]*insertAll[\s\S]*work\.raise\(raisedBy\(work\.caller, raised\)\)/,
     );
   });
 });

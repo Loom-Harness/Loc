@@ -3,7 +3,7 @@
 // `raw()` fragment, raising the declared error when no row matched.
 
 import { refusesAlways, savePreconditionTokenField } from "../../../ir/plan/index.js";
-import type { AggregateIR } from "../../../ir/types/loom-ir.js";
+import type { BoundedContextIR, EnrichedAggregateIR } from "../../../ir/types/loom-ir.js";
 import {
   deleteReadsWriter,
   EXPECTED_PARAM,
@@ -12,7 +12,7 @@ import {
   writeGuard,
 } from "../save-precondition-repo.js";
 import { mikroPrecondition, storedColumn } from "../save-precondition-sql.js";
-import { rowGone } from "../saved-version.js";
+import { mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
 import { T } from "../ts-symbols.js";
 import { deleteLines } from "./mikroorm-work.js";
 
@@ -20,7 +20,8 @@ import { deleteLines } from "./mikroorm-work.js";
  *  `row` is the entity class the UPDATE runs through (the concrete's), and
  *  `tableRow` the class of the table's owner (the existence probe's). */
 export function mikroPreconditionGuardedWrite(
-  agg: AggregateIR,
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
   opts: {
     row: string;
     tableRow: string;
@@ -30,7 +31,8 @@ export function mikroPreconditionGuardedWrite(
 ): string[] {
   const host = { stored: storedColumn, writer: "aggregate" };
   const guard = writeGuard(agg, "update", host);
-  const where = `{ id: aggregate.id as string${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
+  const stored = mikroStoredRow(agg, ctx, "aggregate");
+  const where = `{ ${stored}${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
   return [
     ...expectedLocalLine(agg, "aggregate", "    "),
     `    if (isNew) {`,
@@ -45,8 +47,8 @@ export function mikroPreconditionGuardedWrite(
     // every update is refused there is nothing to tell apart, and the lock would
     // need the UPDATE right the runtime role loses on such a table
     // (`renderRuntimeGrants`).
-    `      const existing = await em.findOne(${opts.tableRow}, { id: aggregate.id as string }, { filters: false${refusesAlways(agg, "update") ? "" : `, lockMode: ${T.LockMode}.PESSIMISTIC_WRITE`} });`,
-    rowGone("      ", "existing === null", agg.name),
+    `      const existing = await em.findOne(${opts.tableRow}, { ${stored} }, { filters: false${refusesAlways(agg, "update") ? "" : `, lockMode: ${T.LockMode}.PESSIMISTIC_WRITE`} });`,
+    rowLost("      ", "existing === null", agg, ctx),
     `      const affected = await em.nativeUpdate(${opts.row}, ${where}, ${opts.updateSet}, { filters: false });`,
     `      if (affected === 0) {`,
     ...failureLines(
@@ -66,7 +68,8 @@ export function mikroPreconditionGuardedWrite(
 /** `delete(id)` of an aggregate with save-time preconditions.  `cleanup` is the
  *  child-row clearing that precedes the root delete, run on `em`. */
 export function mikroPreconditionDeleteMethod(
-  agg: AggregateIR,
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
   opts: { idType: string; row: string; cleanup: readonly string[] },
 ): string[] {
   const reads = deleteReadsWriter(agg);
@@ -74,9 +77,9 @@ export function mikroPreconditionDeleteMethod(
   const guard = writeGuard(agg, "delete", host);
   const token = savePreconditionTokenField(agg);
   const param = token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : "";
-  const where = `{ id: id as string${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
+  const where = `{ ${mikroStoredRow(agg, ctx, "delete")}${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
   return [
-    `  async #delete(id: ${opts.idType}${param}): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}${tenantOfDelete(agg, ctx).param}${param}): Promise<void> {`,
     ...(reads
       ? [
           `    const writer = await this.findById(id);`,
@@ -111,12 +114,13 @@ export function mikroPreconditionDeleteMethod(
  *  twin is `rowVersionDeleteMethod`).  The root goes first, so a conflict
  *  leaves the child rows of `cleanup` untouched. */
 export function mikroRowVersionDeleteMethod(
-  agg: AggregateIR,
-  opts: { idType: string; row: string; cleanup: readonly string[] },
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  opts: { idType: string; row: string; cleanup: readonly string[]; shape?: "columns" | "document" },
 ): string[] {
-  const where = `{ id: id as string, ...(expectedVersion === undefined ? {} : { rowVersion: expectedVersion }) }`;
+  const where = `{ ${mikroStoredRow(agg, ctx, "delete", opts.shape)}, ...(expectedVersion === undefined ? {} : { rowVersion: expectedVersion }) }`;
   return [
-    `  async #delete(id: ${opts.idType}, expectedVersion?: number): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}${tenantOfDelete(agg, ctx).param}, expectedVersion?: number): Promise<void> {`,
     ...deleteLines(
       [
         `    const deleted = await em.nativeDelete(${opts.row}, ${where}, { filters: false });`,

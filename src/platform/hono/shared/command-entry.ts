@@ -42,6 +42,8 @@ export function commandMiddlewareLines(
   effects: readonly string[] = [],
   /** The route counts its caller (`rateLimited`) before it writes. */
   counts = false,
+  /** The route waits for another service outside a transaction (`callsOutside`). */
+  waits = false,
 ): string[] {
   const name = commandNameIn(ctx, entry);
   const mounts: string[] = [];
@@ -54,6 +56,7 @@ export function commandMiddlewareLines(
   if (effects.length > 0)
     mounts.push(`${T.mayHaveEffects}(${effects.map((e) => JSON.stringify(e)).join(", ")})`);
   if (counts) mounts.push(ref(tsNamed(NODE_MODULES.routeIsolation, "countsFirst")));
+  if (waits) mounts.push(ref(tsNamed(NODE_MODULES.routeIsolation, "callsOutside")));
   if (mounts.length === 0) return [];
   return [`${indent}middleware: [${mounts.join(", ")}] as const,`];
 }

@@ -88,7 +88,7 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
     ? `await conn.fork().nativeUpdate(${row}, { id: invite.id, ${plan.statusField}: ${invited} }, { ${claimed} }, { filters: false })`
     : `await conn.update(${table}).set({ ${claimed} }).where(${T.and}(${T.eq}(${table}.id, invite.id), ${T.eq}(${table}.${plan.statusField}, ${invited})))`;
   const role = usingMikro
-    ? `(await ${T.sqlOf}<${handle}>(db).fork().findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: user, ${plan.statusField}: ${active} }))?.${plan.roleField} ?? null`
+    ? `(await ${T.sqlOf}<${handle}>(db).fork({ keepTransactionContext: true }).findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: user, ${plan.statusField}: ${active} }))?.${plan.roleField} ?? null`
     : `(await ${T.sqlOf}<${handle}>(db).select({ role: ${table}.${plan.roleField} }).from(${table}).where(${T.and}(${T.eq}(${table}.${plan.userField}, user), ${T.eq}(${table}.${plan.tenantField}, org), ${T.eq}(${table}.${plan.statusField}, ${active}), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(plan.aggregate)))}())).limit(1))[0]?.role ?? null`;
   return lines(
     "// Auto-generated — the memberships, read across orgs.",

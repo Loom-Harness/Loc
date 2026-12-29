@@ -76,6 +76,7 @@ import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import { projectPackageName } from "../../../util/system-namespace.js";
 import { nodeHasDomainFloorMessages } from "./domain-floor.js";
 import { REFUSAL_TITLES } from "./problem-responses.js";
+import { waitsOutside } from "./workflow/route.js";
 // This orchestrator (project assembly: which files, framework wiring,
 // package.json/Dockerfile) is backend-specific, so it lives with the
 // Hono platform surface and drives the shared neutral emitter library
@@ -1795,6 +1796,7 @@ export function generateTypeScriptForContexts(
       fn: `dispatch${start.record}`,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
       ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
+      ...(waitsOutside(start.body, ctx) ? { waits: true } : {}),
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result" ? resultInDomain(answer.type, answers) : {}),
     });
@@ -3077,10 +3079,15 @@ export function generateTypeScriptForContexts(
     out.set(NODE_FILES.testFaults, kitFile("node", NODE_FILES.testFaults));
   }
 
+  const transactionModule = `/${NODE_FILES.requestTransaction.replace(/\.ts$/, "")}"`;
+  const opensRequests = [...out.values()].some((text) => text.includes(transactionModule));
+  if (opensRequests)
+    out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
+
   // The declared isolation levels ship as kit source wherever something imports them:
-  // the key middleware, and a route that declares its own.
+  // the transaction of a request, the key middleware, and a route that declares its own.
   const isolationModule = `/${NODE_FILES.routeIsolation.replace(/\.ts$/, "")}"`;
-  if ([...out.values()].some((text) => text.includes(isolationModule)))
+  if (opensRequests || [...out.values()].some((text) => text.includes(isolationModule)))
     out.set(NODE_FILES.routeIsolation, kitFile("node", NODE_FILES.routeIsolation));
 
   // The error answers ship where a router uses them.
@@ -4030,9 +4037,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         "// The tenant gate asks the tenancy registry whether the caller can read the",
         "// requested tenant's row.",
         `${middleware("registerOrgRegistry")}({`,
-        usingMikro
-          ? `  canRead: (org) => ${orgsStore("orgReadable")}(${connectionOf(cfg.registryDatabase)}, org),`
-          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${readingBeside(cfg.registryDatabase)}, org),`,
+        `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${readingBeside(cfg.registryDatabase)}, org),`,
         ...(admission.membership
           ? [
               `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(${connectionOf(cfg.membershipDatabase)}, ${T.systemScope}("tenant gate")).isActive(user, org),`,

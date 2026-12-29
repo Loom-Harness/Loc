@@ -220,8 +220,10 @@ export function routeRegistration(at: {
   readonly effects: readonly string[];
   /** The route counts its caller (`rateLimited`) before it writes. */
   readonly counts: boolean;
+  /** It waits for another service outside a transaction (`callsOutside`). */
+  readonly waits: boolean;
 }): string[] {
-  const { api, route, h, ctx, tenancyHost, request, answers, effects, counts } = at;
+  const { api, route, h, ctx, tenancyHost, request, answers, effects, counts, waits } = at;
   const { pathSlots, querySlots, bodySlots, headerSlots, formSlots, rawBodySlot, formBody } =
     request;
   const { patchedTypes, bodylessCommand } = request;
@@ -245,6 +247,7 @@ export function routeRegistration(at: {
       bodyIsolation(handlerScope(h, routeRole), ctx, tenancyHost).level,
       effects,
       counts,
+      waits,
     ),
   );
   const reqParts: string[] = [];
