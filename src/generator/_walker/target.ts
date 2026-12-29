@@ -908,8 +908,7 @@ export interface WalkerTarget {
    *    TSX:    `coll.map((item, idx) => (<Fragment key={key}>body</Fragment>))`
    *            — brace-wrapped below depth 0 (JSX-child syntax); the
    *            keyed Fragment satisfies `useJsxKeyInIterable` without
-   *            wrapping a DOM node, and the caller flags `usesFragment`
-   *            so the shell imports `Fragment`.
+   *            wrapping a DOM node.
    *    Vue:    `<template v-for="(item, idx) in coll" :key="key">body</template>`.
    *    Svelte: `{#each coll as item, idx (key)}body{/each}`.
    *
@@ -1527,6 +1526,17 @@ export interface WalkerTarget {
    *  shared `emitUserComponent`. Implementations must `ctx.usedUserComponents
    *  .add(call.name)` so the shell wires the class import + directive. */
   renderUserComponent?(call: ExprIR, ctx: WalkContext, depth: number): string | null;
+
+  /** A user component's tag, as a reference the file's import follows from.
+   *  Without the seam the tag is the bare name, and the shell writes an import
+   *  for each name in `usedUserComponents`. */
+  componentTag?(name: string): string;
+
+  /** The callee of a call to a function another module of the app holds: an
+   *  extern function of the ui (`extern`), or a view effect (`toast`,
+   *  `signOut`), as a reference the file's import follows from.  Undefined for a
+   *  name that is neither, and without the seam: the bare name is written. */
+  importedCallee?(name: string, extern: boolean): string | undefined;
 
   /** OPTIONAL — whole-expression override, consulted by `emitExpr` before
    *  anything else.  A string return is used verbatim as the expression in

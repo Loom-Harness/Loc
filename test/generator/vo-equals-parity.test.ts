@@ -78,7 +78,7 @@ describe("<vo>.equals(other) renders value equality on every backend", () => {
   it("node: the domain function and the test both call the emitted equals()", async () => {
     const files = await generateSystemFiles(systemFor("node"));
     const dock = fileEndingWith(files, "docking/dock.ts");
-    expect(dock).toContain("return (this._berth.equals(new Berth(pier, position)));");
+    expect(dock).toContain("return this._berth.equals(new Berth(pier, position));");
     expect(dock).toContain("return !(this._berth.equals(other));");
     // The mirror defect: `==` on a value object was `===` (reference identity).
     expect(dock).toContain("return this._berth.equals(other);");

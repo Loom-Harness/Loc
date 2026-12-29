@@ -10,8 +10,10 @@ import { valueObjectEqualityPlan } from "../../ir/plan/value-object-equality.js"
 import { genericShape } from "../../ir/stdlib/generics.js";
 import { variantTag } from "../../ir/stdlib/unions.js";
 import type { BinOp, ExprIR, LiteralKind, TypeIR } from "../../ir/types/loom-ir.js";
+import { isPartGet } from "../../ir/util/collection-op-site.js";
 import { isPrincipalIsSystem } from "../../ir/util/system-principal.js";
 import { MONEY } from "../../util/builtin-type-names.js";
+import { PART_COPY, PART_HELD } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { FILE_REF_TS } from "../../util/file-ref.js";
 import { intrinsicKey } from "../../util/intrinsics.js";
@@ -57,6 +59,7 @@ import {
 import { openOnWork, openRepository } from "./open-repository.js";
 import { domainTypeRef, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
+import { tsEntry, tsTemplate } from "./ts-syntax.js";
 
 // ---------------------------------------------------------------------------
 // Expression renderer for the TypeScript backend.
@@ -626,6 +629,21 @@ function renderMethodCall(
   e: MethodCallExpr,
   ctx: TsRenderContext,
 ): string {
+  if (isPartGet(e)) {
+    const element = e.receiverType.kind === "array" ? e.receiverType.element : undefined;
+    const part = element?.kind === "entity" ? element.name : "Part";
+    return `${T.partOf}(${recv}, ${JSON.stringify(part)}, ${args[0]})`;
+  }
+  if (e.isCollectionOp && e.member === PART_HELD) {
+    const element = e.receiverType.kind === "array" ? e.receiverType.element : undefined;
+    const part = element?.kind === "entity" ? element.name : "Part";
+    return `${T.heldPart}(${recv}, ${args[0]}, ${JSON.stringify(part)}, ${args[1]})`;
+  }
+  if (e.isCollectionOp && e.member === PART_COPY) {
+    const copy = `[copy$](${ctx.foldPartIds ? "() => this._foldPartId()" : ""})`;
+    if (e.receiverType.kind === "array") return `${recv}.map((part) => part${copy})`;
+    return e.receiverType.kind === "optional" ? `(${recv}?.${copy} ?? null)` : `${recv}${copy}`;
+  }
   if (e.isCollectionOp) {
     return renderCollectionOp(collectionReceiver(e.member, recv), e.member, args, e, ctx);
   }
@@ -881,7 +899,7 @@ function renderNew(
       ? `id: ${T.Ids}.${e.partName}Id(this._foldPartId() ?? ${T.Ids}.new${e.partName}Id())`
       : `id: ${T.Ids}.new${e.partName}Id()`,
     ...(e.nested ? [] : [`parentId: ${parentRef}`]),
-    ...fields.map((f) => `${f.name}: ${f.value}`),
+    ...fields.map((f) => tsEntry(f.name, f.value)),
   ];
   return `${ctx.className?.(e.partName) ?? e.partName}._create({ ${inits.join(", ")} })`;
 }
@@ -997,7 +1015,9 @@ function renderBinary(
   }
   // Equality comparisons in TS: prefer === / !==
   const opPrint = e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op;
-  return tsCheckedInt(`${left} ${opPrint} ${right}`, checkedBinaryKind(e));
+  return (
+    tsTemplate(left, right, e) ?? tsCheckedInt(`${left} ${opPrint} ${right}`, checkedBinaryKind(e))
+  );
 }
 
 const MONEY_ORDERING: Readonly<Record<string, string>> = {

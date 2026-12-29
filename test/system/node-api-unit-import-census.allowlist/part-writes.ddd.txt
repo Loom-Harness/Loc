@@ -1,0 +1,3 @@
+part-writes.ddd d/a/routes.ts repository c/depot.repository
+part-writes.ddd d/a/routes.ts repository c/log.repository
+part-writes.ddd d/a/routes.ts repository c/rel.repository

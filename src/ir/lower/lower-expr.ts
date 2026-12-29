@@ -106,6 +106,7 @@ import {
   collectionOp,
   isCollectionOp,
   LIST_PLUS_ITEM,
+  PART_GET,
 } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { isIntrinsicMatcher, isThrowKind } from "../../util/intrinsic-matchers.js";
@@ -1339,7 +1340,7 @@ function applySuffixToRecv(
     // off the receiver type so the renderers dispatch accordingly.
     const recvUnwrapped = recvType.kind === "optional" ? recvType.inner : recvType;
     const collectionOp =
-      isCollectionOp(ms.member) &&
+      (isCollectionOp(ms.member) || (ms.member === PART_GET && isPartList(recvType))) &&
       recvUnwrapped.kind !== "entity" &&
       recvUnwrapped.kind !== "valueobject" &&
       !(recvType.kind === "primitive" && intrinsicFor(recvType.name, ms.member) !== undefined);
@@ -1816,6 +1817,11 @@ function lowerLambda(expr: Lambda, env: Env, paramType: TypeIR): ExprIR {
     block,
   };
 }
+
+const isPartList = (t: TypeIR): boolean => {
+  const element = collectionElementType(t);
+  return element?.kind === "entity" && element.declKind === "part";
+};
 
 function collectionElementType(t: TypeIR): TypeIR | undefined {
   const unwrapped = t.kind === "optional" ? t.inner : t;
@@ -3526,7 +3532,7 @@ function dataMemberRef(m: AstNode, name: string, isVo: boolean, env: Env): ExprI
 }
 
 /** `this.<name>` resolved against the enclosing owner, or undefined outside domain-logic bodies or when `name` is not one of its data members. */
-function thisDataRef(name: string, env: Env): ExprIR | undefined {
+export function thisDataRef(name: string, env: Env): ExprIR | undefined {
   if (!env.thisPropRead) return undefined;
   const owner = ownerOfEnv(env);
   if (!owner) return undefined;
@@ -3538,7 +3544,7 @@ function thisDataRef(name: string, env: Env): ExprIR | undefined {
   return undefined;
 }
 
-function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
+export function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // Criterion-parameter substitution — while inlining a criterion body, a
   // bare reference to one of its parameters resolves to the caller's
   // already-lowered argument expression.  Wins over candidate fields so a

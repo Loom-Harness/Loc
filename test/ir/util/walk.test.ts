@@ -252,7 +252,7 @@ interface StmtCase {
   node: StmtIR;
   exprChildren: ExprIR[];
   /** Nested STATEMENT children, delivered through `walkStmtChildren`'s third
-   *  argument.  Only the two nesting kinds (`variant-match`, `if`) have any;
+   *  argument.  Only the nesting kinds (`variant-match`, `if`, `for-each`) have any;
    *  absent means "none", and the assertion checks that too. */
   stmtChildren?: StmtIR[];
 }
@@ -365,6 +365,15 @@ function stmtCases(): Record<StmtIR["kind"], () => StmtCase> {
         node: { kind: "if", cond, thenBody: [thenStmt], elseBody: [elseStmt] },
         exprChildren: [cond],
         stmtChildren: [thenStmt, elseStmt],
+      };
+    },
+    "for-each": () => {
+      const iterable = sent();
+      const inner = sentStmt();
+      return {
+        node: { kind: "for-each", var: "x", iterable, elementType: T, body: [inner] },
+        exprChildren: [iterable],
+        stmtChildren: [inner],
       };
     },
   };

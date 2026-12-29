@@ -178,7 +178,7 @@ export function handlerAnnouncer(
       observe: (op: ObservedOperation, indent, st) => {
         // The gated function announces the operation itself, once it is allowed.
         if (op.event !== "aggregateCreated") return [];
-        const subject = `${DOMAIN_NAMES.ts.binding(op.subject)}.id as string`;
+        const subject = `${DOMAIN_NAMES.ts.binding(op.subject)}.id`;
         const fields = `aggregate: ${JSON.stringify(op.aggregate)}, id: ${subject}`;
         const line: Lines = (i) => [
           `${i}${renderHonoStoreLogCall(op.event, fields, T.requestLog)}`,

@@ -13,6 +13,7 @@
 // without the capability does not.
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -48,7 +49,7 @@ const ELIXIR = "elixir";
 const fileMatching = (files: Map<string, string>, pred: (p: string) => boolean): string =>
   [...files.entries()]
     .filter(([p]) => pred(p))
-    .map(([, c]) => c)
+    .map(([, c]) => writeOutRefusals(c))
     .join("\n");
 
 // The stretch of OpenAPI/route source describing the `update` operation — a

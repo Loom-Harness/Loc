@@ -22,6 +22,7 @@
 // Register: https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/schemathesis-findings-2026-08.md (F6, F8).
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../../_helpers/declared-refusals.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
@@ -66,7 +67,7 @@ async function routers(): Promise<{ order: string; tag: string; api: string; ind
   const pick = (suffix: string): string => {
     const hit = [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
     expect(hit, suffix).toBeDefined();
-    return hit as string;
+    return writeOutRefusals(hit as string);
   };
   return {
     order: pick("/order.routes.ts"),

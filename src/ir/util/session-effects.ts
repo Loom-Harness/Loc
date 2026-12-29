@@ -21,7 +21,7 @@ export function sessionEffect(name: string): SessionEffect | undefined {
 /** The session effects these actions' bodies call, in `SESSION_EFFECTS` order.
  *  A ui that declares its own `function signOut` owns the name (the call then
  *  resolves to that function, never `private-operation`), so it does not count. */
-export function sessionEffectsOf(actions: readonly ActionIR[]): SessionEffect[] {
+function sessionEffectsOf(actions: readonly ActionIR[]): SessionEffect[] {
   const called = new Set<string>();
   for (const a of actions) {
     for (const st of a.body) {

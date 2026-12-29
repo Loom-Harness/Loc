@@ -15,12 +15,12 @@ import { PAGED_MAX_PAGE_SIZE } from "../../ir/stdlib/generics.js";
 import type { PageApiSent, TypeIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
-import { upperFirst } from "../../util/naming.js";
+import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { mapUnmarked, ref } from "../_imports/symbol.js";
 import { refType, tsDefault, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import type { FrontendField } from "./aggregate-model.js";
 import { draftWriteHook, everyPage, unionMemberSchema, zodForResponse } from "./api-module.js";
-import { takeMoneyPropImport } from "./component-prop-type.js";
+import type { PropNames } from "./component-prop-type.js";
 import {
   clientSlot,
   finalizeFrontendModule,
@@ -114,19 +114,32 @@ export interface RoutesModuleScope {
     name: string,
     context: string,
   ) => { readonly fields: readonly FrontendField[] } | undefined;
-  /** The TypeScript type of a request field, and the DTOs it names. */
-  readonly inputType?: (t: TypeIR, context: string, dtos: Map<string, string>) => string;
+  /** The TypeScript type of a request field, its imported names spelled by `names`. */
+  readonly inputType?: (t: TypeIR, context: string, names: PropNames) => string;
 }
 
 /** The schema names a module body spells: a reference to the module that exports
  *  each, or a declaration ahead of the hooks. */
-class SchemaNames {
+class SchemaNames implements PropNames {
   /** The names imported from each api module. */
   readonly imports = new Map<string, Set<string>>();
   readonly declared: string[] = [];
   private readonly placed = new Set<string>();
 
   constructor(private readonly scope: RoutesModuleScope) {}
+
+  /** The wire type of a record a request field holds. */
+  record(name: string): string {
+    const type = `${name}Response`;
+    const from = `./${lowerFirst(name)}`;
+    // Ordered after the module's schemas.
+    this.imports.set(from, (this.imports.get(from) ?? new Set()).add(`type ${type}`));
+    return refType(tsNamed(from.replace("./", "~@api/"), type));
+  }
+
+  money(): string {
+    return DECIMAL_TYPE;
+  }
 
   /** `schema` with each exported name it spells as a reference. */
   place(schema: string, context: string | undefined, operationId: string): string {
@@ -255,18 +268,12 @@ export function buildRoutesApiModule(
     body.push(`  });`);
     body.push(`}`, "");
   }
-  const dtos = new Map<string, string>();
   for (const w of writes) {
-    const lines = emitRouteWrite(w, scope, names, dtos);
+    const lines = emitRouteWrite(w, scope, names);
     body.push(...lines, "");
   }
   const text = [...names.declared, ...body].join("\n");
   const slots = new Map([["../lib/schemas", schemaSlot("moneySchema")]]);
-  const typedDecimal = takeMoneyPropImport(dtos);
-  for (const [type, from] of dtos) {
-    const mod = from.replace("../api/", "./");
-    names.imports.set(mod, (names.imports.get(mod) ?? new Set()).add(`type ${type}`));
-  }
   for (const [from, used] of names.imports) {
     const sorted = [...used].sort();
     slots.set(
@@ -274,8 +281,6 @@ export function buildRoutesApiModule(
       tsImportSlot(from.replace("./", "~@api/"), {
         order: sorted.map((n) => n.replace("type ", "")),
         inlineType: true,
-        // The request types are spelled by the prop layer.
-        plain: sorted.filter((n) => n.startsWith("type ")),
       }),
     );
   }
@@ -284,7 +289,7 @@ export function buildRoutesApiModule(
     ...(/\bz\./.test(text) ? [`import { z } from "zod";`] : []),
     tsImportSlot(queryPackage),
     writeSlot(),
-    typedDecimal ? `import type Decimal from "decimal.js";` : tsImportSlot("decimal.js"),
+    tsImportSlot("decimal.js"),
     clientSlot(),
     ...[...slots].sort(([a], [b]) => a.localeCompare(b)).map(([, slot]) => slot),
   ];
@@ -296,17 +301,12 @@ export function buildRoutesApiModule(
 /** `useSend<Id>()`: sends one write and answers what the route answers, an id
  *  as the id itself.  A handler may change any record, so every loaded query is
  *  read again. */
-function emitRouteWrite(
-  w: RouteWrite,
-  scope: RoutesModuleScope,
-  names: SchemaNames,
-  dtos: Map<string, string>,
-): string[] {
+function emitRouteWrite(w: RouteWrite, scope: RoutesModuleScope, names: SchemaNames): string[] {
   const { sent } = w;
   const at = (name: string): string => `input.${name}`;
   const inputs = sent.params.map((p) => {
     const optional = p.type.kind === "optional";
-    const type = scope.inputType?.(p.type, sent.context, dtos) ?? "unknown";
+    const type = scope.inputType?.(p.type, sent.context, names) ?? "unknown";
     return `${p.name}${optional ? "?" : ""}: ${type}`;
   });
   const template = w.path

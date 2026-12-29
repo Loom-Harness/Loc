@@ -342,11 +342,15 @@ describe("a migration that copies a masked value", () => {
 });
 
 describe("masked state from event fields", () => {
-  const fold = (body: string, apply = "") => `event Moved { who: Acct id, pay: int, title: string }
+  const fold = (
+    body: string,
+    apply = "",
+  ) => `event Moved { who: Acct id, pay: int, title: string, pays: int[], tallies: Tally[] }
     event Noted { who: Acct id }
     valueObject Tally { amount: int  plain: int }
     aggregate Acct persistedAs: eventLog {
       contains main: Part?
+      contains parts: Part[]
       entity Part { cost: int ${MASK}  free: int }
       entity Draft { n: int }
       pay: int ${MASK}
@@ -390,6 +394,14 @@ describe("masked state from event fields", () => {
     ],
 
     ["into a secret field", "code := e.pay", ["code <- Moved.pay"]],
+    ["by a loop over the event's list", "for p in e.pays { pay := p }", ["pay <- Moved.pays"]],
+    ["by how often a loop runs", "for p in e.pays { pay := 1 }", ["pay <- Moved.pays"]],
+    [
+      "off an element of the event's list",
+      "for t in e.tallies { parts += Part { cost: t.amount, free: 0 } }",
+      ["Part.cost <- Moved.tallies"],
+    ],
+    ["into each part of a list", "for p in parts { p.cost := e.pay }", COST],
   ])("is refused: %s", async (_, body, expected) => {
     expect(await filled(body)).toEqual(expected);
   });
@@ -403,6 +415,8 @@ describe("masked state from event fields", () => {
     ["a part's clear field", "main := Part { cost: 1, free: e.pay }"],
     ["a constant", "pay := 1"],
     ["a value of the row", "pay := other"],
+    ["a loop into a clear field", "for p in e.pays { other := p }"],
+    ["a loop over the row's own parts", "for p in parts { p.cost := 0 }"],
     ["accepted", "pay := exposed(e.pay)"],
     ["accepted on the way", "other := exposed(e.pay)  pay := other"],
   ])("is admitted: %s", async (_, body) => {

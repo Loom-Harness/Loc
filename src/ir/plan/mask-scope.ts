@@ -18,6 +18,7 @@ import type {
   ExprIR,
   FieldIR,
   FunctionIR,
+  TypeIR,
 } from "../types/loom-ir.js";
 import type { LoweredFieldIR } from "../types/lowered.js";
 import { declaredResponseFor } from "../util/declared-response.js";
@@ -143,6 +144,8 @@ export function maskScope(
   );
   const errors = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
   const known = new Map<string, Label>();
+  /** The scopes that ask the other way about `forOthers`. */
+  const turned = new Map<string, MaskScope>();
 
   const unwaived = opts.unwaived ? { unwaived: true as const } : {};
   /** The scopes of the other contexts that declare `name`, when `ctx` does not. */
@@ -211,6 +214,11 @@ export function maskScope(
         ? undefined
         : (read.get(owner)?.functions?.find((f) => f.name === name) ??
           elsewhere(owner).flatMap((o) => o.functionOf(owner, name) ?? [])[0]),
+    derivedOf: (owner, member) =>
+      owner === undefined
+        ? undefined
+        : (read.get(owner)?.derived?.find((d) => d.name === member)?.expr ??
+          elsewhere(owner).flatMap((o) => o.derivedOf?.(owner, member) ?? [])[0]),
     operationOf(owner, name) {
       const agg = aggregates.get(owner);
       return [...(agg?.operations ?? []), ...(agg?.destroys ?? [])].find((o) => o.name === name);
@@ -243,6 +251,20 @@ export function maskScope(
       );
     },
     isError: (tag) => errors.has(tag),
+    refsTo(part) {
+      const points = (t: TypeIR): boolean =>
+        t.kind === "optional" ? points(t.inner) : t.kind === "id" && t.targetName === part;
+      const holders = ctx.aggregates.flatMap((a) =>
+        a.parts.some((p) => p.name === part) ? [a, ...a.parts] : [],
+      );
+      return new Map(
+        holders.flatMap((h) =>
+          h.fields
+            .filter((f) => points(f.type))
+            .flatMap((f) => [...scope.memberLabel(h.name, f.name)]),
+        ),
+      );
+    },
     rowOf(projection) {
       const p = ctx.projections.find((x) => x.name === projection);
       const { rowMasks = [], joinMasks = [] } = p?.query ?? {};
@@ -266,13 +288,8 @@ export function maskScope(
       if (!home || !unit) return undefined;
       const same = forOthers === (opts.forOthers === true);
       const asked = { ...opts, forOthers: forOthers ? (true as const) : undefined };
-      const known = home === ctx ? scope : scopes.get(home.name);
-      return {
-        unit,
-        scope: same
-          ? (known ?? maskScope(home, contexts, opts, scopes))
-          : maskScope(home, contexts, asked),
-      };
+      const of = same ? scopes : turned;
+      return { unit, scope: of.get(home.name) ?? maskScope(home, contexts, asked, of) };
     },
     partOf(owner, member) {
       const entity = aggregates.get(owner) ?? parts.find((p) => p.name === owner);

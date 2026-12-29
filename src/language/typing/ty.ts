@@ -151,6 +151,9 @@ export const Ty = {
   },
 };
 
+/** A contained part of an aggregate. */
+export const isPartTy = (t: Ty): boolean => t.kind === "record" && t.shape.of === "part";
+
 export function isPrim(t: Ty, ...names: PrimitiveName[]): boolean {
   return t.kind === "primitive" && (names.length === 0 || names.includes(t.name));
 }

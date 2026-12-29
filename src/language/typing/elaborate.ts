@@ -17,7 +17,7 @@ import type { DataSourceKind, PrimitiveName } from "../../ir/types/loom-ir.js";
 import { operationBaseName } from "../../macros/stdlib/scaffold/_operation-names.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { CURRENCY } from "../../util/builtin-type-names.js";
-import { collectionOp, isCollectionOp } from "../../util/collection-ops.js";
+import { collectionOp, isCollectionOp, PART_GET } from "../../util/collection-ops.js";
 import { EVENT_STREAM_META_FIELDS, eventStreamUnionName } from "../../util/event-stream.js";
 import { FILE_REF_MEMBERS } from "../../util/file-ref.js";
 import { isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
@@ -214,7 +214,7 @@ import { primitiveFieldType } from "./primitive-fields.js";
 import { astProjectionReadShape, shorthandSource } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
 import { isAssignable } from "./relations.js";
-import { isPrim, PAGED_META, type RecordShape, Ty, wireOf } from "./ty.js";
+import { isPartTy, isPrim, PAGED_META, type RecordShape, Ty, wireOf } from "./ty.js";
 
 /** True when `lit` is the value of a `banner:` entry of a `Frame { … }`. */
 function isFrameBanner(lit: AstNode): boolean {
@@ -576,6 +576,11 @@ export class Elaborator {
     data.forEach((seg, i) => {
       cur =
         i === 0 && !lv.thisRef && !headIsMember ? this.synthName(seg, scope, lv) : step(cur, seg);
+      // What the path goes through is read, so a test before the write narrows it.
+      if (i < data.length - 1 && cur.kind === "optional") {
+        const key = [...(lv.thisRef ? ["this"] : []), ...data.slice(0, i + 1)].join(".");
+        if (isNarrowedNonNull(lv, key)) cur = cur.inner;
+      }
       out.push(cur);
     });
     return out;
@@ -2678,6 +2683,8 @@ export class Elaborator {
     const body = isLambda(ms.args[0]?.value) ? args[0] : undefined;
     // `length` is an alias of `count`, outside the catalogue.
     if (ms.member === "length") return Ty.prim("int");
+    // `lines.get(id)`: only a list of contained parts has one.
+    if (ms.member === PART_GET && ms.call && isPartTy(element)) return element;
     const op = collectionOp(ms.member);
     if (!op) return Ty.unknown("unresolved-member");
     switch (op.returns) {
@@ -3141,6 +3148,16 @@ function reachableOperations(at: AstNode): Set<string> {
   return names;
 }
 
+/** The functions the parts of the enclosing aggregate declare: they compute. */
+function partFunctions(at: AstNode): Set<string> {
+  const agg = AstUtils.getContainerOfType(at, isAggregate);
+  return new Set(
+    (agg?.members ?? [])
+      .filter(isEntityPart)
+      .flatMap((p) => p.members.filter(isFunctionDecl).map((f) => f.name)),
+  );
+}
+
 /** Can the call `n` makes change aggregate state?  A bare call does only when
  *  it names an operation; a member call is trusted only when it is a scalar
  *  intrinsic or a collection op that no operation shares its name with. */
@@ -3152,7 +3169,13 @@ function callMayChangeState(n: AstNode, opNames: ReadonlySet<string>): boolean {
   }
   if (!isMemberSuffix(n) || !n.call) return false;
   if (opNames.has(n.member)) return true;
-  return !isIntrinsicName(n.member) && !isCollectionOp(n.member) && n.member !== "matches";
+  return (
+    !isIntrinsicName(n.member) &&
+    !isCollectionOp(n.member) &&
+    n.member !== "matches" &&
+    n.member !== PART_GET &&
+    !partFunctions(n).has(n.member)
+  );
 }
 
 function branchBlocksNarrowing(branch: AstNode): boolean {
@@ -3258,7 +3281,7 @@ function isStatePath(key: string, at: AstNode): boolean {
   const head = key.split(".")[0]!;
   for (let c: AstNode | undefined = at; c; c = c.$container) {
     if (isAggregate(c) || isEntityPart(c))
-      return c.members.some((m) => isProperty(m) && m.name === head);
+      return c.members.some((m) => (isProperty(m) || isContainment(m)) && m.name === head);
   }
   return false;
 }
@@ -3288,6 +3311,10 @@ function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode, use:
       if (n.op && (again || !around.has(n))) {
         const written = [t.head, ...t.tail].join(".");
         if (target === written || target.startsWith(`${written}.`)) return false;
+        // Two names may refer to one part: `b.note := null` ends what a test on
+        // `a.note` showed.
+        const member = t.tail.at(-1);
+        if (member !== undefined && target.split(".").indexOf(member, 1) > 0) return false;
       }
     }
     if (state && callMayChangeState(n, opNames)) return false;

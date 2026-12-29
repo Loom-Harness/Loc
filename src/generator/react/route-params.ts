@@ -7,7 +7,7 @@
 
 import type { ParamIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
-import { routeParamRef } from "./react-symbols.js";
+import { R, routeParamRef } from "./react-symbols.js";
 
 export interface RouteParamPlan {
   /** The `useParams` destructure entry of each parameter. */
@@ -48,7 +48,7 @@ function reading(
     case "money":
       return {
         call: `${routeParamRef("amountParam")}(${raw})`,
-        bind: (read) => `new Decimal(${read} ?? "0")`,
+        bind: (read) => `new ${R.Decimal}(${read} ?? "0")`,
       };
     case "bool":
       return via("boolParam", "false");
