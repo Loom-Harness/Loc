@@ -99,6 +99,25 @@ describe("a union of namesakes", () => {
     }
   });
 
+  it("gives two unions that differ only in a namesake a name each", async () => {
+    const answer = (name: string, id: string) =>
+      `operation ${name}(r: ${id}): ${id} or string { return match { n > 0 => r, else => "no" } }`;
+    const m = await model({
+      far: "aggregate Row { n: int }",
+      a: "enum Sort { y }",
+      b: `aggregate Row is optimisticallyConcurrent {
+        n: int
+        ${answer("mine", "Row id")}
+        ${answer("theirs", "Far.Row id")}
+      }`,
+    });
+    const b = m.view.subdomains[0]!.contexts.find((c) => c.name === "B")!;
+    const names = b.aggregates[0]!.operations.flatMap(
+      (o) => unionReturn(o.returnType!)?.name ?? [],
+    );
+    expect(names).toEqual(["RowIdOrstring", "FarRowIdOrstring"]);
+  });
+
   it.each([
     ["value objects", "Total or Far.Total", "'C.Total' and 'Far.Total'"],
     ["ids", "Row id or Far.Row id", "'C.Row' and 'Far.Row'"],
@@ -107,7 +126,8 @@ describe("a union of namesakes", () => {
       context Far { published valueObject Total { cents: int }  aggregate Row { n: int } }
       context C {
         valueObject Total { net: int }
-        aggregate Row { n: int  operation f(): ${answer} { } }
+        aggregate Row { n: int }
+        payload Answer = ${answer}
       }`);
     expect(errors).toEqual([expect.stringContaining(`holds both ${both}`)]);
   });

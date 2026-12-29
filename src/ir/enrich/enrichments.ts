@@ -1848,27 +1848,6 @@ export function deriveEventSubscriptions(
   return subs;
 }
 
-/** What tells two instances of one name apart: the contexts the types in them are
- *  of.  `Order id or string` and `Archive.Order id or string` are two shapes, whose
- *  names a deployable that holds both keeps apart (`src/ir/plan/shared-names.ts`). */
-const instanceKey = (name: string, args: readonly TypeIR[]): string =>
-  `${name} ${args.map(homesIn).join()}`;
-
-const homesIn = (t: TypeIR): string => {
-  switch (t.kind) {
-    case "array":
-      return homesIn(t.element);
-    case "optional":
-      return homesIn(t.inner);
-    case "genericInstance":
-      return homesIn(t.arg);
-    case "union":
-      return t.variants.map(homesIn).join();
-    default:
-      return "context" in t ? (t.context ?? "") : "";
-  }
-};
-
 /** Collect every distinct anonymous-union shape reachable from the context's
  *  type positions and synthesize a named `PayloadIR` (with `variants`) for each
  *  (deduped by `unionInstanceName`).  The union analogue of
@@ -1879,11 +1858,10 @@ function monomorphizeUnions(
   valueObjects: EnrichedValueObjectIR[],
   existing: PayloadIR[],
 ): PayloadIR[] {
-  const found = new Map<string, { name: string; variants: TypeIR[] }>();
+  const found = new Map<string, TypeIR[]>();
   const scan = (type: TypeIR): void =>
     forEachUnion(type, (variants) => {
-      const name = unionInstanceName(variants);
-      found.set(instanceKey(name, variants), { name, variants });
+      found.set(unionInstanceName(variants), variants);
     });
   const scanAggregateLike = (node: {
     fields: FieldIR[];
@@ -1910,8 +1888,9 @@ function monomorphizeUnions(
 
   const taken = new Set(existing.map((p) => p.name));
   const out: PayloadIR[] = [];
-  for (const { name, variants } of found.values()) {
+  for (const [name, variants] of found) {
     if (taken.has(name)) continue;
+    taken.add(name);
     out.push({ name, kind: "payload", fields: [], variants, synthesized: true });
   }
   return out;
@@ -1928,11 +1907,10 @@ function monomorphizeGenericInstances(
   repositories: RepositoryIR[],
   existing: PayloadIR[],
 ): PayloadIR[] {
-  const found = new Map<string, { name: string; ctor: GenericCtorName; arg: TypeIR }>();
+  const found = new Map<string, { ctor: GenericCtorName; arg: TypeIR }>();
   const scan = (type: TypeIR): void =>
-    forEachGenericInstance(type, ({ ctor, arg }) => {
-      const name = genericInstanceName(ctor, arg);
-      found.set(instanceKey(name, [arg]), { name, ctor, arg });
+    forEachGenericInstance(type, (inst) => {
+      found.set(genericInstanceName(inst.ctor, inst.arg), inst);
     });
   const scanAggregateLike = (node: {
     fields: FieldIR[];
@@ -1962,8 +1940,9 @@ function monomorphizeGenericInstances(
 
   const taken = new Set(existing.map((p) => p.name));
   const out: PayloadIR[] = [];
-  for (const { name, ...inst } of found.values()) {
+  for (const [name, inst] of found) {
     if (taken.has(name)) continue;
+    taken.add(name);
     out.push({
       name,
       kind: "payload",
