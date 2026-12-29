@@ -91,7 +91,8 @@ import type {
   OperationIR,
   StmtIR,
 } from "../../types/loom-ir.js";
-import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../../util/walk.js";
+import { walkReachedExprs } from "../../util/reached-exprs.js";
+import { walkExprDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** The `update` operation `crud` synthesised on this aggregate, if any.
@@ -129,27 +130,12 @@ function assignedFieldNames(statements: readonly StmtIR[]): Set<string> {
 function isStateGateOn(e: ExprIR, fName: string, agg: EnrichedAggregateIR): boolean {
   let readsField = false;
   let readsParam = false;
-  const followed = new Set<string>();
-  const read = (x: ExprIR, inOperation: boolean): void => {
-    if (x.kind === "call" && x.callKind === "function") {
-      const fn = agg.functions.find((c) => c.name === x.name);
-      if (!fn || followed.has(fn.name)) return;
-      followed.add(fn.name);
-      const inner = (y: ExprIR): void => read(y, false);
-      if ("expr" in fn.body) walkExprDeep(fn.body.expr, inner);
-      else for (const s of fn.body.stmts) walkStmtExprsDeep(s, inner);
-      return;
-    }
-    if (x.kind !== "ref") return;
-    if (x.refKind === "this-prop" && x.name === fName) readsField = true;
-    if (x.refKind === "param" && inOperation) readsParam = true;
-    if (x.refKind === "this-derived" && !followed.has(x.name)) {
-      followed.add(x.name);
-      const derived = agg.derived.find((d) => d.name === x.name);
-      if (derived) walkExprDeep(derived.expr, (y) => read(y, false));
-    }
-  };
-  walkExprDeep(e, (x) => read(x, true));
+  walkReachedExprs(e, agg, (x) => {
+    if (x.kind === "ref" && x.refKind === "this-prop" && x.name === fName) readsField = true;
+  });
+  walkExprDeep(e, (x) => {
+    if (x.kind === "ref" && x.refKind === "param") readsParam = true;
+  });
   return readsField && !readsParam;
 }
 
