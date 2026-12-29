@@ -206,6 +206,21 @@ describe("a gate that leads the caller", () => {
     });
   });
 
+  it("is asked beside one that runs only when the request carries a field", async () => {
+    const order = orderIn(
+      await modelOf(`aggregate Order has crud {
+        name: string  n: int  pay: int mask unless currentUser.role == chief
+        operation lift(q: int) requires currentUser.role == chief { n := q }
+        operation update(name: string, pay: int) { patch(name, pay)  lift(1) }
+      }`),
+    );
+    const update = order.operations.find((o) => o.name === "update")!;
+    expect(operationGates(update).map((g) => [g.maskWriteIfSent, g.calledOp])).toEqual([
+      [true, undefined],
+      [undefined, "lift"],
+    ]);
+  });
+
   it("is the same gate whatever it calls the row it looks at", async () => {
     const looks = (row: string) => `requires exists Desk as ${row} where ${row}.label == "a"`;
     expect(

@@ -245,7 +245,8 @@ function placed(
   },
 ): OperationIR {
   const lead = opts.leads ? [...operationGates(op)] : [];
-  const keys = new Set(lead.map((g) => gateKey(g.expr)));
+  // A gate that runs only when the request carries a field answers for no call.
+  const keys = new Set(lead.flatMap((g) => (g.maskWriteIfSent ? [] : [gateKey(g.expr)])));
   const before: Before = {
     eventSourced: opts.eventSourced,
     lets: new Map(),
@@ -279,7 +280,8 @@ function placed(
       for (const g of moved) {
         if (keys.has(gateKey(g!.expr))) continue;
         keys.add(gateKey(g!.expr));
-        lead.push({ ...g!, calledOp: g!.calledOp ?? callee.name });
+        const { maskWriteIfSent: _, ...always } = g!;
+        lead.push({ ...always, calledOp: g!.calledOp ?? callee.name });
       }
       return undefined;
     });

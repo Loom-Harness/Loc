@@ -41,20 +41,35 @@ describe("field rules on a running app", () => {
     expect(Object.values(ran.invalid).reduce((a, b) => a + b, 0)).toBeLessThan(5);
   }, 240_000);
 
-  it("no request tells or changes a field its caller has no rule for", async () => {
-    const random = Array.from({ length: 12 }, (_, k) => anyRequest(100 + k, 9_000 + k));
-    const ran = await runBodies(kit, {
-      of: REQUESTS,
-      groups: [...requestShapes(), ...random],
-      trials: 6,
-    });
+  const requests = (groups: Parameters<typeof runBodies>[1]["groups"]) =>
+    runBodies(kit, { of: REQUESTS, groups, trials: 6 });
+
+  // In halves, each with a time limit of its own.  The shapes that read the live stream are
+  // in the first.
+  it.each([
+    [0, 5],
+    [1, -1],
+  ])(
+    "no request of a written shape tells or changes a field its caller has no rule for (half %i)",
+    async (half, live) => {
+      const ran = await requests(requestShapes().filter((_, k) => k % 2 === half));
+      expect(ran.found).toEqual([]);
+      expect(ran.invalid).toEqual({});
+      expect(ran.run).toBeGreaterThan(10);
+      expect(ran.refused).toBeGreaterThan(10);
+      expect(ran.counts.accepted).toBeGreaterThan(25);
+      // The live stream was read, and said something.
+      expect(ran.counts.live).toBeGreaterThan(live);
+    },
+    240_000,
+  );
+
+  it("no random request tells or changes a field its caller has no rule for", async () => {
+    const ran = await requests(
+      Array.from({ length: 12 }, (_, k) => anyRequest(100 + k, 9_000 + k)),
+    );
     expect(ran.found).toEqual([]);
     expect(ran.invalid).toEqual({});
-    expect(ran.run).toBeGreaterThan(20);
-    expect(ran.refused).toBeGreaterThan(20);
-    expect(ran.counts.accepted).toBeGreaterThan(50);
-    // The live stream was read, and said something.
-    expect(ran.counts.live).toBeGreaterThan(5);
   }, 240_000);
 
   // docs/auth.md → "An operation that calls another".

@@ -55,6 +55,7 @@ import type {
 import { loweredAggregate } from "../types/lowered.js";
 import { branchesContain } from "../util/if-normal-form.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
+import { maskWritePresenceParam } from "../util/op-gates.js";
 import { stampEventsFor } from "../util/stamped-fields.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
 import { maskScope } from "./mask-scope.js";
@@ -164,15 +165,12 @@ function readsOf(scope: BodyScope, owner: string, exprs: readonly ExprIR[]): Rul
   return { fields: new Set(exprs.flatMap((e) => [...labelOf(e, reading).keys()])), ambient };
 }
 
-/** The gates a caller has passed where `op` writes `field`: a merge-patch
- *  update runs the gate of a masked field only when the body carries it. */
+/** The gates a caller has passed where `op` writes `field`: one that runs only when the
+ *  request carries another field says nothing here (`maskWritePresenceParam`). */
 export const passedAt = (op: OperationIR, field: string): ReadonlySet<string> =>
   heldBy(
     op.statements.flatMap((s) =>
-      s.kind === "requires" &&
-      !(isMergePatchUpdate(op) && s.maskWriteOf !== undefined && s.maskWriteOf !== field)
-        ? [s.expr]
-        : [],
+      s.kind === "requires" && (maskWritePresenceParam(op, s) ?? field) === field ? [s.expr] : [],
     ),
   );
 

@@ -46,7 +46,11 @@ import { disallowedDetail } from "../../ir/util/denial-detail.js";
 import { errorTags } from "../../ir/util/entry-result.js";
 import { existsReadsIn } from "../../ir/util/in-app-exists.js";
 import { isMergePatchUpdate, provenancedPatchFields } from "../../ir/util/merge-patch.js";
-import { createBodyUsesCurrentUser, type RequiresStmtIR } from "../../ir/util/op-gates.js";
+import {
+  createBodyUsesCurrentUser,
+  maskWritePresenceParam,
+  type RequiresStmtIR,
+} from "../../ir/util/op-gates.js";
 import { operationTakesCaller } from "../../ir/util/operation-calls.js";
 import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { gateForAnyPrincipal } from "../../ir/util/row-scope.js";
@@ -294,7 +298,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const asks = reads || queries(exprsOf(gates));
     const read = new Set(gates.flatMap((g) => [...gateParams(g)]));
     const params = (op?.params ?? []).filter((p) => read.has(p.name));
-    const masked = op && isMergePatchUpdate(op) ? gates.filter((g) => g.maskWriteOf) : [];
+    const masked = op ? gates.filter((g) => maskWritePresenceParam(op, g) !== undefined) : [];
     const flags = [...new Set(masked.map((g) => sentFlag(g.maskWriteOf!)))];
     const fields = [
       ...params.map((p) => `${N.field(p.name)}?: ${renderModuleType(p.type)}`),
@@ -419,9 +423,9 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         check(
           g,
           local,
-          patch && g.maskWriteOf !== undefined
-            ? [`patch.${N.field(g.maskWriteOf)} !== undefined`]
-            : [],
+          ((key) => (key === undefined ? [] : [`patch.${N.field(key)} !== undefined`]))(
+            maskWritePresenceParam(op, g),
+          ),
         ),
       ),
       ...(pauses ? ["await onAllowed?.();"] : []),

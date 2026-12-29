@@ -18,6 +18,7 @@ import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { fieldMask } from "../util/mask-of.js";
 import { lifecycleGates } from "../util/op-gates.js";
 import { mapWorkflowBlocks } from "../util/walk.js";
+import { softDeleteFlag } from "./closed-org.js";
 import { maskWriteKey, passedAt, savedFields } from "./mask-refusals.js";
 import { maskScope } from "./mask-scope.js";
 import { uniqueKeyFields } from "./unique-key.js";
@@ -37,11 +38,10 @@ const admits = (held: ReadonlySet<string>, mask: ExprIR): boolean =>
 
 /** The fields that decide whether a row meets the key: its members, and the flag that takes
  *  a deleted row out of the index. */
-const membersOf = (agg: AggregateIR, key: NonNullable<AggregateIR["uniqueKeys"]>[number]) =>
-  new Set([
-    ...uniqueKeyFields(agg, key),
-    ...(agg.capabilities?.includes("softDeletable") ? ["isDeleted"] : []),
-  ]);
+const membersOf = (agg: AggregateIR, key: NonNullable<AggregateIR["uniqueKeys"]>[number]) => {
+  const flag = softDeleteFlag(agg);
+  return new Set([...uniqueKeyFields(agg, key), ...(flag ? [flag] : [])]);
+};
 
 export function uniqueOracles(
   ctx: BoundedContextIR,
