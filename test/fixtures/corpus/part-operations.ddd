@@ -639,3 +639,24 @@ system PartOperations {
     expect(A.getDocById(id: e.id).lines.all(x => x.shipped)).toBe(true)
   }
 }
+
+language Domain {
+  term Rel { plural: Rels }
+  term RelBill { plural: RelBills }
+  term RelSpare { plural: RelSpares }
+  term RelMark { plural: RelMarks }
+  term RelBox { plural: RelBoxes }
+  term RelLine { plural: RelLines }
+  term Emb { plural: Embs }
+  term EmbBill { plural: EmbBills }
+  term EmbSpare { plural: EmbSpares }
+  term EmbMark { plural: EmbMarks }
+  term EmbBox { plural: EmbBoxes }
+  term EmbLine { plural: EmbLines }
+  term Doc { plural: Docs }
+  term DocBill { plural: DocBills }
+  term DocSpare { plural: DocSpares }
+  term DocMark { plural: DocMarks }
+  term DocBox { plural: DocBoxes }
+  term DocLine { plural: DocLines }
+}

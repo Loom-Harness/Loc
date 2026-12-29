@@ -16,7 +16,7 @@
     ],
     "seed": [
       {
-        "path": "/api/rel",
+        "path": "/api/rels",
         "body": {
           "name": "ladder",
           "open": true,
@@ -24,7 +24,7 @@
         }
       },
       {
-        "path": "/api/emb",
+        "path": "/api/embs",
         "body": {
           "name": "ladder",
           "open": true,
@@ -32,7 +32,7 @@
         }
       },
       {
-        "path": "/api/doc",
+        "path": "/api/docs",
         "body": {
           "name": "ladder",
           "open": true,
@@ -44,7 +44,7 @@
       {
         "label": "the gate of a part operation leads the caller's own (relational)",
         "method": "POST",
-        "path": "/api/rel/{id}/change_qty",
+        "path": "/api/rels/{id}/change_qty",
         "body": {
           "line": "00000000-0000-4000-8000-000000000000",
           "q": 3
@@ -58,7 +58,7 @@
       {
         "label": "the gate of a part operation leads the caller's own (embedded)",
         "method": "POST",
-        "path": "/api/emb/{id}/change_qty",
+        "path": "/api/embs/{id}/change_qty",
         "body": {
           "line": "00000000-0000-4000-8000-000000000000",
           "q": 3
@@ -72,7 +72,7 @@
       {
         "label": "the gate of a part operation leads the caller's own (document)",
         "method": "POST",
-        "path": "/api/doc/{id}/change_qty",
+        "path": "/api/docs/{id}/change_qty",
         "body": {
           "line": "00000000-0000-4000-8000-000000000000",
           "q": 3
@@ -82,7 +82,75 @@
           "unauthorized": 403,
           "authorized": 403
         }
+      },
+      {
+        "label": "`can` answers no to who is not a clerk (relational)",
+        "method": "GET",
+        "path": "/api/rels/{id}/can_change_qty",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 200,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "`can` answers no to who is not a clerk (embedded)",
+        "method": "GET",
+        "path": "/api/embs/{id}/can_change_qty",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 200,
+          "authorized": 200
+        },
+        "seed": {
+          "path": "/api/embs",
+          "body": {
+            "name": "ladder",
+            "open": true,
+            "city": "Rome"
+          }
+        }
+      },
+      {
+        "label": "`can` answers no to who is not a clerk (document)",
+        "method": "GET",
+        "path": "/api/docs/{id}/can_change_qty",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 200,
+          "authorized": 200
+        },
+        "seed": {
+          "path": "/api/docs",
+          "body": {
+            "name": "ladder",
+            "open": true,
+            "city": "Rome"
+          }
+        }
       }
     ]
+  },
+  "authzGate": {
+    "gateProbe GET /api/rels/{id}/can_change_qty": "probeAnswersFalse",
+    "operation POST /api/rels/{id}/move_bill": "rowDataGate",
+    "gateProbe GET /api/embs/{id}/can_change_qty": "probeAnswersFalse",
+    "operation POST /api/embs/{id}/move_bill": "rowDataGate",
+    "gateProbe GET /api/docs/{id}/can_change_qty": "probeAnswersFalse",
+    "operation POST /api/docs/{id}/move_bill": "rowDataGate"
+  },
+  "apiCaller": {
+    "//": "The fixture drives the operations; the scaffolded update, delete and list are driven by other fixtures.",
+    "uncalled": {
+      "route:POST /api/rels/{id}/update": "crudishUpdate",
+      "route:DELETE /api/rels/{id}": "destroy",
+      "route:GET /api/rels": "autoFindAll",
+      "route:POST /api/embs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/embs/{id}": "destroy",
+      "route:GET /api/embs": "autoFindAll",
+      "route:POST /api/docs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/docs/{id}": "destroy",
+      "route:GET /api/docs": "autoFindAll"
+    }
   }
 }

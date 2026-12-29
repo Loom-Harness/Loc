@@ -5,7 +5,7 @@
     {
       "seq": 0,
       "method": "POST",
-      "path": "/api/rel",
+      "path": "/api/rels",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -14,14 +14,14 @@
     {
       "seq": 1,
       "method": "POST",
-      "path": "/api/rel/{id}/fill",
+      "path": "/api/rels/{id}/fill",
       "status": 204,
       "body": ""
     },
     {
       "seq": 2,
       "method": "GET",
-      "path": "/api/rel/{id}",
+      "path": "/api/rels/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -57,42 +57,42 @@
     {
       "seq": 3,
       "method": "POST",
-      "path": "/api/rel/{id}/change_qty",
+      "path": "/api/rels/{id}/change_qty",
       "status": 204,
       "body": ""
     },
     {
       "seq": 4,
       "method": "POST",
-      "path": "/api/rel/{id}/level",
+      "path": "/api/rels/{id}/level",
       "status": 204,
       "body": ""
     },
     {
       "seq": 5,
       "method": "POST",
-      "path": "/api/rel/{id}/mark",
+      "path": "/api/rels/{id}/mark",
       "status": 204,
       "body": ""
     },
     {
       "seq": 6,
       "method": "POST",
-      "path": "/api/rel/{id}/mark",
+      "path": "/api/rels/{id}/mark",
       "status": 204,
       "body": ""
     },
     {
       "seq": 7,
       "method": "POST",
-      "path": "/api/rel/{id}/boxed",
+      "path": "/api/rels/{id}/boxed",
       "status": 204,
       "body": ""
     },
     {
       "seq": 8,
       "method": "GET",
-      "path": "/api/rel/{id}",
+      "path": "/api/rels/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -140,28 +140,28 @@
     {
       "seq": 9,
       "method": "POST",
-      "path": "/api/rel/{id}/boxed",
+      "path": "/api/rels/{id}/boxed",
       "status": 204,
       "body": ""
     },
     {
       "seq": 10,
       "method": "POST",
-      "path": "/api/rel/{id}/move_bill",
+      "path": "/api/rels/{id}/move_bill",
       "status": 204,
       "body": ""
     },
     {
       "seq": 11,
       "method": "POST",
-      "path": "/api/rel/{id}/move_spare",
+      "path": "/api/rels/{id}/move_spare",
       "status": 204,
       "body": ""
     },
     {
       "seq": 12,
       "method": "GET",
-      "path": "/api/rel/{id}",
+      "path": "/api/rels/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -212,14 +212,14 @@
     {
       "seq": 13,
       "method": "POST",
-      "path": "/api/rel/{id}/move_spare",
+      "path": "/api/rels/{id}/move_spare",
       "status": 204,
       "body": ""
     },
     {
       "seq": 14,
       "method": "GET",
-      "path": "/api/rel/{id}",
+      "path": "/api/rels/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -270,21 +270,21 @@
     {
       "seq": 15,
       "method": "POST",
-      "path": "/api/rel/{id}/relabel",
+      "path": "/api/rels/{id}/relabel",
       "status": 204,
       "body": ""
     },
     {
       "seq": 16,
       "method": "POST",
-      "path": "/api/rel/{id}/mark_after",
+      "path": "/api/rels/{id}/mark_after",
       "status": 204,
       "body": ""
     },
     {
       "seq": 17,
       "method": "GET",
-      "path": "/api/rel/{id}",
+      "path": "/api/rels/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -331,7 +331,7 @@
     {
       "seq": 18,
       "method": "POST",
-      "path": "/api/rel",
+      "path": "/api/rels",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -340,14 +340,14 @@
     {
       "seq": 19,
       "method": "POST",
-      "path": "/api/rel/{id}/fill",
+      "path": "/api/rels/{id}/fill",
       "status": 204,
       "body": ""
     },
     {
       "seq": 20,
       "method": "GET",
-      "path": "/api/rel/{id}",
+      "path": "/api/rels/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -383,14 +383,14 @@
     {
       "seq": 21,
       "method": "POST",
-      "path": "/api/rel/{id}/swing",
+      "path": "/api/rels/{id}/swing",
       "status": 204,
       "body": ""
     },
     {
       "seq": 22,
       "method": "GET",
-      "path": "/api/rel/{id}",
+      "path": "/api/rels/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -426,12 +426,12 @@
     {
       "seq": 23,
       "method": "POST",
-      "path": "/api/rel/{id}/swing",
+      "path": "/api/rels/{id}/swing",
       "status": 500,
       "body": {
         "code": "problem.internal",
         "detail": "internal",
-        "instance": "/api/rel/{id}/swing",
+        "instance": "/api/rels/{id}/swing",
         "params": {
           "requestId": "<volatile:key>"
         },
@@ -443,7 +443,7 @@
     {
       "seq": 24,
       "method": "POST",
-      "path": "/api/rel/{id}/change_qty",
+      "path": "/api/rels/{id}/change_qty",
       "status": 422,
       "body": {
         "code": "C.Rel.RelLine.change.rule.small",
@@ -458,7 +458,7 @@
             "pointer": "/q"
           }
         ],
-        "instance": "/api/rel/{id}/change_qty",
+        "instance": "/api/rels/{id}/change_qty",
         "params": {
           "q": 100
         },
@@ -470,12 +470,12 @@
     {
       "seq": 25,
       "method": "POST",
-      "path": "/api/rel/{id}/change_qty",
+      "path": "/api/rels/{id}/change_qty",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "RelLine not found",
-        "instance": "/api/rel/{id}/change_qty",
+        "instance": "/api/rels/{id}/change_qty",
         "params": {
           "type": "C.Rel"
         },
@@ -487,12 +487,12 @@
     {
       "seq": 26,
       "method": "POST",
-      "path": "/api/rel/{id}/relabel",
+      "path": "/api/rels/{id}/relabel",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "RelMark not found",
-        "instance": "/api/rel/{id}/relabel",
+        "instance": "/api/rels/{id}/relabel",
         "params": {
           "type": "C.Rel"
         },
@@ -504,12 +504,12 @@
     {
       "seq": 27,
       "method": "POST",
-      "path": "/api/rel/{id}/take_from",
+      "path": "/api/rels/{id}/take_from",
       "status": 422,
       "body": {
         "code": "C.TooFew.message",
         "detail": "Too Few",
-        "instance": "/api/rel/{id}/take_from",
+        "instance": "/api/rels/{id}/take_from",
         "left": 2,
         "params": {
           "left": 2
@@ -522,7 +522,7 @@
     {
       "seq": 28,
       "method": "POST",
-      "path": "/api/rel/{id}/take_from",
+      "path": "/api/rels/{id}/take_from",
       "status": 200,
       "body": {
         "type": "int",
@@ -532,12 +532,12 @@
     {
       "seq": 29,
       "method": "POST",
-      "path": "/api/rel/{id}/change_qty",
+      "path": "/api/rels/{id}/change_qty",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/rel/{id}/change_qty",
+        "instance": "/api/rels/{id}/change_qty",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -546,12 +546,12 @@
     {
       "seq": 30,
       "method": "POST",
-      "path": "/api/rel/{id}/change_qty",
+      "path": "/api/rels/{id}/change_qty",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/rel/{id}/change_qty",
+        "instance": "/api/rels/{id}/change_qty",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -560,12 +560,12 @@
     {
       "seq": 31,
       "method": "POST",
-      "path": "/api/rel/{id}/change_if",
+      "path": "/api/rels/{id}/change_if",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/rel/{id}/change_if",
+        "instance": "/api/rels/{id}/change_if",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -574,7 +574,7 @@
     {
       "seq": 32,
       "method": "GET",
-      "path": "/api/rel/{id}",
+      "path": "/api/rels/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -610,14 +610,14 @@
     {
       "seq": 33,
       "method": "POST",
-      "path": "/api/rel/{id}/change_if",
+      "path": "/api/rels/{id}/change_if",
       "status": 204,
       "body": ""
     },
     {
       "seq": 34,
       "method": "GET",
-      "path": "/api/rel/{id}",
+      "path": "/api/rels/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -653,26 +653,26 @@
     {
       "seq": 35,
       "method": "POST",
-      "path": "/api/rel/{id}/change_if",
+      "path": "/api/rels/{id}/change_if",
       "status": 204,
       "body": ""
     },
     {
       "seq": 36,
       "method": "POST",
-      "path": "/api/rel/{id}/lock_bill",
+      "path": "/api/rels/{id}/lock_bill",
       "status": 204,
       "body": ""
     },
     {
       "seq": 37,
       "method": "POST",
-      "path": "/api/rel/{id}/move_bill",
+      "path": "/api/rels/{id}/move_bill",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/rel/{id}/move_bill",
+        "instance": "/api/rels/{id}/move_bill",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -681,19 +681,19 @@
     {
       "seq": 38,
       "method": "POST",
-      "path": "/api/rel/{id}/ship",
+      "path": "/api/rels/{id}/ship",
       "status": 204,
       "body": ""
     },
     {
       "seq": 39,
       "method": "POST",
-      "path": "/api/rel/{id}/change_qty",
+      "path": "/api/rels/{id}/change_qty",
       "status": 409,
       "body": {
         "code": "problem.state-gate",
         "detail": "operation 'change' is not allowed in the current state of RelLine.",
-        "instance": "/api/rel/{id}/change_qty",
+        "instance": "/api/rels/{id}/change_qty",
         "params": {
           "type": "C.Rel"
         },
@@ -705,19 +705,19 @@
     {
       "seq": 40,
       "method": "POST",
-      "path": "/api/rel/{id}/change_qty",
+      "path": "/api/rels/{id}/change_qty",
       "status": 204,
       "body": ""
     },
     {
       "seq": 41,
       "method": "POST",
-      "path": "/api/rel/{id}/keep_over",
+      "path": "/api/rels/{id}/keep_over",
       "status": 500,
       "body": {
         "code": "problem.internal",
         "detail": "internal",
-        "instance": "/api/rel/{id}/keep_over",
+        "instance": "/api/rels/{id}/keep_over",
         "params": {
           "requestId": "<volatile:key>"
         },
@@ -729,7 +729,7 @@
     {
       "seq": 42,
       "method": "GET",
-      "path": "/api/rel/{id}",
+      "path": "/api/rels/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -765,14 +765,14 @@
     {
       "seq": 43,
       "method": "POST",
-      "path": "/api/rel/{id}/keep_over",
+      "path": "/api/rels/{id}/keep_over",
       "status": 204,
       "body": ""
     },
     {
       "seq": 44,
       "method": "GET",
-      "path": "/api/rel/{id}",
+      "path": "/api/rels/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -800,14 +800,14 @@
     {
       "seq": 45,
       "method": "POST",
-      "path": "/api/rel/{id}/ship_all",
+      "path": "/api/rels/{id}/ship_all",
       "status": 204,
       "body": ""
     },
     {
       "seq": 46,
       "method": "GET",
-      "path": "/api/rel/{id}",
+      "path": "/api/rels/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -835,7 +835,7 @@
     {
       "seq": 47,
       "method": "POST",
-      "path": "/api/emb",
+      "path": "/api/embs",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -844,14 +844,14 @@
     {
       "seq": 48,
       "method": "POST",
-      "path": "/api/emb/{id}/fill",
+      "path": "/api/embs/{id}/fill",
       "status": 204,
       "body": ""
     },
     {
       "seq": 49,
       "method": "GET",
-      "path": "/api/emb/{id}",
+      "path": "/api/embs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -887,42 +887,42 @@
     {
       "seq": 50,
       "method": "POST",
-      "path": "/api/emb/{id}/change_qty",
+      "path": "/api/embs/{id}/change_qty",
       "status": 204,
       "body": ""
     },
     {
       "seq": 51,
       "method": "POST",
-      "path": "/api/emb/{id}/level",
+      "path": "/api/embs/{id}/level",
       "status": 204,
       "body": ""
     },
     {
       "seq": 52,
       "method": "POST",
-      "path": "/api/emb/{id}/mark",
+      "path": "/api/embs/{id}/mark",
       "status": 204,
       "body": ""
     },
     {
       "seq": 53,
       "method": "POST",
-      "path": "/api/emb/{id}/mark",
+      "path": "/api/embs/{id}/mark",
       "status": 204,
       "body": ""
     },
     {
       "seq": 54,
       "method": "POST",
-      "path": "/api/emb/{id}/boxed",
+      "path": "/api/embs/{id}/boxed",
       "status": 204,
       "body": ""
     },
     {
       "seq": 55,
       "method": "GET",
-      "path": "/api/emb/{id}",
+      "path": "/api/embs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -970,28 +970,28 @@
     {
       "seq": 56,
       "method": "POST",
-      "path": "/api/emb/{id}/boxed",
+      "path": "/api/embs/{id}/boxed",
       "status": 204,
       "body": ""
     },
     {
       "seq": 57,
       "method": "POST",
-      "path": "/api/emb/{id}/move_bill",
+      "path": "/api/embs/{id}/move_bill",
       "status": 204,
       "body": ""
     },
     {
       "seq": 58,
       "method": "POST",
-      "path": "/api/emb/{id}/move_spare",
+      "path": "/api/embs/{id}/move_spare",
       "status": 204,
       "body": ""
     },
     {
       "seq": 59,
       "method": "GET",
-      "path": "/api/emb/{id}",
+      "path": "/api/embs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1042,14 +1042,14 @@
     {
       "seq": 60,
       "method": "POST",
-      "path": "/api/emb/{id}/move_spare",
+      "path": "/api/embs/{id}/move_spare",
       "status": 204,
       "body": ""
     },
     {
       "seq": 61,
       "method": "GET",
-      "path": "/api/emb/{id}",
+      "path": "/api/embs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1100,21 +1100,21 @@
     {
       "seq": 62,
       "method": "POST",
-      "path": "/api/emb/{id}/relabel",
+      "path": "/api/embs/{id}/relabel",
       "status": 204,
       "body": ""
     },
     {
       "seq": 63,
       "method": "POST",
-      "path": "/api/emb/{id}/mark_after",
+      "path": "/api/embs/{id}/mark_after",
       "status": 204,
       "body": ""
     },
     {
       "seq": 64,
       "method": "GET",
-      "path": "/api/emb/{id}",
+      "path": "/api/embs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1161,7 +1161,7 @@
     {
       "seq": 65,
       "method": "POST",
-      "path": "/api/emb",
+      "path": "/api/embs",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -1170,14 +1170,14 @@
     {
       "seq": 66,
       "method": "POST",
-      "path": "/api/emb/{id}/fill",
+      "path": "/api/embs/{id}/fill",
       "status": 204,
       "body": ""
     },
     {
       "seq": 67,
       "method": "GET",
-      "path": "/api/emb/{id}",
+      "path": "/api/embs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1213,14 +1213,14 @@
     {
       "seq": 68,
       "method": "POST",
-      "path": "/api/emb/{id}/swing",
+      "path": "/api/embs/{id}/swing",
       "status": 204,
       "body": ""
     },
     {
       "seq": 69,
       "method": "GET",
-      "path": "/api/emb/{id}",
+      "path": "/api/embs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1256,12 +1256,12 @@
     {
       "seq": 70,
       "method": "POST",
-      "path": "/api/emb/{id}/swing",
+      "path": "/api/embs/{id}/swing",
       "status": 500,
       "body": {
         "code": "problem.internal",
         "detail": "internal",
-        "instance": "/api/emb/{id}/swing",
+        "instance": "/api/embs/{id}/swing",
         "params": {
           "requestId": "<volatile:key>"
         },
@@ -1273,7 +1273,7 @@
     {
       "seq": 71,
       "method": "POST",
-      "path": "/api/emb/{id}/change_qty",
+      "path": "/api/embs/{id}/change_qty",
       "status": 422,
       "body": {
         "code": "C.Emb.EmbLine.change.rule.small",
@@ -1288,7 +1288,7 @@
             "pointer": "/q"
           }
         ],
-        "instance": "/api/emb/{id}/change_qty",
+        "instance": "/api/embs/{id}/change_qty",
         "params": {
           "q": 100
         },
@@ -1300,12 +1300,12 @@
     {
       "seq": 72,
       "method": "POST",
-      "path": "/api/emb/{id}/change_qty",
+      "path": "/api/embs/{id}/change_qty",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "EmbLine not found",
-        "instance": "/api/emb/{id}/change_qty",
+        "instance": "/api/embs/{id}/change_qty",
         "params": {
           "type": "C.Emb"
         },
@@ -1317,12 +1317,12 @@
     {
       "seq": 73,
       "method": "POST",
-      "path": "/api/emb/{id}/relabel",
+      "path": "/api/embs/{id}/relabel",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "EmbMark not found",
-        "instance": "/api/emb/{id}/relabel",
+        "instance": "/api/embs/{id}/relabel",
         "params": {
           "type": "C.Emb"
         },
@@ -1334,12 +1334,12 @@
     {
       "seq": 74,
       "method": "POST",
-      "path": "/api/emb/{id}/take_from",
+      "path": "/api/embs/{id}/take_from",
       "status": 422,
       "body": {
         "code": "C.TooFew.message",
         "detail": "Too Few",
-        "instance": "/api/emb/{id}/take_from",
+        "instance": "/api/embs/{id}/take_from",
         "left": 2,
         "params": {
           "left": 2
@@ -1352,7 +1352,7 @@
     {
       "seq": 75,
       "method": "POST",
-      "path": "/api/emb/{id}/take_from",
+      "path": "/api/embs/{id}/take_from",
       "status": 200,
       "body": {
         "type": "int",
@@ -1362,12 +1362,12 @@
     {
       "seq": 76,
       "method": "POST",
-      "path": "/api/emb/{id}/change_qty",
+      "path": "/api/embs/{id}/change_qty",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/emb/{id}/change_qty",
+        "instance": "/api/embs/{id}/change_qty",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1376,12 +1376,12 @@
     {
       "seq": 77,
       "method": "POST",
-      "path": "/api/emb/{id}/change_qty",
+      "path": "/api/embs/{id}/change_qty",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/emb/{id}/change_qty",
+        "instance": "/api/embs/{id}/change_qty",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1390,12 +1390,12 @@
     {
       "seq": 78,
       "method": "POST",
-      "path": "/api/emb/{id}/change_if",
+      "path": "/api/embs/{id}/change_if",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/emb/{id}/change_if",
+        "instance": "/api/embs/{id}/change_if",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1404,7 +1404,7 @@
     {
       "seq": 79,
       "method": "GET",
-      "path": "/api/emb/{id}",
+      "path": "/api/embs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1440,14 +1440,14 @@
     {
       "seq": 80,
       "method": "POST",
-      "path": "/api/emb/{id}/change_if",
+      "path": "/api/embs/{id}/change_if",
       "status": 204,
       "body": ""
     },
     {
       "seq": 81,
       "method": "GET",
-      "path": "/api/emb/{id}",
+      "path": "/api/embs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1483,26 +1483,26 @@
     {
       "seq": 82,
       "method": "POST",
-      "path": "/api/emb/{id}/change_if",
+      "path": "/api/embs/{id}/change_if",
       "status": 204,
       "body": ""
     },
     {
       "seq": 83,
       "method": "POST",
-      "path": "/api/emb/{id}/lock_bill",
+      "path": "/api/embs/{id}/lock_bill",
       "status": 204,
       "body": ""
     },
     {
       "seq": 84,
       "method": "POST",
-      "path": "/api/emb/{id}/move_bill",
+      "path": "/api/embs/{id}/move_bill",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/emb/{id}/move_bill",
+        "instance": "/api/embs/{id}/move_bill",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1511,19 +1511,19 @@
     {
       "seq": 85,
       "method": "POST",
-      "path": "/api/emb/{id}/ship",
+      "path": "/api/embs/{id}/ship",
       "status": 204,
       "body": ""
     },
     {
       "seq": 86,
       "method": "POST",
-      "path": "/api/emb/{id}/change_qty",
+      "path": "/api/embs/{id}/change_qty",
       "status": 409,
       "body": {
         "code": "problem.state-gate",
         "detail": "operation 'change' is not allowed in the current state of EmbLine.",
-        "instance": "/api/emb/{id}/change_qty",
+        "instance": "/api/embs/{id}/change_qty",
         "params": {
           "type": "C.Emb"
         },
@@ -1535,19 +1535,19 @@
     {
       "seq": 87,
       "method": "POST",
-      "path": "/api/emb/{id}/change_qty",
+      "path": "/api/embs/{id}/change_qty",
       "status": 204,
       "body": ""
     },
     {
       "seq": 88,
       "method": "POST",
-      "path": "/api/emb/{id}/keep_over",
+      "path": "/api/embs/{id}/keep_over",
       "status": 500,
       "body": {
         "code": "problem.internal",
         "detail": "internal",
-        "instance": "/api/emb/{id}/keep_over",
+        "instance": "/api/embs/{id}/keep_over",
         "params": {
           "requestId": "<volatile:key>"
         },
@@ -1559,7 +1559,7 @@
     {
       "seq": 89,
       "method": "GET",
-      "path": "/api/emb/{id}",
+      "path": "/api/embs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1595,14 +1595,14 @@
     {
       "seq": 90,
       "method": "POST",
-      "path": "/api/emb/{id}/keep_over",
+      "path": "/api/embs/{id}/keep_over",
       "status": 204,
       "body": ""
     },
     {
       "seq": 91,
       "method": "GET",
-      "path": "/api/emb/{id}",
+      "path": "/api/embs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1630,14 +1630,14 @@
     {
       "seq": 92,
       "method": "POST",
-      "path": "/api/emb/{id}/ship_all",
+      "path": "/api/embs/{id}/ship_all",
       "status": 204,
       "body": ""
     },
     {
       "seq": 93,
       "method": "GET",
-      "path": "/api/emb/{id}",
+      "path": "/api/embs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1665,7 +1665,7 @@
     {
       "seq": 94,
       "method": "POST",
-      "path": "/api/doc",
+      "path": "/api/docs",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -1674,14 +1674,14 @@
     {
       "seq": 95,
       "method": "POST",
-      "path": "/api/doc/{id}/fill",
+      "path": "/api/docs/{id}/fill",
       "status": 204,
       "body": ""
     },
     {
       "seq": 96,
       "method": "GET",
-      "path": "/api/doc/{id}",
+      "path": "/api/docs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1717,42 +1717,42 @@
     {
       "seq": 97,
       "method": "POST",
-      "path": "/api/doc/{id}/change_qty",
+      "path": "/api/docs/{id}/change_qty",
       "status": 204,
       "body": ""
     },
     {
       "seq": 98,
       "method": "POST",
-      "path": "/api/doc/{id}/level",
+      "path": "/api/docs/{id}/level",
       "status": 204,
       "body": ""
     },
     {
       "seq": 99,
       "method": "POST",
-      "path": "/api/doc/{id}/mark",
+      "path": "/api/docs/{id}/mark",
       "status": 204,
       "body": ""
     },
     {
       "seq": 100,
       "method": "POST",
-      "path": "/api/doc/{id}/mark",
+      "path": "/api/docs/{id}/mark",
       "status": 204,
       "body": ""
     },
     {
       "seq": 101,
       "method": "POST",
-      "path": "/api/doc/{id}/boxed",
+      "path": "/api/docs/{id}/boxed",
       "status": 204,
       "body": ""
     },
     {
       "seq": 102,
       "method": "GET",
-      "path": "/api/doc/{id}",
+      "path": "/api/docs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1800,28 +1800,28 @@
     {
       "seq": 103,
       "method": "POST",
-      "path": "/api/doc/{id}/boxed",
+      "path": "/api/docs/{id}/boxed",
       "status": 204,
       "body": ""
     },
     {
       "seq": 104,
       "method": "POST",
-      "path": "/api/doc/{id}/move_bill",
+      "path": "/api/docs/{id}/move_bill",
       "status": 204,
       "body": ""
     },
     {
       "seq": 105,
       "method": "POST",
-      "path": "/api/doc/{id}/move_spare",
+      "path": "/api/docs/{id}/move_spare",
       "status": 204,
       "body": ""
     },
     {
       "seq": 106,
       "method": "GET",
-      "path": "/api/doc/{id}",
+      "path": "/api/docs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1872,14 +1872,14 @@
     {
       "seq": 107,
       "method": "POST",
-      "path": "/api/doc/{id}/move_spare",
+      "path": "/api/docs/{id}/move_spare",
       "status": 204,
       "body": ""
     },
     {
       "seq": 108,
       "method": "GET",
-      "path": "/api/doc/{id}",
+      "path": "/api/docs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1930,21 +1930,21 @@
     {
       "seq": 109,
       "method": "POST",
-      "path": "/api/doc/{id}/relabel",
+      "path": "/api/docs/{id}/relabel",
       "status": 204,
       "body": ""
     },
     {
       "seq": 110,
       "method": "POST",
-      "path": "/api/doc/{id}/mark_after",
+      "path": "/api/docs/{id}/mark_after",
       "status": 204,
       "body": ""
     },
     {
       "seq": 111,
       "method": "GET",
-      "path": "/api/doc/{id}",
+      "path": "/api/docs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -1991,7 +1991,7 @@
     {
       "seq": 112,
       "method": "POST",
-      "path": "/api/doc",
+      "path": "/api/docs",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -2000,14 +2000,14 @@
     {
       "seq": 113,
       "method": "POST",
-      "path": "/api/doc/{id}/fill",
+      "path": "/api/docs/{id}/fill",
       "status": 204,
       "body": ""
     },
     {
       "seq": 114,
       "method": "GET",
-      "path": "/api/doc/{id}",
+      "path": "/api/docs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -2043,14 +2043,14 @@
     {
       "seq": 115,
       "method": "POST",
-      "path": "/api/doc/{id}/swing",
+      "path": "/api/docs/{id}/swing",
       "status": 204,
       "body": ""
     },
     {
       "seq": 116,
       "method": "GET",
-      "path": "/api/doc/{id}",
+      "path": "/api/docs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -2086,12 +2086,12 @@
     {
       "seq": 117,
       "method": "POST",
-      "path": "/api/doc/{id}/swing",
+      "path": "/api/docs/{id}/swing",
       "status": 500,
       "body": {
         "code": "problem.internal",
         "detail": "internal",
-        "instance": "/api/doc/{id}/swing",
+        "instance": "/api/docs/{id}/swing",
         "params": {
           "requestId": "<volatile:key>"
         },
@@ -2103,7 +2103,7 @@
     {
       "seq": 118,
       "method": "POST",
-      "path": "/api/doc/{id}/change_qty",
+      "path": "/api/docs/{id}/change_qty",
       "status": 422,
       "body": {
         "code": "C.Doc.DocLine.change.rule.small",
@@ -2118,7 +2118,7 @@
             "pointer": "/q"
           }
         ],
-        "instance": "/api/doc/{id}/change_qty",
+        "instance": "/api/docs/{id}/change_qty",
         "params": {
           "q": 100
         },
@@ -2130,12 +2130,12 @@
     {
       "seq": 119,
       "method": "POST",
-      "path": "/api/doc/{id}/change_qty",
+      "path": "/api/docs/{id}/change_qty",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "DocLine not found",
-        "instance": "/api/doc/{id}/change_qty",
+        "instance": "/api/docs/{id}/change_qty",
         "params": {
           "type": "C.Doc"
         },
@@ -2147,12 +2147,12 @@
     {
       "seq": 120,
       "method": "POST",
-      "path": "/api/doc/{id}/relabel",
+      "path": "/api/docs/{id}/relabel",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "DocMark not found",
-        "instance": "/api/doc/{id}/relabel",
+        "instance": "/api/docs/{id}/relabel",
         "params": {
           "type": "C.Doc"
         },
@@ -2164,12 +2164,12 @@
     {
       "seq": 121,
       "method": "POST",
-      "path": "/api/doc/{id}/take_from",
+      "path": "/api/docs/{id}/take_from",
       "status": 422,
       "body": {
         "code": "C.TooFew.message",
         "detail": "Too Few",
-        "instance": "/api/doc/{id}/take_from",
+        "instance": "/api/docs/{id}/take_from",
         "left": 2,
         "params": {
           "left": 2
@@ -2182,7 +2182,7 @@
     {
       "seq": 122,
       "method": "POST",
-      "path": "/api/doc/{id}/take_from",
+      "path": "/api/docs/{id}/take_from",
       "status": 200,
       "body": {
         "type": "int",
@@ -2192,12 +2192,12 @@
     {
       "seq": 123,
       "method": "POST",
-      "path": "/api/doc/{id}/change_qty",
+      "path": "/api/docs/{id}/change_qty",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/doc/{id}/change_qty",
+        "instance": "/api/docs/{id}/change_qty",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -2206,12 +2206,12 @@
     {
       "seq": 124,
       "method": "POST",
-      "path": "/api/doc/{id}/change_qty",
+      "path": "/api/docs/{id}/change_qty",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/doc/{id}/change_qty",
+        "instance": "/api/docs/{id}/change_qty",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -2220,12 +2220,12 @@
     {
       "seq": 125,
       "method": "POST",
-      "path": "/api/doc/{id}/change_if",
+      "path": "/api/docs/{id}/change_if",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/doc/{id}/change_if",
+        "instance": "/api/docs/{id}/change_if",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -2234,7 +2234,7 @@
     {
       "seq": 126,
       "method": "GET",
-      "path": "/api/doc/{id}",
+      "path": "/api/docs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -2270,14 +2270,14 @@
     {
       "seq": 127,
       "method": "POST",
-      "path": "/api/doc/{id}/change_if",
+      "path": "/api/docs/{id}/change_if",
       "status": 204,
       "body": ""
     },
     {
       "seq": 128,
       "method": "GET",
-      "path": "/api/doc/{id}",
+      "path": "/api/docs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -2313,26 +2313,26 @@
     {
       "seq": 129,
       "method": "POST",
-      "path": "/api/doc/{id}/change_if",
+      "path": "/api/docs/{id}/change_if",
       "status": 204,
       "body": ""
     },
     {
       "seq": 130,
       "method": "POST",
-      "path": "/api/doc/{id}/lock_bill",
+      "path": "/api/docs/{id}/lock_bill",
       "status": 204,
       "body": ""
     },
     {
       "seq": 131,
       "method": "POST",
-      "path": "/api/doc/{id}/move_bill",
+      "path": "/api/docs/{id}/move_bill",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/doc/{id}/move_bill",
+        "instance": "/api/docs/{id}/move_bill",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -2341,19 +2341,19 @@
     {
       "seq": 132,
       "method": "POST",
-      "path": "/api/doc/{id}/ship",
+      "path": "/api/docs/{id}/ship",
       "status": 204,
       "body": ""
     },
     {
       "seq": 133,
       "method": "POST",
-      "path": "/api/doc/{id}/change_qty",
+      "path": "/api/docs/{id}/change_qty",
       "status": 409,
       "body": {
         "code": "problem.state-gate",
         "detail": "operation 'change' is not allowed in the current state of DocLine.",
-        "instance": "/api/doc/{id}/change_qty",
+        "instance": "/api/docs/{id}/change_qty",
         "params": {
           "type": "C.Doc"
         },
@@ -2365,19 +2365,19 @@
     {
       "seq": 134,
       "method": "POST",
-      "path": "/api/doc/{id}/change_qty",
+      "path": "/api/docs/{id}/change_qty",
       "status": 204,
       "body": ""
     },
     {
       "seq": 135,
       "method": "POST",
-      "path": "/api/doc/{id}/keep_over",
+      "path": "/api/docs/{id}/keep_over",
       "status": 500,
       "body": {
         "code": "problem.internal",
         "detail": "internal",
-        "instance": "/api/doc/{id}/keep_over",
+        "instance": "/api/docs/{id}/keep_over",
         "params": {
           "requestId": "<volatile:key>"
         },
@@ -2389,7 +2389,7 @@
     {
       "seq": 136,
       "method": "GET",
-      "path": "/api/doc/{id}",
+      "path": "/api/docs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -2425,14 +2425,14 @@
     {
       "seq": 137,
       "method": "POST",
-      "path": "/api/doc/{id}/keep_over",
+      "path": "/api/docs/{id}/keep_over",
       "status": 204,
       "body": ""
     },
     {
       "seq": 138,
       "method": "GET",
-      "path": "/api/doc/{id}",
+      "path": "/api/docs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -2460,14 +2460,14 @@
     {
       "seq": 139,
       "method": "POST",
-      "path": "/api/doc/{id}/ship_all",
+      "path": "/api/docs/{id}/ship_all",
       "status": 204,
       "body": ""
     },
     {
       "seq": 140,
       "method": "GET",
-      "path": "/api/doc/{id}",
+      "path": "/api/docs/{id}",
       "status": 200,
       "body": {
         "bill": {
@@ -2495,12 +2495,12 @@
     {
       "seq": 141,
       "method": "PATCH",
-      "path": "/api/rel",
+      "path": "/api/rels",
       "status": 405,
       "body": {
         "code": "problem.method-not-allowed",
-        "detail": "method PATCH is not supported for /api/rel",
-        "instance": "/api/rel",
+        "detail": "method PATCH is not supported for /api/rels",
+        "instance": "/api/rels",
         "status": 405,
         "title": "Method Not Allowed",
         "type": "about:blank"
@@ -2523,12 +2523,12 @@
     {
       "seq": 143,
       "method": "POST",
-      "path": "/api/rel",
+      "path": "/api/rels",
       "status": 400,
       "body": {
         "code": "problem.malformed-body",
         "detail": "Malformed JSON in request body",
-        "instance": "/api/rel",
+        "instance": "/api/rels",
         "status": 400,
         "title": "Bad Request",
         "type": "about:blank"
@@ -2561,12 +2561,12 @@
     {
       "seq": 146,
       "method": "POST",
-      "path": "/api/rel/{id}/fill",
+      "path": "/api/rels/{id}/fill",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Rel {id} not found",
-        "instance": "/api/rel/{id}/fill",
+        "instance": "/api/rels/{id}/fill",
         "params": {
           "type": "C.Rel"
         },
@@ -2578,12 +2578,12 @@
     {
       "seq": 147,
       "method": "POST",
-      "path": "/api/rel/{id}/fill",
+      "path": "/api/rels/{id}/fill",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Rel {id} not found",
-        "instance": "/api/rel/{id}/fill",
+        "instance": "/api/rels/{id}/fill",
         "params": {
           "type": "C.Rel"
         },
@@ -2595,12 +2595,12 @@
     {
       "seq": 148,
       "method": "POST",
-      "path": "/api/rel/{id}/fill",
+      "path": "/api/rels/{id}/fill",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Rel {id} not found",
-        "instance": "/api/rel/{id}/fill",
+        "instance": "/api/rels/{id}/fill",
         "params": {
           "type": "C.Rel"
         },
@@ -2612,7 +2612,7 @@
     {
       "seq": 149,
       "method": "POST",
-      "path": "/api/rel/{id}/move_bill",
+      "path": "/api/rels/{id}/move_bill",
       "status": 422,
       "body": {
         "code": "problem.field-invalid",
@@ -2624,7 +2624,7 @@
             "pointer": "/to"
           }
         ],
-        "instance": "/api/rel/{id}/move_bill",
+        "instance": "/api/rels/{id}/move_bill",
         "status": 422,
         "title": "Validation failed",
         "type": "about:blank"
@@ -2633,7 +2633,7 @@
     {
       "seq": 150,
       "method": "POST",
-      "path": "/api/rel",
+      "path": "/api/rels",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -2642,7 +2642,7 @@
     {
       "seq": 151,
       "method": "POST",
-      "path": "/api/emb",
+      "path": "/api/embs",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -2651,7 +2651,7 @@
     {
       "seq": 152,
       "method": "POST",
-      "path": "/api/doc",
+      "path": "/api/docs",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -2660,12 +2660,12 @@
     {
       "seq": 153,
       "method": "POST",
-      "path": "/api/rel/{id}/change_qty",
+      "path": "/api/rels/{id}/change_qty",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/rel/{id}/change_qty",
-        "instance": "/api/rel/{id}/change_qty",
+        "detail": "no valid credentials for POST /api/rels/{id}/change_qty",
+        "instance": "/api/rels/{id}/change_qty",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
@@ -2674,12 +2674,12 @@
     {
       "seq": 154,
       "method": "POST",
-      "path": "/api/rel/{id}/change_qty",
+      "path": "/api/rels/{id}/change_qty",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/rel/{id}/change_qty",
+        "instance": "/api/rels/{id}/change_qty",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -2688,12 +2688,12 @@
     {
       "seq": 155,
       "method": "POST",
-      "path": "/api/rel/{id}/change_qty",
+      "path": "/api/rels/{id}/change_qty",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/rel/{id}/change_qty",
+        "instance": "/api/rels/{id}/change_qty",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -2702,12 +2702,12 @@
     {
       "seq": 156,
       "method": "POST",
-      "path": "/api/emb/{id}/change_qty",
+      "path": "/api/embs/{id}/change_qty",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/emb/{id}/change_qty",
-        "instance": "/api/emb/{id}/change_qty",
+        "detail": "no valid credentials for POST /api/embs/{id}/change_qty",
+        "instance": "/api/embs/{id}/change_qty",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
@@ -2716,12 +2716,12 @@
     {
       "seq": 157,
       "method": "POST",
-      "path": "/api/emb/{id}/change_qty",
+      "path": "/api/embs/{id}/change_qty",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/emb/{id}/change_qty",
+        "instance": "/api/embs/{id}/change_qty",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -2730,12 +2730,12 @@
     {
       "seq": 158,
       "method": "POST",
-      "path": "/api/emb/{id}/change_qty",
+      "path": "/api/embs/{id}/change_qty",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/emb/{id}/change_qty",
+        "instance": "/api/embs/{id}/change_qty",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -2744,12 +2744,12 @@
     {
       "seq": 159,
       "method": "POST",
-      "path": "/api/doc/{id}/change_qty",
+      "path": "/api/docs/{id}/change_qty",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/doc/{id}/change_qty",
-        "instance": "/api/doc/{id}/change_qty",
+        "detail": "no valid credentials for POST /api/docs/{id}/change_qty",
+        "instance": "/api/docs/{id}/change_qty",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
@@ -2758,12 +2758,12 @@
     {
       "seq": 160,
       "method": "POST",
-      "path": "/api/doc/{id}/change_qty",
+      "path": "/api/docs/{id}/change_qty",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/doc/{id}/change_qty",
+        "instance": "/api/docs/{id}/change_qty",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -2772,15 +2772,129 @@
     {
       "seq": 161,
       "method": "POST",
-      "path": "/api/doc/{id}/change_qty",
+      "path": "/api/docs/{id}/change_qty",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/doc/{id}/change_qty",
+        "instance": "/api/docs/{id}/change_qty",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
+      }
+    },
+    {
+      "seq": 162,
+      "method": "GET",
+      "path": "/api/rels/{id}/can_change_qty",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/rels/{id}/can_change_qty",
+        "instance": "/api/rels/{id}/can_change_qty",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 163,
+      "method": "GET",
+      "path": "/api/rels/{id}/can_change_qty",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 164,
+      "method": "GET",
+      "path": "/api/rels/{id}/can_change_qty",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 165,
+      "method": "POST",
+      "path": "/api/embs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 166,
+      "method": "GET",
+      "path": "/api/embs/{id}/can_change_qty",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/embs/{id}/can_change_qty",
+        "instance": "/api/embs/{id}/can_change_qty",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 167,
+      "method": "GET",
+      "path": "/api/embs/{id}/can_change_qty",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 168,
+      "method": "GET",
+      "path": "/api/embs/{id}/can_change_qty",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 169,
+      "method": "POST",
+      "path": "/api/docs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 170,
+      "method": "GET",
+      "path": "/api/docs/{id}/can_change_qty",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/docs/{id}/can_change_qty",
+        "instance": "/api/docs/{id}/can_change_qty",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 171,
+      "method": "GET",
+      "path": "/api/docs/{id}/can_change_qty",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 172,
+      "method": "GET",
+      "path": "/api/docs/{id}/can_change_qty",
+      "status": 200,
+      "body": {
+        "allowed": false
       }
     }
   ]

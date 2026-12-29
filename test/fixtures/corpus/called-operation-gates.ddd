@@ -114,13 +114,17 @@ system CalledOperationGates {
     expect(A.unlessClosed(id: o.id, to: 2)).toThrow(403)
     expect(A.canFinishOrder(id: o.id).allowed).toBe(false)
     expect(A.finishOrder(id: o.id)).toThrow(403)
+    expect(A.smallOrder(id: o.id, to: 60)).toThrow(403)
+    expect(A.notFive(id: o.id, k: 5)).toThrow(403)
+    expect(A.maybeFive(id: o.id, k: 5)).toThrow(403)
+    expect(A.canShutOrder(id: o.id).allowed).toBe(true)
     expect(A.createOrder(name: "p", total: 101)).toThrow(403)
     expect(A.bulk(order: o.id, note: "made", to: 20)).toThrow(403)
     let read = A.getOrderById(id: o.id)
     expect(read.total).toBe(1)
     expect(read.by).toBe("")
     expect(read.log.count).toBe(0)
-    expect(A.listOrder().items.count).toBe(1)
+    expect(A.listOrders().items.count).toBe(1)
   }
 
   test e2e "a call that does not happen asks nothing" against d {
@@ -175,4 +179,8 @@ system CalledOperationGates {
     expect(read.by).toBe("h")
     expect(read.open).toBe(false)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

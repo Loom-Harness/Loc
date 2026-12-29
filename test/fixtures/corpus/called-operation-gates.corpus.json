@@ -16,7 +16,7 @@
     ],
     "seed": [
       {
-        "path": "/api/order",
+        "path": "/api/orders",
         "body": {
           "name": "ladder",
           "total": 1
@@ -27,7 +27,7 @@
       {
         "label": "lifting the total is the chief's",
         "method": "POST",
-        "path": "/api/order/{id}/lift",
+        "path": "/api/orders/{id}/lift",
         "body": {
           "to": 2
         },
@@ -40,7 +40,7 @@
       {
         "label": "a small total stays under 50",
         "method": "POST",
-        "path": "/api/order/{id}/small",
+        "path": "/api/orders/{id}/small",
         "body": {
           "to": 60
         },
@@ -53,7 +53,7 @@
       {
         "label": "only a closed order reopens",
         "method": "POST",
-        "path": "/api/order/{id}/reopen",
+        "path": "/api/orders/{id}/reopen",
         "arms": {
           "anonymous": 401,
           "unauthorized": 403,
@@ -63,7 +63,7 @@
       {
         "label": "a body that always lifts asks what lifting asks",
         "method": "POST",
-        "path": "/api/order/{id}/always",
+        "path": "/api/orders/{id}/always",
         "body": {
           "to": 2
         },
@@ -76,7 +76,7 @@
       {
         "label": "so does one that calls it",
         "method": "POST",
-        "path": "/api/order/{id}/chain",
+        "path": "/api/orders/{id}/chain",
         "body": {
           "to": 2
         },
@@ -89,7 +89,7 @@
       {
         "label": "a private operation's gate is judged for its caller",
         "method": "POST",
-        "path": "/api/order/{id}/inside",
+        "path": "/api/orders/{id}/inside",
         "arms": {
           "anonymous": 401,
           "unauthorized": 403,
@@ -99,7 +99,7 @@
       {
         "label": "a gate over the argument the caller computed",
         "method": "POST",
-        "path": "/api/order/{id}/passed",
+        "path": "/api/orders/{id}/passed",
         "body": {
           "q": 30
         },
@@ -112,7 +112,7 @@
       {
         "label": "a gate over a `long` the caller computed as an `int`",
         "method": "POST",
-        "path": "/api/order/{id}/next",
+        "path": "/api/orders/{id}/next",
         "body": {
           "q": 4
         },
@@ -125,13 +125,72 @@
       {
         "label": "the gate leads the caller's `when` too",
         "method": "POST",
-        "path": "/api/order/{id}/finish",
+        "path": "/api/orders/{id}/finish",
         "arms": {
           "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
+      },
+      {
+        "label": "a gate over its own `long`",
+        "method": "POST",
+        "path": "/api/orders/{id}/not_five",
+        "body": {
+          "k": "5"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "one over a `long` that may be absent",
+        "method": "POST",
+        "path": "/api/orders/{id}/maybe_five",
+        "body": {
+          "k": "5"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "the same, handed on by another",
+        "method": "POST",
+        "path": "/api/orders/{id}/pass_on",
+        "body": {
+          "q": 5
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "`can` answers no to who is not the chief",
+        "method": "GET",
+        "path": "/api/orders/{id}/can_finish",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 200,
+          "authorized": 200
+        }
       }
     ]
+  },
+  "authzGate": {
+    "gateProbe GET /api/orders/{id}/can_finish": "probeAnswersFalse"
+  },
+  "apiCaller": {
+    "//": "The fixture drives the operations; the scaffolded update, delete and list are driven by other fixtures.",
+    "uncalled": {
+      "route:POST /api/orders/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orders/{id}": "destroy"
+    }
   }
 }
