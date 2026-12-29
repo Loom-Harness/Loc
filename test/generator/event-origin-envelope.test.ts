@@ -15,7 +15,6 @@ import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { honoProjectDirs, unboundSymbols } from "../_helpers/emitted-binding.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { javaFile } from "../_helpers/java-layout.js";
-import { workflowText } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const fixture = (platform: string, auth = true): string => `
