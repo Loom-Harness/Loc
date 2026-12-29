@@ -3,12 +3,8 @@
 // the stored rows an event left behind while it was the only one of its name.
 
 import { describe, expect, it } from "vitest";
-import {
-  bareEventRows,
-  bareRows,
-  type DeliveryRow,
-  settleBareRowsSql,
-} from "../../src/ir/plan/delivery.js";
+import { inboxConsumerKey } from "../../src/ir/plan/consumer-inbox.js";
+import { settleStoredNamesSql, storedNames } from "../../src/ir/plan/delivery.js";
 import { sharedNames, withSharedNames } from "../../src/ir/plan/shared-names.js";
 import { unionReturn, variantTag } from "../../src/ir/stdlib/unions.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -176,41 +172,58 @@ describe("a frozen target holds one declaration of a name", () => {
   });
 });
 
-describe("a row an event wrote while it was the only one of its name", () => {
-  const listener = (event: string, owner: string): DeliveryRow => ({
-    kind: "listener",
-    destination: `Sales/fold/${owner}.${event}`,
-    event,
-    tenant: { from: "origin" },
-  });
+describe("a row stored under the other name of its event", () => {
+  const context = (name: string, event: string) => ({ name, events: [{ name: event }] }) as never;
+  const two = [context("Sales", "Sales.Placed"), context("Billing", "Billing.Placed")];
   const tables = { ref: () => "_outbox" } as never;
+  const row = (event: string, owner?: string) => ({
+    event,
+    ...(owner ? { destination: `Sales/fold/${owner}.Placed` } : {}),
+  });
 
-  it("goes to its listener's only event of the name", () => {
-    const rows = bareRows(
-      new Map([
-        ["Sales.Placed", [listener("Sales.Placed", "Deals")]],
-        ["Billing.Placed", [listener("Billing.Placed", "Bills")]],
-      ]),
-    );
-    expect(rows.map((r) => [r.destination, r.to.map((t) => t.event)])).toEqual([
-      ["Sales/fold/Deals.Placed", ["Sales.Placed"]],
-      ["Sales/fold/Bills.Placed", ["Billing.Placed"]],
+  it("is what its listener hears, where that is one event of the name", () => {
+    const names = storedNames([row("Sales.Placed", "Deals"), row("Billing.Placed", "Bills")], two);
+    expect(names).toEqual([
+      { event: "Placed", destination: "Sales/fold/Deals.Placed", to: ["Sales.Placed"] },
+      { event: "Placed", destination: "Sales/fold/Bills.Placed", to: ["Billing.Placed"] },
     ]);
-    const sql = settleBareRowsSql(rows[0]!, tables);
-    expect(sql).toContain("set type = 'Sales.Placed'");
-    expect(sql).toContain("destination = 'Sales/fold/Deals.Sales.Placed' where type = 'Placed'");
+    const [sql, ...rest] = settleStoredNamesSql(names, tables);
+    expect(rest).toEqual([]);
+    expect(sql).toContain("('Placed', 'Sales.Placed', 'Sales/fold/Deals.Placed'::text)");
+    expect(sql).not.toContain("dead_at");
   });
 
   it("is parked where the listener hears two, and where a row names no listener", () => {
-    const [row, ...rest] = bareRows(
-      new Map(["Sales.Placed", "Billing.Placed"].map((e) => [e, [listener(e, "All")]] as const)),
-    );
-    expect(rest).toEqual([]);
-    for (const r of [row!, ...bareEventRows(["Sales.Placed", "Billing.Placed"])]) {
-      const sql = settleBareRowsSql(r, tables);
+    const heard = ["Sales.Placed", "Billing.Placed"];
+    for (const owner of ["All", undefined]) {
+      const names = storedNames(
+        heard.map((e) => row(e, owner)),
+        two,
+      );
+      expect(names.map((n) => n.to)).toEqual([heard]);
+      const [sql, ...rest] = settleStoredNamesSql(names, tables);
+      expect(rest).toEqual([]);
       expect(sql).toContain("set dead_at = now()");
       expect(sql).not.toContain("set type");
     }
-    expect(bareEventRows(["Placed"])).toEqual([]);
+  });
+
+  it("is the event again when the other one is gone, whatever its listener", () => {
+    const names = storedNames(
+      [row("Placed", "Deals"), row("Placed", "All")],
+      [context("Sales", "Placed")],
+    );
+    expect(names).toEqual([{ event: "Sales.Placed", to: ["Placed"] }]);
+    const [sql] = settleStoredNamesSql(names, tables);
+    expect(sql).toContain("(values ('Sales.Placed', 'Placed')) m(was, event)");
+  });
+
+  it("is never of an event no context declares", () => {
+    expect(() => storedNames([row("Lost")], two)).toThrow("no context declares");
+  });
+
+  it("keeps the key of its listener, which names the event as declared", () => {
+    const key = (event: string) => inboxConsumerKey("Sales", "fold", "Deals", event);
+    expect(key("Sales.Placed")).toBe(key("Placed"));
   });
 });

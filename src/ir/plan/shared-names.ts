@@ -91,6 +91,10 @@ export function sharedNames(sys: SystemIR, dep: DeployableIR): SharedNames {
       ...c.domainServices,
     ])
       taken.claim(x.name, { context: c.name, name: x.name });
+  // A heard event has its class here too, wherever it is declared.  A value type
+  // stands in another module, so its bare name does not give way to one.
+  const heard = new Set<NamedDecl>();
+  for (const e of reach.events) if (taken.claim(e.name, e) === undefined) heard.add(e);
 
   const refused: { decl: NamedDecl; name: string; taken: NamedDecl }[] = [];
   const rename = (decl: NamedDecl, name: string, into: Map<string, string>, given: string) => {
@@ -117,7 +121,8 @@ export function sharedNames(sys: SystemIR, dep: DeployableIR): SharedNames {
     // A type of a context the deployable does not host also gives way to every
     // other declaration of the ones it does.
     const other = i < own.length ? undefined : taken.names.get(fold(decl.name));
-    if (holder === undefined && (!other || keyOf(other) === keyOf(decl))) {
+    const free = !other || heard.has(other) || keyOf(other) === keyOf(decl);
+    if (holder === undefined && free) {
       bare.set(fold(decl.name), keyOf(decl));
       taken.claim(decl.name, decl);
       continue;
