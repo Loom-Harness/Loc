@@ -59,8 +59,8 @@ const DOMAIN_READ = "a domain read never ships to a frontend";
 export const typeRule: Rule = union<TypeIR>("TypeIR", {
   primitive: { name: keep, max: keep },
   id: { targetName: keep, context: keep, typeName: drop, unchecked: keep },
-  enum: { name: keep, context: keep },
-  valueobject: { name: keep, context: keep },
+  enum: { name: keep, context: keep, declaredAs: keep },
+  valueobject: { name: keep, context: keep, declaredAs: keep },
   entity: { name: keep, context: keep, declKind: keep, createAnswer: keep },
   array: { element: lazy(() => typeRule) },
   optional: { inner: lazy(() => typeRule) },

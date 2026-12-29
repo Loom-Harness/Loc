@@ -363,7 +363,8 @@ export function bareEventRows(events: Iterable<string>): BareRow[] {
 
 const sqlText = (s: string): string => `'${s.replaceAll("'", "''")}'`;
 
-/** The statement that settles `row`'s undelivered rows, run before a pick. */
+/** The statement that settles `row`'s undelivered rows, run before a pick.  It
+ *  answers the rows it parked, for the log. */
 export function settleBareRowsSql(row: BareRow, tables: SystemTables): string {
   const owed = [
     `type = ${sqlText(row.event)}`,
@@ -379,9 +380,26 @@ export function settleBareRowsSql(row: BareRow, tables: SystemTables): string {
     ];
     return `update ${tables.ref("outbox")} set ${set.join(", ")} where ${owed.join(" and ")}`;
   }
-  const names = row.to.map((x) => x.event).join(" or ");
-  return `update ${tables.ref("outbox")} set dead_at = now(), last_error = ${sqlText(`'${row.event}' is ${names} here`)} where ${owed.join(" and ")} and dead_at is null`;
+  return `update ${tables.ref("outbox")} set dead_at = now(), last_error = ${sqlText(ambiguousReason(row))} where ${owed.join(" and ")} and dead_at is null returning id::text as id, type, destination, attempts, last_error as error`;
 }
+
+const ambiguousReason = (row: BareRow): string =>
+  `'${row.event}' is one of ${row.to.map((x) => x.event).join(", ")}: the row does not say which`;
+
+/** The rows a relay parks because their name is two events' now.  No context lists
+ *  one as its dead letter, whoever's tenant it has: which context's gate and masks
+ *  apply is just what nobody knows.  The operator does. */
+export const ambiguousRows = (rows: readonly BareRow[]): BareRow[] =>
+  rows.filter((r) => r.to.length > 1);
+
+/** The predicate that finds `row`'s parked rows. */
+export const ambiguousParkedSql = (row: BareRow): string =>
+  [
+    `type = ${sqlText(row.event)}`,
+    row.destination === undefined
+      ? "destination is null"
+      : `destination = ${sqlText(row.destination)}`,
+  ].join(" and ");
 
 /** The parked rows of each listener, for the parked-count metric.  Across
  *  tenants: the metric carries no tenant. */

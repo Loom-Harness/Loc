@@ -114,7 +114,7 @@ function recordFields(v: TypeIR, ctx: BoundedContextIR): UnionMemberField[] | nu
     }
   }
   if (v.kind === "valueobject") {
-    const vo = ctx.valueObjects.find((o) => o.name === v.name);
+    const vo = findValueObjectInScope(ctx, v.name);
     return vo ? wireToMembers(valueObjectWire(vo)) : null;
   }
   return null;

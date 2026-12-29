@@ -1,7 +1,7 @@
-// One generated app on `persistence: mikroorm`, booted as its own process on a
-// real Postgres, for the checks that need SQL beside HTTP.
+// One generated app, on `persistence: mikroorm` unless told otherwise, booted as
+// its own process on a real Postgres, for the checks that need SQL beside HTTP.
 
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -13,10 +13,11 @@ import { stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-/** Generate the model at `model` with its node deployable `d` on MikroORM, boot it
- *  and hand `body` the ways in; returns the checks `body` made.  The schemas of
+/** Generate the model at `model` with its node deployable `d` on `persistence`, boot
+ *  it and hand `body` the ways in: SQL, HTTP, the server's log so far, and the app's
+ *  npm scripts; returns the checks `body` made.  The schemas of
  *  the database are dropped first. */
-export async function runOnMikroApp({ model, databaseUrl, port }, body) {
+export async function runOnMikroApp({ model, databaseUrl, port, persistence = "mikroorm" }, body) {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), "loom-mikro-app-"));
@@ -25,8 +26,8 @@ export async function runOnMikroApp({ model, databaseUrl, port }, body) {
   let serverLog = "";
   try {
     const source = readFileSync(model, "utf8").replace("platform: __PLATFORM__", "platform: node");
-    const forced = source.replace("platform: node", "platform: node { persistence: mikroorm }");
-    if (forced === source) throw new Error(`${model} has no \`platform: node\` to force mikroorm onto`);
+    const forced = source.replace("platform: node", `platform: node { persistence: ${persistence} }`);
+    if (forced === source) throw new Error(`${model} has no \`platform: node\` to force ${persistence} onto`);
     const src = join(genDir, "system.ddd");
     writeFileSync(src, withAuthBlock(forced));
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(genDir, "out")], { stdio: "pipe" });
@@ -63,7 +64,16 @@ export async function runOnMikroApp({ model, databaseUrl, port }, body) {
       if (r.status >= 300) throw new Error(`${method} ${path} → ${r.status} ${JSON.stringify(r.body)}`);
       return r.body;
     };
-    await body({ check, q, send, ok });
+    /** One of the app's operator jobs, run to its end. */
+    const job = (script, ...args) => {
+      const r = spawnSync("npm", ["run", "--silent", script, "--", ...args], {
+        cwd: deplDir,
+        encoding: "utf8",
+        env: { ...process.env, DATABASE_URL: databaseUrl },
+      });
+      return { status: r.status, out: r.stdout, err: r.stderr };
+    };
+    await body({ check, q, send, ok, job, log: () => serverLog });
   } catch (err) {
     check("harness", false, `${err instanceof Error ? err.stack : String(err)}\n${serverLog.slice(-2000)}`);
   } finally {

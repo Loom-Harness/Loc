@@ -335,10 +335,12 @@ function checkStateMaskTypes(members: readonly AstNode[], accept: ValidationAcce
 function checkWorkflow(wf: Workflow, accept: ValidationAcceptor): void {
   const reactors = wf.members.filter(isOnDecl);
   const eventName = (o: (typeof reactors)[number]): string => o.event.ref?.name ?? o.event.$refText;
-  const counts = new Map<string, number>();
-  for (const o of reactors) counts.set(eventName(o), (counts.get(eventName(o)) ?? 0) + 1);
+  // By declaration: `Placed` and `Billing.Placed` are two events.
+  const eventOf = (o: (typeof reactors)[number]): unknown => o.event.ref ?? o.event.$refText;
+  const counts = new Map<unknown, number>();
+  for (const o of reactors) counts.set(eventOf(o), (counts.get(eventOf(o)) ?? 0) + 1);
   for (const o of reactors) {
-    if ((counts.get(eventName(o)) ?? 0) > 1) {
+    if ((counts.get(eventOf(o)) ?? 0) > 1) {
       accept(
         "warning",
         diagMessage("loom.on-duplicate-subscription", { name: wf.name, o: eventName(o) }),

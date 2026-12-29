@@ -179,8 +179,9 @@ export type TypeIR =
        *  so every consumer of the reference reads one answer. */
       unchecked?: true;
     } & FromContext)
-  | ({ kind: "enum"; name: string } & FromContext)
-  | ({ kind: "valueobject"; name: string } & FromContext)
+  /** `declaredAs`: see `EnumIR.declaredAs`. */
+  | ({ kind: "enum"; name: string; declaredAs?: string } & FromContext)
+  | ({ kind: "valueobject"; name: string; declaredAs?: string } & FromContext)
   /** A named record: an aggregate, an entity part, a workflow's state, a
    *  projection row, a payload-family record (`payload` / `event` /
    *  `command` / `query` / `response` / `error`), the authentication

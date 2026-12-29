@@ -89,11 +89,7 @@ import { fieldMask } from "../util/mask-of.js";
 import { membershipActiveKey, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
-import {
-  bareValueName,
-  withDeclaredValues,
-  withUniqueValues,
-} from "../util/renamed-declarations.js";
+import { bareValueName, withDeclaredNames, withUniqueNames } from "../util/renamed-declarations.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
 import { refuseTenancyRead, tenancyOfContext, tenancyViews } from "../util/tenancy-view.js";
@@ -273,8 +269,8 @@ function enrichDeclaredSystem(
   // What enrichment derives by a type's name (the masks of a value object's
   // fields, a payload's shape) must not read a namesake of another context.
   const enrich = (view: SystemIR): EnrichedSystemIR =>
-    withDeclaredValues({
-      ...enrichSystem(withUniqueValues(view), rootValueObjects, rootEnums, rootPayloads),
+    withDeclaredNames({
+      ...enrichSystem(withUniqueNames(view), rootValueObjects, rootEnums, rootPayloads),
       language,
     });
   if (sys.tenancies.length <= 1) {
@@ -1852,6 +1848,27 @@ export function deriveEventSubscriptions(
   return subs;
 }
 
+/** What tells two instances of one name apart: the contexts the types in them are
+ *  of.  `Order id or string` and `Archive.Order id or string` are two shapes, whose
+ *  names a deployable that holds both keeps apart (`src/ir/plan/shared-names.ts`). */
+const instanceKey = (name: string, args: readonly TypeIR[]): string =>
+  `${name} ${args.map(homesIn).join()}`;
+
+const homesIn = (t: TypeIR): string => {
+  switch (t.kind) {
+    case "array":
+      return homesIn(t.element);
+    case "optional":
+      return homesIn(t.inner);
+    case "genericInstance":
+      return homesIn(t.arg);
+    case "union":
+      return t.variants.map(homesIn).join();
+    default:
+      return "context" in t ? (t.context ?? "") : "";
+  }
+};
+
 /** Collect every distinct anonymous-union shape reachable from the context's
  *  type positions and synthesize a named `PayloadIR` (with `variants`) for each
  *  (deduped by `unionInstanceName`).  The union analogue of
@@ -1862,10 +1879,11 @@ function monomorphizeUnions(
   valueObjects: EnrichedValueObjectIR[],
   existing: PayloadIR[],
 ): PayloadIR[] {
-  const found = new Map<string, TypeIR[]>();
+  const found = new Map<string, { name: string; variants: TypeIR[] }>();
   const scan = (type: TypeIR): void =>
     forEachUnion(type, (variants) => {
-      found.set(unionInstanceName(variants), variants);
+      const name = unionInstanceName(variants);
+      found.set(instanceKey(name, variants), { name, variants });
     });
   const scanAggregateLike = (node: {
     fields: FieldIR[];
@@ -1892,9 +1910,8 @@ function monomorphizeUnions(
 
   const taken = new Set(existing.map((p) => p.name));
   const out: PayloadIR[] = [];
-  for (const [name, variants] of found) {
+  for (const { name, variants } of found.values()) {
     if (taken.has(name)) continue;
-    taken.add(name);
     out.push({ name, kind: "payload", fields: [], variants, synthesized: true });
   }
   return out;
@@ -1911,10 +1928,11 @@ function monomorphizeGenericInstances(
   repositories: RepositoryIR[],
   existing: PayloadIR[],
 ): PayloadIR[] {
-  const found = new Map<string, { ctor: GenericCtorName; arg: TypeIR }>();
+  const found = new Map<string, { name: string; ctor: GenericCtorName; arg: TypeIR }>();
   const scan = (type: TypeIR): void =>
-    forEachGenericInstance(type, (inst) => {
-      found.set(genericInstanceName(inst.ctor, inst.arg), inst);
+    forEachGenericInstance(type, ({ ctor, arg }) => {
+      const name = genericInstanceName(ctor, arg);
+      found.set(instanceKey(name, [arg]), { name, ctor, arg });
     });
   const scanAggregateLike = (node: {
     fields: FieldIR[];
@@ -1944,9 +1962,8 @@ function monomorphizeGenericInstances(
 
   const taken = new Set(existing.map((p) => p.name));
   const out: PayloadIR[] = [];
-  for (const [name, inst] of found) {
+  for (const { name, ...inst } of found.values()) {
     if (taken.has(name)) continue;
-    taken.add(name);
     out.push({
       name,
       kind: "payload",

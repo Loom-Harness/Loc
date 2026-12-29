@@ -35,7 +35,7 @@ import {
   type NewNames,
   type Node,
   renamed,
-  withDeclaredValues,
+  withDeclaredNames,
 } from "../util/renamed-declarations.js";
 import { eventIdent, qualifiedEvent } from "../util/view-names.js";
 import { brokerChannelBindings } from "./channel-bindings.js";
@@ -69,7 +69,7 @@ class Claims {
 
 /** The names the declarations of `dep` go by, where the bare ones clash. */
 export function sharedNames(sys: SystemIR, dep: DeployableIR): SharedNames {
-  sys = withDeclaredValues(sys);
+  sys = withDeclaredNames(sys);
   const d = namedBy(sys, dep);
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const index = indexOf(contexts);
@@ -123,7 +123,7 @@ export function sharedNames(sys: SystemIR, dep: DeployableIR): SharedNames {
       continue;
     }
     // One context's own `kind` and `Kind`: never told apart by the context.
-    if (holder !== undefined && holder.startsWith(`${decl.context}.`)) continue;
+    if (holder?.startsWith(`${decl.context}.`)) continue;
     const name = `${decl.context}${decl.name}`;
     rename(decl, name, values, name);
   }
@@ -238,12 +238,13 @@ const views = new WeakMap<object, Map<string, object>>();
 export function withSharedNames<S extends SystemIR>(sys: S, dep: DeployableIR): S {
   const known = views.get(sys)?.get(dep.name);
   if (known) return known as S;
-  const names = sharedNames(sys, dep);
+  const declared = withDeclaredNames(sys);
+  const names = sharedNames(declared, dep);
   const hosted = new Set(namedBy(sys, dep).contextNames);
   const view =
     names.values.size + names.ids.size + names.events.size === 0
-      ? sys
-      : renamed(sys, names, (c) => hosted.has(c));
+      ? declared
+      : renamed(declared, names, (c) => hosted.has(c));
   const mine = views.get(sys) ?? new Map<string, object>();
   mine.set(dep.name, view);
   views.set(sys, mine);

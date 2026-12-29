@@ -51,6 +51,7 @@ import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
 import { runPartOrderChecksOnMikroorm } from "./part-order.mjs";
+import { runNamesakeRowChecks } from "./namesake-rows.mjs";
 import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
 import { runEffectKeyOwnerChecksOnMikroorm } from "./effect-key-owners.mjs";
 import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
@@ -536,6 +537,16 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
   deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
 }
 
+// Rows an event left while it was the only one of its name (namesake-rows.mjs),
+// which no running app writes: on both adapters, for the real Postgres.
+let namesakesBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("namesake-rows"))) {
+  for (const persistence of ["drizzle", "mikroorm"]) {
+    process.stdout.write(`\n▶ namesake-rows  [${persistence}]\n`);
+    if (!reportChecks(await runNamesakeRowChecks(DATABASE_URL, PORT, persistence))) namesakesBad = true;
+  }
+}
+
 // Whose an effect key is (effect-key-owners.mjs): one `Idempotency-Key` from two
 // callers and at two workflows, which a `test e2e` block cannot send.
 let effectKeysBad = false;
@@ -652,7 +663,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || partOrderBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || partsBad > 0
+  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || partsBad > 0
     ? 1
     : 0,
 );

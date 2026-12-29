@@ -19,7 +19,13 @@ import {
   systemHasCrossOrgEmits,
   partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
-import { deliveryRows, listenerRows } from "../../../ir/plan/delivery.js";
+import {
+  ambiguousRows,
+  bareEventRows,
+  bareRows,
+  deliveryRows,
+  listenerRows,
+} from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
@@ -2944,14 +2950,20 @@ export function generateTypeScriptForContexts(
     const all = databasesOf(system.sys, system.deployable);
     const aged = agedTables(histories);
     // MikroORM keeps one outbox row per event and no tenant on it.
-    const parkedIn =
-      !usingMikro && system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
-    if (!closable && aged.length === 0 && parkedIn === undefined) return undefined;
+    const untenanted = !usingMikro && system.sys.tenancy !== undefined && durableEvents;
+    const ambiguous = ambiguousRows(
+      usingMikro ? bareEventRows(chPlan.hostedDurable) : bareRows(delivery),
+    );
+    const parked =
+      untenanted || ambiguous.length > 0
+        ? { table: systemTables.ref("outbox"), untenanted, ambiguous }
+        : undefined;
+    if (!closable && aged.length === 0 && parked === undefined) return undefined;
     return {
       persistence: usingMikro ? "mikroorm" : "drizzle",
       databases: all,
       aged,
-      ...(parkedIn === undefined ? {} : { parkedIn }),
+      ...(parked === undefined ? {} : { parked }),
       ...(closable
         ? {
             tenant: {
@@ -2969,9 +2981,9 @@ export function generateTypeScriptForContexts(
   if (jobs) {
     if (jobs.tenant || jobs.aged.length > 0)
       writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
-    if (jobs.parkedIn) {
-      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parkedIn));
-      out.set(NODE_FILES.deadLettersJob, renderParkedJob());
+    if (jobs.parked) {
+      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parked, jobs.persistence));
+      out.set(NODE_FILES.deadLettersJob, renderParkedJob(jobs.parked));
     }
     out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
     if (jobs.tenant) out.set(NODE_FILES.purgeTenant, renderPurgeTenantJob(jobs.tenant));

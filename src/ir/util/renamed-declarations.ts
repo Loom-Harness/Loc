@@ -1,13 +1,14 @@
 // Renaming declarations and every reference to them, and the renaming that gives
-// each enum and value object of a system one name of its own.
+// each enum, value object and event of a system one name of its own.
 //
 // Which names a deployable gives is decided in `src/ir/plan/shared-names.ts`; the
-// phases before a deployable is chosen read `withUniqueValues`.
+// phases before a deployable is chosen read `withUniqueNames`.
 
 import { genericInstanceName } from "../stdlib/generics.js";
-import { unionInstanceName, variantTag } from "../stdlib/unions.js";
+import { unionInstanceName } from "../stdlib/unions.js";
 import type { BoundedContextIR, ExprIR, FromContext, TypeIR } from "../types/loom-ir.js";
 import { eventKey } from "./event-key.js";
+import { declaredEvent, declaredName } from "./view-names.js";
 
 /** A declaration, by the context that holds it. */
 export interface NamedDecl {
@@ -29,9 +30,6 @@ const nodeOf = (v: unknown): Node | undefined =>
 
 /** `<Context>.<Name>`, the key of a declaration that is no root one. */
 export const keyOf = (d: NamedDecl): string => `${d.context}.${d.name}`;
-
-/** Two names are one where a case-insensitive file system merges them. */
-const fold = (name: string): string => name.toLowerCase();
 
 export const isRoot = (d: { readonly systemLevel?: boolean; readonly builtin?: true }): boolean =>
   d.systemLevel === true || d.builtin === true;
@@ -61,51 +59,77 @@ export function indexOf(contexts: readonly BoundedContextIR[]): Index {
 }
 
 // ---------------------------------------------------------------------------
-// One name per value type in the whole system
+// One name per value type and event in the whole system
 // ---------------------------------------------------------------------------
 
 /** What stands between the context and the name of a value type that shares its
  *  name: no declared name holds it, and no key of the compiler splits at it. */
 const APART = "$";
 
+const uniqueValueViews = new WeakMap<object, object>();
 const uniqueViews = new WeakMap<object, object>();
 const declaredViews = new WeakMap<object, object>();
 
-/** `sys` with every enum and value object two contexts declare under one name
- *  told apart, for the phases that look a type up by its name alone: enrichment,
- *  validation and the schema.  {@link withDeclaredValues} takes it back. */
-export function withUniqueValues<S extends Contexts>(sys: S): S {
-  const known = uniqueViews.get(sys);
+const viewIn = <S extends object>(views: WeakMap<object, object>, sys: S, of: () => S): S => {
+  const known = views.get(sys);
   if (known) return known as S;
+  const view = of();
+  views.set(sys, view);
+  return view;
+};
+
+/** The contexts that declare each name more than one of them does. */
+function shared(
+  sys: Contexts,
+  of: (c: BoundedContextIR) => readonly { readonly name: string }[],
+): NamedDecl[] {
   const homes = new Map<string, Set<string>>();
   for (const c of sys.subdomains.flatMap((s) => s.contexts))
-    for (const d of [...c.enums, ...c.valueObjects])
-      if (!isRoot(d)) homes.set(d.name, (homes.get(d.name) ?? new Set()).add(c.name));
-  const values = new Map<string, string>();
-  for (const [name, contexts] of homes)
-    if (contexts.size > 1)
-      for (const context of contexts)
-        values.set(keyOf({ context, name }), `${context}${APART}${name}`);
-  const view = values.size === 0 ? sys : renamed(sys, { values, ids: NONE, events: NONE });
-  uniqueViews.set(sys, view);
-  return view;
+    for (const d of of(c)) homes.set(d.name, (homes.get(d.name) ?? new Set()).add(c.name));
+  return [...homes].flatMap(([name, contexts]) =>
+    contexts.size > 1 ? [...contexts].map((context) => ({ context, name })) : [],
+  );
 }
+
+/** `sys` with every enum and value object two contexts declare under one name
+ *  told apart, for the schema, which looks a type up by its name alone.  An event
+ *  keeps its name: a stream stores it, and holds its own context's only. */
+export const withUniqueValues = <S extends Contexts>(sys: S): S =>
+  viewIn(uniqueValueViews, sys, () => {
+    const values = new Map(
+      shared(sys, (c) => [...c.enums, ...c.valueObjects].filter((d) => !isRoot(d))).map(
+        (d) => [keyOf(d), `${d.context}${APART}${d.name}`] as const,
+      ),
+    );
+    return values.size === 0 ? sys : renamed(sys, { values, ids: NONE, events: NONE });
+  });
+
+/** The same with the events, for the other phases that look a declaration up by
+ *  its name alone: enrichment and validation.  An event is `<Context>.<Event>`
+ *  there.  {@link withDeclaredNames} takes both back. */
+export const withUniqueNames = <S extends Contexts>(sys: S): S =>
+  viewIn(uniqueViews, sys, () => {
+    const events = new Map(shared(sys, (c) => c.events).map((d) => [keyOf(d), keyOf(d)] as const));
+    const apart = withUniqueValues(sys);
+    return events.size === 0 ? apart : renamed(apart, { values: NONE, ids: NONE, events });
+  });
 
 const NONE: ReadonlyMap<string, string> = new Map();
 
-/** `sys` with the names {@link withUniqueValues} gave taken back. */
-export function withDeclaredValues<S extends Contexts>(sys: S): S {
-  const known = declaredViews.get(sys);
-  if (known) return known as S;
-  const values = new Map<string, string>();
-  for (const c of sys.subdomains.flatMap((s) => s.contexts))
-    for (const d of [...c.enums, ...c.valueObjects])
-      if (d.name.includes(APART) && d.declaredAs)
-        values.set(keyOf({ context: c.name, name: d.name }), d.declaredAs);
-  const view = values.size === 0 ? sys : renamed(sys, { values, ids: NONE, events: NONE });
-  declaredViews.set(sys, view);
-  return view;
-}
+/** `sys` with the names {@link withUniqueNames} gave taken back. */
+export const withDeclaredNames = <S extends Contexts>(sys: S): S =>
+  viewIn(declaredViews, sys, () => {
+    const values = new Map<string, string>();
+    const events = new Map<string, string>();
+    for (const c of sys.subdomains.flatMap((s) => s.contexts)) {
+      for (const d of [...c.enums, ...c.valueObjects])
+        if (d.name.includes(APART) && d.declaredAs)
+          values.set(keyOf({ context: c.name, name: d.name }), d.declaredAs);
+      for (const e of c.events)
+        if (declaredEvent(e.name) !== e.name) events.set(e.name, declaredEvent(e.name));
+    }
+    return values.size + events.size === 0 ? sys : renamed(sys, { values, ids: NONE, events });
+  });
 
 const APART_NAME = /\b(\w+)\$(\w+)\b/g;
 
@@ -127,12 +151,9 @@ export const spelledAsDeclared = (text: string): string => text.replace(APART_NA
 /** A path of the model written from them. */
 export const pathAsDeclared = (path: string): string => path.replace(APART_NAME, "$2");
 
-/** Where a node stands. */
+/** Where a node stands: the context it is written in; absent outside every one. */
 interface At {
-  /** The context it is written in; absent outside every context. */
   readonly here?: string;
-  /** The new tag of each variant the body around it may answer. */
-  readonly tags?: ReadonlyMap<string, string>;
 }
 
 /** The contexts of a system, as declared or as one tenancy sees it. */
@@ -204,34 +225,25 @@ export function renamed<S extends Contexts>(
 
   const node = (n: Node, at: At): Node => {
     const here = contextNameOf(n) ?? at.here;
-    const answers = n.returnType as TypeIR | undefined;
-    const inner: At = { here, tags: answers ? tagsOf(answers, here) : at.tags };
     const children: Node = {};
     for (const [k, x] of Object.entries(n)) {
       if (k === "origin") continue;
       const op = k === "pageApiOp" ? nodeOf(x) : undefined;
-      children[k] = visit(x, op ? { here: apiHome(op) } : inner);
+      children[k] = visit(x, op ? { here: apiHome(op) } : { here });
     }
-    return patch(patch(n, children), own(n, here, inner.tags));
-  };
-
-  /** `T or E`'s variants, by the tag each has and gets. */
-  const tagsOf = (t: TypeIR, here: string | undefined): ReadonlyMap<string, string> | undefined => {
-    const inside = t.kind === "optional" ? t.inner : t;
-    if (inside.kind !== "union") return undefined;
-    return new Map(
-      inside.variants.map((v) => [variantTag(v), variantTag(visit(v, { here }) as TypeIR)]),
-    );
+    return patch(patch(n, children), own(n, here));
   };
 
   /** The names `n` itself holds.  Its children are done already. */
-  const own = (n: Node, here: string | undefined, tags: At["tags"]): Node => {
+  const own = (n: Node, here: string | undefined): Node => {
     const out: Node = {};
-    const tag = (t: string): string => tags?.get(t) ?? t;
     switch (n.kind) {
       case "enum":
       case "valueobject":
-        out.name = valueName(n as unknown as Named & FromContext, here);
+        Object.assign(
+          out,
+          named(n as Named & { declaredAs?: string }, valueName(n as never, here)),
+        );
         break;
       case "entity":
         if (n.declKind === "event")
@@ -253,15 +265,8 @@ export function renamed<S extends Contexts>(
       case "emit":
         if (typeof n.eventName === "string") out.eventName = eventName(n.eventName, here);
         break;
-      case "return":
-      case "fail":
-        if (typeof n.variantTag === "string") out.variantTag = tag(n.variantTag);
-        break;
       default:
     }
-    if (Array.isArray(n.returnTags)) out.returnTags = mapSame(n.returnTags, (t) => retag(t, tag));
-    if (Array.isArray(n.armVariants))
-      out.armVariants = mapSame(n.armVariants, (t) => retag(t, tag));
     // A listener, a stream's applier, a timer.
     if (typeof n.event === "string" && ("param" in n || "cadence" in n))
       out.event = eventName(n.event, ((n.eventContext ?? n.context) as string | undefined) ?? here);
@@ -290,10 +295,7 @@ export function renamed<S extends Contexts>(
     };
     const value = (x: Named & { systemLevel?: boolean; builtin?: true; declaredAs?: string }) => {
       const name = isRoot(x) ? undefined : names.values.get(keyOf({ context, name: x.name }));
-      if (name === undefined) return x;
-      const { declaredAs, ...rest } = x;
-      const declared = declaredAs ?? x.name;
-      return name === declared ? { ...rest, name } : { ...x, name, declaredAs: declared };
+      return name === undefined ? x : patch(x, named(x, name));
     };
     return {
       ...list("enums", value),
@@ -319,17 +321,21 @@ export function renamed<S extends Contexts>(
   return visit(sys, {}) as S;
 }
 
-/** A return tag, a branching body's list of them, or a variant named by one. */
-const retag = (t: unknown, tag: (t: string) => string): unknown => {
-  if (typeof t === "string") return tag(t);
-  if (Array.isArray(t)) return mapSame(t, (x) => retag(x, tag));
-  const n = nodeOf(t);
-  return typeof n?.variantTag === "string" ? patch(n, { variantTag: tag(n.variantTag) }) : t;
-};
+/** The name `n` gets, and the one it is declared under where that differs. */
+function named(n: Named & { readonly declaredAs?: string }, name: string) {
+  if (name === n.name) return {};
+  const declared = declaredName(n);
+  return { name, declaredAs: name === declared ? undefined : declared };
+}
 
+/** `n` with `changes`; a member changed to `undefined` is gone. */
 function patch<T extends object>(n: T, changes: Partial<T>): T {
   for (const k of Object.keys(changes) as (keyof T)[])
-    if (changes[k] !== n[k]) return { ...n, ...changes };
+    if (changes[k] !== n[k]) {
+      const out = { ...n, ...changes };
+      if ("declaredAs" in out && out.declaredAs === undefined) delete out.declaredAs;
+      return out;
+    }
   return n;
 }
 

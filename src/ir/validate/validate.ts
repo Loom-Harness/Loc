@@ -6,8 +6,8 @@ import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import {
   pathAsDeclared,
   spelledAsDeclared,
-  withDeclaredValues,
-  withUniqueValues,
+  withDeclaredNames,
+  withUniqueNames,
 } from "../util/renamed-declarations.js";
 import { refuseTenancyRead } from "../util/tenancy-view.js";
 import { validateAbsentStateWrites } from "./checks/absent-state-write-checks.js";
@@ -331,12 +331,12 @@ export function validateLoomModel(
   loom: EnrichedLoomModel,
   options: ValidateLoomModelOptions = {},
 ): LoomDiagnostic[] {
-  // A check finds an enum or a value object by its name, so two contexts' namesakes
+  // A check finds an enum, a value object or an event by its name, so two contexts' namesakes
   // are told apart for it, and a message spells them as the model does.
   const unique = {
     ...loom,
     systems: loom.systems.map((s) => {
-      const view = withUniqueValues(s);
+      const view = withUniqueNames(s);
       return view === s ? s : refuseTenancyRead(view);
     }),
   };
@@ -419,7 +419,7 @@ function validateLoomModelIn(
     validateHostedTypeNames(sys, diags);
     validateSharedNames(sys, diags);
     validateContractNames(sys, diags);
-    validateModelTextOwners(withDeclaredValues(sys), diags);
+    validateModelTextOwners(withDeclaredNames(sys), diags);
     validateReservedFieldNames(sys, diags);
     perTenancy(sys, diags, validateStampSupport);
     validateGuardPrincipalWithoutAuth(sys, diags);

@@ -499,6 +499,12 @@ function relayIsolations(
  *  transaction (a level is fixed when a transaction begins), so that pick ends
  *  without delivering and the one row is re-claimed by id in a transaction
  *  opened at the level, where it is delivered and settled the same way. */
+const logParkedBareRows = (settled: string): string[] => [
+  `      for (const settle of SETTLE_BARE_ROWS) {`,
+  `        for (const row of ${settled}) ${T.baseLogger}.warn({ event: "event_dead_lettered", ...row });`,
+  `      }`,
+];
+
 function emitDeliveryRelay(
   tables: SystemTables,
   carriesOrigin: boolean,
@@ -652,9 +658,7 @@ function emitDeliveryRelay(
   );
   out.push(`      await db.execute(${T.sql}.raw(PARK_UNDESTINED));`);
   if (bare.length > 0)
-    out.push(
-      `      for (const settle of SETTLE_BARE_ROWS) await db.execute(${T.sql}.raw(settle));`,
-    );
+    out.push(...logParkedBareRows(`(await db.execute(${T.sql}.raw(settle))).rows`));
   out.push(`      for (let taken = 0; taken < batchSize; taken++) {`);
   out.push(`        let halted: unknown;`);
   out.push(`        let more = true;`);
@@ -811,9 +815,7 @@ function emitMikroOutboxMachinery(
     `    try {`,
     `      const em = db.fork();`,
     ...outboxPurgeStep(`em.nativeDelete(${ROW}, { dispatchedAt: { $lt: cutoff } })`),
-    ...(bare.length === 0
-      ? []
-      : [`      for (const settle of SETTLE_BARE_ROWS) await em.getConnection().execute(settle);`]),
+    ...(bare.length === 0 ? [] : logParkedBareRows(`await em.getConnection().execute(settle)`)),
     // The pass claims its batch (FOR UPDATE SKIP LOCKED) inside one
     // transaction, exactly like the drizzle relay above.
     `      let halted: unknown;`,

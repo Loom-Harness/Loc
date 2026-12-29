@@ -1,0 +1,46 @@
+// Two contexts each raise a `Placed` and a `Voided`.  `Bills` hears one `Placed`,
+// `Both` hears the two, and nothing hears or carries `Sales.Voided`, so it is
+// never stored.  `namesake-rows.mjs` stores rows as the app wrote them before the
+// second context declared its events.
+system NamesakeRows {
+  subdomain T {
+    context Billing has handlers {
+      published event Placed { ref: Bill id }
+      published event Voided { ref: Bill id }
+      channel Bus { carries: [Placed, Voided]  delivery: queue  retention: work }
+      aggregate Bill has crud, is optimisticallyConcurrent {
+        n: int
+        operation place() { emit Placed { ref: id }  emit Voided { ref: id } }
+      }
+      projection Bills key: ref {
+        ref: Bill id  placed: int  voided: int
+        on(e: Placed) by e.ref { placed += 1 }
+        on(e: Voided) by e.ref { voided += 1 }
+      }
+    }
+    context Sales has handlers {
+      published event Placed { ref: Billing.Bill id }
+      published event Voided { ref: Billing.Bill id }
+      channel Bus { carries: Placed  delivery: queue  retention: work }
+      aggregate Deal has crud, is optimisticallyConcurrent {
+        ref: Billing.Bill id
+        operation place() { emit Placed { ref: ref }  emit Voided { ref: ref } }
+      }
+      projection Both key: ref {
+        ref: Billing.Bill id  sales: int  bills: int
+        on(e: Placed) by e.ref { sales += 1 }
+        on(e: Billing.Placed) by e.ref { bills += 1 }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource billing { for: Billing, kind: state, use: pg }
+  resource sales { for: Sales, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Billing, Sales]
+    dataSources: [billing, sales]
+    serves: none
+    port: 3000
+  }
+}

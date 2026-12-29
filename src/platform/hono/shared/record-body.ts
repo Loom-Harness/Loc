@@ -6,6 +6,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { type TsDeclaration, tsLocal } from "../../../generator/_imports/ts.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type { BoundedContextIR, PayloadIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { wholeRecordName } from "../../../ir/util/request-record.js";
 import { zodFor } from "./routes-builder.js";
 
@@ -25,7 +26,7 @@ function variantRecord(
   v: TypeIR,
   ctx: BoundedContextIR,
 ): { name: string; type: TypeIR }[] | undefined {
-  if (v.kind === "valueobject") return ctx.valueObjects.find((x) => x.name === v.name)?.fields;
+  if (v.kind === "valueobject") return findValueObjectInScope(ctx, v.name)?.fields;
   if (v.kind === "entity") return ctx.payloads.find((x) => x.name === v.name)?.fields;
   return undefined;
 }
