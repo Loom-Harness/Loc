@@ -299,13 +299,8 @@ export const SITES = {
    *
    *  - `Enriched*` are branded subtypes of the plain IR types; the walk takes
    *    the base and reaches these fields through it.
-   *  - `BoundedContextIR.siblingEvents` pools the other contexts' declarations,
-   *    which the walk reaches there.
-   *  - `BoundedContextIR.siblingValueObjects` is a cross-context LOOKUP POOL,
-   *    not a declaration site: every entry is the identical `ValueObjectIR`
-   *    object the DECLARING context already exposes as `valueObjects`, which
-   *    the walk visits there.  Walking it again would report each sibling VO's
-   *    invariants and derived expressions once per consuming context.
+   *  - `BoundedContextIR.foreignTypes` holds declarations of other contexts,
+   *    each the very object its own context lists, which the walk visits there.
    *  - `EnrichedDeclaredSystemIR.tenancyViews` hold the contexts the enriched
    *    system itself is put together from, so the walk reaches each one there.
    *  - `ExistsReadIR.args` are the row-free subterms of their `exists` node's
@@ -315,12 +310,14 @@ export const SITES = {
    *  - `WorkflowIR.statements` is the body of the workflow's primary `create`,
    *    the same array, which the walk reaches on that create. */
   aliased: new Set<string>([
-    "BoundedContextIR.siblingEvents",
-    "BoundedContextIR.siblingValueObjects",
+    "BoundedContextIR.foreignTypes",
+    "ForeignTypesIR.events",
+    "ForeignTypesIR.valueObjects",
+    "EnrichedForeignTypesIR.valueObjects",
     "ExistsReadIR.args",
     "EnrichedAggregateIR.parts",
     "EnrichedBoundedContextIR.aggregates",
-    "EnrichedBoundedContextIR.siblingValueObjects",
+    "EnrichedBoundedContextIR.foreignTypes",
     "EnrichedBoundedContextIR.valueObjects",
     "EnrichedLoomModel.contexts",
     "EnrichedLoomModel.rootValueObjects",

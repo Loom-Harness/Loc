@@ -10,12 +10,13 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { EnrichedLoomModel, EventIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { eventsByKey, type HeardEvent, heardKey } from "../../util/event-key.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 interface Consumer {
   readonly owner: string;
   readonly label: string;
-  readonly event: string;
+  readonly heard: HeardEvent;
   readonly param: string;
   readonly by: ExprIR | undefined;
   readonly key: string;
@@ -23,12 +24,10 @@ interface Consumer {
 
 export function validateEventKeys(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   const contexts = [...allContexts(loom)];
-  const everyEvent = contexts.flatMap((c) => c.events);
+  const declared = eventsByKey(contexts);
   for (const ctx of contexts) {
-    const eventNamed = (name: string): EventIR | undefined =>
-      ctx.events.find((e) => e.name === name) ?? everyEvent.find((e) => e.name === name);
     const report = (c: Consumer, source: string, origin: LoomDiagnostic["origin"]): void => {
-      const value = optionalKey(c, eventNamed(c.event));
+      const value = optionalKey(c, declared.get(heardKey(c.heard, ctx.name)));
       if (value === undefined) return;
       diags.push({
         severity: "error",
@@ -50,7 +49,7 @@ export function validateEventKeys(loom: EnrichedLoomModel, diags: LoomDiagnostic
           {
             owner: `projection '${p.name}'`,
             label: `on(${h.param}: ${h.event})`,
-            event: h.event,
+            heard: h,
             param: h.param,
             by: h.correlation,
             key: p.correlationField,
@@ -69,7 +68,7 @@ export function validateEventKeys(loom: EnrichedLoomModel, diags: LoomDiagnostic
           {
             owner,
             label: `on(${s.param}: ${s.event})`,
-            event: s.event,
+            heard: s,
             param: s.param,
             by: undefined,
             key,
@@ -85,7 +84,7 @@ export function validateEventKeys(loom: EnrichedLoomModel, diags: LoomDiagnostic
           {
             owner,
             label: `create(${param}: ${c.eventRef})`,
-            event: c.eventRef,
+            heard: { event: c.eventRef, eventContext: c.eventContext },
             param,
             by: undefined,
             key,

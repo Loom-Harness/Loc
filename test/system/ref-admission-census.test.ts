@@ -179,6 +179,7 @@ const FOREIGN_FIXTURES = [
   "tenancy-gated",
   "tenancy-owned",
   "tenant-links",
+  "namesake-contexts",
 ] as const;
 
 /** The lines of `files` that ask who the caller of a reference check is, ahead of a line
@@ -229,6 +230,7 @@ async function foreignCheckingAggregates(
 const STATE_FIXTURES = [
   "listener-cause",
   "membership-second-database",
+  "namesake-event-tenancy",
   "policy-system-rule",
   "principal-copy",
   "read-audit-tenant",
@@ -255,7 +257,7 @@ async function stateChecks(fixture: string): Promise<string[]> {
             out.add(`${dep.name}/host/${file}: ${r.target}`);
         };
         for (const wf of ctx.workflows)
-          for (const h of workflowHolders(wf, ctxs)) of(h, "workflows.store.ts");
+          for (const h of workflowHolders(wf, ctx)) of(h, "workflows.store.ts");
         for (const p of ctx.projections.filter((x) => foldTenancyFor(x) !== undefined))
           of({ name: p.name, fields: p.stateFields }, "projections.store.ts");
       }

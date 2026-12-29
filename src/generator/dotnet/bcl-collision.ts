@@ -35,6 +35,7 @@
 // ---------------------------------------------------------------------------
 
 import type { AggregateIR, BoundedContextIR } from "../../ir/types/loom-ir.js";
+import { foreignEnums, foreignValueObjects } from "../../ir/util/reachable-types.js";
 import { escapeCsharpIdent, lowerFirst, upperFirst } from "../../util/naming.js";
 import {
   dotnetAmbientClash,
@@ -378,8 +379,7 @@ export function declaredTypeNames(
       | "payloads"
       | "domainServices"
       | "projections"
-      | "siblingValueObjects"
-      | "siblingEnums"
+      | "foreignTypes"
     >
   >,
 ): Set<string> {
@@ -396,8 +396,8 @@ export function declaredTypeNames(
       ...ctx.payloads,
       ...ctx.domainServices,
       ...ctx.projections,
-      ...(ctx.siblingValueObjects ?? []),
-      ...(ctx.siblingEnums ?? []),
+      ...foreignValueObjects(ctx),
+      ...foreignEnums(ctx),
     ]) {
       names.add(decl.name);
     }

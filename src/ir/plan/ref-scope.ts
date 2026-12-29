@@ -55,6 +55,7 @@ import type {
   ContainmentIR,
   DeployableIR,
   ExprIR,
+  FromContext,
   StmtIR,
   SystemIR,
   TypeIR,
@@ -64,9 +65,9 @@ import type {
 import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { isTphConcrete } from "../util/inheritance.js";
-import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
+import { aggregateAt } from "./declaration-home.js";
 import { foldedEventNames } from "./event-log.js";
 import { findLadder, ladderPredicates } from "./gate-ladder.js";
 import { sharesStorage } from "./gathered-read.js";
@@ -96,6 +97,8 @@ export interface ScopedReference {
   field: string;
   /** The referenced aggregate. */
   target: string;
+  /** The context declaring the target, where that is not the writer's own. */
+  targetContext?: string;
   /** `X id[]`: every element resolves in the scope. */
   collection: boolean;
   /** `X id?`: an absent reference is admitted. */
@@ -139,7 +142,7 @@ export type ReferenceHolder = Pick<AggregateIR, "name" | "fields" | "parts" | "c
 export function scopedReferences(
   agg: ReferenceHolder,
   hosted: readonly AggregateIR[],
-  elsewhere: (name: string) => AggregateIR | undefined = () => undefined,
+  elsewhere: (ref: FromContext & { name: string }) => AggregateIR | undefined = () => undefined,
 ): ScopedReference[] {
   const byName = new Map(hosted.map((a) => [a.name, a]));
   const parts = new Map(agg.parts.map((p) => [p.name, p]));
@@ -152,13 +155,14 @@ export function scopedReferences(
     for (const f of fields) {
       const ref = referenceShape(f.type);
       if (!ref) continue;
-      const local = byName.get(ref.target);
-      const target = local ?? elsewhere(ref.target);
+      const local = ref.context === undefined ? byName.get(ref.target) : undefined;
+      const target = local ?? elsewhere({ name: ref.target, context: ref.context });
       out.push({
         ...(part !== undefined ? { part } : {}),
         via,
         field: f.name,
         target: ref.target,
+        ...(ref.context !== undefined ? { targetContext: ref.context } : {}),
         collection: ref.collection,
         optional: ref.optional,
         unchecked: ref.unchecked,
@@ -215,7 +219,9 @@ export function subtypeReferences(
 
 function referenceShape(
   t: TypeIR,
-): { target: string; collection: boolean; optional: boolean; unchecked: boolean } | undefined {
+):
+  | { target: string; context?: string; collection: boolean; optional: boolean; unchecked: boolean }
+  | undefined {
   let cur = t;
   let collection = false;
   let optional = false;
@@ -229,7 +235,13 @@ function referenceShape(
     }
   }
   return cur.kind === "id"
-    ? { target: cur.targetName, collection, optional, unchecked: cur.unchecked === true }
+    ? {
+        target: cur.targetName,
+        context: cur.context,
+        collection,
+        optional,
+        unchecked: cur.unchecked === true,
+      }
     : undefined;
 }
 
@@ -263,12 +275,15 @@ export function foreignReferences(
     dep: Pick<DeployableIR, "contextNames" | "dataSourceNames">;
   },
 ): ForeignReference[] {
-  const own = new Set(ctx.aggregates.map((a) => a.name));
   const out: ForeignReference[] = [];
   for (const ref of scopedReferences(agg, ctx.aggregates)) {
-    if (own.has(ref.target)) continue;
-    const producer = declaringContext(ref.target, ctx as BoundedContextIR, contexts);
-    if (!producer || producer.name === ctx.name) continue;
+    if (ref.targetContext === undefined) continue;
+    const producer = aggregateAt(
+      { name: ref.target, context: ref.targetContext },
+      ctx as BoundedContextIR,
+      contexts,
+    )?.home;
+    if (!producer) continue;
     const { dep, sys } = deployment;
     const shares = dep.contextNames.includes(producer.name)
       ? sharesStorage(dep, sys, ctx.name, producer.name)
@@ -369,6 +384,8 @@ export interface UnreachableStateReference {
   holder: string;
   field: string;
   target: string;
+  /** The context that declares the target. */
+  targetContext: string;
 }
 
 /** The references of `ctx`'s workflows and folded projections `stateReferences`
@@ -378,16 +395,20 @@ export function unreachableStateReferences(
   contexts: readonly BoundedContextIR[],
   deployment: Parameters<typeof foreignReferences>[3],
 ): UnreachableStateReference[] {
-  return stateHolders(ctx, contexts).flatMap(({ owner, holder }) =>
+  return stateHolders(ctx).flatMap(({ owner, holder }) =>
     foreignReferences({ ...holder, parts: [], contains: [] }, ctx, contexts, deployment)
       .filter((r) => r.reach === "unreachable")
       .filter((r) => {
-        const target = contexts
-          .find((c) => c.name === r.context)
-          ?.aggregates.find((a) => a.name === r.target);
+        const target = aggregateAt({ name: r.target, context: r.context }, ctx, contexts)?.agg;
         return target !== undefined && refScopeOf(loweredAggregate(target), true) === "row-tenant";
       })
-      .map((r) => ({ owner, holder: holder.name, field: r.field, target: r.target })),
+      .map((r) => ({
+        owner,
+        holder: holder.name,
+        field: r.field,
+        target: r.target,
+        targetContext: r.context,
+      })),
   );
 }
 
@@ -401,23 +422,20 @@ export function contextStateReferences(
   contexts: readonly BoundedContextIR[],
   deployment: Parameters<typeof foreignReferences>[3],
 ): StateReference[] {
-  return stateHolders(ctx, contexts).flatMap(({ holder }) =>
+  return stateHolders(ctx).flatMap(({ holder }) =>
     stateReferences(holder, ctx, contexts, deployment),
   );
 }
 
 /** Every record the workflows and folded projections of `ctx` save, with the
  *  declaration that saves it. */
-function stateHolders(
-  ctx: BoundedContextIR,
-  contexts: readonly BoundedContextIR[],
-): {
+function stateHolders(ctx: BoundedContextIR): {
   owner: UnreachableStateReference["owner"];
   holder: Pick<AggregateIR, "name" | "fields">;
 }[] {
   return [
     ...ctx.workflows.flatMap((wf) =>
-      workflowHolders(wf, contexts).map((holder) => ({
+      workflowHolders(wf, ctx).map((holder) => ({
         owner: { kind: "workflow" as const, name: wf.name },
         holder,
       })),
@@ -437,9 +455,11 @@ function stateHolders(
 export function startsCanRefuseReference(contexts: readonly BoundedContextIR[]): boolean {
   const targets = new Map(contexts.flatMap((c) => c.aggregates).map((a) => [a.name, a]));
   return contexts
-    .flatMap((c) => c.workflows)
-    .filter((wf) => (wf.creates ?? []).some((c) => c.triggerKind !== "event"))
-    .flatMap((wf) => workflowHolders(wf, contexts))
+    .flatMap((c) =>
+      c.workflows
+        .filter((wf) => (wf.creates ?? []).some((s) => s.triggerKind !== "event"))
+        .flatMap((wf) => workflowHolders(wf, c)),
+    )
     .flatMap((h) => h.fields)
     .some((f) => {
       const ref = referenceShape(f.type);
@@ -449,20 +469,19 @@ export function startsCanRefuseReference(contexts: readonly BoundedContextIR[]):
     });
 }
 
-/** The records workflow `wf` saves: its state row, or its key and the events its
- *  stream stores. */
+/** The records workflow `wf` of `ctx` saves: its state row, or its key and the
+ *  events its stream stores.  An `apply` names an event of its own context. */
 export function workflowHolders(
   wf: WorkflowIR,
-  contexts: readonly BoundedContextIR[],
+  ctx: Pick<BoundedContextIR, "events">,
 ): Pick<AggregateIR, "name" | "fields">[] {
   if (!wf.correlationField) return [];
   const fields = wf.stateFields ?? [];
   if (!wf.eventSourced) return [{ name: wf.name, fields }];
-  const events = contexts.flatMap((c) => c.events);
   return [
     { name: wf.name, fields: fields.filter((f) => f.name === wf.correlationField) },
     ...foldedEventNames(wf).flatMap((name) => {
-      const event = events.find((e) => e.name === name);
+      const event = ctx.events.find((e) => e.name === name);
       return event ? [{ name, fields: event.fields }] : [];
     }),
   ];

@@ -47,7 +47,7 @@ type EmitStmt = Extract<WorkflowStmtIR, { kind: "emit" }>;
 export type DomainEmit = Extract<StmtIR, { kind: "emit" }>;
 
 /** The events the `partnership using P` binding raises about its own rows. */
-function linkEvents(sys: Pick<SystemIR, "tenancy">): ReadonlySet<string> {
+export function linkEvents(sys: Pick<SystemIR, "tenancy">): ReadonlySet<string> {
   const host = sys.tenancy?.bindings?.partnership;
   if (!host) return new Set();
   const n = partnershipNames(host);

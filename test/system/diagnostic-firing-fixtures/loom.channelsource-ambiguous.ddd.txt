@@ -1,0 +1,16 @@
+system P {
+  user { id: guid }
+  subdomain S {
+    context A has handlers {
+      published event Done { n: int }
+      channel Out { carries: Done  delivery: queue  retention: work }
+    }
+    context B has handlers {
+      published event Sent { n: int }
+      channel Out { carries: Sent  delivery: queue  retention: work }
+    }
+  }
+  storage bus { type: rabbitmq }
+  channelSource outBus { for: Out, use: bus }
+  deployable a { platform: node contexts: [A] channels: [outBus] serves: none port: 4000 }
+}

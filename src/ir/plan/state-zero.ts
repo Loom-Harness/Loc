@@ -47,7 +47,7 @@ export type StateZero =
  *  against `ctx`'s own and sibling declarations when `ctx` is given. */
 export function stateZero(
   t: TypeIR,
-  ctx?: Pick<BoundedContextIR, "enums" | "valueObjects" | "siblingEnums" | "siblingValueObjects">,
+  ctx?: Pick<BoundedContextIR, "enums" | "valueObjects" | "foreignTypes">,
   seen: ReadonlySet<string> = new Set(),
 ): StateZero {
   const inner = t.kind === "optional" ? t.inner : t;

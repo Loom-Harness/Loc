@@ -71,6 +71,9 @@ export const messages = {
     ok2: unknown;
   }) =>
     `channelSource '${p.name}' binds channel '${p.chName}' to storage '${p.refName}' of type '${p.storageType}', which is not a channel transport. Supported transports${p.ok}: ${p.ok2}.`,
+  "loom.channelsource-ambiguous": (p: Record<"name" | "channelName" | "contexts", unknown>) =>
+    `channelSource '${p.name}' is for '${p.channelName}', and ${p.contexts} each declare a channel ` +
+    `of that name. Rename one of the channels.`,
   "loom.channelsource-incompatible": (p: {
     name: unknown;
     chName: unknown;

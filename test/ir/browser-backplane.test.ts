@@ -55,7 +55,7 @@ describe("browser backplane (ruling 797)", () => {
 
   it("is quiet once the broadcast channel is bound to a broker and listed", async () => {
     const { model, codes } = await warnings(true);
-    expect([...browserBackplaneEvents(model.systems[0]!)]).toEqual(["OrderPlaced"]);
+    expect([...browserBackplaneEvents(model.systems[0]!)]).toEqual(["Fulfillment.OrderPlaced"]);
     expect(codes).toEqual([]);
   });
 });

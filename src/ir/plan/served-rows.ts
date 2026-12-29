@@ -22,8 +22,8 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/projection.js";
-import { consumedEventNames } from "../util/channel-consumption.js";
 import { realtimeEventTypes } from "../util/channels.js";
+import { carriedKeys, eventKey, listenedEvents } from "../util/event-key.js";
 import { fieldMask } from "../util/mask-of.js";
 import { findValueObjectInScope } from "../util/reachable-types.js";
 import { emitsInstanceRoutes } from "../util/workflow-instances.js";
@@ -68,7 +68,7 @@ export function servedRows(
       fields: w.stateFields ?? [],
     })),
     ...ctx.events
-      .filter((e) => events.has(e.name))
+      .filter((e) => events.has(eventKey(ctx.name, e.name)))
       .map((e) => ({ kind: "event" as const, name: e.name, fields: e.fields })),
     ...answeredRecords(ctx),
   ];
@@ -98,7 +98,7 @@ function columns(
   });
 }
 
-/** The events whose dead letters `ctx` serves.  A dead letter is closed to
+/** The events, by key, whose dead letters `ctx` serves.  A dead letter is closed to
  *  everybody until a `read DeadLetter` line opens it, and only a durably
  *  delivered event is parked as one.  The context that holds the line is the
  *  one that reads the parked rows, whichever context declares the event. */
@@ -110,24 +110,22 @@ export function deadLetterEvents(
     ctx.aggregates.some((a) => a.builtin && a.name === DEAD_LETTER) &&
     ctx.policyReadGates.some((g) => g.aggregate === DEAD_LETTER);
   if (!open) return new Set();
-  const channels = contexts.flatMap((c) => c.channels ?? []);
-  const byName = new Map(contexts.map((c) => [c.name, c] as const));
-  const delivered = consumedEventNames({ contextNames: [...byName.keys()] }, byName);
-  for (const ch of channels) for (const ev of ch.carries) delivered.add(ev);
-  const lossy = ephemeralOnlyEvents(channels);
-  return new Set([...delivered].filter((ev) => !lossy.has(ev)));
+  const delivered = contexts.flatMap((c) => [...listenedEvents(c), ...carriedKeys(c, () => true)]);
+  const lossy = ephemeralOnlyEvents(contexts);
+  return new Set(delivered.filter((key) => !lossy.has(key)));
 }
 
-/** The events of `ctx` with at least one served exit. */
+/** The events of `ctx`, by key, with at least one served exit. */
 function servedEvents(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
 ): ReadonlySet<string> {
-  const out = new Set(realtimeEventTypes(ctx));
+  const own = (event: string): string => eventKey(ctx.name, event);
+  const out = new Set([...realtimeEventTypes(ctx)].map(own));
   const streams = eventStreamReadAggregates(ctx);
   // A stream read answers the events its aggregate folds.
   for (const a of ctx.aggregates)
-    if (streams.has(a.name)) for (const { event } of a.appliers) out.add(event);
+    if (streams.has(a.name)) for (const { event } of a.appliers) out.add(own(event));
   for (const ev of deadLetterEvents(ctx, contexts)) out.add(ev);
   return out;
 }
