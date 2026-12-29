@@ -7,7 +7,6 @@ import type {
   BoundedContextIR,
   DeclaredSystemIR,
   ExprIR,
-  LoomModel,
   ObserverIR,
   StmtIR,
 } from "../../types/loom-ir.js";

@@ -24,7 +24,6 @@ import type {
   BoundedContextIR,
   ExprIR,
   FieldIR,
-  LoomModel,
   ReadObserverIR,
   SystemIR,
 } from "../../types/loom-ir.js";
