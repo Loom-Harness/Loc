@@ -34,7 +34,7 @@ import {
 } from "./emit/read-port.js";
 import { NODE_MODULES } from "./layout.js";
 import { openOnWork, STORE_WORK } from "./open-repository.js";
-import { danglingReferenceErrorLines, REFUSE } from "./ref-admission.js";
+import { danglingReferenceErrorLines, nobodyLines, REFUSE } from "./ref-admission.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { drizzleScopeCall, repoTableName } from "./repository-find-predicate.js";
 import { T, TT } from "./ts-symbols.js";
@@ -128,6 +128,7 @@ function admitsLines(probe: StateProbe, usingMikro: boolean): string[] {
     ...(owned ? rivalLines(probe, usingMikro) : []),
     ...head,
     ...(owned ? [] : reaction([])),
+    ...nobodyLines(target, producer, ref.gate, "work.caller", "  "),
     ...(gate ? [`  if (work.caller.kind !== "reaction" && !(${gate})) throw ${REFUSE}();`] : []),
     ...foundLines(probe, usingMikro),
     "  const rest = ids.filter((id) => !found.has(id));",

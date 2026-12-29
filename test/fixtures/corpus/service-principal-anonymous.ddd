@@ -5,6 +5,10 @@
 // a `test e2e` block has one principal and it signs in.
 // `service-principal-gates.ddd` has the gates in the block themselves.
 //
+// The visitor may also save a reference to a row they may not read: a booking of another
+// context, behind a read gate, and a locker, behind a row rule.  Both answer like a
+// missing row (422), with a token or without.
+//
 // The deployable platform is substituted per leg.
 system ServicePrincipalAnonymous {
   roles { agent }
@@ -29,7 +33,22 @@ system ServicePrincipalAnonymous {
         create(guest: string) requires currentUser.role == agent { guest := guest }
         operation confirm(amount: int) requires currentUser.role == agent { amount := amount }
       }
-      policy { read Booking requires currentUser.role == agent }
+      aggregate Locker is optimisticallyConcurrent {
+        name: string
+        create(name: string) requires currentUser.role == agent { name := name }
+      }
+      aggregate Tag is optimisticallyConcurrent {
+        locker: Locker id
+        create(locker: Locker id) requires true { locker := locker }
+      }
+      policy {
+        read Booking requires currentUser.role == agent
+        read Locker requires currentUser.role == agent
+        read Tag requires true
+        allow local on Locker as l when currentUser.role == agent where l.name != ""
+      }
+      command TagLocker { id: Locker id }
+      commandHandler TagAny(cmd: TagLocker) requires true { let t = Tag.create(locker: cmd.id) }
 
       command RequestBooking { guest: string  amount: int }
       commandHandler PlaceBooking(cmd: RequestBooking) requires true {
@@ -48,17 +67,33 @@ system ServicePrincipalAnonymous {
       }
     }
   }
+  subdomain Front {
+    context Front has handlers {
+      aggregate Note is optimisticallyConcurrent {
+        booking: Desk.Booking id
+        create(booking: Desk.Booking id) requires true { booking := booking }
+      }
+      policy { read Note requires true }
+      command NoteBooking { id: Desk.Booking id }
+      commandHandler NoteAny(cmd: NoteBooking) requires true { let n = Note.create(booking: cmd.id) }
+    }
+  }
+  api FrontApi has routes(of: Front) {
+    route POST "/book/{id}/note" send Front.NoteBooking
+  }
   api DeskApi has routes(of: Desk) {
+    route POST "/lockers/{id}/tag" send Desk.TagLocker
     route POST "/book" send Desk.RequestBooking
     route POST "/book/{id}/confirm" send Desk.PublicConfirm
   }
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
+  resource frontState { for: Front, kind: state, use: pg }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Desk]
-    dataSources: [deskState]
-    serves: DeskApi
+    contexts: [Desk, Front]
+    dataSources: [deskState, frontState]
+    serves: [DeskApi, FrontApi]
     port: 4000
     auth: required
   }
@@ -73,5 +108,19 @@ system ServicePrincipalAnonymous {
     DeskApi.confirmBooking(id: own.id, amount: 6)
     expect(DeskApi.getBookingById(id: own.id).amount).toBe(6)
   }
+
+  test e2e "an agent names the rows an agent may read" against d {
+    let b = DeskApi.createBooking(guest: "ann")
+    FrontApi.noteAny(id: b.id)
+    expect(FrontApi.listNotes().items.first.booking).toBe(b.id)
+    let l = DeskApi.createLocker(name: "one")
+    DeskApi.tagAny(id: l.id)
+    expect(DeskApi.listTags().items.first.locker).toBe(l.id)
+  }
 }
-language Domain { term Booking { plural: Bookings } }
+language Domain {
+  term Booking { plural: Bookings }
+  term Locker { plural: Lockers }
+  term Tag { plural: Tags }
+  term Note { plural: Notes }
+}

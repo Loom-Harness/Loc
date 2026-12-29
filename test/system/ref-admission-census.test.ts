@@ -170,6 +170,7 @@ const FOREIGN_FIXTURES = [
   "unchecked-reference",
   "foreign-id-check",
   "projection-shared-events",
+  "service-principal-anonymous",
   "service-principal-gates",
   "sibling-read-policy",
   "ref-in-process-held",
@@ -179,6 +180,24 @@ const FOREIGN_FIXTURES = [
   "tenancy-owned",
   "tenant-links",
 ] as const;
+
+/** The lines of `files` that ask who the caller of a reference check is, ahead of a line
+ *  that refuses a caller who is nobody.  Such a caller has no user to ask, so the request
+ *  would fail (500) instead of answering like a missing row. */
+function askedOfNobody(files: ReadonlyMap<string, string>): string[] {
+  const refusesNobody =
+    /currentUser === null\) (?:throw danglingReferenceError\(\)|return false);$/;
+  const asks =
+    /!\(.*\buserOf\(.*throw danglingReferenceError\(\);$|const found = .*\bby: [\w.#]*caller\b/;
+  return [...files].flatMap(([p, text]) => {
+    const all = text.split("\n");
+    return all.flatMap((line, i) => {
+      if (!asks.test(line)) return [];
+      const before = all.slice(Math.max(0, i - 4), i);
+      return before.some((l) => refusesNobody.test(l)) ? [] : [`${p}: ${line.trim()}`];
+    });
+  });
+}
 
 /** The corpus fixtures whose node deployable asks a read port. */
 const PORT_FIXTURES = ["foreign-id-two-databases", "sibling-read-two-databases"] as const;
@@ -273,6 +292,7 @@ describe("reference admission census — a workflow's state and a folded row che
             expect(text, check).toContain(`await admits${target}(work`);
             expect(text, check).toContain(PROBE.node.probe);
           }
+          expect(askedOfNobody(files)).toEqual([]);
           // `rival<Target>` reads without the caller's scope: a call decides the refusal
           // and nothing else.
           for (const [p, text] of files)
@@ -325,6 +345,7 @@ describe("reference admission census — a reached foreign reference is probed o
             /ReadPort\.(?:admits|exists)\w+\(.*throw danglingReferenceError\(\)/,
           );
         }
+        expect(askedOfNobody(files)).toEqual([]);
       }, 120_000);
     }
   }
@@ -351,6 +372,7 @@ describe("reference admission census — a reached foreign reference is probed o
             );
             expect(hits[0]![1]).toContain(PROBE.node.probe);
           }
+          expect(askedOfNobody(files)).toEqual([]);
         },
         120_000,
       );
