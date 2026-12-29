@@ -77,7 +77,7 @@ export function renderPgStep(step: MigrationStep): string {
         `DROP CONSTRAINT IF EXISTS ${ident(step.name)};`
       );
     case "addForeignKey":
-      return renderAddForeignKey(step.table, step.schema, step.fk, step.validate !== false);
+      return renderAddForeignKey(step);
     case "dropForeignKey":
       return renderDropForeignKey(step.table, step.schema, step.column);
     case "renameIndex":
@@ -359,19 +359,17 @@ function fkConstraintName(table: string, column: string): string {
 /** `ADD CONSTRAINT … NOT VALID`, then `VALIDATE CONSTRAINT`: the stored rows are
  *  checked after the constraint already guards new writes, under a lock that
  *  lets them continue. */
-function renderAddForeignKey(
-  table: string,
-  schema: string | undefined,
-  fk: FKShape,
-  validate: boolean,
-): string {
+function renderAddForeignKey(step: Extract<MigrationStep, { op: "addForeignKey" }>): string {
+  const { table, schema, fk } = step;
   const t = qualified(schema, table);
   const name = ident(fkConstraintName(table, fkColumns(fk, fk.column).join("_")));
   return (
+    // Outside a transaction a failed attempt can leave the key behind.
+    (step.outsideTransaction ? `ALTER TABLE ${t} DROP CONSTRAINT IF EXISTS ${name};\n` : "") +
     `ALTER TABLE ${t} ADD CONSTRAINT ${name} ` +
     `FOREIGN KEY (${fkColumns(fk, fk.column).map(ident).join(", ")}) REFERENCES ${fkTarget(fk, schema)} ` +
     `ON DELETE ${fk.onDelete.toUpperCase()} NOT VALID;` +
-    (validate ? `\nALTER TABLE ${t} VALIDATE CONSTRAINT ${name};` : "")
+    (step.validate === false ? "" : `\nALTER TABLE ${t} VALIDATE CONSTRAINT ${name};`)
   );
 }
 

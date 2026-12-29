@@ -1380,6 +1380,108 @@ export async function runInstanceTenantGate(): Promise<void> {
   }
 }
 
+/** An aggregate with parts, a value list and a join becomes tenant data: each stored
+ *  child row takes the tenant of its owner's row, the keys that name the tenant hold, and
+ *  the schema is the one a fresh database gets. */
+export async function runChildTenantGate(): Promise<void> {
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-child-tenant-"));
+  let server: PgServer | undefined;
+  const db = "childtenant";
+  const ddd = path.join(tree, "app.ddd");
+  const run = (command: string): string =>
+    execSync(`node ${cli} ${command}`, { stdio: "pipe", cwd: repoRoot }).toString();
+  try {
+    const out = path.join(tree, "out");
+    const migDir = path.join(out, "d", "migrations");
+    const sqlFiles = (): string[] =>
+      contextEntries(migDir)
+        .filter((f) => f.endsWith(".sql"))
+        .sort((a, b) => a.replace(".sql", "").localeCompare(b.replace(".sql", "")));
+    fs.writeFileSync(ddd, asRoot(readFixture("child-tenant-base")));
+    run(`migrate add initial ${ddd}`);
+    run(`generate system ${ddd} -o ${out}`);
+    const first = sqlFiles();
+    fs.writeFileSync(ddd, asRoot(readFixture("child-tenant-owned")));
+    // No flag: nothing stored is lost and nothing can fail.
+    run(`migrate add own ${ddd}`);
+    run(`generate system ${ddd} -o ${out}`);
+    const second = sqlFiles().filter((f) => !first.includes(f));
+    expect(second.length).toBe(2);
+
+    const pg = await startPgServer();
+    server = pg;
+    const apply = (files: readonly string[], dir = migDir): void => {
+      for (const f of files) {
+        const sql = fs.readFileSync(path.join(dir, f), "utf8");
+        const statements = sql.startsWith("-- migrate:no-transaction")
+          ? sql.replace("-- migrate:no-transaction", "").split("--> statement-breakpoint")
+          : [`BEGIN;${sql};COMMIT;`];
+        for (const statement of statements) if (statement.trim()) psql(pg, db, statement);
+      }
+    };
+    const [a, b] = ["a1", "b2"].map((x) => `00000000-0000-4000-8000-0000000000${x}`);
+    const id = (n: number): string => `11111111-1111-4111-8111-1111111111${n}`;
+    resetDatabase(pg, db);
+    apply(first);
+    psql(
+      pg,
+      db,
+      `INSERT INTO work.orgs (id, name) VALUES ('${a}', 'a'), ('${b}', 'b');
+       INSERT INTO work.tags (id, name) VALUES ('${id(10)}', 't');
+       INSERT INTO work.docs (id, title) VALUES ('${id(20)}', 'd');
+       INSERT INTO work.doc_marks (doc_id, ordinal, label, weight) VALUES ('${id(20)}', 0, 'm', 1);
+       INSERT INTO work.doc_tags (doc_id, tag_id) VALUES ('${id(20)}', '${id(10)}');
+       INSERT INTO work.line (id, doc_id, text) VALUES ('${id(30)}', '${id(20)}', 'l');
+       INSERT INTO work.sub (id, line_id, word) VALUES ('${id(40)}', '${id(30)}', 's');
+       INSERT INTO work.cases (id, org_id) VALUES ('${id(50)}', '${a}'), ('${id(51)}', '${b}');
+       INSERT INTO work.act (id, case_id, text) VALUES ('${id(60)}', '${id(50)}', 'x'), ('${id(61)}', '${id(51)}', 'y');
+       INSERT INTO work.memos (id, text) VALUES ('${id(70)}', 'm');`,
+    );
+    apply(second);
+    const tenantsOf = (table: string): string =>
+      psql(
+        pg,
+        db,
+        `SELECT string_agg(right(tenant_id::text, 2), ',' ORDER BY id) FROM work.${table}`,
+      );
+    for (const table of ["docs", "line", "sub"]) expect(tenantsOf(table), table).toBe("a1");
+    for (const table of ["cases", "act"]) expect(tenantsOf(table), table).toBe("a1,b2");
+    for (const table of ["doc_marks", "doc_tags"])
+      expect(psql(pg, db, `SELECT right(tenant_id::text, 2) FROM work.${table}`), table).toBe("a1");
+    // The key of a child names its owner's tenant, on the tables that were there and the new one.
+    const other = "violates foreign key constraint";
+    expect(() => psql(pg, db, `UPDATE work.sub SET tenant_id = '${b}'`)).toThrow(other);
+    expect(() =>
+      psql(
+        pg,
+        db,
+        `INSERT INTO work.note (id, tenant_id, memo_id, text) VALUES ('${id(80)}', '${a}', '${id(70)}', 'n')`,
+      ),
+    ).toThrow(other);
+    const chain = fingerprintSchema(pg, db);
+
+    const fresh = path.join(tree, "fresh");
+    fs.mkdirSync(fresh);
+    const alone = path.join(fresh, "app.ddd");
+    fs.writeFileSync(
+      alone,
+      fs.readFileSync(ddd, "utf8").replace(/\nmigration "own" \{[^}]*\}/, ""),
+    );
+    run(`migrate add initial ${alone}`);
+    run(`generate system ${alone} -o ${fresh}/out`);
+    const freshDir = path.join(fresh, "out", "d", "migrations");
+    resetDatabase(pg, db);
+    apply(
+      contextEntries(freshDir).filter((f) => f.endsWith(".sql")),
+      freshDir,
+    );
+    assertSchemaEquivalent(chain, fingerprintSchema(pg, db));
+  } finally {
+    server?.stop();
+    fs.rmSync(tree, { recursive: true, force: true });
+  }
+}
+
 /** A cross-context reference toggles between checked and `unchecked`: the
  *  recorded chain drops the foreign key (rows stay, a dangling id is then
  *  accepted) and adds it back (refused over a dangling row, applied once the

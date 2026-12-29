@@ -8,6 +8,7 @@ import {
   type PgConn,
   readFixtureFile,
   runChildlessTphEvolutionGate,
+  runChildTenantGate,
   runCrossContextMoveGate,
   runFieldDefaultEvolutionGate,
   runFkToggleGate,
@@ -378,6 +379,15 @@ describe.skipIf(!ENABLED)("migration-chain gate — a model's changes over store
     expect(held).toBe(13);
   }, 240_000);
 });
+
+describe.skipIf(!ENABLED)(
+  "child-tenant gate — an aggregate with stored parts, value lists and joins takes a tenancy",
+  () => {
+    it("gives each child row its owner's tenant, without the destructive flag", async () => {
+      await runChildTenantGate();
+    }, 240_000);
+  },
+);
 
 describe.skipIf(!ENABLED)(
   "instance-tenant gate — a model with stored instances takes a tenancy",

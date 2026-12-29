@@ -125,6 +125,23 @@ describe("a capability added to a populated table", () => {
     expect(e.message).toContain("cannot infer which tenant owns a row");
   });
 
+  it("tenantOwned: the block names the owner, and a part takes its owner's tenant", async () => {
+    const parts = `is tenantOwned has crud { contains cards: Card[]  entity Card { code: string }`;
+    const src2 = (head: string): string =>
+      src("@", { tenancy: true }).replace("@ { number: string }", `${head}  number: string }`);
+    const steps = await evolve(
+      src2(parts.replace("is tenantOwned ", "")),
+      `${src2(parts)}\nmigration "own" { Account.tenant := "00000000-0000-4000-8000-0000000000a1" }`,
+    );
+    const at = (is: (s: MigrationStep) => boolean): number => steps.findIndex(is);
+    const fill = steps.find((s) => s.op === "backfillColumn" && s.table === "card");
+    expect(fill).toMatchObject({ column: "tenant_id", setNotNull: true });
+    expect(fill?.op === "backfillColumn" && fill.valueSql).toMatch(/FROM .*"accounts" AS "owner"/);
+    const key = at((s) => s.op === "addForeignKey" && s.table === "card");
+    expect(steps[key]).toMatchObject({ outsideTransaction: true });
+    expect(key).toBeGreaterThan(at((s) => s.op === "addIndex" && s.index.table === "accounts"));
+  });
+
   it("timestamped / attributed: still refused — an existing row's times and author are unknown", async () => {
     const e = await refusal(
       src("has crud", { auth: true }),

@@ -431,6 +431,21 @@ column's: it says nothing about rows that already hold NULL.
   - ADD COLUMN l.accounts.tenant_id NOT NULL (no default) — contributed by `is tenantOwned`. Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill. Declare what the existing rows hold in a migration block (`migration "…" { <Agg>.<field> := <value> }`), or add the capability before the table holds data.
   ```
 
+  The block names the aggregate only. Its parts, value lists and `X id[]` joins hold the
+  tenant too, and each stored child row takes it from its owner's row:
+
+  ```ddd
+  migration "own" { Doc.tenant := org }        // Doc contains lines: Line[]
+  ```
+
+  ```sql
+  UPDATE "work"."line" SET "tenant_id" = (SELECT "owner"."tenant_id" FROM "work"."docs" AS "owner"
+    WHERE "owner"."id" = "work"."line"."doc_id") WHERE "tenant_id" IS NULL;
+  ```
+
+  The key of a child names the tenant and its owner's id, so it is added last, behind the
+  owner's unique `(tenant_id, id)` index.
+
 - **NULL → NOT NULL flips** (M-T2.3). Making an existing column required
   fails at apply time on any row holding NULL, so the flip is classified
   destructive too — unless a backfill step covers the column, in which case

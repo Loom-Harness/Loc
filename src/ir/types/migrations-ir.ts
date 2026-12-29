@@ -498,7 +498,16 @@ export type MigrationStep =
   // already dangles.  Gated as destructive: a referenced row may be missing.
   // `validate: false` leaves the stored rows unchecked: the key points at the
   // fresh table of a reshape, whose rows the operator has yet to copy.
-  | { op: "addForeignKey"; table: string; schema?: string; fk: FKShape; validate?: false }
+  // `outsideTransaction`: the key points at a unique index this generation builds
+  // concurrently, so it is added after that index, in the same unit.
+  | {
+      op: "addForeignKey";
+      table: string;
+      schema?: string;
+      fk: FKShape;
+      validate?: false;
+      outsideTransaction?: true;
+    }
   // Drop the foreign key of `column` (loosens; never gated), found by its
   // column rather than its name.
   | { op: "dropForeignKey"; table: string; schema?: string; column: string }

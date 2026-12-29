@@ -2078,14 +2078,18 @@ export function uniqueOnExistingTableWarnings(
     const cols = new Set(s.index.columns);
     // A baseline unique key over a SUBSET of the new columns already proves
     // every row unique on the new ones (a per-tenant key replacing a global one,
-    // or the same key rebuilt).  A baseline FULL unique proves it for a
+    // or the same key rebuilt), and so does the primary key.  A baseline FULL unique proves it for a
     // partial one too.
-    const rebuild = before.indexes.some(
-      (i) =>
-        i.unique &&
-        (!i.predicate || i.predicate === s.index.predicate) &&
-        i.columns.every((c) => cols.has(renamed.get(c) ?? c)),
-    );
+    const holdsKey =
+      before.primaryKey.length > 0 && before.primaryKey.every((c) => cols.has(renamed.get(c) ?? c));
+    const rebuild =
+      holdsKey ||
+      before.indexes.some(
+        (i) =>
+          i.unique &&
+          (!i.predicate || i.predicate === s.index.predicate) &&
+          i.columns.every((c) => cols.has(renamed.get(c) ?? c)),
+      );
     if (rebuild) continue;
     // A `sql before` step, and the author's query, meet the names the database
     // holds before this generation's renames.
@@ -2864,6 +2868,89 @@ function keyHeldBeforeRename(
   return held.refTable === target?.name && (held.refSchema ?? before.schema) === target.schema;
 }
 
+/** A child table that gains the tenant of its owner's rows, and the fill that copies it. */
+interface OwnerTenantFill {
+  readonly fill: ResolvedBackfill;
+  readonly owner: { readonly schema: string | undefined; readonly table: string };
+}
+
+/** The tenant of the rows a child table already holds is their owner's: the key to the
+ *  owner says which row that is.  So a part, a value list and a join need no declared
+ *  value, only the owner does. */
+function ownerTenantFills(steps: readonly MigrationStep[]): OwnerTenantFill[] {
+  const keyOf = (add: Extract<MigrationStep, { op: "addColumn" }>): FKShape | undefined =>
+    steps
+      .flatMap((s) =>
+        (s.op === "addForeignKey" || s.op === "addColumn") &&
+        s.table === add.table &&
+        s.schema === add.schema &&
+        s.fk
+          ? [s.fk]
+          : [],
+      )
+      .find((fk) => fk.tenantColumn === add.column.name);
+  return steps.flatMap((s) => {
+    if (s.op !== "addColumn" || !isBlockingNotNullAdd(s)) return [];
+    const key = keyOf(s);
+    if (!key) return [];
+    const owner = { schema: key.refSchema ?? s.schema, table: key.refTable };
+    const tenant = quoteIdent(s.column.name);
+    const valueSql =
+      `(SELECT "owner".${tenant} FROM ${qualifiedSql(owner.schema, owner.table)} AS "owner" ` +
+      `WHERE "owner"."id" = ${qualifiedSql(s.schema, s.table)}.${quoteIdent(key.column)})`;
+    return [{ owner, fill: { table: s.table, schema: s.schema, column: s.column.name, valueSql } }];
+  });
+}
+
+/** `steps` with the fills that read an owner's tenant after the one that sets it, the
+ *  outermost owner first.  Every other step keeps its place. */
+function ownersFirst(
+  steps: readonly MigrationStep[],
+  owners: readonly OwnerTenantFill[],
+): MigrationStep[] {
+  if (owners.length === 0) return [...steps];
+  const of = (schema: string | undefined, table: string): OwnerTenantFill | undefined =>
+    owners.find((o) => o.fill.table === table && o.fill.schema === schema);
+  const depth = (o: OwnerTenantFill): number => {
+    const above = of(o.owner.schema, o.owner.table);
+    return above === undefined ? 1 : 1 + depth(above);
+  };
+  const copied = (s: MigrationStep): OwnerTenantFill | undefined => {
+    if (s.op !== "backfillColumn") return undefined;
+    const o = of(s.schema, s.table);
+    return o?.fill.column === s.column ? o : undefined;
+  };
+  const copies = steps
+    .flatMap((step) => {
+      const o = copied(step);
+      return o ? [{ step, depth: depth(o) }] : [];
+    })
+    .sort((a, b) => a.depth - b.depth);
+  return [...steps.filter((s) => !copied(s)), ...copies.map((c) => c.step)];
+}
+
+/** Whether an added key only adds the tenant to the one the column had: every stored
+ *  value names a row of the owner already, and the row's tenant is copied from it. */
+function keyWidenedByTenant(
+  s: Extract<MigrationStep, { op: "addForeignKey" }>,
+  owners: readonly OwnerTenantFill[],
+  steps: readonly MigrationStep[],
+  baseline: SchemaSnapshot,
+): boolean {
+  const { tenantColumn: _tenant, ...before } = s.fk;
+  return (
+    owners.some((o) => o.fill.table === s.table && o.fill.schema === s.schema) &&
+    (tableBefore(baseline, steps, s.schema, s.table)?.foreignKeys.some(
+      (f) =>
+        f.column === before.column &&
+        f.refTable === before.refTable &&
+        f.refSchema === before.refSchema &&
+        f.tenantColumn === undefined,
+    ) ??
+      false)
+  );
+}
+
 /** Classify the raw diff, collapse unambiguous renames, weave declared
  *  backfills (M-T2.3), and enforce the destructive-change policy.  A NOT-NULL
  *  add or a NULL→NOT-NULL flip WITH a matching backfill becomes the safe
@@ -2940,6 +3027,11 @@ export function applyDestructivePolicy(
   const backfillByCol = new Map<string, ResolvedBackfill>();
   for (const b of opts.backfills ?? []) {
     backfillByCol.set(`${qkey(b.schema, b.table)}.${b.column}`, b);
+  }
+  const owners = ownerTenantFills(steps);
+  for (const { fill } of owners) {
+    const key = `${qkey(fill.schema, fill.table)}.${fill.column}`;
+    if (!backfillByCol.has(key)) backfillByCol.set(key, fill);
   }
   const backfillFor = (
     schema: string | undefined,
@@ -3221,7 +3313,7 @@ export function applyDestructivePolicy(
     }
     return [s];
   };
-  const woven = afterRename.flatMap(weaveStep);
+  const woven = ownersFirst(afterRename.flatMap(weaveStep), owners);
 
   // A declared backfill must never be silently discarded (F-018 §4).
   //
@@ -3305,7 +3397,9 @@ export function applyDestructivePolicy(
       (isBlockingNotNullAdd(s) && !addsFirstDiscriminator(s)) ||
       // A foreign key on stored rows fails the migration at the first one
       // naming a row that does not exist.
-      (s.op === "addForeignKey" && !keyHeldBeforeRename(s, steps, baseline)) ||
+      (s.op === "addForeignKey" &&
+        !keyHeldBeforeRename(s, steps, baseline) &&
+        !keyWidenedByTenant(s, owners, steps, baseline)) ||
       (s.op === "alterColumnNullable" && !s.nullable && !safeFlips.has(s)),
   );
   if (destructive.length > 0 && !opts.allowDestructive) {
@@ -4523,44 +4617,46 @@ function buildMigrationsIn(
       );
       const steps: MigrationStep[] = stampMembershipTimes(
         guardActiveMemberships(
-          markConcurrentIndexes(
-            [
-              ...newData.filter((d) => d.before).map(toExec),
-              ...structuralSteps,
-              // A projection new to a recorded chain is filled from current rows.
-              ...(baseline === null || unit.kind !== "context"
-                ? []
-                : [
-                    ...projectionFillSteps(
-                      m,
-                      structuralSteps,
-                      options,
-                      allSystemContexts,
-                      schemaOf,
-                    ),
-                    ...projectionColumnSteps(
-                      m,
-                      structuralSteps,
-                      options,
-                      allSystemContexts,
-                      schemaOf,
-                    ),
-                  ]),
-              ...sharedPlan.steps,
-              ...jsonPlan.steps,
-              ...reshapeComments,
-              ...memberChanges.map(enumMemberComment),
-              ...[...(leaving?.values() ?? [])].map(
-                (comment): MigrationStep => ({ op: "sqlComment", comment }),
-              ),
-              // Recorded so the chain's schema names the key's target where it
-              // now is; without a generation the next diff would replace the key.
-              ...following.comments.map(
-                (comment): MigrationStep => ({ op: "sqlComment", comment }),
-              ),
-              ...newData.filter((d) => !d.before).map(toExec),
-            ],
-            baseline,
+          keysBehindTheirIndex(
+            markConcurrentIndexes(
+              [
+                ...newData.filter((d) => d.before).map(toExec),
+                ...structuralSteps,
+                // A projection new to a recorded chain is filled from current rows.
+                ...(baseline === null || unit.kind !== "context"
+                  ? []
+                  : [
+                      ...projectionFillSteps(
+                        m,
+                        structuralSteps,
+                        options,
+                        allSystemContexts,
+                        schemaOf,
+                      ),
+                      ...projectionColumnSteps(
+                        m,
+                        structuralSteps,
+                        options,
+                        allSystemContexts,
+                        schemaOf,
+                      ),
+                    ]),
+                ...sharedPlan.steps,
+                ...jsonPlan.steps,
+                ...reshapeComments,
+                ...memberChanges.map(enumMemberComment),
+                ...[...(leaving?.values() ?? [])].map(
+                  (comment): MigrationStep => ({ op: "sqlComment", comment }),
+                ),
+                // Recorded so the chain's schema names the key's target where it
+                // now is; without a generation the next diff would replace the key.
+                ...following.comments.map(
+                  (comment): MigrationStep => ({ op: "sqlComment", comment }),
+                ),
+                ...newData.filter((d) => !d.before).map(toExec),
+              ],
+              baseline,
+            ),
           ),
         ),
       );
@@ -5075,6 +5171,47 @@ function markConcurrentIndexes(
     const key = qkey(s.schema, s.index.table);
     return existing.has(key) && !created.has(key) ? { ...s, concurrently: true } : s;
   });
+}
+
+/** Put each key that names the tenant behind the index it points at: Postgres takes a
+ *  foreign key only to a unique index that is there, and the owner's `(tenant_id, id)`
+ *  is built concurrently, after the transaction, when the owner already holds rows. */
+function keysBehindTheirIndex(steps: readonly MigrationStep[]): MigrationStep[] {
+  const built = new Set(
+    steps.flatMap((s) =>
+      s.op === "addIndex" && s.concurrently && s.index.unique && !s.index.predicate
+        ? [`${qkey(s.schema, s.index.table)} ${s.index.columns.join()}`]
+        : [],
+    ),
+  );
+  const waits = (schema: string | undefined, fk: FKShape): boolean =>
+    fk.tenantColumn !== undefined &&
+    built.has(`${qkey(fk.refSchema ?? schema, fk.refTable)} ${fk.tenantColumn},id`);
+  const late: MigrationStep[] = [];
+  const defer = (table: string, schema: string | undefined, fk: FKShape): void => {
+    late.push({ op: "addForeignKey", table, schema, fk, outsideTransaction: true });
+  };
+  const rest = steps.flatMap((s): MigrationStep[] => {
+    if (s.op === "addForeignKey" && waits(s.schema, s.fk)) {
+      late.push({ ...s, outsideTransaction: true });
+      return [];
+    }
+    if (s.op === "addColumn" && s.fk && waits(s.schema, s.fk)) {
+      const { fk, ...bare } = s;
+      defer(s.table, s.schema, fk!);
+      return [bare];
+    }
+    if (s.op === "createTable") {
+      const { table } = s;
+      const now = table.foreignKeys.filter((fk) => !waits(table.schema, fk));
+      if (now.length === table.foreignKeys.length) return [s];
+      for (const fk of table.foreignKeys)
+        if (waits(table.schema, fk)) defer(table.name, table.schema, fk);
+      return [{ ...s, table: { ...table, foreignKeys: now } }];
+    }
+    return [s];
+  });
+  return late.length === 0 ? [...steps] : [...rest, ...late];
 }
 
 /** Ahead of the one-active-membership index (`AggregateIR.activeUniqueKey`) built on a
