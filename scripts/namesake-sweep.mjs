@@ -8,7 +8,9 @@
 //   hosted     first and last in `contexts:`, on both adapters: the same errors, and
 //              every generated file parses
 //
-//   npx tsc -b && node scripts/namesake-sweep.mjs [dir…]
+//   npx tsc -b && node scripts/namesake-sweep.mjs [--diagnostics] [dir…]
+//
+// `--diagnostics` compares only what is said, for a directory of thousands.
 //
 // It prints one line per difference and exits 1 when there is one.
 
@@ -16,7 +18,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isMainThread, parentPort, Worker } from "node:worker_threads";
+import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
 const ROOT = join(fileURLToPath(import.meta.url), "../..");
 /** A model a hosted namesake is refused in, and why that is right. */
@@ -47,7 +49,10 @@ const KNOWN = {
 const DIRS = ["test/fixtures/corpus", "examples", "web/src/examples", "journey"];
 
 if (isMainThread) {
-  const dirs = process.argv.length > 2 ? process.argv.slice(2) : DIRS.map((d) => join(ROOT, d));
+  const flag = "--diagnostics";
+  const given = process.argv.slice(2).filter((a) => a !== flag);
+  const dirs = given.length > 0 ? given : DIRS.map((d) => join(ROOT, d));
+  const options = { onlyDiagnostics: process.argv.includes(flag) };
   const models = dirs.flatMap((d) =>
     readdirSync(d)
       .filter((f) => f.endsWith(".ddd"))
@@ -59,7 +64,7 @@ if (isMainThread) {
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(4, availableParallelism()) }, async () => {
-      const worker = new Worker(new URL(import.meta.url));
+      const worker = new Worker(new URL(import.meta.url), { workerData: options });
       await new Promise((resolve, reject) => {
         const more = () => {
           if (next < models.length) worker.postMessage(models[next++]);
@@ -108,6 +113,7 @@ const { default: ts } = await import("typescript");
 
 const { shared: services } = createDddServices(EmptyFileSystem);
 let documents = 0;
+const { onlyDiagnostics } = workerData;
 
 /** What the toolchain says of `source` apart from the context of namesakes, whether
  *  it refuses it, and its code. */
@@ -140,7 +146,7 @@ async function read(source, contexts) {
       ),
     );
   const refused = said.some((d) => d.severity === "error");
-  const files = refused ? new Map() : withHatchStubs(generateSystems(model));
+  const files = refused || onlyDiagnostics ? new Map() : withHatchStubs(generateSystems(model));
   await services.workspace.DocumentBuilder.update([], [uri]);
   const texts = (severity) =>
     said
@@ -199,7 +205,7 @@ async function sweep(file) {
     }
     const other = difference(app.said, beside.said);
     say(variant, other ? "other diagnostics" : "same diagnostics", other);
-    if (app.refused || beside.refused) continue;
+    if (onlyDiagnostics || app.refused || beside.refused) continue;
     const files = [...app.code].filter(([f, t]) => beside.code.get(f) !== t).map(([f]) => f);
     say(
       variant,
@@ -207,7 +213,8 @@ async function sweep(file) {
       files.slice(0, 5).join(" ") || undefined,
     );
   }
-  if (app.refused || !/platform:\s*(node|__PLATFORM__)/.test(raw)) return results;
+  if (onlyDiagnostics || app.refused || !/platform:\s*(node|__PLATFORM__)/.test(raw))
+    return results;
   for (const persistence of ["drizzle", "mikroorm"]) {
     const on = plain.replace(
       /platform:\s*node\b(?!\s*\{|@)/g,

@@ -194,22 +194,25 @@ describe("consumer inbox key", () => {
           const subs = ctx.eventSubscriptions.filter((s) => !s.projection);
           const keyed = [
             ...subs.map((s) => [
+              s.event,
               workflowConsumerKey(sys, ctx, s, subs),
               `${s.workflow}.${s.trigger}(${s.param})`,
             ]),
             ...ctx.projections.flatMap((p) =>
               p.handlers.map((h) => [
+                h.event,
                 foldConsumerKey(sys, ctx, p.name, h.event),
                 `${p.name}.on(${h.param})`,
               ]),
             ),
           ];
-          for (const [key, who] of keyed) {
+          for (const [event, key, who] of keyed) {
             handlers++;
-            const other = seen.get(key);
+            // Two events of one declared name may share a key: a message id is of one.
+            const other = seen.get(`${key} ${event}`);
             if (other !== undefined && other !== who)
               clashes.push(`${feature}: ${key} — ${other} / ${who}`);
-            seen.set(key, who);
+            seen.set(`${key} ${event}`, who);
           }
         }
       }
