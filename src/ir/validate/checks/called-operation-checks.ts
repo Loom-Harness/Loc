@@ -102,7 +102,6 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
     const eventSourced = agg.persistedAs === "eventLog";
     const where = b.source.split("/").slice(1).join(".");
     const creates = caller.kind === "create";
-    const code = "loom.called-operation-gate-invalid";
     const from = { source, origin: caller.origin };
     const told = new Set<string>();
     for (const call of calls) {
@@ -120,17 +119,32 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
       if (looksUp(callee.when)) {
         told.add(name);
         const message = diagMessage("loom.called-operation-gate-invalid#lookup-when", at);
-        diags.push({ severity: "error", code, message, ...from });
+        diags.push({
+          severity: "error",
+          code: "loom.called-operation-gate-invalid",
+          message,
+          ...from,
+        });
       } else if (judged && operationGates(callee).some((g) => looksUp(g.expr))) {
         told.add(name);
         const message = creates
           ? diagMessage("loom.called-operation-gate-invalid#lookup-create", at)
           : diagMessage("loom.called-operation-gate-invalid#lookup", at);
-        diags.push({ severity: "error", code, message, ...from });
+        diags.push({
+          severity: "error",
+          code: "loom.called-operation-gate-invalid",
+          message,
+          ...from,
+        });
       } else if (eventSourced && creates && called?.readsCaller === true) {
         told.add(name);
         const message = diagMessage("loom.called-operation-gate-invalid#event-sourced-create", at);
-        diags.push({ severity: "error", code, message, ...from });
+        diags.push({
+          severity: "error",
+          code: "loom.called-operation-gate-invalid",
+          message,
+          ...from,
+        });
       } else if (
         isPermissionQueryOp(caller) &&
         (judged ||
