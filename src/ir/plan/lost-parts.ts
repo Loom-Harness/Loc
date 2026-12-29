@@ -14,8 +14,8 @@ import { PART_GET, PART_HELD } from "../../util/collection-ops.js";
 import type { AggregateIR, ExprIR, PathIR, StmtIR, TypeIR } from "../types/loom-ir.js";
 import { isPartGet } from "../util/collection-op-site.js";
 import { blockAlwaysReturns } from "../util/if-normal-form.js";
+import { calledKey } from "../util/operation-calls.js";
 import { mapExprChildren, walkExprDeep, walkStmtChildren, walkStmtsDeep } from "../util/walk.js";
-import { calledKey } from "./called-operations.js";
 import { letOf, readPlace, sourceOf, writtenPlace } from "./part-places.js";
 import { partWritingBodies } from "./part-writes.js";
 

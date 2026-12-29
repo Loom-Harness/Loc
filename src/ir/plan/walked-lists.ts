@@ -7,14 +7,10 @@
 // the loop calls, or in the fold of an event it emits.
 
 import type { AggregateIR, ExprIR, PathIR, StmtIR } from "../types/loom-ir.js";
+import { calledKey } from "../util/operation-calls.js";
 import { rebindThis } from "../util/rebind-this.js";
 import { walkStmtsDeep } from "../util/walk.js";
-import {
-  calledBody,
-  calledKey,
-  type OperationCall,
-  operationCallsIn,
-} from "./called-operations.js";
+import { calledBody, type OperationCall, operationCallsIn } from "./called-operations.js";
 import { readPlace, writtenPlace } from "./part-places.js";
 
 type Host = Pick<AggregateIR, "operations" | "appliers"> & Partial<Pick<AggregateIR, "parts">>;

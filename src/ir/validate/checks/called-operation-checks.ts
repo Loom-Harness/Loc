@@ -21,10 +21,11 @@
 //       a gate judged at the call, or one that reads an argument, is not part of what `can` answers
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { calledKey, canLeavesOutCalled, operationCallsIn } from "../../plan/called-operations.js";
+import { canLeavesOutCalled, operationCallsIn } from "../../plan/called-operations.js";
 import type { BoundedContextIR, ExprIR } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { operationGates } from "../../util/op-gates.js";
+import { calledKey } from "../../util/operation-calls.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 

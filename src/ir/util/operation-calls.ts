@@ -18,6 +18,11 @@ export const isOpCallStmt = (s: StmtIR): s is CallStmt =>
 export const isOpCallExpr = (e: ExprIR): e is CallExpr =>
   e.kind === "call" && (e.callKind === "private-operation" || e.callKind === "part-operation");
 
+/** What a called operation is known by among the bodies of its aggregate: `change`, or
+ *  `Line.change` for one a part declares. */
+export const calledKey = ({ part, name }: { part?: string | undefined; name: string }): string =>
+  part === undefined ? name : `${part}.${name}`;
+
 /** Whether evaluating `e` runs an operation, which may put another part where one stood. */
 export function runsOperation(e: ExprIR): boolean {
   let runs = false;

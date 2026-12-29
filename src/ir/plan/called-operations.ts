@@ -16,7 +16,7 @@ import {
   operationGates,
   type RequiresStmtIR,
 } from "../util/op-gates.js";
-import { callsOf, mayEnd } from "../util/operation-calls.js";
+import { calledKey, callsOf, mayEnd } from "../util/operation-calls.js";
 import { partWritingBodies } from "./part-writes.js";
 
 export interface OperationCall {
@@ -28,11 +28,6 @@ export interface OperationCall {
   /** The part it runs on; absent with `part`. */
   readonly on?: ExprIR | undefined;
 }
-
-/** What a called operation is known by among the bodies of its aggregate: `change`, or
- *  `Line.change` for one a part declares. */
-export const calledKey = ({ part, name }: { part?: string | undefined; name: string }): string =>
-  part === undefined ? name : `${part}.${name}`;
 
 type Operations = Pick<AggregateIR, "operations"> & Partial<Pick<AggregateIR, "parts">>;
 

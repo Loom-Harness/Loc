@@ -26,7 +26,6 @@
 // which gives the lookups of a caller's gates their reads.  Idempotent: a call
 // that has its `called` is left alone.
 
-import { calledKey } from "../plan/called-operations.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -40,6 +39,7 @@ import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../types/queries.js";
 import { asArgument } from "../util/argument.js";
 import { operationBody, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
 import {
+  calledKey,
   callsOf,
   isOpCallExpr,
   isOpCallStmt,
