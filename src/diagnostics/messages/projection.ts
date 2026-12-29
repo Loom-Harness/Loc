@@ -193,6 +193,16 @@ export const messages = {
     `computed expression. An aggregation argument must be a plain column of the ` +
     `'${p.source}' source, written '<alias>.<field>' (e.g. '${p.op}(o.total)') — ` +
     `SQL aggregates a column, not a per-row computation.`,
+  "loom.projection-aggregate-unordered": (p: {
+    name: unknown;
+    field: unknown;
+    op: unknown;
+    type: unknown;
+  }) =>
+    `projection '${p.name}': 'select ${p.field} = ${p.op}(…)' reads a '${p.type}' column, whose ` +
+    `values have no order, so none of them is the smallest or the largest. Aggregate a number, a ` +
+    `text, an enum, a date or a datetime. To learn whether any row has a given value, 'count()' ` +
+    `the rows a 'where' keeps.`,
   "loom.projection-aggregate-type-mismatch": (p: {
     name: unknown;
     field: unknown;

@@ -3941,6 +3941,13 @@ system AccumOptional {
       group by t.queue
       select queue = t.queue, breached = count(t.breached) }`),
 
+  // `max` over a column with no order: Postgres has no `max(boolean)`.
+  "loom.projection-aggregate-unordered":
+    repoOnly(`    aggregate Ticket has crud { queue: string  breached: bool }
+    projection AnyBreached { any: bool?
+      from Ticket as t
+      select any = max(t.breached) }`),
+
   // A declared row field whose type disagrees with the aggregation filling it
   // (M-T5.24): `avg` over a MONEY column is money, and the declaration says
   // `decimal` — which is what every backend's coercion reads, so the exact
