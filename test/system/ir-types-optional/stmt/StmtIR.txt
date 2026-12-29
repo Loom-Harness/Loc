@@ -1,8 +1,10 @@
 [call].awaits
+[call].called — only where the called operation has a gate judged there or reads the caller
 [call].store
 [call].targetPrivate
 [emit].inOrg
 [if].overEnum — only a `match` written over an enum value, which a frozen target refuses
+[requires].calledOp — only on the gate of an operation the body calls, judged ahead of it
 [requires].maskLookup — only on the gate enrichment puts ahead of a lookup by a masked field
 [requires].maskWriteOf
 [return].armVariants

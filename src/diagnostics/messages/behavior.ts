@@ -17,6 +17,7 @@ export const segments = [
   "unused",
   "function",
   "callable",
+  "called",
   "handler",
   "domain",
   "throw",
@@ -174,6 +175,25 @@ export const messages = {
     `'when' on private operation '${p.name}' gates the domain method but exposes nothing — a private operation has no HTTP entry point, so no can-${p.name} query is emitted for a UI to read the gate.`,
   "loom.when-not-bool": (p: { branch?: unknown; actual: unknown }) =>
     `'when' must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
+  "loom.operation-call-placement": (p: { name: unknown; agg: unknown; source: unknown }) =>
+    `'${p.name}(…)' in ${p.source} calls an operation, which may change the row and has checks of its own. ` +
+    `Only the body of an operation or a 'create' of '${p.agg}' calls one. ` +
+    "What a rule or a value needs to read belongs in a 'function'.",
+  "loom.called-operation-gate-invalid#lookup": (p: { where: unknown; called: unknown }) =>
+    `'${p.where}' calls '${p.called}', whose 'requires' or 'when' asks for a row ('exists …'). ` +
+    "A body of a row reads no database, so nothing could judge it at this call. " +
+    `Write the 'exists' in the header of '${p.where}', or call '${p.called}' from the command handler.`,
+  "loom.called-operation-gate-invalid#event-sourced-create": (p: {
+    where: unknown;
+    called: unknown;
+  }) =>
+    `'${p.where}' calls '${p.called}', which asks about the caller. ` +
+    "The 'create' of an event-sourced aggregate is not told who calls. " +
+    "Create the row and call the operation in a command handler.",
+  "loom.called-operation-gate-not-in-can": (p: { where: unknown; called: unknown; op: unknown }) =>
+    `'${p.where}' calls '${p.called}', whose 'requires' is not known before the call: the call does not always happen, the body changes what the gate reads, or the gate reads an argument or another row. ` +
+    `So 'can' of '${p.op}' may answer yes to a caller the call then refuses (403). ` +
+    `Write a gate that must decide it in the header of '${p.op}'.`,
   "loom.operation-self-call": (p: { name: unknown }) => `Operation '${p.name}' calls itself.`,
   "loom.operation-patch": (p: { reason: unknown }) =>
     `'patch(…)' is not valid here: ${p.reason}. Write it as ` +

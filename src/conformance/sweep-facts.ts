@@ -35,7 +35,12 @@ import { declaredRoleGrants } from "../ir/util/role-names.js";
 import { aggregatesAskedByScopes } from "../ir/util/scope-asks.js";
 import { tenantField } from "../ir/util/tenant-field.js";
 import { classifyTenantStance, eventOrg } from "../ir/util/tenant-stance.js";
-import { walkExprChildren, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
+import {
+  walkExprChildren,
+  walkExprDeep,
+  walkStmtsDeep,
+  walkWorkflowStmtsDeep,
+} from "../ir/util/walk.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { ACCESS_RECORD, AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
@@ -116,6 +121,11 @@ export interface WriteGates {
   readonly insert: readonly (readonly ExprIR[])[];
   readonly update: readonly (readonly ExprIR[])[];
   readonly delete: readonly (readonly ExprIR[])[];
+  /** Per field of the row, the ways of the operations that write it, a private one
+   *  included: an operation that reaches the field by calling another has the other's
+   *  way.  A gate over the row or an argument is left out: a body may change the row
+   *  before the call, and computes the argument.  A field an operation out of sight may write has no entry. */
+  readonly fields: Readonly<Record<string, readonly (readonly ExprIR[])[]>>;
 }
 
 export interface TableFacts {
@@ -614,19 +624,50 @@ function writeGates(ctx: BoundedContextIR, agg: AggregateIR): WriteGates {
     // A write that addresses a row passes the row's read gate first.
     update: ways(agg.operations, [...write, ...read]),
     delete: ways(agg.destroys, write),
+    fields: fieldWays(agg),
   };
+}
+
+/** {@link WriteGates.fields} of `agg`. */
+function fieldWays(agg: AggregateIR): Record<string, ExprIR[][]> {
+  const out: Record<string, ExprIR[][]> = {};
+  if (agg.persistedAs === "eventLog" || agg.operations.some((o) => o.extern)) return out;
+  const stamped = new Set(
+    (agg.contextStamps ?? []).flatMap((s) => s.assignments.map((a) => a.field)),
+  );
+  for (const op of agg.operations) {
+    const written = new Set<string>();
+    for (const s of op.statements)
+      walkStmtsDeep(s, (n) => {
+        if ("target" in n && typeof n.target === "object") written.add(n.target.segments[0]!);
+      });
+    const gates = requiresOf(op.statements).filter((g) => !readsCall(g));
+    for (const f of written) if (!stamped.has(f)) out[f] = [...(out[f] ?? []), gates];
+  }
+  return out;
+}
+
+const OF_THE_CALL: ReadonlySet<ExprIR["kind"]> = new Set(["this", "id", "call"]);
+
+/** Whether `e` reads the row or a parameter. */
+function readsCall(e: ExprIR): boolean {
+  let reads = false;
+  walkExprDeep(e, (n) => {
+    reads ||= n.kind === "ref" ? /^(param|this-)/.test(n.refKind) : OF_THE_CALL.has(n.kind);
+  });
+  return reads;
 }
 
 const gated = (w: WriteGates) =>
   [...w.insert, ...w.update, ...w.delete].some((way) => way.length > 0);
 
-/** The body's own top-level `requires`.  A gate a mask puts on the operation is
- *  not a gate of its own. */
+/** The body's own top-level `requires`.  A gate a mask or an operation it calls puts on
+ *  the operation is not a gate of its own. */
 function requiresOf(
   stmts: readonly { readonly kind: string; readonly expr?: unknown; readonly maskOf?: unknown }[],
 ): ExprIR[] {
   return stmts.flatMap((s) =>
-    s.kind === "requires" && !("maskWriteOf" in s) && !("maskLookup" in s)
+    s.kind === "requires" && !("maskWriteOf" in s) && !("maskLookup" in s) && !("calledOp" in s)
       ? [s.expr as ExprIR]
       : [],
   );

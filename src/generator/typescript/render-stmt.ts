@@ -26,6 +26,7 @@ import {
   holdsDates,
   ownValueOf,
   renderTsExprWithMarks,
+  siblingCall,
   type TsRenderContext,
 } from "./render-expr.js";
 import { renderModuleExpr } from "./render-module-expr.js";
@@ -367,7 +368,9 @@ function tsStmtTarget(
 
     call: (s) => {
       const args = s.args.map((a) => rx(a)).join(", ");
-      return `${INDENT}this.${camelize(s.name)}(${args});`;
+      return s.target === "private-operation"
+        ? `${INDENT}this.${siblingCall(s.name, args, s.called)};`
+        : `${INDENT}this.${camelize(s.name)}(${args});`;
     },
 
     expression: (s) => `${INDENT}${rx(s.expr)};`,

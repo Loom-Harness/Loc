@@ -36,6 +36,7 @@ import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-host
 import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { switchLeavesHomeTenant } from "../../plan/access-record.js";
 import { awaitedWrite } from "../../plan/awaited-result.js";
+import { operationCallsIn } from "../../plan/called-operations.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
@@ -1604,6 +1605,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return [...uses.values()];
     },
+  },
+  "call:gatedOperation@body": {
+    label: "a call of an operation that has a `requires` or reads the caller",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((agg) =>
+        [...agg.operations, ...agg.creates]
+          .filter(
+            (op) =>
+              op.statements.some((s) => s.kind === "requires" && s.calledOp !== undefined) ||
+              operationCallsIn(op.statements).some((c) => c.called !== undefined),
+          )
+          .map((op) => ({
+            what: `'${agg.name}.${op.name}'`,
+            source: `${ctx.name}/${agg.name}`,
+            origin: op.origin,
+          })),
+      ),
   },
   "stmt:for@body": {
     label: "`for` over a held list",

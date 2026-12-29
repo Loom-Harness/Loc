@@ -200,6 +200,33 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     ],
   },
   {
+    name: "a called operation's gate skipped at the call",
+    model: "called-operation-gates",
+    app: "d",
+    finding: "gate write Order.total POST /api/order/{id}/maybe",
+    edits: [
+      {
+        file: "c/order.ts",
+        find: "      this.lift$called(to, currentUser);\n    }\n  }\n\n  public each",
+        replace: "      this.lift(to);\n    }\n  }\n\n  public each",
+      },
+    ],
+  },
+  {
+    name: "a called operation's gate missing ahead of its caller",
+    model: "called-operation-gates",
+    app: "d",
+    finding: "gate write Order.total POST /api/order/{id}/always",
+    edits: [
+      {
+        file: "c/order.gates.ts",
+        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "chief")) as boolean)) throw new ForbiddenError("Forbidden: currentUser.role == \\"chief\\"");',
+        replace: "",
+        everywhere: true,
+      },
+    ],
+  },
+  {
     name: "an event that streams to every tenant",
     model: "workflow-create-gate",
     app: "d",

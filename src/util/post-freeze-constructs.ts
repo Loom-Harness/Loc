@@ -57,6 +57,10 @@ const SORTED = [
    *  the quantified aggregate's repository (`guardedOpCalls`,
    *  `src/ir/validate/checks/exists-checks.ts`). */
   "call:guardedOp@body",
+  /** An operation or `create` calling an operation of its own aggregate that has a
+   *  `requires` or reads the caller: the gate is judged ahead of the body or at the
+   *  call (`src/ir/enrich/called-gates.ts`). */
+  "call:gatedOperation@body",
   /** `isolationLevel: <level>` on a command handler: the handler's transaction pins
    *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
   "clause:isolation@commandHandler",

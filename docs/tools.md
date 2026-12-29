@@ -246,6 +246,7 @@ decides.  The set lives in `src/diagnostics/advisory.ts`:
 | `loom.index-suggestion` | a query-filtered column with no covering leading-column index |
 | `loom.crud-hard-delete` | a `softDeletable` aggregate whose `crud` destroy is a hard `DELETE` |
 | `loom.aggregate-not-constructible` | an aggregate no code path can construct |
+| `loom.called-operation-gate-not-in-can` | an operation with a `can` query that calls another whose `requires` is judged at the call, or reads an argument: `can` does not answer it |
 | `loom.loop-gate-not-implied` | a loop over a list read calling a `when`-gated operation, or sending the command that runs one, whose gate the read's predicate does not carry |
 
 Every command that validates — `parse`, `generate system`, `verify`,

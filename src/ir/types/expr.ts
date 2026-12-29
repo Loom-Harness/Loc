@@ -304,7 +304,17 @@ export type ExprIR =
          *  the one place the query's target survives lowering.  `row` is the local
          *  holding the row, absent for a lambda's parameter: the operation loads
          *  that row through the write scope, which no gate states. */
-        can?: { readonly aggName: string; readonly op: string; readonly row?: string };
+        can?: {
+          readonly aggName: string;
+          readonly op: string;
+          readonly row?: string;
+          /** The row asked about, and the arguments given, by position of the operation's
+           *  parameters. */
+          readonly on: ExprIR;
+          readonly args: readonly (ExprIR | undefined)[];
+          /** The gates of what the operation calls are in (`src/ir/enrich/called-gates.ts`). */
+          readonly called?: true;
+        };
         /** Written `exposed(…)`: the author accepts that a masked value inside
          *  leaves by this exit.  Read by the label flow only
          *  (`src/ir/enrich/mask-flow.ts`); every target renders the grouping. */
@@ -622,6 +632,16 @@ export type RefTarget =
       wfScope: string;
     };
 
+/** What a call of a sibling operation owes beside its arguments
+ *  (`src/ir/enrich/called-gates.ts`). */
+export interface CalledOperation {
+  /** The called operation's `requires` is judged at this call, before its `when`.  Absent
+   *  where it has none, or the caller's own gates hold it. */
+  judged?: true;
+  /** The called operation, or its gate judged here, reads the caller. */
+  readsCaller?: true;
+}
+
 export type CallTarget =
   | { callKind: "function" | "value-object-ctor" | "action" | "free" }
   | {
@@ -639,6 +659,7 @@ export type CallTarget =
        *  _reserve`) must know which one the def-site emitted. A `function` call carries none:
        *  functions are always private. */
       targetPrivate: boolean;
+      called?: CalledOperation;
     }
   | {
       callKind: "resource-op";

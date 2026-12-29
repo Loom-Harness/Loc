@@ -859,6 +859,10 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "walks predicate positions only (`&&`, `||`, `!`, parens, an `exists` body): an operand of a comparison must not be visited, since the `d` of `this.open == d` is not a condition of its own; any other kind is a leaf `isParamTerm` already answered",
   },
+  "src/ir/util/rebind-this.ts#rebindThis": {
+    standing:
+      "rewrites the leaves that name the row and hands every other kind to `mapExprChildren`, so no child is skipped",
+  },
   "src/ir/util/row-scope.ts#negate": {
     standing:
       "closed rewrite of a policy `when` (principal terms under && / || / !), the shape `loom.policy-when-not-caller-only` admits; any other kind keeps a plain `!` around it, which is still the right meaning — not a traversal",

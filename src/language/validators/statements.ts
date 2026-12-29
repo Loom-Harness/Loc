@@ -157,14 +157,6 @@ export function checkOperation(op: Operation, agg: Aggregate, accept: Validation
         },
       );
     }
-    if (op.private && index === 0) {
-      accept("warning", diagMessage("loom.requires-private-operation", { name: op.name }), {
-        node: op,
-        property: "gates",
-        index,
-        code: "loom.requires-private-operation",
-      });
-    }
   });
 
   for (const stmt of op.body) {

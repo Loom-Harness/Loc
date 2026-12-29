@@ -14,6 +14,10 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.when-not-bool":
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
+  "loom.operation-call-placement": "06-behavior-and-statements.md#a-called-operations-gates",
+  "loom.called-operation-gate-invalid": "06-behavior-and-statements.md#a-called-operations-gates",
+  "loom.called-operation-gate-not-in-can":
+    "06-behavior-and-statements.md#a-called-operations-gates",
   "loom.loop-gate-not-implied":
     "06-behavior-and-statements.md#a-loop-over-a-read-that-the-gate-does-not-cover",
   "loom.when-private-operation":

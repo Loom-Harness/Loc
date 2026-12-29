@@ -126,14 +126,15 @@ export function gateRungs(gates: readonly RequiresStmtIR[]): {
 /** True when `op` has a permission query: a public, `when`-gated operation
  *  none of whose gates (its `requires` and its `when`) reads a parameter.  The query carries only
  *  the row's id, so a gate that reads an argument cannot be answered from it;
- *  such an operation has no permission query and its submit decides.  Read
+ *  such an operation has no permission query and its submit decides.  A gate of an
+ *  operation it calls (`calledOp`) that reads one is left to the submit.  Read
  *  by the derived `can_<op>` probe (`api-surface.ts`) and by the scaffold's
  *  AST twin's census, so the two cannot disagree. */
 export function isPermissionQueryOp(op: OperationIR): boolean {
   return (
     op.visibility === "public" &&
     op.when !== undefined &&
-    !operationGates(op).some(gateReadsParam) &&
+    !operationGates(op).some((g) => g.calledOp === undefined && gateReadsParam(g)) &&
     !gateReadsParam({ kind: "requires", expr: op.when, source: "" })
   );
 }
@@ -446,11 +447,15 @@ export function bodyCreatesNeedCurrentUser(
   return found;
 }
 
-/** True for a `requires` enrichment put on an operation because of a masked
- *  field (`src/ir/enrich/mask-gates.ts`): the write of one, or a lookup by one.
+/** True for a `requires` enrichment put on an operation: because of a masked
+ *  field (`src/ir/enrich/mask-gates.ts`), the write of one or a lookup by one, or
+ *  because of an operation it calls (`src/ir/enrich/called-gates.ts`).
  *  It is no gate the author chose for the operation. */
-export const fromMask = (s: { maskWriteOf?: string; maskLookup?: true }): boolean =>
-  s.maskWriteOf !== undefined || s.maskLookup === true;
+export const isDerivedGate = (s: {
+  maskWriteOf?: string;
+  maskLookup?: true;
+  calledOp?: string;
+}): boolean => s.maskWriteOf !== undefined || s.maskLookup === true || s.calledOp !== undefined;
 
 /** The `requires` predicates that decide whether a caller may issue `op` AT
  *  ALL — what a frontend mirrors to hide an action trigger.  A mask WRITE gate

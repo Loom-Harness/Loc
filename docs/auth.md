@@ -690,6 +690,49 @@ operation with a `requires` that reads a parameter has no permission query: it
 cannot be decided without the body, so its button stays enabled and its submit
 answers 403 or 409.
 
+##### An operation that calls another
+
+The checks of a called operation must pass, whoever calls it: a route, a handler,
+a workflow, or an operation or `create` of the same aggregate, a `private operation`
+included.  A refused `requires` is 403, and nothing of the request is stored.
+
+```ddd
+aggregate Order {
+  total: int
+  operation lift(to: int) requires currentUser.role == chief { total := to }
+  operation always(to: int) { lift(to) }
+  operation maybe(to: int) { if to > 10 { lift(to) } }
+}
+```
+
+```ts
+// generated (Hono): `always` leads with the gate of `lift`, as it does with its own
+export function alwaysOrder<Row extends AnyOrder>(work: …, order: Row, to: number, …) {
+  return gatedAsync(work, order, "alwaysOrder", async () => {
+    if (!(work.caller.user.role === "chief")) throw new ForbiddenError("Forbidden: currentUser.role == \"chief\"");
+    …
+// `maybe` judges it at the call
+public maybe(to: number, currentUser: User): void {
+  if (to > 10) {
+    this.lift$called(to, currentUser);   // the gate, then lift(to)
+  }
+}
+```
+
+The gate stands ahead of the caller's body where the call always happens and the gate
+reads nothing the body has changed by then.  `GET /{id}/can_<op>` of the caller answers
+it too.  Elsewhere it is judged at the call, against the arguments of the call and the
+row as the body has left it: in a branch, a loop or a lambda, after a write the gate
+reads, and in a `create`.  `can` does not know such a gate, and Loom says so where the
+caller has a `can` query (`loom.called-operation-gate-not-in-can`, a suggestion).
+
+Two shapes are refused (`loom.called-operation-gate-invalid`): a gate judged at the
+call, or a called operation's `when`, that asks for a row (`exists`), since a body of a
+row reads no database; and the `create` of an event-sourced aggregate that calls an
+operation which asks about the caller.  A frozen backend refuses a call of an operation
+that has a `requires` or reads the caller (`loom.target-frozen-unsupported`).
+<!-- gate: `test/fixtures/corpus/called-operation-gates.ddd`, `test/ir/called-gates.test.ts` -->
+
 `test/system/gate-ladder-census.test.ts` refuses a backend that classifies a
 gate itself instead of rendering the plan's rungs.
 <!-- gate: `test/system/gate-ladder-census.test.ts`, `test/fixtures/corpus/auth-simple.ddd` -->

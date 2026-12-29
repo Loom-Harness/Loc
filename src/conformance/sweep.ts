@@ -1419,6 +1419,7 @@ class Sweep {
       if (c.after && table.ownership === "tenant")
         this.judgeReferences(c, caller, table, route, where);
       if (c.before) this.judgeMaskedWrites(c, caller, table, req, route, where);
+      if (c.before && c.after) this.judgeFieldWrites(c, caller, table, route, where);
       const ways = table.writes?.[c.kind];
       if (ways && ways.length > 0) {
         // On the aggregate's own create route the body's fields are the gate's
@@ -1440,6 +1441,30 @@ class Sweep {
           });
         }
       }
+    }
+  }
+
+  /** A field changed that only operations refusing the caller write: whichever operation he
+   *  was let into called one of them without asking what it requires. */
+  private judgeFieldWrites(
+    c: Change,
+    caller: SweepCaller,
+    table: TableFacts,
+    route: string,
+    where: string,
+  ): void {
+    for (const [field, ways] of Object.entries(table.writes?.fields ?? {})) {
+      const column = table.columns[field];
+      if (column === undefined || column in c.before! === false) continue;
+      if (JSON.stringify(c.before![column]) === JSON.stringify(c.after![column])) continue;
+      if (!ways.every((gates) => gates.some((g) => this.refuses(g, caller, undefined)))) continue;
+      this.report({
+        rule: "gate",
+        side: "write",
+        route,
+        subject: `${table.owner}.${field}`,
+        message: `${caller.name} changed ${table.owner}.${field}, which every operation that writes it refuses him — ${where}`,
+      });
     }
   }
 

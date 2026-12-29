@@ -389,6 +389,29 @@ serve(app,
 
 The mutating route evaluates the same predicate post-load before the body runs; false there throws `DisallowedError` → 409. See [`../criterion.md`](../criterion.md) for `when`'s relationship to reusable criteria.
 
+### A called operation's gates
+
+An operation or `create` may call another operation of its aggregate, a `private operation` included. The called one's checks must pass: its `requires` (403), then its `when` (409), then its `precondition`s (422). Nothing is stored when one refuses.
+
+```ddd
+operation lift(to: int) requires currentUser.role == chief { total := to }
+operation always(to: int) { lift(to) }                       // judged ahead of the body
+operation maybe(to: int) { if to > 10 { lift(to) } }         // judged at the call
+```
+
+```ts
+// node — order.ts
+public maybe(to: number, currentUser: User): void {
+  if (to > 10) {
+    this.lift$called(to, currentUser);
+  }
+}
+```
+
+No other place calls an operation: a `when`, a `requires`, a `function` or a `stamp` that does is `loom.operation-call-placement`, since it would change the row while it reads.
+
+Which of the two it is, and what `can` answers, is in [auth.md → An operation that calls another](../auth.md#an-operation-that-calls-another).
+
 ### A loop over a read that the gate does not cover
 
 A sweep that loops over a list read and calls a `when`-gated operation on each row — directly, or by sending the command whose handler runs it — aborts with 409 on the first row the gate refuses. When the read's predicate does not carry every `&&` conjunct of the gate, Loom suggests adding them (`loom.loop-gate-not-implied`, on the advisory `Suggestions:` channel — the check is syntactic, so the data may still satisfy the gate):
