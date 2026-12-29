@@ -440,7 +440,7 @@ export const messages = {
     positions: unknown;
     inline: unknown;
   }) =>
-    `'${p.name}' is a named union ('payload ${p.name} = A | B'); it cannot be ${p.position}. ` +
+    `'${p.name}' is a named union ('payload ${p.name} = A or B'); it cannot be ${p.position}. ` +
     `A named union may be named only as ${p.positions}. Where a value is one of the variants, ` +
     `write the inline union ('A or B') in a position that admits it: ${p.inline}.`,
   "loom.union-position#built-variant": (p: { owner: unknown; union: unknown }) =>
