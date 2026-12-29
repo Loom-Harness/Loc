@@ -648,7 +648,7 @@ language Domain { term Order { plural: Orders } }
     expect(orderRoutes).toMatch(/createRoute\(\{/);
     expect(orderRoutes).toMatch(/operationId: "createOrder"/);
     expect(orderRoutes).toMatch(/operationId: "getOrderById"/);
-    expect(orderRoutes).toMatch(/operationId: "addLine"/);
+    expect(orderRoutes).toMatch(/operationId: "addOrderLine"/);
     const httpIndex = files.get("host/app.ts")!;
     expect(httpIndex).toMatch(/app\.doc31\("\/openapi\.json"/);
     expect(httpIndex).toMatch(/openapi: "3\.1\.0"/);

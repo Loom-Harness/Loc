@@ -621,12 +621,12 @@ describe(".NET generator", () => {
       // the wire-shape key set.
       const files = await salesFiles({ emitTrace: true });
       const controller = dotnetFile(files, "Api/OrdersController.cs")!;
-      // sales.ddd's Order has `addLine(productId: Id<Product>, qty:
-      // int, price: Cost)` — three lowerCamel param names.
+      // The derived update route of sales.ddd's Order takes `customerId` and
+      // `placedAt` — two lowerCamel names.
       // Bound to a local first — an inline constant `new[] { … }` argument
       // trips CA1861 under /warnaserror.
       expect(controller).toContain(
-        'var wireInKeys = new[] { "productId", "qty", "price" };\n        _log.LogTrace("{Event} keys={Keys}", "wire_in", wireInKeys);',
+        'var wireInKeys = new[] { "customerId", "placedAt" };\n        _log.LogTrace("{Event} keys={Keys}", "wire_in", wireInKeys);',
       );
       // And `confirm()` has zero params — Array.Empty<string>() is
       // the safe empty form (the implicit `new[] { }` is a compile
