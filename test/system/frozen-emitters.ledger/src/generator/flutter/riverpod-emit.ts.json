@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "d4adcc37d1eec9507285e92a3707690465a30306c36fa120754e63ffc6c44cb2"
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. Also #8689: the walker context lost its usesFragment flag, so this context literal drops the field; Flutter output is byte-identical (corpus comparison, frozen-output lock).",
+  "reviewUntil": "2027-01-27",
+  "hash": "7766800072b9db3614ad7887da4f29870b3b26d949632d0c4302ebe35d537f6e"
 }

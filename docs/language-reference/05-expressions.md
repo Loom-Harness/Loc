@@ -90,7 +90,7 @@ aggregate Order is optimisticallyConcurrent {
 ::: tabs backend
 == node
 ```ts
-get qtyLabel(): string { return "qty=" + String(this._qty); }
+get qtyLabel(): string { return `qty=${this._qty}`; }
 ```
 == dotnet
 ```csharp
@@ -960,7 +960,7 @@ aggregate Order is optimisticallyConcurrent {
 ::: tabs backend
 == node
 ```ts
-get summary(): string { return "Order " + String(this._qty) + " x " + this._note; }
+get summary(): string { return `Order ${this._qty} x ${this._note}`; }
 ```
 == dotnet
 ```csharp

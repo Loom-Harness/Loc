@@ -409,9 +409,12 @@ describe("the backend only registers the reset route when told to", () => {
   it("refuses a request without the token, compared in constant time", async () => {
     const http = (await files(WITH_E2E)).get("d/host/app.ts")!;
     const route = http.slice(http.indexOf(`app.post("${TEST_RESET_PATH}"`));
-    const check = route.indexOf("timingSafeEqual(given, expected)");
-    expect(check, "the handler compares the header with timingSafeEqual").toBeGreaterThan(-1);
-    expect(route).toContain(`c.req.header(${JSON.stringify(TEST_RESET_HEADER)})`);
+    const check = route.indexOf(
+      `if (!isSecret(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}), testResetToken)) {`,
+    );
+    expect(check, "the handler compares the header with the token").toBeGreaterThan(-1);
+    const compare = http.slice(http.indexOf("function isSecret("));
+    expect(compare.slice(0, compare.indexOf("\n}"))).toContain("timingSafeEqual(sent, expected)");
     // …and refuses BEFORE it discovers or truncates anything.
     expect(check).toBeLessThan(route.indexOf("pg_tables"));
     expect(route.slice(check, route.indexOf("pg_tables"))).toContain("403");

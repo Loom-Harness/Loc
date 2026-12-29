@@ -144,6 +144,7 @@ function checkOperationBody(
       case "return":
       case "call":
       case "append":
+      case "for-each":
       case "if":
       case "variant-match":
         break;

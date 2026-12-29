@@ -1,0 +1,161 @@
+// A masked field of a contained part, and a part another one names by a masked id
+// (docs/auth.md → "Where a masked value flows"): writing the field of a part the caller
+// picked takes the gate a value of the caller's takes, a part is found by a masked id only
+// for a caller who may read it, and the 404 of a part that is not there names no id.
+// In a loop a value of the caller's may arrive in a later turn, and a `return` decides
+// whether what stands after the loop runs.
+// The deployable platform is substituted per leg.
+system PartWriteGates {
+  roles { hr staff }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain D {
+    context C has handlers {
+      aggregate Team is optimisticallyConcurrent has crud {
+        name: string
+        budget: int mask unless currentUser.role == hr
+        contains lines: Line[]
+        contains picks: Pick[]
+        entity Line { note: string  qty: int  sal: int mask unless currentUser.role == hr }
+        entity Pick { line: Line id mask unless currentUser.role == hr }
+        operation fill(note: string) {
+          lines += Line { note: note, qty: 1, sal: 50 }
+          lines += Line { note: "other", qty: 2, sal: 60 }
+        }
+        operation choose(line: Line id) requires currentUser.role == hr { picks += Pick { line: line } }
+
+        // A field without a mask of a part the caller picked: every caller.
+        operation count(line: Line id, qty: int) { let l = lines.get(line)  l.qty := qty }
+        // The masked field of it: the mask's callers, whatever is written.
+        operation set(line: Line id, sal: int) { let l = lines.get(line)  l.sal := sal }
+        operation clear(line: Line id) { let l = lines.get(line)  l.sal := 0 }
+
+        // Each part in turn: the caller's value at once, in the next turn, and none.
+        operation setAll(sal: int) { for l in lines { l.sal := sal } }
+        operation shift(qty: int) { for l in lines { l.sal := l.qty  for k in lines { k.qty := qty } } }
+        operation clearAll() { for l in lines { l.sal := 0 } }
+        operation countAll(qty: int) { for l in lines { l.qty := qty } }
+        // A write the caller's own values decide, by a `return` in the loop before it.
+        operation cut(limits: int[]): string {
+          for m in limits { if m > 3 { return "kept" } }
+          budget := 0
+          return "cut"
+        }
+
+        // The part a masked id names.
+        operation follow(pick: Pick id) requires currentUser.role == hr {
+          let p = picks.get(pick)
+          let l = lines.get(p.line)
+          l.sal := 7
+        }
+        operation recount(pick: Pick id) {
+          let p = picks.get(pick)
+          let l = lines.get(exposed(p.line))
+          l.qty := 9
+        }
+      }
+    }
+  }
+
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a caller the mask refuses writes no masked field of a part" against d {
+    as { id: "h", role: "hr" }
+    let t = A.createTeam(name: "Ada", budget: 100)
+    A.fillTeam(id: t.id, note: "mine")
+    let line = A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first()
+
+    as { id: "s", role: "staff" }
+    A.countTeam(id: t.id, line: line.id, qty: 5)
+    expect(A.setTeam(id: t.id, line: line.id, sal: 1)).toThrow(403)
+    expect(A.clearTeam(id: t.id, line: line.id)).toThrow(403)
+
+    as { id: "h", role: "hr" }
+    let read = A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first()
+    expect(read.qty).toBe(5)
+    expect(read.sal).toBe(50)
+    A.clearTeam(id: t.id, line: line.id)
+    expect(A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first().sal).toBe(0)
+  }
+
+  test e2e "a loop in an operation takes the gates of what every turn of it writes" against d {
+    as { id: "h", role: "hr" }
+    let t = A.createTeam(name: "Ada", budget: 100)
+    A.fillTeam(id: t.id, note: "mine")
+
+    as { id: "s", role: "staff" }
+    expect(A.setAll(id: t.id, sal: 1)).toThrow(403)
+    expect(A.shiftTeam(id: t.id, qty: 1)).toThrow(403)
+    expect(A.cutTeam(id: t.id, limits: [1])).toThrow(403)
+    expect(A.cutTeam(id: t.id, limits: [9])).toThrow(403)
+    A.countAll(id: t.id, qty: 4)
+    expect(A.getTeamById(id: t.id).lines.where(l => l.qty == 4).count).toBe(2)
+
+    as { id: "h", role: "hr" }
+    expect(A.getTeamById(id: t.id).lines.where(l => l.sal == 60).count).toBe(1)
+    A.shiftTeam(id: t.id, qty: 8)
+    let shifted = A.getTeamById(id: t.id)
+    expect(shifted.lines.where(l => l.sal == 4).count).toBe(1)
+    expect(shifted.lines.where(l => l.sal == 8).count).toBe(1)
+    expect(A.cutTeam(id: t.id, limits: [1, 9])).toBe("kept")
+    expect(A.getTeamById(id: t.id).budget).toBe(100)
+    expect(A.cutTeam(id: t.id, limits: [1])).toBe("cut")
+    expect(A.getTeamById(id: t.id).budget).toBe(0)
+
+    as { id: "s", role: "staff" }
+    A.clearAll(id: t.id)
+    as { id: "h", role: "hr" }
+    expect(A.getTeamById(id: t.id).lines.where(l => l.sal == 0).count).toBe(2)
+  }
+
+  test e2e "a part a masked id names is found by the mask's callers, and a missing one by nobody" against d {
+    as { id: "h", role: "hr" }
+    let t = A.createTeam(name: "Ada", budget: 100)
+    A.fillTeam(id: t.id, note: "mine")
+    let line = A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first()
+    let u = A.createTeam(name: "Bo", budget: 100)
+    A.chooseTeam(id: t.id, line: line.id)
+    A.chooseTeam(id: u.id, line: line.id)
+    let here = A.getTeamById(id: t.id).picks.first()
+    let there = A.getTeamById(id: u.id).picks.first()
+    expect(here.line).toBe(line.id)
+
+    as { id: "s", role: "staff" }
+    expect(A.getTeamById(id: t.id).picks.first().line).toBeNull()
+    expect(A.followTeam(id: t.id, pick: here.id)).toThrow(403)
+    expect(A.recountTeam(id: u.id, pick: there.id)).toThrow(404)
+    A.recountTeam(id: t.id, pick: here.id)
+
+    as { id: "h", role: "hr" }
+    A.followTeam(id: t.id, pick: here.id)
+    expect(A.followTeam(id: u.id, pick: there.id)).toThrow(404)
+    let read = A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first()
+    expect(read.sal).toBe(7)
+    expect(read.qty).toBe(9)
+  }
+
+  test e2e "a team is renamed, listed and taken away" against d {
+    as { id: "h", role: "hr" }
+    let t = A.createTeam(name: "Cy", budget: 100)
+    let read = A.getTeamById(id: t.id)
+    A.updateTeam(id: t.id, name: "Di", budget: 90, ifMatch: read.rowVersion)
+    expect(A.listTeams().items.where(x => x.name == "Di").count).toBe(1)
+    A.destroyTeam(id: t.id)
+    expect(A.getTeamById(id: t.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Team { plural: Teams }
+}

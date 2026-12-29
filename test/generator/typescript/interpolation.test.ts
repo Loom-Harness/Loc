@@ -26,12 +26,12 @@ describe("typescript generator — A6 string interpolation", () => {
     expect(errors).toEqual([]);
   });
 
-  it("renders as native string concatenation (int hole via String(...))", async () => {
+  it("renders as a template literal", async () => {
     const domain = (await generateBackendFiles(SRC, "node")).get("sales/order.ts")!;
     expect(domain).toContain(
-      'get label(): string { return "Order #" + String(this._quantity) + " for " + this._customerName; }',
+      "get label(): string { return `Order #${this._quantity} for ${this._customerName}`; }",
     );
     expect(domain).toContain('get plain(): string { return "no holes"; }');
-    expect(domain).toContain('get greeting(): string { return "Hi " + this._customerName + "!"; }');
+    expect(domain).toContain("get greeting(): string { return `Hi ${this._customerName}!`; }");
   });
 });

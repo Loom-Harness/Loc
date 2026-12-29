@@ -19,6 +19,7 @@
 // must consult the read gate on both `index` and `show`.
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { withLegacyPyPaths } from "../_helpers/python-layout.js";
@@ -54,7 +55,7 @@ async function fileEndingWith(
   generated?: Map<string, string>,
 ): Promise<string> {
   const files = generated ?? (await generateSystemFiles(src));
-  for (const [path, content] of files) if (path.endsWith(suffix)) return content;
+  for (const [path, content] of files) if (path.endsWith(suffix)) return writeOutRefusals(content);
   throw new Error(`no generated file ending with ${suffix}`);
 }
 

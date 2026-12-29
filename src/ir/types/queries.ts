@@ -435,6 +435,8 @@ function stmtUsesMoney(s: StmtIR): boolean {
       );
     case "append":
       return s.args.some((a) => exprUsesMoney(a.value));
+    case "for-each":
+      return exprUsesMoney(s.iterable) || s.body.some(stmtUsesMoney);
     case "call":
       return s.args.some(exprUsesMoney);
     case "variant-match":

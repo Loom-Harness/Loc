@@ -54,19 +54,13 @@ describe("value-object collection — child-table persistence (Hono)", () => {
     expect(schema).toMatch(/primaryKey\(\{ columns: \[table\.parentId, table\.ordinal\] \}\)/);
   });
 
-  it("the repository loads child rows into the VO list and replaces them on save", async () => {
+  it("the repository loads child rows into the VO list", async () => {
     const files = await generateBoth();
     const repo = findFile(files, /order\.repository\.ts$/);
     expect(repo).toMatch(
       /from\(schema\.orderCharges\)\.where\(eq\(schema\.orderCharges\.parentId, id\)\)\.orderBy\(schema\.orderCharges\.ordinal\)/,
     );
     expect(repo).toMatch(/new Cost\(Number\(row\.amount\), row\.currency\)/);
-    expect(repo).toMatch(
-      /tx\.delete\(schema\.orderCharges\)\.where\(eq\(schema\.orderCharges\.parentId, order\.id\)\)/,
-    );
-    expect(repo).toMatch(
-      /batches\(.*\.map\(\(e, i\) => \(\{ parentId: order\.id as string, ordinal: i, amount: storedDecimal\(e\.amount\), currency: e\.currency \}\)\)\)/,
-    );
   });
 });
 

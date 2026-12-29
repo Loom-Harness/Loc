@@ -33,13 +33,13 @@ describe("typescript generator — stdlib prelude", () => {
     // `.length` on a string is a CODE-POINT count (RS-31), so the inlined
     // prelude body spreads before measuring.
     expect(domain).toContain(
-      "get blank(): boolean { return ([...this._name.trim()].length === 0); }",
+      "get blank(): boolean { return [...this._name.trim()].length === 0; }",
     );
     expect(domain).toContain("[...this._name.trim()].length > 0");
     expect(domain).toContain('[...this._name].slice(0, (0) + (8)).join("")');
     // math (clamp) + temporal (isOverdue) inline too.
-    expect(domain).toContain("get cl(): number { return (Math.min(Math.max(this._qty, 0), 10)); }");
-    expect(domain).toContain("get od(): boolean { return (new Date() > this._due); }");
+    expect(domain).toContain("get cl(): number { return Math.min(Math.max(this._qty, 0), 10); }");
+    expect(domain).toContain("get od(): boolean { return new Date() > this._due; }");
     // No standalone helper function emitted for the prelude.
     expect(domain).not.toContain("isBlank(s");
     expect(domain).not.toContain("truncate(s");

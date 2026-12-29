@@ -24,6 +24,7 @@
 //   python  — the FastAPI `responses={<status>: {"model": ProblemDetails, …}}` kwarg.
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -65,7 +66,7 @@ system Denials {
 
 async function emit(platform: string, apiBody: string): Promise<string> {
   const files = await generateSystemFiles(SOURCE(platform, apiBody));
-  return [...files.values()].join("\n");
+  return writeOutRefusals([...files.values()].join("\n"));
 }
 
 /** The RUNTIME exception-handler arm each backend answers a `DomainError` with,

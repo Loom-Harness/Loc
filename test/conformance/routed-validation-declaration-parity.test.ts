@@ -22,6 +22,7 @@ import { describe, expect, it } from "vitest";
 import { defaultBuiltInBackends } from "../../src/platform/registry.js";
 import { snake } from "../../src/util/naming.js";
 import type { AnyBackendPlatform } from "../_helpers/backend-system.js";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
@@ -120,7 +121,7 @@ interface Subject {
 const errorStatuses: Record<string, (s: Subject) => Promise<number[]>> = {
   /** Hono: the `createRoute({ … responses: { … } })` block of the route. */
   async node({ method, path }) {
-    const src = await fileMatching(/\/r-api\/routes\.ts$/);
+    const src = writeOutRefusals(await fileMatching(/\/r-api\/routes\.ts$/));
     const at = src.search(new RegExp(`method: "${method}",\\n\\s+path: "${reEscape(path)}",`));
     expect(at, `node: no route for ${method} ${path}`).toBeGreaterThan(-1);
     const from = src.indexOf("responses: {", at);

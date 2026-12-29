@@ -110,6 +110,9 @@ export function renderFoldStatement(s: StmtIR, ctx: RenderCtx, opts: FoldOpts = 
       throw new Error(
         "internal: an `append` statement reached a frozen emitter; phase ⑦ refuses `observe` on this target",
       );
+    case "for-each":
+      // Phase ⑦ refuses a `for` in an operation on this target.
+      throw new Error("internal: a `for` in an operation reached a frozen emitter");
     default: {
       const _exhaustive: never = s;
       throw new Error(`elixir vanilla fold: unhandled statement ${JSON.stringify(_exhaustive)}`);

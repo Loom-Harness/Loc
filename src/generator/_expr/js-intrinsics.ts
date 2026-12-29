@@ -214,18 +214,23 @@ export function usesDecimalBinding(source: string): boolean {
  * off the receiver — a primitive receiver with a catalogue intrinsic is never
  * flagged `isCollectionOp`.
  */
-export function renderJsIntrinsic(
-  receiverType: TypeIR,
-  member: string,
-  recv: string,
-  args: readonly string[],
-): string | undefined {
-  if (receiverType.kind !== "primitive") return undefined;
-  if (!intrinsicFor(receiverType.name, member)) return undefined;
-  const render = JS_INTRINSIC_RENDERERS[intrinsicKey(receiverType.name, member)];
-  if (!render) return undefined;
-  return render(recv, [...args]);
+export function frontendIntrinsic(decimal: string) {
+  const renderers = jsIntrinsicRenderers(decimal);
+  return (
+    receiverType: TypeIR,
+    member: string,
+    recv: string,
+    args: readonly string[],
+  ): string | undefined => {
+    if (receiverType.kind !== "primitive") return undefined;
+    if (!intrinsicFor(receiverType.name, member)) return undefined;
+    const render = renderers[intrinsicKey(receiverType.name, member)];
+    if (!render) return undefined;
+    return render(recv, [...args]);
+  };
 }
+
+export const renderJsIntrinsic = frontendIntrinsic(FRONTEND_DECIMAL);
 
 /**
  * A page-`state {}` field's rendered initial value, coerced to a `Decimal`

@@ -14,6 +14,7 @@ import {
 import { renderModuleExpr } from "./render-module-expr.js";
 import { wireProjectionValue } from "./repository-wire-builder.js";
 import { T, TT } from "./ts-symbols.js";
+import { tsEntry } from "./ts-syntax.js";
 
 /** A TypeScript template literal for a sentence detail, the subject given as
  *  template-literal CONTENT (`Order \${id}`):
@@ -50,7 +51,7 @@ export function tsRuleParams(
   const entries = refs.flatMap(({ name, ref, seenWhen }) => {
     const value = problemValue(render(ref), ref.type, ctx);
     if (value === undefined) return [];
-    const entry = `${JSON.stringify(name)}: ${value}`;
+    const entry = tsEntry(name, value);
     if (!seenWhen) return [entry];
     const viewer = "__viewer";
     const holds = renderModuleExpr(seenWhen, { thisName: "this", principalExpr: viewer });

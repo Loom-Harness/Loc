@@ -1,0 +1,46 @@
+// Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md): the rules on fields, held on a running app without reading the compiler's own analysis:
+// `test/support/rule-flow/run.mjs` says what is compared.  This is the fixed small run; the
+// long one is `npm run test:rule-flow`.
+
+import { describe, expect, it } from "vitest";
+import { loadMigratableSource } from "../../src/api/evolve.js";
+import { createFastHost } from "../../src/cli/fast/host.js";
+import { generateSystemResult } from "../_helpers/generate.js";
+import { bodyGroup, KINDS } from "../support/rule-flow/bodies.mjs";
+import { chainGroup } from "../support/rule-flow/chains.mjs";
+import { runBodies } from "../support/rule-flow/run.mjs";
+import { shapeGroups } from "../support/rule-flow/shapes.mjs";
+
+const kit = {
+  loadMigratableSource,
+  emit: (source: string) => generateSystemResult(source),
+  createFastHost,
+};
+
+describe("field rules on a running app", () => {
+  it("no body tells or changes a field its caller has no rule for", async () => {
+    // A chain is mostly refused or gated; a free body is mostly accepted.
+    const random = Array.from({ length: 80 }, (_, k) =>
+      (k % 2 === 0 ? bodyGroup : chainGroup)(100 + k, 5_000 + k),
+    );
+    const ran = await runBodies(kit, {
+      groups: [...shapeGroups(), ...random],
+      batch: 120,
+      rules: true,
+      trials: 8,
+    });
+    expect(ran.found).toEqual([]);
+    // A generator whose bodies are all refused, or never accepted, checks nothing.
+    expect(ran.run).toBeGreaterThan(20);
+    expect(ran.refused).toBeGreaterThan(5);
+    expect(ran.counts.accepted).toBeGreaterThan(50);
+    expect(Object.values(ran.invalid).reduce((a, b) => a + b, 0)).toBeLessThan(5);
+  }, 240_000);
+
+  it("the generator writes every kind it names, and the same bodies for the same seed", () => {
+    const groups = Array.from({ length: 300 }, (_, k) => bodyGroup(k, k));
+    const written = new Set(groups.flatMap((g) => g.kinds));
+    expect(KINDS.filter((k) => !written.has(k))).toEqual([]);
+    expect(bodyGroup(7, 42)).toEqual(bodyGroup(7, 42));
+  });
+});

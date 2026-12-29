@@ -3,8 +3,9 @@
 //
 //   moved     a row that leaves its tenant between a request's load and its write is not
 //             written: 409, and the row stays as the other tenant has it.  However it is
-//             stored (a row, with its parts embedded, a document), with a version and
-//             without, on a change and on a delete
+//             stored (a row, with its parts embedded, a document, with rows below it), with
+//             a version and without, on a change and on a delete.  The rows below it stay
+//             too: a removed, a changed and a new one, of a part, a list and a reference
 //   snapshot  a list's total and its rows agree while other requests insert
 //
 //   DATABASE_URL=… node request-transaction.mjs      (from test/behavioral)
@@ -44,9 +45,39 @@ system RequestTransaction {
         let x = ${name}.get(cmd.row)
         x.put(1)
       }`).join("")}
+      valueObject Note { text: string }
+      aggregate Tree has crud {
+        bal: int
+        tags: Note[]
+        mates: Row id[]
+        contains lines: Line[]
+        entity Line { n: int  notes: Note[] }
+        operation fill(mate: Row id) {
+          tags := [Note { text: "old" }]
+          mates += mate
+          lines += Line { n: 1, notes: [Note { text: "old" }] }
+          lines += Line { n: 2, notes: [Note { text: "old" }] }
+        }
+        operation put(kept: Line id, mate: Row id) {
+          bal := bal + 1
+          tags := [Note { text: "new" }]
+          mates := [mate]
+          let l = lines.get(kept)
+          l.n := 20
+          l.notes := [Note { text: "new" }]
+          lines := lines.where(x => x.n != 1)
+          lines += Line { n: 3, notes: [Note { text: "new" }] }
+        }
+      }
+      command MoveTree { row: Tree id  kept: Line id  mate: Row id }
+      commandHandler MoveTree(cmd: MoveTree) {
+        let x = Tree.get(cmd.row)
+        x.put(cmd.kept, cmd.mate)
+      }
     }
   }
   api BankApi has routes(of: Bank) {
+    route POST "/move-tree" send Ledger.MoveTree
     ${FORMS.map((name) => `route POST "/move-${name.toLowerCase()}" send Ledger.Move${name}`).join("\n    ")}
   }
   storage primary { type: postgres }
@@ -57,8 +88,16 @@ system RequestTransaction {
     auth: required tenant: user.tenantId
   }
 }
-language Domain { term Org { plural: Orgs } ${FORMS.map((name) => `term ${name} { plural: ${name}s }`).join(" ")} }
+language Domain { term Org { plural: Orgs } term Tree { plural: Trees } term Line { plural: Lines } ${FORMS.map((name) => `term ${name} { plural: ${name}s }`).join(" ")} }
 `;
+
+/** What is stored below one tree: its lines with their notes, its references and its tags. */
+const BELOW = `
+  select 'line' as what, l.n || ':' || coalesce(string_agg(k.text, ',' order by k.ordinal), '') as value
+    from ledger.lines l left join ledger.line_notes k on k.line_id = l.id where l.tree_id = $1 group by l.id, l.n
+  union all select 'mate', row_id::text from ledger.tree_mates where tree_id = $1
+  union all select 'tag', text from ledger.tree_tags where tree_id = $1
+  order by 1, 2`;
 
 /** Runs `request` while another transaction holds the row and has moved it to AWAY; that
  *  one commits once the request waits for the row. */
@@ -106,6 +145,37 @@ const checkRequests = (databaseUrl, persistence) =>
           { waits, answer, row, log: log().slice(-1500) },
         );
       }
+    }
+
+    const [mate, other] = [idOf(await post("/rows", { bal: 1 })), idOf(await post("/rows", { bal: 2 }))];
+    /** Everything stored below the tree `id`, as one text. */
+    const below = async (id) => JSON.stringify(await query(url, BELOW, [id]));
+    for (const act of ["change", "delete"]) {
+      const id = idOf(await post("/trees", { bal: 7 }));
+      const filled = await post(`/trees/${id}/fill`, { mate });
+      const [line] = await query(url, "select id from ledger.lines where tree_id = $1 and n = 2", [id]);
+      const move = () => post("/move-tree", { row: id, kept: line?.id, mate: other });
+      const before = await below(id);
+      const { waits, answer } = await whileMoved(url, "ledger.trees", id, () => (act === "change" ? move() : send("DELETE", `/trees/${id}`)));
+      const [row] = await query(url, "select bal, tenant_id::text as tenant from ledger.trees where id = $1", [id]);
+      check(
+        `moved: a ${act} of a row that left its tenant answers 409 and writes no row below it (Tree)`,
+        filled.status < 300 && waits && answer.status === 409 && row?.bal === 7 && row.tenant === AWAY && (await below(id)) === before,
+        { filled, waits, answer, row, before, after: await below(id), log: log().slice(-1500) },
+      );
+      if (act === "delete") continue;
+      // The same request writes all of them once the row is back, so the check above is not empty.
+      await query(url, `update ledger.trees set tenant_id = '${HOME}' where id = $1`, [id]);
+      const done = await move();
+      const after = JSON.parse(await below(id));
+      check(
+        "moved: that change does write a removed, a changed and a new row below its root (Tree)",
+        done.status < 300 && JSON.stringify(after) === JSON.stringify([
+          { what: "line", value: "20:new" }, { what: "line", value: "3:new" },
+          { what: "mate", value: other }, { what: "tag", value: "new" },
+        ]),
+        { done, before, after, log: log().slice(-1500) },
+      );
     }
 
     // Fewer rows than a page holds, so a total and rows that come from two moments differ.
