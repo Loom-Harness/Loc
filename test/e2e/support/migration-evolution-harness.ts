@@ -50,6 +50,8 @@ export function readFixture(
     | "evolved"
     | "vo-collection-base"
     | "vo-collection-evolved"
+    | "child-tenant-base"
+    | "child-tenant-owned"
     | "childless-tph-base"
     | "instance-tenant-base"
     | "instance-tenant-owned"
