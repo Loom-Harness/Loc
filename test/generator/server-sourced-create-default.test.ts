@@ -71,9 +71,11 @@ describe("server-sourced create-path defaults — Hono", () => {
     expect(routes).toMatch(
       /ownerId:\s*z\.string\(\)\.refine\(\(s: string\) => !s\.includes\("\\u0000"\)\)\.optional\(\)/,
     );
-    // The create handler binds the principal.
+    // The route binds the principal ahead of the record.
     const api = apiRoutesOf(files);
-    expect(api).toMatch(/const currentUser = .*get\("currentUser"\)/);
+    expect(api).toMatch(
+      /const work = requestWork\(c\);\n\s*const currentUser = work\.caller\.user;/,
+    );
     expect(api).toMatch(
       /const cmd = \{[^}]*ownerId: requestBody\.ownerId !== undefined \? requestBody\.ownerId : currentUser\.tenantId[^}]*\};/,
     );

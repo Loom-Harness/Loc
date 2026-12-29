@@ -51,10 +51,3 @@ export function serverDefaultedFields<F extends RequestFieldWithDefault>(
       f.default !== undefined && isServerSourcedDefault(f.default),
   );
 }
-
-/** Whether filling a request's server-sourced defaults reads the principal, so
- *  the door binds `currentUser` before it builds the request (a bare `now()`
- *  needs no principal). */
-export function serverDefaultsReadPrincipal(fields: readonly RequestFieldWithDefault[]): boolean {
-  return serverDefaultedFields(fields).some((f) => exprUsesCurrentUser(f.default));
-}

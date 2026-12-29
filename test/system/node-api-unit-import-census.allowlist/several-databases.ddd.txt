@@ -1,4 +1,0 @@
-several-databases.ddd shop/shop-api/routes.ts repository billing/bill.repository
-several-databases.ddd shop/shop-api/routes.ts repository billing/hold.repository
-several-databases.ddd shop/shop-api/routes.ts repository sales/deadLetter.repository
-several-databases.ddd shop/shop-api/routes.ts repository sales/order.repository

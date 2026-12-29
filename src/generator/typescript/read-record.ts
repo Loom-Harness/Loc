@@ -28,12 +28,14 @@ import {
   type GatheredRecord,
   type GatheredRow,
   memberKey,
+  type RecordedRow,
   recordedPart,
   recordedRow,
   recordedState,
   recordedStream,
   type StateShape,
 } from "../../ir/plan/disclosures.js";
+import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import {
   hasReadObservers,
   type ReadObserverReach,
@@ -58,6 +60,7 @@ import {
 } from "../../ir/util/response-wire.js";
 import { tenantField } from "../../ir/util/tenant-field.js";
 import { walkStmtsDeep } from "../../ir/util/walk.js";
+import { storedEventField } from "../../util/builtin-aggregates.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { lines } from "../../util/code-builder.js";
 import { nestedKey, upperFirst } from "../../util/naming.js";
@@ -70,7 +73,7 @@ import { STORE_WORK } from "./open-repository.js";
 import { domainTypeRef, renderModuleExpr } from "./render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "./render-stmt.js";
 import { maskPasses } from "./repository-wire-builder.js";
-import { T } from "./ts-symbols.js";
+import { T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 const kit = (name: string): string => ref(tsNamed(NODE_MODULES.recordingReads, name));
@@ -144,6 +147,9 @@ export function servedRowLines(
 ): string[] {
   const row = recordedRow(agg, ctx);
   if (!row) return [];
+  const letter = storedEventField(agg);
+  if (letter !== undefined)
+    return servedLetterLines(agg, ctx, row, `${root}.${N.prop(letter)}`, root);
   const tenant = auditRowTenant(agg);
   const plan = responseMaskPlan(ctx.payloads, agg, agg.parts);
   const disclosed = row.fields.flatMap((f) =>
@@ -161,6 +167,59 @@ export function servedRowLines(
       tenant &&
       (tenant.kind === "self" ? `${root}.id as string` : `${root}.${N.prop(tenant.field)}`),
   });
+}
+
+/** The statements that name a dead letter `root` for the tagged fields its `payload`
+ *  shows.  The read has redacted that already: a value still there was shown, and one
+ *  that is not counts where the caller passes its mask, as an empty field does. */
+function servedLetterLines(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+  row: RecordedRow,
+  payload: string,
+  root: string,
+): string[] {
+  const id = `${root}.id as string`;
+  const self = `[${JSON.stringify(agg.name)}, ${id}]`;
+  const masks = eventPayloadMasks(ctx);
+  const maskOf = (f: DisclosedField): ExprIR | undefined =>
+    masks.find((m) => m.event === f.event)?.fields.find((x) => x.name === f.members[0])?.pred;
+  const tenant = auditRowTenant(agg);
+  const usesCaller = row.fields.some((f) => maskOf(f) !== undefined);
+  return [
+    `  const event = ${payload} as Readonly<Record<string, unknown>>;`,
+    ...(usesCaller
+      ? [
+          `  let currentUser: ${TT.User} | null = null;`,
+          `  try { currentUser = ${T.requireCurrentUser}(); } catch { currentUser = null; }`,
+        ]
+      : []),
+    ...addRow(ctx, {
+      shape: JSON.stringify(agg.name),
+      id,
+      fields: responseWireFor(ctx.payloads, agg).map((f) => JSON.stringify(f.name)),
+      disclosed: row.fields.map((f) => {
+        const mask = maskOf(f);
+        const shown = mask ? ` && (event.${f.members[0]} != null || (${maskPasses(mask)}))` : "";
+        return where(
+          `event.type === ${JSON.stringify(f.event)}${shown}`,
+          disclosedItem(
+            f,
+            subjectOf(
+              f,
+              self,
+              (m) =>
+                m.through === undefined
+                  ? `event.${m.field}`
+                  : `(event.${m.through} as Record<string, unknown> | null)?.${m.field}`,
+              () => true,
+            ),
+          ),
+        );
+      }),
+      tenant: tenant?.kind === "column" ? `${root}.${N.prop(tenant.field)}` : undefined,
+    }),
+  ];
 }
 
 /** The parts of one `ServedRow`, as expressions. */
@@ -304,8 +363,8 @@ export function servedEventLines(
     id,
     fields: fields.map((f) => where(at.passes(f), JSON.stringify(f))),
     disclosed: row.fields
-      .filter((f) => f.owner === event.name)
-      .map((f) => where(at.passes(f.field), disclosedItem(f, of(f)))),
+      .filter((f) => f.event === event.name)
+      .map((f) => where(at.passes(f.members[0]!), disclosedItem(f, of(f)))),
     tenant: tenant && (tenant.kind === "self" ? id : `${at.row}.${N.prop(tenant.field)}`),
   });
 }
@@ -667,7 +726,7 @@ function emits(o: ReadObserverIR): boolean {
 }
 
 function observerLines(
-  { observer, event, shapes }: ReadObserverReach,
+  { observer, event, shapes, except }: ReadObserverReach,
   owner: string | undefined,
 ): string[] {
   const stmts = renderTsStatements(
@@ -686,7 +745,9 @@ function observerLines(
       : `for (const group of ${kit("bySubject")}(row${observer.tags ? `, ${JSON.stringify(observer.tags)}` : ""})) {\n  const served = { shape: row.shape, id: row.id, ...group };`;
   const only =
     shapes === "every"
-      ? ""
+      ? except.length > 0
+        ? `if (${except.map((s) => `row.shape !== ${JSON.stringify(s)}`).join(" && ")}) `
+        : ""
       : `if (${shapes.map((s) => `row.shape === ${JSON.stringify(s)}`).join(" || ")}) `;
   return [`${only}${head}`, ...guarded, "}"].join("\n").split("\n");
 }

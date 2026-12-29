@@ -1,4 +1,0 @@
-tenant-source.ddd d/people-api/routes.ts repository directory/org.repository
-tenant-source.ddd d/people-api/routes.ts repository people/member.repository
-tenant-source.ddd d/people-api/routes.ts repository people/memberErasure.repository
-tenant-source.ddd d/people-api/routes.ts repository people/note.repository

@@ -1,1 +1,0 @@
-exists-gate-in-transaction.ddd d/desks-api/routes.ts repository desks/seat.repository

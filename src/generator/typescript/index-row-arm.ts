@@ -9,8 +9,8 @@ export function indexRowTooLargeArm(named: string): string[] {
   const status = wireStatus("field-invalid");
   const detail = "A value is too long for a unique or indexed field.";
   return [
-    `    if (err && typeof err === "object" && ((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "54000") {`,
-    `      ${renderHonoLogCall("domainError", `${named}message: (err as { message: string }).message, status: ${status}`)}`,
+    `    if (${T.sqlState}(err) === "54000") {`,
+    `      ${renderHonoLogCall("domainError", `${named}message: err.message, status: ${status}`)}`,
     `      return ${T.answerProblem}(c, ${status}, ${T.frameworkProblemFields}(${status}, ${JSON.stringify(detail)}), { "x-request-id": traceId });`,
     "    }",
   ];

@@ -18,16 +18,18 @@ import {
 } from "../../../generator/_persistence/membership-sql.js";
 import { PG_UNIQUE_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
 import { tsTableConst } from "../../../generator/_symbols/plan.js";
+import { renderCacheEvict } from "../../../generator/typescript/emit/by-id-cache.js";
 import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
 import { barrel } from "../../../generator/typescript/layout.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
 import { seatFills } from "../../../ir/plan/test-members.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
+import { columnNamed } from "../../../ir/util/column-name.js";
 import { revokedSinceInviteSql } from "../../../ir/util/membership-aggregate.js";
 import { lines } from "../../../util/code-builder.js";
-import { snake } from "../../../util/naming.js";
 
 export interface MembershipsStoreOptions {
   readonly sys: SystemIR;
@@ -37,6 +39,8 @@ export interface MembershipsStoreOptions {
   readonly admits: boolean;
   /** The model's tests seat members (`seatMember`, behind the test reset). */
   readonly seats: boolean;
+  /** The membership's by-id read is cached: a claim is a write past its repository. */
+  readonly cached?: CachedByIdRead;
 }
 
 export function renderMembershipsStore(o: MembershipsStoreOptions): string {
@@ -51,8 +55,7 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
   // active-row unique index refuses the second claim, which is then done.
   const unlessClaimed = [
     ".catch((err: unknown) => {",
-    "          const e = err as { code?: string; cause?: { code?: string } };",
-    `          if ((e.code ?? e.cause?.code) !== "${PG_UNIQUE_VIOLATION}") throw err;`,
+    `          if (${T.sqlState}(err) !== "${PG_UNIQUE_VIOLATION}") throw err;`,
     "        });",
   ];
   const invited = JSON.stringify(b.invitedValue);
@@ -112,6 +115,7 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
     `        held.add(${tenantOf});`,
     `        ${claim}${unlessClaimed[0]}`,
     ...unlessClaimed.slice(1),
+    ...(o.cached ? [`        await ${renderCacheEvict(o.cached, "invite.id")};`] : []),
     "      }",
     "    },",
     "  };",
@@ -131,7 +135,7 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
 function renderSeatMember(o: MembershipsStoreOptions): string[] {
   const { plan, usingMikro } = o;
   const table = membershipTable(o.sys, plan);
-  const q = (field: string): string => `"${snake(field)}"`;
+  const q = (field: string): string => `"${columnNamed(plan.aggregate.fields, field)}"`;
   const seat = seatFills(plan);
   const fills = "fills" in seat ? seat.fills : [];
   const inserted: [string, string][] = [

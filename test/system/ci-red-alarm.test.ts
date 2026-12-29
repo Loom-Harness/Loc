@@ -244,6 +244,20 @@ describe("the catch-up", () => {
     expect(gh.text("ci-red")).toBe("");
   });
 
+  it("ignores a failure from before the window, and lets the issue close", async () => {
+    const day = 24 * 60;
+    const old = finished("Conformance parity (per-PR)", "failure", [bad("parity")], 15 * day);
+    const gh = repo([green, old], [{ body: `[run](${old.html_url})` }]);
+    await alarm("recovered", green, { call: gh.call, now: NOW });
+    expect(gh.text("ci-red").split(old.html_url)).toHaveLength(2);
+    expect(gh.all[0]!.state).toBe("closed");
+    // A weekly gate's last run still counts.
+    const weekly = finished("Quality delta (weekly)", "failure", [bad("delta")], 8 * day);
+    const other = repo([green, weekly]);
+    await alarm("recovered", green, { call: other.call, now: NOW });
+    expect(other.text("ci-red")).toContain(weekly.html_url);
+  });
+
   it("leaves out the sweeps that are no signal about main", async () => {
     const sweep = { ...finished("PR gate", "failure"), path: ".github/workflows/pr-gate.yml" };
     const gh = repo([green, sweep]);

@@ -8,6 +8,7 @@ import { renderCsExpr } from "../../../src/generator/dotnet/render-expr.js";
 import { renderExpr as renderEx } from "../../../src/generator/elixir/render-expr.js";
 import { renderJavaExpr } from "../../../src/generator/java/render-expr.js";
 import { renderPyExpr } from "../../../src/generator/python/render-expr.js";
+import { renderIntegers } from "../../../src/generator/typescript/numeric-codec.js";
 import { renderModuleExpr } from "../../../src/generator/typescript/render-expr.js";
 import type { ExprIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
 import { wireCode, wireRejection } from "../../../src/ir/util/wire-policy.js";
@@ -69,14 +70,14 @@ describe("checked integer arithmetic (RS-48)", () => {
   });
 
   it("node range-checks int32 and int64, throwing DomainError", () => {
-    const sum = spellMarkers(renderModuleExpr(intSum));
-    expect(sum).toContain("(stock + n)");
-    expect(sum).toContain("__v < -2147483648 || __v > 2147483647");
-    expect(sum).toContain("throw DomainError.arithmeticOverflow()");
-    expect(renderModuleExpr(longProduct)).toContain(
-      "__v < -9223372036854775808n || __v > 9223372036854775807n",
+    expect(spellMarkers(renderModuleExpr(intSum))).toBe("checkedInt(stock + n)");
+    expect(spellMarkers(renderModuleExpr(longProduct))).toBe("checkedLong(a * b)");
+    expect(spellMarkers(renderModuleExpr(intNeg))).toBe("checkedInt(-n)");
+    const kernel = spellMarkers(renderIntegers(new Set(["checkedInt", "checkedLong"])));
+    expect(kernel).toContain("if (value < -2147483648 || value > 2147483647) throw DomainError");
+    expect(kernel).toContain(
+      "if (value < -9223372036854775808n || value > 9223372036854775807n) throw",
     );
-    expect(renderModuleExpr(intNeg)).toContain("(-n)");
     expect(renderModuleExpr(lit("1"))).toBe("1");
   });
 

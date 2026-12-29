@@ -37,6 +37,8 @@ export const OUTBOX_RELAY = {
   maxBackoffMs: 30_000,
   /** Failed passes past which the delay stops doubling. */
   maxBackoffDoublings: 6,
+  /** How long a row waits that its broker has no queue for (`platform: node`). */
+  unroutedRetryMs: 5_000,
   /** How a pass claims its batch: it takes the pending rows inside one
    *  transaction with this lock, skipping rows another relay holds, and marks
    *  them before it commits — so competing relays (replicas of one
@@ -62,6 +64,11 @@ export function relayBackoffMs(failures: number): number {
 export const CHANNEL_CONSUMER = {
   maxAttempts: 5,
 } as const;
+
+/** How long the node publisher waits for RabbitMQ to confirm that it holds a message.
+ *  One that is not confirmed in time counts as unpublished: it is sent again, and the
+ *  consumer's inbox drops the copy. */
+export const RABBIT_CONFIRM_TIMEOUT_MS = 10_000;
 
 /** The flags of every RabbitMQ exchange and queue Loom declares, on every
  *  backend and in the broker's boot-time definitions.  A redeclare whose flags

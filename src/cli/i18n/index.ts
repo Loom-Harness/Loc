@@ -93,6 +93,8 @@ export async function runI18nExtract(
 
 /** The key of a named rule's message, `<Ctx>.<Type>.rule.<name>`. */
 const RULE_KEY = /\.rule\.[^.]+$/;
+/** A declared `error`'s message: `<Ctx>.<Error>.message`. */
+const ERROR_KEY = /^[^.]+\.[^.]+\.message$/;
 
 const NO_STATE = { review: new Map<string, Record<string, ReviewEntry>>(), stale: new Map() };
 
@@ -514,6 +516,15 @@ export async function runI18nCheck(
       `  ${byName.length} rule(s) whose message is their name; say what is wrong in ${relPath(path.join(localesDir(file, options), sourceLocale))}/:`,
     );
     for (const k of byName.sort()) console.log(`      ${k}: ${JSON.stringify(source[k])}`);
+  }
+  // Not a finding either: a name is a fair sentence for an error that says no
+  // more, but one with data leaves it out.
+  const namedErrors = Object.keys(source).filter((k) => ERROR_KEY.test(k) && !(k in overrides));
+  if (namedErrors.length > 0) {
+    console.log(
+      `  ${namedErrors.length} error(s) whose message is their name; a message may show the error's fields, as in "Only {left} left":`,
+    );
+    for (const k of namedErrors.sort()) console.log(`      ${k}: ${JSON.stringify(source[k])}`);
   }
   if (tree.locales.length === 0 && staleOverrides.length === 0 && !sourceHasIssues) {
     console.log("No locale files to check.");

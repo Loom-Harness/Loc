@@ -94,13 +94,37 @@ describe("auth block — parsing & lowering", () => {
 
   // Their access tokens cannot pass the verifier, so every sign-in would be 401.
   it("refuses a provider whose access token no server can check", async () => {
-    for (const [provider, why] of [
-      ["google", "a Google access token is opaque"],
-      ["cognito", "carries no `aud` claim"],
-    ] as const) {
-      const { errors } = await parseModel(system(`auth { provider: ${provider} }`));
-      expect(errors, provider).toHaveLength(1);
-      expect(errors[0]).toContain(why);
+    const { errors } = await parseModel(system("auth { provider: google }"));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("a Google access token is opaque");
+  });
+
+  it("names the claim that carries the audience: `aud`, the provider's, or the one written", async () => {
+    const oidc = async (body: string) => {
+      const { model, errors } = await parseModel(system(`auth { ${body} }`));
+      expect(errors).toEqual([]);
+      return lowerModel(model).systems[0]!.auth!.oidc;
+    };
+    const standard = await oidc("provider: keycloak");
+    expect(standard.audienceClaim).toBe("aud");
+    expect(standard.tokenUse).toBeUndefined();
+    const cognito = await oidc("provider: cognito");
+    expect(cognito.audienceClaim).toBe("client_id");
+    expect(cognito.tokenUse).toBe("access");
+    // The value checked there is the same required one.
+    expect(cognito.audience).toEqual({ kind: "env", env: "OIDC_AUDIENCE" });
+    expect((await oidc('provider: custom oidc { audienceClaim: "cid" }')).audienceClaim).toBe(
+      "cid",
+    );
+  });
+
+  it("refuses an `audienceClaim` that names no claim", async () => {
+    for (const claim of ["", "client id"]) {
+      const { errors } = await parseModel(
+        system(`auth { provider: custom oidc { audienceClaim: "${claim}" } }`),
+      );
+      expect(errors, claim).toHaveLength(1);
+      expect(errors[0]).toContain("names no claim");
     }
   });
 

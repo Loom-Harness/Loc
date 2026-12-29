@@ -1,2 +1,0 @@
-member-named-to-json.ddd d/claims-api/routes.ts repository claiming/claim.repository
-member-named-to-json.ddd d/claims-api/routes.ts repository claiming/note.repository

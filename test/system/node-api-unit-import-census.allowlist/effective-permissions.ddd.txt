@@ -1,4 +1,0 @@
-effective-permissions.ddd d/perms-api/routes.ts repository directory/org.repository
-effective-permissions.ddd d/perms-api/routes.ts repository sales/member.repository
-effective-permissions.ddd d/perms-api/routes.ts repository sales/memberErasure.repository
-effective-permissions.ddd d/perms-api/routes.ts repository sales/order.repository

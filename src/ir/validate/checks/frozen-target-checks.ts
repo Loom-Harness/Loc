@@ -21,6 +21,7 @@ import {
   PACK_FAMILY_FACTS,
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
+import { AUDIENCE_CLAIM } from "../../../util/auth-providers.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
 import { upperFirst } from "../../../util/naming.js";
@@ -101,6 +102,7 @@ import type { OriginRef } from "../../types/origin.js";
 import { awaitedCallsOf, awaitingHosts } from "../../util/awaited-calls.js";
 import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
+import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { isListPlusItem } from "../../util/collection-op-site.js";
 import { registryContextName } from "../../util/current-tenant.js";
@@ -110,6 +112,7 @@ import { requestRecordFor } from "../../util/handler-contracts.js";
 import { chainsJoins } from "../../util/join-read.js";
 import { hasListMembership } from "../../util/list-membership.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
+import { createBodyWrites } from "../../util/op-gates.js";
 import { pagedRowRead, pagingControls, returnedListRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
 import { handlesVisitors } from "../../util/principal-presence.js";
@@ -326,6 +329,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           ];
     },
   },
+  "arg:chartLabel@ui": {
+    label: "`Chart`'s `label:`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && expr.name === "Chart" && expr.argNames?.includes("label"))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
   "arg:createFormThen@ui": {
     label: "`CreateForm`'s `then:`",
     ui: (ui) => {
@@ -377,6 +391,16 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         });
       });
       return uses;
+    },
+  },
+  "auth:audienceClaim@system": {
+    label: "an audience in another access-token claim than `aud`",
+    // Every context of the deployable is asked; the setting is the system's.
+    backend: (ctx, sys, d) => {
+      const oidc = sys.auth?.oidc;
+      if (!d.auth?.required || !oidc || oidc.audienceClaim === AUDIENCE_CLAIM) return [];
+      if (d.contextNames[0] !== ctx.name) return [];
+      return [{ what: `the \`auth\` block ('${oidc.audienceClaim}')`, source: sys.name }];
     },
   },
   "binding:send@route": {
@@ -1668,38 +1692,38 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "`with` blocks",
     backend: (ctx) => {
       const uses: ConstructUse[] = [];
-      const bodies = [
-        ...(ctx.workflows ?? []).flatMap((wf) => [
-          ...wf.creates.map((c) => ({
-            what: `workflow '${wf.name}'`,
-            source: `${ctx.name}/${wf.name}`,
-            origin: wf.origin,
-            s: c.statements,
-          })),
-          ...(wf.subscriptions ?? []).map((on) => ({
-            what: `workflow '${wf.name}'`,
-            source: `${ctx.name}/${wf.name}`,
-            origin: wf.origin,
-            s: on.statements,
-          })),
-        ]),
-        ...(ctx.commandHandlers ?? []).map((h) => ({
-          what: `commandHandler '${h.name}'`,
-          source: `${ctx.name}/${h.name}`,
-          origin: undefined,
-          s: h.statements,
-        })),
-      ];
-      for (const b of bodies) {
-        for (const top of b.s) {
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        const kind =
+          b.workflow !== undefined
+            ? "workflow"
+            : b.kind === "query-handler"
+              ? "queryHandler"
+              : "commandHandler";
+        for (const top of b.stmts) {
           walkWorkflowStmtsDeep(top, (st) => {
             if (st.kind === "with-tenant" || st.kind === "with-user")
-              uses.push({ what: b.what, source: b.source, origin: b.origin });
+              uses.push({
+                what: `${kind} '${entryName(b)}'`,
+                source: `${ctx.name}/${entryName(b)}`,
+                origin: b.workflow?.origin,
+              });
           });
         }
-      }
+      });
       return uses;
     },
+  },
+  "stmt:write@createBody": {
+    label: "a `create` body that changes the new row",
+    backend: (ctx) =>
+      ctx.aggregates
+        .filter((a) => createBodyWrites(a).length > 0)
+        .map((a) => ({
+          what: `'${ctx.name}.${a.name}.create'`,
+          source: `${ctx.name}/${a.name}`,
+          origin: canonicalCreate(a)?.origin ?? a.origin,
+        })),
   },
   "storage:severalDatabases@deployable": {
     label: "a deployable that keeps state in more than one Postgres database",

@@ -1,5 +1,0 @@
-tenancy-hierarchy.ddd d/books-api/routes.ts repository books/account.repository
-tenancy-hierarchy.ddd d/books-api/routes.ts repository books/entry.repository
-tenancy-hierarchy.ddd d/books-api/routes.ts repository books/memo.repository
-tenancy-hierarchy.ddd d/books-api/routes.ts repository books/note.repository
-tenancy-hierarchy.ddd d/books-api/routes.ts repository directory/org.repository

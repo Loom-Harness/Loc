@@ -12,8 +12,9 @@
 // A value-object COLLECTION is not flattened here: it is a child table keyed by
 // `(parent_fk, ordinal)` (`valueCollectionsFor`, `ir/util/value-collections.ts`).
 
-import { nestedKey, snake } from "../../util/naming.js";
+import { nestedKey } from "../../util/naming.js";
 import type { TypeIR } from "../types/loom-ir.js";
+import { columnOf, leafColumn } from "../util/column-name.js";
 import {
   findValueObjectInScope,
   type ScopeEnum,
@@ -64,7 +65,7 @@ export function isFlattenedValueObject(t: TypeIR, scope: ValueObjectScope): bool
  *  columns of a value-object collection's child table, which carry no field
  *  prefix (`street`, `geo_lat`). */
 export function voLeaves(prop: string, t: TypeIR, scope: ValueObjectScope): VoLeaf[] {
-  return leavesOf(prop, snake(prop), t, scope);
+  return leavesOf(prop, prop ? columnOf({ name: prop, type: t }) : "", t, scope);
 }
 
 function leavesOf(prop: string, column: string, t: TypeIR, scope: ValueObjectScope): VoLeaf[] {
@@ -76,7 +77,7 @@ function leavesOf(prop: string, column: string, t: TypeIR, scope: ValueObjectSco
     const { inner: fi, optional: fo } = unwrap(f.type);
     const selfOptional = fo || !!f.optional;
     const childProp = prop ? nestedKey(prop, f.name) : f.name;
-    const childColumn = column ? `${column}_${snake(f.name)}` : snake(f.name);
+    const childColumn = leafColumn(column, f);
     const nested = leavesOf(childProp, childColumn, fi, scope);
     if (nested.length > 0) {
       return nested.map((l) => ({

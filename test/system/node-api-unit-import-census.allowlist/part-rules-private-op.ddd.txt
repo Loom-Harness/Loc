@@ -1,1 +1,0 @@
-part-rules-private-op.ddd d/billing-api/routes.ts repository billing/invoice.repository

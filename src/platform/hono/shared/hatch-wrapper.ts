@@ -20,10 +20,12 @@ import {
   repoPortRef,
 } from "../../../generator/typescript/repository-port-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { widenedReadsOf } from "../../../ir/plan/cross-tenant-writes.js";
 import { bodyRaisedFilePaths } from "../../../ir/plan/file-columns.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import type { HandlerHatch } from "../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../ir/plan/load-scope.js";
+import { queryMethodName } from "../../../ir/plan/query-method.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
@@ -156,7 +158,7 @@ export function renderHatchWrapper(
             ...inTransaction({
               pad: "      ",
               body: [
-                ...callLines(hatch, env, "        "),
+                ...callLines(hatch, ctx, env, "        "),
                 `        if (${errorTest(declaredErrors)}) throw __rollback;`,
                 ...recorded("        "),
                 ...raised("        "),
@@ -169,13 +171,13 @@ export function renderHatchWrapper(
           out.push(`    }`);
         } else if (inTx) {
           const body = [
-            ...callLines(hatch, env, "      "),
+            ...callLines(hatch, ctx, env, "      "),
             ...recorded("      "),
             ...raised("      "),
           ];
           out.push(...inTransaction({ pad: "    ", body, level }));
         } else {
-          out.push(...callLines(hatch, env, "    "));
+          out.push(...callLines(hatch, ctx, env, "    "));
         }
         // Nothing was committed or announced for a declared error; answer it.
         if (failing) {
@@ -246,11 +248,23 @@ function nothingReturned(hatch: HandlerHatch, promised: string, pad: string): st
 }
 
 /** The log event, the span and the call, at `pad`. */
-function callLines(hatch: HandlerHatch, env: HatchWrapperEnv, pad: string): string[] {
+function callLines(
+  hatch: HandlerHatch,
+  ctx: BoundedContextIR,
+  env: HatchWrapperEnv,
+  pad: string,
+): string[] {
   const owner = JSON.stringify(hatch.owner);
-  const repos = hatch.ctx.repositories.map(
-    (r) => `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${openOnWork(repositoryRef(r.aggName), WORK)}`,
-  );
+  const repos = hatch.ctx.repositories.map((r) => {
+    const opened = openOnWork(repositoryRef(r.aggName), WORK);
+    const { finds, retrievals } = widenedReadsOf(ctx, r.aggName);
+    const widened = [...finds, ...retrievals.map((name) => queryMethodName(ctx, name))];
+    const held =
+      widened.length === 0
+        ? opened
+        : `${T.widenedFirst}(${WORK}, ${opened}, ${JSON.stringify(widened)})`;
+    return `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${held}`;
+  });
   // Typed locals rather than literals in the call: a body that declares its
   // own, narrower type for either argument still accepts a member the model
   // has added since (TypeScript rejects an excess property only on a literal).

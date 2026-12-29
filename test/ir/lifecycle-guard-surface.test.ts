@@ -15,10 +15,9 @@
 // only assume what a check has already made true.
 //
 // The two actions differ, and the difference is not cosmetic:
-//   create  — `currentUser` only.  No instance exists until the factory runs,
-//             and the emitted POST takes the FIELD-DERIVED create input rather
-//             than the declared parameter list, so a `param` ref has no wire
-//             slot to be read from either.
+//   create  — `currentUser` and what the request carries: the create-input
+//             fields and the parameters that name none.  No instance exists
+//             until the factory runs.
 //   destroy — `currentUser` plus `this`, because the route already loads the
 //             row for its 404 probe.  `param` stays out: a DELETE has no body.
 //
@@ -326,16 +325,15 @@ describe("a lifecycle `requires` may only read what the gate can see", () => {
     expect(codes).toContain("loom.target-unsupported");
   });
 
-  it("rejects a CREATE guard reading a declared parameter", async () => {
-    // The parameter list never reaches the wire — the create input is derived
-    // from the FIELD set — so there is nowhere to read the value from.
+  it("allows a CREATE guard reading a parameter that names no field", async () => {
+    // The guard's read puts the parameter on the request, where it is read from.
     expect(
       await codesFor(`
       aggregate Order {
         code: string
         create(code: string, qty: int) requires currentUser.role == admin && qty > 0 { }
       }`),
-    ).toContain(CODE);
+    ).not.toContain(CODE);
   });
 
   it("rejects a DESTROY guard reading a parameter — a DELETE carries no body", async () => {

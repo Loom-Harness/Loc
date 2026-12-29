@@ -20,7 +20,7 @@ import {
   localizedPositionalTranslation,
 } from "../i18n-emit.js";
 import { isReferencePair } from "../reference-pair.js";
-import { registerI18nImport, renderPrimitive } from "../render-primitive.js";
+import { addImport, registerI18nImport, renderPrimitive } from "../render-primitive.js";
 import {
   actionRefArg,
   boolNamed,
@@ -514,14 +514,15 @@ function emitColumn(
         field,
         sortKey: sortRefs.sortKeyRef,
         sortDir: sortRefs.sortDirRef,
-        ...(isReferencePair(ctx) ? { quietArrow: true } : {}),
+        ...(isReferencePair(ctx) ? { asComponent: true } : {}),
       });
       headerMarkup = true;
       // The header cell states the order; the arrow only draws it.
       if (isReferencePair(ctx)) {
         const key = ctx.target.renderStateRead(sortRefs.sortKeyRef, "template");
         const dir = ctx.target.renderStateRead(sortRefs.sortDirRef, "template");
-        ariaSortAttr = ` aria-sort={ ${key} === ${JSON.stringify(field)} ? (${dir} === "asc" ? "ascending" : "descending") : "none" }`;
+        ariaSortAttr = ` aria-sort={ariaSort(${JSON.stringify(field)}, ${key}, ${dir})}`;
+        addImport(ctx, "../lib/sort-header", "SortHeader", "ariaSort");
       }
     }
   }

@@ -205,9 +205,10 @@ if bypass_path?(conn.request_path), do: conn, else:
 
 `auth { … }` is a system-scope sibling of `user`: the user block declares the claim *shape*, this declares *who issues* the token and how its claims map onto that shape. It generates a real verifier (filling the per-backend seam) plus the redirect handshake. At most one per system (`loom.duplicate-auth-block`), and only alongside a `user` block (`loom.auth-without-user`).
 
-- `provider:` — `keycloak`, `auth0`, `okta`, `zitadel`, `entra`, `microsoft`, or `custom` for any other ([what to set at each](../auth.md#token-audience-aud)). **`auth { provider: keycloak }` is a whole block:** what it leaves out is read from `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_AUDIENCE`, and a server without the issuer or the audience stops at boot, naming the variable ([`../auth.md`](../auth.md#required-auth-settings-at-boot)). An unknown name is `loom.auth-unknown-provider`. `google` and `cognito` are `loom.auth-provider-unsupported`: a server cannot check their access tokens. A block with no `provider:` writes its own `oidc { issuer, clientId }` (`loom.auth-missing-issuer`, `loom.auth-missing-client-id`).
-- `oidc { issuer, clientId, clientSecret, audience, scopes: […] }` — each value is a `"literal"` or `env("VAR")`, so secrets never land in source. Written beside a `provider:`, it needs only the values that differ.
-  - **`audience:` is always checked.** The emitted verifier validates the signature (JWKS), the `issuer`, `exp` and `aud`, so a token the same issuer minted for a different client is refused with 401. A block that names no `audience:` reads it from `OIDC_AUDIENCE`, and a server without it stops at boot. `OIDC_AUDIENCE` also overrides a declared value. It does not default to `clientId`: what a provider puts in an access token's `aud` is the provider's configuration. See [`../auth.md`](../auth.md#token-audience-aud).
+- `provider:` — `keycloak`, `auth0`, `okta`, `zitadel`, `entra`, `microsoft`, `cognito`, or `custom` for any other ([what to set at each](../auth.md#token-audience-aud)). **`auth { provider: keycloak }` is a whole block:** what it leaves out is read from `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_AUDIENCE`, and a server without the issuer or the audience stops at boot, naming the variable ([`../auth.md`](../auth.md#required-auth-settings-at-boot)). An unknown name is `loom.auth-unknown-provider`. `google` is `loom.auth-provider-unsupported`: its access tokens are opaque, so a server cannot check them. A block with no `provider:` writes its own `oidc { issuer, clientId }` (`loom.auth-missing-issuer`, `loom.auth-missing-client-id`).
+- `oidc { issuer, clientId, clientSecret, audience, audienceClaim: "…", scopes: […] }` — each value but the claim's name and the scopes is a `"literal"` or `env("VAR")`, so secrets never land in source. Written beside a `provider:`, it needs only the values that differ.
+  - **`audience:` is always checked.** The emitted verifier validates the signature (JWKS), the `issuer`, `exp` and the audience, so a token the same issuer minted for a different client is refused with 401. A block that names no `audience:` reads it from `OIDC_AUDIENCE`, and a server without it stops at boot. `OIDC_AUDIENCE` also overrides a declared value. It does not default to `clientId`: what a provider puts in an access token's `aud` is the provider's configuration. See [`../auth.md`](../auth.md#token-audience-aud).
+  - **`audienceClaim: "client_id"`** names the access-token claim that carries the audience, for a provider that does not use `aud`; a name with a space, or an empty one, is `loom.auth-audience-claim-invalid`. `provider: cognito` sets it by itself. Only node checks it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
 - `enforcement: denyByDefault | opt` (default `denyByDefault` — an `auth` block that names no `enforcement:` is deny-by-default; write `enforcement: opt` for the opt-in posture — see [`requires`](#requires--the-authorization-gate-http-403)).
 - `claims: { field: "dotted.claim.path" }` — maps an IdP claim path onto a `user` field; an unknown target field is `loom.auth-unknown-claim-field`. A field with no mapping reads the claim of its own name.
   - **A claim that is a list needs a list field.** Keycloak's `realm_access.roles` and `resource_access.<client>.roles`, and the standard `amr`, are always lists, so reading one into a field of a single value is refused (`loom.auth-claim-is-list`): declare it `string[]` and ask `.contains(…)`. Any other claim called `roles` or `groups` is a warning (`loom.auth-claim-may-be-list`), because a provider can be set up to send one value there.
@@ -877,7 +878,7 @@ system Shop {
 ```
 
 ```ts
-// node: host/workflows.ts — the reactor the dispatcher runs on OrgFounded
+// node: <context>/<workflow>.workflow.ts — the reactor the dispatcher runs on OrgFounded
 if (e.owner !== null) {
   await runInOrg(e.tenant, { site: "People" }, async (currentUser) => {
     const invite = Member.create({ email: e.owner, role: "admin" });
@@ -1012,17 +1013,15 @@ Redaction lands at the **response boundary** — every read route and explicit q
 ::: tabs backend
 == node
 ```ts
-// <context>/ticket.repository.ts
-toWireMasked(root: Ticket, currentUser: User | null): unknown {
-  const wire = this.toWire(root) as Record<string, unknown>;
-  if (!(currentUser !== null && ((currentUser.permissions).includes("support.salaryUnmask")))) wire.salary = null;
-  return wire;
+// <context>/ticket.wire.ts
+export function ticketWire(ticket: ReadOnlyTicket, currentUser: User | null) {
+  return wire({ id: ticket.id as string, salary: currentUser !== null && ((currentUser.permissions).includes("support.salaryUnmask")) ? ticket.salary : null, … });
 }
 ```
 ```ts
 // <api>/ticket.routes.ts — every read route projects through it
 const viewer = c.get("currentUser") ?? null;
-return c.json(result.map((r) => repo.toWireMasked(r, viewer)), 200);
+return answer(c, wireList(result.map((r) => ticketWire(r, viewer))), 200);
 ```
 == python
 ```python
@@ -1116,7 +1115,7 @@ workflow closeOrder {
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts — the reaction binds the principal its sends run as
+// ord/closeOrder.workflow.ts — the reaction binds the principal its sends run as
 export async function closeOrderStartShipped(work: Work<StoreCaller>, e: Events.Shipped): Promise<void> {
   const currentUser = work.caller.user;           // the system: `reacting` opened the work
   // …
@@ -1385,8 +1384,8 @@ string("Ticket(" <> "id: " <> to_string(record.id) <> ", " <> "subject: " <> "'"
 | Two `auth` blocks / two `user` blocks / two fields same name | `loom.duplicate-auth-block` / `loom.duplicate-user-block` / `loom.user-duplicate-field` |
 | Unknown `provider:` / no `provider:` and no issuer / no `provider:` and no `clientId` / unknown `claims:` target | `loom.auth-unknown-provider` / `loom.auth-missing-issuer` / `loom.auth-missing-client-id` / `loom.auth-unknown-claim-field` |
 | a field of a single value reads a claim that is always a list / is usually one (warning) | `loom.auth-claim-is-list` / `loom.auth-claim-may-be-list` |
-| `provider: google` or `provider: cognito`: a server cannot check its access tokens | `loom.auth-provider-unsupported` |
-| `provider: google` or `provider: cognito`: a server cannot check its access tokens | `loom.auth-provider-unsupported` |
+| `provider: google`: a server cannot check its access tokens | `loom.auth-provider-unsupported` |
+| `audienceClaim:` that is empty or holds a space | `loom.auth-audience-claim-invalid` |
 | a frontend of an `auth: required` backend without `auth: ui` (warning) | `loom.auth-ui-missing` |
 | `auth: ui` on a backend / at an open target / on an unsupported framework | `loom.auth-ui-misplaced` / `loom.auth-ui-target-open` / `loom.auth-ui-unsupported-framework` |
 | Two permissions same name in one subdomain | `loom.duplicate-permission` |

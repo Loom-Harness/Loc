@@ -1,4 +1,0 @@
-row-rules-ignoring.ddd d/shop-api/routes.ts repository directory/org.repository
-row-rules-ignoring.ddd d/shop-api/routes.ts repository sales/memo.repository
-row-rules-ignoring.ddd d/shop-api/routes.ts repository sales/order.repository
-row-rules-ignoring.ddd d/shop-api/routes.ts repository sales/refund.repository

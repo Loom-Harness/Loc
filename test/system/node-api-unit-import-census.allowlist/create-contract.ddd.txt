@@ -1,1 +1,0 @@
-create-contract.ddd d/scheduling-api/routes.ts repository scheduling/appointment.repository

@@ -85,6 +85,16 @@ function storeRefused(leak: MaskedStore, source: string): LoomDiagnostic {
   };
 }
 
+/** Whether a declaration of `ctx` hides a field from some reader. */
+const hidesAField = (ctx: BoundedContextIR): boolean =>
+  [
+    ...ctx.valueObjects,
+    ...ctx.aggregates.flatMap((a) => [a, ...a.parts]),
+    ...ctx.events,
+    ...ctx.projections.map((p) => ({ fields: p.stateFields })),
+    ...ctx.workflows.map((w) => ({ fields: w.stateFields ?? [] })),
+  ].some((h) => h.fields.some((f) => fieldMask(f) || f.access === "secret"));
+
 /** A `migration` block that copies a masked value where its mask is lost. */
 export function validateMigrationMasks(loom: LoomModel, diags: LoomDiagnostic[]): void {
   const copies = migrationCopies(loom);
@@ -97,7 +107,8 @@ export function validateMaskSinks(
   sys: SystemIR | undefined,
   diags: LoomDiagnostic[],
 ): void {
-  for (const { unit, via, target, hidden } of unservedLineageInputs(ctx)) {
+  const contexts = contextsOf(sys, ctx);
+  for (const { unit, via, target, hidden } of unservedLineageInputs(ctx, contexts)) {
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
@@ -108,17 +119,9 @@ export function validateMaskSinks(
       source: `${ctx.name}/${unit}`,
     });
   }
-  const hides = [
-    ...ctx.valueObjects,
-    ...ctx.aggregates.flatMap((a) => [a, ...a.parts]),
-    ...ctx.events,
-    ...(ctx.siblingEvents ?? []),
-    ...ctx.projections.map((p) => ({ fields: p.stateFields })),
-    ...ctx.workflows.map((w) => ({ fields: w.stateFields ?? [] })),
-  ].some((h) => h.fields.some((f) => fieldMask(f) || f.access === "secret"));
-  // A row computed from a sibling context's masked field hides a value too.
-  if (!hides && !ctx.projections.some((p) => p.query?.rowMasks ?? p.query?.joinMasks)) return;
-  for (const { unit, via, exit, secret } of maskedAnswers(ctx)) {
+  // A body holds rows and events of the other contexts as well.
+  if (!contexts.some(hidesAField)) return;
+  for (const { unit, via, exit, secret } of maskedAnswers(ctx, contexts)) {
     const source = `${ctx.name}/${unit}`;
     if (secret) {
       diags.push({
@@ -142,7 +145,7 @@ export function validateMaskSinks(
       source,
     });
   }
-  for (const { owner, derived, via } of servedSecretDerived(ctx)) {
+  for (const { owner, derived, via } of servedSecretDerived(ctx, contexts)) {
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
@@ -150,8 +153,9 @@ export function validateMaskSinks(
       source: `${ctx.name}/${owner}.${derived}`,
     });
   }
-  for (const leak of maskedStores(ctx)) diags.push(storeRefused(leak, `${ctx.name}/${leak.unit}`));
-  for (const leak of maskedStateLoggedInClear(ctx, contextsOf(sys, ctx)).leaks) {
+  for (const leak of maskedStores(ctx, contexts))
+    diags.push(storeRefused(leak, `${ctx.name}/${leak.unit}`));
+  for (const leak of maskedStateLoggedInClear(ctx, contexts).leaks) {
     const { owner, field, event, eventField } = leak;
     const source = `${ctx.name}/${owner}`;
     if (leak.projection) {

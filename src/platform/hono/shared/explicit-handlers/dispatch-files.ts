@@ -13,7 +13,7 @@ import { emitRouteHandler } from "./route.js";
 import { type Handler, hasDispatchEntry } from "./shared.js";
 
 /** The handlers of `ctx` a record is dispatched to: the ones whose request
- *  record they are the one catcher of (a paged handler has no dispatch entry). */
+ *  record they are the one catcher of. */
 function dispatchedHandlers(ctx: EnrichedBoundedContextIR): Handler[] {
   return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].filter((h) =>
     hasDispatchEntry(h, ctx),
@@ -55,9 +55,9 @@ function contextDispatchBlocks(
   });
 }
 
-/** `http/<context>-dispatch.ts`: one `dispatch<Record>` per request record
+/** `<context>/dispatch.ts`: one `dispatch<Record>` per request record
  *  the context's handlers are the one catcher of, whether or not a route sends
- *  it, with the record's type.  Undefined when the context has none. */
+ *  it, and one `page<Record>` per paged query, each with the record's type.  Undefined when the context has none. */
 export function buildContextDispatchFile(
   ctx: EnrichedBoundedContextIR,
   hatchHost: HatchHost | undefined = undefined,
@@ -84,7 +84,7 @@ export function buildContextDispatchFile(
   return {
     path: contextFiles(ctx.name).dispatch,
     content: `${[...imports, ...body].join("\n")}\n`,
-    entries: blocks.map((b) => b.block),
+    entries: blocks.flatMap((b) => (b.block.paged ? [] : [b.block])),
   };
 }
 

@@ -1,5 +1,4 @@
 import { hasSavePreconditions, observerAppendTargets, observesAt } from "../../ir/plan/index.js";
-import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import type {
   EnrichedAggregateIR,
@@ -42,7 +41,6 @@ import {
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { rootProjection, saveMethod } from "./repository-save-builder.js";
-import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { rowTenantOf } from "./row-tenant.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
@@ -121,9 +119,7 @@ export function buildRepositoryFile(
   // Individual methods, hoisted so the same strings feed BOTH the class body
   // AND the derived repository PORT (audit S7 — the concrete `implements` a
   // domain-side `<Agg>RepositoryPort`; the members are extracted from these
-  // exact headers, so `implements` always type-checks).  `toWire` is
-  // presentation, not part of the repository contract, so it is excluded from
-  // the port.
+  // exact headers, so `implements` always type-checks).
   const findByIdM = findByIdMethod(agg, ctx, emitTrace, filterPred, actorTenant);
   const getByIdM = getByIdMethod(agg, ctx);
   // Bulk loader used by views that follow `X id` references in bind
@@ -148,12 +144,6 @@ export function buildRepositoryFile(
   const runMs = aggRetrievals.map((r) =>
     runMethod(agg, r, ctx, filterPred, undefined, actorTenant),
   );
-  const toWireM = toWireMethod(agg, ctx);
-  // Response-boundary read masking (`mask unless`): a sibling serializer that
-  // redacts masked fields per the caller.  Only for aggregates that declare a
-  // mask — a mask-free aggregate emits no `toWireMasked` and stays byte-identical.
-  const toWireMaskedM = aggregateWireMasked(agg) ? toWireMaskedMethod(agg, ctx) : "";
-
   // Render the class body first so the file's imports + `type Tx` can be
   // narrowed to what's actually referenced — keeps the generated header
   // free of dead names (Biome generated-code gate).
@@ -187,12 +177,6 @@ export function buildRepositoryFile(
     ...findMs.flatMap((m) => [m, ""]),
     ...viewFindMs.flatMap((m) => [m, ""]),
     ...runMs.flatMap((m) => [m, ""]),
-    // toWire — domain instance → wire DTO (plain object).  Used by the
-    // Hono routes layer to serialize responses; the shape mirrors the
-    // .NET <Agg>Response record so the cross-check sees identical specs.
-    toWireM,
-    "",
-    ...(toWireMaskedM ? [toWireMaskedM, ""] : []),
     `}`,
   );
 
@@ -297,7 +281,7 @@ function deleteObserve(
   return {
     before: [
       // The observers run on the class: a store may, on a row nobody else holds.
-      `    const persisted = (await this.${storedRowRead(agg, ctx)}(id)) as unknown as ${domainClassType(agg)} | null;`,
+      `    const persisted = (await ${storedRowRead(agg, ctx)}(id)) as unknown as ${domainClassType(agg)} | null;`,
     ],
     inTx: [
       `      if (persisted !== null) {`,
@@ -318,11 +302,6 @@ function deleteObserve(
     ],
   };
 }
-
-// ---------------------------------------------------------------------------
-// toWire — domain → wire DTO serializer (matches the routes-builder's
-// `<Agg>Response` zod schema; see routes-builder.ts).
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // findById — load root, load each part collection, hydrate

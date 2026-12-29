@@ -203,8 +203,12 @@ describe("toThrow(<kind>) — the emitted unit assertion pins the rung on all fi
       const pins = THROW_SITE_PINS[platform]!;
       // The rule text stays the MESSAGE (the HTTP `detail` reads it); the
       // rung rides right after it.
-      expect(domain).toContain(`"Finish work first", ${pins.precondition}`);
-      expect(domain).toContain(`"Work needs task", ${pins.invariant}`);
+      const [first, second] =
+        platform === "node"
+          ? ["Not met: finish work first", "Not met: work needs task"]
+          : ["Finish work first", "Work needs task"];
+      expect(domain).toContain(`"${first}", ${pins.precondition}`);
+      expect(domain).toContain(`"${second}", ${pins.invariant}`);
     });
   }
 });

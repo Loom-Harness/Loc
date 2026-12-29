@@ -81,6 +81,12 @@ async function visit(browser, origin, locale, principal, path, until) {
 
 const nbsp = (s) => s.replace(/[  ]/g, " ");
 
+/** The members of `seen` that are not as `want` says. */
+const expected = (seen, want) =>
+  Object.entries(want).flatMap(([k, w]) =>
+    JSON.stringify(seen[k]) === JSON.stringify(w) ? [] : [`${k}: ${JSON.stringify(seen[k])}, want ${JSON.stringify(w)}`],
+  );
+
 function probes(invoiceId) {
   const sawSession = (v) =>
     v.api.some((a) => a.path === "/api/auth/me" && a.status === 200)
@@ -175,6 +181,25 @@ function probes(invoiceId) {
       ],
     },
     {
+      name: "(f) options, chart names, the toast area, a rule and an error with data read the fr catalog",
+      principal: PRINCIPAL.admin,
+      path: "/invoices/desk",
+      until: (t) => /Petit|Size|Taille/.test(t),
+      desk: true,
+      check: (v) => [
+        ...sawSession(v),
+        ...expected(v.desk, {
+          options: ["Petit", "Grand"],
+          stored: "Large",
+          named: "Barres, Nombre, Étiquette",
+          label: "Factures par étiquette",
+          rule: "Non respecté : who given",
+          error: "Il reste 2 places",
+        }),
+        ...(v.desk.toasts?.startsWith("Annonces") ? [] : [`the toast area is ${JSON.stringify(v.desk.toasts)}`]),
+      ],
+    },
+    {
       name: "(e) Table filter: the search box's placeholder and accessible name read the fr catalog",
       principal: PRINCIPAL.admin,
       path: "/invoices",
@@ -204,12 +229,35 @@ function staticOn(framework) {
     ["ui: WebApp { BillingApi: api }", "ui: WebApp"],
     [/    page Invoice(?:\([^)]*\))? \{[\s\S]*?\n    \}\n/, ""],
     [/    page Invoices \{[\s\S]*?\n    \}\n/, ""],
+    [/    page InvoiceDesk \{[\s\S]*?\n    \}\n/, ""],
   ];
   return swaps.reduce((src, [from, to]) => {
     const next = src.replace(from, to);
     if (next === src) throw new Error(`fixture: nothing to retarget at ${from}`);
     return next;
   }, readFileSync(FIXTURE, "utf8"));
+}
+
+/** What /invoices/desk shows and says, form refusals included. */
+async function deskTexts(page) {
+  const aria = (id) => page.getByTestId(id).getAttribute("aria-label", { timeout: 15_000 });
+  const out = { named: await aria("chart-named"), label: await aria("chart-label") };
+  out.toasts = await page.locator("section[aria-label]").first().getAttribute("aria-label");
+  await page.locator("button[role=combobox]").first().click();
+  out.options = await page.getByRole("option").allInnerTexts();
+  await page.getByRole("option").last().click();
+  out.stored = await page.getByTestId("size-stored").innerText();
+  const send = async (who) => {
+    await page.getByTestId("workflow-reserve-input-who").fill(who);
+    await page.getByTestId("workflow-reserve-input-seats").fill("3");
+    await page.getByTestId("workflow-reserve-submit").click();
+    const said = page.locator("form [role=alert], form p[id$=-message]").first();
+    await said.waitFor({ timeout: 15_000 });
+    return (await said.innerText()).trim();
+  };
+  out.rule = await send("nobody");
+  out.error = await send("a@b.c");
+  return out;
 }
 
 async function runFrontend(framework) {
@@ -280,6 +328,7 @@ async function runFrontend(framework) {
             aria: await box.getAttribute("aria-label"),
           };
         }
+        if (p.desk) v.desk = await deskTexts(v.page);
         if (p.provenance) {
           const details = v.page.locator("details").first();
           await details.waitFor({ timeout: 15_000 });

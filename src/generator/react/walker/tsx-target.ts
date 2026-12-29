@@ -58,6 +58,7 @@ import type {
   StateRef,
   VariantMatchSpec,
 } from "../../_walker/target.js";
+import { storeHookRef } from "../react-symbols.js";
 import {
   admitsBothAbsences,
   isJson,
@@ -206,7 +207,7 @@ export const tsxTarget: LiveWalkerTarget = {
 
   renderStateUpdate: (name, value) => `${reactStateSetter(name)}((${name}) => ${value})`,
 
-  renderStoreFieldNow: (ref) => `${storeHookName(ref.storeName)}.getState().${ref.field}`,
+  renderStoreFieldNow: (ref) => `${storeHookRef(ref.storeName)}.getState().${ref.field}`,
 
   /** Immutable nested update: build the spread inside-out, then call the
    *  root's setter — `setOrder({ ...order, shipping: { ...order.shipping,
@@ -244,17 +245,20 @@ export const tsxTarget: LiveWalkerTarget = {
     const setK = reactStateSetter(k);
     const setD = reactStateSetter(d);
     const q = JSON.stringify(field);
+    if (spec.asComponent) {
+      const onSort = `(key, dir) => { ${setK}(key); ${setD}(dir); }`;
+      return `<SortHeader field=${q} sortKey={${k}} sortDir={${d}} onSort={${onSort}}>${header}</SortHeader>`;
+    }
     const onClick =
       `() => { if (${k} === ${q}) { ${setD}(${d} === "asc" ? "desc" : "asc"); } ` +
       `else { ${setK}(${q}); ${setD}("asc"); } }`;
     const arrow = `{${k} === ${q} ? (${d} === "asc" ? " ↑" : " ↓") : ""}`;
-    const indicator = spec.quietArrow ? `<span aria-hidden="true">${arrow}</span>` : arrow;
     // A real `<button>` (not a `<span onClick>`) so the sort control is
     // keyboard-focusable and carries an implicit ARIA role — the a11y gates
     // (svelte-check `--fail-on-warnings`, axe) reject a clickable span.  The
     // style resets the native button chrome so it still reads as a header.
     const style = `{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }`;
-    return `<button type="button" style={${style}} onClick={${onClick}}>${header}${indicator}</button>`;
+    return `<button type="button" style={${style}} onClick={${onClick}}>${header}${arrow}</button>`;
   },
 
   /** Sort the rows array by the active `sortKey` column in `sortDir`

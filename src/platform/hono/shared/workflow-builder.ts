@@ -9,6 +9,7 @@ import {
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
+import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { databaseArmLines } from "../../../generator/typescript/database-arms.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
 import { indexRowTooLargeArm } from "../../../generator/typescript/index-row-arm.js";
@@ -18,8 +19,8 @@ import {
   NODE_FILES,
   NODE_MODULES,
   obsModule,
+  workflowModule,
 } from "../../../generator/typescript/layout.js";
-import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
@@ -47,13 +48,14 @@ import {
 } from "../../../ir/plan/referenced-delete.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
-import { workflowRequestParams } from "../../../ir/plan/workflow-request.js";
+import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
 import { startAnswer, type WorkflowStart } from "../../../ir/plan/workflow-start.js";
 import type {
   EnrichedBoundedContextIR,
   EventSubscriptionIR,
   IsolationLevel,
   SystemIR,
+  TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
 import {
@@ -100,10 +102,20 @@ import {
   requestUnions,
   zodForWorkflowParam,
 } from "./workflow/request.js";
-import { emitWorkflowFnHelpers, emitWorkflowRoute, startTakesRecord } from "./workflow/route.js";
+import {
+  emitWorkflowFnHelpers,
+  emitWorkflowRoute,
+  emitWorkflowStart,
+  startTakesRecord,
+  type WorkflowRouteInput,
+} from "./workflow/route.js";
 import { handlerName, settlingUnit, storeLog, wfDbType } from "./workflow/shared.js";
 import { reactionWhy } from "./workflow/state.js";
-import { type SentRecord, sendOnDatabaseDecl } from "./workflow-send-builder.js";
+import {
+  type SentRecord,
+  sendOnDatabaseDecl,
+  structuralResultTs,
+} from "./workflow-send-builder.js";
 
 export { type CountedEntry, countedEntryLines, countLines, takeLine } from "./workflow/counted.js";
 export { entryResultLines, savedRow, taggedRecord } from "./workflow/exits.js";
@@ -146,18 +158,61 @@ export type { SentRecord } from "./workflow-send-builder.js";
 // Repositories are opened inline on that `work` (`body-frame.ts`).
 // ---------------------------------------------------------------------------
 
+/** The functions of one workflow's bodies, its `<context>/<workflow>.workflow.ts`: its
+ *  `function` helpers, the start a record reaches, and each reactor. */
+export interface WorkflowBodies {
+  readonly context: string;
+  readonly workflow: string;
+  readonly lines: string[];
+  /** Source-map: the statement regions of the functions above. */
+  readonly fragments: OpFragment[] | undefined;
+}
+
+export interface WorkflowFiles {
+  /** `host/workflows.ts`: the routes, the dispatcher and the outbox relay. */
+  readonly host: string;
+  readonly bodies: readonly WorkflowBodies[];
+}
+
+/** The TypeScript type of the record a start takes, each payload record and union spelled
+ *  as its fields: node declares no type for them. */
+const startRecordTs = (fields: readonly StartField[], ctx: EnrichedBoundedContextIR): string =>
+  `{ ${fields
+    .map((f) => {
+      const type: TypeIR =
+        f.optional && f.type.kind !== "optional" ? { kind: "optional", inner: f.type } : f.type;
+      return `${f.name}: ${structuralResultTs(type, ctx)}`;
+    })
+    .join("; ")} }`;
+interface StartField {
+  readonly name: string;
+  readonly type: TypeIR;
+  readonly optional?: boolean;
+}
+
+const addBody = (to: WorkflowBodies, lines: readonly string[]): void => {
+  to.lines.push(...(to.lines.length > 0 ? [""] : []), ...lines);
+};
+
+/** The module of `bodies`. */
+export const workflowBodiesFile = (bodies: WorkflowBodies): string =>
+  `${[
+    "// Auto-generated.  Do not edit by hand.",
+    tsImportSlot(barrel("ids")),
+    tsImportSlot(barrel("events")),
+    tsImportSlot(barrel("value-objects")),
+    tsImportSlot(barrel("services")),
+    "",
+    ...bodies.lines,
+    tsDeclSlot([sendOnDatabaseDecl()], [""]),
+  ].join("\n")}\n`;
+
 export function buildWorkflowsFile(
   ctx: EnrichedBoundedContextIR,
   /** Where the deployable keeps its system tables. */
   tables: SystemTables,
-  /** Source-map (workflow-body statement regions) — allocated by
-   *  the caller (`src/platform/hono/shared/emit.ts`) ONLY when a recorder is
-   *  present, so a no-`--sourcemap` run pays no per-statement bookkeeping
-   *  cost.  `http/workflows.ts` pools every workflow's command route AND its
-   *  reactor/starter handlers, so it never gets a `sourcemap.file(...)`
-   *  whole-file region (mirrors the Elixir pooled-file precedent) — these
-   *  fragment-only statement regions are the only mapping this file gets. */
-  opFragments?: OpFragment[],
+  /** Collect each body's statement regions for the source-map. */
+  mapped = false,
   /** The context that declares a workflow, where `ctx` pools several: its
    *  answers are serialized by that context's module. */
   resolveContext?: (name: string) => string | undefined,
@@ -205,10 +260,36 @@ export function buildWorkflowsFile(
   /** A delivery may leave a write that survives its rollback
    *  (`platform/settled-writes.ts`): each one runs as a unit of work. */
   settles = false,
-): string {
+  /** The events the broker consumer queues as listener rows
+   *  (`channelPlan(...).queuedFromBroker`). */
+  queued: ReadonlySet<string> = new Set(),
+): WorkflowFiles {
   if (ctx.workflows.length === 0)
-    return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
+    return {
+      host: buildProducerOutboxFile(
+        ctx,
+        tables,
+        usingMikro,
+        carriesOrigin,
+        delivery,
+        durable,
+        queued,
+      ),
+      bodies: [],
+    };
   const body: string[] = [];
+  const contextOf = (workflow: string): string => resolveContext?.(workflow) ?? ctx.name;
+  const bodies = new Map<string, WorkflowBodies>(
+    ctx.workflows.map((wf) => [
+      wf.name,
+      {
+        context: contextOf(wf.name),
+        workflow: wf.name,
+        lines: emitWorkflowFnHelpers(wf),
+        fragments: mapped ? [] : undefined,
+      },
+    ]),
+  );
 
   // The request schema of every declared record a workflow parameter names.  A
   // record lowers to an `entity` type, whose request-side zod is `z.unknown()`;
@@ -274,18 +355,6 @@ export function buildWorkflowsFile(
   // OpenAPI dedupes the component definition.
   body.push("");
 
-  // Workflow `function` helpers — a workflow body is not a class, so each
-  // helper is a module-scoped function namespaced by its workflow (workflows
-  // share this file).  Pure over its params (the IR validator forbids `this`),
-  // called from any of the workflow's handler bodies as `<wf><fn>(args)`.
-  for (const wf of ctx.workflows) {
-    const helpers = emitWorkflowFnHelpers(wf);
-    if (helpers.length > 0) {
-      body.push(...helpers);
-      body.push("");
-    }
-  }
-
   // The instance readers — module scope, so the instance routes below and a
   // query handler's `W.instances()` / `W.instance(k)` read through one body.
   const pagedInstances = pagedListReads(ctx).workflows;
@@ -301,7 +370,6 @@ export function buildWorkflowsFile(
     emitsCommandRoute(wf) &&
     servesDerivedRoute(ctx, "post", `${API_BASE_PATH}${workflowRunPath(wf)}`);
   const instanceRoutes = (wf: WorkflowIR) => servedInstanceReads(wf, ctx);
-  const contextOf = (workflow: string): string => resolveContext?.(workflow) ?? ctx.name;
   // Each start a send or a route reaches: the create's body as its record's
   // `dispatch<Record>`, run on the caller's handle.
   for (const start of starts) {
@@ -309,8 +377,9 @@ export function buildWorkflowsFile(
     if (!sent) {
       throw new Error(`workflow start ${start.context}.${start.record} has no dispatch entry`);
     }
-    body.push(
-      ...emitWorkflowRoute({
+    addBody(
+      bodies.get(start.workflow.name)!,
+      emitWorkflowStart({
         wf: start.body,
         ctx,
         reqName: "",
@@ -321,7 +390,7 @@ export function buildWorkflowsFile(
         durable,
         dispatch: {
           fn: sent.fn,
-          recordTs: `{ ${sent.fields.map((f) => `${f.name}: ${renderModuleType(f.type)}`).join("; ")} }`,
+          recordTs: startRecordTs(sent.fields, ctx),
           ...(startTakesRecord(start) ? { whole: start.create.params[0]!.name } : {}),
           answer: startAnswer(start),
         },
@@ -329,7 +398,6 @@ export function buildWorkflowsFile(
         sys,
         announced: noticed.has(start.body.name),
       }),
-      "",
     );
   }
   body.push(`export function workflowsRoutes(): ${T.OpenAPIHono} {`);
@@ -340,11 +408,21 @@ export function buildWorkflowsFile(
 
   for (const { wf, beside } of starting) {
     if (!commandRouted(wf)) continue;
-    const route = emitWorkflowRoute({
+    const own = bodies.get(wf.name)!;
+    const fn = `start${DOMAIN_NAMES.ts.type(wf.name)}${beside === undefined ? "" : DOMAIN_NAMES.ts.type(beside)}`;
+    const result = commandCreateResult(wf);
+    const input: WorkflowRouteInput = {
       wf,
       ctx,
+      dispatch: {
+        fn,
+        recordTs: startRecordTs(workflowStartRecord(wf, ctx)?.record.fields ?? wf.params, ctx),
+        ...(workflowStartRecord(wf, ctx) ? { whole: wf.params[0]!.name } : {}),
+        answer: result ? { kind: "result", type: result.type } : { kind: "none" },
+        ownRoute: true,
+      },
       reqName: reqNameFor({ kind: "workflow", workflow: wf.name, create: beside }),
-      opFragments,
+      opFragments: own.fragments,
       usingMikro,
       level: resolveIsolation(wf),
       records: sentRecords,
@@ -354,8 +432,10 @@ export function buildWorkflowsFile(
       sys,
       announced: noticed.has(wf.name),
       beside,
-    }).map((l) => `  ${l}`);
-    body.push(...route);
+    };
+    addBody(own, emitWorkflowStart(input));
+    const start = ref(tsNamed(workflowModule(own.context, wf.name), fn));
+    body.push(...emitWorkflowRoute(input, start).map((l) => `  ${l}`));
     body.push("");
   }
 
@@ -461,7 +541,7 @@ export function buildWorkflowsFile(
     // from user-authored code.  (Before M-T6.38 the gate was route-only and a
     // workflow-step write landed unrefused; this arm was then unreachable from
     // generated code.)
-    `    if (err instanceof ${T.DisallowedError}) return problem(${wfDisallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, ${JSON.stringify(wireCode("state-gate"))});`,
+    `    if (err instanceof ${T.DisallowedError}) return problem(${wfDisallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, err.problemCode);`,
   );
   body.push(
     `    if (err instanceof ${T.DomainError}) return ${domainFloorAnswer(nodeHasDomainFloorAnswer(ctx), wfDomainStatus, wireTitle("domain-floor", ctx.structuralErrorStatuses), `problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, err.message, err.problemCode)`)};`,
@@ -474,14 +554,14 @@ export function buildWorkflowsFile(
   // as the aggregate router answers it: the domain floor, dangling-reference.
   if (writesCanTripDanglingReference(ctx.aggregates) || startsCanRefuseReference([ctx])) {
     body.push(
-      `    if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)})) return problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, ${JSON.stringify(wireFixedDetail("dangling-reference"))}, ${JSON.stringify(wireCode("dangling-reference"))});`,
+      `    if (${T.sqlState}(err) === ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)}) return problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, ${JSON.stringify(wireFixedDetail("dangling-reference"))}, ${JSON.stringify(wireCode("dangling-reference"))});`,
     );
   }
   if (wfHasUniqueKeys) {
     body.push(
       // PG unique_violation — SQLSTATE read off `err` AND `err.cause` (drizzle
       // v5 wraps the driver error), same as the aggregate router.
-      `    if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505")) return problem(${wfUniquenessStatus}, ${JSON.stringify(wireTitle("unique-conflict"))}, ${JSON.stringify(wireFixedDetail("unique-conflict"))}, ${JSON.stringify(wireCode("unique-conflict"))});`,
+      `    if (${T.sqlState}(err) === "23505") return problem(${wfUniquenessStatus}, ${JSON.stringify(wireTitle("unique-conflict"))}, ${JSON.stringify(wireFixedDetail("unique-conflict"))}, ${JSON.stringify(wireCode("unique-conflict"))});`,
     );
   }
   if (wfReferenced) body.push(...referencedDeleteArmLines(wfReferenced));
@@ -540,7 +620,7 @@ export function buildWorkflowsFile(
       ...emitSubscriptionHandlers(
         ctx,
         tables,
-        opFragments,
+        bodies,
         usingMikro,
         carriesOrigin,
         receivesDurable,
@@ -551,6 +631,7 @@ export function buildWorkflowsFile(
         databaseOf,
         noticed,
         settles,
+        queued,
       ),
     );
   } else if (durable.size > 0) {
@@ -571,10 +652,20 @@ export function buildWorkflowsFile(
     // The file's imports are derived from the body text below, so they pick
     // these up without a second hard-coded import list.
     body.push("");
-    body.push(...emitDispatcherFactory(new Map(), new Map(), usingMikro));
+    body.push(...emitDispatcherFactory(new Map(), new Map(), new Map(), usingMikro));
     body.push("");
     body.push(
-      ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
+      ...emitOutboxMachinery(
+        tables,
+        durable,
+        usingMikro,
+        carriesOrigin,
+        delivery,
+        [ctx],
+        sys,
+        false,
+        queued,
+      ),
     );
   }
   // Every name another module declares is a reference: the finalizer writes each
@@ -597,9 +688,11 @@ export function buildWorkflowsFile(
     tsDeclSlot(valueObjectSchemaDecls(valueObjectPool(ctx), { decimal: "exact" })),
     tsDeclSlot(schemas, [""]),
     ...body,
-    tsDeclSlot([sendOnDatabaseDecl()], [""]),
   ];
-  return dropUnusedModuleDecls(declareLocals(`${lines.join("\n")}\n`, NODE_FILES.workflows));
+  return {
+    host: dropUnusedModuleDecls(declareLocals(`${lines.join("\n")}\n`, NODE_FILES.workflows)),
+    bodies: [...bodies.values()].filter((b) => b.lines.length > 0),
+  };
 }
 
 /** Where the runtime imports of a workflows file stand: its rows, its log, its
@@ -622,9 +715,8 @@ const WORKFLOW_RUNTIME_SLOTS = [
 function emitSubscriptionHandlers(
   ctx: EnrichedBoundedContextIR,
   tables: SystemTables,
-  /** Source-map — forwarded into each reactor/starter handler
-   *  body (see `emitHandlerFn` / `emitEventSourcedHandlerFn`). */
-  opFragments?: OpFragment[],
+  /** Takes each reactor's and starter's function, in its workflow's module. */
+  bodies: ReadonlyMap<string, WorkflowBodies>,
   /** `persistence: mikroorm` — emit the correlation-state store + `db` param
    *  types against the MikroORM EntityManager.  Default false → drizzle. */
   usingMikro = false,
@@ -640,6 +732,7 @@ function emitSubscriptionHandlers(
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
   noticed: ReadonlySet<string> = new Set(),
   settles = false,
+  queued: ReadonlySet<string> = new Set(),
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -649,6 +742,8 @@ function emitSubscriptionHandlers(
   const whys = new Map<string, string>();
   // The delivery row each handler is the listener of, by handler name.
   const destinations = new Map<string, string>();
+  // How the dispatcher spells each handler, by handler name.
+  const calls = new Map<string, string>();
   // The command each handler runs in, by handler name (`command-entry.ts`).
   const commands = new Map<string, string>();
   const handlerOf = (s: EventSubscriptionIR): string =>
@@ -678,8 +773,10 @@ function emitSubscriptionHandlers(
     const fn = handlerOf(sub);
     const isolation = bodyIsolation({ kind: "reaction", wf }, ctx, sys).level;
     const handlerKey = workflowConsumerKey(sys, ctx, sub, subs);
-    out.push(
-      ...(wf.eventSourced
+    const own = bodies.get(wf.name)!;
+    addBody(
+      own,
+      wf.eventSourced
         ? emitEventSourcedHandlerFn(
             fn,
             wf,
@@ -691,7 +788,7 @@ function emitSubscriptionHandlers(
             ctx,
             started,
             continues,
-            opFragments,
+            own.fragments,
             reactionBoundary(wf, receivesDurable).claimsInbox ? handlerKey : undefined,
             handlerKey,
             records,
@@ -713,16 +810,16 @@ function emitSubscriptionHandlers(
             continues,
             reactionBoundary(wf, receivesDurable).claimsInbox ? handlerKey : undefined,
             handlerKey,
-            opFragments,
+            own.fragments,
             records,
             isolation,
             databaseOf(wf),
             sys,
             noticed.has(wf.name),
-          )),
+          ),
     );
-    out.push("");
     if (continues) continue;
+    calls.set(fn, ref(tsNamed(workflowModule(own.context, wf.name), fn)));
     const list = byEvent.get(sub.event) ?? [];
     list.push(fn);
     byEvent.set(sub.event, list);
@@ -735,6 +832,7 @@ function emitSubscriptionHandlers(
   out.push(
     ...emitDispatcherFactory(
       byEvent,
+      calls,
       whys,
       usingMikro,
       delivery.size > 0 ? destinations : undefined,
@@ -760,6 +858,7 @@ function emitSubscriptionHandlers(
         [ctx],
         sys,
         settles,
+        queued,
       ),
     );
   }
@@ -784,6 +883,7 @@ function buildProducerOutboxFile(
   carriesOrigin = false,
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
   durable: ReadonlySet<string> = durableEventTypes(ctx),
+  queued: ReadonlySet<string> = new Set(),
 ): string {
   if (durable.size === 0) return "";
   return `${[
@@ -791,14 +891,26 @@ function buildProducerOutboxFile(
     tsImportSlot(barrel("events")),
     ...WORKFLOW_RUNTIME_SLOTS,
     "",
-    ...emitDispatcherFactory(new Map(), new Map(), usingMikro),
+    ...emitDispatcherFactory(new Map(), new Map(), new Map(), usingMikro),
     "",
-    ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx]),
+    ...emitOutboxMachinery(
+      tables,
+      durable,
+      usingMikro,
+      carriesOrigin,
+      delivery,
+      [ctx],
+      undefined,
+      false,
+      queued,
+    ),
   ].join("\n")}\n`;
 }
 
 function emitDispatcherFactory(
   byEvent: Map<string, string[]>,
+  /** Each handler as the dispatcher spells it: imported from its workflow's module. */
+  calls: ReadonlyMap<string, string>,
   whys: ReadonlyMap<string, string>,
   usingMikro = false,
   /** With an outbox: each handler's delivery-row destination.  A relayed
@@ -884,7 +996,7 @@ function emitDispatcherFactory(
     for (const fn of fns) {
       const command = commands.get(fn);
       const reacting = ref(tsNamed(NODE_MODULES.reactions, "reacting"));
-      const reaction = `${reacting}(db, raised, ${JSON.stringify(whys.get(fn))}, (work) => ${fn}(work, event))`;
+      const reaction = `${reacting}(db, raised, ${JSON.stringify(whys.get(fn))}, (work) => ${calls.get(fn)}(work, event))`;
       const call =
         command === undefined
           ? reaction

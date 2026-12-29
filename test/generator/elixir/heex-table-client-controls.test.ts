@@ -126,8 +126,8 @@ describe("HEEx client table controls — the rows expression", () => {
     const reactFields = new Set<string>();
     for (const [p, c] of await files(CLIENT_SRC)) {
       if (!p.endsWith(".tsx")) continue;
-      // The react header's own sort binding: `onClick={… setSortKey("code") …}`.
-      for (const m of c.matchAll(/setSortKey\("(\w+)"\)/g)) reactFields.add(m[1]!);
+      // The react header names the column it sorts by.
+      for (const m of c.matchAll(/<SortHeader field="(\w+)"/g)) reactFields.add(m[1]!);
     }
     expect([...reactFields].sort()).toEqual(["code", "total"]);
     const live = await one(CLIENT_SRC, "/listing_live.ex");

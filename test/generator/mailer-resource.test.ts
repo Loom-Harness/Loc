@@ -60,7 +60,7 @@ describe("mailer resource — hono/node", () => {
 
   it("renders the resource-op call site awaited inline", async () => {
     const files = await generateSystemFiles(src("node", "smtp"));
-    const wf = find(files, /workflows\.ts$/)!;
+    const wf = find(files, /\.workflow\.ts$/)!;
     expect(wf).toMatch(/import \{ mail\$send \} from "\.\.\/platform\/resources\/smtp"/);
     expect(wf).toMatch(
       /await mail\$send\(customerEmail, "Order received", "Thanks for your order."\)/,

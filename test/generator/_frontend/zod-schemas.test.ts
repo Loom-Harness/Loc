@@ -41,13 +41,13 @@ import {
   emitAuditEntrySchemas,
   emitEnumSchema,
   emitObjectWithRefines,
-  emitValueObjectSchema,
+  emitValueObjectSchema as emitValueObjectSchemaMarked,
   NO_RECORD_SCHEMAS,
   preconditionsAsInvariants,
-  provenancedZod,
+  provenancedZod as provenancedZodMarked,
   schemaRef,
-  zodForRequest,
-  zodForResponse,
+  zodForRequest as zodForRequestMarked,
+  zodForResponse as zodForResponseMarked,
 } from "../../../src/generator/_frontend/zod-schemas.js";
 import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import {
@@ -72,6 +72,15 @@ import {
   auditFieldChangeWireShape,
 } from "../../../src/ir/util/audit-history.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../src/util/uuid-wire.js";
+
+/** The emitters' text as a finalized module spells it. */
+const zodForRequest = (...a: Parameters<typeof zodForRequestMarked>): string =>
+  spellMarkers(zodForRequestMarked(...a));
+const zodForResponse = (...a: Parameters<typeof zodForResponseMarked>): string =>
+  spellMarkers(zodForResponseMarked(...a));
+const provenancedZod = (value: string): string => spellMarkers(provenancedZodMarked(value));
+const emitValueObjectSchema = (...a: Parameters<typeof emitValueObjectSchemaMarked>): string[] =>
+  emitValueObjectSchemaMarked(...a).map(spellMarkers);
 
 // --- fixture builders ------------------------------------------------------
 
@@ -180,10 +189,10 @@ describe("zodForRequest / zodForResponse — where the two wire sides diverge", 
   it("enum / value object: the same `<Name>Schema` reference on both sides", () => {
     const en: TypeIR = { kind: "enum", name: "Status" };
     const v: TypeIR = { kind: "valueobject", name: "Address" };
-    expect(zodForRequest(en, NO_RECORD_SCHEMAS)).toBe(schemaRef("Status"));
-    expect(zodForResponse(en, false)).toBe(schemaRef("Status"));
-    expect(zodForRequest(v, NO_RECORD_SCHEMAS)).toBe(schemaRef("Address"));
-    expect(zodForResponse(v, false)).toBe(schemaRef("Address"));
+    expect(zodForRequest(en, NO_RECORD_SCHEMAS)).toBe(spellMarkers(schemaRef("Status")));
+    expect(zodForResponse(en, false)).toBe(spellMarkers(schemaRef("Status")));
+    expect(zodForRequest(v, NO_RECORD_SCHEMAS)).toBe(spellMarkers(schemaRef("Address")));
+    expect(zodForResponse(v, false)).toBe(spellMarkers(schemaRef("Address")));
     expect(spellMarkers(schemaRef("Address"))).toBe("AddressSchema");
   });
 

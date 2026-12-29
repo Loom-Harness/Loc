@@ -229,7 +229,7 @@ export function tsDeclSlot(decls: readonly TsDeclaration[], after: readonly stri
 
 const SLOT_OPEN = "\uE002";
 const SLOT_CLOSE = "\uE003";
-const SLOT_RE = /^\uE002([^|]*)\|([^|]*)\|([a-z]*)\uE003$/;
+const SLOT_RE = /^\uE002([^|]*)\|([^|]*)\|([a-z]*)\|([^|]*)\uE003$/;
 
 export interface TsImportSlotOptions {
   /** Specifier order: the listed names first (those referenced), the rest
@@ -241,6 +241,9 @@ export interface TsImportSlotOptions {
   /** Spell type-only names `{ type A }` even when every name is type-only
    *  (instead of `import type { A }`). */
   readonly inlineType?: boolean;
+  /** Import clauses (`Card`, `type Row`, `Link as RouterLink`) of names a design
+   *  pack's template spells as plain text, which no reference stands for. */
+  readonly plain?: readonly string[];
 }
 
 /** The line an emitter places in a module's import header where the import
@@ -248,7 +251,7 @@ export interface TsImportSlotOptions {
  *  it when nothing from `module` is referenced. */
 export function tsImportSlot(module: string, opts: TsImportSlotOptions = {}): string {
   const flags = `${opts.exclusive ? "x" : ""}${opts.inlineType ? "i" : ""}`;
-  return `${SLOT_OPEN}${module}|${(opts.order ?? []).join(",")}|${flags}${SLOT_CLOSE}`;
+  return `${SLOT_OPEN}${module}|${(opts.order ?? []).join(",")}|${flags}|${(opts.plain ?? []).join(",")}${SLOT_CLOSE}`;
 }
 
 /** True when the text still carries a slot. */
@@ -261,6 +264,7 @@ interface Slot {
   readonly order: readonly string[];
   readonly exclusive: boolean;
   readonly inlineType: boolean;
+  readonly plain: readonly ImportSymbol[];
 }
 
 function parseSlot(line: string): Slot | null {
@@ -271,7 +275,15 @@ function parseSlot(line: string): Slot | null {
     order: m[2] === "" ? [] : m[2]!.split(","),
     exclusive: m[3]!.includes("x"),
     inlineType: m[3]!.includes("i"),
+    plain: m[4] === "" ? [] : m[4]!.split(",").map((clause) => plainSymbol(m[1]!, clause)),
   };
+}
+
+/** The symbol one clause of a slot's `plain` names. */
+function plainSymbol(module: string, clause: string): ImportSymbol {
+  const [, type, name, alias] = /^(type )?([\w$]+)(?: as ([\w$]+))?$/.exec(clause) ?? [];
+  if (name === undefined) throw new Error(`ts import: '${clause}' is no import clause`);
+  return { ...tsNamed(module, name, alias), ...(type ? { typeOnly: true as const } : {}) };
 }
 
 const dirParts = (file: string): string[] => {
@@ -566,8 +578,14 @@ interface Binding {
 /** A named import, one specifier per line once there are several: two
  *  branches that each add a name edit different lines, so their generated
  *  trees merge without a conflict. */
-function braced(head: string, specifiers: readonly string[], spec: string): string {
-  if (specifiers.length === 1) return `${head} { ${specifiers[0]} } from "${spec}";`;
+function braced(
+  head: string,
+  specifiers: readonly string[],
+  spec: string,
+  oneLine = false,
+): string {
+  if (oneLine || specifiers.length === 1)
+    return `${head} { ${specifiers.join(", ")} } from "${spec}";`;
   return `${head} {\n${specifiers.map((x) => `  ${x},`).join("\n")}\n} from "${spec}";`;
 }
 
@@ -577,6 +595,7 @@ function render(
   spec: string,
   bindings: readonly Binding[],
   slot: Slot | undefined,
+  oneLine = false,
 ): string[] {
   const lines: string[] = [];
   const typed = (b: Binding): string => (b.typeOnly ? "type " : "");
@@ -604,7 +623,7 @@ function render(
     const allType = sorted.every((b) => b.typeOnly);
     const asType = allType && !slot?.inlineType;
     const specifiers = sorted.map((b) => (asType ? text(b) : `${typed(b)}${text(b)}`));
-    lines.push(braced(asType ? "import type" : "import", specifiers, spec));
+    lines.push(braced(asType ? "import type" : "import", specifiers, spec, oneLine));
   }
   if (lines.length === 0) throw new Error(`ts import: nothing to render for '${module}'`);
   return lines;
@@ -621,6 +640,8 @@ export interface FinalizeTsOptions {
    *  model's own types: such a type keeps its bare name where another
    *  referenced symbol shares it. */
   readonly isModelModule?: (module: string) => boolean;
+  /** Write a named import on one line, however many names it has. */
+  readonly oneLineImports?: boolean;
 }
 
 const VIRTUAL_MODULE = /~@[a-z-]+(?:\/[A-Za-z0-9_$-]+)*/g;
@@ -632,7 +653,8 @@ const VIRTUAL_MODULE = /~@[a-z-]+(?:\/[A-Za-z0-9_$-]+)*/g;
  * imports.  Unused slots are removed.
  */
 export function finalizeTsModule(input: string, opts: FinalizeTsOptions = {}): string {
-  return splitNamedImports(resolveTsModule(spellPrivates(declareLocals(input, opts.path)), opts));
+  const text = resolveTsModule(spellPrivates(declareLocals(input, opts.path)), opts);
+  return opts.oneLineImports ? text : splitNamedImports(text);
 }
 
 /** A hand-written one-line named import with several specifiers, one per
@@ -705,16 +727,27 @@ function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
     if (prior) prior.typeOnly &&= s.typeOnly === true;
     else bindings.set(key, { sym: s, typeOnly: s.typeOnly === true });
   }
+  const lines = spelled.split("\n");
+  const slots = lines.map(parseSlot);
+  const plain = new Set<string>();
+  for (const sym of slots.flatMap((slot) => slot?.plain ?? [])) {
+    plain.add(bindingKey(sym));
+    const prior = bindings.get(bindingKey(sym));
+    if (prior) prior.typeOnly &&= sym.typeOnly === true;
+    else bindings.set(bindingKey(sym), { sym, typeOnly: sym.typeOnly === true });
+  }
   const pending = new Map<string, Binding[]>();
   for (const b of bindings.values()) {
-    if (hand.has(spelling(b.sym))) continue;
+    const from = hand.get(spelling(b.sym));
+    // A plain name another module's import takes is written all the same: it
+    // cannot move aside, so whoever imports the other must see the clash.
+    if (from && (!plain.has(bindingKey(b.sym)) || from.has(tsSpecifier(b.sym.module, opts.path))))
+      continue;
     const list = pending.get(b.sym.module) ?? [];
     list.push(b);
     pending.set(b.sym.module, list);
   }
 
-  const lines = spelled.split("\n");
-  const slots = lines.map(parseSlot);
   // Exclusive slots claim their names first; a module's open slot takes the rest.
   const claimed = new Map<number, Binding[]>();
   const take = (i: number, slot: Slot, pick: (b: Binding) => boolean): void => {
@@ -739,7 +772,10 @@ function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
     const s = slots[i];
     if (s) {
       const got = claimed.get(i) ?? [];
-      if (got.length > 0) out.push(...render(s.module, tsSpecifier(s.module, opts.path), got, s));
+      if (got.length > 0)
+        out.push(
+          ...render(s.module, tsSpecifier(s.module, opts.path), got, s, opts.oneLineImports),
+        );
       lastImport = out.length - 1;
       return;
     }
@@ -756,7 +792,9 @@ function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
   if (rest.length === 0) return out.join("\n");
   const block = rest
     .sort(([a], [b]) => (tsSpecifier(a, opts.path) < tsSpecifier(b, opts.path) ? -1 : 1))
-    .flatMap(([mod, l]) => render(mod, tsSpecifier(mod, opts.path), l, undefined));
+    .flatMap(([mod, l]) =>
+      render(mod, tsSpecifier(mod, opts.path), l, undefined, opts.oneLineImports),
+    );
   let at = lastImport + 1;
   if (lastImport < 0) {
     at = 0;

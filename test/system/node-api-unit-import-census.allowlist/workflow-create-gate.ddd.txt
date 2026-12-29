@@ -1,6 +1,0 @@
-workflow-create-gate.ddd d/desk-api/routes.ts repository desk/badge.repository
-workflow-create-gate.ddd d/desk-api/routes.ts repository desk/budget.repository
-workflow-create-gate.ddd d/desk-api/routes.ts repository desk/grant.repository
-workflow-create-gate.ddd d/desk-api/routes.ts repository desk/receipt.repository
-workflow-create-gate.ddd d/desk-api/routes.ts repository desk/request.repository
-workflow-create-gate.ddd d/desk-api/routes.ts repository directory/org.repository

@@ -29,6 +29,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Loaded",
     "New",
     "OpenHandles",
+    "Parked",
     "ReadOnlyRow",
     "Removed",
     "ResultOf",
@@ -171,6 +172,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "CHANNEL_ROUTING",
     "CSS",
     "Cache",
+    "CacheLookup",
     "CachedAnswer",
     "Capitalize",
     "ChannelBinding",
@@ -195,9 +197,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Decimal",
     "DisallowedError",
     "Document",
-    // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
+    // obs/query-error.ts patches the adapter's error; that unit binds no model name.
     "ArrayType",
     "DrizzleQueryError",
+    "PostgreSqlPlatform",
     "PgTimestamp",
     "Element",
     "EntityManager",
@@ -318,6 +321,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "URL",
     "URLSearchParams",
     "Uint8Array",
+    "UnroutedEventError",
     "Uppercase",
     "User",
     "UserClaims",
@@ -325,6 +329,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "ValueObjects",
     "WeakMap",
     // the raw-body reader's set of rewritten empty requests (`platform/problem-details.ts`), a module that imports no model name.
+    // the copies a body holds (`platform/gate.ts`), a module that imports no model name.
+    "WeakRef",
     "WeakSet",
     "WebSocket",
     "Worker",

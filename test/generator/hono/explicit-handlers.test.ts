@@ -2,7 +2,7 @@
 // (`commandHandler` / `queryHandler` + `route <M> "<path>" -> <Ctx>.<Handler>`).
 //
 // The runtime claims — load → mutate → save → return, a scalar or aggregate
-// return projected through `toWire`, a value-object body param, a repository
+// return projected through its serializer, a value-object body param, a repository
 // delete, the RFC 7807 404, and the router mounted under `/api` — are driven
 // on every backend by the corpus fixtures `handler-aggregate-ops` (a live
 // row) and `handler-triad` (an empty table) against one wire golden each.
@@ -145,7 +145,7 @@ describe("hono — extern commandHandler / queryHandler", () => {
 
   it("answers the unfilled stub 501 problem.not-implemented, not the generic 500", async () => {
     const m = await generateSystemFiles(EXTERN_SRC);
-    const router = fileEndingWith(m, "sales-api/routes.ts");
+    const router = fileEndingWith(m, "platform/error-answers.ts");
     expect(router).toContain("if (err instanceof NotImplementedError)");
     expect(router).toContain('"problem.not-implemented"');
     expect(router).toContain('"This operation is not implemented."');

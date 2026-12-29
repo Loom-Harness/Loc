@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "The union response name is passed in as the operation's base name (#7750); output unchanged (frozen-output lock).",
-  "reviewUntil": "2027-01-24",
-  "hash": "948757c03e07df1f29f93924c47e36efd3e54ef1a2897d2b9246d9f85704192c"
+  "kind": "byte-identical",
+  "why": "The shared schema names carry their own imports and the finalizer writes them (#8689); output unchanged (frozen-output lock).",
+  "reviewUntil": "2027-01-26",
+  "hash": "48f1c2ba3a8a93d9a2b560ffd70a1302a1f4c5626603f3f1f6433238baae3c18"
 }

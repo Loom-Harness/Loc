@@ -37,7 +37,7 @@ const stmt = (kind: string, prov?: unknown): StmtIR =>
   ({ kind, target: "status", prov }) as unknown as StmtIR;
 
 describe("snapshotIdFor — a stable, commit-independent content address", () => {
-  const base = { type: "Order", field: "status", exprText: 'this.qty > 0 ? "open" : "closed"' };
+  const base = { type: "Order", field: "status", op: ":=" as const, canonical: "x" };
 
   it("is 8 lowercase hex characters", () => {
     expect(snapshotIdFor(base)).toMatch(/^[0-9a-f]{8}$/);
@@ -50,8 +50,12 @@ describe("snapshotIdFor — a stable, commit-independent content address", () =>
     expect(snapshotIdFor(base)).toBe(snapshotIdFor({ ...base }));
   });
 
-  it("changes when the EXPRESSION changes", () => {
-    expect(snapshotIdFor({ ...base, exprText: '"open"' })).not.toBe(snapshotIdFor(base));
+  it("changes when the RULE changes", () => {
+    expect(snapshotIdFor({ ...base, canonical: "y" })).not.toBe(snapshotIdFor(base));
+  });
+
+  it("changes when the OPERATOR changes: adding is not removing", () => {
+    expect(snapshotIdFor({ ...base, op: "+=" })).not.toBe(snapshotIdFor({ ...base, op: "-=" }));
   });
 
   it("changes when the FIELD changes, same type and expression", () => {
@@ -75,21 +79,23 @@ describe("snapshotIdFor — a stable, commit-independent content address", () =>
     // (The first version of this test picked pairs that differed under BOTH
     // spellings, so it passed with the delimiters removed. It proved nothing
     // until the mutation caught it.)
-    const ref = snapshotIdFor({ type: "A", field: "b", exprText: "c" });
-    expect(ref).not.toBe(snapshotIdFor({ type: "Ab", field: "c", exprText: "" }));
-    expect(ref).not.toBe(snapshotIdFor({ type: "A", field: "bc", exprText: "" }));
-    expect(ref).not.toBe(snapshotIdFor({ type: "", field: "Ab", exprText: "c" }));
+    const ref = snapshotIdFor({ type: "A", field: "b", op: ":=", canonical: "c" });
+    expect(ref).not.toBe(snapshotIdFor({ type: "Ab", field: "c", op: ":=", canonical: "" }));
+    expect(ref).not.toBe(snapshotIdFor({ type: "A", field: "bc", op: ":=", canonical: "" }));
+    expect(ref).not.toBe(snapshotIdFor({ type: "", field: "Ab", op: ":=", canonical: "c" }));
   });
 
   it("hashes an empty key without throwing, still 8 hex", () => {
-    expect(snapshotIdFor({ type: "", field: "", exprText: "" })).toMatch(/^[0-9a-f]{8}$/);
+    expect(snapshotIdFor({ type: "", field: "", op: ":=", canonical: "" })).toMatch(
+      /^[0-9a-f]{8}$/,
+    );
   });
 
   it("pads a short hash to the full width", () => {
     // `toString(16).padStart(8, "0")` — an unpadded id would sort and compare
     // differently from its siblings and break a fixed-width artefact key.
     for (const t of ["a", "b", "c", "d", "e", "f", "g", "h", "zzz", "Order"]) {
-      expect(snapshotIdFor({ type: t, field: "f", exprText: "x" }), t).toHaveLength(8);
+      expect(snapshotIdFor({ type: t, field: "f", op: ":=", canonical: "x" }), t).toHaveLength(8);
     }
   });
 });

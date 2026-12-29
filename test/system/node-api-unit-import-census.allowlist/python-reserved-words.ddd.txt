@@ -1,1 +1,0 @@
-python-reserved-words.ddd d/sales-api/routes.ts repository things/thing.repository

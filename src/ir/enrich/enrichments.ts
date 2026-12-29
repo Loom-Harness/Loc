@@ -1,11 +1,13 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
+import { storedEventField } from "../../util/builtin-aggregates.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { instanceRecordName } from "../../util/instance-record.js";
-import { pluralsOf, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
+import { pluralsOf, repositoryName, setDeclaredPlurals } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
+import { fieldTableName } from "../../util/storage-names.js";
 import {
   forEachGenericInstance,
   genericInstanceName,
@@ -80,6 +82,7 @@ import {
 import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
+import { ownerKeyColumn } from "../util/column-name.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { isTpcConcrete, isTphConcrete } from "../util/inheritance.js";
 import { fieldMask } from "../util/mask-of.js";
@@ -1634,7 +1637,7 @@ function enrichWorkflowInstanceShape(wf: WorkflowIR, payloads: readonly PayloadI
  *  `from <Aggregate>` source and no declared fields / no `select` exposes the
  *  SOURCE aggregate's own read rows — so its `wireShape` is the source's
  *  declared response record (the `<Proj>Row` then equals `<Agg>Response`, and each
- *  backend returns the filtered source rows via the aggregate's `toWire`). */
+ *  backend returns the filtered source rows via the aggregate's serializer). */
 function enrichProjection(
   proj: ProjectionIR,
   aggregates: EnrichedAggregateIR[],
@@ -2256,8 +2259,8 @@ function synthesizeInspect(agg: AggregateIR, voLookup: Map<string, ValueObjectIR
   for (const f of agg.fields) {
     // A `mask unless` or `secret` field is as sensitive as a declared one: `inspect` is what
     // `toString()` / `Inspect` delegate to — the text a log line or an
-    // exception carries, which no principal check guards.
-    const isSensitive = fieldRedactedInInspect(f);
+    // exception carries, which no principal check guards.  A stored event can hold one.
+    const isSensitive = fieldRedactedInInspect(f) || storedEventField(agg) === f.name;
     pushField(f.name, valueForField(f.name, f.type, isSensitive, f.optional === true));
   }
 
@@ -2326,8 +2329,8 @@ function associationsForAggregate(agg: AggregateIR): AssociationIR[] {
   for (const f of agg.fields) {
     if (f.type.kind !== "array" || f.type.element.kind !== "id") continue;
     const target = f.type.element;
-    let ownerFk = `${snake(agg.name)}_id`;
-    let targetFk = `${snake(target.targetName)}_id`;
+    let ownerFk = ownerKeyColumn(agg.name);
+    let targetFk = ownerKeyColumn(target.targetName);
     // Self-referential collection (`Self id[]`): both FKs would
     // collapse to the same column name.  Disambiguate generically.
     if (ownerFk === targetFk) {
@@ -2338,7 +2341,7 @@ function associationsForAggregate(agg: AggregateIR): AssociationIR[] {
       fieldName: f.name,
       ownerAgg: agg.name,
       targetAgg: target.targetName,
-      joinTable: `${snake(agg.name)}_${snake(f.name)}`,
+      joinTable: fieldTableName(agg.name, f.name),
       ownerFk,
       targetFk,
       ...(target.unchecked ? { unchecked: true as const } : {}),

@@ -15,6 +15,7 @@ import { mikroOrmPersistenceAdapter } from "../../src/platform/hono/shared/adapt
 import { adaptersFor } from "../../src/platform/resolve-adapters.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { parseHelper } from "../_helpers/versioned.js";
 
 /** Lower + enrich + run parse diagnostics AND the IR validator (where
@@ -1493,7 +1494,7 @@ language Domain { term Doc { plural: Docs } term Tag { plural: Tags } term Artic
 `;
     const { errors } = await emit(src);
     expect(
-      errors.some((e) => /cannot declare 'contains tags'/.test(e)),
+      errors.some((e) => /cannot hold the part field 'tags'/.test(e)),
       `expected loom.abstract-aggregate-contains, got: ${errors.join(" | ")}`,
     ).toBe(true);
     // …and NOT under the adapter code any more: the same `.ddd` is refused with
@@ -1595,7 +1596,7 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
 
   it("workflows.ts uses the EntityManager, never drizzle-orm", async () => {
     const { files } = await emit(SAGA_SRC);
-    const wf = files.get("api/host/workflows.ts")!;
+    const wf = workflowText(files);
     // No drizzle imports/operators/schema handle leak (the boot-crash cause).
     expect(wf).not.toContain("drizzle-orm");
     expect(wf).not.toContain("NodePgDatabase");
@@ -1626,102 +1627,5 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
     expect(httpIndex).toContain(
       "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => realtimeTee(self) })),",
     );
-  });
-});
-
-// ---------------------------------------------------------------------------
-// `mask unless` — every repository variant that EMITS `toWireMasked` must also
-// IMPORT the `User` its signature names (M-T9.29 finding F3).
-//
-// `toWireMaskedMethod` renders `toWireMasked(root: T, currentUser: User | null)`,
-// and all four MikroORM variants emit it for a masked aggregate.  None imported
-// `User`, so `mask unless` × `persistence: mikroorm` failed `tsc` with TS2304
-// "Cannot find name 'User'" on every saving shape.  The drizzle relational
-// builder has always spelled the rule (`typescript/repository-builder.ts` —
-// `findUsesCurrentUser(...) || aggregateWireMasked(agg)`); MikroORM was cloned
-// before the mask half existed and never picked it up.
-//
-// The crossing is why the pairwise corpus exists: `mask unless` has a fixture,
-// `persistence: mikroorm` has a matrix, and neither one alone reaches the cell
-// where they meet.  One case PER VARIANT because the bug was per-variant —
-// asserting only the relational shape would have missed three of the four.
-// ---------------------------------------------------------------------------
-describe("mikroorm — a `mask unless` repository imports the User its signature names", () => {
-  const masked = (header: string, layout = "") => `system M {
-  user { id: guid  role: string  permissions: string[] }
-  auth { provider: keycloak  enforcement: opt }
-  api A has routes(of: S)
-  subdomain S {
-    permissions { unmask }
-    context O has handlers {
-      aggregate Doc ${header} {
-        title: string
-        ssn: string mask unless currentUser.permissions.contains(permissions.unmask)
-        contains notes: Note[]
-        entity Note { body: string }
-      }
-    }
-  }
-  storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg${layout} }
-  deployable api {
-    platform: node { persistence: mikroorm }
-    contexts: [O]
-    dataSources: [s]
-    serves: A
-    port: 8080
-    auth: required
-  }
-}
-language Domain { term Doc { plural: Docs } term Note { plural: Notes } }
-`;
-
-  // The event-sourced variant cannot carry `crud` (its commands emit), so it
-  // spells its own create/apply pair.
-  const MASKED_ES = `system M {
-  user { id: guid  role: string  permissions: string[] }
-  auth { provider: keycloak  enforcement: opt }
-  api A has routes(of: S)
-  subdomain S {
-    permissions { unmask }
-    context O has handlers {
-      event Opened { doc: Doc id, title: string }
-      aggregate Doc persistedAs: eventLog {
-        title: string
-        ssn: string mask unless currentUser.permissions.contains(permissions.unmask)
-        create open(title: string) { emit Opened { doc: id, title: title } }
-        apply(e: Opened) { title := e.title  ssn := "" }
-      }
-    }
-  }
-  storage pg { type: postgres }
-  resource s { for: O, kind: eventLog, use: pg }
-  deployable api {
-    platform: node { persistence: mikroorm }
-    contexts: [O]
-    dataSources: [s]
-    serves: A
-    port: 8080
-    auth: required
-  }
-}
-language Domain { term Doc { plural: Docs } }
-`;
-
-  const CASES: [string, string][] = [
-    ["relational", masked("has crud")],
-    ["shape: document", masked("has crud", ", shape: { Doc: document }")],
-    ["shape: embedded", masked("has crud", ", shape: { Doc: embedded }")],
-    ["persistedAs: eventLog", MASKED_ES],
-  ];
-
-  it.each(CASES)("%s", async (_label, src) => {
-    const { files, errors } = await emit(src);
-    expect(errors).toEqual([]);
-    const repo = files.get("api/o/doc.repository.ts")!;
-    // The method whose signature names `User` — if this stops being emitted the
-    // assertion below would pass vacuously, so pin it first.
-    expect(repo).toContain("toWireMasked(doc: ReadOnlyDoc, currentUser: User | null)");
-    expect(repo).toContain('import type { User } from "../platform/auth/user-types";');
   });
 });

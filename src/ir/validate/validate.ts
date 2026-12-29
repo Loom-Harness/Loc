@@ -55,6 +55,7 @@ import {
   validateUnpagedListReads,
 } from "./checks/history-read-checks.js";
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
+import { validateMemberThroughId } from "./checks/id-member-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLateWidenedReads } from "./checks/late-widened-read-checks.js";
@@ -672,6 +673,7 @@ function validateLoomModelIn(
   );
   validateExprIntegrity(loom, diags);
   validateMemberResolution(loom, diags);
+  validateMemberThroughId(loom, diags);
   // `Agg.create(…)` CALL SITES against the factory the emitters actually
   // emit — `isConstructible` (no factory at all) + the required create-input
   // set.  Whole-model: the call sites live in tests, workflow bodies, handlers

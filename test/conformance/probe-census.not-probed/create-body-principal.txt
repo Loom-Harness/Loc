@@ -1,0 +1,4 @@
+d: mask on GET /api/quotes :: Quote.floor is not written by its create
+d: mask on GET /api/quotes/{id} :: Quote.floor is not written by its create
+d: requires on POST /api/quotes :: a gate is outside what the generator evaluates: desk == "sales"
+d: requires on POST /api/quotes/open :: a gate is outside what the generator evaluates: desk == "sales"

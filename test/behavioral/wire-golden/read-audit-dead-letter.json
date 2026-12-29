@@ -1,0 +1,1057 @@
+{
+  "case": "read-audit-dead-letter",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/__test/fail-send",
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/__test/fail-send",
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/patients/{id}/ring",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [
+          {
+            "destination": "Wards/create/Bell.Rung",
+            "error": "send Wards.Answer failed by the test (fail send)",
+            "type": "Rung"
+          }
+        ],
+        "settled": true
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/patients/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/patients/{id}",
+      "status": 200,
+      "body": {
+        "heard": 0,
+        "id": "<volatile:key>",
+        "ward": "east"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/patients",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "heard": 0,
+            "id": "<volatile:key>",
+            "ward": "east"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/patients/{id}/hear",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/workflows/bell/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Bell {id} not found",
+        "instance": "/api/workflows/bell/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/workflows/bell/instances",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/stuck",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "attempts": 5,
+            "deadAt": "<timestamp>",
+            "destination": "Wards/create/Bell.Rung",
+            "error": "send Wards.Answer failed by the test (fail send)",
+            "id": "<volatile:key>",
+            "occurredAt": "<timestamp>",
+            "payload": {
+              "home": null,
+              "patient": "<uuid>",
+              "relative": null,
+              "text": null,
+              "type": "Rung",
+              "volume": 1
+            },
+            "type": "Rung"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/trail",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/stuck",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "attempts": 5,
+            "deadAt": "<timestamp>",
+            "destination": "Wards/create/Bell.Rung",
+            "error": "send Wards.Answer failed by the test (fail send)",
+            "id": "<volatile:key>",
+            "occurredAt": "<timestamp>",
+            "payload": {
+              "home": {
+                "city": "Bern",
+                "street": "Elm 1"
+              },
+              "patient": "<uuid>",
+              "relative": null,
+              "text": "fever",
+              "type": "Rung",
+              "volume": 1
+            },
+            "type": "Rung"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/trail",
+      "status": 200,
+      "body": [
+        {
+          "action": "Stuck",
+          "actor": {
+            "causedBy": null,
+            "homeTenant": null,
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingTenant": null,
+            "permissions": null,
+            "role": "medic"
+          },
+          "after": null,
+          "at": "<timestamp>",
+          "before": null,
+          "commandId": "<volatile:key>",
+          "correlationId": "<volatile:key>",
+          "fields": [
+            "text",
+            "relative"
+          ],
+          "id": "<volatile:key>",
+          "kind": "disclosure",
+          "operatingTenant": null,
+          "subjectId": "<volatile:key>",
+          "subjectType": "Patient",
+          "targetId": "<volatile:key>",
+          "targetType": "DeadLetter"
+        },
+        {
+          "action": "Stuck",
+          "actor": {
+            "causedBy": null,
+            "homeTenant": null,
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingTenant": null,
+            "permissions": null,
+            "role": "medic"
+          },
+          "after": null,
+          "at": "<timestamp>",
+          "before": null,
+          "commandId": "<volatile:key>",
+          "correlationId": "<volatile:key>",
+          "fields": [
+            "street"
+          ],
+          "id": "<volatile:key>",
+          "kind": "disclosure",
+          "operatingTenant": null,
+          "subjectId": "<volatile:key>",
+          "subjectType": "DeadLetter",
+          "targetId": "<volatile:key>",
+          "targetType": "DeadLetter"
+        }
+      ]
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/dead_letters/wards/{id}",
+      "status": 200,
+      "body": {
+        "attempts": 5,
+        "deadAt": "<timestamp>",
+        "destination": "Wards/create/Bell.Rung",
+        "error": "send Wards.Answer failed by the test (fail send)",
+        "id": "<volatile:key>",
+        "occurredAt": "<timestamp>",
+        "payload": {
+          "home": {
+            "city": "Bern",
+            "street": "Elm 1"
+          },
+          "patient": "<uuid>",
+          "relative": null,
+          "text": "fever",
+          "type": "Rung",
+          "volume": 1
+        },
+        "type": "Rung"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/trail",
+      "status": 200,
+      "body": [
+        {
+          "action": "Stuck",
+          "actor": {
+            "causedBy": null,
+            "homeTenant": null,
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingTenant": null,
+            "permissions": null,
+            "role": "medic"
+          },
+          "after": null,
+          "at": "<timestamp>",
+          "before": null,
+          "commandId": "<volatile:key>",
+          "correlationId": "<volatile:key>",
+          "fields": [
+            "text",
+            "relative"
+          ],
+          "id": "<volatile:key>",
+          "kind": "disclosure",
+          "operatingTenant": null,
+          "subjectId": "<volatile:key>",
+          "subjectType": "Patient",
+          "targetId": "<volatile:key>",
+          "targetType": "DeadLetter"
+        },
+        {
+          "action": "Stuck",
+          "actor": {
+            "causedBy": null,
+            "homeTenant": null,
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingTenant": null,
+            "permissions": null,
+            "role": "medic"
+          },
+          "after": null,
+          "at": "<timestamp>",
+          "before": null,
+          "commandId": "<volatile:key>",
+          "correlationId": "<volatile:key>",
+          "fields": [
+            "street"
+          ],
+          "id": "<volatile:key>",
+          "kind": "disclosure",
+          "operatingTenant": null,
+          "subjectId": "<volatile:key>",
+          "subjectType": "DeadLetter",
+          "targetId": "<volatile:key>",
+          "targetType": "DeadLetter"
+        },
+        {
+          "action": "GetWardsDeadLetterById",
+          "actor": {
+            "causedBy": null,
+            "homeTenant": null,
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingTenant": null,
+            "permissions": null,
+            "role": "medic"
+          },
+          "after": null,
+          "at": "<timestamp>",
+          "before": null,
+          "commandId": "<volatile:key>",
+          "correlationId": "<volatile:key>",
+          "fields": [
+            "text",
+            "relative"
+          ],
+          "id": "<volatile:key>",
+          "kind": "disclosure",
+          "operatingTenant": null,
+          "subjectId": "<volatile:key>",
+          "subjectType": "Patient",
+          "targetId": "<volatile:key>",
+          "targetType": "DeadLetter"
+        },
+        {
+          "action": "GetWardsDeadLetterById",
+          "actor": {
+            "causedBy": null,
+            "homeTenant": null,
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingTenant": null,
+            "permissions": null,
+            "role": "medic"
+          },
+          "after": null,
+          "at": "<timestamp>",
+          "before": null,
+          "commandId": "<volatile:key>",
+          "correlationId": "<volatile:key>",
+          "fields": [
+            "street"
+          ],
+          "id": "<volatile:key>",
+          "kind": "disclosure",
+          "operatingTenant": null,
+          "subjectId": "<volatile:key>",
+          "subjectType": "DeadLetter",
+          "targetId": "<volatile:key>",
+          "targetType": "DeadLetter"
+        }
+      ]
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/audit_entries/wards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "GetPatientById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "id",
+              "ward",
+              "heard"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Patient"
+          },
+          {
+            "action": "ListPatients",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "id",
+              "ward",
+              "heard"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Patient"
+          },
+          {
+            "action": "Stuck",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "text",
+              "relative"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "DeadLetter"
+          },
+          {
+            "action": "Stuck",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "street"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "DeadLetter",
+            "targetId": "<volatile:key>",
+            "targetType": "DeadLetter"
+          },
+          {
+            "action": "GetWardsDeadLetterById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "text",
+              "relative"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "DeadLetter"
+          },
+          {
+            "action": "GetWardsDeadLetterById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "street"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "DeadLetter",
+            "targetId": "<volatile:key>",
+            "targetType": "DeadLetter"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 6,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "DELETE",
+      "path": "/api/patients/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
+      "method": "PATCH",
+      "path": "/api/patients",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/patients",
+        "instance": "/api/patients",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/patients",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/workflows/bell/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Bell {id} not found",
+        "instance": "/api/workflows/bell/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/patients/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Patient {id} not found",
+        "instance": "/api/patients/{id}/update",
+        "params": {
+          "type": "Wards.Patient"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/dead_letters/wards",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dead_letters/wards",
+        "instance": "/api/dead_letters/wards",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/dead_letters/wards",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/wards",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/dead_letters/wards",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/wards",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/dead_letters/wards/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dead_letters/wards/{id}",
+        "instance": "/api/dead_letters/wards/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/dead_letters/wards/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/wards/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/dead_letters/wards/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/wards/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/dead_letters/wards/{id}/retry",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/dead_letters/wards/{id}/retry",
+        "instance": "/api/dead_letters/wards/{id}/retry",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/dead_letters/wards/{id}/retry",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/wards/{id}/retry",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/dead_letters/wards/{id}/retry",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/wards/{id}/retry",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/dead_letters/wards/{id}/discard",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/dead_letters/wards/{id}/discard",
+        "instance": "/api/dead_letters/wards/{id}/discard",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/dead_letters/wards/{id}/discard",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/wards/{id}/discard",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/dead_letters/wards/{id}/discard",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/wards/{id}/discard",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/stuck",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/stuck",
+        "instance": "/api/stuck",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/stuck",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/stuck",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/stuck",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/stuck",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/trail",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/trail",
+        "instance": "/api/trail",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/trail",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/trail",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/trail",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/trail",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/audit_entries/wards",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/audit_entries/wards",
+        "instance": "/api/audit_entries/wards",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/audit_entries/wards",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/wards",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/audit_entries/wards",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/wards",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "GET",
+      "path": "/api/audit_entries/wards/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/audit_entries/wards/{id}",
+        "instance": "/api/audit_entries/wards/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "GET",
+      "path": "/api/audit_entries/wards/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/wards/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/audit_entries/wards/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/wards/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

@@ -33,7 +33,7 @@ import type {
   EnrichedAggregateIR,
 } from "../../../ir/types/loom-ir.js";
 import { pagesHistoryOf } from "../../../ir/util/paged-run.js";
-import { opHasProvSite } from "../../../ir/util/prov-id.js";
+import { aggregateHasProvSite } from "../../../ir/util/prov-id.js";
 import { tenantField } from "../../../ir/util/tenant-field.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { lines } from "../../../util/code-builder.js";
@@ -66,7 +66,7 @@ interface Holds {
 
 function holds(ctx: BoundedContextIR, agg: AggregateIR): Holds {
   return {
-    lineage: agg.operations.some(opHasProvSite),
+    lineage: aggregateHasProvSite(agg),
     trail: ctx.repositories.some((r) => r.aggregateName === agg.name && !!r.historyFind),
   };
 }

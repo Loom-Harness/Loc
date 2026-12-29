@@ -116,21 +116,33 @@ describe("referenced-delete census", () => {
       .replace(/__PLATFORM__/g, "node");
     const files = await generateSystemFiles(source);
     const ts = [...files].filter(([p]) => p.endsWith(".ts"));
-    // The dispatch functions whose body raises the refusal.
-    const raising = ts.flatMap(([, text]) =>
-      [...text.matchAll(/export async function (dispatch\w+)\([\s\S]*?\n\}/g)]
-        .filter((m) => /throw new ReferencedInUseError\(/.test(m[0]))
-        .map((m) => m[1]),
+    // The exported functions whose body raises the refusal, or calls one that does: a
+    // router reaches a workflow's delete through the workflow's own module.
+    const functions = ts.flatMap(([, text]) =>
+      [...text.matchAll(/export async function (\w+)\([\s\S]*?\n\}/g)].map((m) => ({
+        name: m[1]!,
+        body: m[0].slice(m[0].indexOf("{")),
+      })),
     );
+    const raising = functions
+      .filter((f) => /throw new ReferencedInUseError\(/.test(f.body))
+      .map((f) => f.name);
     expectReach("raising dispatches", raising.length, 1);
+    for (const fn of raising)
+      for (const f of functions)
+        if (!raising.includes(f.name) && new RegExp(`\\b${fn}\\(`).test(f.body))
+          raising.push(f.name);
     const routers = ts.filter(
       ([, text]) =>
         /app\.onError\(/.test(text) && raising.some((fn) => new RegExp(`\\b${fn}\\(`).test(text)),
     );
     // The api's explicit routes and the workflow's send.
     expectReach("routers reaching a deleting dispatch", routers.length, 2);
+    // A router answers it in its own handler or through the shared one.
+    const answers = (text: string) => /instanceof ReferencedInUseError\b/.test(text);
+    const shared = files.get("d/platform/error-answers.ts") ?? "";
     const bare = routers
-      .filter(([, text]) => !/instanceof ReferencedInUseError\b/.test(text))
+      .filter(([, text]) => !answers(text) && !(text.includes("answerErrors(") && answers(shared)))
       .map(([p]) => p);
     expect(bare).toEqual([]);
   });

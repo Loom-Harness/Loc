@@ -52,6 +52,7 @@ describe("broker view", () => {
 
   it("names the address a dead-letter queue or topic parks for", () => {
     expect(deadLetterOf("rabbitmq", "loom.dlq.loom.Q")).toBe("loom.Q");
+    expect(deadLetterOf("rabbitmq", "loom.dlq.api.loom.Q")).toBe("loom.Q");
     expect(deadLetterOf("rabbitmq", "loom.Q.g")).toBeNull();
     expect(deadLetterOf("kafka", "loom.K.dlq")).toBe("loom.K");
     expect(deadLetterOf("kafka", "loom.K")).toBeNull();

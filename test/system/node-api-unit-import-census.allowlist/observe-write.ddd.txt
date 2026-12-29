@@ -1,2 +1,0 @@
-observe-write.ddd d/shop-api/routes.ts repository orders/deadLetter.repository
-observe-write.ddd d/shop-api/routes.ts repository orders/order.repository

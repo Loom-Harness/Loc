@@ -212,12 +212,16 @@ language Domain { term Party { plural: Parties } }
   // and on elixir a full Ecto schema + `has_many` + a `PartyController` whose
   // `serialize/1` runs `Enum.map(record.addresses || [], …)` over an unpreloaded
   // association whose table the migration never creates — a 500.
-  it("rejects `contains` on an abstract base (loom.abstract-aggregate-contains)", async () => {
+  it.each([
+    ["with `contains`", "contains addresses: Address[]"],
+    ["as a bare list", "addresses: Address[]"],
+    ["as a bare optional part", "address: Address?"],
+  ])("rejects a part held by an abstract base %s", async (_, held) => {
     const { errors } = await parse(`
       context T {
         abstract aggregate Party {
           name: string
-          contains addresses: Address[]
+          ${held}
           entity Address { street: string }
         }
         aggregate Customer extends Party { creditLimit: decimal }
@@ -230,7 +234,7 @@ system Storage {
 
 language Domain { term Party { plural: Parties } term Address { plural: Addresses } term Customer { plural: Customers } }
 `);
-    expect(codes(errors)).toContain("loom.abstract-aggregate-contains");
+    expect(codes(errors)).toEqual(["loom.abstract-aggregate-contains"]);
   });
 
   it("allows the SAME `contains` on the concrete subtype", async () => {

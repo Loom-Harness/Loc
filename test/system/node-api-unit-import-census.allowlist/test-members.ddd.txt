@@ -1,4 +1,0 @@
-test-members.ddd d/shop-api/routes.ts repository directory/org.repository
-test-members.ddd d/shop-api/routes.ts repository sales/member.repository
-test-members.ddd d/shop-api/routes.ts repository sales/memberErasure.repository
-test-members.ddd d/shop-api/routes.ts repository sales/order.repository

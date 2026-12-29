@@ -11,8 +11,9 @@ import { ref } from "../../_imports/symbol.js";
 // share), the CloudEvents 1.0 envelope, the redis (Valkey) driver over
 // ioredis pub/sub (`broadcast`/`ephemeral`), the RabbitMQ driver over
 // amqplib (`queue`/`ephemeral`+`work`: one durable queue per consuming
-// deployable — replicas compete; manual ack → bounded retry → DLX
-// `<namespace>.dlx` → `<namespace>.dlq.<address>` parking), the Kafka driver over
+// deployable — replicas compete; manual ack → bounded retry → the deployable's own
+// DLX `<namespace>.dlx.<deployable>` → `<namespace>.dlq.<deployable>.<address>`
+// parking), the Kafka driver over
 // kafkajs (`broadcast/log`+`queue/work`: one topic per address, partition
 // key = `partitionkey` ?? envelope id, one consumer group per deployable —
 // broadcast across deployables, competing within; dead-letter v1 parks
@@ -33,13 +34,18 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
+import type { RabbitConsumerQueue } from "../../_channels/auth.js";
 import {
   type BrokerBinding,
   brokerStartPosition,
   topologyOf,
   uniqueBindings,
 } from "../../_channels/bindings.js";
-import { CHANNEL_CONSUMER, CHANNEL_RECONNECT } from "../../_channels/delivery-policy.js";
+import {
+  CHANNEL_CONSUMER,
+  CHANNEL_RECONNECT,
+  RABBIT_CONFIRM_TIMEOUT_MS,
+} from "../../_channels/delivery-policy.js";
 import { decodeField, type WireValueObjectFields } from "../../_channels/wire-codec.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed, tsPrivate } from "../../_imports/ts.js";
 import { LogEvents } from "../../_obs/log-events.js";
@@ -69,6 +75,27 @@ function transportFactoryLine(hasRedis: boolean, hasRabbit: boolean, hasKafka: b
   return `      t = ${arms}${last[1]}(url);`;
 }
 
+/** What the consumer does with a decoded envelope: queue its listeners when the
+ *  outbox relay delivers them, else run them now. */
+function consumeLines(o: {
+  carriesOrigin: boolean;
+  queues: boolean;
+  streamsQueued: boolean;
+  hasFanOut: boolean;
+}): string[] {
+  const delivered = o.hasFanOut ? "delivered" : "event";
+  const run = o.queues
+    ? `async () => {\n          if (!(await queue?.(event, envelope.id))) await dispatcher.dispatch(${delivered});${
+        o.streamsQueued
+          ? `\n          else if (${o.hasFanOut ? "!b.fanOut" : "true"}) ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event);`
+          : ""
+      }\n        }`
+    : `() => dispatcher.dispatch(${delivered})`;
+  if (o.carriesOrigin) return [`        await ${T.runAsEventOrigin}(originOf(envelope), ${run});`];
+  return o.queues
+    ? [`        await (${run})();`]
+    : [`        await dispatcher.dispatch(${delivered});`];
+}
 export function renderChannelsModule(
   bindings: BrokerBinding[],
   /** The carried events' IRs (foreign ones already resolved system-wide by
@@ -95,9 +122,14 @@ export function renderChannelsModule(
   /** The events the deployable streams to browsers
    *  (`channelPlan(...).streamedFromBroker`). */
   streamed: ReadonlySet<string> = new Set(),
+  /** The events the consumer hands to the outbox relay
+   *  (`channelPlan(...).queuedFromBroker`). */
+  queued: ReadonlySet<string> = new Set(),
   /** The deployable's merged context: the records and value objects the
    *  envelope's `data` is encoded through. */
   ctx?: EnrichedBoundedContextIR,
+  /** Every RabbitMQ consumer queue of the system. */
+  consumerQueues: readonly RabbitConsumerQueue[] = [],
 ): string {
   const topo = topologyOf(bindings);
   const sharedCarried = carriedEvents
@@ -114,6 +146,9 @@ export function renderChannelsModule(
   // time by each replica in a group of its own, for its browsers alone.
   const fansOut = (b: BrokerBinding): boolean => fansOutToReplicas(b, streamed);
   const hasFanOut = unique.some(fansOut);
+  const queues = queued.size > 0;
+  // A queued event never reaches the dispatcher's browser tee on arrival.
+  const streamsQueued = [...queued].some((e) => streamed.has(e));
   // event type -> address, split by durability: ephemeral events publish
   // inline in the tee; durable (`work`) events ride the outbox relay.
   // First-by-declaration within each tier, mirroring the in-process
@@ -138,6 +173,22 @@ export function renderChannelsModule(
   const relayedLossy = unique
     .filter((b) => b.retention === "ephemeral" && b.events.some((ev) => captured.has(ev)))
     .map((b) => b.address);
+  // A channel that keeps an event for a consumer that has never run: its queues are
+  // there before the first publish.  An address is published to on its first binding's
+  // broker (`transportForAddress`), so only the queues on that one count.
+  const awaited = unique
+    .filter((b, i) => unique.findIndex((o) => o.address === b.address) === i)
+    .filter((b) => b.transport === "rabbitmq" && b.retention === "work")
+    .map(
+      (b) =>
+        [
+          b.address,
+          consumerQueues
+            .filter((q) => q.address === b.address && q.broker === b.storageName)
+            .map((q) => q.queue),
+        ] as const,
+    )
+    .filter(([, queues]) => queues.length > 0);
   const carried = carriedEvents.filter((e) => routed.has(e.name));
   const dataEncoders = ctx
     ? eventWireEncoders(
@@ -166,7 +217,7 @@ export function renderChannelsModule(
       tsImportSlot(authModule("middleware")),
       tsImportSlot("node:crypto"),
       `import { baseLogger } from "${obsModule("log")}";`,
-      hasFanOut ? tsImportSlot(NODE_MODULES.realtime) : null,
+      hasFanOut || streamsQueued ? tsImportSlot(NODE_MODULES.realtime) : null,
       "",
       "/** The CloudEvents 1.0 JSON envelope every service on the broker sends and",
       " * reads.  `id` doubles as the",
@@ -363,6 +414,19 @@ export function renderChannelsModule(
             " * DLQ (mirrors the outbox relay's maxAttempts). */",
             `const CHANNEL_MAX_ATTEMPTS = ${CHANNEL_CONSUMER.maxAttempts};`,
             "",
+            "/** The queues that must hold an event of a channel although their consumer may",
+            " *  never have run: an exchange drops what no queue is bound for, and confirms it. */",
+            `const AWAITED_QUEUES: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(Object.fromEntries(awaited))};`,
+            "",
+            "/** No queue took the event, and the broker is there: only this event waits, with",
+            " *  those behind it for the same address. */",
+            "export class UnroutedEventError extends Error {",
+            "  constructor(address: string) {",
+            "    super(`no queue is bound to ${address}`);",
+            '    this.name = "UnroutedEventError";',
+            "  }",
+            "}",
+            "",
             "/** RabbitMQ driver — amqplib over AMQP 0-9-1 (design §4 topology):",
             " * a durable fanout exchange per channel address; one durable queue",
             " * per consuming deployable (the consumer group) so replicas compete;",
@@ -377,7 +441,7 @@ export function renderChannelsModule(
             "    cancelled: boolean;",
             "  };",
             `  let connPromise: Promise<${TT.amqp}.ChannelModel> | null = null;`,
-            `  let chPromise: Promise<${TT.amqp}.Channel> | null = null;`,
+            `  let chPromise: Promise<${TT.amqp}.ConfirmChannel> | null = null;`,
             "  let closing = false;",
             "  let reconnecting = false;",
             "  // Consume callbacks run in the async context their connection was",
@@ -395,7 +459,28 @@ export function renderChannelsModule(
             "    consumerTags.length = 0;",
             "    void conn?.then((c) => c.close()).catch(() => {});",
             "  };",
-            `  const channel = (): Promise<${TT.amqp}.Channel> => {`,
+            "  /** `work`, given up when the broker does not answer in time. */",
+            "  const inTime = async <R>(work: Promise<R>): Promise<R> => {",
+            "    let late: ReturnType<typeof setTimeout> | undefined;",
+            "    const refusal = new Promise<never>((_, reject) => {",
+            `      late = setTimeout(() => reject(new Error("the broker did not confirm the message")), ${RABBIT_CONFIRM_TIMEOUT_MS});`,
+            "    });",
+            "    return Promise.race([work, refusal]).finally(() => clearTimeout(late));",
+            "  };",
+            "  /** The ids of messages the broker has sent back. */",
+            `  const returned = new ${jsGlobal("Set")}<unknown>();`,
+            "  /** Publish, and resolve once the broker has confirmed the message.  A socket write",
+            "   *  is no proof: a broker that dies then loses the message without a word. */",
+            `  const send = (ch: ${TT.amqp}.ConfirmChannel, exchange: string, key: string, content: Buffer, options: ${TT.amqp}.Options.Publish): Promise<void> =>`,
+            "    new Promise((resolve, reject) => {",
+            "      ch.publish(exchange, key, content, options, (err: unknown) => {",
+            "        // A message no queue took comes back before its confirm.",
+            "        if (returned.delete(options.messageId)) reject(new UnroutedEventError(exchange));",
+            "        else if (err) reject(err instanceof Error ? err : new Error(String(err)));",
+            "        else resolve();",
+            "      });",
+            "    });",
+            `  const channel = (): Promise<${TT.amqp}.ConfirmChannel> => {`,
             "    if (!connPromise || !chPromise) {",
             `      const conn = atBoot(() => ${T.amqp}.connect(url));`,
             "      connPromise = conn;",
@@ -410,8 +495,16 @@ export function renderChannelsModule(
             "          consumerTags.length = 0;",
             "          if (!closing) void reconnect();",
             "        });",
-            "        const created = await c.createChannel();",
+            "        const created = await c.createConfirmChannel();",
             '        created.on("error", () => {});',
+            '        created.on("return", (msg) => returned.add(msg.properties.messageId));',
+            "        // The broker can close the channel alone (a refused declare, a handler that",
+            "        // outlasts its consumer timeout), and it stays closed.",
+            '        created.on("close", () => {',
+            "          if (connPromise !== conn || closing) return;",
+            "          forget();",
+            "          void reconnect();",
+            "        });",
             "        return created;",
             "      });",
             "      chPromise = ch;",
@@ -425,24 +518,68 @@ export function renderChannelsModule(
             "    }",
             "    return chPromise;",
             "  };",
-            `  const attach = async (ch: ${TT.amqp}.Channel, sub: Subscription): Promise<void> => {`,
-            "    const { address, queue, handler } = sub;",
+            "  /** Whether the broker has `queue`.  A no closes the channel it is asked on. */",
+            "  const exists = async (queue: string): Promise<boolean> => {",
+            "    const ch = await (await connPromise)?.createChannel();",
+            "    if (!ch) return false;",
+            '    ch.on("error", () => {});',
+            "    try {",
+            "      await ch.checkQueue(queue);",
+            "      await ch.close();",
+            "      return true;",
+            "    } catch (err) {",
+            "      if ((err as { code?: unknown }).code === 404) return false;",
+            "      throw err;",
+            "    }",
+            "  };",
+            "  /** Declare a consumer's queue, its dead-letter queue and their bindings. */",
+            `  const declareQueue = async (ch: ${TT.amqp}.Channel, address: string, queue: string): Promise<void> => {`,
             '    await ch.assertExchange(address, "fanout", { durable: true });',
-            `    await ch.assertExchange("${topo.deadLetterExchange}", "direct", { durable: true });`,
-            `    const dlq = \`${topo.deadLetterQueuePrefix}\${address}\`;`,
+            "    // Each service has a dead-letter exchange and queues of its own.",
+            "    const service = queue.slice(address.length + 1);",
+            `    const dlx = \`${topo.deadLetterExchangePrefix}\${service}\`;`,
+            '    await ch.assertExchange(dlx, "direct", { durable: true });',
+            `    const dlq = \`${topo.deadLetterPrefix}\${service}.\${address}\`;`,
             "    await ch.assertQueue(dlq, { durable: true });",
-            `    await ch.bindQueue(dlq, "${topo.deadLetterExchange}", address);`,
-            "    await ch.assertQueue(queue, {",
-            "      durable: true,",
-            `      deadLetterExchange: "${topo.deadLetterExchange}",`,
-            "      deadLetterRoutingKey: address,",
-            "    });",
+            "    await ch.bindQueue(dlq, dlx, address);",
+            "    // A queue that is there keeps the arguments it was made with, and declaring it",
+            "    // with others is refused.  Its own dead letters then go where they always went.",
+            "    if (!(await exists(queue)))",
+            "      await ch.assertQueue(queue, {",
+            "        durable: true,",
+            "        deadLetterExchange: dlx,",
+            "        deadLetterRoutingKey: address,",
+            "      });",
             '    await ch.bindQueue(queue, address, "");',
-            `    // The retry route: \`${topo.deadLetterExchange}\` hands a message published under`,
+            `    // The retry route: the exchange hands a message published under`,
             `    // \`${topo.retryPrefix}<queue>\` back to this queue.  The broker ACL grants`,
-            `    // \`${topo.deadLetterExchange}\`; it does not grant the default exchange, which would let`,
+            "    // it; it does not grant the default exchange, which would let",
             "    // a service publish into any queue by name.",
-            `    await ch.bindQueue(queue, "${topo.deadLetterExchange}", \`${topo.retryPrefix}\${queue}\`);`,
+            `    await ch.bindQueue(queue, dlx, \`${topo.retryPrefix}\${queue}\`);`,
+            "  };",
+            "  /** The addresses whose queues are known to be there, by connection. */",
+            `  const held = new WeakMap<${TT.amqp}.ChannelModel, ${jsGlobal("Set")}<string>>();`,
+            "  /** Declare every awaited queue of `address`.  A service with rights of its own may not",
+            "   *  declare another's: the broker's definitions hold that one.  A refusal closes the",
+            "   *  channel, so each queue has its own. */",
+            "  const holdQueues = async (address: string): Promise<void> => {",
+            "    const conn = await connPromise;",
+            "    if (!conn || held.get(conn)?.has(address)) return;",
+            "    for (const queue of AWAITED_QUEUES[address] ?? []) {",
+            "      const ch = await conn.createChannel();",
+            '      ch.on("error", () => {});',
+            "      try {",
+            "        await declareQueue(ch, address, queue);",
+            "        await ch.close();",
+            "      } catch (err) {",
+            "        if ((err as { code?: unknown }).code !== 403) throw err;",
+            "      }",
+            "    }",
+            `    held.set(conn, new ${jsGlobal("Set")}([...(held.get(conn) ?? []), address]));`,
+            "  };",
+            `  const attach = async (ch: ${TT.amqp}.ConfirmChannel, sub: Subscription): Promise<void> => {`,
+            "    const { address, queue, handler } = sub;",
+            "    await declareQueue(ch, address, queue);",
             "    await ch.prefetch(1);",
             "    const { consumerTag } = await ch.consume(queue, (msg) => {",
             "      if (!msg || sub.cancelled) return;",
@@ -475,16 +612,26 @@ export function renderChannelsModule(
             "              error,",
             "            });",
             "          } else {",
-            "            // Bounded retry: republish with the attempt header and",
-            "            // ack the original (immediate nack-requeue would hot-loop).",
-            `            ch.publish("${topo.deadLetterExchange}", \`${topo.retryPrefix}\${queue}\`, msg.content, {`,
+            "            // Bounded retry: republish with the attempt header and ack the",
+            "            // original once the copy is held (immediate nack-requeue would",
+            "            // hot-loop).  A copy that is not confirmed leaves the original",
+            "            // unacknowledged, and the broker hands it out again.",
+            `            await inTime(send(ch, "${topo.deadLetterExchange}", \`${topo.retryPrefix}\${queue}\`, msg.content, {`,
             "              persistent: true,",
             `              headers: { ...msg.properties.headers, "${RUNTIME_HEADERS.deliveryAttempts}": attempts },`,
-            "            });",
+            "            }));",
             "            ch.ack(msg);",
             "          }",
             "        }",
-            "      })();",
+            "      })().catch(() => {",
+            "        // Neither acknowledged nor sent again: back to its queue.  On a channel",
+            "        // that has closed the broker does that by itself.",
+            "        try {",
+            "          ch.nack(msg, false, true);",
+            "        } catch {",
+            "          // Closed.",
+            "        }",
+            "      });",
             "    });",
             "    consumerTags.push(consumerTag);",
             "  };",
@@ -501,8 +648,9 @@ export function renderChannelsModule(
             "        for (const sub of subscriptions) if (!sub.cancelled) await attach(ch, sub);",
             '        baseLogger.info({ event: "channel_reconnected", transport: "rabbitmq", attempts: attempt });',
             "        break;",
-            "      } catch {",
+            "      } catch (err) {",
             "        forget();",
+            '        baseLogger.warn({ event: "channel_consume_failed", address: subscriptions.map((sub) => sub.address).join(", "), error: err instanceof Error ? err.message : String(err) });',
             "        await new Promise((r) => setTimeout(r, delay));",
             `        delay = Math.min(delay * 2, ${CHANNEL_RECONNECT.maxDelayMs});`,
             "      }",
@@ -511,12 +659,18 @@ export function renderChannelsModule(
             "  };",
             "  return {",
             "    async publish(address, envelope) {",
-            "      const ch = await channel();",
-            '      await ch.assertExchange(address, "fanout", { durable: true });',
-            '      ch.publish(address, "", Buffer.from(JSON.stringify(envelope)), {',
-            "        persistent: true,",
-            '        contentType: "application/json",',
-            "      });",
+            "      // The dial and the declare count too: a broker that hangs answers neither.",
+            "      await inTime((async () => {",
+            "        const ch = await channel();",
+            '        await ch.assertExchange(address, "fanout", { durable: true });',
+            "        await holdQueues(address);",
+            '        await send(ch, address, "", Buffer.from(JSON.stringify(envelope)), {',
+            "          persistent: true,",
+            '          contentType: "application/json",',
+            "          messageId: envelope.id,",
+            "          mandatory: (AWAITED_QUEUES[address] ?? []).length > 0,",
+            "        });",
+            "      })());",
             "    },",
             "    async subscribe(address, group, handler) {",
             "      // The queue name IS the consumer group: replicas of one",
@@ -525,7 +679,15 @@ export function renderChannelsModule(
             "      // deployables, one-of-N within).",
             "      const sub: Subscription = { address, queue: group ?? address, handler, cancelled: false };",
             "      subscriptions.push(sub);",
-            "      await attach(await channel(), sub);",
+            "      // A dial already under way attaches it with the others.",
+            "      if (!reconnecting) try {",
+            "        await attach(await channel(), sub);",
+            "      } catch (err) {",
+            "        // A broker that is down while the app starts: subscribed once it is there.",
+            '        baseLogger.warn({ event: "channel_consume_failed", address, error: err instanceof Error ? err.message : String(err) });',
+            "        forget();",
+            "        void reconnect();",
+            "      }",
             "      return () => {",
             "        sub.cancelled = true;",
             "      };",
@@ -582,14 +744,21 @@ export function renderChannelsModule(
             "  });",
             `  let producerPromise: Promise<${TT.Producer}> | null = null;`,
             `  const producer = (): Promise<${TT.Producer}> => {`,
-            "    producerPromise ??= (async () => {",
+            "    if (producerPromise) return producerPromise;",
+            "    const dialled = (async () => {",
             "      const p = kafka.producer();",
             "      await p.connect();",
             "      return p;",
             "    })();",
-            "    return producerPromise;",
+            "    producerPromise = dialled;",
+            "    // A failed dial is forgotten, so the next call dials again.",
+            "    dialled.catch(() => {",
+            "      if (producerPromise === dialled) producerPromise = null;",
+            "    });",
+            "    return dialled;",
             "  };",
-            `  const consumers: ${TT.Consumer}[] = [];`,
+            `  const consumers = new ${jsGlobal("Set")}<${TT.Consumer}>();`,
+            "  let closing = false;",
             "  // Idempotent topic ensure — subscribing to a not-yet-produced topic",
             "  // throws UNKNOWN_TOPIC_OR_PARTITION (consumers don't auto-create),",
             "  // so the first subscriber creates it with the broker's defaults.",
@@ -615,10 +784,18 @@ export function renderChannelsModule(
             "      });",
             "    },",
             "    async subscribe(address, group, handler, opts) {",
-            "      const consumer = kafka.consumer({ groupId: group ?? address });",
-            "      consumers.push(consumer);",
-            "      await (async () => {",
+            "      let cancelled = false;",
+            `      let current: ${TT.Consumer} | null = null;`,
+            "      const attach = async (): Promise<void> => {",
             "        await ensureTopic(address);",
+            "        const consumer = kafka.consumer({ groupId: group ?? address });",
+            "        consumers.add(consumer);",
+            "        current = consumer;",
+            "        // kafkajs restarts a consumer by itself, except after an error it calls",
+            "        // final: then a new one takes its place.",
+            "        consumer.on(consumer.events.CRASH, ({ payload }) => {",
+            "          if (!payload.restart) void follow();",
+            "        });",
             "        await consumer.connect();",
             "        // A NEW group's start offset (D3): a work-queue channel",
             "        // (`retention: work`) starts at the earliest offset so events",
@@ -655,20 +832,53 @@ export function renderChannelsModule(
             "            }",
             "          },",
             "        });",
-            "      })().catch((err) => {",
-            "        // A failed subscription must not crash the process — log it;",
-            "        // the deployable keeps serving and operators see the event.",
-            "        baseLogger.warn({",
-            '          event: "channel_consume_failed",',
-            "          address,",
-            "          error: err instanceof Error ? err.message : String(err),",
+            "      };",
+            "      /** Subscribe, again with capped exponential backoff until it succeeds: a broker",
+            "       *  that is down while the app starts must not leave it deaf.  `tried` runs once",
+            "       *  the first attempt is over. */",
+            "      const follow = async (tried?: () => void): Promise<void> => {",
+            `        let delay = ${CHANNEL_RECONNECT.baseDelayMs};`,
+            "        for (let attempt = 1; !closing && !cancelled; attempt++) {",
+            "          const last = current;",
+            "          current = null;",
+            "          if (last) {",
+            "            consumers.delete(last);",
+            "            await last.disconnect().catch(() => {});",
+            "          }",
+            "          try {",
+            "            await attach();",
+            '            if (attempt > 1) baseLogger.info({ event: "channel_reconnected", transport: "kafka", attempts: attempt });',
+            "            tried?.();",
+            "            return;",
+            "          } catch (err) {",
+            "            tried?.();",
+            "            baseLogger.warn({",
+            '              event: "channel_consume_failed",',
+            "              address,",
+            "              error: err instanceof Error ? err.message : String(err),",
+            "            });",
+            "            await new Promise((r) => setTimeout(r, delay));",
+            `            delay = Math.min(delay * 2, ${CHANNEL_RECONNECT.maxDelayMs});`,
+            "          }",
+            "        }",
+            "      };",
+            "      // The app waits for the join however long a healthy broker takes: what is",
+            "      // published before it is lost on an ephemeral channel.  It starts without the",
+            "      // broker once an attempt has failed, or has had no answer for a minute.",
+            "      await new Promise<void>((started) => {",
+            "        const unanswered = setTimeout(started, 60_000);",
+            "        void follow(() => {",
+            "          clearTimeout(unanswered);",
+            "          started();",
             "        });",
             "      });",
             "      return () => {",
-            "        void consumer.stop();",
+            "        cancelled = true;",
+            "        void current?.stop();",
             "      };",
             "    },",
             "    async close() {",
+            "      closing = true;",
             "      try {",
             "        for (const c of consumers) await c.disconnect();",
             "        const p = producerPromise ? await producerPromise : null;",
@@ -917,6 +1127,7 @@ export function renderChannelsModule(
             "          }",
           ]
         : []),
+      ...(hasRabbit ? ["          if (err instanceof UnroutedEventError) throw err;"] : []),
       "          // The relay halts its pass on this and spends no attempt.",
       "          throw new BrokerUnavailableError(err);",
       "        }",
@@ -999,6 +1210,25 @@ export function renderChannelsModule(
       "  return decode ? decode(data, eventId) : null;",
       "}",
       "",
+      "/** The event types each channel carries, by address. */",
+      "const CHANNEL_CARRIES: Readonly<Record<string, readonly string[]>> = {",
+      ...[...new Map(unique.map((b) => [b.address, b.events])).entries()].map(
+        ([address, events]) => `  ${JSON.stringify(address)}: ${JSON.stringify(events)},`,
+      ),
+      "};",
+      "",
+      "/** The event an envelope brings on `b`, or `null` when that channel does not",
+      " * carry its type. */",
+      "function receivedEvent(",
+      "  b: ChannelBinding,",
+      "  envelope: EventEnvelope,",
+      `): ${consumedType}<${TT.DomainEvent}> | null {`,
+      "  const type = CHANNEL_CARRIES[b.address]?.find(",
+      "    (name) => envelope.type === `${b.context}.${name}` || envelope.type === name,",
+      "  );",
+      "  return type === undefined ? null : decodeChannelEvent(type, envelope.data, envelope.id);",
+      "}",
+      "",
       "/** Consumer loop — subscribes every wired address (competing-consumer",
       " * group on `queue` channels, broadcast otherwise) and dispatches received",
       " * envelopes into the given (in-process) dispatcher, so reactors and",
@@ -1007,10 +1237,15 @@ export function renderChannelsModule(
       " *",
       " * Awaited, not fired-and-forgotten: it resolves once every binding is",
       " * subscribed, so the caller can hold `serve()` — and therefore /ready —",
-      " * until the consumer is genuinely listening. */",
+      " * until the consumer is genuinely listening.  A binding whose broker is away",
+      " * does not hold it: that one is subscribed as soon as the broker is there. */",
       "export async function startChannelConsumers(",
       "  transports: Map<string, ChannelTransport>,",
       `  dispatcher: ${TT.DomainEventDispatcher},`,
+      queues
+        ? "  /** Writes the listener rows of a durably carried event; false when it has none. */"
+        : null,
+      queues ? "  queue?: (event: DomainEvent, id: string) => Promise<boolean>," : null,
       "): Promise<() => Promise<void>> {",
       "  const unsubs: Array<() => void> = [];",
       "  for (const b of CHANNEL_BINDINGS) {",
@@ -1022,21 +1257,19 @@ export function renderChannelsModule(
           // §4: per-deployable groups realise broadcast across deployables).
           '      await t.subscribe(b.address, b.queue || (b.transport as string) === "kafka" ? b.group : null, async (envelope) => {'
         : "      await t.subscribe(b.address, b.queue ? b.group : null, async (envelope) => {",
-      '        const bare = envelope.type.includes(".") ? envelope.type.slice(envelope.type.indexOf(".") + 1) : envelope.type;',
       "        // Typed decode, not a cast: `envelope.data` is JSON and the",
-      "        // event's fields are not.  `decodeChannelEvent` is the only",
-      "        // thing standing between the wire and the domain here, so an",
-      "        // envelope it cannot decode is REFUSED loudly rather than",
-      "        // dispatched half-built (an ephemeral channel has no redelivery,",
-      "        // so a quiet drop here is a permanent one).",
-      "        const event = decodeChannelEvent(bare, envelope.data, envelope.id);",
+      "        // event's fields are not.  An envelope that is not one of its",
+      "        // channel's events is REFUSED loudly rather than dispatched (an",
+      "        // ephemeral channel has no redelivery, so a quiet drop here is a",
+      "        // permanent one).",
+      "        const event = receivedEvent(b, envelope);",
       "        if (event === null) {",
       "          baseLogger.error({",
       '            event: "channel_consume_failed",',
       "            address: b.address,",
       "            type: envelope.type,",
       "            id: envelope.id,",
-      '            error: "no decoder for this event type; envelope discarded",',
+      '            error: "the channel does not carry this event type; envelope discarded",',
       "          });",
       "          return;",
       "        }",
@@ -1044,9 +1277,7 @@ export function renderChannelsModule(
       hasFanOut
         ? "        const delivered = b.fanOut ? { ...event, __streamed: true } : event;"
         : null,
-      carriesOrigin
-        ? `        await ${T.runAsEventOrigin}(originOf(envelope), () => dispatcher.dispatch(${hasFanOut ? "delivered" : "event"}));`
-        : `        await dispatcher.dispatch(${hasFanOut ? "delivered" : "event"});`,
+      ...consumeLines({ carriesOrigin, queues, streamsQueued, hasFanOut }),
       "        baseLogger.info({",
       '          event: "channel_consumed",',
       "          address: b.address,",
@@ -1065,9 +1296,8 @@ export function renderChannelsModule(
             "    if (!b.fanOut) continue;",
             "    unsubs.push(",
             `      await t.subscribe(b.address, \`\${b.group}.browsers.\${${ref(tsNamed("node:crypto", "randomUUID"))}()}\`, async (envelope) => {`,
-            '        const bare = envelope.type.includes(".") ? envelope.type.slice(envelope.type.indexOf(".") + 1) : envelope.type;',
-            "        const event = decodeChannelEvent(bare, envelope.data, envelope.id);",
-            "        // An envelope with no decoder is reported by the listeners' consumer.",
+            "        const event = receivedEvent(b, envelope);",
+            "        // A refused envelope is reported by the listeners' consumer.",
             "        if (event === null) return;",
             carriesOrigin
               ? `        await ${T.runAsEventOrigin}(originOf(envelope), async () => ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event));`

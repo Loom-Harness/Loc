@@ -25,6 +25,7 @@
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModelUnchecked, generateSystemFiles } from "../_helpers/index.js";
+import { workflowText } from "../_helpers/node-layout.js";
 
 const SRC = (deployable: string) => `
 system Acme {
@@ -57,6 +58,7 @@ system Acme {
 
 const fileEndingWith = async (deployable: string, suffix: string): Promise<string> => {
   const files = await generateSystemFiles(SRC(deployable));
+  if (suffix.endsWith("host/workflows.ts")) return workflowText(files);
   const hit = [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
   expect(hit, `file ending ${suffix}`).toBeDefined();
   return hit as string;
@@ -67,10 +69,11 @@ describe("command-triggered create on a state-bearing workflow (F58)", () => {
     const wf = await fileEndingWith("platform: node", "host/workflows.ts");
     // The defect: `this` inside the route's arrow function.
     expect(wf).not.toContain("this.status");
-    // Load-or-allocate keyed by the correlation param, then write through it.
+    // Loaded by the correlation param, allocated, then written through.
     expect(wf).toContain(
-      "const state: FulfillmentState = (await openFulfillmentRun(work).load(orderId)) ??",
+      "const started = (await openFulfillmentRun(work).load(orderId)) !== undefined;",
     );
+    expect(wf).toContain("const state: FulfillmentState = {");
     expect(wf).toContain('state.status = "Pending";');
     // The row is persisted, so a later `on` reactor can route to it.
     expect(wf).toContain("await openFulfillmentRun(work).save(state);");
@@ -185,6 +188,7 @@ system Shop {
 
 const assignedFile = async (deployable: string, suffix: string): Promise<string> => {
   const files = await generateSystemFiles(ASSIGNED(deployable));
+  if (suffix.endsWith("host/workflows.ts")) return workflowText(files);
   const hit = [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
   expect(hit, `file ending ${suffix}`).toBeDefined();
   return hit as string;
@@ -195,8 +199,9 @@ describe("a create that ASSIGNS the correlation field from a param (F58 residue)
     const wf = await assignedFile("platform: node", "host/workflows.ts");
     expect(wf).not.toContain("this.orderId");
     expect(wf).toContain(
-      "const state: FulfilmentState = (await openFulfilmentRun(work).load(order)) ??",
+      "const started = (await openFulfilmentRun(work).load(order)) !== undefined;",
     );
+    expect(wf).toContain("const state: FulfilmentState = {");
     expect(wf).toContain('state.stage = "started";');
     expect(wf).toContain("await openFulfilmentRun(work).save(state);");
   });

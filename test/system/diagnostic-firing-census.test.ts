@@ -1001,6 +1001,11 @@ system S {
   "loom.audit-entry-position":
     repoOnly(`    aggregate Order has crud { code: string  trail: AuditEntry[] }
    `),
+  "loom.auth-audience-claim-invalid": `
+system S {
+  user { id: string }
+  auth { provider: custom  oidc { audienceClaim: "client id" } }
+}`,
   // `auth: required` + a `user { … }` block with no `auth` block: no identity
   // provider to sign its callers in.
   "loom.auth-block-required": `
@@ -1416,6 +1421,16 @@ system P {
     aggregate Thing {
       name: string?
       create(n: string) { }
+    }
+  } }
+}`,
+  // The body replaces a listed parameter's value without reading it.
+  "loom.create-param-overwritten": `
+system P {
+  subdomain S { context C has handlers {
+    aggregate Thing {
+      name: string
+      create(name: string) { name := "x" }
     }
   } }
 }`,

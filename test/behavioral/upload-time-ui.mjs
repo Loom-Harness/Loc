@@ -59,7 +59,7 @@ export async function uploadTimeProbe(browser, origin) {
   const stamped = "2027-03-01T10:30:45.678Z";
   const { id: other } = await (
     await page.request.post(`${origin}/api/shows`, {
-      data: { title: "Lear", startsAt: stamped, listedAt: stamped },
+      data: { title: "Lear", startsAt: stamped, listedAt: stamped, saleOpens: "2027-01-05" },
     })
   ).json();
   await page.goto(`${origin}/shows/${other}`);
@@ -75,6 +75,20 @@ export async function uploadTimeProbe(browser, origin) {
     if (Date.parse(edited[at]) !== Date.parse(stamped)) {
       why.push(`editing the title changed ${at} from ${stamped} to ${edited[at]}`);
     }
+  }
+  // A calendar day is that day in every zone, and a moment is not.
+  for (const [timezoneId, starts] of [
+    [ZONE, "Mar 01, 2027, 07:30 PM"],
+    ["America/New_York", "Mar 01, 2027, 05:30 AM"],
+  ]) {
+    const there = await browser.newContext({ timezoneId, locale: "en-US" });
+    const p = await there.newPage();
+    await p.goto(`${origin}/programme/${other}`);
+    for (const [testid, want] of [["sale", "Jan 05, 2027"], ["starts", starts]]) {
+      const got = await p.getByTestId(testid).innerText({ timeout: 10_000 }).catch((e) => String(e));
+      if (got !== want) why.push(`${timezoneId}: ${testid} reads ${JSON.stringify(got)}, not ${want}`);
+    }
+    await there.close();
   }
 
   // `label:` replaces the name; a file stored without a name reads "Download".
@@ -125,6 +139,26 @@ export async function uploadTimeProbe(browser, origin) {
   await page.getByTestId("shows-op-update-submit").click();
   await page.getByTestId("shows-op-update-form").waitFor({ state: "detached", timeout: 15_000 });
   if ((await posterOf(twice)) !== `${SLOW} again`) why.push(`an update during the upload stored ${await posterOf(twice)}`);
+  await page.unroute("**/api/files");
+
+  // A file over the limit is refused on the field, and never sent.
+  let sent = 0;
+  await page.route("**/api/files", (route) => {
+    sent++;
+    return route.continue();
+  });
+  await page.goto(`${origin}/shows/new`);
+  await page.getByTestId("shows-new-input-poster").evaluate((input) => {
+    const files = new DataTransfer();
+    files.items.add(new File([new Uint8Array(25 * 1024 * 1024 + 1)], "big.bin"));
+    input.files = files.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page
+    .getByText("This file is larger than 25 MB")
+    .waitFor({ timeout: 10_000 })
+    .catch(() => why.push("a file over the limit shows no message"));
+  if (sent > 0) why.push("a file over the limit was sent");
   await page.unroute("**/api/files");
 
   // A refused upload is said on the field, and a save that waited for it is not sent.

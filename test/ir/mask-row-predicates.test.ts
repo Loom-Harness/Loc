@@ -160,3 +160,34 @@ describe("a field the compiler picks rows by", () => {
     expect((await findings({ caps: "is attributed", members })).refused).toEqual([]);
   });
 });
+
+describe("an `exists` over a name two contexts declare", () => {
+  // Another deployable's context may declare the name as well, and the IR carries
+  // the bare name: the rule is judged by every declaration.
+  const MASKED = `context Accounts has handlers {
+      aggregate Badge has crud { code: string mask unless currentUser.role == boss }
+    }`;
+  const CLEAR = "context Far has handlers { aggregate Badge has crud { code: string } }";
+  it.each([
+    ["the masked declaration first", `${MASKED} ${CLEAR}`],
+    ["the clear declaration first", `${CLEAR} ${MASKED}`],
+  ])("is refused where one of them masks the field: %s", async (_, contexts) => {
+    const { diagnostics } = await validate(`system S {
+      roles { boss }
+      user { id: string  role: string }
+      auth { provider: keycloak }
+      subdomain Core {
+        ${contexts}
+        context Notes has handlers {
+          aggregate Memo has crud { t: string }
+          policy { allow read on Memo as m where exists Badge as b where b.code == m.t }
+        }
+      }
+      deployable d { platform: node contexts: [Accounts, Notes] serves: none port: 4000 auth: required }
+      deployable o { platform: node contexts: [Far] serves: none port: 4001 auth: required }
+    }`);
+    expect(diagnostics.filter((d) => d.code === "loom.parse-error")).toEqual([]);
+    const refused = diagnostics.filter((d) => d.code === "loom.mask-flow").map((d) => d.message);
+    expect(refused.join()).toContain("'Badge.code'");
+  });
+});

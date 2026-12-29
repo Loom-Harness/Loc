@@ -1,3 +1,0 @@
-projection-explicit-dispatcher.ddd d/sales-api/routes.ts repository orders/deadLetter.repository
-projection-explicit-dispatcher.ddd d/sales-api/routes.ts repository orders/order.repository
-projection-explicit-dispatcher.ddd d/sales-api/routes.ts repository orders/receipt.repository

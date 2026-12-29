@@ -188,6 +188,18 @@ The plan also decides:
   together, and the tier captures every hosted durable event. With no
   in-process consumer the tier is the producer-only shape: every drained row
   goes to the broker.
+- **A broker event is retried like a local one.** On node, an event that arrives on
+  a `retention: log | work` channel is not handed to its listeners by the broker
+  consumer. The consumer writes one outbox row per local listener, under the
+  envelope id, and the relay delivers each: retried with backoff, parked as a dead
+  letter the app lists and can retry. It needs the deployable's outbox tier. An
+  event on `ephemeral` channels only stays at most once.
+
+```ts
+// host/channels.ts
+if (!(await queue?.(event, envelope.id))) await dispatcher.dispatch(event);
+```
+
 - **Dedupe.** Every in-process consumer of a durably delivered event (on node,
   every in-process consumer of an event no broker carries and not only
   `ephemeral` channels carry) — a
@@ -336,6 +348,22 @@ the poll and the claim are the per-event ones (node on drizzle picks one
 delivery row at a time, above):
 <!-- tracked: #6018 — a booted relay leg per backend asserting batch, claim and outage behaviour; `test/system/channel-delivery-policy-census.test.ts` holds the shared numbers and `test/system/outbox-retention-dead-letter.test.ts` the poll, dead-letter and retention -->
 
+- **Confirm.** On `platform: node` a RabbitMQ publish is done once the broker
+  has confirmed the message; one that is not confirmed within 10 seconds is
+  published again, and the consumer's inbox drops the copy.
+- **A consumer that has never run.** RabbitMQ drops an event no queue is bound
+  for. The generated definitions declare every consumer's queue. On a broker
+  without them, a `platform: node` publisher declares the missing queues of a
+  `retention: work` channel itself before it publishes. If its user may not, an
+  event that no queue takes stays in the outbox and is tried again every five
+  seconds, spending no attempt. Later events of its key wait with it (on
+  `persistence: mikroorm`, every later event of its type); the others go out. With the generated rights, load the new definitions into the broker
+  before you deploy a new consumer: until its queue exists, it misses the events
+  that another consumer's queue takes.
+- **A broker that is down at start.** On `platform: node` an app starts without
+  its RabbitMQ or Kafka broker and connects once the broker is there; events
+  wait in the outbox meanwhile. The first try comes before the port opens, and
+  Kafka's takes about 10 seconds to fail. Each failed try logs `channel_consume_failed`.
 - **Poll.** The relay drains the *pending* rows, `WHERE dispatched_at IS NULL
   AND dead_at IS NULL ORDER BY occurred_at`, 50 per pass every 500 ms. The
   partial index `_outbox_pending_idx` carries the same predicate, so the
@@ -440,7 +468,7 @@ get distinct groups.
 | topology | `PUBLISH`/`PSUBSCRIBE` on the address (pub/sub) | durable fanout exchange per address; one durable queue per consuming deployable (replicas compete) | topic per address, admin-created idempotently by the first subscriber (3 partitions, rf 1) |
 | ordering | none (ephemeral) | per-queue FIFO | per-partition; partition key = `partitionkey` ?? envelope id |
 | ack | fire-and-forget | manual ack; bounded `x-delivery-attempts` retry | consumption always on the deployable's group; offsets commit after the handler resolves |
-| dead-letter | — | DLX `<namespace>.dlx` → `<namespace>.dlq.<address>` queue | v1 = log + park onto `<address>.dlq` (the partition keeps moving, never a hot loop) |
+| dead-letter | — | DLX `<namespace>.dlx.<deployable>` → `<namespace>.dlq.<deployable>.<address>` queue, one of each per consuming deployable | v1 = log + park onto `<address>.dlq` (the partition keeps moving, never a hot loop) |
 
 Kafka's per-deployable groups realise broadcast ACROSS deployables and
 competition WITHIN one — the same two knobs, one mechanism.
@@ -469,7 +497,8 @@ var — production overrides the URL, drivers need no second credential channel
 - **redis** — `requirepass` on the sidecar, single credential v1
   (`redis://:<pass>@bus:6379`).
 - **rabbitmq** — one vhost named after the system (`<namespace>`), one user per deployable with
-  configure/write/read scoped to its compiler-known exchanges/queues, loaded
+  configure/write/read scoped to its compiler-known exchanges/queues (its channels'
+  exchanges, its own queues, its own dead-letter exchange and queues), loaded
   from a generated `broker-init/<slug>-definitions.json` (`load_definitions`
   also suppresses the image's default open `guest` account).
 - **kafka** — SASL/PLAIN on the client listener, one JAAS user per wired
@@ -481,8 +510,19 @@ driver on the plain pre-auth contract. The envelope's `tenantid` names the tenan
 the consumer runs the listener in, as the system principal of that tenant: the
 listener's gates, tenant filters and stamps are the consuming deployable's own,
 evaluated against that principal, so an envelope reaches no tenant but its own.
-Only a deployable holding the channel's broker credential can publish it.
+Only a deployable holding the channel's broker credential can publish it, and a
+node consumer runs an event only off a channel that `carries` its type: an
+envelope of another type is discarded and logged as `channel_consume_failed`, on
+every broker.
 `causedby` is audit and logs only and never authorizes. `sentfrom` is the tenant the event was sent from: the event's own tenant for a delivery within one, another tenant for a delivery between two, where no `causedby` crosses. A node consumer that finds a `tenantid` with no `sentfrom` does not guess it: it takes no `causedby` from that envelope and logs `envelope_sender_unknown`. The frozen backends send no `sentfrom`, so what they publish is treated that way. What a listener raises in turn goes out with no `sentfrom` either, so the next consumer does not take it for its own tenant's. The line is logged once for each source in a process; `domain_faults_total{kind="envelope_sender_unknown"}` counts every such envelope.
+
+**Upgrading a RabbitMQ broker that keeps its data.** A queue keeps the dead-letter
+exchange it was declared with. A broker set up when all services shared
+`<namespace>.dlx` therefore needs the regenerated `definitions.json` loaded once (it
+replaces each user's permissions). A node consumer goes on with the queue that is
+there, and what it parks stays in the old `<namespace>.dlq.<address>`. A frozen
+backend declares its queue at every start, and the broker refuses the changed
+argument: let its queue run empty and delete it before the new version starts.
 
 ## Kubernetes
 
@@ -632,6 +672,7 @@ deployable billing { platform: node, contexts: [Billing], channels: [ordersBus, 
 |---|---|
 | a listened event reaches the deployable on no listed channel | `loom.channel-consumer-unwired` |
 | two listed channels carry a listened event, so it would arrive twice | `loom.channel-duplicate-carrier` |
+| the deployables list bindings of one channel to two brokers, and each event is published to one of them | `loom.channel-two-brokers` |
 | the deployable raises an event on a broker-bound channel it does not list | `loom.channel-producer-unlisted` |
 | a listed channel the deployable neither publishes to (hosts its context), listens to, nor relays to a ui | `loom.deployable-channel-unrelated` |
 

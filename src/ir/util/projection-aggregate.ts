@@ -114,7 +114,9 @@ export type GroupKeyTransform = "startOfDay";
  *  the bare source column, plus the transform applied to it (absent for a
  *  plain column). */
 export interface GroupKey {
+  /** The source field's name. */
   column: string;
+  type: TypeIR;
   transform?: GroupKeyTransform;
 }
 
@@ -156,23 +158,25 @@ export const GROUP_KEY_TRANSFORM_INTRINSIC: Record<GroupKeyTransform, string> = 
  *  `loom.projection-groupby-select-not-grouped`. */
 export function groupKeyOf(e: ExprIR): GroupKey | null {
   const bare = bareColumn(e);
-  if (bare !== null) return { column: bare };
+  if (bare !== null) return bare;
   if (e.kind === "method-call" && e.args.length === 0 && !e.isCollectionOp) {
-    const column = bareColumn(e.receiver);
-    if (column === null) return null;
+    const bareKey = bareColumn(e.receiver);
+    if (bareKey === null) return null;
     if (e.receiverType.kind !== "primitive") return null;
     const transform = GROUP_KEY_TRANSFORMS[`${e.receiverType.name}.${e.member}`];
     if (!transform) return null;
     const sig = intrinsicFor(e.receiverType.name, e.member);
     if (!sig?.queryable || sig.params.length > 0) return null;
-    return { column, transform };
+    return { ...bareKey, transform };
   }
   return null;
 }
 
-function bareColumn(e: ExprIR): string | null {
-  if (e.kind === "member" && e.receiver.kind === "this") return e.member;
-  if (e.kind === "ref" && e.refKind === "this-prop") return e.name;
+function bareColumn(e: ExprIR): GroupKey | null {
+  if (e.kind === "member" && e.receiver.kind === "this")
+    return { column: e.member, type: e.memberType };
+  if (e.kind === "ref" && e.refKind === "this-prop" && e.type)
+    return { column: e.name, type: e.type };
   return null;
 }
 

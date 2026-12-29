@@ -224,7 +224,7 @@ const cmd = { acct: Ids.AccountId(body.acct), n: body.n };
 const result = await dispatchOpenTab(work, cmd);
 return httpCtx.json(result as unknown, 200);
 
-// host/workflows.ts — the create's body, on the caller's `work`
+// <context>/<workflow>.workflow.ts — the create's body, on the caller's `work`
 export async function dispatchOpenTab(work: Work<StoreCaller>, record: { acct: Ids.AccountId; n: number }): Promise<unknown> {
   const cmd = record;
   …
@@ -775,6 +775,7 @@ A `channelSource` is inert until a deployable lists it: `channels: [lifecycleBus
 | `loom.deployable-channel-unrelated` | a deployable lists a binding whose channel it neither produces (it doesn't host the owning context) nor consumes — the wiring routes nothing |
 | `loom.channel-consumer-unwired` | a deployable *consumes* a carried event but doesn't list the binding another deployable put on the broker — once traffic rides the broker it would silently receive nothing |
 | `loom.channel-duplicate-carrier` | two listed channels would each feed a listener of the same event (a durable channel beside a `broadcast` + `ephemeral` one is allowed: the durable one feeds the server, the other browsers) |
+| `loom.channel-two-brokers` | the deployables list bindings of one channel to two different storages: each event is published to one of them, so a consumer at the other would never receive it |
 | `loom.channel-producer-unlisted` | a deployable raises an event carried by a bound channel it does not list |
 | `loom.relay-target-not-subscribed` | a ui subscribes to a channel whose relay backend neither hosts the owning context nor binds the channel |
 

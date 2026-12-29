@@ -1,6 +1,6 @@
 // TS/Hono integration test for field-access modifiers — exercises
 // the `forApiRead` / `forCreateInput` filters through the actual
-// Hono route emitter and the repository's `toWire` serializer.
+// Hono route emitter and the aggregate's serializer.
 // Companion to the IR-level unit tests in `test/ir/wire-projection.test.ts`.
 
 import { describe, expect, it } from "vitest";
@@ -26,14 +26,14 @@ context Accounts {
 `;
 
 describe("TS/Hono generator — field access modifiers", () => {
-  it("toWire serializer excludes `internal` and `secret` from response", async () => {
+  it("the serializer excludes `internal` and `secret` from response", async () => {
     const files = await gen(FIXTURE);
-    const toWire = [...files].find(([p]) => p.endsWith("/account.wire.ts"))?.[1];
-    expect(toWire, "account.wire.ts should be emitted").toBeDefined();
-    expect(toWire, "handle (editable) projected").toMatch(/handle/);
-    expect(toWire, "slug (immutable) projected").toMatch(/slug/);
-    expect(toWire, "passwordHash (secret) must NOT be in response").not.toMatch(/passwordHash/);
-    expect(toWire, "adminNotes (internal) must NOT be in response").not.toMatch(/adminNotes/);
+    const serializer = [...files].find(([p]) => p.endsWith("/account.wire.ts"))?.[1];
+    expect(serializer, "account.wire.ts should be emitted").toBeDefined();
+    expect(serializer, "handle (editable) projected").toMatch(/handle/);
+    expect(serializer, "slug (immutable) projected").toMatch(/slug/);
+    expect(serializer, "passwordHash (secret) must NOT be in response").not.toMatch(/passwordHash/);
+    expect(serializer, "adminNotes (internal) must NOT be in response").not.toMatch(/adminNotes/);
   });
 
   it("CreateAccountRequest Zod schema includes immutable/secret, excludes managed/token/internal", async () => {
