@@ -291,7 +291,7 @@ describe("generated manifests pin every dependency to an exact version", () => {
     ).toBe(true);
     // The sweep generates the whole corpus: 7 to 11 min on a runner, and longer
     // beside another census that does the same.
-  }, 1_800_000);
+  }, 3_600_000);
 
   it("no range specifier in any manifest", async () => {
     const { violations } = await sweep();

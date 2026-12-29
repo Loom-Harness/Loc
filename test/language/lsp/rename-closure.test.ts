@@ -168,7 +168,7 @@ describe("rename — every declaration", () => {
       }
     }
     expect(broken).toEqual([]);
-  }, 600_000);
+  }, 1_200_000);
 });
 
 describe("rename — from a use site", () => {

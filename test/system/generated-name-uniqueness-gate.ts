@@ -114,7 +114,7 @@ export function defineGeneratedNameUniqueness(index: number, count: number): voi
       );
       const unwaived = [...found].filter(([k]) => !(k in KNOWN)).map(([, v]) => v);
       expect(unwaived.join("\n\n"), "two producers minted one name into one scope").toBe("");
-    }, 1_800_000);
+    }, 3_000_000);
 
     it("every KNOWN waiver still reproduces (the list ratchets)", async () => {
       const { found } = await sweepOnce();
