@@ -110,7 +110,7 @@ export function columnTypeOf(column: ExprIR): TypeIR | undefined {
 }
 
 /** The number type of an operand, or undefined where it is no number. */
-export function numberTypeOf(e: ExprIR): NumberType | undefined {
+function numberTypeOf(e: ExprIR): NumberType | undefined {
   const type = bodyTypeOf(e);
   const held = type?.kind === "optional" ? type.inner : type;
   const name = held?.kind === "primitive" ? held.name : undefined;
