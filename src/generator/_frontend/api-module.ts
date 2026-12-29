@@ -168,9 +168,11 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // re-renders and passes fresh args every render — no wrapper needed).
   const isVueQuery = queryPackage === "@tanstack/vue-query";
   const hook = queryHooks(queryPackage);
-  const lines: string[] = [];
-  lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { z } from "zod";`, ...formTextSlots());
+  const lines: string[] = [
+    "// Auto-generated.  Do not edit by hand.",
+    `import { z } from "zod";`,
+    ...formTextSlots(),
+  ];
   if (options.drafts) {
     lines.push(tsImportSlot(queryPackage), writeSlot());
   } else {

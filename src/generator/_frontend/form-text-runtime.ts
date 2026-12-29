@@ -16,6 +16,8 @@ import {
   formTextRule,
   type LongText,
 } from "../../ir/plan/form-text.js";
+import { ref } from "../_imports/symbol.js";
+import { finalizeTsModule, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
 
 function ruleLiteral(r: FormTextRule): string {
@@ -30,6 +32,8 @@ function ruleLiteral(r: FormTextRule): string {
   ].filter((x): x is string => x !== undefined);
   return `  ${r.kind}: { ${fields.join(", ")} },`;
 }
+
+const Z = ref(tsNamed("zod", "z"));
 
 /** `src/lib/form-text.ts`.  `host` adds the form library's half: `zod` the
  *  request-schema builders the React, Vue and Svelte forms validate through,
@@ -55,7 +59,7 @@ export function formTextModuleTs(
     "// The parse rule of a form's text inputs: a blank is the field's absence",
     "// (`null` when optional, the kind's zero when required), any other text must",
     "// match the kind's grammar and range or is refused in its field.",
-    ...(zod ? [`import { z } from "zod";`] : []),
+    tsImportSlot("zod"),
     ...(host === "angular"
       ? [`import type { AbstractControl, ValidationErrors, ValidatorFn } from "@angular/forms";`]
       : []),
@@ -132,19 +136,19 @@ export function formTextModuleTs(
     out.push(
       "",
       "/** Refuse a text in its field: the refusal's catalog code rides the issue. */",
-      "export function refuseFormText(ctx: z.RefinementCtx, refusal: FormTextRefusal): never {",
+      `export function refuseFormText(ctx: ${Z}.RefinementCtx, refusal: FormTextRefusal): never {`,
       "  ctx.addIssue({",
       `    code: "custom",`,
       "    message: refusal.message,",
       `    params: { ${TS_RUNTIME.issueCode}: refusal.code, ...(refusal.params ? { ${TS_RUNTIME.issueValues}: refusal.params } : {}) },`,
       "  });",
-      "  return z.NEVER;",
+      `  return ${Z}.NEVER;`,
       "}",
       "",
-      "const held = z.union([z.string(), z.number()]);",
+      `const held = ${Z}.union([${Z}.string(), ${Z}.number()]);`,
       "",
       "/** A required number field: its text, parsed by the rule. */",
-      `export function formNumber(kind: ${numberKinds}): z.ZodType<number, string | number> {`,
+      `export function formNumber(kind: ${numberKinds}): ${Z}.ZodType<number, string | number> {`,
       "  return held.transform((v, ctx): number => {",
       "    const parsed = parseFormText(kind, v, false);",
       "    return parsed.ok ? (parsed.value as number) : refuseFormText(ctx, parsed.refusal);",
@@ -155,9 +159,9 @@ export function formTextModuleTs(
       " *  carry stays absent. */",
       "export function formNumberOpt(",
       `  kind: ${numberKinds},`,
-      "): z.ZodType<number | null | undefined, string | number | null | undefined> {",
+      `): ${Z}.ZodType<number | null | undefined, string | number | null | undefined> {`,
       "  return z",
-      "    .union([held, z.null()])",
+      `    .union([held, ${Z}.null()])`,
       "    .transform((v, ctx): number | null => {",
       "      const parsed = parseFormText(kind, v, true);",
       "      return parsed.ok ? (parsed.value as number | null) : refuseFormText(ctx, parsed.refusal);",
@@ -169,8 +173,8 @@ export function formTextModuleTs(
       " *  rule, and the list refused at its own field when one item does not parse. */",
       "export function formNumberList(",
       `  kind: ${numberKinds},`,
-      "): z.ZodType<number[], (string | number)[]> {",
-      "  return z.array(held).transform((items, ctx): number[] => {",
+      `): ${Z}.ZodType<number[], (string | number)[]> {`,
+      `  return ${Z}.array(held).transform((items, ctx): number[] => {`,
       "    const parsedItems: number[] = [];",
       "    for (const item of items) {",
       "      const parsed = parseFormText(kind, item, false);",
@@ -183,7 +187,7 @@ export function formTextModuleTs(
     );
   }
   if (host === "angular") out.push(...ANGULAR_HALF);
-  return `${out.join("\n")}\n`;
+  return finalizeTsModule(`${out.join("\n")}\n`, { oneLineImports: true });
 }
 
 /** The reactive-forms half: a control holds the typed text, its validator

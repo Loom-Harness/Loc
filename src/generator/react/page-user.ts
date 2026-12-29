@@ -9,7 +9,9 @@
 import type { StoreIR } from "../../ir/types/loom-ir.js";
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import { storeStorageKey } from "../../util/system-namespace.js";
-import { storeHookName } from "./store-builder.js";
+import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
+import { tsImportSlot } from "../_imports/ts.js";
+import { storeHookRef } from "./react-symbols.js";
 
 const HEADER = RUNTIME_HEADERS.sessionUser;
 
@@ -67,8 +69,9 @@ export function renderOwnStores(
   /** The ui has public pages, which show the stores to a visitor too. */
   visitors = false,
 ): string {
-  return `// Auto-generated.
-${stores.map((s) => `import { ${storeHookName(s.name)} } from "../stores/${fileOf(s)}";`).join("\n")}
+  return finalizeFrontendModule(
+    `// Auto-generated.
+${stores.map((s) => tsImportSlot(`~/src/stores/${fileOf(s)}`)).join("\n")}
 
 /** Open the copies of the kept stores that belong to \`user\`. */
 export function openOwnStores(user: string): void {
@@ -85,13 +88,15 @@ ${stores
   }
 ${stores
   .map((s) => {
-    const hook = storeHookName(s.name);
+    const hook = storeHookRef(s.name);
     return `  ${hook}.persist.setOptions({ name: ${JSON.stringify(`${storeStorageKey(namespace, s.name)}:`)} + user });
   void ${hook}.persist.rehydrate();`;
   })
   .join("\n")}
 }
-${visitors ? visitorStores(stores, namespace) : ""}`;
+${visitors ? visitorStores(stores, namespace) : ""}`,
+    "src/auth/own-stores.ts",
+  );
 }
 
 /** The visitor's half: the copy under the store's own name, which names no user. */
@@ -101,7 +106,7 @@ const visitorStores = (stores: readonly StoreIR[], namespace: string): string =>
 export function openVisitorStores(signedOut: boolean): void {
 ${stores
   .map((s) => {
-    const hook = storeHookName(s.name);
+    const hook = storeHookRef(s.name);
     return `  ${hook}.persist.setOptions({ name: ${JSON.stringify(storeStorageKey(namespace, s.name))} });
   if (signedOut) ${hook}.setState(${hook}.getInitialState(), true);
   else void ${hook}.persist.rehydrate();`;

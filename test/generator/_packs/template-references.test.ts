@@ -35,7 +35,9 @@ function staticText(name: string): string {
         return ` ${text(b.program.body)} ${text(b.inverse?.body ?? [])} `;
       })
       .join("");
-  return text(Handlebars.parse(source).body);
+  return text(Handlebars.parse(source).body)
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
 }
 
 const fragments = Object.keys(pack.manifest.emits).filter(holdsReferences);
@@ -78,6 +80,26 @@ describe("the lines of a pack whose templates spell plain names", () => {
   });
 });
 
+/** Names a template declares itself, or that the file it is rendered into does. */
+const LOCAL: Record<string, readonly string[]> = {
+  main: ["Toasts"],
+  "app-shell": [
+    "App",
+    "AppErrorBoundary",
+    "AppShellLayout",
+    "NavLink",
+    "NavLinkProps",
+    "NotFound",
+    "RouteLoading",
+    "useIsActive",
+  ],
+  "primitive-frame": ["AppErrorBoundary", "RouteLoading"],
+  "primitive-subframe": ["AppErrorBoundary", "RouteLoading"],
+};
+
+/** Declared names the emitter hands the template, in a line of its own. */
+const HANDED: Record<string, readonly string[]> = { "app-shell": ["useSession"] };
+
 describe("the live pack's templates name their imports by reference", () => {
   it("each template declares the components and hooks it writes, and no other name", () => {
     expect(fragments.length).toBeGreaterThan(60);
@@ -100,11 +122,13 @@ describe("the live pack's templates name their imports by reference", () => {
           .filter((n) => !(n in globalThis)),
       ];
       expect(
-        written.filter((n) => !declared.has(n)),
+        written.filter((n) => !declared.has(n) && !LOCAL[name]?.includes(n)),
         `${name}.hbs writes a name pack.json's imports["${name}"] does not declare`,
       ).toEqual([]);
       expect(
-        [...declared].filter((n) => !new RegExp(`(?<![\\w$])${n}(?![\\w$])`).test(text)),
+        [...declared].filter(
+          (n) => !HANDED[name]?.includes(n) && !new RegExp(`(?<![\\w$])${n}(?![\\w$])`).test(text),
+        ),
         `pack.json's imports["${name}"] declares a name ${name}.hbs never writes`,
       ).toEqual([]);
     }
@@ -141,7 +165,14 @@ describe("the live pack's templates name their imports by reference", () => {
       expect(hasMarkers(own.render("primitive-divider", { testidAttr: "", styleAttr: "" }))).toBe(
         false,
       );
-      const home = (await generateSystemFiles(app(dir))).get("web/src/pages/home.tsx")!;
+      const files = await generateSystemFiles(app(dir));
+      const shell = files.get("web/src/App.tsx")!;
+      expect(shell).toContain(
+        'import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";',
+      );
+      expect(shell).toContain('import { default as React, useState } from "react";');
+      expect(shell).not.toContain("useOptionalSession");
+      const home = files.get("web/src/pages/home.tsx")!;
       expect(home).toContain(
         'import { Card, CardContent, CardTitle } from "@/components/ui/card";',
       );

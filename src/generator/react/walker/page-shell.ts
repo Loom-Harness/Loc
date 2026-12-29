@@ -98,6 +98,7 @@ import {
   effectSlots,
   externFunctionSlots,
   hookSlots,
+  NAVIGATE,
   oneHopRef,
   placeComponents,
   R,
@@ -113,7 +114,7 @@ import {
 import { routeParamPlan } from "../route-params.js";
 import { ABSENT, StateTypes, stateType } from "../state-type.js";
 import { srcPrefixFrom, takeReactSpecifiers } from "./import-lines.js";
-import { aliasImports, componentTags, type ModelNames, unshadowShell } from "./shadowing.js";
+import { aliasImports, componentTags, type ModelNames, unshadowModule } from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
 import { reactStateNow, reactStateSetter } from "./state-setter.js";
 import { asExpression, CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
@@ -723,7 +724,7 @@ function finishView(below: string, head: ViewHead): string {
   // The names the file binds without its user components decide their tags.
   const tags =
     used.length === 0 ? new Map<string, string>() : componentTags(finalize(new Map()), used);
-  return unshadowShell(finalize(tags), head.name, head.model);
+  return unshadowModule(finalize(tags), head.name);
 }
 
 /** The api hooks the walk bound, one slot per api module. */
@@ -736,7 +737,7 @@ const apiHookSlots = (bindings: ReadonlyMap<string, DataBinding>): string[] =>
 
 /** `const navigate = …`.  A live page's ends with the user's visit of the page. */
 const navigateBinding = (pack: LoadedPack): string =>
-  `  const navigate = ${isBuiltinFrozenPack(pack.manifest.name) ? R.useRouterNavigate : R.useVisitNavigate}();\n`;
+  `  const ${NAVIGATE} = ${isBuiltinFrozenPack(pack.manifest.name) ? R.useRouterNavigate : R.useVisitNavigate}();\n`;
 
 /** Render the page's currentUser binding + optional `requires` guard, as two
  *  fragments: the binding goes ahead of every declaration that may read it
@@ -781,7 +782,7 @@ function renderPageGate(
       ].join("\n")
     : "";
   return {
-    binding: user.line.replace(user.hook, R[user.hook]),
+    binding: user.line,
     guard: forbidden ? `${forbidden}\n` : "",
   };
 }

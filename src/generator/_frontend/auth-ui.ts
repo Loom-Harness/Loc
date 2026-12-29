@@ -22,6 +22,7 @@
 
 import { RETURN_TO_PARAM, SIGN_IN_FAILED_PARAM } from "../../util/return-to.js";
 import { authGateMessage, chromeKey } from "../_walker/i18n-chrome.js";
+import { clientSlot, finalizeFrontendModule, GATE, gateSlots, T } from "./ts-frontend-symbols.js";
 
 /** The `t(key, default)` call a session-view string reads under i18n.  The key
  *  and English default come from `SESSION_VIEW_CHROME`, so the emitted default
@@ -36,9 +37,11 @@ export function sessionT(name: string, t = "t"): string {
 export function sessionTexts(
   i18n: boolean,
   wrap: (call: string) => string,
+  /** How the view's file spells the translation function. */
+  t = "t",
 ): { loading: string; signIn: string } {
   return i18n
-    ? { loading: wrap(sessionT("sessionLoading")), signIn: wrap(sessionT("signIn")) }
+    ? { loading: wrap(sessionT("sessionLoading", t)), signIn: wrap(sessionT("signIn", t)) }
     : { loading: authGateMessage("sessionLoading"), signIn: authGateMessage("signIn") };
 }
 
@@ -160,13 +163,15 @@ export function authGateTsx(
   /** The app keeps stores in the browser: open the user's own copies of them. */
   ownStores = false,
 ): string {
-  const text = sessionTexts(i18n, (call) => `{${call}}`);
-  const failed = i18n ? `{${sessionT("signInFailed")}}` : authGateMessage("signInFailed");
-  return `// Auto-generated.
+  const text = sessionTexts(i18n, (call) => `{${call}}`, T);
+  const failed = i18n ? `{${sessionT("signInFailed", T)}}` : authGateMessage("signInFailed");
+  return finalizeFrontendModule(
+    `// Auto-generated.
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect, useState } from "react";
-import { onSessionEnd${ownStores ? ", pageUser" : ""} } from "../api/client";
+${clientSlot()}
 import { type SessionUser, fetchSession, signIn, signOut } from "./session";
-${i18n ? 'import { t } from "../i18n";\n' : ""}${live ? 'import { ReadFailure, isServerFailure } from "../lib/read-failure";\n' : ""}${tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}${ownStores ? 'import { openOwnStores } from "./own-stores";\n' : ""}
+${gateSlots()}
+
 interface Session {
   user: SessionUser;
   signOut: () => void;
@@ -215,7 +220,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       : ""
   }
 
-  useEffect(() => onSessionEnd(() => setState({ kind: "anon" })), []);
+  useEffect(() => ${GATE.onSessionEnd}(() => setState({ kind: "anon" })), []);
 
   useEffect(() => {
     let active = true;
@@ -223,18 +228,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
       .then((user) => {${
         tenantSwitch
           ? `
-        if (user) keepTenantFor(String(user.id ?? ""));`
+        if (user) ${GATE.keepTenantFor}(String(user.id ?? ""));`
           : ""
       }${
         ownStores
           ? `
-        if (user) openOwnStores(pageUser() ?? String(user.id ?? ""));`
+        if (user) ${GATE.openOwnStores}(${GATE.pageUser}() ?? String(user.id ?? ""));`
           : ""
       }
         if (active) setState(user ? { kind: "authed", user } : { kind: "anon" });
       })
       .catch((${live ? "error: unknown" : ""}) => {
-        if (active) setState(${live ? `isServerFailure(error) ? { kind: "failed", error } : ` : ""}{ kind: "anon" });
+        if (active) setState(${live ? `${GATE.isServerFailure}(error) ? { kind: "failed", error } : ` : ""}{ kind: "anon" });
       });
     return () => {
       active = false;
@@ -253,7 +258,7 @@ ${
     };
     return (
       <div style={centered}>
-        <ReadFailure error={state.error} onRetry={askAgain} testid="session-failure" />
+        <${GATE.ReadFailure} error={state.error} onRetry={askAgain} testid="session-failure" />
       </div>
     );
   }
@@ -290,7 +295,9 @@ const primaryButton: CSSProperties = {
   fontSize: 16,
   cursor: "pointer",
 };
-`;
+`,
+    "src/auth/AuthGate.tsx",
+  );
 }
 
 // ---------------------------------------------------------------------------

@@ -28,7 +28,13 @@ import { noticeType } from "../../util/read-model-notice.js";
 import { SESSION_USER_PARAM } from "../../util/runtime-wire-names.js";
 import { groupedOperands } from "../_expr/grouping.js";
 import { sourceText } from "../_i18n/source-text.js";
+import { tsClause, tsImportLine, tsImportSlot } from "../_imports/ts.js";
 import type { LoadedPack } from "../_packs/loader.js";
+import { rootModule } from "../_packs/template-references.js";
+import { clientSlot, finalizeFrontendModule, GATE } from "./ts-frontend-symbols.js";
+
+/** The user the page belongs to (`react/page-user.ts`). */
+const PAGE_USER = GATE.pageUser;
 
 /** The realtime SSE client — one EventSource against the backend's
  *  `GET /realtime/events`, fanning typed events out to subscribers
@@ -66,7 +72,7 @@ export function renderRealtimeClient(
   // every `auth: none` fixture's bytes for nothing.
   const sourceArgs = withCredentials
     ? `\`\${${apiBaseSymbol}}/realtime/events${
-        namesUser ? `?${SESSION_USER_PARAM}=\${encodeURIComponent(pageUser() ?? "")}` : ""
+        namesUser ? `?${SESSION_USER_PARAM}=\${encodeURIComponent(${PAGE_USER}() ?? "")}` : ""
       }\`, { withCredentials: true }`
     : `\`\${${apiBaseSymbol}}/realtime/events\``;
   const credentialNote = withCredentials
@@ -93,13 +99,15 @@ export function renderRealtimeClient(
     opened = true;
   });`
     : "";
-  return `// Auto-generated.  Do not edit by hand.
+  return finalizeFrontendModule(
+    `// Auto-generated.  Do not edit by hand.
 // Realtime client — subscribes to the backend's
 // GET /realtime/events stream.  Events carried by a \`delivery: broadcast\`
 // channel arrive as \`{ type, ...fields }\`; the connection auto-reconnects
 // (EventSource semantics).  The authorized read remains the gate — refetch
 // through the API for anything privileged.
-${credentialNote}${withCredentials && namesUser ? 'import { pageUser } from "./client";\n' : ""}import { ${apiBaseSymbol} } from "./config";
+${credentialNote}${clientSlot()}
+import { ${apiBaseSymbol} } from "./config";
 
 export type RealtimeEvent = { type: string } & Record<string, unknown>;
 
@@ -120,7 +128,9 @@ ${subscribeHead}
   for (const t of REALTIME_EVENT_TYPES) source.addEventListener(t, handler);${watchReopen}
   return () => source.close();
 }
-`;
+`,
+    "src/api/realtime.ts",
+  );
 }
 
 /** True when any handler declares a `refetch(<Agg>)` action, so the
@@ -150,6 +160,8 @@ export function buildRealtimeSwitchCases(
   /** The app reads explicit routes (React's `src/api/routes.ts`): an event that
    *  refetches an aggregate refetches those too. */
   routeReads = false,
+  /** How the component's file spells the translation function. */
+  t = "t",
 ): string[] {
   const notifications = ui.notifications ?? [];
   const byEvent = new Map<string, UiNotificationIR[]>();
@@ -165,7 +177,7 @@ export function buildRealtimeSwitchCases(
     cases.push(`${indent}case ${JSON.stringify(eventType)}:`);
     for (const n of handlers) {
       for (const msg of n.toasts) {
-        const message = renderMessageExpr(msg, n.bind);
+        const message = renderMessageExpr(msg, n.bind, t);
         cases.push(`${indent}  ${pack.render("realtime-toast", { message }).trim()}`);
       }
       // Cache invalidation — `queryClient.invalidateQueries({ queryKey: ["<tag>"] })`,
@@ -194,7 +206,7 @@ export function buildRealtimeSwitchCases(
     const keys = new Set<string>();
     for (const n of notices.filter((x) => x.source === name)) {
       for (const msg of n.toasts) {
-        const message = renderMessageExpr(msg, n.bind, 'String(event.key ?? "")');
+        const message = renderMessageExpr(msg, n.bind, t, 'String(event.key ?? "")');
         cases.push(`${indent}  ${pack.render("realtime-toast", { message }).trim()}`);
       }
       for (const r of n.refetches) keys.add(JSON.stringify([r.queryTag]));
@@ -220,7 +232,14 @@ export function buildRealtimeSwitchCases(
  *  manifest's `imports["realtime-toast"]` declarations. */
 export function toastImports(pack: LoadedPack): string[] {
   const specs = pack.manifest.imports?.["realtime-toast"] ?? [];
-  return specs.map((s) => `import { ${s.named.join(", ")} } from ${JSON.stringify(s.from)};`);
+  if (pack.references)
+    return specs.map((s) =>
+      tsImportSlot(rootModule(s.from), {
+        order: s.named.map((clause) => tsClause(s.from, clause).name!),
+        exclusive: true,
+      }),
+    );
+  return specs.map((s) => tsImportLine(s.from, s.named));
 }
 
 /** The field names of a member chain rooted at the handler's event binding,
@@ -253,6 +272,7 @@ export function toastMemberPath(e: ExprIR, bind: string): string[] | undefined {
 function renderMessageExpr(
   e: ExprIR,
   bind: string,
+  t: string,
   /** What the bare binding reads as. */
   bare = "event",
 ): string {
@@ -279,16 +299,16 @@ function renderMessageExpr(
     }
     case "modelText": {
       const values = (e.values ?? []).map(
-        (v) => `${v.name}: ${renderMessageExpr(v.expr, bind, bare)}`,
+        (v) => `${v.name}: ${renderMessageExpr(v.expr, bind, t, bare)}`,
       );
       const args = [JSON.stringify(e.key), JSON.stringify(sourceText(e.key, e.defaultText))];
       if (values.length > 0) args.push(`{ ${values.join(", ")} }`);
-      return `t(${args.join(", ")})`;
+      return `${t}(${args.join(", ")})`;
     }
     case "paren":
-      return `(${renderMessageExpr(e.inner, bind, bare)})`;
+      return `(${renderMessageExpr(e.inner, bind, t, bare)})`;
     case "binary": {
-      const [l, r] = groupedOperands(e, (x) => renderMessageExpr(x, bind, bare));
+      const [l, r] = groupedOperands(e, (x) => renderMessageExpr(x, bind, t, bare));
       return `${l} ${e.op} ${r}`;
     }
     default:
