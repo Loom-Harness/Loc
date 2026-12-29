@@ -18,8 +18,15 @@ commits it before the answer goes out.
 - **A joined body is still a body of its own**: it has its own copies of the rows it loads.
 - **No connection waits for another service.**  A query, or a workflow start that holds no
   transaction, that calls one opens a short transaction per store call and gives up the
-  snapshot.  A command handler and a `transactional` workflow keep theirs: they promise that
-  what they did before the call is undone with it.
+  snapshot.  So do the file routes, which wait for the object store, and a hand-written
+  (`extern`) query, which may wait for anything.  A command handler and a `transactional`
+  workflow keep theirs: they promise that what they did before the call is undone with it.
+- **A 5xx keeps nothing**, whether the route threw it or returned it.
+- **A failed statement ends the transaction**, also when somebody catches its error: the
+  database answers the commit with a rollback and no error.  A route that then says it is
+  done answers 500 instead; one that answers a 4xx keeps its answer.
+- **A record of a read** (`observe onRead`) is stored after a reading request's transaction
+  has ended and before the answer goes out.  A read that fails records nothing.
 - **A cached by-id answer** is stored only when the cache was asked before the transaction
   opened: the snapshot may be older than the mark the cache gives.
 - **A root is written by id and tenant**, the tenant its row was loaded in.  A write that
@@ -38,4 +45,4 @@ costs two round trips and protects nobody when no one catches the error.
 transaction*: `D-FAILURE-MODEL` leaves that to the caller.  *One transaction over two
 databases*: PostgreSQL has none without a coordinator.
 
-**Enforced by:** `test/kit/node-work.test.ts`, `test/kit/node-request-transaction.test.ts`, `test/system/node-transaction-census.test.ts`, `test/ir/plan/outside-calls.test.ts`, `test/generator/typescript/by-id-cache-store.test.ts`
+**Enforced by:** `test/kit/node-work.test.ts`, `test/kit/node-request-transaction.test.ts`, `test/system/node-transaction-census.test.ts`, `test/ir/plan/outside-calls.test.ts`, `test/system/node-outside-call-census.test.ts`, `test/behavioral/request-transaction.mjs`, `test/generator/typescript/by-id-cache-store.test.ts`

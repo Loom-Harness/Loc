@@ -24,6 +24,7 @@ import {
 } from "~/platform/route-isolation";
 import {
   countsBefore,
+  UndoneWork,
   type Work,
 } from "~/platform/work";
 
@@ -39,19 +40,24 @@ export function oneTransaction<Caller>(
     const handlers = matchedRoutes(c).map((r) => findTargetHandler(r.handler));
     if (declaresOutsideCall(handlers)) return next();
     const how = { at: declaredIsolation(handlers), reads: READS.has(c.req.method) };
-    // Thrown to roll back: the error of a route is its answer by now, not a throw.
+    // Thrown to roll back: the error of a route is its answer by now, not a throw.  A 5xx
+    // the route returned is one too.
     const undo = new Error("request rolled back");
+    let answered = false;
     const route = async (work: Work<Caller>): Promise<void> => {
       hold(c, work);
       await next();
-      if (c.error !== undefined) throw undo;
+      if (c.error !== undefined || c.res.status >= 500) throw undo;
+      answered = true;
     };
     const transact = (route: (work: Work<Caller>) => Promise<void>): Promise<void> =>
       outer.request(route, how);
     try {
       await (declaresCount(handlers) ? countsBefore(outer, transact, route) : transact(route));
     } catch (err) {
-      if (err !== undo) throw err;
+      // A refusal stands when nothing is stored; an answer that says it is done does not.
+      const refused = err instanceof UndoneWork && answered && c.res.status >= 400;
+      if (err !== undo && !refused) throw err;
     } finally {
       hold(c, outer);
     }

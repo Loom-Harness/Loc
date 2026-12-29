@@ -7,14 +7,23 @@
 //             a version and without, on a change and on a delete.  The rows below it stay
 //             too: a removed, a changed and a new one, of a part, a list and a reference
 //   snapshot  a list's total and its rows agree while other requests insert
+//   outside   while a file store or a hand-written query is slow, no connection waits for
+//             it, and an upload's record is stored before its bytes
+//   recorded  a query that sends audited ones reads on after them, and each is recorded
+//   caught    a hand-written query may catch a failed read and go on; a command that
+//             catches one after it stored a row answers 500, and nothing is stored
+//   returned  a 5xx the server answers without an error being thrown keeps nothing
+//   cut       a connection that ends during the commit answers 500 at once, with a key too
 //
 //   DATABASE_URL=… node request-transaction.mjs      (from test/behavioral)
 //
 // `run-mikroorm.mjs` runs it after the corpus.
 
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
-import { startTestIssuer } from "../support/bearer.mjs";
+import { bearer, startTestIssuer } from "../support/bearer.mjs";
 import { booted, idOf, query } from "./keyed-isolation.mjs";
 
 const HOME = "11111111-1111-4111-8111-111111111111";
@@ -194,11 +203,156 @@ const checkRequests = (databaseUrl, persistence) =>
     check("snapshot: a list's total and its rows agree while other requests insert", totals.size > 20 && apart.length === 0, { totals: totals.size, apart: apart.slice(0, 5), log: log().slice(-1500) });
   });
 
+const CALLS = `
+system RequestCalls {
+  user { id: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Shop {
+    context Catalog has handlers {
+      aggregate Product is readAudited, has crud { name: string  doc: File? }
+      published query FullInfo { product: Product id }
+      queryHandler FullInfo(q: FullInfo): ProductResponse { let p = Product.get(q.product)  return p }
+    }
+    context Desk has handlers {
+      aggregate Row has crud { bal: int  operation put(n: int) { bal := bal + n } }
+      response Placed { url: string }
+      response Both { first: string  second: string  rows: int }
+      criterion Every of Row = bal >= 0
+      query Twice { a: Catalog.Product id  b: Catalog.Product id }
+      queryHandler Twice(q: Twice): Both {
+        let x = send Catalog.FullInfo { product: q.a }
+        let y = send Catalog.FullInfo { product: q.b }
+        let rows = Row.all(Every)
+        return Both { first: x.name, second: y.name, rows: rows.count }
+      }
+      query Slow { }
+      queryHandler Slow(q: Slow): int extern;
+      command Swallow { row: Row id }
+      commandHandler Swallow(cmd: Swallow): int extern;
+      command Place { bal: int }
+      commandHandler Place(cmd: Place): Placed {
+        let row = Row.create(bal: cmd.bal)
+        return Placed { url: "https://elsewhere.example/" }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    httpStatus Place -> 303
+    route GET "/twice" send Desk.Twice { a: query "a", b: query "b" }
+    route GET "/slow" send Desk.Slow
+    route POST "/swallow" send Desk.Swallow
+    route POST "/place" send Desk.Place reply { url: header "Location" }
+  }
+  storage primary { type: postgres }
+  storage disk { type: localDisk }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  resource catalogFiles { for: Catalog, kind: objectStore, use: disk }
+  resource deskState { for: Desk, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__ contexts: [Catalog, Desk] dataSources: [catalogState, catalogFiles, deskState] serves: ShopApi port: 4000
+    auth: required
+  }
+}
+language Domain { term Product { plural: Products } term Row { plural: Rows } }
+`;
+
+/** How long the file store and the hand-written query take. */
+const SLOW = 1500;
+
+const HATCHES = {
+  slow: `import type { SlowCtx, SlowRequest, SlowResult } from "./slow-handler-contract";
+export async function slowImpl(_request: SlowRequest, ctx: SlowCtx): Promise<SlowResult> {
+  await ctx.repositories.rows.findManyByIds(["not-a-uuid" as never]).catch(() => undefined);
+  const { total } = await ctx.repositories.rows.all(1, 20, "id", "asc");
+  await new Promise((r) => setTimeout(r, ${SLOW}));
+  return total;
+}
+`,
+  swallow: `import { putRow } from "./row.gates";
+import type { SwallowCtx, SwallowRequest, SwallowResult } from "./swallow-handler-contract";
+export async function swallowImpl(request: SwallowRequest, ctx: SwallowCtx): Promise<SwallowResult> {
+  const row = await ctx.repositories.rows.getById(request.row as never);
+  await ctx.repositories.rows.save(await putRow(ctx.work, row, 1));
+  await ctx.repositories.rows.findManyByIds(["not-a-uuid" as never]).catch(() => undefined);
+  return 5;
+}
+`,
+};
+
+function writeCalls(dir) {
+  for (const [name, body] of Object.entries(HATCHES)) writeFileSync(join(dir, "desk", `${name}-handler-impl.ts`), body);
+  const disk = join(dir, "platform", "resources", "localDisk.ts");
+  let text = readFileSync(disk, "utf8");
+  for (const verb of ["putBytes", "getBytes"]) {
+    const call = `"${verb}", async () => {`;
+    if (!text.includes(call)) throw new Error(`the file store has no ${verb}`);
+    text = text.replace(call, `${call}\n    await new Promise((r) => setTimeout(r, ${SLOW}));`);
+  }
+  writeFileSync(disk, text);
+}
+
+const checkCalls = (databaseUrl, persistence) =>
+  booted(databaseUrl, persistence, persistence === "mikroorm" ? CALLS.replace("is readAudited, has", "has") : CALLS, { dir: "d", name: "request_calls", claims: { id: "ann" }, pool: 3, ownRole: persistence === "drizzle", write: writeCalls }, async ({ url, env, post, send, check, log }) => {
+    const said = (res) => JSON.parse(res.body);
+    const bal = async (id) => (await query(url, "select bal from desk.rows where id = $1", [id]))[0]?.bal;
+    /** What `ask` finds once four of `request` wait for something slow. */
+    const during = async (request, ask) => {
+      const running = [1, 2, 3, 4].map(request);
+      await new Promise((r) => setTimeout(r, SLOW / 2));
+      const [{ open }] = await query(url, "select count(*)::int as open from pg_stat_activity where datname = current_database() and state like 'idle in transaction%'");
+      const found = await ask?.();
+      return { open, found, answers: await Promise.all(running) };
+    };
+    const files = `http://127.0.0.1:${env.PORT}/api/files`;
+    const headers = { authorization: bearer({ id: "ann" }) };
+    const upload = async () => {
+      const body = new FormData();
+      body.set("file", new File(["hello"], "a.txt", { type: "text/plain" }));
+      const res = await fetch(files, { method: "POST", headers, body });
+      return { status: res.status, body: await res.text() };
+    };
+    const put = await during(upload, async () => (await query(url, "select count(*)::int as n from d.__upload"))[0].n);
+    check("outside: no connection waits for an upload, and its record is stored before its bytes", put.open === 0 && put.found === 4 && put.answers.every((r) => r.status === 201), { put, log: log() });
+    const { key } = said(put.answers[0]);
+    const get = await during(() => fetch(`${files}/${key}`, { headers }).then(async (res) => ({ status: res.status, body: await res.text() })));
+    check("outside: nor for a download", get.open === 0 && get.answers.every((r) => r.status === 200 && r.body === "hello"), { get, log: log() });
+    const slow = await during(() => send("GET", "/slow"));
+    check("outside, caught: nor for a hand-written query, which may catch a failed read and go on", slow.open === 0 && slow.answers.every((r) => r.status === 200), { slow, log: log() });
+
+    const [a, b] = [idOf(await post("/products", { name: "A" })), idOf(await post("/products", { name: "B" }))];
+    const twice = await send("GET", `/twice?a=${a}&b=${b}`);
+    // MikroORM has no audited reads (`loom.observe-persistence-unsupported`).
+    const entries = persistence === "mikroorm" ? [a, b] : await query(url, "select * from catalog.audit_entries");
+    const reads = entries.filter((e) => JSON.stringify(e).includes(a) || JSON.stringify(e).includes(b));
+    check("recorded: a query that sends two audited ones reads on after them, and both are recorded", twice.status === 200 && said(twice).first === "A" && said(twice).second === "B" && reads.length === 2, { twice, entries, log: log() });
+
+    const row = idOf(await post("/rows", { bal: 0 }));
+    for (const [how, keyed] of [["", undefined], [", with a key too", "swallow"]]) {
+      const swallowed = await post("/swallow", { row }, keyed);
+      check(`caught: a command that catches a failed read after a save answers 500 and stores nothing${how}`, swallowed.status === 500 && (await bal(row)) === 0, { swallowed, bal: await bal(row), log: log() });
+      const placed = await post("/place", { bal: 41 }, keyed && "place");
+      const [{ n }] = await query(url, "select count(*)::int as n from desk.rows where bal = 41");
+      check(`returned: a refused redirect answers 500 and stores nothing${how}`, placed.status === 500 && n === 0, { placed, n, log: log() });
+    }
+
+    await query(url, `create function desk.cut() returns trigger language plpgsql as $f$ begin if new.bal = 79 then perform pg_terminate_backend(pg_backend_pid()); end if; return null; end $f$;
+      create constraint trigger cut after insert or update on desk.rows deferrable initially deferred for each row execute function desk.cut()`);
+    for (const [how, key] of [["", undefined], [", with a key too", "cut"]]) {
+      const from = Date.now();
+      const cut = [];
+      // More of them than the pool holds: each gives its connection back.
+      for (let n = 0; n < 4; n++) cut.push(await post("/rows", { bal: 79 }, key && `${key}-${n}`).then((r) => r.status, (e) => e.name));
+      const took = Date.now() - from;
+      const after = await post("/rows", { bal: 1 }).then((r) => r.status, (e) => e.name);
+      check(`cut: a connection that ends during the commit answers 500 at once, and the pool replaces it${how}`, cut.join() === "500,500,500,500" && took < 5000 && after === 201, { cut, took, after, log: log() });
+    }
+  });
+
 /** Print the checks for both adapters; returns how many failed. */
 export async function reportRequestTransaction(databaseUrl) {
   process.stdout.write("\n▶ request-transaction  [drizzle and mikroorm]\n");
   let failed = 0;
-  const runs = await Promise.all(["drizzle", "mikroorm"].map((persistence) => checkRequests(databaseUrl, persistence)));
+  const runs = await Promise.all(["drizzle", "mikroorm"].map(async (persistence) => [...(await checkRequests(databaseUrl, persistence)), ...(await checkCalls(databaseUrl, persistence))]));
   for (const c of runs.flat()) {
     if (!c.ok) failed++;
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}\n`);

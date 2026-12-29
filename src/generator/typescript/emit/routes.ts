@@ -676,7 +676,7 @@ export function renderHttpIndex(
     ? [
         `  // File upload — multipart POST, stores raw bytes in the '${fileUpload.resource}' object store,`,
         `  // returns a FileRef { url, key, contentType, size, name } to persist on a File field.`,
-        `  app.post("${FILES_PATH}", async (c) => {`,
+        `  app.post("${FILES_PATH}", ${ref(tsNamed(NODE_MODULES.routeIsolation, "callsOutside"))}, async (c) => {`,
         `    const body = await c.req.parseBody();`,
         `    const file = body["file"];`,
         `    if (!(file instanceof File)) {`,
@@ -689,7 +689,7 @@ export function renderHttpIndex(
         `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(${T.requestWork}(c), bytes, contentType, file.name)), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
-        `  app.get("${FILES_PATH}/:key", async (c) => {`,
+        `  app.get("${FILES_PATH}/:key", ${ref(tsNamed(NODE_MODULES.routeIsolation, "callsOutside"))}, async (c) => {`,
         `    const key = c.req.param("key");`,
         `    const obj = await ${files!.download}(${T.requestWork}(c), key);`,
         // M-T6.39 — an absent object raises the app's ONE 404 producer instead of

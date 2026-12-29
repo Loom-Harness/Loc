@@ -19,6 +19,7 @@
 //
 // The refusal is always an error (`LateStoreCall`): a request that uses a store an
 // earlier one opened has to answer it and roll back.
+import { sqlState } from "./sqlstate";
 import type {
   Db,
   SystemScope,
@@ -80,12 +81,16 @@ interface Unit {
   within?: Unit;
   /** Opens the transaction of a request, at its first store call (`Work.request`). */
   opens?: () => Promise<void>;
-  /** Ends the transaction of a request that only reads (`Work.recording`). */
-  closes?: () => Promise<Db>;
+  /** Of a request that only reads: what records its reads, held until its transaction
+   *  has ended (`Work.recording`). */
+  records?: (() => Promise<void>)[];
   /** The transaction or savepoint a failure in this unit undoes. */
   holder: Unit;
   /** A body that joined it threw, so what it stored may be half of something. */
   spoilt: boolean;
+  /** The statement that failed in it.  The database takes no other one then, and answers
+   *  its commit with a rollback and no error. */
+  failed?: { readonly error: unknown };
 }
 
 interface Entry {
@@ -166,6 +171,14 @@ const now = (u: Unit): Unit => u.turned ?? u;
 export class LateStoreCall extends Error {
   constructor(message = "a store was used after the work it was opened for ended") {
     super(message);
+  }
+}
+
+/** A statement failed, somebody caught its error, and the transaction it had ended was to
+ *  be committed: nothing of it is stored. */
+export class UndoneWork extends Error {
+  constructor(error: unknown) {
+    super(`a statement failed in this transaction and its error was caught, so nothing in it is stored: ${String(error)}`);
   }
 }
 
@@ -259,9 +272,13 @@ class Work<out Caller> extends Handed<Caller> {
   }
 
   static mayWrite(work: Work<unknown>): boolean {
-    if (work.#unit.level === undefined) return false;
-    for (let u: Unit | undefined = work.#unit; u; u = u.within && now(u.within)) if (u.closes !== undefined) return false;
-    return true;
+    return work.#unit.level !== undefined && Work.#reading(work.#unit) === undefined;
+  }
+
+  /** The records of the request `u` stands in, when that one only reads. */
+  static #reading(u: Unit | undefined): (() => Promise<void>)[] | undefined {
+    for (; u; u = u.within && now(u.within)) if (u.records !== undefined) return u.records;
+    return undefined;
   }
 
   static entered(work: Work<unknown>): Entry {
@@ -271,6 +288,11 @@ class Work<out Caller> extends Handed<Caller> {
   /** Run one store call.  Only a store has a use for the handle: it is opaque
    *  to everyone else. */
   run<T>(body: (db: Db) => Promise<T>): Promise<T> {
+    return this.#call(body, true);
+  }
+
+  /** `statement`: a failure of the database in it is not undone by a savepoint. */
+  #call<T>(body: (db: Db) => Promise<T>, statement: boolean): Promise<T> {
     const within = this.#unit;
     const refused = this.#refusal();
     if (refused) return Promise.reject(refused);
@@ -280,9 +302,14 @@ class Work<out Caller> extends Handed<Caller> {
     const units = new Set([within, ...standing(this.#at)]);
     // Also once it is open: two calls reach it in the order they were made.
     const running = opens === undefined ? body(db!) : opens().then(() => body(within.db!));
-    const call: Promise<T> = running.finally(() => {
-      for (const u of units) u.calls.delete(call);
-    });
+    const call: Promise<T> = running
+      .catch((error: unknown) => {
+        if (statement && within.level !== undefined && sqlState(error) !== undefined) within.holder.failed ??= { error };
+        throw error;
+      })
+      .finally(() => {
+        for (const u of units) u.calls.delete(call);
+      });
     for (const u of units) u.calls.add(call);
     return call;
   }
@@ -352,7 +379,7 @@ class Work<out Caller> extends Handed<Caller> {
       inner.within = outer;
     }
     if (!begins) inner.holder = outer.holder;
-    const running = this.run((db) => {
+    const running = this.#call((db) => {
       const { entry } = outer;
       const around = entry.open;
       entry.open = inner;
@@ -372,7 +399,7 @@ class Work<out Caller> extends Handed<Caller> {
       return (begins ? begin(db, nested ? undefined : { level }, inside) : inside(db)).finally(() => {
         entry.open = around;
       });
-    });
+    }, false);
     let value: T;
     try {
       value = await running;
@@ -394,7 +421,12 @@ class Work<out Caller> extends Handed<Caller> {
 
   /** What waited for the commit of `of`. */
   async #committed(of: Unit): Promise<void> {
-    const lost = await this.#writeApart(of.apart, false);
+    let lost = await this.#writeApart(of.apart, false);
+    try {
+      for (const record of of.records ?? []) await record();
+    } catch (error) {
+      lost ??= { error };
+    }
     // The work is stored, so its events go out whatever became of the write apart.
     await this.#deliver(of.raised);
     if (lost !== undefined) throw lost.error;
@@ -439,33 +471,22 @@ class Work<out Caller> extends Handed<Caller> {
         });
         running.catch(failed);
       }));
-    let closed = false;
     const close = async (failed?: { readonly error: unknown }): Promise<void> => {
-      closed = true;
       entry.open = undefined;
       end(failed);
       await running;
     };
-    if (reads)
-      inner.closes = async () => {
-        await stands(inner);
-        await close();
-        return db;
-      };
+    if (reads) inner.records = [];
     entry.open = inner;
     let answer: T;
     try {
       answer = await body(new Work(this.#connections, this.caller, this.#delivery, inner));
-      if (!closed) {
-        await stands(inner);
-        await close();
-      }
+      await stands(inner);
+      await close();
     } catch (error) {
-      if (!closed) {
-        await settle(inner);
-        // The body's error is the answer, whatever the rollback says.
-        await close({ error }).catch(() => undefined);
-      }
+      await settle(inner);
+      // The body's error is the answer, whatever the rollback says.
+      await close({ error }).catch(() => undefined);
       await this.#writeApart(inner.apart, true);
       throw error;
     }
@@ -473,19 +494,23 @@ class Work<out Caller> extends Handed<Caller> {
     return answer;
   }
 
-  /** Run `body`, which stores a record of what was read, before the answer goes out.  In
-   *  a request that only reads, its transaction ends first and the record has one of its
-   *  own: written in the first, a row somebody has changed since the snapshot would fail
-   *  the read.  Nothing is read with this `work` afterwards. */
+  /** Run `body`, which stores a record of what was read, before the answer goes out.  A
+   *  request that only reads runs it once its transaction has ended, in one of its own: in
+   *  the first the database takes no write, and what was sent may go on reading there.
+   *  When such a request fails it has answered no rows, so nothing is recorded. */
   async recording(body: (work: Work<Caller>) => Promise<void>): Promise<void> {
-    const { closes, entry, database, beside } = this.#unit;
-    if (closes === undefined) return this.join(body);
-    const own = unit(entry, database, await closes(), undefined, beside);
-    try {
-      await new Work(this.#connections, this.caller, this.#delivery, own).transaction(body);
-    } finally {
-      own.ended = true;
-    }
+    const { entry, database } = this.#unit;
+    const records = Work.#reading(this.#unit);
+    if (records === undefined) return this.join(body);
+    const db = typeof this.#connections === "function" ? this.#connections(database ?? "") : this.#connections;
+    records.push(async () => {
+      const own = unit(entry, database, db);
+      try {
+        await new Work(this.#connections, this.caller, this.#delivery, own).transaction(body);
+      } finally {
+        own.ended = true;
+      }
+    });
   }
 
   /** Why it takes no call any more, or not now. */
@@ -793,6 +818,7 @@ async function settle(within: Unit): Promise<boolean> {
 async function stands(within: Unit): Promise<void> {
   if (await settle(within))
     throw new Error("a store call was not awaited, so its transaction was rolled back");
+  if (within.failed !== undefined && !within.spoilt) throw new UndoneWork(within.failed.error);
   if (within.spoilt)
     throw new Error("a body failed in this transaction and its error was caught, so it was rolled back");
 }

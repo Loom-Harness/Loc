@@ -82,6 +82,8 @@ export function outsideEffects(
 }
 
 /** Whether `body` calls something outside the system, itself or in a handler it sends to.
+ *  A hand-written query may: nothing says what it waits for.  A hand-written command keeps
+ *  its transaction, like every command (D-REQUEST-TX).
  *  A query, and a workflow start that does not hold its transaction from its first read,
  *  then run in no transaction of the request: a database connection would wait for that
  *  call.  Each of their store calls is a short transaction, so two of them may see
@@ -91,6 +93,7 @@ export function callsOutside(
   contexts: EffectScope["contexts"],
   seen: ReadonlySet<string> = new Set(),
 ): boolean {
+  if (body.extern) return true;
   let found = false;
   const visit = (e: ExprIR): void => {
     found ||= outsideCallClass(e) !== undefined;
@@ -104,7 +107,9 @@ export function callsOutside(
       for (const c of named ? [named] : contexts) {
         const sent = sentHandler(c, st.record);
         if (sent !== undefined)
-          found ||= callsOutside(sent.handler, contexts, new Set([...seen, key]));
+          found ||= sent.handler.extern
+            ? sent.kind === "query"
+            : callsOutside(sent.handler, contexts, new Set([...seen, key]));
       }
     });
   }

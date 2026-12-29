@@ -80,12 +80,14 @@ async function freshDatabase(url, name) {
 /** Generate `source` for `persistence`, boot its deployable on an empty
  *  database (and an empty one for each variable in `extra`) and run `body`
  *  with a client for it, signed in with `claims`.  `write` puts the hand-written files
- *  beside the generated ones, `pool` caps its connections, `vars` joins the environment. */
-export async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, write, pool, vars }, body) {
+ *  beside the generated ones, `pool` caps its connections, `vars` joins the environment,
+ *  `ownRole` runs the app as a role that owns nothing, which an app with an audit trail asks for. */
+export async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, write, pool, vars, ownRole }, body) {
   const results = [];
   const check = (label, ok, detail) => results.push({ name: `${persistence}: ${label}`, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-`));
   let server;
+  let log = "";
   try {
     const src = join(genDir, "system.ddd");
     writeFileSync(
@@ -101,13 +103,19 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
     const url = await freshDatabase(databaseUrl, `${name}_${persistence}`);
     const env = { ...process.env, DATABASE_URL: url, SCRAPE_TOKEN: "scrape", LOG_LEVEL: "info", ...vars };
+    if (ownRole) {
+      const role = `${name}_${persistence}`;
+      await query(url, `drop role if exists ${role}`);
+      await query(url, `create role ${role} login password '${role}'`);
+      const app = Object.assign(new URL(url), { username: role, password: role });
+      Object.assign(env, { DATABASE_URL: app.toString(), MIGRATOR_DATABASE_URL: url, RUNTIME_DB_ROLE: role });
+    }
     if (pool) env.DATABASE_POOL_MAX = String(pool);
     for (const variable of extra)
       env[variable] = await freshDatabase(databaseUrl, `${name}_${persistence}_${variable.toLowerCase()}`);
     const port = await probePort();
     env.PORT = String(port);
     server = spawn("npm", ["run", "dev"], { cwd: deployable, stdio: "pipe", detached: true, env });
-    let log = "";
     const ended = new Promise((done) => server.once("exit", done));
     server.stdout.on("data", (d) => { log += d; });
     server.stderr.on("data", (d) => { log += d; });
@@ -130,7 +138,7 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
     const post = (path, body, key) => send("POST", path, body, key);
     await body({ url, env, post, send, check, ended, log: (last = 1500) => log.slice(-last) });
   } catch (err) {
-    check("harness", false, err instanceof Error ? err.stack : String(err));
+    check("harness", false, `${err instanceof Error ? err.stack : String(err)}\n${log.slice(-1500)}`);
   } finally {
     if (server) await stopServer(server);
     rmSync(genDir, { recursive: true, force: true });

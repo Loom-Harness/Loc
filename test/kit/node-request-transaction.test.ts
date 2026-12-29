@@ -90,6 +90,39 @@ describe("a request", () => {
     expect(log).toEqual(["begin", "insert", "rollback"]);
   });
 
+  it("whose route answers a 5xx is rolled back, like one that fails", async () => {
+    const log: string[] = [];
+    const { hono, work } = app(log);
+    hono.post("/rows", async (c) => {
+      await sql(work(c), "insert");
+      return c.text("no redirect there", 500);
+    });
+    const answer = await hono.request("/rows", { method: "POST" });
+    expect([answer.status, await answer.text()]).toEqual([500, "no redirect there"]);
+    expect(log).toEqual(["begin", "insert", "rollback"]);
+  });
+
+  it("whose route caught a failed statement may refuse, but not say it is done", async () => {
+    const log: string[] = [];
+    const { hono, work } = app(log);
+    const failed = () => Promise.reject(Object.assign(new Error("taken"), { code: "23505" }));
+    for (const status of [200, 422] as const)
+      hono.post(`/${status}`, async (c) => {
+        await work(c)
+          .run(failed)
+          .catch(() => undefined);
+        return c.text("mine", status);
+      });
+    const said = async (path: string) => {
+      const answer = await hono.request(path, { method: "POST" });
+      return [answer.status, await answer.text()];
+    };
+    expect(await said("/422")).toEqual([422, "mine"]);
+    // 409 is what the error handler of this app answers.
+    expect(await said("/200")).toEqual([409, expect.stringContaining("its error was caught")]);
+    expect(log).toEqual(["begin", "rollback", "begin", "rollback"]);
+  });
+
   it("whose commit fails does not answer what its route did", async () => {
     const { hono, work } = app([], () => {
       throw new Error("could not serialize");

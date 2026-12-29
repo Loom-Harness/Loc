@@ -18,6 +18,7 @@ import {
   mayWrite,
   own,
   type Raised,
+  UndoneWork,
   unboundedWork,
   type Work,
   withWork,
@@ -966,25 +967,28 @@ describe("the transaction of a request", () => {
     expect(log).toEqual(["one 0:a", "two 1:begin", "two 1:b", "two 1:commit"]);
   });
 
-  it("stores the record of a read in a transaction of its own, before the answer", async () => {
+  it("stores the records of a read in transactions of their own, before the answer", async () => {
     const log: string[] = [];
-    await request(log, reads, async (work) => {
-      await sql(work, "read");
-      await work.recording(async (work) => {
-        await sql(work, "record");
-        await work.raise([event("Read")]);
+    const record = (work: Work<unknown>, name: string) =>
+      work.recording(async (work) => {
+        await sql(work, name);
+        await work.raise([event(name)]);
       });
-      log.push("answered");
+    await request(log, reads, async (work) => {
+      await sql(work, "first");
+      await record(work, "one");
+      // The sender of a recorded query reads on, in the same snapshot.
+      await work.join(async (work) => {
+        await sql(work, "second");
+        await record(work, "two");
+      });
+      await sql(work, "third");
     });
+    const stored = (name: string) => ["1:begin", `1:${name}`, "1:commit", `deliver ${name}`];
     expect(log).toEqual([
-      "1:begin repeatable read read only",
-      "1:read",
-      "1:commit",
-      "1:begin",
-      "1:record",
-      "1:commit",
-      "deliver Read",
-      "answered",
+      ...["1:begin repeatable read read only", "1:first", "1:second", "1:third", "1:commit"],
+      ...stored("one"),
+      ...stored("two"),
     ]);
     // In a request that writes, the record commits with the rest.
     const other: string[] = [];
@@ -995,6 +999,40 @@ describe("the transaction of a request", () => {
       work.recording(() => Promise.reject(new Error("no record"))),
     );
     await expect(failing).rejects.toThrow("no record");
+    // A read that failed answered no rows.
+    const failed: string[] = [];
+    const answer = request(failed, reads, async (work) => {
+      await sql(work, "read");
+      await record(work, "one");
+      throw new Error("no such row");
+    });
+    await expect(answer).rejects.toThrow("no such row");
+    expect(failed).toEqual(["1:begin repeatable read read only", "1:read", "1:rollback"]);
+  });
+
+  it("does not commit after a statement failed, whoever caught its error", async () => {
+    const refused = () => Promise.reject(Object.assign(new Error("not a uuid"), { code: "22P02" }));
+    const caught = async (work: Work<unknown>) => {
+      await sql(work, "stored");
+      await work.run(refused).catch(() => undefined);
+    };
+    const log: string[] = [];
+    await expect(request(log, writes, caught)).rejects.toBeInstanceOf(UndoneWork);
+    expect(log).toEqual(["1:begin", "1:stored", "1:rollback"]);
+    // The savepoint around it is what is undone, by its own refusal.
+    const saved: string[] = [];
+    await request(saved, writes, async (work) => {
+      await sql(work, "kept");
+      await work.transaction(caught).catch(() => undefined);
+      await work.transaction(() => work.run(refused)).catch(() => undefined);
+    });
+    expect(saved).toContain("1:commit");
+    // An error that is not the database's leaves the transaction as it was.
+    const other: string[] = [];
+    await request(other, writes, (work) =>
+      work.run(() => Promise.reject(new Error("no row"))).catch(() => undefined),
+    );
+    expect(other).toEqual(["1:begin", "1:commit"]);
   });
 });
 
