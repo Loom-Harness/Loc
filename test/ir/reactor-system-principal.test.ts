@@ -19,6 +19,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { resolveToSource } from "../../src/ir/types/origin.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -221,11 +222,31 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(ast).toEqual([]);
     const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
     expect(hit).toHaveLength(1);
+    // The operation admits the system; the rule on the row is what stops it.
+    expect(hit[0]!.message).toContain(`The rule \`read Order requires ${CLAIMS_GATE}\` stops`);
     expect(hit[0]!.message).toContain("the command 'FinishOrder'");
-    expect(hit[0]!.message).toContain(`\`requires currentUser.isSystem || ${CLAIMS_GATE}\``);
+    expect(hit[0]!.message).toContain(
+      `\`read Order requires currentUser.isSystem || ${CLAIMS_GATE}\``,
+    );
+    const at = resolveToSource(hit[0]!.origin)?.span.start;
+    expect(src(CLAIMS_GATE).slice(0, at)).toMatch(/policy \{ read Order $/);
     const admitted = await diags(src(`currentUser.isSystem || ${CLAIMS_GATE}`));
     expect(admitted.ast).toEqual([]);
     expect(admitted.ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable")).toEqual([]);
+  });
+
+  it("spells a role as the model does, by its bare name", async () => {
+    const roles = (gate: string) =>
+      reactor(gate)
+        .replace("system S {", "system S {\n  roles { boss }")
+        .replace("permissions: string[] }", "role: string  permissions: string[] }");
+    const { ast, ir } = await diags(roles("currentUser.role == boss"));
+    expect(ast).toEqual([]);
+    const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
+    expect(hit).toHaveLength(1);
+    expect(hit[0]!.message).toContain(
+      "`requires currentUser.isSystem || currentUser.role == boss`",
+    );
   });
 
   it("is silent once the gate admits the system principal", async () => {

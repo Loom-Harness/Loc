@@ -182,20 +182,17 @@ export function proofModel(
       decls.push(``);
     }
   }
-  // Scaffolded handlers make the context emit its dispatch module (and on
-  // node its bus), and a domain service its services module, so a name those
-  // modules bind clashes.  Elixir's checks run at generation, where a clash is
-  // a clobbered output path, so its model always carries them; node's carries
-  // them only to prove its context-module entries, since the admitted names
-  // are proven against the plain model.
+  // Every hosted context declares its records, which `has handlers` writes; its handlers
+  // make the context emit a dispatch module (and on node a bus).  A domain service adds a
+  // services module, so a name that module binds clashes: node's model carries one only
+  // to prove its context-module entries.
   const node = legTarget(leg) === "node" && contextModules;
-  const handlers = leg === "elixir" || node ? " has handlers" : "";
   if (node) {
     decls.push("      domainService ZqCalc {\n        operation zero(): int { return 0 }\n      }");
   }
   return `system Proof {
   subdomain S {
-    context C${handlers} {
+    context C has handlers {
 ${decls.join("\n")}
     }
   }

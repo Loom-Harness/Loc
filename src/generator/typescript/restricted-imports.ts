@@ -227,7 +227,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // An act takes a row its own request loaded.
     from: kit("gate"),
-    names: ["asLoaded", "admitted", "readingAside", "saved"],
+    names: ["asLoaded", "admitted", "readingAside", "saved", "loadedTenant", "LostRow"],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) loads or stores a row",
   },
@@ -304,6 +304,13 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["own"],
     only: ["store", "gates"],
     why: "only a store or a gates module takes the whole `work` back",
+  },
+  {
+    // The rows a write is compared with say nothing of who may see them.
+    from: kit("work"),
+    names: ["keep", "kept"],
+    only: ["store"],
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows for its own writes",
   },
   {
     // A step after the commit that nothing repeats when it fails: right for a copy that

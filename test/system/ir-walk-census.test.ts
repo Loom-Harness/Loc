@@ -857,6 +857,10 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "walks predicate positions only (`&&`, `||`, `!`, parens, an `exists` body): an operand of a comparison must not be visited, since the `d` of `this.open == d` is not a condition of its own; any other kind is a leaf `isParamTerm` already answered",
   },
+  "src/ir/validate/checks/exists-checks.ts#negatedExists": {
+    standing:
+      "closed polarity walk over the boolean skeleton of a gate (paren / ! / && / ||); under any other kind an `exists` has no fixed sign, and the only cost of not descending is an advisory warning that stays unsaid",
+  },
   "src/ir/util/row-scope.ts#negate": {
     standing:
       "closed rewrite of a policy `when` (principal terms under && / || / !), the shape `loom.policy-when-not-caller-only` admits; any other kind keeps a plain `!` around it, which is still the right meaning — not a traversal",

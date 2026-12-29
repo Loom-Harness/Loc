@@ -425,7 +425,7 @@ function renderFold(a: {
     ...(tenantCol
       ? [`  const tenant = ${TS.stampedTenant}(work.caller, "a fold needs a tenant");`]
       : []),
-    `  ${a.answers ? "return " : ""}await ${a.there}.transaction((work) => work.run(async (db) => {`,
+    `  ${a.answers ? "return " : ""}await ${a.there}.join((work) => work.run(async (db) => {`,
     `    const tx = ${TS.sqlOf}<${a.real}>(db);`,
     ...(a.dedupe ? claimed : []),
     ...body.map((l) => `    ${l}`),

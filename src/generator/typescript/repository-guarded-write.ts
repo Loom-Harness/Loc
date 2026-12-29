@@ -4,9 +4,8 @@
 
 import { destroyVersionCheck } from "../../ir/enrich/version-check.js";
 import { refusesAlways, savePreconditionTokenField } from "../../ir/plan/index.js";
-import type { AggregateIR } from "../../ir/types/loom-ir.js";
+import type { AggregateIR, BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
 import { inWork } from "./open-repository.js";
-import { deletedTenantParam, rootTenantIs } from "./row-tenant.js";
 import {
   deleteReadsWriter,
   EXPECTED_PARAM,
@@ -20,7 +19,7 @@ import {
   storedColumn,
   storedDocumentField,
 } from "./save-precondition-sql.js";
-import { rowGone } from "./saved-version.js";
+import { allOf, drizzleStoredRow, rowLost, tenantOfDelete } from "./stored-row.js";
 import { DB, T } from "./ts-symbols.js";
 
 /** Where the root's scalars live: their own columns, or the `data` document. */
@@ -34,7 +33,8 @@ function hostFor(shape: GuardedShape, writer: string): Omit<SavePreconditionHost
  *  `insertValues` / `updateSet` are the TypeScript expressions of the row each
  *  branch writes; `kindPred` is the TPH discriminator conjunct, when any. */
 export function savePreconditionGuardedWrite(
-  agg: AggregateIR,
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
   opts: {
     tableName: string;
     indent: string;
@@ -50,8 +50,9 @@ export function savePreconditionGuardedWrite(
   const t = `${T.schema}.${tableName}`;
   const host = hostFor(shape, "aggregate");
   const guard = writeGuard(agg, "update", host);
+  const stored = drizzleStoredRow(agg, ctx, t, "aggregate");
   const conjuncts = [
-    `${T.eq}(${t}.id, aggregate.id)`,
+    ...stored,
     ...(guard ? [drizzlePrecondition(guard)] : []),
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
@@ -65,8 +66,8 @@ export function savePreconditionGuardedWrite(
     // every update is refused there is nothing to tell apart, and the lock would
     // need the UPDATE right the runtime role loses on such a table
     // (`renderRuntimeGrants`).
-    `${i}  const existingRow = await ${db}.select({ id: ${t}.id }).from(${t}).where(${T.eq}(${t}.id, aggregate.id))${refusesAlways(agg, "update") ? "" : `.for("update")`};`,
-    rowGone(`${i}  `, "existingRow.length === 0", agg.name),
+    `${i}  const existingRow = await ${db}.select({ id: ${t}.id }).from(${t}).where(${allOf(stored)})${refusesAlways(agg, "update") ? "" : `.for("update")`};`,
+    rowLost(`${i}  `, "existingRow.length === 0", agg, ctx),
     `${i}  const updated = await ${db}.update(${t}).set(${opts.updateSet}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
     `${i}  if (updated.length === 0) {`,
     ...failureLines(
@@ -86,7 +87,8 @@ export function savePreconditionGuardedWrite(
 /** `delete(id)` of an aggregate with save-time preconditions: a DELETE whose
  *  WHERE carries the predicate, raising the declared error when no row matched. */
 export function savePreconditionDeleteMethod(
-  agg: AggregateIR,
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
   opts: {
     idType: string;
     tableName: string;
@@ -106,13 +108,12 @@ export function savePreconditionDeleteMethod(
   const token = savePreconditionTokenField(agg);
   const param = token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : "";
   const conjuncts = [
-    `${T.eq}(${t}.id, id)`,
-    ...rootTenantIs(agg, t, "delete"),
+    ...drizzleStoredRow(agg, ctx, t, "delete"),
     ...(guard ? [drizzlePrecondition(guard)] : []),
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
   return [
-    `  async #delete(id: ${opts.idType}${deletedTenantParam(agg)}${param}): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}${tenantOfDelete(agg, ctx).param}${param}): Promise<void> {`,
     ...(reads
       ? [
           `    const writer = await this.findById(id);`,
@@ -173,7 +174,8 @@ export function deletesByRowVersion(agg: AggregateIR): boolean {
  *  (or went) since it was loaded matches nothing and is a conflict, so a gate
  *  judged against the loaded row never removes another version of it. */
 export function rowVersionDeleteMethod(
-  agg: AggregateIR,
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
   opts: {
     idType: string;
     tableName: string;
@@ -184,13 +186,12 @@ export function rowVersionDeleteMethod(
   const { tableName, observe } = opts;
   const t = `${T.schema}.${tableName}`;
   const conjuncts = [
-    `${T.eq}(${t}.id, id)`,
-    ...rootTenantIs(agg, t, "delete"),
+    ...drizzleStoredRow(agg, ctx, t, "delete"),
     `expectedVersion === undefined ? undefined : ${T.eq}(${t}.rowVersion, expectedVersion)`,
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
   return [
-    `  async #delete(id: ${opts.idType}${deletedTenantParam(agg)}, expectedVersion?: number): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}${tenantOfDelete(agg, ctx).param}, expectedVersion?: number): Promise<void> {`,
     ...(observe?.before ?? []),
     ...onHandle(observe, [
       `    const deleted = await tx.delete(${t}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,

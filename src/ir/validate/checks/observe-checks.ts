@@ -7,7 +7,6 @@ import type {
   BoundedContextIR,
   DeclaredSystemIR,
   ExprIR,
-  LoomModel,
   ObserverIR,
   StmtIR,
 } from "../../types/loom-ir.js";
@@ -80,13 +79,12 @@ export function forEachObserverExpr(o: ObserverBody, visit: (e: ExprIR) => void)
 
 export function validateObservers(
   authored: BoundedContextIR,
-  loom: LoomModel,
   sys: DeclaredSystemIR | undefined,
   diags: LoomDiagnostic[],
 ): void {
   const ctx =
     sys && onlyFrozenHosted(sys, authored.name) ? withChangeAuditAsAudited(authored) : authored;
-  const aggregates = aggregatesByName(loom);
+  const aggregates = aggregatesOf(ctx);
   const aggregateNames = new Set(aggregates.keys());
   for (const agg of ctx.aggregates) {
     const observers = observersOf(agg);
@@ -253,11 +251,8 @@ export function validateAppendTarget(
   }
 }
 
-/** Every aggregate of the model, by name. */
-export function aggregatesByName(loom: LoomModel): Map<string, AggregateIR> {
-  const out = new Map<string, AggregateIR>();
-  for (const s of loom.systems)
-    for (const m of s.subdomains)
-      for (const c of m.contexts) for (const a of c.aggregates) out.set(a.name, a);
-  return out;
+/** The aggregates an observer of `ctx` can append a row of: its context's own,
+ *  by name.  A namesake of another context never answers for one. */
+export function aggregatesOf(ctx: BoundedContextIR): ReadonlyMap<string, AggregateIR> {
+  return new Map(ctx.aggregates.map((a) => [a.name, a]));
 }

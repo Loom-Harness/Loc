@@ -8,7 +8,7 @@
 // counts as "nobody".
 
 import { ref } from "../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../generator/_imports/ts.js";
+import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../generator/_obs/log-events.js";
 import { NODE_MODULES, resourceModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -61,6 +61,13 @@ export function renderUploadStore(usingMikro: boolean, tables: SystemTables): st
     "  return found.length > 0;",
     "}",
     "",
+    "/** A save copies `key` from a row that holds it: a look that found it unheld starts",
+    " *  over.  Until the save has ended the record is locked, and no look deletes the file. */",
+    `export async function uploadCopied(db: ${TT.Db}, key: string): Promise<void> {`,
+    `  ${conn}`,
+    `  await ${run([`update ${t} set unheld_at = null`, ...key, " and unheld_at is not null"])};`,
+    "}",
+    "",
     "/** The uploads of every tenant, for the cleanup. */",
     `export function openUploads(db: ${TT.Db}, _within: ${TT.SystemScope}) {`,
     `  ${conn}`,
@@ -80,6 +87,12 @@ export function renderUploadStore(usingMikro: boolean, tables: SystemTables): st
     "    async markUnheld(key: string): Promise<void> {",
     `      await ${run([`update ${t} set unheld_at = now()`, ...key, " and unheld_at is null"])};`,
     "    },",
+    "    /** Lock the record to delete its file: false when a save took the mark off, or is",
+    "     *  about to. */",
+    "    async claim(key: string): Promise<boolean> {",
+    `      const found = ${rows([`select 1 from ${t}`, ...key, ` and unheld_at < now() - interval '${UPLOAD_RECHECK_HOURS} hours' for update skip locked`])};`,
+    "      return found.length > 0;",
+    "    },",
     "    async remove(key: string): Promise<void> {",
     `      await ${run([`delete from ${t}`, ...key])};`,
     "    },",
@@ -93,16 +106,20 @@ export function renderUploadStore(usingMikro: boolean, tables: SystemTables): st
 export function renderUploadCleanup(o: {
   resource: string;
   sourceType: string;
-  /** The deployable keeps its state in several databases. */
-  several: boolean;
+  /** The database that keeps the records, when the state is in several. */
+  recordsIn: string | undefined;
 }): string {
   const del = ref(tsNamed(resourceModule(o.sourceType), `${o.resource}$delete`));
   // A look reads for the system, in no tenant.
-  const held = [
-    `${ref(tsNamed(NODE_MODULES.work, "withWork"))}(`,
-    o.several ? `(name) => ${T.onDatabase}(name as never, db)` : "db",
-    `, ${T.systemScope}("upload cleanup"), ${T.deliveryOf}(${T.NoopDomainEventDispatcher}), (work) => ${T.isHeld}(work, key))`,
-  ].join("");
+  const inLook = (body: string): string =>
+    [
+      `${ref(tsNamed(NODE_MODULES.work, "withWork"))}(`,
+      o.recordsIn ? `(name) => ${T.onDatabase}(name as never, db)` : "db",
+      `, ${T.systemScope}("upload cleanup"), ${T.deliveryOf}(${T.NoopDomainEventDispatcher}), ${body})`,
+    ].join("");
+  const records = o.recordsIn ? `work.on(${JSON.stringify(o.recordsIn)})` : "work";
+  const onRecord = (call: string): string =>
+    `work.run((tx) => ${T.openUploads}(tx, ${T.systemScope}("upload cleanup")).${call}(key))`;
   const failed = `${T.baseLogger}.${LogEvents.uploadCleanupFailed.level}({ event: ${JSON.stringify(LogEvents.uploadCleanupFailed.event)}, error: err instanceof Error ? err.message : String(err) });`;
   return lines(
     "// Auto-generated.",
@@ -110,7 +127,24 @@ export function renderUploadCleanup(o: {
     `// An upload no row holds is deleted: marked by the first look after ${UPLOAD_KEEP_HOURS}`,
     `// hours, and deleted by a look at least ${UPLOAD_RECHECK_HOURS} hour later that finds it unheld`,
     "// still.  A save that was taking the file at the first look has ended by the",
-    "// second, which then finds the row.",
+    "// second, which then finds the row; one that copies it later takes the mark off.",
+    "",
+    "/** Delete the file `key` and its record, unless a save has just taken it.  The record",
+    " *  is locked meanwhile: a save that copies the file waits, and then finds none. */",
+    `async function deleteUnheld(work: ${refType(tsNamed(NODE_MODULES.work, "Work"))}<unknown>, key: string): Promise<boolean> {`,
+    `  return ${records}.transaction(async (work) => {`,
+    `    if (!(await ${onRecord("claim")}) || (await ${T.isHeld}(work, key))) return false;`,
+    "    try {",
+    `      await ${del}(key);`,
+    "    } catch (err) {",
+    "      // Its record stays, so the next look tries again.",
+    `      ${failed}`,
+    "      return false;",
+    "    }",
+    `    await ${onRecord("remove")};`,
+    "    return true;",
+    "  });",
+    "}",
     "",
     "/** One look at every upload that is due.  A database that cannot be read ends",
     " *  it: what is not known to be unheld stays. */",
@@ -121,19 +155,9 @@ export function renderUploadCleanup(o: {
     "    const due = await uploads.due(after);",
     "    for (const { key, marked } of due) {",
     "      after = key;",
-    `      if (await ${held}) await uploads.settle(key);`,
+    `      if (await ${inLook(`(work) => ${T.isHeld}(work, key)`)}) await uploads.settle(key);`,
     "      else if (!marked) await uploads.markUnheld(key);",
-    "      else {",
-    "        try {",
-    `          await ${del}(key);`,
-    "        } catch (err) {",
-    "          // Its record stays, so the next look tries again.",
-    `          ${failed}`,
-    "          continue;",
-    "        }",
-    "        await uploads.remove(key);",
-    "        deleted += 1;",
-    "      }",
+    `      else if (await ${inLook("(work) => deleteUnheld(work, key)")}) deleted += 1;`,
     "    }",
     "    if (due.length === 0) break;",
     "  }",

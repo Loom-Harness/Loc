@@ -104,6 +104,10 @@ describe("the table", () => {
       line: 'import { own } from "../platform/work";',
       admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
     },
+    "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows": {
+      line: 'import { keep, kept } from "../platform/work";',
+      admits: ["sales/order.repository.ts"],
+    },
     "only `platform/gate.ts` runs a step": {
       line: 'import { afterwards } from "../platform/work";',
       admits: ["platform/gate.ts"],

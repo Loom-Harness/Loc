@@ -35,6 +35,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "ResultOf",
     "StoredAnswer",
     "TenantScope",
+    "UndoneWork",
     "UuidString",
     "Wire",
     // The kit's request context, logger and tracing wiring (`kit/node/platform/obs`);
@@ -150,7 +151,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "AsyncGenerator",
     "AsyncIterator",
     "AsyncLocalStorage",
-    "AuditEntryResponse",
     "AuditFieldChange",
     "AuditFieldChangeResponse",
     "AuditHistoryRow",
@@ -189,7 +189,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Counter",
     "CronExpressionParser",
     "Crypto",
-    "CurrentUser",
     // the mock's http/auth.ts constant; that unit binds no model name.
     "DEFAULT_USER",
     "DURABLE_CHANNEL_ROUTING",
@@ -200,6 +199,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // obs/query-error.ts patches the adapter's error; that unit binds no model name.
     "ArrayType",
     "DrizzleQueryError",
+    "LostRow",
     "PostgreSqlPlatform",
     "PgTimestamp",
     "Element",
@@ -293,7 +293,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "RepositoryPorts",
     "Request",
     "Required",
-    "Response",
     "ReturnType",
     "Routes",
     "RuntimeError",
@@ -1086,7 +1085,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "RequestResponseEndpoint",
     "RequestValidationError",
     "Resource",
-    "Response",
     "RetryStrategy",
     "RootModel",
     "RuntimeError",
@@ -1237,7 +1235,12 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
   ],
 };
 
-export const UNDECLARABLE: readonly string[] = ["AuditEntry", "AuditKind", "File"];
+export const UNDECLARABLE: readonly string[] = [
+  "AuditEntry",
+  "AuditEntryResponse",
+  "AuditKind",
+  "File",
+];
 
 /** A binding the compile proof skips: parked work with an expiry, not a
  *  rationale.  `test/system/reserved-type-names.test.ts` fails it once

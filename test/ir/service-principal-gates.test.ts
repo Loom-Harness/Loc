@@ -216,14 +216,14 @@ language Domain { term Booking { plural: Bookings }  term Room { plural: Rooms }
   const errors = async (o: Refs) =>
     (await validate(refs(o))).diagnostics.filter((d) => d.severity === "error");
 
-  const AUDITOR = `currentUser.role == "auditor"`;
+  const AUDITOR = `currentUser.role == auditor`;
   it.each<[string, Refs, string?]>([
     ["a create", {}],
     ["an operation", { body: asBooker("let b = Booking.get(cmd.booking)  b.move(to: cmd.other)") }],
     [
       "a permission the role does not grant",
       { read: "currentUser.permissions.contains(roomsDrop)" },
-      `currentUser.permissions.contains("d.roomsDrop")`,
+      "currentUser.permissions.contains(roomsDrop)",
     ],
     [
       "a gate only the system principal passes",
@@ -257,6 +257,61 @@ language Domain { term Booking { plural: Bookings }  term Room { plural: Rooms }
     ["the same save as the caller", { body: BOOK }],
     ["a cause block in the block", { body: asBooker(`with currentUser = cause { ${BOOK} }`) }],
   ])("admits %s", async (_name, o) => {
+    expect((await errors(o)).map((d) => `${d.code}: ${d.message}`)).toEqual([]);
+  });
+});
+
+describe("loom.service-gate-unsatisfiable for a command of another context", () => {
+  /** `Front`'s workflow sends `Desk.Keep` as `Booker`; its handler creates a booking that
+   *  names a `Rooms.Room`. */
+  const across = (o: { create?: string; read?: string }) => `
+system S {
+  roles { booker  auditor }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  user Booker { role: booker }
+  subdomain D {
+    context Rooms has handlers {
+      aggregate Room { name: string  create(name: string) requires true { name := name } }
+      policy { read Room requires ${o.read ?? "true"} }
+    }
+    context Desk has handlers {
+      aggregate Booking {
+        room: Rooms.Room id
+        create(room: Rooms.Room id) requires ${o.create ?? "true"} { room := room }
+      }
+      published command Keep { room: Rooms.Room id }
+      commandHandler RunKeep(k: Keep) { let b = Booking.create(room: k.room) }
+    }
+    context Front has handlers {
+      command Start { room: Rooms.Room id }
+      workflow W {
+        create(s: Start) requires true { ${asBooker("send Desk.Keep { room: s.room }")} }
+      }
+    }
+  }
+  api A has routes(of: D) { route POST "/go" send Front.Start }
+  storage pg { type: postgres }
+  resource rooms { for: Rooms, kind: state, use: pg }
+  resource desk { for: Desk, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Rooms, Desk, Front]  dataSources: [rooms, desk]  serves: A  port: 4000  auth: required }
+}
+language Domain { term Booking { plural: Bookings }  term Room { plural: Rooms } }`;
+  const errors = async (o: Parameters<typeof across>[0]) =>
+    (await validate(across(o))).diagnostics.filter((d) => d.severity === "error");
+
+  it.each([
+    ["the gate of what its handler calls", { create: "currentUser.role == auditor" }, "a gate in"],
+    ["a reference its handler saves", { read: "currentUser.role == auditor" }, "'Booking.room'"],
+  ])("refuses %s", async (_name, o, says) => {
+    const found = await errors(o);
+    expect(found.map((d) => d.code)).toEqual(["loom.service-gate-unsatisfiable"]);
+    expect(found[0]!.message).toContain(says);
+    expect(found[0]!.message).toContain("currentUser.role == auditor");
+  });
+
+  it("admits gates that name its role", async () => {
+    const o = { create: "currentUser.role == booker", read: "currentUser.role == booker" };
     expect((await errors(o)).map((d) => `${d.code}: ${d.message}`)).toEqual([]);
   });
 });

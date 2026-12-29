@@ -471,12 +471,28 @@
       {
         "from": "@/components/ui/frame",
         "named": ["Frame"]
+      },
+      {
+        "from": "react-router",
+        "named": ["Outlet"]
+      },
+      {
+        "from": "react",
+        "named": ["default as React"]
       }
     ],
     "primitive-subframe": [
       {
         "from": "@/components/ui/frame",
         "named": ["Subframe"]
+      },
+      {
+        "from": "react-router",
+        "named": ["Outlet"]
+      },
+      {
+        "from": "react",
+        "named": ["default as React"]
       }
     ],
     "primitive-nav-section": [
@@ -609,6 +625,102 @@
       {
         "from": "../api/client",
         "named": ["ApiError"]
+      }
+    ],
+    "app-shell": [
+      {
+        "from": "react-router",
+        "named": [
+          "Navigate",
+          "Routes",
+          "Route",
+          "Link as RouterLink",
+          "useLocation",
+          "useNavigate",
+          "Outlet"
+        ]
+      },
+      {
+        "from": "lucide-react",
+        "named": ["Loader2", "Menu"]
+      },
+      {
+        "from": "@/components/ui/button",
+        "named": ["Button"]
+      },
+      {
+        "from": "@/components/ui/alert",
+        "named": ["Alert", "AlertDescription", "AlertTitle"]
+      },
+      {
+        "from": "../api/client",
+        "named": ["CORRELATION_ID"]
+      },
+      {
+        "from": "@/lib/utils",
+        "named": ["cn"]
+      },
+      {
+        "from": "react",
+        "named": ["default as React", "useState"]
+      },
+      {
+        "from": "../auth/AuthGate",
+        "named": ["useOptionalSession", "useSession"]
+      },
+      {
+        "from": "../auth/session",
+        "named": ["signIn", "signOut"]
+      },
+      {
+        "from": "../components/RealtimeHandlers",
+        "named": ["RealtimeHandlers"]
+      },
+      {
+        "from": "../lib/page-per-path",
+        "named": ["pagePerPath"]
+      }
+    ],
+    "main": [
+      {
+        "from": "react",
+        "named": ["default as React"]
+      },
+      {
+        "from": "react-dom/client",
+        "named": ["createRoot"]
+      },
+      {
+        "from": "react-router",
+        "named": ["BrowserRouter"]
+      },
+      {
+        "from": "@tanstack/react-query",
+        "named": ["MutationCache", "QueryClient", "QueryClientProvider"]
+      },
+      {
+        "from": "sonner",
+        "named": ["Toaster"]
+      },
+      {
+        "from": "../App",
+        "named": ["default as App"]
+      },
+      {
+        "from": "../api/client",
+        "named": ["ApiError"]
+      },
+      {
+        "from": "../auth/AuthGate",
+        "named": ["AuthGate"]
+      },
+      {
+        "from": "../ErrorBoundary",
+        "named": ["ErrorBoundary"]
+      },
+      {
+        "from": "../i18n",
+        "named": ["getLocale", "subscribe", "t"]
       }
     ]
   },

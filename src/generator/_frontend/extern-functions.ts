@@ -24,10 +24,17 @@
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { TypeIR, UiFunctionIR } from "../../ir/types/loom-ir.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
+import { resolveMarkers } from "../_imports/symbol.js";
+import { refType, tsDefault, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { clientTypeTs } from "./client-type.js";
 import type { PropValueObject } from "./component-prop-type.js";
-import { FILE_REF_TS, MONEY_IMPORT_SENTINEL } from "./component-prop-type.js";
-import { externFunctionSignatureSpecifier, externFunctionUserSpecifier } from "./extern-shim.js";
+import { FILE_REF_TS } from "./component-prop-type.js";
+import {
+  externFunctionSignaturePath,
+  externFunctionSignatureSpecifier,
+  externFunctionUserSpecifier,
+} from "./extern-shim.js";
+import { finalizeFrontendModule } from "./ts-frontend-symbols.js";
 
 /** INTERNAL FLOOR for a signature type with no TS spelling — the twin of
  *  `component-prop-type.ts`'s `propTypeFloor`, refused at phase ⑦ by the same
@@ -39,22 +46,15 @@ function signatureFloor(what: string): Error {
 }
 
 /** A signature type on the wire side.  Aggregates use the wire DTO
- *  (`<Agg>Response`, recorded into `dtoImports` for the import block). */
+ *  (`<Agg>Response`). */
 function wireTsType(
   t: TypeIR,
-  dtoImports: Map<string, string>,
   apiImportRoot: string,
   valueObjects: ReadonlyMap<string, PropValueObject> = new Map(),
 ): string {
   return clientTypeTs(t, {
-    entity: (name) => {
-      dtoImports.set(`${name}Response`, `${apiImportRoot}/${lowerFirst(name)}`);
-      return `${name}Response`;
-    },
-    money: () => {
-      dtoImports.set(MONEY_IMPORT_SENTINEL, MONEY_IMPORT_SENTINEL);
-      return "Decimal";
-    },
+    entity: (name) => refType(tsNamed(`${apiImportRoot}/${lowerFirst(name)}`, `${name}Response`)),
+    money: () => refType(tsDefault("decimal.js", "Decimal")),
     fields: (name) => valueObjects.get(name)?.fields,
     floor: signatureFloor,
     file: FILE_REF_TS,
@@ -72,28 +72,24 @@ export function buildExternFunctionSignature(
    *  the only way the signature file can see them. */
   valueObjects: ReadonlyMap<string, PropValueObject> = new Map(),
 ): string {
-  const dtoImports = new Map<string, string>();
   const params = fn.params
-    .map((p) => `${p.name}: ${wireTsType(p.type, dtoImports, apiImportRoot, valueObjects)}`)
+    .map((p) => `${p.name}: ${wireTsType(p.type, apiImportRoot, valueObjects)}`)
     .join(", ");
-  const ret = wireTsType(fn.returnType, dtoImports, apiImportRoot, valueObjects);
-  // A `money` in the signature asks for decimal.js by sentinel (see
-  // `MONEY_IMPORT_SENTINEL`) — this file owns its own import block and no other
-  // `Decimal` binding, so it emits the default import itself rather than
-  // deferring to a shell.
-  const moneyImport = dtoImports.delete(MONEY_IMPORT_SENTINEL)
-    ? `import type Decimal from "decimal.js";\n`
-    : "";
-  const importLines =
-    moneyImport +
-    [...dtoImports.entries()]
-      .map(([type, mod]) => `import type { ${type} } from "${mod}";\n`)
-      .join("");
-  return `// Auto-generated — typed signature for extern function '${fn.name}'.
+  const ret = wireTsType(fn.returnType, apiImportRoot, valueObjects);
+  const type = `(${params}) => ${ret}`;
+  // Decimal's line, then a line per record in the order the signature names them.
+  const slots = [
+    "decimal.js",
+    ...resolveMarkers(type).used.flatMap((s) => (s.module === "decimal.js" ? [] : [s.module])),
+  ].map((module) => `${tsImportSlot(module)}\n`);
+  return finalizeFrontendModule(
+    `// Auto-generated — typed signature for extern function '${fn.name}'.
 // Do not edit; overwritten on every generate.  Annotate your hand-written
 // implementation with this type to get body-level contract checking.
-${importLines}export type ${upperFirst(fn.name)}Fn = (${params}) => ${ret};
-`;
+${slots.join("")}export type ${upperFirst(fn.name)}Fn = ${type};
+`,
+    externFunctionSignaturePath(fn.name),
+  );
 }
 
 /** ② The machine-owned conformance shim (`externFunctionShimPath`). */

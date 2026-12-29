@@ -146,6 +146,7 @@ async function load(): Promise<Store> {
     "../platform/uploads.store": {
       recordUpload: async () => undefined,
       uploadExpired: async () => false,
+      uploadCopied: async () => undefined,
     },
     "../platform/file-address": { fileAddress: (key: string) => `/api/files/${key}` },
     "../kernel/errors": { DomainError: class extends Error {} },

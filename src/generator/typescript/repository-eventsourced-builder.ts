@@ -49,7 +49,7 @@ import {
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { STAMP } from "./repository-save-builder.js";
-import { deletedTenantParam, rootTenantIs } from "./row-tenant.js";
+import { drizzleInTenant, tenantOfDelete } from "./stored-row.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "./stream-row-filter.js";
 import { DB, T, TT } from "./ts-symbols.js";
 
@@ -185,9 +185,10 @@ export function buildEventSourcedRepositoryFile(
     "",
     ...(destroys
       ? [
-          `  async #delete(id: ${idVar}${deletedTenantParam(agg)}): Promise<void> {`,
-          `    const stream = ${T.and}(${T.eq}(${T.schema}.${table}.streamType, "${streamType}"), ${T.eq}(${T.schema}.${table}.streamId, id as string)${rootTenantIs(
+          `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
+          `    const stream = ${T.and}(${T.eq}(${T.schema}.${table}.streamType, "${streamType}"), ${T.eq}(${T.schema}.${table}.streamId, id as string)${drizzleInTenant(
             agg,
+            ctx,
             `${T.schema}.${table}`,
             "delete",
           )

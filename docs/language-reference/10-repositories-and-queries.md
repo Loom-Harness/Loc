@@ -438,6 +438,8 @@ async findForRackCreate(category: Ids.CategoryId, grantee: string): Promise<Cate
 }
 ```
 
+**A gate does not keep a key free.** `create(…) requires !exists Loan as o where o.tool == tool` sees only the loans its caller may read, so with a row rule on `Loan` it passes for everybody who cannot see the other loan; and two creates at once both find none. Declare [`unique (…)`](03-domain-modeling.md#unique---the-set-level-invariant), which the database holds over every row. A row whose key has a `null` field never collides, so one open loan per tool is `unique (tool, open)` with `open: bool?`, `true` while the loan runs and `null` when it ends. A create gate that asks `!exists` of its own aggregate without such a key gets the warning `loom.exists-create-gate-own-rows`.
+
 The read is not an HTTP route. In a gate the quantified aggregate may be the gated row's own (`Rack` above): the read is a separate query, so it needs no second alias. A create gate reads the create's arguments that name a create-input field.
 
 The rules:
@@ -979,7 +981,7 @@ Every backend does the same through its own serializer — .NET `domain.Select(d
 
 ### Whole-table aggregation — the singleton
 
-A `select` made only of aggregations (`count()` / `sum(col)` / `avg(col)` / `min(col)` / `max(col)`) is a **whole-table aggregation**: one SQL query, no rows rehydrated, and the read returns **one object** rather than a list. Aggregation arguments must be bare source columns (`sum(o.total)`, never `sum(o.total + o.tax)` — `loom.projection-aggregate-arg-not-columnar`).  `count` takes no argument — it counts rows, never a column's values — and the others take exactly one column; any other argument count is `loom.projection-aggregate-arity` (to count only the rows where a condition holds, narrow them with a `where` in a projection of their own).  `min` / `max` need a column whose values have an order: a number, a text, an enum, a `date` or a `datetime`; over an `X id`, `bool`, `guid`, `json` or `File` column they are `loom.projection-aggregate-unordered`.  A `join` does not compose with it: the joined rows are loaded by id after the query (`loom.projection-groupby-join-invalid`).
+A `select` made only of aggregations (`count()` / `sum(col)` / `avg(col)` / `min(col)` / `max(col)`) is a **whole-table aggregation**: one SQL query, no rows rehydrated, and the read returns **one object** rather than a list. Aggregation arguments must be bare source columns (`sum(o.total)`, never `sum(o.total + o.tax)` — `loom.projection-aggregate-arg-not-columnar`).  `count` takes no argument — it counts rows, never a column's values — and the others take exactly one column; any other argument count is `loom.projection-aggregate-arity` (to count only the rows where a condition holds, narrow them with a `where` in a projection of their own).  `sum` / `avg` need a number column (`int`, `long`, `decimal`, `money`); over any other column, such as a `string`, `bool`, enum, `X id` or `datetime`, they are `loom.projection-aggregate-not-numeric`.  `min` / `max` need a column whose values have an order: a number, a text, an enum, a `date` or a `datetime`; over an `X id`, `bool`, `guid`, `json` or `File` column they are `loom.projection-aggregate-unordered`.  A `join` does not compose with it: the joined rows are loaded by id after the query (`loom.projection-groupby-join-invalid`).
 
 ```ddd
 projection OrderVolume {

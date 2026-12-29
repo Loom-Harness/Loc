@@ -157,6 +157,7 @@ const TS_SYM = {
   openUploads: tsNamed(NODE_MODULES.uploadStore, "openUploads"),
   recordUpload: tsNamed(NODE_MODULES.uploadStore, "recordUpload"),
   uploadExpired: tsNamed(NODE_MODULES.uploadStore, "uploadExpired"),
+  uploadCopied: tsNamed(NODE_MODULES.uploadStore, "uploadCopied"),
   isHeld: tsNamed(NODE_MODULES.filesStore, "isHeld"),
   startUploadCleanup: tsNamed(NODE_MODULES.uploadCleanup, "startUploadCleanup"),
   DATABASES: tsNamed(NODE_MODULES.databases, "DATABASES"),
@@ -306,6 +307,8 @@ const TS_SYM = {
   readingAside: tsNamed(NODE_MODULES.gate, "readingAside"),
   saved: tsNamed(NODE_MODULES.gate, "saved"),
   asLoaded: tsNamed(NODE_MODULES.gate, "asLoaded"),
+  loadedTenant: tsNamed(NODE_MODULES.gate, "loadedTenant"),
+  LostRow: tsNamed(NODE_MODULES.gate, "LostRow"),
   pass: tsNamed(NODE_MODULES.gate, "pass"),
   change: tsNamed(NODE_MODULES.gate, "change"),
 } as const;

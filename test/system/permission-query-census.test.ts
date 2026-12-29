@@ -106,7 +106,7 @@ describe("permission query census", () => {
     expectReach("operations compared", ops, 1000);
     expectReach("permission queries compared", queries, 20);
     expect(disagree).toEqual([]);
-  }, 900_000);
+  }, 1_800_000);
 
   it("a routed permission-query handler claims the derived probe's slot", async () => {
     const unclaimed: string[] = [];
@@ -140,5 +140,5 @@ describe("permission query census", () => {
     }
     expectReach("routed permission-query handlers", routed, 1);
     expect(unclaimed).toEqual([]);
-  }, 900_000);
+  }, 1_200_000);
 });

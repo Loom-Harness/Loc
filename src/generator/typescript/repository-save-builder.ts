@@ -55,17 +55,16 @@ import {
   childWhere,
   conflictKey,
   crossOrgSaveCheck,
-  rootTenantIs,
   rowTenantOf,
 } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
-  rowGone,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
+import { allOf, drizzleStoredRow, rowLost } from "./stored-row.js";
 import { DB, T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -158,11 +157,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   // duplicate id.  The guard belongs on the WRITE, so a foreign-subtype id
   // matches nothing, changes nothing, and raises the same ConcurrencyError the
   // lost-race path raises.  `null` for a non-TPH aggregate ⇒ byte-identical.
-  // A tenant's row is matched by its tenant too.
-  const rowPred =
-    [drizzleKindPredicate(agg, ctx), ...rootTenantIs(agg, `${T.schema}.${tableName}`, "save")]
-      .filter(Boolean)
-      .join(", ") || null;
+  const kindPred = drizzleKindPredicate(agg, ctx);
 
   // Optimistic concurrency (`versioned` capability, versioned-capability.ts):
   // the unconditional `insert...onConflictDoUpdate` upsert becomes a guarded
@@ -180,15 +175,16 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   // predicate in its WHERE, and a write that matches no row raises the declared
   // error.  Transitional: the name-gated `versioned` guard below steps aside on
   // such an aggregate.
+  const stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate");
   if (hasSavePreconditions(agg)) {
     return [
       `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
-      ...savePreconditionGuardedWrite(agg, {
+      ...savePreconditionGuardedWrite(agg, ctx, {
         tableName,
         indent: "      ",
         insertValues: audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow",
         updateSet: audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow",
-        kindPred: rowPred,
+        kindPred,
       }),
       ...childWrites,
     ];
@@ -211,7 +207,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
       savedVersionOnInsert("        "),
       `      } else {`,
-      `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id), ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected)${rowPred ? `, ${rowPred}` : ""})).returning({ id: ${T.schema}.${tableName}.id });`,
+      `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${T.and}(${stored.join(", ")}, ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected)${kindPred ? `, ${kindPred}` : ""})).returning({ id: ${T.schema}.${tableName}.id });`,
       `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
       savedVersionOnUpdate("        "),
       `      }`,
@@ -221,15 +217,14 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
 
   const insertValues = audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow";
   const updateSet = audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow";
-  const byId = `${T.eq}(${T.schema}.${tableName}.id, aggregate.id)`;
-  const updatedRow = rowPred ? `${T.and}(${byId}, ${rowPred})` : byId;
+  const updatedRow = allOf(kindPred ? [...stored, kindPred] : stored);
   return [
     `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
     `      if (isNew) {`,
     `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
     `      } else {`,
     `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: ${T.schema}.${tableName}.id });`,
-    rowGone("        ", "updated.length === 0", agg.name),
+    rowLost("        ", "updated.length === 0", agg, ctx),
     `      }`,
     ...childWrites,
   ];

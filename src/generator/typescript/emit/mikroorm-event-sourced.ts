@@ -35,6 +35,7 @@ import {
 } from "../repository-document-builder.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
+import { mikroInTenant, tenantOfDelete } from "../stored-row.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "../stream-row-filter.js";
 import { T, TT } from "../ts-symbols.js";
 import { eventRowClassOf } from "./mikroorm-entities.js";
@@ -244,9 +245,9 @@ export function renderMikroEventSourcedRepository(
     "",
     ...(destroys
       ? [
-          `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
-          `    const stream = { streamType: "${streamType}", streamId: id as string };`,
-          "    await this.#work.transaction((work) =>",
+          `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
+          `    const stream = { streamType: "${streamType}", ${["streamId: id as string", ...mikroInTenant(agg, ctx, "delete")].join(", ")} };`,
+          "    await this.#work.join((work) =>",
           "      this.#query(async (em) => {",
           // Two statements: the delete reads afresh, so it also removes what an
           // append the lock waited for has added.

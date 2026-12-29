@@ -162,6 +162,14 @@ holds.  A design pack that is neither shadcn nor built in is treated like a
 frozen pack: its page imports the names its templates declare, except those the
 page never writes.
 
+A template that is a whole file (`app-shell`, `main`) places each import with
+`{{{importFrom "<from>"}}}` on a line of its own.  The names stand under the
+template's key in `imports`, the file's own modules named as `../<path under src>`
+and a default export as `default as React`; the line holds the ones the file
+writes, or is left out.  `app-shell` also places `{{{importLines}}}`, what the
+frames' markup needs.  A template that writes its import lines itself keeps
+working, with the `imports` list of the view model.
+
 ### `shellFiles` — optional
 Pack-specific files emitted as part of the project shell, declared by
 logical name → output path.  Used for one-off files like

@@ -14,7 +14,7 @@ import type { VisitorReach } from "../../ir/plan/public-pages.js";
 import type { ComponentIR, ExprIR, FrameIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { hatchStub } from "../../util/hatch.js";
-import { snake, upperFirst } from "../../util/naming.js";
+import { kebabFile, snake, upperFirst } from "../../util/naming.js";
 import {
   externFramePropsAlias,
   externFramePropsPath,
@@ -24,13 +24,15 @@ import {
   externTsxUserFile,
 } from "../_frontend/extern-shim.js";
 import { frameKeyPrefix, subframeKeyPrefix } from "../_frontend/frame-key.js";
-import { spellMarkers } from "../_imports/symbol.js";
+import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
+import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import type { LoadedPack } from "../_packs/loader.js";
+import { clauseLocal } from "../_packs/template-references.js";
 import { namedArgValue } from "../_walker/shared/args.js";
 import { walkBodyToTsx } from "./body-walker.js";
 import { hostKey, type SubframedRoutes } from "./pages-emitter.js";
 import { currentUserBinding } from "./public-pages.js";
-import { spelledWithImports } from "./react-symbols.js";
+import { authSlot, oneHopRef, pageRef, placeNavigate, R, SHELL } from "./react-symbols.js";
 import type { ImportVM } from "./templating/view-models.js";
 import { renderStoreWiring, storeImports } from "./walker/page-shell.js";
 
@@ -83,13 +85,9 @@ function walkSlot(
     undefined,
     visitors,
   );
-  const spelled = spelledWithImports(tsx);
-  for (const [from, names] of imports) {
-    spelled.imports.set(from, new Set([...names, ...(spelled.imports.get(from) ?? [])]));
-  }
   return {
-    jsx: spelled.code,
-    imports: spelled.imports,
+    jsx: placeNavigate(tsx, "navigate"),
+    imports,
     usesNavigate,
     usesRouterLink,
     usesCurrentUser,
@@ -170,17 +168,18 @@ function externWrapperName(frame: FrameIR): string {
 function externFrameLayout(frame: FrameIR): WalkedFrame {
   const wrapper = externWrapperName(frame);
   const key = frameKey(frame);
+  const tag = oneHopRef(externFrameWrapperFromPages(wrapper), wrapper);
   return {
     name: layoutName(key),
     key,
     jsx: [
-      `<${wrapper}>`,
+      `<${tag}>`,
       "      <AppErrorBoundary>",
-      "        <React.Suspense fallback={<RouteLoading />}>",
-      "          <Outlet />",
-      "        </React.Suspense>",
+      `        <${SHELL.React}.Suspense fallback={<RouteLoading />}>`,
+      `          <${SHELL.Outlet} />`,
+      `        </${SHELL.React}.Suspense>`,
       "      </AppErrorBoundary>",
-      `    </${wrapper}>`,
+      `    </${tag}>`,
     ].join("\n"),
     notFoundJsx: "",
     usesNavigate: false,
@@ -228,18 +227,19 @@ export function emitExternFrames(
 
 function renderFrameProps(authUi: boolean): string {
   const session = authUi
-    ? `import type { SessionUser } from "../../auth/session";
-
+    ? `
 /** The signed-in session: the verified user claims and the sign-out action. */
 export interface FrameSession {
-  user: SessionUser;
+  user: ${refType(tsNamed("~/src/auth/session", "SessionUser"))};
   signOut: () => void;
 }
 `
     : "";
-  return `// Auto-generated — the props of a hand-written \`frame: extern from\` module.
+  return finalizeFrontendModule(
+    `// Auto-generated — the props of a hand-written \`frame: extern from\` module.
 // Do not edit; overwritten on every generate.
 import type { ReactNode } from "react";
+${tsImportSlot("~/src/auth/session")}
 ${session}
 export interface FrameProps {
   /** The routed page, inside the generated crash boundary. */
@@ -251,7 +251,9 @@ export interface FrameProps {
   /** The current path, as the router reports it. */
   path: string;
 }
-`;
+`,
+    externFramePropsPath(),
+  );
 }
 
 function renderFrameWrapper(
@@ -269,16 +271,17 @@ function renderFrameWrapper(
   const imports = [
     `import type { ReactNode } from "react";`,
     `import { useLocation } from "${opts.routerPackage}";`,
-    ...(opts.authUi ? [`import { ${hook} } from "../../auth/AuthGate";`] : []),
-    ...(opts.i18nEnabled ? [`import { useLocale } from "../../lib/locale-switcher";`] : []),
+    authSlot(),
+    tsImportSlot("~/src/lib/locale-switcher"),
     `import UserFrame from "${externFrameUserSpecifier(frame.externPath!)}";`,
   ];
   const body = [
     "  const { pathname } = useLocation();",
-    ...(opts.authUi ? [`  const session = ${hook}();`] : []),
-    `  const locale = ${opts.i18nEnabled ? "useLocale()" : JSON.stringify(opts.sourceLocale)};`,
+    ...(opts.authUi ? [`  const session = ${R[hook]}();`] : []),
+    `  const locale = ${opts.i18nEnabled ? `${SHELL.useLocale}()` : JSON.stringify(opts.sourceLocale)};`,
   ];
-  return `// Auto-generated — hands the hand-written frame of \`frame: extern from "${frame.externPath}"\`
+  return finalizeFrontendModule(
+    `// Auto-generated — hands the hand-written frame of \`frame: extern from "${frame.externPath}"\`
 // its session, locale and path.  Do not edit; overwritten on every generate.
 ${imports.join("\n")}
 
@@ -290,7 +293,9 @@ ${body.join("\n")}
     </UserFrame>
   );
 }
-`;
+`,
+    externFrameWrapperPath(wrapper),
+  );
 }
 
 function renderFrameStub(externPath: string): string {
@@ -362,13 +367,16 @@ function walkMarkup(
   // and leaves the selector to its host.
   const stores = renderStoreWiring(body.usedStores);
   for (const [storeName, members] of body.usedStores) {
-    imports.set(`../stores/${snake(storeName)}`, new Set(storeImports(storeName, members)));
+    imports.set(
+      `../stores/${kebabFile(snake(storeName))}`,
+      new Set(storeImports(storeName, members)),
+    );
   }
   return {
     name: layoutName(key, kind),
     key,
-    jsx: spellMarkers(body.jsx),
-    notFoundJsx: spellMarkers(notFoundSlot?.jsx ?? ""),
+    jsx: body.jsx,
+    notFoundJsx: notFoundSlot?.jsx ?? "",
     usesNavigate: body.usesNavigate || (notFoundSlot?.usesNavigate ?? false),
     // The not-found element mounts in `App`, outside the layout that binds the
     // session, so it renders ungated.
@@ -376,7 +384,7 @@ function walkMarkup(
     visitors,
     imports,
     usedUserComponents,
-    storeDecls: spellMarkers(stores.decls),
+    storeDecls: stores.decls,
   };
 }
 
@@ -414,7 +422,9 @@ export function frameImports(
       if (symbols.has("tRich")) out.push({ specifier: "{ tRich }", from: "./i18n" });
       continue;
     }
-    const left = [...symbols].filter((s) => !(taken.get(from) ?? []).includes(s)).sort();
+    const left = [...symbols]
+      .filter((s) => !(taken.get(from) ?? []).includes(clauseLocal(s)))
+      .sort();
     if (left.length === 0) continue;
     const fromShell = from.startsWith("../") ? `./${from.slice(3)}` : from;
     out.push({ specifier: `{ ${left.join(", ")} }`, from: fromShell });
@@ -441,7 +451,7 @@ export function subframeRoutesJsx(
     let out = "";
     for (const g of chains.filter((c) => c.chain.length === depth)) {
       for (const r of g.routes) {
-        out += `${pad}<Route path="${r.route}" element={<${r.componentName} />} />\n`;
+        out += `${pad}<Route path="${r.route}" element={<${pageRef(r.componentName)} />} />\n`;
       }
     }
     const next = [

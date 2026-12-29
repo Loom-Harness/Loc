@@ -44,6 +44,7 @@ import type {
 } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
 import { findUsesCurrentUser } from "../types/queries.js";
+import { homeOf } from "../util/home-of.js";
 import { inAppExists } from "../util/in-app-exists.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
 import { isDenyFilter } from "../util/tenant-stance.js";
@@ -66,18 +67,14 @@ const CURRENT_USER: ExprIR = {
 const DERIVED = new WeakMap<ExistsIR, ExprIR>();
 
 /** Both derivations over every context of one system.  A quantified aggregate
- *  resolves in the enclosing context first, then in any other context of the
- *  system (an `exists` across contexts that share one database, admitted by
- *  `exists-checks.ts`); the synthesized find lands on the repository of the
+ *  is found in the context the `exists` names (one across contexts that share a
+ *  database is admitted by `exists-checks.ts`); the synthesized find lands on the repository of the
  *  context that declares the aggregate. */
 export function applyExistsDerivations(subdomains: EnrichedSubdomainIR[]): EnrichedSubdomainIR[] {
   const contexts = subdomains.flatMap((m) => m.contexts);
-  const ownerOf = new Map<string, EnrichedBoundedContextIR>();
-  for (const c of contexts)
-    for (const a of c.aggregates) if (!ownerOf.has(a.name)) ownerOf.set(a.name, c);
   /** context name → repository name → finds to add. */
   const additions = new Map<string, Map<string, FindIR[]>>();
-  for (const ctx of contexts) deriveContext(ctx, ownerOf, additions);
+  for (const ctx of contexts) deriveContext(ctx, contexts, additions);
   if (additions.size === 0) return subdomains;
   return subdomains.map((m) => ({
     ...m,
@@ -87,24 +84,21 @@ export function applyExistsDerivations(subdomains: EnrichedSubdomainIR[]): Enric
 
 function deriveContext(
   ctx: EnrichedBoundedContextIR,
-  ownerOf: ReadonlyMap<string, EnrichedBoundedContextIR>,
+  contexts: readonly EnrichedBoundedContextIR[],
   additions: Map<string, Map<string, FindIR[]>>,
 ): void {
-  const own = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
-  const ownerCtx = (name: string): EnrichedBoundedContextIR | undefined =>
-    own.has(name) ? ctx : ownerOf.get(name);
-  const aggregateOf = (name: string): AggregateIR | undefined =>
-    own.get(name) ?? ownerOf.get(name)?.aggregates.find((a) => a.name === name);
+  const aggregateOf = (x: ExistsIR): AggregateIR | undefined =>
+    homeOf(x, ctx, contexts)?.aggregates.find((a) => a.name === x.aggregate);
   let any = false;
   forEachContextExpr(ctx, ({ expr }) => {
     if (expr.kind !== "exists") return;
     any = true;
     if (!expr.forWrite || DERIVED.has(expr)) return;
-    const target = aggregateOf(expr.aggregate);
+    const target = aggregateOf(expr);
     const stored = target && loweredAggregate(target).writeScopeFilter;
     if (stored) {
       DERIVED.set(expr, expr.where);
-      expr.where = and(expr.where, rebindThis(stored, expr));
+      expr.where = and(expr.where, rebindThis(stored, expr, ctx.name));
     }
   });
   if (!any) return;
@@ -112,18 +106,19 @@ function deriveContext(
   for (const host of ctx.aggregates) {
     for (const op of membersOf(host)) {
       for (const x of inAppExists(op)) {
-        const target = aggregateOf(x.aggregate);
-        const owner = ownerCtx(x.aggregate);
+        const target = aggregateOf(x);
+        const owner = homeOf(x, ctx, contexts);
         const repo = owner?.repositories.find((r) => r.aggregateName === x.aggregate);
         if (!target || !owner || !repo) continue;
         const byRepo = additions.get(owner.name) ?? new Map<string, FindIR[]>();
         const list = byRepo.get(repo.name) ?? [];
         const draft = existsFind("", x, target);
         if (!draft) continue;
+        const filter = draft.find.filter && movedTo(owner.name, draft.find.filter, ctx.name);
         const derived = {
           ...draft,
           find: named(
-            draft.find,
+            { ...draft.find, filter },
             [matchedName(x, target), `findFor${host.name}${pascal(op.name)}`],
             [...repo.finds, ...list],
           ),
@@ -385,16 +380,37 @@ function typeOf(e: ExprIR): TypeIR | undefined {
   }
 }
 
-/** `p` with its `this` (and bare fields) rebound to the quantified row. */
-function rebindThis(p: ExprIR, x: ExistsIR): ExprIR {
-  const rowType: TypeIR = { kind: "entity", name: x.aggregate, declKind: "aggregate" };
+/** `p`, written in context `from`, as context `to` holds it: an `exists` over
+ *  another context names it, one over `to` itself names none. */
+function movedTo(to: string, p: ExprIR, from: string): ExprIR {
+  if (from === to) return p;
+  const go = (e: ExprIR): ExprIR => {
+    const moved = mapExprChildren(e, go);
+    if (moved.kind !== "exists") return moved;
+    const { context = from, ...rest } = moved;
+    return context === to ? rest : { ...rest, context };
+  };
+  return go(p);
+}
+
+/** `p`, written in the quantified aggregate's context, with its `this` (and bare
+ *  fields) rebound to the quantified row, for the body `x` stands in, in context
+ *  `here`. */
+function rebindThis(p: ExprIR, x: ExistsIR, here: string): ExprIR {
+  const from = x.context === undefined ? {} : { context: x.context };
+  const rowType: TypeIR = {
+    kind: "entity",
+    name: x.aggregate,
+    declKind: "aggregate",
+    ...from,
+  };
   const row: ExprIR = { kind: "ref", name: x.binding, refKind: "row", type: rowType };
   const rowId: ExprIR = {
     kind: "member",
     receiver: row,
     member: "id",
     receiverType: rowType,
-    memberType: { kind: "id", targetName: x.aggregate },
+    memberType: { kind: "id", targetName: x.aggregate, ...from },
   };
   const go = (e: ExprIR): ExprIR => {
     // `deny write`: no row is writable.  Spelled as a test of the row (its
@@ -406,7 +422,7 @@ function rebindThis(p: ExprIR, x: ExistsIR): ExprIR {
         op: "==",
         left: rowId,
         right: { kind: "literal", lit: "null", value: "null" },
-        leftType: { kind: "id", targetName: x.aggregate },
+        leftType: { kind: "id", targetName: x.aggregate, ...from },
         resultType: BOOL,
       };
     }
@@ -425,7 +441,7 @@ function rebindThis(p: ExprIR, x: ExistsIR): ExprIR {
     // the rebinding recurses into it too.
     return mapExprChildren(e, go);
   };
-  return go(p);
+  return go(movedTo(here, p, x.context ?? here));
 }
 
 function and(l: ExprIR, r: ExprIR): ExprIR {

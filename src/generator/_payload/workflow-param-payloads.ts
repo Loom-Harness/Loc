@@ -32,7 +32,7 @@ function leafName(t: TypeIR): string | undefined {
 }
 
 /** True iff `name` is a declared RECORD payload in `ctx` — a flat field list.
- *  A named UNION payload (`payload Foo = A | B`) carries `variants` and an
+ *  A named UNION payload (`payload Foo = A or B`) carries `variants` and an
  *  empty `fields`; it already has its own tagged-wire emission through
  *  `_payload/union-wire.ts`, so it is not this collector's business. */
 function recordPayload(ctx: BoundedContextIR, name: string): PayloadIR | undefined {

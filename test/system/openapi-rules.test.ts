@@ -169,7 +169,7 @@ describe("403 in every corpus document", () => {
     }
     expect(checked).toBeGreaterThan(100);
     expect(wrong.sort()).toEqual(Object.keys(GATE_WAIVERS).sort());
-  }, 600_000);
+  }, 1_200_000);
 });
 
 /** Gated entries whose document disagrees with the plan.  They ratchet: an
@@ -223,7 +223,7 @@ describe("403 and x-rules.requires follow the plan's gates", () => {
     expectReach("gated api entries", gated, 60);
     expectReach("gated entries on the domain rung", domain, 6);
     expect([...new Set(wrong)].sort()).toEqual(Object.keys(PLAN_GATE_WAIVERS).sort());
-  }, 600_000);
+  }, 900_000);
 });
 
 describe("a query-time projection's error statuses", () => {

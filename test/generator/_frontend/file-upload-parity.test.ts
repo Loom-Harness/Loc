@@ -142,7 +142,7 @@ function backendUploadRoutes(
   for (const [p, src] of files) {
     if (!p.startsWith("api/") || !p.endsWith(".ts")) continue;
     for (const m of src.matchAll(
-      /app\.post\("([^"]+)", async \(c\) => \{\s*const body = await c\.req\.parseBody\(\);\s*const file = body\["([^"]+)"\]/g,
+      /app\.post\("([^"]+)", (?:\w+, )*async \(c\) => \{\s*const body = await c\.req\.parseBody\(\);\s*const file = body\["([^"]+)"\]/g,
     )) {
       routes.push({ path: m[1]!, field: m[2]! });
     }

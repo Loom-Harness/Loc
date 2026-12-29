@@ -8,7 +8,7 @@
 //
 // The gates are the block's own `requires`, the read policy of what it reads, those of
 // the operations, creates and removes it calls, and those the handler of a command it
-// sends runs.  So is the read gate of another context that a save in the block, or in
+// sends runs, in this context or another.  So is the read gate of another context that a save in the block, or in
 // such a handler, asks before it stores a reference to a row there: the save refuses the
 // reference, though the row exists.
 
@@ -22,6 +22,7 @@ import { type KnownPrincipal, serviceRefuses } from "../../util/row-scope.js";
 import { walkStmtsRunAsDeep } from "../../util/run-as.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import {
+  gateAsWritten,
   type ReactorReach,
   refusedReferences,
   sentGates,
@@ -91,16 +92,23 @@ export function validateServicePrincipalGates(
           principal: service,
           role: p.role,
           // A policy line is quoted whole, and it says `requires` itself.
-          gate: /\brequires\b/.test(gate.source) ? gate.source : `requires ${gate.source}`,
+          gate: gateAsWritten(
+            /\brequires\b/.test(gate.source) ? gate.source : `requires ${gate.source}`,
+          ),
         }),
         source: `${ctx.name}/${entryName(b)}`,
         origin: at.origin ?? ctx.origin,
       });
     };
-    const judgeReferences = (s: WorkflowStmtIR, service: string, at: WorkflowStmtIR): void => {
+    const judgeReferences = (
+      s: WorkflowStmtIR,
+      saver: BoundedContextIR,
+      service: string,
+      at: WorkflowStmtIR,
+    ): void => {
       const p = known.get(service);
       if (!p) return;
-      for (const r of refusedReferences(s, ctx, reach, (gate) => serviceRefuses(gate, p))) {
+      for (const r of refusedReferences(s, saver, reach, (gate) => serviceRefuses(gate, p))) {
         const key = `${service}/${r.field}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -113,7 +121,7 @@ export function validateServicePrincipalGates(
             role: p.role,
             field: r.field,
             target: r.target,
-            gate: r.gate,
+            gate: gateAsWritten(r.gate),
           }),
           source: `${ctx.name}/${entryName(b)}`,
           origin: at.origin ?? ctx.origin,
@@ -125,10 +133,13 @@ export function validateServicePrincipalGates(
       if (g.service !== undefined) judge(g, g.service, g.at);
     walkStmtsRunAsDeep(b.stmts, (s, service) => {
       if (service === undefined) return;
-      judgeReferences(s, service, s);
-      if (s.kind !== "send" || s.context !== ctx.name) return;
-      for (const g of sentGates(s.record, ctx)) judge(g, service, s);
-      for (const sent of sentStatements(s.record, ctx)) judgeReferences(sent, service, s);
+      judgeReferences(s, ctx, service, s);
+      if (s.kind !== "send") return;
+      const target = s.context === ctx.name ? ctx : reach.contextOf(s.context);
+      if (!target) return;
+      for (const g of sentGates(s.record, target)) judge(g, service, s);
+      for (const sent of sentStatements(s.record, target))
+        judgeReferences(sent, target, service, s);
     });
   });
 }

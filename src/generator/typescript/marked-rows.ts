@@ -31,8 +31,8 @@ import { aggregateGatesModule } from "./layout.js";
 import { openOnWork } from "./open-repository.js";
 import { domainClassType } from "./render-module-expr.js";
 import { deletesByRowVersion } from "./repository-guarded-write.js";
-import { deletedTenantArg } from "./row-tenant.js";
 import { EXPECTED_PARAM, expectedParam } from "./save-precondition-repo.js";
+import { tenantOfDelete } from "./stored-row.js";
 import { T } from "./ts-symbols.js";
 
 const rowType = (
@@ -130,7 +130,7 @@ export function removeMethod(agg: EnrichedAggregateIR, ctx: BoundedContextIR): s
   return [
     `  async remove(row: ${rowType(agg, ctx, "removed")}${param}): Promise<void> {`,
     `    ${T.assertPassed}(this.#work, row, "removed", ${JSON.stringify(agg.name)});`,
-    `    await this.#delete(row.id${deletedTenantArg(agg, "row")}${version});`,
+    `    await this.#delete(row.id${tenantOfDelete(agg, ctx).arg}${version});`,
     `  }`,
   ].join("\n");
 }

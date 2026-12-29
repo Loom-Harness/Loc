@@ -33,7 +33,12 @@ import { barrel, contextModules, NODE_MODULES, repositoryModule } from "../layou
 import { openOnWork, STORE_WORK } from "../open-repository.js";
 import { concreteName } from "../read-record.js";
 import { renderModuleExpr, renderModuleType } from "../render-module-expr.js";
-import { drizzleOp, drizzleScopeCall, repoTableName } from "../repository-find-predicate.js";
+import {
+  drizzleOp,
+  drizzleScopeCall,
+  readScopeUsesPrincipal,
+  repoTableName,
+} from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
 import { eventRowClassOf, rowClassOf } from "./mikroorm-entities.js";
 
@@ -236,6 +241,10 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
     `    const wanted = new ${jsGlobal("Set")}(ids);`,
     "    if (wanted.size === 0) return true;",
     ...(gate ? [PRINCIPAL_LINE, `    if (!(${gate})) return false;`] : []),
+    // Nobody reads a row whose scope asks who the caller is.
+    ...(!a.existsOnly && readScopeUsesPrincipal(agg, e.ctx)
+      ? [`    if (${T.stampedBy}(${WORK}.caller).currentUser === null) return false;`]
+      : []),
     ...read(),
     "  },",
   ];

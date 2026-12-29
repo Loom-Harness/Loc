@@ -1436,7 +1436,8 @@ separate mission.
 - **`ci-red-alarm.yml`** — `workflow_run` notifier; keeps two tracking
   issues when a monitored gate concludes `failure` on `main`: `ci-red` for the
   reference pair and shared code, `ci-red-frozen` for runs where only jobs of
-  frozen targets failed. The failed jobs decide (`scripts/ci-red-alarm.mjs`).
+  frozen targets failed. The failed jobs decide (`scripts/ci-red-alarm.mjs`);
+  for "Conformance full", one job for every backend, the stacks its log names.
   Add a workflow's `name:` to its list when you add a new main gate. The entry
   is a glob pattern: escape a `+` as `\+`. A `workflow_run` event can fail to
   arrive, and a job cut off by its own

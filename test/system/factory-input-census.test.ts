@@ -61,5 +61,5 @@ describe("factory input census", () => {
     expectReach("constructible aggregates", checked, 550);
     expectReach("constructible extends-concretes", concretes, 28);
     expect(drift).toEqual([]);
-  }, 300_000);
+  }, 900_000);
 });

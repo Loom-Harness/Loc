@@ -149,7 +149,7 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
     const files = await emit("node");
     const wf = workflowText(files);
     const start = from(wf, "export async function startReplay(");
-    const txOpen = start.indexOf("await work.transaction(async (work) => {");
+    const txOpen = start.indexOf("await work.join(async (work) => {");
     const raise = start.indexOf("await work.raise(raisedBy(work.caller, workflowEvents));");
     expect(txOpen, "the workflow runs in a transaction").toBeGreaterThan(-1);
     expect(raise, "the events are raised inside its callback").toBeGreaterThan(txOpen);

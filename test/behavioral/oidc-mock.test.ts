@@ -4,12 +4,20 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { startMockIssuer } from "./oidc-mock.mjs";
 
 const workflows = path.resolve(__dirname, "../../.github/workflows");
 
 describe("the behavioural issuer's tokens", () => {
+  // The issuer tells the apps of its process where it is through the environment, which
+  // the other test files of this worker share.
+  const before = { ...process.env };
+  afterEach(() => {
+    for (const k of Object.keys(process.env)) if (!(k in before)) delete process.env[k];
+    Object.assign(process.env, before);
+  });
+
   it("outlive the longest behavioural leg", async () => {
     const budgets = fs
       .readdirSync(workflows)

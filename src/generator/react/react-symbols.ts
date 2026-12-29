@@ -11,12 +11,20 @@ import {
   componentImportSpecifier,
   externFunctionImportSpecifier,
 } from "../_frontend/extern-shim.js";
-import { mapMarkers, ref, resolveMarkers } from "../_imports/symbol.js";
-import { refType, tsDefault, tsImportLine, tsImportSlot, tsNamed } from "../_imports/ts.js";
+import { mapMarkers, ref, resolveMarkers, spelling } from "../_imports/symbol.js";
+import {
+  refType,
+  tsDefault,
+  tsImportLine,
+  tsImportSlot,
+  tsLocal,
+  tsNamed,
+} from "../_imports/ts.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
 import { clauseLocal, clauseRef, rootModule } from "../_packs/template-references.js";
 import { storeHookName } from "../_walker/js-target-helpers.js";
 import type { ImportMap } from "../_walker/walker-core.js";
+import type { ImportVM } from "./templating/view-models.js";
 
 const AUTH_GATE = "~/src/auth/AuthGate";
 const SESSION = "~/src/auth/session";
@@ -31,6 +39,11 @@ const ZUSTAND_MIDDLEWARE = "zustand/middleware";
 /** The virtual module of a user component, until its file knows the module and
  *  the tag (`placeComponents`). */
 const COMPONENT = "~@component/";
+/** The virtual module of a routed page in `App.tsx`. */
+const PAGE = "~@page/";
+/** The function a page or component binds to go to another page, until its file
+ *  names it. */
+export const NAVIGATE = ref(tsLocal("navigate"));
 const SHELL_HOOKS = ["Fragment", "useState", "useEffect", "useMemo"] as const;
 
 const named = (module: string, name: string): string => ref(tsNamed(module, name));
@@ -62,6 +75,15 @@ export const R = {
   create: named("zustand", "create"),
   persist: named(ZUSTAND_MIDDLEWARE, "persist"),
   createJSONStorage: named(ZUSTAND_MIDDLEWARE, "createJSONStorage"),
+};
+
+/** What `App.tsx` mounts beside the pages. */
+export const SHELL = {
+  LocaleSwitcher: named("~/src/lib/locale-switcher", "LocaleSwitcher"),
+  useLocale: named("~/src/lib/locale-switcher", "useLocale"),
+  useTenantChoice: named("~/src/lib/tenant", "useTenantChoice"),
+  Outlet: named(ROUTER_PACKAGE, "Outlet"),
+  React: ref(tsDefault("react", "React")),
 };
 
 /** A reader of the route-params module, or its not-found region. */
@@ -108,20 +130,28 @@ export function placeComponents(
   });
 }
 
-/** `code` with its references spelled, and the names they need from each module
- *  as the walker names it (`../api/order`), for a host that writes its own
- *  import lines.  A user component is the host's to import. */
-export function spelledWithImports(code: string): { code: string; imports: ImportMap } {
-  const { text, used } = resolveMarkers(code);
-  const imports: ImportMap = new Map();
-  for (const s of used) {
-    if (s.module.startsWith(COMPONENT)) continue;
-    const from = s.module.replace(/^~\/src\//, "../");
-    const clause = s.alias === undefined ? s.name! : `${s.name} as ${s.alias}`;
-    imports.set(from, (imports.get(from) ?? new Set()).add(clause));
-  }
-  return { code: text, imports };
-}
+/** A routed page, where `App.tsx` binds and mounts it.  The shell decides its
+ *  name (`placePages`). */
+export const pageRef = (name: string): string => ref(tsDefault(`${PAGE}${name}`, name));
+
+/** `App.tsx` with every page under its local name: its own, or `<Name>Page`
+ *  where `taken` holds that one. */
+export const placePages = (code: string, taken: ReadonlySet<string>): string =>
+  mapMarkers(code, (sym) => {
+    if (!sym.module.startsWith(PAGE)) return ref(sym);
+    return taken.has(sym.alias!) ? `${sym.alias}Page` : sym.alias!;
+  });
+
+/** The names `code` refers to in other modules, as it spells them: neither its
+ *  user components nor its pages. */
+export const namesIn = (code: string): string[] =>
+  resolveMarkers(code)
+    .used.filter((s) => ![COMPONENT, PAGE].some((m) => s.module.startsWith(m)))
+    .map(spelling);
+
+/** `code` with the file's own `navigate` called `name`. */
+export const placeNavigate = (code: string, name: string): string =>
+  code.replaceAll(NAVIGATE, name);
 
 /** A record's wire type, from the api module that declares it. */
 const recordRef = (name: string): string =>
@@ -141,6 +171,9 @@ export class RecordTypes implements PropNames {
     return R.Decimal;
   }
 }
+
+/** The translation function's line. */
+export const tSlot = (): string => tsImportSlot(I18N);
 
 /** A line per record type, in the order given. */
 export const recordSlots = (records: Iterable<string>): string[] =>
@@ -259,6 +292,21 @@ export function viewSlots(
     })
     .filter((line) => line !== "");
 }
+
+/** An import of the app shell, whose modules are named from `src/`: written out for a
+ *  shell template that spells names as plain text. */
+export const importLineOf = ({ specifier, from }: ImportVM): string =>
+  `import ${specifier} from "${from}";`;
+
+/** {@link importLineOf} as the slot its references fill. */
+export const importSlotOf = ({ specifier, from }: ImportVM): string => {
+  const names = /^\{ (.*) \}$/.exec(specifier)?.[1]?.split(", ");
+  return tsImportSlot(from.replace(/^\.\//, "~/src/"), {
+    order: names?.map(clauseName) ?? ["default"],
+    exclusive: true,
+    inlineType: true,
+  });
+};
 
 /** One slot per module of `uses`, in the order given. */
 export function hookSlots(uses: Iterable<{ from: string; name: string }>): string[] {

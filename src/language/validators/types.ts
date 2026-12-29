@@ -21,6 +21,7 @@ import {
   isValueObjectEqualsIntrinsic,
   valueObjectEqualsSignature,
 } from "../../util/value-object-intrinsics.js";
+import { roleNamed, roleOperands } from "../catalogue.js";
 import type {
   Aggregate,
   BinaryChain,
@@ -45,6 +46,7 @@ import {
   isBoolLit,
   isBoundedContext,
   isComponent,
+  isContainment,
   isCreate,
   isCriterion,
   isDerivedProp,
@@ -58,9 +60,11 @@ import {
   isNameRef,
   isObserveDecl,
   isOperation,
+  isParameter,
   isPolicyDecl,
   isPostfixChain,
   isPreconditionStmt,
+  isProperty,
   isRequiresStmt,
   isReturnStmt,
   isStringLit,
@@ -1019,6 +1023,24 @@ function shadowedEnumCase(
     : undefined;
 }
 
+/** The role a bare operand would name if nothing nearer had its name, and what does. */
+function shadowedRole(
+  chain: BinaryChain,
+  operand: Expression | undefined,
+): { name: string; kind: string } | undefined {
+  const name = bareOperandName(operand);
+  if (!operand || !name || !roleOperands(chain).includes(operand)) return undefined;
+  if (!roleNamed(chain, name)) return undefined;
+  for (let n: AstNode | undefined = chain; n; n = n.$container) {
+    for (const c of AstUtils.streamContents(n)) {
+      if (isParameter(c) && c.name === name) return { name, kind: "parameter" };
+      if ((isProperty(c) || isContainment(c)) && c.name === name) return { name, kind: "field" };
+    }
+  }
+  // A row rule reads the fields of the aggregate it names, which does not contain it.
+  return { name, kind: "field" };
+}
+
 /** What kind of declaration won the name, for the hint's wording.  Searched
  *  rather than resolved because the shadow is exactly the case where the
  *  name did NOT resolve to the enum case — and this runs only on an error
@@ -1155,6 +1177,24 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
         // the enum case they wrote is still reachable as `Status.Open`.
         const shadowed =
           shadowedEnumCase(rhsExpr, lt) ?? shadowedEnumCase(leftExprForPromotion, rt);
+        const role = shadowed
+          ? undefined
+          : (shadowedRole(chain, rhsExpr) ?? shadowedRole(chain, leftExprForPromotion));
+        if (role) {
+          accept(
+            "error",
+            diagMessage("loom.compare-type-mismatch#role-shadowed", {
+              op,
+              lt: typeToString(lt),
+              rt: typeToString(rt),
+              name: role.name,
+              kind: role.kind,
+            }),
+            { ...info, code: "loom.compare-type-mismatch" },
+          );
+          leftExprForPromotion = undefined;
+          continue;
+        }
         accept(
           "error",
           shadowed

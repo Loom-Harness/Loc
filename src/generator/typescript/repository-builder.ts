@@ -28,7 +28,6 @@ import {
   runMethod,
   storedRowMethod,
   storedRowRead,
-  withKind,
 } from "./repository-find-builder.js";
 import { writeScopeGuardLines } from "./repository-find-predicate.js";
 import {
@@ -41,7 +40,8 @@ import {
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { rootProjection, saveMethod } from "./repository-save-builder.js";
-import { deletedTenantParam, rootTenantIs, rowTenantOf } from "./row-tenant.js";
+import { rowTenantOf } from "./row-tenant.js";
+import { allOf, drizzleDeleteLines, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -239,16 +239,13 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   // row — and such ids DO reach it: the polymorphic reader hands each concrete
   // repo a base id cast to that concrete's branded id, laundering the brand.
   // Non-TPH aggregates get `null` here, so their emission is byte-identical.
-  const byId = `${T.eq}(${T.schema}.${tableName}.id, id)`;
-  const inTenant = rootTenantIs(agg, `${T.schema}.${tableName}`, "delete");
-  const filter = withKind(
-    inTenant.length === 0 ? byId : `${T.and}(${[byId, ...inTenant].join(", ")})`,
-    kindPredicate(agg, ctx),
-  );
+  const kindPred = kindPredicate(agg, ctx);
+  const stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "delete");
+  const filter = allOf(kindPred ? [...stored, kindPred] : stored);
   const observe = deleteObserve(agg, ctx);
   if (hasSavePreconditions(agg)) {
     return lines(
-      ...savePreconditionDeleteMethod(agg, {
+      ...savePreconditionDeleteMethod(agg, ctx, {
         idType: `${TT.Ids}.${agg.name}Id`,
         tableName,
         kindPred: kindPredicate(agg, ctx),
@@ -258,7 +255,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   }
   if (deletesByRowVersion(agg)) {
     return lines(
-      ...rowVersionDeleteMethod(agg, {
+      ...rowVersionDeleteMethod(agg, ctx, {
         idType: `${TT.Ids}.${agg.name}Id`,
         tableName,
         kindPred: kindPredicate(agg, ctx),
@@ -267,9 +264,18 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
     );
   }
   return lines(
-    `  async #delete(id: ${TT.Ids}.${agg.name}Id${deletedTenantParam(agg)}): Promise<void> {`,
+    `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
     ...(observe?.before ?? []),
-    ...onHandle(observe, [`    await tx.delete(${T.schema}.${tableName}).where(${filter});`]),
+    ...onHandle(
+      observe,
+      drizzleDeleteLines(
+        "    ",
+        agg,
+        ctx,
+        `${T.schema}.${tableName}`,
+        (rest) => `await tx.delete(${T.schema}.${tableName}).where(${filter})${rest}`,
+      ),
+    ),
     `  }`,
   );
 }

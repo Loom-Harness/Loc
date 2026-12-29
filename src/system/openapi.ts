@@ -1282,7 +1282,7 @@ function payloadSchemas(ctx: EnrichedBoundedContextIR, doc: Document): void {
   }
 }
 
-/** A named union payload (`payload U = A | B`) on its tagged wire.  An
+/** A named union payload (`payload U = A or B`) on its tagged wire.  An
  *  event-sourced aggregate's stream union (`<Aggregate>Event`) also carries the
  *  log row's members on every arm (`EVENT_STREAM_META_FIELDS`). */
 function namedUnionSchema(

@@ -30,20 +30,15 @@ export function rowTenantOf(
   return eventsCarryRowTenant(agg) ? `${row}.${tenantFieldName(agg)}` : undefined;
 }
 
-// The statements of a save and a remove on tenant data name the row's tenant beside
-// its id, for the root and for every row below it, so none can reach a row of another
-// tenant.  Every helper is empty for an aggregate whose rows belong to no tenant.
+// The statements of a save and a remove on tenant data name the tenant of every row below
+// the root, so none can reach a row of another tenant; the root's is `stored-row.ts`.  Every helper is empty for an aggregate whose rows belong to no tenant.
 
 /** The tenant a save writes: the root's, which the insert has stamped by the time the
  *  rows below it are written. */
 const savedTenant = (agg: AggregateIR): string => `aggregate.${tenantFieldName(agg)} as string`;
 
-/** The parameter `#delete` takes after the id, and what `remove` passes for it. */
-const DELETED = "rowTenant";
-export const deletedTenantParam = (agg: AggregateIR): string =>
-  rowTenantField(agg) ? `, ${DELETED}: string` : "";
-export const deletedTenantArg = (agg: AggregateIR, row: string): string =>
-  rowTenantField(agg) ? `, ${row}.${tenantFieldName(agg)} as string` : "";
+/** The parameter `#delete` takes after the id (`tenantOfDelete`). */
+const DELETED = "tenant";
 
 /** Whose statement a condition is in. */
 export type TenantOf = "save" | "delete";
@@ -53,12 +48,6 @@ const tenantIn = (agg: AggregateIR, of: TenantOf): string =>
 /** The member that stamps a row below the root, ahead of the row's own members. */
 export const childTenantEntry = (agg: AggregateIR): string =>
   rowTenantField(agg) ? `${RUNTIME_ROW_TENANT}: ${savedTenant(agg)}, ` : "";
-
-/** The Drizzle condition on the root's `table`, as conjuncts of its WHERE. */
-export function rootTenantIs(agg: AggregateIR, table: string, of: TenantOf): string[] {
-  const field = rowTenantField(agg);
-  return field ? [`${T.eq}(${table}.${field.name}, ${tenantIn(agg, of)})`] : [];
-}
 
 /** A Drizzle WHERE over a table below the root. */
 export function childWhere(agg: AggregateIR, table: string, conjuncts: string[]): string {
@@ -71,11 +60,7 @@ export function childWhere(agg: AggregateIR, table: string, conjuncts: string[])
   return all.length === 1 ? all[0]! : `${T.and}(${all.join(", ")})`;
 }
 
-/** The members of a MikroORM filter: on the root's row, and on a row below it. */
-export const mikroRootTenant = (agg: AggregateIR, of: TenantOf): string => {
-  const field = rowTenantField(agg);
-  return field ? `, ${field.name}: ${tenantIn(agg, of)}` : "";
-};
+/** The member of a MikroORM filter on a row below the root. */
 export const mikroChildTenant = (agg: AggregateIR, of: TenantOf): string =>
   rowTenantField(agg) ? `${RUNTIME_ROW_TENANT}: ${tenantIn(agg, of)}, ` : "";
 

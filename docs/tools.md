@@ -1163,6 +1163,11 @@ is its own workflow, but two of them on one host produce spurious 404/401
 failures that look like wire divergences.  Override the port when running
 them concurrently.
 
+**A pool of one.** `LOOM_BH_MIKRO_POOL=1 node run-mikroorm.mjs` gives each booted app one
+connection: a request that waits for a second while it holds the first fails its case. The
+app then starts without the boot lock, which needs a second connection. The default node
+tier has that already, since PGlite is one connection.
+
 **The DATABASE collides too, and it fails differently.** `run-java.mjs` and
 `run-dotnet.mjs` both default to the **`app`** database, and each resets it
 (drop every schema, recreate `public`) at the START of its own case — so

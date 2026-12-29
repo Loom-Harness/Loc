@@ -27,7 +27,7 @@ import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
 import { linkOnlyRoutes } from "../../../../ir/plan/link-tenant.js";
 import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
-import { outsideEffects } from "../../../../ir/plan/outside-effects.js";
+import { callsOutside, outsideEffects } from "../../../../ir/plan/outside-effects.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
 import { entryLimits } from "../../../../ir/plan/rate-limit.js";
 import { readOnlyInputFields } from "../../../../ir/plan/read-only-input.js";
@@ -433,6 +433,10 @@ export function emitRouteHandler(
       answers,
       effects,
       counts: entryLimits(h, ctx).length > 0 || start?.dispatch.counted === true,
+      waits: start
+        ? start.dispatch.waits === true
+        : ctx.queryHandlers.includes(h as (typeof ctx.queryHandlers)[number]) &&
+          callsOutside(h, contexts),
     }),
     ...framed(h, passesOn, written, database),
     `  },`,

@@ -9,23 +9,32 @@
 
 import { SIGN_IN_FAILED_PARAM } from "../../util/return-to.js";
 import { FOLLOW_OTHER_TABS, sessionT, sessionTexts } from "../_frontend/auth-ui.js";
+import {
+  clientSlot,
+  finalizeFrontendModule,
+  GATE,
+  gateSlots,
+} from "../_frontend/ts-frontend-symbols.js";
+import { tsImportSlot } from "../_imports/ts.js";
 import { authGateMessage } from "../_walker/i18n-chrome.js";
+import { R } from "./react-symbols.js";
 
 /** The hook a file reads the session through, and its `currentUser` line: the
  *  signed-in user, or null in a file a visitor can have on screen.  The claims
  *  are typed loosely, so chained access stays type-clean. */
 export function currentUserBinding(visitors: boolean): {
   hook: "useSession" | "useOptionalSession";
+  /** Names the hook by reference. */
   line: string;
 } {
   return visitors
     ? {
         hook: "useOptionalSession",
-        line: "  const currentUser = (useOptionalSession()?.user ?? null) as Record<string, any> | null;\n",
+        line: `  const currentUser = (${R.useOptionalSession}()?.user ?? null) as Record<string, any> | null;\n`,
       }
     : {
         hook: "useSession",
-        line: "  const currentUser = useSession().user as Record<string, any>;\n",
+        line: `  const currentUser = ${R.useSession}().user as Record<string, any>;\n`,
       };
 }
 
@@ -41,19 +50,21 @@ export function publicPagesAuthGateTsx(
     ownStores: boolean;
   },
 ): string {
-  const text = sessionTexts(opts.i18n, (call) => `{${call}}`);
-  const failed = opts.i18n ? `{${sessionT("signInFailed")}}` : authGateMessage("signInFailed");
+  const text = sessionTexts(opts.i18n, (call) => `{${call}}`, R.t);
+  const failed = opts.i18n ? `{${sessionT("signInFailed", R.t)}}` : authGateMessage("signInFailed");
   const table = pages
     .map((p) => `  { path: ${JSON.stringify(p.route)}, open: ${p.open} },`)
     .join("\n");
-  return `// Auto-generated.
+  return finalizeFrontendModule(
+    `// Auto-generated.
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { matchRoutes, useLocation } from "${opts.routerPackage}";
-import { onSessionEnd${opts.ownStores ? ", pageUser" : ""} } from "../api/client";
-import { ReadFailure, isServerFailure } from "../lib/read-failure";
+${clientSlot()}
+${tsImportSlot("~/src/lib/read-failure", { order: ["ReadFailure"] })}
 import { type SessionUser, fetchSession, signIn, signOut } from "./session";
-${opts.i18n ? 'import { t } from "../i18n";\n' : ""}${opts.tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}${opts.ownStores ? 'import { openOwnStores, openVisitorStores } from "./own-stores";\n' : ""}
+${gateSlots()}
+
 interface Session {
   user: SessionUser;
   signOut: () => void;
@@ -116,7 +127,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const queryClient = useQueryClient();
 
-  useEffect(() => onSessionEnd(() => setState({ kind: "anon" })), []);
+  useEffect(() => ${GATE.onSessionEnd}(() => setState({ kind: "anon" })), []);
 
   useEffect(() => {
     let active = true;
@@ -124,18 +135,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
       .then((user) => {${
         opts.tenantSwitch
           ? `
-        if (user) keepTenantFor(String(user.id ?? ""));`
+        if (user) ${GATE.keepTenantFor}(String(user.id ?? ""));`
           : ""
       }${
         opts.ownStores
           ? `
-        if (user) openOwnStores(pageUser() ?? String(user.id ?? ""));`
+        if (user) ${GATE.openOwnStores}(${GATE.pageUser}() ?? String(user.id ?? ""));`
           : ""
       }
         if (active) setState(user ? { kind: "authed", user } : { kind: "anon" });
       })
       .catch((error: unknown) => {
-        if (active) setState(isServerFailure(error) ? { kind: "failed", error } : { kind: "anon" });
+        if (active) setState(${GATE.isServerFailure}(error) ? { kind: "failed", error } : { kind: "anon" });
       });
     return () => {
       active = false;
@@ -149,7 +160,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (state.kind === "anon" && wasSignedIn.current) void queryClient.resetQueries();${
       opts.ownStores
         ? `
-    if (state.kind === "anon" || state.kind === "failed") openVisitorStores(wasSignedIn.current);`
+    if (state.kind === "anon" || state.kind === "failed") ${GATE.openVisitorStores}(wasSignedIn.current);`
         : ""
     }
     wasSignedIn.current = state.kind === "authed";
@@ -165,7 +176,7 @@ ${FOLLOW_OTHER_TABS}
     };
     return (
       <div style={centered}>
-        <ReadFailure error={state.error} onRetry={askAgain} testid="session-failure" />
+        <${GATE.ReadFailure} error={state.error} onRetry={askAgain} testid="session-failure" />
       </div>
     );
   }
@@ -200,5 +211,7 @@ const primaryButton: CSSProperties = {
   fontSize: 16,
   cursor: "pointer",
 };
-`;
+`,
+    "src/auth/AuthGate.tsx",
+  );
 }

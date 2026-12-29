@@ -67,14 +67,19 @@ import { deletesByRowVersion, rowVersionDeleteMethod } from "./repository-guarde
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { STAMP, saveTransaction } from "./repository-save-builder.js";
-import { deletedTenantParam, rootTenantIs } from "./row-tenant.js";
 import {
   applySavedVersion,
-  rowGone,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
+import {
+  allOf,
+  drizzleDeleteLines,
+  drizzleStoredRow,
+  rowLost,
+  tenantOfDelete,
+} from "./stored-row.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -112,9 +117,7 @@ export function buildDocumentRepositoryFile(
   attach: readonly string[] = [],
 ): string {
   const tableName = tsTableConst(agg.name);
-  const savedInTenant = rootTenantIs(agg, `${T.schema}.${tableName}`, "save")
-    .map((c) => `, ${c}`)
-    .join("");
+  const stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate");
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // A principal-referencing (tenancy) capability filter evaluates the user
   // IN-APP over the rehydrated document: each read binds the user of the repository's
@@ -254,14 +257,14 @@ export function buildDocumentRepositoryFile(
       `      } else {`,
       ...(versioned
         ? [
-            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id)${savedInTenant}, ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
+            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(${T.and}(${stored.join(", ")}, ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
             `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
             savedVersionOnUpdate("        "),
           ]
         : [
             `        const existing = await tx.select({ ${ROW_VERSION_FIELD}: ${T.schema}.${tableName}.${ROW_VERSION_FIELD} }).from(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, aggregate.id));`,
-            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id)${savedInTenant})).returning({ id: ${T.schema}.${tableName}.id });`,
-            rowGone("        ", "updated.length === 0", agg.name),
+            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(${allOf(stored)}).returning({ id: ${T.schema}.${tableName}.id });`,
+            rowLost("        ", "updated.length === 0", agg, ctx),
           ]),
       `      }`,
     ]),
@@ -274,10 +277,17 @@ export function buildDocumentRepositoryFile(
     // `destroy` (the routes only call `repo.delete` then).
     ...(emitsDelete
       ? deletesByRowVersion(agg)
-        ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
+        ? [...rowVersionDeleteMethod(agg, ctx, { idType: idVar, tableName }), ""]
         : [
-            `  async #delete(id: ${idVar}${deletedTenantParam(agg)}): Promise<void> {`,
-            `    await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${T.and}(${[`${T.eq}(${T.schema}.${tableName}.id, id)`, ...rootTenantIs(agg, `${T.schema}.${tableName}`, "delete")].join(", ")})));`,
+            `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
+            ...drizzleDeleteLines(
+              "    ",
+              agg,
+              ctx,
+              `${T.schema}.${tableName}`,
+              (rest) =>
+                `await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${allOf(drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "delete"))})${rest})`,
+            ),
             `  }`,
             "",
           ]

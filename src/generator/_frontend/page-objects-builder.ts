@@ -2,6 +2,7 @@ import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { type AnyTypeScope, findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
+import { finalizeTsModule, refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import type { FrontendAggregate } from "./aggregate-model.js";
 import { unwrapOpt } from "./form-helpers.js";
 // ---------------------------------------------------------------------------
@@ -48,10 +49,13 @@ export function buildPageObjectModule(
   // Collect the candidate api/* type imports, then narrow them once the
   // body is assembled — page-object classes rarely use every Request/Response,
   // and dead `import type {}` lines fail the generated-code Biome gate.
-  const candidateApiTypes: string[] = [];
-  if (restCreate) candidateApiTypes.push(`Create${agg.name}Request`);
-  for (const op of ops) candidateApiTypes.push(`${op.baseName}Request`);
-  candidateApiTypes.push(`${agg.name}Response`);
+  const module = `${apiImportRoot}/${lowerFirst(agg.name)}`;
+  const wire = (type: string): string => refType(tsNamed(module, type));
+  const wireOrder = [
+    `Create${agg.name}Request`,
+    ...ops.map((op) => `${op.baseName}Request`),
+    `${agg.name}Response`,
+  ];
 
   const lines: string[] = [];
 
@@ -119,7 +123,9 @@ export function buildPageObjectModule(
     lines.push(`    return this;`);
     lines.push(`  }`);
     lines.push("");
-    lines.push(`  async fill(input: Partial<Create${agg.name}Request>): Promise<this> {`);
+    lines.push(
+      `  async fill(input: Partial<${wire(`Create${agg.name}Request`)}>): Promise<this> {`,
+    );
     for (const f of required) {
       const testId = `${slug}-new-input-${f.name}`;
       const block = agg.createChoices?.has(f.name)
@@ -173,7 +179,7 @@ export function buildPageObjectModule(
   // assert with web-first matchers (`expect(field(...)).toHaveText(...)`),
   // which retry against the live DOM.
   lines.push(`  /** Locator for a primitive / enum field's value cell. */`);
-  lines.push(`  field<K extends keyof ${agg.name}Response>(name: K): Locator {`);
+  lines.push(`  field<K extends keyof ${wire(`${agg.name}Response`)}>(name: K): Locator {`);
   lines.push(`    return this.page.getByTestId(\`${slug}-detail-\${String(name)}\`);`);
   lines.push(`  }`);
   lines.push("");
@@ -209,7 +215,9 @@ export function buildPageObjectModule(
       lines.push("");
     } else {
       lines.push(`  /** ${op.name} — opens the modal, fills the form, submits. */`);
-      lines.push(`  async ${lowerFirst(op.name)}(input: ${op.baseName}Request): Promise<this> {`);
+      lines.push(
+        `  async ${lowerFirst(op.name)}(input: ${wire(`${op.baseName}Request`)}): Promise<this> {`,
+      );
       lines.push(`    await this.page.getByTestId("${slug}-op-${op.name}").click();`);
       lines.push(`    await this.page.getByTestId("${slug}-op-${op.name}-form").waitFor();`);
       // The form leaves the masked merge-patch keys out.
@@ -234,19 +242,14 @@ export function buildPageObjectModule(
   lines.push("");
 
   const body = lines.join("\n");
-  const usedApiTypes = candidateApiTypes.filter((t) => new RegExp(`\\b${t}\\b`).test(body));
   const header: string[] = [
     "// Auto-generated.  Do not edit by hand.",
     `import type { Page, Locator } from "@playwright/test";`,
     `import { expect } from "@playwright/test";`,
+    tsImportSlot(module, { order: wireOrder }),
+    "",
   ];
-  if (usedApiTypes.length > 0) {
-    header.push(
-      `import type { ${usedApiTypes.join(", ")} } from "${apiImportRoot}/${lowerFirst(agg.name)}";`,
-    );
-  }
-  header.push("");
-  return [...header, body].join("\n");
+  return finalizeTsModule([...header, body].join("\n"), { oneLineImports: true });
 }
 
 // ---------------------------------------------------------------------------

@@ -46,4 +46,24 @@ describe("an unhosted context full of namesakes", () => {
       expect(changed, `with the namesakes ${at}`).toEqual([]);
     }
   }, 60_000);
+
+  // `Sales` stands first and unhosted beside two hosted contexts, whose merged
+  // code finds the declarer of a fold: its inbox key is its delivery's
+  // destination.
+  it("leaves the inbox key of a fold in the second hosted context alone", async () => {
+    const source = fs
+      .readFileSync(path.join(CORPUS, "namesake-contexts.ddd"), "utf8")
+      .replaceAll("__PLATFORM__", "node");
+    const order = "aggregate Order is optimisticallyConcurrent has crud { code: string }";
+    expect(source).toContain(order);
+    const beside = await appCode(
+      source.replace(
+        order,
+        `${order}
+      projection PlacedOrders key: ref { ref: Order id  code: string?  on(e: Placed) by e.order { code := e.code } }`,
+      ),
+    );
+    const app = await appCode(source);
+    expect([...app].filter(([f, text]) => beside.get(f) !== text).map(([f]) => f)).toEqual([]);
+  }, 60_000);
 });

@@ -267,6 +267,53 @@ async function runOn(persistence) {
       saved.status === 201 && during.there && during.record === "marked" && there(copied) && (await record(copied)) === "settled",
       { saved, during, after: await record(copied) });
 
+    // The same through a chain.  At the first look one save is copying the file; it ends,
+    // and a second save copies the file from its row.  That row is deleted, and the look
+    // that would delete the file runs before the second save has ended.
+    const waitsFor = (table) => until(`the save waits for ${table}`, async () =>
+      (await first.query("select 1 from pg_locks l join pg_class c on c.oid = l.relation where c.relname = $1 and not l.granted", [table])).rows.length > 0);
+    const chained = await upload();
+    const origin = await create("/api/docs", { title: "origin", body: chained });
+    await age(chained, 72);
+    await holder.query("begin");
+    await holder.query("lock table work.embs in share mode");
+    const link = send("POST", "/api/embs", { title: "link", body: chained });
+    await waitsFor("embs");
+    await first.query("delete from work.docs where id = $1", [origin]);
+    mustLook();
+    const marked = await record(chained);
+    await holder.query("commit");
+    const linked = await link;
+    await waitOut();
+    await holder.query("begin");
+    await holder.query("lock table work.rels in share mode");
+    const end = send("POST", "/api/rels", { title: "end", main: chained });
+    await waitsFor("rels");
+    await first.query("delete from work.embs where id = $1", [linked.body?.id]);
+    mustLook();
+    const between = there(chained);
+    await holder.query("commit");
+    const ended = await end;
+    await waitOut();
+    mustLook();
+    check("race: a file copied from row to row between two looks is kept",
+      marked === "marked" && linked.status === 201 && ended.status === 201 && between && there(chained) && (await record(chained)) === "settled",
+      { marked, linked, ended, between, there: there(chained), record: await record(chained) });
+
+    // A save that took the mark off in a transaction still open.
+    const taking = await upload();
+    await age(taking, 72);
+    mustLook();
+    await waitOut();
+    await holder.query("begin");
+    await holder.query("update d.__upload set unheld_at = null where key = $1", [taking.key]);
+    mustLook();
+    const passed = there(taking);
+    await holder.query("rollback");
+    mustLook();
+    check("race: a look passes over an upload a save is taking, and the next one does not",
+      passed && !there(taking) && (await record(taking)) === "gone", { passed, there: there(taking), record: await record(taking) });
+
     // Saves of uploads that are being deleted.
     const racing = [];
     for (let i = 0; i < 30; i++) {

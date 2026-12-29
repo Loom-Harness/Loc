@@ -8,7 +8,14 @@
 
 import { PRINCIPAL_IS_SYSTEM } from "../../util/principal.js";
 import { DEFAULT_TENANT_CLAIM } from "../../util/tenant-names.js";
-import type { AggregateIR, EventIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  EventIR,
+  ExprIR,
+  FromContext,
+  SystemIR,
+  TypeIR,
+} from "../types/loom-ir.js";
 import { loweredEvent } from "../types/lowered.js";
 import { hasTenantOwned, TENANT_OWNED_CAPABILITY } from "./tenant-capability.js";
 import { tenantField } from "./tenant-field.js";
@@ -147,6 +154,8 @@ export function buildRegistryMemberRead(
   registry: Pick<AggregateIR, "name">,
   member: Pick<AggregateIR, "name" | "fields" | "capabilities">,
   principalId: TypeIR,
+  /** The membership's context, where it is not the registry's. */
+  from: FromContext,
 ): ExprIR | undefined {
   const field = (name: string): TypeIR | undefined => {
     const f = member.fields.find((x) => x.name === name);
@@ -159,7 +168,7 @@ export function buildRegistryMemberRead(
   const statusT = field("status");
   if (!userT || tenantName === undefined || !tenantT || statusT?.kind !== "enum") return undefined;
   const bool: TypeIR = { kind: "primitive", name: "bool" };
-  const memberT: TypeIR = { kind: "entity", name: member.name, declKind: "aggregate" };
+  const memberT: TypeIR = { kind: "entity", name: member.name, declKind: "aggregate", ...from };
   const userShape: TypeIR = { kind: "entity", name: "__User__", declKind: "principal" };
   const row = (name: string, type: TypeIR): ExprIR => ({
     kind: "member",
@@ -190,6 +199,7 @@ export function buildRegistryMemberRead(
   return {
     kind: "exists",
     aggregate: member.name,
+    ...from,
     binding: "m",
     ignoring: [TENANT_OWNED_CAPABILITY],
     where: and(

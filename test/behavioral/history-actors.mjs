@@ -92,11 +92,18 @@ export async function run() {
   try {
     // Count the statements that read the membership table.
     let memberReads = 0;
-    const query = pglite.query.bind(pglite);
-    pglite.query = (text, ...rest) => {
-      if (typeof text === "string" && text.includes('FROM "people"."members" WHERE "tenant_id"')) memberReads++;
-      return query(text, ...rest);
+    const counted = (on) => {
+      const query = on.query.bind(on);
+      on.query = (text, ...rest) => {
+        if (typeof text === "string" && text.includes('FROM "people"."members" WHERE "tenant_id"')) memberReads++;
+        return query(text, ...rest);
+      };
+      return on;
     };
+    counted(pglite);
+    // A request reads inside its transaction, on a handle of its own.
+    const transaction = pglite.transaction.bind(pglite);
+    pglite.transaction = (body) => transaction((tx) => body(counted(tx)));
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
     booted = await bootApp(db, { infra: "in-process" });
