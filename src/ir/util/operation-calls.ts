@@ -4,7 +4,7 @@
 import type { AggregateIR, ExprIR, OperationIR, StmtIR } from "../types/loom-ir.js";
 import { exprUsesCurrentUser } from "../types/queries.js";
 import { operationBodyUsesCurrentUser, operationGates } from "./op-gates.js";
-import { walkExprChildren, walkStmtChildren, walkStmtsDeep } from "./walk.js";
+import { walkExprChildren, walkExprDeep, walkStmtChildren, walkStmtsDeep } from "./walk.js";
 
 export type CallStmt = Extract<StmtIR, { kind: "call" }>;
 export type CallExpr = Extract<
@@ -17,6 +17,15 @@ export const isOpCallStmt = (s: StmtIR): s is CallStmt =>
   s.kind === "call" && s.target === "private-operation";
 export const isOpCallExpr = (e: ExprIR): e is CallExpr =>
   e.kind === "call" && (e.callKind === "private-operation" || e.callKind === "part-operation");
+
+/** Whether evaluating `e` runs an operation, which may put another part where one stood. */
+export function runsOperation(e: ExprIR): boolean {
+  let runs = false;
+  walkExprDeep(e, (n) => {
+    runs ||= isOpCallExpr(n);
+  });
+  return runs;
+}
 
 /** The operation calls of `s`, each with whether it runs whenever `s` does. */
 export function callsOf(s: StmtIR): { call: OpCall; always: boolean }[] {

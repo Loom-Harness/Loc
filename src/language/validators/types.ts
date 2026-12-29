@@ -23,6 +23,7 @@ import {
   valueObjectEqualsSignature,
 } from "../../util/value-object-intrinsics.js";
 import { roleNamed, roleOperands } from "../catalogue.js";
+import { endedNullTest } from "../ended-null-test.js";
 import type {
   Aggregate,
   BinaryChain,
@@ -97,7 +98,7 @@ import {
   typeOf,
   typeToString,
 } from "../type-system.js";
-import { endedNullTest, moneyOperand } from "../typing/elaborate.js";
+import { moneyOperand } from "../typing/elaborate.js";
 import { typingFor } from "../typing/shared.js";
 import {
   canPromoteLiteralTo,

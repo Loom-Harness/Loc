@@ -24,6 +24,7 @@ import { CHANGES_FN, SNAPSHOT_FN, TYPE_NAME_FN } from "../../util/snapshot-names
 import { contextMembers } from "../builtin-libraries.js";
 import { bindCallArgs } from "../call-args.js";
 import { calleeParams, resourceNamed, workflowFunction } from "../callee-params.js";
+import { endedNullTest } from "../ended-null-test.js";
 import { chainProperties } from "../factory-call.js";
 import {
   type AssignOrCallStmt,
@@ -111,7 +112,7 @@ import {
   typeOf,
   typeToString,
 } from "../type-system.js";
-import { arithmetic, declaresDataMember, endedNullTest } from "../typing/elaborate.js";
+import { arithmetic, declaresDataMember } from "../typing/elaborate.js";
 import { isAggregateSelect } from "../typing/projection-shape.js";
 import { typingFor } from "../typing/shared.js";
 import { changeableDecl, isPartTy } from "../typing/ty.js";

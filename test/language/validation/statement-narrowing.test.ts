@@ -130,9 +130,11 @@ describe("a null test that ended says why, and what to write", () => {
         tag: string?
         contains lines: Line[]
         entity Box { city: string  operation move(to: string) { city := to } }
+        entity Box2 { city: string  operation move(to: string) { city := to } }
         entity Line {
           qty: int  note: string?
           contains box: Box?
+          contains box2: Box2
           operation touch() { note := null }
         }
         private operation prune() { lines := lines.where(l => l.qty > 0) }
@@ -216,6 +218,73 @@ describe("a null test that ended says why, and what to write", () => {
     ["a part's operation before the call", 'if l.box != null { l.box.move("a")  prune() }'],
   ])("%s is taken", async (_what, body) => {
     expect(await messages(body)).toEqual([]);
+  });
+
+  /** A body of the part `Line`, which is handed another line. */
+  const inLine = async (body: string): Promise<string[]> => {
+    const { errors } = await parseString(
+      `system Demo { subdomain S { context C { aggregate Order has crud {
+        name: string
+        contains lines: Line[]
+        contains spare: Spare?
+        entity Spare {
+          city: string  note: string?
+          contains box: Box?
+          operation move(to: string) { city := to }
+        }
+        entity Box { w: int  label: string?  operation widen(by: int) { w += by } }
+        entity Line {
+          must: string  note: string?
+          contains box: Box?
+          derived firstNote: string? = note
+          operation wipe() { note := null }
+          operation go(o: Line) { ${body} }
+        }
+        operation all(line: Line id) { let l = lines.get(line)  l.go(l) }
+      } } } }`,
+      { validate: true },
+    );
+    return errors;
+  };
+
+  it.each([
+    ["a call", "note", "wipe()"],
+    ["a write of its own field", "note", "note := null"],
+    ["a call, for a derived member", "firstNote", "wipe()"],
+  ])("a part handed in as a parameter may be the one a body runs on: %s", async (_what, m, by) => {
+    const found = await inLine(`if o.${m} != null { ${by}  must := o.${m} }`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(ended(`o.${m}`, by));
+  });
+
+  it("a reference bound in parentheses is one all the same", async () => {
+    const found = await messages(
+      "let p = (lines.get(line))  if p.note != null { l.touch()  name := p.note }",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(ended("p.note", "l.touch()"));
+  });
+
+  it.each([
+    ["the part that holds it", 'if l.box != null { l.box.move("a")  l.box.move("b") }'],
+    ["another kind of part", 'if l.note != null { l.box2.move("a")  name := l.note }'],
+  ])("an operation of a part does not change %s", async (_what, body) => {
+    expect(await messages(body)).toEqual([]);
+  });
+
+  it.each([
+    ["its holder", "if box != null { box.widen(1)  box.widen(2) }"],
+    ["a field of its holder", "if note != null && box != null { box.widen(1)  must := note }"],
+  ])("in a part, one of a part inside does not change %s", async (_what, body) => {
+    expect(await inLine(body)).toEqual([]);
+  });
+
+  it("an operation of a part changes that part's own fields", async () => {
+    const found = await inLine(
+      "if box != null { if box.label != null { box.widen(1)  must := box.label } }",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(ended("box.label", "box.widen(1)"));
   });
 
   it("says nothing of a test where there was none", async () => {

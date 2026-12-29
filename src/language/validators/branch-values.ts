@@ -7,6 +7,7 @@
 // each branch on its own as well as the whole.
 
 import type { AstNode } from "langium";
+import { type EndedNullTest, endedNullTest } from "../ended-null-test.js";
 import {
   type Expression,
   isBinaryChain,
@@ -15,7 +16,6 @@ import {
   isTernaryExpr,
 } from "../generated/ast.js";
 import { type Env, envForNode, type Ty, typeOf } from "../type-system.js";
-import { type EndedNullTest, endedNullTest } from "../typing/elaborate.js";
 
 /** One value an expression can answer.  `branch` is the source text of the
  *  branch that answers it (absent when the expression does not branch), and

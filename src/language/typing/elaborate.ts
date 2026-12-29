@@ -97,7 +97,6 @@ import type {
   PostfixChain,
   PostfixSuffix,
   Projection,
-  Property,
   Statement,
   TypeAtom,
   TypeRef,
@@ -108,6 +107,8 @@ import type {
   WorkflowCreateDecl,
 } from "../generated/ast.js";
 import {
+  type Containment,
+  type DerivedProp,
   isActionDecl,
   isActionType,
   isAggregate,
@@ -199,8 +200,8 @@ import {
   isWithStmt,
   isWorkflow,
   isWorkflowCreateDecl,
-  type LetStmt,
   type PayloadDecl,
+  type Property,
   type SendRhs,
 } from "../generated/ast.js";
 import { isLongLiteral } from "../int-literal.js";
@@ -586,7 +587,7 @@ export class Elaborator {
         i < data.length - 1 || (lv.call && cur.kind === "optional" && isPartTy(cur.inner));
       if (through && cur.kind === "optional") {
         const key = [...(lv.thisRef ? ["this"] : []), ...data.slice(0, i + 1)].join(".");
-        if (isNarrowedNonNull(lv, key)) cur = cur.inner;
+        if (isNarrowedNonNull(lv, key, partsIn(scope))) cur = cur.inner;
       }
       out.push(cur);
     });
@@ -945,7 +946,7 @@ export class Elaborator {
     if (cached) return cached;
     this.scopes.set(e, scope);
     let t = this.synthInner(e, scope);
-    if (t.kind === "optional") t = this.narrowed(e, t);
+    if (t.kind === "optional") t = this.narrowed(e, t, scope);
     this.types.set(e, t);
     return t;
   }
@@ -1921,7 +1922,7 @@ export class Elaborator {
       // `synth`, and a member's own type is what an emitter reads to decide
       // whether its target can narrow the read itself.
       if (cur.kind === "optional" && i < e.suffixes.length - 1)
-        cur = this.narrowedPrefix(e, i, cur);
+        cur = this.narrowedPrefix(e, i, cur, scope);
       this.types.set(s, cur);
     }
     return cur;
@@ -2728,10 +2729,10 @@ export class Elaborator {
 
   // ---- ternary null-narrowing (the language layer's rule, kept) ---------------
 
-  private narrowed(e: Expression, t: Ty & { kind: "optional" }): Ty {
+  private narrowed(e: Expression, t: Ty & { kind: "optional" }, scope: Scope): Ty {
     const key = simplePathKey(e);
     if (key === undefined) return t;
-    return isNarrowedNonNull(e, key) ? t.inner : t;
+    return isNarrowedNonNull(e, key, partsIn(scope)) ? t.inner : t;
   }
 
   /** The same rule for a chain's PREFIX ending at suffix `i` — `this.note` in
@@ -2758,7 +2759,12 @@ export class Elaborator {
     }
   }
 
-  private narrowedPrefix(e: PostfixChain, i: number, t: Ty & { kind: "optional" }): Ty {
+  private narrowedPrefix(
+    e: PostfixChain,
+    i: number,
+    t: Ty & { kind: "optional" },
+    scope: Scope,
+  ): Ty {
     const head = simplePathKey(e.head);
     if (head === undefined) return t;
     const parts = [head];
@@ -2766,7 +2772,7 @@ export class Elaborator {
       if (!isMemberSuffix(s) || s.call) return t;
       parts.push(s.member);
     }
-    return isNarrowedNonNull(e, parts.join(".")) ? t.inner : t;
+    return isNarrowedNonNull(e, parts.join("."), partsIn(scope)) ? t.inner : t;
   }
 }
 
@@ -3130,7 +3136,12 @@ function decidesNonNull(cond: AstNode | undefined, key: string, want: "==" | "!=
 
 /** In the `&&` / `||` chain `chain`, is operand `child` reached only when an
  *  earlier operand proved `key` non-null, with no impure call in between? */
-function narrowedInChain(chain: BinaryChain, child: AstNode, key: string): boolean {
+function narrowedInChain(
+  chain: BinaryChain,
+  child: AstNode,
+  key: string,
+  partNamed: PartNamed,
+): boolean {
   const join = chain.ops[0];
   if (join !== "&&" && join !== "||") return false;
   const operands: AstNode[] = [chain.head, ...chain.rest];
@@ -3138,7 +3149,8 @@ function narrowedInChain(chain: BinaryChain, child: AstNode, key: string): boole
   const want = join === "&&" ? "!=" : "==";
   for (let j = 0; j < k; j++) {
     if (!decidesNonNull(operands[j], key, want)) continue;
-    if (operands.slice(j + 1, k + 1).every((o) => !branchBlocksNarrowing(o))) return true;
+    if (operands.slice(j + 1, k + 1).every((o) => !branchBlocksNarrowing(o, key, partNamed)))
+      return true;
   }
   return false;
 }
@@ -3188,12 +3200,13 @@ function callMayChangeState(n: AstNode, opNames: ReadonlySet<string>): boolean {
   );
 }
 
-function branchBlocksNarrowing(branch: AstNode): boolean {
+function branchBlocksNarrowing(branch: AstNode, key: string, partNamed: PartNamed): boolean {
+  const holders = holdersOf(key, branch, partNamed);
   const opNames = reachableOperations(branch);
   const stack: AstNode[] = [branch];
   while (stack.length > 0) {
     const n = stack.pop()!;
-    if (callMayChangeState(n, opNames)) return true;
+    if (callMayChangeState(n, opNames) && reaches(callOf(n), holders, branch)) return true;
     for (const [k, v] of Object.entries(n)) {
       if (k.startsWith("$")) continue;
       if (Array.isArray(v)) for (const x of v) if (isAstNode(x)) stack.push(x);
@@ -3203,7 +3216,7 @@ function branchBlocksNarrowing(branch: AstNode): boolean {
   return false;
 }
 
-function isNarrowedNonNull(node: AstNode, key: string): boolean {
+function isNarrowedNonNull(node: AstNode, key: string, partNamed: PartNamed): boolean {
   let child: AstNode = node;
   for (let parent = child.$container; parent; child = parent, parent = child.$container) {
     if (isTernaryExpr(parent)) {
@@ -3212,14 +3225,14 @@ function isNarrowedNonNull(node: AstNode, key: string): boolean {
       if (
         (inThen || inElse) &&
         decidesNonNull(parent.cond, key, inThen ? "!=" : "==") &&
-        !branchBlocksNarrowing(child)
+        !branchBlocksNarrowing(child, key, partNamed)
       ) {
         return true;
       }
     }
-    if (isBinaryChain(parent) && narrowedInChain(parent, child, key)) return true;
+    if (isBinaryChain(parent) && narrowedInChain(parent, child, key, partNamed)) return true;
     const region = isStatement(child) && testedRegion(parent, child, key);
-    if (region && !changeIn(region, key, parent, node)) return true;
+    if (region && !changeIn(region, key, parent, node, partNamed)) return true;
   }
   return false;
 }
@@ -3231,16 +3244,16 @@ export interface EndedNullTest {
   readonly by: string;
 }
 
-/** The null test that ended before `node` reads `key`, a path of its own when absent. */
+/** The null test that ended before `node` reads `key`. */
 export function endedNullTest(
-  node: AstNode | undefined,
-  key = simplePathKey(node),
+  node: AstNode,
+  key: string,
+  partNamed: PartNamed,
 ): EndedNullTest | undefined {
-  if (!node || key === undefined) return undefined;
   let child: AstNode = node;
   for (let parent = child.$container; parent; child = parent, parent = child.$container) {
     const region = isStatement(child) && testedRegion(parent, child, key);
-    const change = region && changeIn(region, key, parent, node);
+    const change = region && changeIn(region, key, parent, node, partNamed);
     if (!change) continue;
     const whole = isCallSuffix(change) || isMemberSuffix(change) ? change.$container : change;
     return { path: key, by: (whole.$cstNode?.text ?? "").replace(/\s+/g, " ").trim() };
@@ -3309,34 +3322,119 @@ function storageKey(path: string): string {
   return path.startsWith("this.") ? path.slice(5) : path;
 }
 
-/** Is `key` aggregate state — `this.…`, a bare name the enclosing aggregate / part
- *  declares as a property, or a read through a reference to a part? */
-function isStatePath(key: string, at: AstNode): boolean {
-  if (key.startsWith("this.")) return true;
-  const head = key.split(".")[0]!;
-  for (let c: AstNode | undefined = at; c; c = c.$container) {
-    if (isAggregate(c) || isEntityPart(c))
-      return (
-        c.members.some((m) => (isProperty(m) || isContainment(m)) && m.name === head) ||
-        namesPart(head, at)
-      );
-  }
-  return false;
+/** The part a local refers to, by the local's name; undefined for any other name. */
+export type PartNamed = (name: string) => EntityPart | undefined;
+
+/** The part a local of type `t` refers to: `let l = lines.get(id)`, `for l in lines`, a
+ *  parameter.  However the body came by it, it is the part the row holds. */
+export function partOfTy(t: Ty | undefined): EntityPart | undefined {
+  if (t?.kind === "optional") return partOfTy(t.inner);
+  return t?.kind === "record" && t.shape.of === "part" ? t.shape.ref : undefined;
 }
 
-/** Whether `name` is a local of an aggregate's body that refers to one of its parts
- *  (`let l = lines.get(id)`, `for l in lines`): the row an operation changes holds it. */
-function namesPart(name: string, at: AstNode): boolean {
-  for (let c: AstNode | undefined = at; c && !isAggregate(c); c = c.$container) {
-    if (isForStmt(c) && c.var === name) return true;
-    for (const v of Object.values(c)) {
-      if (!Array.isArray(v)) continue;
-      const bound = v.find((s): s is LetStmt => isLetStmt(s) && s.name === name);
-      const last = isPostfixChain(bound?.expr) ? bound.expr.suffixes.at(-1) : undefined;
-      if (isMemberSuffix(last) && last.call && last.member === PART_GET) return true;
-    }
+const partsIn =
+  (scope: Scope): PartNamed =>
+  (name) =>
+    partOfTy(scope.lookup(name)?.ty);
+
+/** Whose members `key` reads, from the outside in, where it is aggregate state: `this.…`, a
+ *  bare name the enclosing aggregate or part declares, or a read through a local that refers
+ *  to a part.  Undefined for any other path, which no operation changes. */
+function holdersOf(
+  key: string,
+  at: AstNode,
+  partNamed: PartNamed,
+): readonly (Aggregate | EntityPart)[] | undefined {
+  const path = key.split(".");
+  const row =
+    AstUtils.getContainerOfType(at, isEntityPart) ?? AstUtils.getContainerOfType(at, isAggregate);
+  if (path[0] === "this") return row && [row, ...inside(row, path.slice(1))];
+  const part = partNamed(path[0]!);
+  if (part) return path.length > 1 ? [part, ...inside(part, path.slice(1))] : undefined;
+  return row && memberNamed(row, path[0]!) ? [row, ...inside(row, path)] : undefined;
+}
+
+type DataMember = Property | Containment | DerivedProp;
+
+function memberNamed(owner: Aggregate | EntityPart, name: string): DataMember | undefined {
+  return ownerChain(owner)
+    .flatMap((o) => o.members as AstNode[])
+    .find(
+      (m): m is DataMember =>
+        (isProperty(m) || isContainment(m) || isDerivedProp(m)) && m.name === name,
+    );
+}
+
+/** The parts a path of members goes through, from `owner`; a derived member reads any part
+ *  inside the one that declares it. */
+function inside(owner: Aggregate | EntityPart, path: readonly string[]): EntityPart[] {
+  const parts: EntityPart[] = [];
+  let at = owner;
+  for (const [i, name] of path.entries()) {
+    const member = memberNamed(at, name);
+    if (isDerivedProp(member)) return [...parts, ...partsInside(at)];
+    const part = isContainment(member) ? member.partType?.ref : undefined;
+    if (!part || i === path.length - 1) break;
+    parts.push(part);
+    at = part;
   }
-  return false;
+  return parts;
+}
+
+/** The parts `owner` holds, at any depth. */
+function partsInside(owner: Aggregate | EntityPart): ReadonlySet<EntityPart> {
+  const out = new Set<EntityPart>();
+  const add = (o: Aggregate | EntityPart): void => {
+    for (const m of ownerChain(o).flatMap((x) => x.members as AstNode[])) {
+      const part = isContainment(m) ? m.partType?.ref : undefined;
+      if (!part || out.has(part)) continue;
+      out.add(part);
+      add(part);
+    }
+  };
+  add(owner);
+  return out;
+}
+
+/** A call by the name it runs: `own` where the body's own row or part declares it. */
+interface NamedCall {
+  readonly name: string;
+  readonly own: boolean;
+}
+
+/** The call `n` makes (`callMayChangeState`). */
+function callOf(n: AstNode): NamedCall | undefined {
+  const chain = n.$container;
+  if (!isPostfixChain(chain)) return undefined;
+  const first = chain.suffixes[0] === n;
+  if (isCallSuffix(n))
+    return first && isNameRef(chain.head) ? { name: chain.head.name, own: true } : undefined;
+  return isMemberSuffix(n)
+    ? { name: n.member, own: first && chain.head.$type === "ThisRef" }
+    : undefined;
+}
+
+/** Whether `call` may change a member of one of `holders`.  An operation of a part changes
+ *  that part and the ones inside it; any other may change every part of the row. */
+function reaches(
+  call: NamedCall | undefined,
+  holders: readonly (Aggregate | EntityPart)[] | undefined,
+  at: AstNode,
+): boolean {
+  if (!call || !holders) return true;
+  const runs = (p: EntityPart): boolean =>
+    p.members.some((m) => isPartOperation(m) && m.name === call.name);
+  const own = AstUtils.getContainerOfType(at, isEntityPart);
+  const agg = AstUtils.getContainerOfType(at, isAggregate);
+  const parts = call.own
+    ? own
+      ? [own]
+      : []
+    : (agg ? ownerChain(agg) : []).flatMap((o) => (o.members as AstNode[]).filter(isEntityPart));
+  const ran = parts.filter(runs);
+  if (ran.length === 0) return true;
+  const changed = new Set<Aggregate | EntityPart>(ran.flatMap((p) => [p, ...partsInside(p)]));
+  return holders.some((h) => changed.has(h));
 }
 
 /** The first node of `stmts`, a region of `at`, that may change `key` before `use` reads it. */
@@ -3345,6 +3443,7 @@ function changeIn(
   key: string,
   at: AstNode,
   use: AstNode,
+  partNamed: PartNamed,
 ): AstNode | undefined {
   // The nodes around the use, up to the region.  What stands after one of them in its
   // block runs after the use, unless a loop or a lambda brings the use round again.
@@ -3359,7 +3458,8 @@ function changeIn(
     return i < 0 ? list : list.slice(0, i + 1);
   };
   const target = storageKey(key);
-  const state = isStatePath(key, at);
+  const inPart = AstUtils.getContainerOfType(at, isEntityPart) !== undefined;
+  const holders = holdersOf(key, at, partNamed);
   const opNames = reachableOperations(at);
   const stack: AstNode[] = [...before(stmts)];
   while (stack.length > 0) {
@@ -3367,17 +3467,18 @@ function changeIn(
     if (isAssignOrCallStmt(n)) {
       const t = n.target;
       // The receiver and the arguments of a call are read before it runs.
-      if (t.call && state && (again || t !== use)) return n;
+      const ran = { name: t.tail.at(-1) ?? t.head, own: t.tail.length === 0 };
+      if (t.call && holders && (again || t !== use) && reaches(ran, holders, at)) return n;
       if (n.op && (again || !around.has(n))) {
         const written = [t.head, ...t.tail].join(".");
         if (target === written || target.startsWith(`${written}.`)) return n;
         // Two names may refer to one part: `b.note := null` ends what a test on
-        // `a.note` showed.
-        const member = t.tail.at(-1);
+        // `a.note` showed, and so does the part's own `note := null`.
+        const member = t.tail.at(-1) ?? (inPart ? t.head : undefined);
         if (member !== undefined && target.split(".").indexOf(member, 1) > 0) return n;
       }
     }
-    if (state && callMayChangeState(n, opNames)) return n;
+    if (holders && callMayChangeState(n, opNames) && reaches(callOf(n), holders, at)) return n;
     for (const [k, v] of Object.entries(n)) {
       if (k.startsWith("$")) continue;
       if (Array.isArray(v)) for (const x of before(v)) if (isAstNode(x)) stack.push(x);

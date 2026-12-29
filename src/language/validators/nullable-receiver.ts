@@ -23,6 +23,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { endedNullTest } from "../ended-null-test.js";
 import {
   isComponent,
   isMemberSuffix,
@@ -35,7 +36,7 @@ import {
 } from "../generated/ast.js";
 import { optionalColumnTest } from "../optional-column-test.js";
 import { typeToString } from "../type-system.js";
-import { endedNullTest, simplePathKey } from "../typing/elaborate.js";
+import { simplePathKey } from "../typing/elaborate.js";
 import { typingFor } from "../typing/shared.js";
 import type { Ty } from "../typing/ty.js";
 import { modelContents } from "./model-contents.js";

@@ -76,6 +76,7 @@ import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../la
 import { TS_NUMERIC } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
 import {
+  CALL_PART,
   holdsDates,
   judgedMethod,
   ownValue,
@@ -330,6 +331,21 @@ export function renderAggregate(
   );
 }
 
+/** The arguments are evaluated before `part`, which one of them may have put there. */
+const CALL_PART_TS = [
+  "/** Runs `part[op]` on arguments that run an operation themselves: they are evaluated first,",
+  " *  so `part` is the one the aggregate holds after them. */",
+  `function ${CALL_PART}<K extends symbol, P extends { readonly [key in K]: (...args: never[]) => unknown }>(`,
+  "  args: NoInfer<Parameters<P[K]>>,",
+  "  part: P,",
+  "  op: K,",
+  "): ReturnType<P[K]> {",
+  "  const run = part[op] as unknown as (...args: unknown[]) => ReturnType<P[K]>;",
+  "  return run.apply(part, args);",
+  "}",
+  "",
+];
+
 /** The keys of what an aggregate's bodies do to its parts.  The module exports none,
  *  so code outside it, which holds a row's parts as the classes themselves, cannot
  *  change one past the operation's gates. */
@@ -348,6 +364,7 @@ function partHooks(
         "// Only this module changes a part: the keys are not exported.",
         ...keys.map(([key, says]) => `const ${key}: unique symbol = Symbol("${says}");`),
         "",
+        ...(classes.includes(`${CALL_PART}(`) ? CALL_PART_TS : []),
       ];
 }
 
@@ -1092,7 +1109,7 @@ function renderEntity(
   const memberType = (name: string): string => {
     const f = e.fields.find((x) => x.name === name);
     const c = e.contains.find((x) => x.name === name);
-    return f ? renderModuleType(f.type) : c ? containsType(c) : "never";
+    return f ? renderModuleType(f.type) : c ? heldType(c) : "never";
   };
   const partWriteBlock = [
     ...(changed
