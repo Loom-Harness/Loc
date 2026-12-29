@@ -1,0 +1,3 @@
+import fs from "node:fs";const [,,a,b]=process.argv;const A=JSON.parse(fs.readFileSync(a)),B=JSON.parse(fs.readFileSync(b));let n=0,cells=0;
+for(const k in A){if(JSON.stringify(A[k])===JSON.stringify(B[k])){cells++;continue}if(typeof A[k]==="string"||typeof B[k]==="string"){console.log(k,typeof A[k]==="string"?A[k]:"ok","=>",typeof B[k]==="string"?B[k]:"ok");n++;continue}
+const f=[...new Set([...Object.keys(A[k]),...Object.keys(B[k])])].filter(x=>A[k][x]!==B[k][x]);if(f.length){n++;if(n<25)console.log(k,f.length,f.slice(0,4).join(" "))}else cells++}console.log("differ",n,"same",cells)
