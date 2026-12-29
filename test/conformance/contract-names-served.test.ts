@@ -13,7 +13,7 @@ import { contractComponents } from "../../src/ir/plan/contract-components.js";
 import { mergeContexts } from "../../src/ir/util/merge-contexts.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { buildLoomModel } from "../_helpers/index.js";
-import { namedViewsOf } from "../_helpers/system-view.js";
+import { namedViewsOf, systemsOf } from "../_helpers/system-view.js";
 import { corpusSourceFor, generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 const CORPUS = join(import.meta.dirname, "..", "fixtures", "corpus");
@@ -29,7 +29,7 @@ it("the node server publishes only listed names and the model's own", async () =
     } catch {
       continue; // the corpus generation gate's business
     }
-    const contexts = (await buildLoomModel(corpusSourceFor(feature, "node"))).systems
+    const contexts = systemsOf(await buildLoomModel(corpusSourceFor(feature, "node")))
       .flatMap(namedViewsOf)
       .flatMap((s) => s.subdomains.flatMap((m) => m.contexts));
     const listed = new Set([
