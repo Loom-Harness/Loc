@@ -21,7 +21,7 @@ import type {
   TimerSourceIR,
 } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
-import { eventKey, reactedEvents } from "../../util/event-key.js";
+import { eventKey, hostedDeclarers, reactedEvents } from "../../util/event-key.js";
 import { eventOrg } from "../../util/tenant-stance.js";
 import { walkStmtsDeep, workflowEmits } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -71,11 +71,7 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
 
     // ── loom.timer-event-shape ──────────────────────────────────────────────
     // `for:` names the event by its bare name, which must mean one that runs.
-    const hosts = [...ctxByName.values()].filter(
-      (c) =>
-        c.events.some((e) => e.name === ts.event) &&
-        sys.deployables.some((d) => d.contextNames.includes(c.name)),
-    );
+    const hosts = hostedDeclarers(ts.event, sys.subdomains, sys.deployables);
     if (hosts.length > 1) {
       diags.push({
         severity: "error",
@@ -83,7 +79,7 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
         message: diagMessage("loom.timer-event-shape#two-contexts", {
           name: ts.name,
           event: ts.event,
-          contexts: hosts.map((c) => `'${c.name}'`).join(" and "),
+          contexts: hosts.map((c) => `'${c}'`).join(" and "),
         }),
         source: sys.name,
       });

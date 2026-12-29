@@ -37,6 +37,8 @@ const KNOWN: Readonly<Record<string, number>> = {
   "src/ir/plan/route-scope.ts": 1,
   "src/ir/plan/unique-conflict.ts": 1,
   "src/ir/plan/version-conflict.ts": 1,
+  // `hostedDeclarers`: a timer names its event by a bare name, and two answers are refused.
+  "src/ir/util/event-key.ts": 1,
   "src/ir/util/foreign-event-types.ts": 1,
   "src/ir/validate/checks/e2e-call-checks.ts": 2,
   "src/ir/validate/checks/exists-checks.ts": 1,

@@ -200,6 +200,7 @@ import type {
 import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, operationCallName, routeSlot } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
+import { hostedDeclarers } from "../util/event-key.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
 import { pageRouteOperationsOf, type RouteOperation } from "../util/route-operations.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
@@ -1714,11 +1715,7 @@ function timerContext(
   deployables: readonly DeployableIR[],
 ): string {
   const named = AstUtils.getContainerOfType(event, isBoundedContext)?.name ?? "";
-  const hosted = subdomains
-    .flatMap((s) => s.contexts)
-    .filter((c) => deployables.some((d) => d.contextNames.includes(c.name)))
-    .filter((c) => c.events.some((e) => e.name === event.name))
-    .map((c) => c.name);
+  const hosted = hostedDeclarers(event.name, subdomains, deployables);
   return hosted.length === 0 || hosted.includes(named) ? named : hosted[0]!;
 }
 
