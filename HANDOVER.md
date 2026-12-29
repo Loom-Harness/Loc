@@ -1,20 +1,13 @@
 # Handover: #8826, one database transaction per request on node (landing 2 of #8824)
 
-Branch `claude/8826-request-transaction`, head `c64a9d8b3`, merged with `main` at `443142602` (train 13).
-No PR: the reviewer looks once more, then a train.
+**Landed:** #9035, merge `23dce58aa` on `main` (29 December); #8826 is closed.  Its database-role points are in #8827.
+Last head `58281d195` (`main` with #9034): CI green, 2,744 unit tests of the areas it touches, MikroORM with one
+connection 2,950 passed, 0 failed, 0 divergences.  The full runs below are on earlier heads.
 
 ## State (each result names the head it ran on)
-The heads: `396229cd7` the changes after the review, `08f13e14e` a refused record answers 500 and the harness fix,
-`ae5d1f4b3` the app's own 500 carries `params.requestId`, `c64a9d8b3` two test files only.
-- **Drizzle corpus** (PGlite, one connection), parts 0 and 1 on `396229cd7`, part 2 on `08f13e14e`: 4,610 passed,
-  0 failed, 457 goldens.  One golden differed (`read-audit`); it matches on `ae5d1f4b3`.
-- **MikroORM corpus**, default pool on `396229cd7`: 2,917 passed, 0 failed, 37 recorded expected failures,
-  411 goldens, 0 divergences.  Pool of one: the same counts (part 1 on `08f13e14e`).
-- `request-transaction` (46 checks), `keyed-isolation`, `late-store-calls`: pass on both pools.
-- **Both leak sweeps**: exit 0 (MikroORM on `396229cd7`, Drizzle on `08f13e14e`).  **Compile sweep**: 24 of 24
-  on `396229cd7`.
-- **Full unit suite** on `ae5d1f4b3`: 62,544 passed, 2 failed; both pass on `c64a9d8b3` (41 of 41 in their files).
-- The whole corpora did not run again after `ae5d1f4b3`; `read-audit` and `extern-caller` did, 0 divergences.
+`983dd8328` (`main` with #9019) passed everything once more: Drizzle 4,619 passed and 459 goldens, MikroORM 2,922 on
+both pools, 62,737 unit tests, both leak sweeps, the compile sweep.
+`request-transaction` (46 checks), `keyed-isolation` and `late-store-calls` pass on both pools.
 
 ## What changed after the review
 - The file routes and hand-written queries declare `callsOutside` and open no request transaction.
@@ -65,7 +58,6 @@ No.  The tenant in the root's UPDATE and DELETE is settled point 5 and holds for
   deletes answers 409, it was 204.
 
 ## Left
-- The reviewer's last look, then a train.
 - #8996: with a pool of one a generated app never boots, because the boot lock holds a connection while the
   boot uses another.  It is on `main` too.  The runner drops the lock for that mode (`docs/tools.md`).
 - #8529: the reserved-name proof is broken on `main`; `LostRow` and `UndoneWork` were proved by hand.
@@ -78,3 +70,4 @@ No.  The tenant in the root's UPDATE and DELETE is settled point 5 and holds for
 - A killed leak sweep leaves `test/behavioral/.leaks-*`: delete it.
 - One connection: `LOOM_BH_MIKRO_POOL=1 node run-mikroorm.mjs` in `test/behavioral`.
 - In a behavioral script never use a synchronous child process: it stops the other adapter's requests.
+- `npm run test:biome-gen` is not in the unit suite: run it after a change in `kit/`.
