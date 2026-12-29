@@ -19,6 +19,9 @@ import {
   LINK_TENANT_PARAM,
 } from "../../util/principal.js";
 import { routeHookName } from "../_frontend/routes-module.js";
+import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
+import { tsImportSlot } from "../_imports/ts.js";
+import { authSlot, oneHopRef, R, tSlot } from "./react-symbols.js";
 
 export const REACT_TENANT_LIB_PATH = "src/lib/tenant.ts";
 export const REACT_ORG_SWITCH_PATH = "src/components/OrgSwitch.tsx";
@@ -138,21 +141,26 @@ export function renderOrgSwitchModule(
   visitors = false,
 ): string {
   const text = (name: string, english: string): string =>
-    i18nEnabled ? `{t("chrome.${name}", ${JSON.stringify(english)})}` : english;
+    i18nEnabled ? `{${R.t}("chrome.${name}", ${JSON.stringify(english)})}` : english;
   const attr = (name: string, english: string): string =>
-    i18nEnabled ? `{t("chrome.${name}", ${JSON.stringify(english)})}` : JSON.stringify(english);
-  const mine = routeHookName(facts.mine);
-  const others = routeHookName(facts.others);
+    i18nEnabled
+      ? `{${R.t}("chrome.${name}", ${JSON.stringify(english)})}`
+      : JSON.stringify(english);
+  const mine = oneHopRef("../api/routes", routeHookName(facts.mine));
+  const others = oneHopRef("../api/routes", routeHookName(facts.others));
   const label = facts.registryLabelField;
-  return `// Auto-generated.  Do not edit by hand.
+  return finalizeFrontendModule(
+    `// Auto-generated.  Do not edit by hand.
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-${i18nEnabled ? 'import { t } from "../i18n";\n' : ""}import { ${[mine, others].sort().join(", ")} } from "../api/routes";
+${tSlot()}
+${tsImportSlot("~/src/api/routes")}
 import { chooseTenant, type TenantChoice, useTenantChoice } from "../lib/tenant";
-${visitors ? 'import { useOptionalSession } from "../auth/AuthGate";\n' : ""}
+${authSlot()}
+
 const BUTTON = "block w-full rounded px-2 py-1 text-left hover:bg-accent";
 
-${visitors ? "/** Nobody signed in has no tenant to switch. */\nexport function OrgSwitch() {\n  return useOptionalSession() ? <SignedInOrgSwitch /> : null;\n}\n\n" : ""}/** The tenant switcher.  "Your tenants" enters with no reason; "Support access"
+${visitors ? "/** Nobody signed in has no tenant to switch. */\nexport function OrgSwitch() {\n  return ${R.useOptionalSession}() ? <SignedInOrgSwitch /> : null;\n}\n\n" : ""}/** The tenant switcher.  "Your tenants" enters with no reason; "Support access"
  *  lists tenants the caller can read but holds no membership in, asks why, and
  *  the reason is sent with every request until the tab leaves that tenant.
  *  Renders nothing for a caller with one tenant and no other to enter. */
@@ -192,7 +200,7 @@ ${visitors ? "function SignedInOrgSwitch" : "export function OrgSwitch"}() {
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {choice ? choice.label : ${i18nEnabled ? `t("chrome.switchTenant", "Switch tenant")` : `"Switch tenant"`}}
+        {choice ? choice.label : ${i18nEnabled ? `${R.t}("chrome.switchTenant", "Switch tenant")` : `"Switch tenant"`}}
         {choice?.reason ? <span data-testid="org-switch-reason-shown"> ({choice.reason})</span> : null}
       </button>
       {open ? (
@@ -270,5 +278,7 @@ ${visitors ? "function SignedInOrgSwitch" : "export function OrgSwitch"}() {
     </div>
   );
 }
-`;
+`,
+    "src/components/OrgSwitch.tsx",
+  );
 }

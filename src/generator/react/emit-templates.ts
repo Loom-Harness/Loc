@@ -5,12 +5,14 @@
 // Extracted from index.ts so the orchestrator stays focused on assembly.
 // ---------------------------------------------------------------------------
 
-import { PROBLEM_KEY_TS, submitFailureTs } from "../_frontend/error-codes.js";
+import { problemKeyTs, submitFailureTs } from "../_frontend/error-codes.js";
 import { MONEY_SCHEMA_TS } from "../_frontend/money-schema.js";
 import { LIVE_STATUS_PROBLEM_CODE, PROXY_OUTAGE_STATUSES } from "../_frontend/submit-failure.js";
+import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
 import { sourceText } from "../_i18n/source-text.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
 import { EARLIER_SAVE_CHROME } from "../_walker/i18n-chrome.js";
+import { R, tSlot } from "./react-symbols.js";
 
 // Shared `moneySchema` helper for React projects — emitted to
 // `src/lib/schemas.ts` whenever the served deployable touches money.  The one
@@ -69,17 +71,19 @@ export type StrictFieldMap<TPayload, TFormState> = {
  * `message` the server sent is shown as-is.
  */
 export function reactLibApplyServerErrorsTs(i18n: boolean, live = false): string {
-  const tImport = i18n ? 'import { t } from "../i18n";\n' : "";
+  const t = i18n ? R.t : "t";
   const tLocal = i18n
     ? ""
     : `
 /** No catalog in this app: the server's English is the text. */
 const t = (_code: string, fallback: string, _params?: Record<string, unknown>): string => fallback;
 `;
-  return `// Auto-generated.  Do not edit by hand.
+  return finalizeFrontendModule(
+    `// Auto-generated.  Do not edit by hand.
 
 import type { UseFormSetError, FieldValues, Path } from "react-hook-form";
-${tImport}import type { StrictFieldMap } from "./strict-field-map";
+${tSlot()}
+import type { StrictFieldMap } from "./strict-field-map";
 ${tLocal}
 interface ProblemDetails {
   errors?: { pointer: string; message: string; code?: string; params?: Record<string, unknown> }[];
@@ -101,20 +105,20 @@ export const SUBMIT_FAILURE_ROOT = "root.submit";
 
 export type ServerErrorOutcome = { kind: "fields" } | { kind: "form" };
 
-${PROBLEM_KEY_TS}
+${problemKeyTs(t)}
 /** The localized text of a refusal: its catalog \`code\` (or its aggregate's
  *  own sentence, \`problemKey\`), falling back to the English the server sent,
  *  its placeholders filled from \`params\`.  A message whose placeholders the
  *  params cannot fill keeps the English. */
 export function localizeProblem(code: string, fallback: string, params?: Record<string, unknown>): string {
   try {
-    return t(problemKey(code, params), fallback, params as Parameters<typeof t>[2]);
+    return ${t}(problemKey(code, params), fallback, params as Parameters<typeof ${t}>[2]);
   } catch {
     return fallback;
   }
 }
 
-${submitFailureTs(i18n, LIVE_STATUS_PROBLEM_CODE, live ? PROXY_OUTAGE_STATUSES : [], live)}
+${submitFailureTs(i18n, LIVE_STATUS_PROBLEM_CODE, live ? PROXY_OUTAGE_STATUSES : [], live, t)}
 /** Show what a failed submit answered: each field error under its field, or
  *  ONE message on the form (\`FormFailure\`); nothing is shown outside it. */
 export function applyServerErrors<TPayload, TFormState extends FieldValues>({
@@ -150,7 +154,9 @@ export function applyServerErrors<TPayload, TFormState extends FieldValues>({
 
 const pointerToFlat = (p: string) =>
   p.startsWith("/") ? p.slice(1).split("/").map(decodeURIComponent).join(".") : p;
-`;
+`,
+    "src/lib/apply-server-errors.ts",
+  );
 }
 
 /** `src/lib/form-failure.tsx` — the one element a form shows for a failed
@@ -173,9 +179,11 @@ export function FormFailure({ error, testid }: { error?: { message?: string }; t
  *  links to what that save made (`href`). */
 export function reactLibFormFailureTsx(i18n: boolean): string {
   const open = EARLIER_SAVE_CHROME["chrome.earlierOpen"] ?? "";
-  return `// Auto-generated.  Do not edit by hand.
+  return finalizeFrontendModule(
+    `// Auto-generated.  Do not edit by hand.
 import { Link } from "react-router";
-${i18n ? 'import { t } from "../i18n";\n' : ""}
+${tSlot()}
+
 export function FormFailure({ error, testid, href }: { error?: { message?: string }; testid: string; href?: string }) {
   if (!error?.message) return null;
   return (
@@ -185,14 +193,16 @@ export function FormFailure({ error, testid, href }: { error?: { message?: strin
         <>
           {" "}
           <Link to={href} data-testid={\`\${testid}-open\`} style={{ textDecoration: "underline" }}>
-            {${i18n ? `t("chrome.earlierOpen", ${JSON.stringify(open)})` : JSON.stringify(open)}}
+            {${i18n ? `${R.t}("chrome.earlierOpen", ${JSON.stringify(open)})` : JSON.stringify(open)}}
           </Link>
         </>
       )}
     </p>
   );
 }
-`;
+`,
+    "src/lib/form-failure.tsx",
+  );
 }
 
 /** `src/lib/zod-resolver.ts` — `@hookform/resolvers`' `zodResolver`, keeping
@@ -260,13 +270,15 @@ export const zodResolver = ((schema: any, schemaOptions?: any, resolverOptions?:
 /** `src/lib/field-error.ts` — the render-time field-error localizer every
  *  React form's error slot calls (`fieldErrorText(errors.foo)`). */
 export function reactLibFieldErrorTs(i18n: boolean): string {
+  const t = i18n ? R.t : "t";
   const tSource = i18n
-    ? 'import { t } from "../i18n";\n'
+    ? `${tSlot()}\n`
     : `
 /** No catalog in this app: the English message is the text. */
 const t = (_code: string, fallback: string, _params?: Record<string, unknown>): string => fallback;
 `;
-  return `// Auto-generated.  Do not edit by hand.
+  return finalizeFrontendModule(
+    `// Auto-generated.  Do not edit by hand.
 ${tSource}
 /** A field error as react-hook-form holds it, plus the catalog code a
  *  check put on it (\`zod-resolver.ts\`). */
@@ -291,12 +303,14 @@ export function fieldErrorText(error: unknown): string | undefined {
   if (fieldError.type === "server") return fieldError.message;
   const code = fieldError.messageCode ?? (TYPE_MISMATCH.has(String(fieldError.type)) ? "field.type-mismatch" : "field.rule");
   try {
-    return t(code, fieldError.message, fieldError.messageValues as Parameters<typeof t>[2]);
+    return ${t}(code, fieldError.message, fieldError.messageValues as Parameters<typeof ${t}>[2]);
   } catch {
     return fieldError.message;
   }
 }
-`;
+`,
+    "src/lib/field-error.ts",
+  );
 }
 
 // The Playwright e2e harness scaffolding (fixtures / config /

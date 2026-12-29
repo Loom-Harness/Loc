@@ -532,17 +532,16 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     backend: (ctx) => {
       const uses: ConstructUse[] = [];
       eachContextBody(ctx, {}, (b) => {
-        if (b.kind !== "operation" && b.kind !== "create") return;
-        if (b.form !== "stmts" || !b.aggregate) return;
-        if (
+        if (b.form !== "stmts" || (b.kind !== "operation" && b.kind !== "create")) return;
+        const judges =
           b.stmts.some((s) => s.kind === "requires" && s.calledOp !== undefined) ||
-          operationCallsIn(b.stmts).some((c) => c.called !== undefined)
-        )
-          uses.push({
-            what: `'${b.aggregate.name}.${b.decl.name}'`,
-            source: `${ctx.name}/${b.aggregate.name}`,
-            origin: b.decl.origin,
-          });
+          operationCallsIn(b.stmts).some((c) => c.called !== undefined);
+        if (!b.aggregate || b.alias || !judges) return;
+        uses.push({
+          what: `'${b.aggregate.name}.${b.decl.name}'`,
+          source: `${ctx.name}/${b.aggregate.name}`,
+          origin: b.decl.origin,
+        });
       });
       return uses;
     },

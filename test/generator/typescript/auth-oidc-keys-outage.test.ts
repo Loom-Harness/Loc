@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { basename, join } from "node:path";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import ts from "typescript";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const ISSUER = "http://idp.test/realms/r";
@@ -32,7 +32,12 @@ system Helpdesk {
 describe("node OIDC verifier with unreadable signing keys", () => {
   // Inside the repository, so the emitted `import "jose"` resolves.
   const dir = mkdtempSync(join(process.cwd(), "node_modules", ".loom-verifier-"));
+  // The verifier takes these over what the model declares.
+  beforeEach(() => {
+    for (const k of ["OIDC_ISSUER", "OIDC_AUDIENCE", "OIDC_CLIENT_ID"]) vi.stubEnv(k, undefined);
+  });
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     rmSync(dir, { recursive: true, force: true });
   });

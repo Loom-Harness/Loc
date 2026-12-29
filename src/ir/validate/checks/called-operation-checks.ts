@@ -24,7 +24,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { calledKey, canLeavesOutCalled, operationCallsIn } from "../../plan/called-operations.js";
 import type { BoundedContextIR, ExprIR } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
-import { isPermissionQueryOp, operationGates } from "../../util/op-gates.js";
+import { operationGates } from "../../util/op-gates.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -94,7 +94,7 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
   eachContextBody(ctx, {}, (b) => {
     if (b.kind !== "operation" && b.kind !== "part-operation" && b.kind !== "create") return;
     const agg = b.aggregate;
-    if (b.form !== "stmts" || !agg) return;
+    if (b.form !== "stmts" || !agg || b.alias) return;
     const caller = b.decl;
     const calls = operationCallsIn(b.stmts);
     const source = `${ctx.name}/${agg.name}`;
@@ -150,7 +150,7 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
           }),
           ...from,
         });
-      } else if (isPermissionQueryOp(caller) && (judged || canLeavesOutCalled(caller, name))) {
+      } else if (canLeavesOutCalled(caller, name, judged)) {
         told.add(name);
         diags.push({
           severity: "warning",

@@ -75,6 +75,15 @@ const LEDGER: Record<string, Record<string, Row>> = {
       },
     },
   },
+  "src/platform/hono/shared/uploads-store-builder.ts": {
+    pick: {
+      count: 1,
+      waiver: {
+        standing:
+          "not a relay pick: the cleanup locks one upload's record to delete its file, and passes over one a save is taking",
+      },
+    },
+  },
 };
 
 /** A source line that is prose: a TypeScript comment, or an emitted comment

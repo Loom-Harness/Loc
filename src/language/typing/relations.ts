@@ -184,7 +184,7 @@ export function isAssignable(value: Ty, target: Ty): boolean {
 
 /** Exact structural fit between two payload-family records: the same field
  *  names, each value field assignable to the slot's (arrays element-wise).  A
- *  named union (`payload U = A | B`) has no fields and keeps its identity.
+ *  named union (`payload U = A or B`) has no fields and keeps its identity.
  *  `seen` cuts the walk on records that name each other. */
 function recordFits(value: Ty, target: Ty, seen: Set<string>): boolean {
   if (value.kind === "array" && target.kind === "array")

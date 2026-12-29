@@ -1540,6 +1540,11 @@ export interface WalkerTarget {
    *  for each name in `usedUserComponents`. */
   componentTag?(name: string): string;
 
+  /** The function the shell binds to go to another page, as a placeholder the
+   *  shell names: the model may use the name itself.  Without the seam the walker
+   *  writes `navigate`. */
+  readonly navigator?: string;
+
   /** The callee of a call to a function another module of the app holds: an
    *  extern function of the ui (`extern`), or a view effect (`toast`,
    *  `signOut`), as a reference the file's import follows from.  Undefined for a

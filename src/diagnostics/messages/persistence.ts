@@ -253,6 +253,12 @@ export const messages = {
     `${p.source}: 'exists ${p.aggregate} as … where …' is not supported in a projection 'where' — ` +
     "a projection query has its own renderers, which have no EXISTS arm. Filter the source rows " +
     "with a criterion on a '<Aggregate>.all' read, or join the aggregate ('join … as … on …').",
+  "loom.exists-create-gate-own-rows": (p: { aggregate: unknown }) =>
+    `The gate \`!exists ${p.aggregate} …\` on this create sees only the '${p.aggregate}' rows the caller ` +
+    "may read, and two creates at once both find none, so it does not keep the key free. Declare " +
+    "`unique (…)` over the fields that must not repeat: the database then refuses the second row (409) " +
+    "whoever holds the first. A row whose key has a null field never collides, so a key that is " +
+    "free again after a while is `unique (key, open)` with `open: bool?` set to `null` at the end.",
   "loom.exists-cross-context": (p: { aggregate: unknown; context: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate}' quantifies over an aggregate that is not declared in ` +
     `context '${p.context}'. An EXISTS subquery reads the same database as the enclosing row, so ` +

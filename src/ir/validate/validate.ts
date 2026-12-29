@@ -653,8 +653,8 @@ function validateLoomModelIn(
     validateCapabilitiesOnEventSourced(c, diags);
     validateSavePreconditions(c, loom, diags);
     validateAppendOnlyWrites(c, diags);
-    validateObservers(c, loom, systemOfContext.get(c), diags);
-    validateReadObservers(c, loom, systemOfContext.get(c), diags);
+    validateObservers(c, systemOfContext.get(c), diags);
+    validateReadObservers(c, systemOfContext.get(c), diags);
     validateSubjectFields(c, diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
     validateInheritanceStorage(

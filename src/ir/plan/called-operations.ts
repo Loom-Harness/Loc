@@ -11,6 +11,7 @@ import type {
 import { readsRepository } from "../util/in-app-exists.js";
 import {
   gateReadsParam,
+  isPermissionQueryOp,
   operationBody,
   operationGates,
   type RequiresStmtIR,
@@ -46,14 +47,6 @@ function calledOperation(agg: Operations, key: string): OperationIR | undefined 
 /** The body `key` names. */
 export const calledBody = (agg: Operations, key: string): readonly StmtIR[] =>
   calledOperation(agg, key)?.statements ?? [];
-
-/** Whether `can` of `caller` leaves out a gate that leads it for its call of `key`
- *  (`calledKey`): one that reads an argument or asks for a row, neither of which the
- *  query is given. */
-export const canLeavesOutCalled = (caller: OperationIR, key: string): boolean =>
-  operationGates(caller).some(
-    (g) => g.calledOp === key && (gateReadsParam(g) || readsRepository(g.expr)),
-  );
 
 /** Every call of an operation of the aggregate or a part in `body`, at any depth. */
 export const operationCallsIn = (body: readonly StmtIR[]): OperationCall[] =>
@@ -108,3 +101,13 @@ export function operationsJudgedAtCall(
     ),
   );
 }
+
+/** Whether `can <caller>()` answers without a gate of the operation `name` (`calledKey`) it
+ *  calls: one judged at the call, or one ahead of the body that reads an argument or looks
+ *  up a row. */
+export const canLeavesOutCalled = (caller: OperationIR, name: string, judged: boolean): boolean =>
+  isPermissionQueryOp(caller) &&
+  (judged ||
+    operationGates(caller).some(
+      (g) => g.calledOp === name && (gateReadsParam(g) || readsRepository(g.expr)),
+    ));

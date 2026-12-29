@@ -78,6 +78,146 @@
     },
     {
       "seq": 7,
+      "method": "POST",
+      "path": "/api/bookings",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/book/{id}/note",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "booking": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "booking": "<uuid>",
+        "id": "<volatile:key>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/lockers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/lockers/{id}/tag",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/tags",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "locker": "<uuid>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/tags",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/tags/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "locker": "<uuid>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/lockers/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "one",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/lockers",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "one",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
       "method": "PATCH",
       "path": "/api/book",
       "status": 405,
@@ -91,7 +231,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 20,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -105,7 +245,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 21,
       "method": "POST",
       "path": "/api/book",
       "status": 400,
@@ -119,7 +259,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 22,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -133,7 +273,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 23,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -143,7 +283,49 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/book/{id}/note",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/book/{id}/note",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/book/{id}/note",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/book/{id}/note",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/book/{id}/note",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/book/{id}/note",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
       "method": "POST",
       "path": "/api/book/{id}/confirm",
       "status": 422,
@@ -164,7 +346,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 28,
       "method": "POST",
       "path": "/api/bookings",
       "status": 201,
@@ -173,49 +355,49 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 29,
       "method": "POST",
       "path": "/api/book",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 30,
       "method": "POST",
       "path": "/api/book",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 16,
+      "seq": 31,
       "method": "POST",
       "path": "/api/book",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 17,
+      "seq": 32,
       "method": "POST",
       "path": "/api/book/{id}/confirm",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 18,
+      "seq": 33,
       "method": "POST",
       "path": "/api/book/{id}/confirm",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 19,
+      "seq": 34,
       "method": "POST",
       "path": "/api/book/{id}/confirm",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 20,
+      "seq": 35,
       "method": "POST",
       "path": "/api/bookings",
       "status": 401,
@@ -229,7 +411,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 36,
       "method": "POST",
       "path": "/api/bookings",
       "status": 403,
@@ -243,7 +425,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 37,
       "method": "POST",
       "path": "/api/bookings",
       "status": 201,
@@ -252,7 +434,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 38,
       "method": "POST",
       "path": "/api/bookings/{id}/confirm",
       "status": 401,
@@ -266,7 +448,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 39,
       "method": "POST",
       "path": "/api/bookings/{id}/confirm",
       "status": 403,
@@ -280,14 +462,14 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 40,
       "method": "POST",
       "path": "/api/bookings/{id}/confirm",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 26,
+      "seq": 41,
       "method": "GET",
       "path": "/api/bookings/{id}",
       "status": 401,
@@ -301,7 +483,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 42,
       "method": "GET",
       "path": "/api/bookings/{id}",
       "status": 403,
@@ -315,7 +497,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 43,
       "method": "GET",
       "path": "/api/bookings/{id}",
       "status": 200,
@@ -327,7 +509,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 44,
       "method": "GET",
       "path": "/api/bookings",
       "status": 401,
@@ -341,7 +523,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 45,
       "method": "GET",
       "path": "/api/bookings",
       "status": 403,
@@ -355,7 +537,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 46,
       "method": "GET",
       "path": "/api/bookings",
       "status": 200,
@@ -372,6 +554,12 @@
             "guest": "ann",
             "id": "<volatile:key>",
             "rowVersion": 2
+          },
+          {
+            "amount": 0,
+            "guest": "ann",
+            "id": "<volatile:key>",
+            "rowVersion": 1
           },
           {
             "amount": 4,
@@ -406,7 +594,239 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 7,
+        "total": 8,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/book/{id}/note",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/book/{id}/note",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/book/{id}/note",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/book/{id}/note",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/book/{id}/note",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/lockers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/lockers/{id}/tag",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/lockers/{id}/tag",
+        "params": {
+          "type": "Desk.Locker"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
+      "path": "/api/lockers/{id}/tag",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/lockers/{id}/tag",
+        "params": {
+          "type": "Desk.Locker"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "POST",
+      "path": "/api/lockers/{id}/tag",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/lockers",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/lockers",
+        "instance": "/api/lockers",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/lockers",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/lockers",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/lockers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/lockers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "GET",
+      "path": "/api/lockers/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/lockers/{id}",
+        "instance": "/api/lockers/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 59,
+      "method": "GET",
+      "path": "/api/lockers/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/lockers/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "GET",
+      "path": "/api/lockers/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "ladder",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 61,
+      "method": "GET",
+      "path": "/api/lockers",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/lockers",
+        "instance": "/api/lockers",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/lockers",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/lockers",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 63,
+      "method": "GET",
+      "path": "/api/lockers",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "one",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "ladder",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "two",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "ladder",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
         "totalPages": 1
       }
     }

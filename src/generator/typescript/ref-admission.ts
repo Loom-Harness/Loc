@@ -38,7 +38,9 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EntityPartIR,
+  ExprIR,
 } from "../../ir/types/loom-ir.js";
+import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { hasTenantRegistry } from "../../ir/util/tenant-stance.js";
 import { wireFixedDetail } from "../../ir/util/wire-policy.js";
@@ -58,7 +60,12 @@ import { joinColumnName, joinTableConstName } from "./emit.js";
 import { OWN_CALLER, openOnWork, WORK_USER } from "./open-repository.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
-import { drizzleScopeCall, drizzleScopeFn, repoTableName } from "./repository-find-predicate.js";
+import {
+  drizzleScopeCall,
+  drizzleScopeFn,
+  readScopeUsesPrincipal,
+  repoTableName,
+} from "./repository-find-predicate.js";
 import { DB, T } from "./ts-symbols.js";
 
 /** A reference into another context the save checks, with the producer's
@@ -133,7 +140,8 @@ export function refAdmissionLines(
     const fresh = `__fresh__${i}`;
     if (throughRepository(target)) {
       const stored = { held, fresh, lines: drizzleHeldLines(r, agg, ctx, "tx", held, "        ") };
-      out.push(...repositoryProbe(target, values, valuesExpr(r), stored, [], "      "));
+      const nobody = kindOnly ? [] : nobodyLines(target, ctx, undefined, OWN_CALLER, "          ");
+      out.push(...repositoryProbe(target, values, valuesExpr(r), stored, nobody, "      "));
       return;
     }
     const table = `${T.schema}.${repoTableName(target, ctx)}`;
@@ -143,13 +151,15 @@ export function refAdmissionLines(
       ...drizzleHeldLines(r, agg, ctx, "tx", held, "        "),
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
+      ...(kindOnly ? [] : nobodyLines(target, ctx, undefined, OWN_CALLER, "          ")),
       `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${T.and}(${T.inArray}(${table}.id, ${fresh}), ${kindOnly ? `${drizzleScopeFn(target)}({ write: true })` : drizzleScopeCall(target, ctx, { by: OWN_CALLER })}));`,
       `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `        }`,
       `      }`,
     );
   });
-  probedHere(foreign).forEach(({ ref, target, producer }, i) => {
+  probedHere(foreign).forEach((probe, i) => {
+    const { ref, target, producer } = probe;
     const values = referencedIdsLocal(ref.field, i, true);
     const held = `__held__0${i}`;
     const fresh = `__fresh__0${i}`;
@@ -159,7 +169,7 @@ export function refAdmissionLines(
         fresh,
         lines: drizzleHeldLines(ref, agg, ctx, "tx", held, "        "),
       };
-      const gate = foreignGateLines(ref, target, "          ", WORK_USER);
+      const gate = foreignGateLines(probe, "          ");
       out.push(...repositoryProbe(target, values, valuesExpr(ref), stored, gate, "      "));
       return;
     }
@@ -176,7 +186,7 @@ export function refAdmissionLines(
       ...drizzleHeldLines(ref, agg, ctx, "tx", held, "        "),
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
-      ...foreignGateLines(ref, target, "          ", WORK_USER),
+      ...foreignGateLines(probe, "          "),
       `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
       `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `        }`,
@@ -367,17 +377,30 @@ function repositoryProbe(
   ];
 }
 
+/** Refuses a reference saved by a caller who is not signed in, when the target's read
+ *  `gate` or read scope asks who the caller is: nobody may read such a row, so it is
+ *  answered as a missing one. */
+export function nobodyLines(
+  target: EnrichedAggregateIR,
+  producer: BoundedContextIR,
+  gate: ExprIR | undefined,
+  caller: string,
+  pad: string,
+): string[] {
+  const asks = (gate && exprUsesCurrentUser(gate)) || readScopeUsesPrincipal(target, producer);
+  return asks
+    ? [`${pad}if (${T.stampedBy}(${caller}).currentUser === null) throw ${REFUSE}();`]
+    : [];
+}
+
 /** The producer's read gate on a foreign reference, as the caller: a refused
  *  caller names no row of it. */
-function foreignGateLines(
-  ref: ForeignReference,
-  target: AggregateIR,
-  pad: string,
-  caller: string,
-): string[] {
-  if (!ref.gate || hasTenantRegistry(target)) return [];
-  const gate = renderModuleExpr(ref.gate, { thisName: "this", principalExpr: caller });
-  return [`${pad}if (!(${gate})) throw ${REFUSE}();`];
+function foreignGateLines({ ref, target, producer }: ForeignProbe, pad: string): string[] {
+  if (hasTenantRegistry(target)) return [];
+  const nobody = nobodyLines(target, producer, ref.gate, OWN_CALLER, pad);
+  if (!ref.gate) return nobody;
+  const gate = renderModuleExpr(ref.gate, { thisName: "this", principalExpr: WORK_USER });
+  return [...nobody, `${pad}if (!(${gate})) throw ${REFUSE}();`];
 }
 
 /** The local holding the ids a save probes, after the field that carries them
@@ -414,7 +437,7 @@ function valuesExpr(r: Omit<ScopedReference, "scope">): string {
  *  target Row's schema filters on, which carry its read scope. */
 export function mikroRefAdmissionLines(
   agg: AggregateIR,
-  ctx: BoundedContextIR,
+  ctx: EnrichedBoundedContextIR,
   foreign: readonly ForeignProbe[] = [],
 ): string[] {
   const out: string[] = [];
@@ -425,7 +448,8 @@ export function mikroRefAdmissionLines(
     const own = ctx.aggregates.find((a) => a.name === r.target)!;
     if (throughRepository(own)) {
       const stored = { held, fresh, lines: mikroHeldLines(r, agg, held, "      ") };
-      out.push(...repositoryProbe(own, values, valuesExpr(r), stored, [], "    "));
+      const nobody = kindOnly ? [] : nobodyLines(own, ctx, undefined, OWN_CALLER, "        ");
+      out.push(...repositoryProbe(own, values, valuesExpr(r), stored, nobody, "    "));
       return;
     }
     out.push(
@@ -434,19 +458,21 @@ export function mikroRefAdmissionLines(
       ...mikroHeldLines(r, agg, held, "      "),
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
+      ...(kindOnly ? [] : nobodyLines(own, ctx, undefined, OWN_CALLER, "        ")),
       `        const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${kindOnly ? ", { filters: false }" : ""});`,
       `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `      }`,
       `    }`,
     );
   });
-  probedHere(foreign).forEach(({ ref, target }, i) => {
+  probedHere(foreign).forEach((probe, i) => {
+    const { ref, target } = probe;
     const values = referencedIdsLocal(ref.field, i, true);
     const held = `__held__0${i}`;
     const fresh = `__fresh__0${i}`;
     if (throughRepository(target)) {
       const stored = { held, fresh, lines: mikroHeldLines(ref, agg, held, "      ") };
-      const gate = foreignGateLines(ref, target, "        ", WORK_USER);
+      const gate = foreignGateLines(probe, "        ");
       out.push(...repositoryProbe(target, values, valuesExpr(ref), stored, gate, "    "));
       return;
     }
@@ -456,7 +482,7 @@ export function mikroRefAdmissionLines(
       ...mikroHeldLines(ref, agg, held, "      "),
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
-      ...foreignGateLines(ref, target, "        ", WORK_USER),
+      ...foreignGateLines(probe, "        "),
       `        const found = await em.count(${rowRef(rowClassOf(ref.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
       `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `      }`,

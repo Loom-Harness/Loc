@@ -6,20 +6,24 @@
 // Inline styles only, so the one file works under any design pack; a caller
 // hands in the pack's classes.
 
+import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
 import { sourceText } from "../_i18n/source-text.js";
 import { chromeKey, chromeMessage } from "../_walker/i18n-chrome.js";
+import { R, tSlot } from "./react-symbols.js";
 
 /** Where the module is emitted, and the component a page imports from it. */
 export const READ_FAILURE_PATH = "src/lib/read-failure.tsx";
 
 const chromeText = (name: string, i18n: boolean): string => {
   const text = JSON.stringify(sourceText(chromeKey(name), chromeMessage(name)));
-  return i18n ? `t(${JSON.stringify(chromeKey(name))}, ${text})` : text;
+  return i18n ? `${R.t}(${JSON.stringify(chromeKey(name))}, ${text})` : text;
 };
 
 export function reactLibReadFailureTsx(i18n: boolean): string {
-  return `// Auto-generated.  Do not edit by hand.
-${i18n ? 'import { t } from "../i18n";\n' : ""}import { classifySubmitFailure } from "./apply-server-errors";
+  return finalizeFrontendModule(
+    `// Auto-generated.  Do not edit by hand.
+${tSlot()}
+import { classifySubmitFailure } from "./apply-server-errors";
 
 /** The HTTP status a failed call carries; none when it got no answer. */
 function statusOf(error: unknown): number | undefined {
@@ -56,5 +60,7 @@ export function ReadFailure({ error, onRetry, className, testid }: {
     </p>
   );
 }
-`;
+`,
+    "src/lib/read-failure.tsx",
+  );
 }

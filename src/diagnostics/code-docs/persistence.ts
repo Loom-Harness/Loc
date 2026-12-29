@@ -27,6 +27,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.find-where-column-column": "10-repositories-and-queries.md#the-queryable-subset",
   "loom.exists-outside-query":
     "10-repositories-and-queries.md#exists--quantifying-over-another-aggregate",
+  "loom.exists-create-gate-own-rows": "10-repositories-and-queries.md#in-a-gate",
   "loom.exists-cross-context":
     "10-repositories-and-queries.md#exists--quantifying-over-another-aggregate",
   "loom.exists-unsupported":

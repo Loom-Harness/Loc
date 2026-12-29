@@ -377,16 +377,8 @@ function enrichSystem(
   // Then every operation a body calls has its gates judged (`called-gates.ts`).
   const gated = applyCalledOperationGates(applyMaskReadGates(ungated.flatMap((m) => m.contexts)));
   const subdomains = ungated.map((m) => ({ ...m, contexts: gated.splice(0, m.contexts.length) }));
-  // What each context reaches in the others, by reference (`foreign-types.ts`).
-  const linked = new Map(
-    withForeignTypes(subdomains.flatMap((m) => m.contexts)).map((c) => [c.name, c] as const),
-  );
-  const subdomainsLinked: EnrichedSubdomainIR[] = subdomains.map((m) => ({
-    ...m,
-    contexts: m.contexts.map((c) => linked.get(c.name) ?? c),
-  }));
   // Derive the registry's self-scope filter from the tenancy.  See `applyRegistrySelfScope` below.
-  const subdomainsScopedInContext = subdomainsLinked
+  const subdomainsScopedInContext = subdomains
     .map((m) => applyRegistrySelfScope(m, sys))
     .map((m) => applyFoldTenancy(m, sys))
     .map((m) => applyWorkflowTenancy(m, sys))
@@ -409,6 +401,15 @@ function enrichSystem(
   // `exists` its synthesized repository read (`exists-reads.ts`), over the
   // whole system: the quantified aggregate may sit in another context.
   const subdomainsScoped = applyExistsDerivations(subdomainsScopedInContext);
+  // What each context reaches in the others, by reference (`foreign-types.ts`).
+  // After the scopes, whose predicates reach other contexts too.
+  const linked = new Map(
+    withForeignTypes(subdomainsScoped.flatMap((m) => m.contexts)).map((c) => [c.name, c] as const),
+  );
+  const subdomainsLinked: EnrichedSubdomainIR[] = subdomainsScoped.map((m) => ({
+    ...m,
+    contexts: m.contexts.map((c) => linked.get(c.name) ?? c),
+  }));
   // Then propagate frontend deployables' context sets from their targets.
   // Done after subdomain enrichment so frontends see the same enriched
   // contexts every other consumer sees.
@@ -416,7 +417,7 @@ function enrichSystem(
   // Derive `migrationsOwner` per subdomain — the deployable responsible
   // for emitting schema migrations.  Runs last because it consults
   // the (now enriched) deployable list.  See `assignMigrationsOwner`.
-  const subdomainsWithOwner = subdomainsScoped.map((m) => assignMigrationsOwner(m, deployables));
+  const subdomainsWithOwner = subdomainsLinked.map((m) => assignMigrationsOwner(m, deployables));
   // Derive the implicit logical needs (RFC §3.3): one per (context,
   // required kind), read off how each context's aggregates persist.
   const needs = deriveNeeds(subdomainsWithOwner);
@@ -748,7 +749,7 @@ function applyMembershipActiveKey(m: EnrichedSubdomainIR, sys: SystemIR): Enrich
  *  sentinel it keeps. */
 function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const registry = sys.tenancy?.registryName;
-  const membership = membershipAggregateOf(sys)?.aggregate;
+  const membership = membershipAggregateOf(sys);
   if (!registry || !membership) return m;
   const principalId: TypeIR = sys.user?.fields.find((f) => f.name === "id")?.type ?? {
     kind: "primitive",
@@ -779,7 +780,12 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
           rightType: bool,
           resultType: bool,
         });
-        const member = membership && buildRegistryMemberRead(agg, membership, principalId);
+        const member = buildRegistryMemberRead(
+          agg,
+          membership.aggregate,
+          principalId,
+          membership.context.name === ctx.name ? {} : { context: membership.context.name },
+        );
         if (!member) return agg;
         const filters = [...loweredAggregate(agg).contextFilters];
         if (agg.tenancyFloor !== undefined) {

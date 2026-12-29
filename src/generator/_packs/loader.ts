@@ -24,7 +24,12 @@ import type { PackFormat } from "../../util/builtin-formats.js";
 import { humanize, lowerFirst, plural, snake, upperFirst } from "../../util/naming.js";
 import { chromeHelpers } from "./pack-chrome.js";
 import { describePackDefects, isBuiltinFrozenPack, manifestDefects } from "./pack-defects.js";
-import { holdsReferences, referencedTemplate } from "./template-references.js";
+import {
+  headerLine,
+  holdsReferences,
+  referencedTemplate,
+  writeHeader,
+} from "./template-references.js";
 
 /** Output format the pack's templates produce.  `tsx` is the v0
  *  React/Mantine/shadcn case (Handlebars over .hbs files yielding
@@ -514,7 +519,12 @@ export function compilePack(
         `loader: pack ${manifest.name}: no template registered for "${name}".  Add it to pack.json's emits map (or place a shared default under one of vite/, api/, docker/) and create the .hbs file.`,
       );
     }
-    return t.fn(context, { helpers: holdsReferences(name) ? helpers.fragment : helpers.file });
+    const importFrom = (from: unknown) =>
+      new Handlebars.SafeString(
+        headerLine(name, manifest.imports?.[name] ?? [], String(from), references),
+      );
+    const chrome = holdsReferences(name) ? helpers.fragment : helpers.file;
+    return writeHeader(t.fn(context, { helpers: { ...chrome, importFrom } }));
   };
   return {
     manifest,

@@ -236,7 +236,7 @@ export function hasSomethingToProtect(f: SweepFacts): boolean {
       t.hidden.length > 0 ||
       (t.writes !== undefined &&
         [...t.writes.insert, ...t.writes.update, ...t.writes.delete].some((w) => w.length > 0)) ||
-      Object.values(t.fieldWays ?? {}).some((ways) => ways.every((w) => w.length > 0)),
+      Object.entries(t.fieldWays ?? {}).some(([, ways]) => ways.every((w) => w.length > 0)),
   );
 }
 

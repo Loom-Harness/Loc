@@ -87,6 +87,9 @@ export interface ProjectionsModuleOptions {
    *  schema only, under the name the route module parses with, each after the
    *  ones its fields name.  A page has no hook of its own for one. */
   rowsOnly?: readonly Pick<ContractProjection, "name" | "fields">[];
+  /** The frontend is the reference one: a money model whose rows name no schema leaves
+   *  `moneySchema` out, where a frozen frontend imports it unused. */
+  live?: boolean;
   /** The module's path in the generated project (`src/api/projections.ts` when absent). */
   path?: string;
 }
@@ -113,9 +116,11 @@ export function buildProjectionsApiModule(
   const openOptions = options.thunkOptions ? "() => ({" : "{";
   const closeOptions = options.thunkOptions ? "}));" : "});";
 
-  const lines: string[] = [];
-  lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { z } from "zod";`, ...formTextSlots());
+  const lines: string[] = [
+    "// Auto-generated.  Do not edit by hand.",
+    `import { z } from "zod";`,
+    ...formTextSlots(),
+  ];
   lines.push(tsImportSlot(queryPackage), clientSlot());
   const moneyImport = lines.push("") - 1;
   lines.push("");
@@ -192,7 +197,7 @@ export function buildProjectionsApiModule(
 
   // Rows that name no schema (`rowsName`) leave a money model's import standing unused: the
   // frozen frontends write it.
-  const unusedMoney = scope.usesMoney && !rowsName;
+  const unusedMoney = options.live !== true && scope.usesMoney && !rowsName;
   lines[moneyImport] = unusedMoney
     ? `import { moneySchema } from "~/src/lib/schemas";`
     : schemaSlot("moneySchema");

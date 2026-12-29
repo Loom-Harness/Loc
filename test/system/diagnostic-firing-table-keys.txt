@@ -156,6 +156,7 @@ loom.event-stream-name-reserved
 loom.event-stream-not-event-sourced
 loom.event-stream-position
 loom.event-stream-read-placement
+loom.exists-create-gate-own-rows
 loom.exists-cross-context
 loom.exists-outside-query
 loom.exists-unsupported

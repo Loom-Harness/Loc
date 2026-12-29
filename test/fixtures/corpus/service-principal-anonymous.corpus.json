@@ -91,12 +91,92 @@
           "unauthorized": 403,
           "authorized": 200
         }
+      },
+      {
+        "//": "The visitor may not read the booking, so naming it answers like a missing row, with a token or without.",
+        "label": "a reference to a gated row",
+        "method": "POST",
+        "path": "/api/book/{id}/note",
+        "body": {},
+        "arms": {
+          "anonymous": 422,
+          "unauthorized": 422,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "a reference to a row a rule hides",
+        "method": "POST",
+        "path": "/api/lockers/{id}/tag",
+        "body": {},
+        "seed": {
+          "path": "/api/lockers",
+          "body": {
+            "name": "ladder"
+          }
+        },
+        "arms": {
+          "anonymous": 422,
+          "unauthorized": 422,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "create a locker",
+        "method": "POST",
+        "path": "/api/lockers",
+        "body": {
+          "name": "two"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "locker by id",
+        "method": "GET",
+        "path": "/api/lockers/{id}",
+        "seed": {
+          "path": "/api/lockers",
+          "body": {
+            "name": "ladder"
+          }
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "list lockers",
+        "method": "GET",
+        "path": "/api/lockers",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 200
+        }
       }
     ]
   },
   "authzGate": {
-    "//": "The ladder's anonymous arm drives the 204 of both.",
+    "//": "The ladder's anonymous arm drives the 204 of the first two.  A note and a tag are public; the reference each names is refused by the ladder (422).",
     "explicitHandler POST /api/book": "admitsEveryCaller",
-    "explicitHandler POST /api/book/{id}/confirm": "admitsEveryCaller"
+    "explicitHandler POST /api/book/{id}/confirm": "admitsEveryCaller",
+    "create POST /api/tags": "admitsEveryCaller",
+    "getById GET /api/tags/{id}": "admitsEveryCaller",
+    "find GET /api/tags": "admitsEveryCaller",
+    "explicitHandler GET /api/tags/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/tags": "admitsEveryCaller",
+    "create POST /api/notes": "admitsEveryCaller",
+    "getById GET /api/notes/{id}": "admitsEveryCaller",
+    "find GET /api/notes": "admitsEveryCaller",
+    "explicitHandler GET /api/notes/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/notes": "admitsEveryCaller",
+    "explicitHandler POST /api/book/{id}/note": "admitsEveryCaller",
+    "explicitHandler POST /api/lockers/{id}/tag": "admitsEveryCaller"
   }
 }

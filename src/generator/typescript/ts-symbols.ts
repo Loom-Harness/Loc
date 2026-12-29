@@ -156,6 +156,7 @@ const TS_SYM = {
   openUploads: tsNamed(NODE_MODULES.uploadStore, "openUploads"),
   recordUpload: tsNamed(NODE_MODULES.uploadStore, "recordUpload"),
   uploadExpired: tsNamed(NODE_MODULES.uploadStore, "uploadExpired"),
+  uploadCopied: tsNamed(NODE_MODULES.uploadStore, "uploadCopied"),
   isHeld: tsNamed(NODE_MODULES.filesStore, "isHeld"),
   startUploadCleanup: tsNamed(NODE_MODULES.uploadCleanup, "startUploadCleanup"),
   DATABASES: tsNamed(NODE_MODULES.databases, "DATABASES"),

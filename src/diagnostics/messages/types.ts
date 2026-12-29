@@ -6,13 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import {
-  type Branched,
-  endedNullTest,
-  endedPartTest,
-  type MessageEntry,
-  misfitBranch,
-} from "./_shared.js";
+import { type Branched, endedNullTest, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -27,7 +21,6 @@ export const segments = [
   "duration",
   "convert",
   "compare",
-  "nullable",
   "absent",
   "token",
   "interp",
@@ -52,16 +45,6 @@ export const segments = [
   "join",
   "copy",
 ] as const;
-
-/** An optional part that is written or called; `ended` names a test of it that no longer holds, and
- *  `endedBy` what ended it. */
-type AbsentPart = {
-  path: unknown;
-  holder: unknown;
-  type: unknown;
-  ended?: unknown;
-  endedBy?: unknown;
-};
 
 export const messages = {
   // ----------------------------------------------------------------------
@@ -411,37 +394,6 @@ export const messages = {
   "loom.collection-op-in-ui#avg":
     "collection op '.avg' isn't available in a page body — the frontends render the ops that RESHAPE a collection (count, where, any, all, map, sortBy, take, skip, join), but not this one: it desugars to a sum over the projected values, and 'money' is a Decimal object on React/Vue/Svelte/Angular and Phoenix but a native scalar on Feliz and Flutter. Do the transformation server-side instead — a 'derived' or a 'projection' read model.",
   "loom.avg-non-numeric": "`.avg` requires a numeric projection (int, long, decimal, or money).",
-  "loom.nullable-receiver#write": (p: AbsentPart) =>
-    `Cannot assign '${p.path}': '${p.holder}' ('${p.type}') may be absent. ` +
-    (p.ended
-      ? endedPartTest(p.ended, p.endedBy).trim()
-      : `Write it where a test has found it: \`if ${p.holder} != null { … }\`, or after \`precondition ${p.holder} != null\`.`),
-  "loom.nullable-receiver#call": (p: AbsentPart) =>
-    `Cannot call '${p.path}': '${p.holder}' ('${p.type}') may be absent. ` +
-    (p.ended
-      ? endedPartTest(p.ended, p.endedBy).trim()
-      : `Call it where a test has found it: \`if ${p.holder} != null { … }\`, or after \`precondition ${p.holder} != null\`.`),
-  "loom.nullable-receiver": (p: {
-    member: unknown;
-    recv: unknown;
-    ended?: unknown;
-    endedBy?: unknown;
-  }) =>
-    `'${p.member}' can't be read on '${p.recv}' — the receiver may be null and every backend emits a bare dereference.` +
-    (p.ended
-      ? endedNullTest(p.ended, p.endedBy)
-      : ` Guard it with a null test the read depends on: '<expr> != null ? <expr>${p.member} : …', ` +
-        `'<expr> != null && <expr>${p.member} …' or '<expr> == null || <expr>${p.member} …'.`),
-  "loom.nullable-receiver#with": (p: {
-    value: unknown;
-    recv: unknown;
-    ended?: unknown;
-    endedBy?: unknown;
-  }) =>
-    `'${p.value} with { … }' needs a value to start from, and '${p.value}' is '${p.recv}', which may be null.` +
-    (p.ended
-      ? endedNullTest(p.ended, p.endedBy)
-      : ` Guard it with a null test first, or build the value from its type.`),
   "loom.copy-not-a-value": (p: { value: unknown; actual: unknown }) =>
     `'with { … }' makes a changed copy of a value object or a payload record, and '${p.value}' is '${p.actual}'.`,
   "loom.copy-not-a-value#aggregate": (p: { value: unknown; actual: unknown }) =>
@@ -455,10 +407,6 @@ export const messages = {
     "Write out the fields to send, as in '{ street: \"b\", zip: h.addr.zip }'.",
   "loom.copy-duplicate-field": (p: { name: unknown }) =>
     `'with { … }' names the field '${p.name}' twice, and it can hold one value.`,
-  "loom.nullable-receiver#statement": (p: { where: unknown; name: unknown; use: unknown }) =>
-    `'${p.where}': '${p.name}' may be null (it is bound to a read that can find no row), so ` +
-    `'${p.use}' dereferences it unguarded on every backend.  Narrow it first: ` +
-    `'if let x = ${p.name} { … } else { … }'.`,
   "loom.ternary-condition": (p: { condT: unknown }) =>
     `Ternary condition must be of type 'bool', got '${p.condT}'.`,
   "loom.ternary-branches": (p: { thenT: unknown; elseT: unknown }) =>
@@ -479,7 +427,7 @@ export const messages = {
     positions: unknown;
     inline: unknown;
   }) =>
-    `'${p.name}' is a named union ('payload ${p.name} = A | B'); it cannot be ${p.position}. ` +
+    `'${p.name}' is a named union ('payload ${p.name} = A or B'); it cannot be ${p.position}. ` +
     `A named union may be named only as ${p.positions}. Where a value is one of the variants, ` +
     `write the inline union ('A or B') in a position that admits it: ${p.inline}.`,
   "loom.union-position#built-variant": (p: { owner: unknown; union: unknown }) =>
@@ -594,6 +542,18 @@ export const messages = {
     `'${p.name}' here resolves to the ${p.kind} '${p.name}', not the '${p.enumName}' case ` +
     `of the same name — the ${p.kind} shadows the enum case. Write '${p.enumName}.${p.name}' ` +
     `for the case, or rename the ${p.kind}.`,
+  // A bare role name beside `currentUser.role` that something nearer than the
+  // catalogue answers to.  A role has no longer spelling, so one is renamed.
+  "loom.compare-type-mismatch#role-shadowed": (p: {
+    op: unknown;
+    lt: unknown;
+    rt: unknown;
+    name: unknown;
+    kind: unknown;
+  }) =>
+    `Operator '${p.op}' cannot compare '${p.lt}' with '${p.rt}'. ` +
+    `'${p.name}' here is the ${p.kind} '${p.name}', which hides the role of the same name in ` +
+    `\`roles { }\`. Rename the ${p.kind} or the role.`,
   "loom.collection-field-unpersisted#nested-in-value-object-document": (p: {
     owner: unknown;
     ownerName: unknown;
