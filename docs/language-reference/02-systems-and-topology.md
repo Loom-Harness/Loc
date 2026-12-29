@@ -99,7 +99,7 @@ No generated tab on its own — what this chapter shows is how a context is *shi
 
 ### Foreign names
 
-Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. The enclosing context's declaration comes first, whatever its kind: a local `event Thing` is what `Thing` means there even where a sibling context declares a `valueObject Thing` (an `X id` is the exception: it takes a local aggregate or entity part, and otherwise refuses the foreign one with the qualified spelling to write). A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). A foreign type keeps its bare name in what the context generates, so a context cannot use `Directory.Addr` beside an `Addr` of its own, or beside another context's `Addr`, nor `Customers.Customer id` beside an aggregate `Customer` of its own (`loom.foreign-name-clash`): rename one. An event is matched by its context and name across contexts and deployables. Inside one context the generated code holds one event of a name, so the same code refuses an `on(e: …)` reactor or fold, or an event-triggered `create(e: …)`, whose foreign event shares its name with an event the context declares or with a subscribed event of a third context, and a `ui` that listens to two events of one name. A deployable holds one event of a name across everything it hosts, so it also refuses a hosted listener whose event shares its name with an event another hosted context declares or listens to, and a `ui` that listens through a backend where the name is another context's event. At system level, outside every context (a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
+Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. The enclosing context's declaration comes first, whatever its kind: a local `event Thing` is what `Thing` means there even where a sibling context declares a `valueObject Thing` (an `X id` is the exception: it takes a local aggregate or entity part, and otherwise refuses the foreign one with the qualified spelling to write). A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). A foreign enum, value object, id or event may share its name with one the context has itself ([Two declarations of one name](#two-declarations-of-one-name)). At system level, outside every context (a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
 
 ```ddd
 subdomain Sales {
@@ -134,6 +134,50 @@ Writing `customer: Customer id` inside `Orders` is refused:
 error loom.foreign-name-unqualified: 'Customer' is declared in context 'Customers', not in 'Orders'. Name it 'Customers.Customer'.
 ```
 
+#### Two declarations of one name
+
+A context may use `Billing.Kind` beside a `Kind` of its own, or beside `Archive.Kind`, and a deployable may host two contexts that each declare a `Kind`. That holds for enums, value objects, ids and events. Each reference keeps its own declaration, and the generated code gives the two different names:
+
+| Declaration | The generated name | In what is stored or sent |
+|---|---|---|
+| enum, value object | the first one is `Kind`, every other one `<Context>Kind` | the name is on the wire nowhere: only the OpenAPI component has it |
+| the id of an aggregate the deployable does not host | `<Context>OrderId`, beside a hosted aggregate `Order` | nowhere |
+| event | every one of them is `<Context>.<Event>` (the type `BillingPlaced`) | `Billing.Placed`, as the type of an outbox row, a dead letter, a live frame and a broker envelope |
+
+The first one is a declaration at the root of a file, then the hosted contexts in the order `contexts:` lists them, then what those reach in other contexts. So the order of `contexts:` decides a generated type name and an OpenAPI component name, and nothing else: [`ddd diff`](../tools.md#diff--is-this-change-compatible) reports such a rename as compatible.
+
+```ddd
+context Billing has handlers {
+  published enum Kind { draft, paid }
+  published event Placed { bill: Bill id, kind: Kind }
+}
+context Sales has handlers {
+  published enum Kind { quote, offer }
+  published event Placed { deal: Deal id, kind: Kind }
+  aggregate Deal has crud, is optimisticallyConcurrent { kind: Kind  billKind: Billing.Kind }
+}
+deployable api { platform: node  contexts: [Billing, Sales]  … }
+```
+
+```ts
+// api/sales/deal.ts
+  private _kind: SalesKind;
+  private _billKind: Kind;
+```
+
+- **A union's tag is the declared name.** `Billing.Total or string` answers `{ "type": "Total", … }` whatever the type is called in the code, and an event-sourced stream stores `Placed`. A union that would hold two members of one declared name is refused, naming both (`loom.union-duplicate-variant`).
+- **The prefixed name must be free.** Where `SalesKind` is declared too, the model is refused (`loom.foreign-name-clash`).
+- **An aggregate, workflow, handler, domain service or payload record keeps its bare name**, so two hosted ones of one name stay refused (`loom.hosted-type-name-collision`).
+- **Only node and React tell them apart.** A frozen target refuses the model (`loom.target-frozen-unsupported`).
+
+**Rows stored before the second event was declared** have the bare type `Placed`. The relay delivers such a row under its new name where only one event can be meant. Where both can be, it parks the row, and the log line `event_dead_lettered` names the event and the candidates. No context lists it as its dead letter, because the row does not say whose gate and masks apply. The operator does:
+
+```bash
+node dist/dead-letters.js list                                          # "event": "Placed", "one_of": ["Billing.Placed", "Sales.Placed"]
+node dist/dead-letters.js retry <id> --as=Billing.Placed --confirm
+node dist/dead-letters.js discard <id> --confirm
+```
+
 A `ui` is in no context. It names a context's value object by its bare name, in a type and in a builder, and with its context when two contexts declare the name:
 
 ```ddd
@@ -154,7 +198,8 @@ A frontend is generated against one backend and knows the types of the contexts 
 |---|---|
 | a type of a context its backend does not host | `loom.ui-type-not-served`. Host the context on that backend, or declare the type at the root |
 | a bare name two contexts declare | `loom.ambiguous-ui-type` in a type, `loom.ambiguous-value-object` in a builder; the message lists the spellings |
-| two types of one name, `Seats.Place` and `Shelves.Place` | `loom.foreign-name-clash`. Both would be `Place` in the frontend, so rename one |
+| two enums or value objects of one name, `Seats.Place` and `Shelves.Place` | legal; the frontend gives them the names of its backend |
+| two records, aggregates or projections of one name | `loom.foreign-name-clash`. Both would have that name in the frontend, so rename one |
 
 A component declared at the root is generated into every frontend, so its types are checked against each of them. An `X id` is a string in a frontend and may name any context's aggregate.
 
