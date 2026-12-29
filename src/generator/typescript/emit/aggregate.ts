@@ -1333,20 +1333,26 @@ function renderEntity(
             "create",
             `input: { ${esCreate.params
               .map((p) => `${p.name}: ${renderModuleType(p.type)}`)
-              .join("; ")} }`,
+              .join("; ")} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}`,
             e.name,
           ),
           `    const inst = ${newSelf(`${emptyShell(`id: ${T.Ids}.new${e.name}Id()`)}${trusted}`)};`,
-          `    inst._init(${esCreate.params.map((p) => `input.${p.name}`).join(", ")});`,
+          `    inst._init(${[
+            ...esCreate.params.map((p) => `input.${p.name}`),
+            ...(e.createUsesUser ? ["currentUser"] : []),
+          ].join(", ")});`,
           ...(checked
             ? [`    inst.${assertName}(${emitTrace ? JSON.stringify(esCreate.name) : ""});`]
             : []),
           `    return inst;`,
           `  }`,
           "",
-          `  private _init(${esCreate.params
-            .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderModuleType(p.type)}`)
-            .join(", ")}): void {`,
+          `  private _init(${[
+            ...esCreate.params.map(
+              (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderModuleType(p.type)}`,
+            ),
+            ...(e.createUsesUser ? [`currentUser: ${TT.User}`] : []),
+          ].join(", ")}): void {`,
           renderTsStatements(
             esCreate.statements,
             emitProvenance && e.functions,

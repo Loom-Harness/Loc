@@ -1,0 +1,52 @@
+// The `create` of an event-sourced aggregate reads its caller: the event it raises
+// carries the caller's tenant and name.
+system StreamCreateCaller {
+  user { id: string  tenantId: Org id }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+    context Sales has handlers, multitenancy {
+      event Opened { entry: Entry id  title: string  org: Directory.Org id  by: string }
+      aggregate Entry persistedAs: eventLog {
+        title: string
+        openedBy: string
+        create(title: string) {
+          emit Opened { entry: id, title: title, org: currentTenant, by: currentUser.id }
+        }
+        apply(e: Opened) { title := e.title  openedBy := e.by }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource salesLog { for: Sales, kind: eventLog, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesLog]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "the opening event names the caller" against d {
+    as { id: "sue", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    let e = ShopApi.createEntry(title: "first")
+    let read = ShopApi.getEntryById(id: e.id)
+    expect(read.title).toBe("first")
+    expect(read.openedBy).toBe("sue")
+    expect(ShopApi.listEntries().length).toBe(1)
+    expect(ShopApi.entryEvents(id: e.id).total).toBe(1)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Entry { plural: Entries }
+}
