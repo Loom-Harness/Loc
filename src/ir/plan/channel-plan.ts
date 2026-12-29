@@ -127,7 +127,9 @@ export function ephemeralOnlyEvents(contexts: readonly BoundedContextIR[]): Set<
   const durable = new Set(
     contexts.flatMap((c) => [...carriedKeys(c, (ch) => ch.retention !== "ephemeral")]),
   );
-  return new Set(contexts.flatMap((c) => [...carriedKeys(c)]).filter((key) => !durable.has(key)));
+  return new Set(
+    contexts.flatMap((c) => [...carriedKeys(c, () => true)]).filter((key) => !durable.has(key)),
+  );
 }
 
 /** The names, on this deployable, of the events its listeners hear.  One name is

@@ -110,7 +110,7 @@ export function deadLetterEvents(
     ctx.aggregates.some((a) => a.builtin && a.name === DEAD_LETTER) &&
     ctx.policyReadGates.some((g) => g.aggregate === DEAD_LETTER);
   if (!open) return new Set();
-  const delivered = contexts.flatMap((c) => [...listenedEvents(c), ...carriedKeys(c)]);
+  const delivered = contexts.flatMap((c) => [...listenedEvents(c), ...carriedKeys(c, () => true)]);
   const lossy = ephemeralOnlyEvents(contexts);
   return new Set(delivered.filter((key) => !lossy.has(key)));
 }

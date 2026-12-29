@@ -55,7 +55,7 @@ export function brokerBoundChannelsCarrying(
 
 /** Is the event `key` carried by a channel of the system? */
 function eventIsChannelCarried(sys: Pick<SystemIR, "subdomains">, key: string): boolean {
-  return sys.subdomains.some((s) => s.contexts.some((c) => carriedKeys(c).has(key)));
+  return sys.subdomains.some((s) => s.contexts.some((c) => carriedKeys(c, () => true).has(key)));
 }
 
 /** Where a timer's tick goes.  `consumers` are the backend deployables hosting

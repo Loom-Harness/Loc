@@ -57,11 +57,11 @@ export const listenedEvents = (ctx: BoundedContextIR): Set<string> =>
     ...(ctx.projections ?? []).flatMap((p) => p.handlers.map((h) => heardKey(h, ctx.name))),
   ]);
 
-/** The events `ctx`'s channels carry, by key.  A channel carries events of its
+/** The events the channels of `ctx` that `of` picks carry, by key.  A channel carries events of its
  *  own context only. */
 export const carriedKeys = (
   ctx: Pick<BoundedContextIR, "name" | "channels">,
-  of: (ch: BoundedContextIR["channels"][number]) => boolean = () => true,
+  of: (ch: BoundedContextIR["channels"][number]) => boolean,
 ): Set<string> =>
   new Set(
     (ctx.channels ?? []).filter(of).flatMap((ch) => ch.carries.map((e) => eventKey(ctx.name, e))),

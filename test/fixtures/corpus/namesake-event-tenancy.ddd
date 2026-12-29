@@ -21,7 +21,7 @@ system NamesakeEvents {
   subdomain Desk {
     tenancy using Org
     context Directory has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
       policy { write Org requires currentUser.isSystem }
       seed default raw {
         Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
@@ -29,9 +29,10 @@ system NamesakeEvents {
       }
     }
     context Plans has handlers, multitenancy {
-      aggregate Plan is optimisticallyConcurrent has crud {
+      aggregate Plan is optimisticallyConcurrent {
         title: string
         pay: int mask unless currentUser.role == hr
+        create(title: string, pay: int) { title := title  pay := pay }
         operation note() { emit PlanNoted { plan: id, title: title, pay: pay } }
       }
       published event PlanNoted {
@@ -63,7 +64,10 @@ system NamesakeEvents {
         text: string
         on(e: News.Posted) by e.post { title := e.title  text := e.text }
       }
-      aggregate FollowUp is tenantOwned, optimisticallyConcurrent has crud { title: string }
+      aggregate FollowUp is tenantOwned, optimisticallyConcurrent {
+        title: string
+        create(title: string) { title := title }
+      }
       workflow follow {
         on(e: Plans.PlanNoted) { send CreateFollowUp { title: e.title } }
       }
@@ -98,6 +102,8 @@ system NamesakeEvents {
     expect(DeskApi.listPlanNotes().items.length).toBe(0)
     expect(DeskApi.getPlanNotes(key: plan.id)).toThrow(404)
     expect(DeskApi.listFollowUps().items.length).toBe(0)
+    expect(DeskApi.getPlanById(id: plan.id)).toThrow(404)
+    expect(DeskApi.notePlan(id: plan.id)).toThrow(404)
   }
 
   test e2e "a shared event stays shared and open beside a tenant's masked namesake" against d {

@@ -112,6 +112,40 @@
     },
     {
       "seq": 9,
+      "method": "GET",
+      "path": "/api/plans/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}",
+        "params": {
+          "type": "Plans.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/plans/{id}/note",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/note",
+        "params": {
+          "type": "Plans.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
       "method": "POST",
       "path": "/api/posts",
       "status": 201,
@@ -120,36 +154,36 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 12,
       "method": "POST",
       "path": "/api/posts/{id}/publish",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 11,
-      "method": "GET",
-      "path": "/api/projections/post_notes/{id}",
-      "status": 200,
-      "body": {
-        "post": "<uuid>",
-        "text": "open",
-        "title": "news"
-      }
-    },
-    {
-      "seq": 12,
-      "method": "GET",
-      "path": "/api/projections/post_notes/{id}",
-      "status": 200,
-      "body": {
-        "post": "<uuid>",
-        "text": "open",
-        "title": "news"
-      }
-    },
-    {
       "seq": 13,
+      "method": "GET",
+      "path": "/api/projections/post_notes/{id}",
+      "status": 200,
+      "body": {
+        "post": "<uuid>",
+        "text": "open",
+        "title": "news"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/projections/post_notes/{id}",
+      "status": 200,
+      "body": {
+        "post": "<uuid>",
+        "text": "open",
+        "title": "news"
+      }
+    },
+    {
+      "seq": 15,
       "method": "GET",
       "path": "/api/projections/post_notes",
       "status": 200,
@@ -168,7 +202,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 16,
       "method": "PATCH",
       "path": "/api/plans",
       "status": 405,
@@ -182,7 +216,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 17,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -196,7 +230,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 18,
       "method": "POST",
       "path": "/api/plans",
       "status": 400,
@@ -210,7 +244,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 19,
       "method": "GET",
       "path": "/api/projections/plan_notes/{id}",
       "status": 404,
@@ -224,7 +258,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 20,
       "method": "GET",
       "path": "/api/projections/post_notes/{id}",
       "status": 404,
@@ -238,7 +272,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 21,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -252,7 +286,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 22,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -263,41 +297,41 @@
       }
     },
     {
-      "seq": 21,
-      "method": "POST",
-      "path": "/api/plans/{id}/note",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Plan {id} not found",
-        "instance": "/api/plans/{id}/note",
-        "params": {
-          "type": "Plans.Plan"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 22,
-      "method": "POST",
-      "path": "/api/plans/{id}/note",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Plan {id} not found",
-        "instance": "/api/plans/{id}/note",
-        "params": {
-          "type": "Plans.Plan"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 23,
+      "method": "POST",
+      "path": "/api/plans/{id}/note",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/note",
+        "params": {
+          "type": "Plans.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/plans/{id}/note",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/note",
+        "params": {
+          "type": "Plans.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
       "method": "POST",
       "path": "/api/plans/{id}/note",
       "status": 404,
