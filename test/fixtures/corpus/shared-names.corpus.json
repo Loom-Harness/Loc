@@ -13,7 +13,7 @@
   "note": "a frozen target gives a name to one declaration only",
   "typing": {
     "unknown{unresolved-name}": {
-      "n": 4,
+      "n": 2,
       "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"
     }
   },

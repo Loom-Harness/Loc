@@ -360,7 +360,11 @@ function validateLoomModelIn(
   // …and the model root's type names across kinds (value object / enum /
   // payload), wherever each file declares them.
   validateRootTypeNames(loom, diags);
-  validateContextRootNames(loom, diags);
+  // It compares the names themselves, of the model's root and of each context.
+  validateContextRootNames(
+    { ...loom, systems: loom.systems.map((s) => refuseTenancyRead(withDeclaredNames(s))) },
+    diags,
+  );
   // Several tenancies: what may not cross from one to another.  Until nothing
   // does, a tenancy's view is not a complete system, and the checks below that
   // read one would report what the crossing causes.

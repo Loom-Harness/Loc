@@ -7758,4 +7758,44 @@ describe("the generic code `loom.unknown` reaches no user", () => {
       ).toEqual([]);
     });
   }
+
+  // A check that compares or looks up a declaration's name must not lose its
+  // defect because another context, hosted nowhere, declares the name too: the
+  // validator then sees both under names of its own (`withUniqueNames`).
+  describe("an unrelated context's namesakes hide no defect", () => {
+    for (const [code, source] of Object.entries(ALL_FIXTURES)) {
+      const model = withNamesakes(source);
+      if (model === undefined || code in NAMESAKES_CHANGE) continue;
+      it(`${code} still fires`, async () => {
+        const read = code.startsWith("loom.version-") ? api.validate : validate;
+        const { diagnostics } = await read(model, FIXTURE_HOST_OPTIONS[code]);
+        expect(diagnostics.map((d) => d.code)).toContain(code);
+      });
+    }
+  });
 });
+
+/** The fixtures a namesake in another context turns into another model. */
+const NAMESAKES_CHANGE: Readonly<Record<string, string>> = {
+  "loom.timer-tenant-read": "a timer names its event at system level, where two are ambiguous",
+  "loom.ui-type-not-served": "a ui names the type bare, so two of it are `loom.ambiguous-ui-type`",
+};
+
+/** `source` with a context, hosted nowhere, that declares a namesake of each enum,
+ *  value object and event in it; undefined where it declares none. */
+function withNamesakes(source: string): string | undefined {
+  const kinds = new Map<string, string>();
+  for (const [, kind, name] of source.matchAll(/\b(enum|event|valueObject)\s+([A-Za-z]\w*)\s*[{]/g))
+    if (!kinds.has(name!)) kinds.set(name!, kind!);
+  if (kinds.size === 0) return undefined;
+  const namesakes = [...kinds].map(([name, kind]) =>
+    kind === "enum"
+      ? `published enum ${name} { zzOne, zzTwo }`
+      : `published ${kind} ${name} { zz: int }`,
+  );
+  const context = `context ZzNames { ${namesakes.join("  ")} }`;
+  const system = /\bsystem\s+\w+\s*\{/.exec(source);
+  if (!system) return `${source}\n${context}\n`;
+  const at = system.index + system[0].length;
+  return `${source.slice(0, at)} subdomain ZzSub { ${context} } ${source.slice(at)}`;
+}
