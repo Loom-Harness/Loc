@@ -835,13 +835,14 @@ function isPart(e: AggregateIR | EntityPartIR): e is EntityPartIR {
   return !("operations" in e);
 }
 
-export function serializeField(t: TypeIR, accessor: string, ctx: EnrichedBoundedContextIR): string {
+export function serializeField(t: TypeIR, accessor: string, ctx: BoundedContextIR): string {
   if (t.kind === "optional") {
     return `(${accessor} == null ? null : ${serializeField(t.inner, accessor, ctx)})`;
   }
   if (t.kind === "primitive") {
+    // The size holds in JSON as in a column; it is JSON that would not check it.
+    if (t.name === "money") return tsExact(sizeOf(t), "repo-write", accessor);
     // JSON has no form for a number that is not finite, so it is refused.
-    if (t.name === "money") return `${T.finite}(${accessor}).toString()`;
     if (t.name === "decimal") return `${T.finite}(${accessor})`;
     if (t.name === "datetime") return `${accessor}.toISOString()`;
     if (t.name === "long") return numericEncode(TS_NUMERIC, "long", "dto-map", accessor);

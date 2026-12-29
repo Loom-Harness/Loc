@@ -397,7 +397,24 @@ A value of up to 15 digits is exact in a JSON number, so it is sent as one; a lo
 
 **Input is never rounded.** A request value with more decimals than `s`, or more digits before the point than `p - s`, is a 422 at its field. The same holds for `money`: `"1.23456"` is refused.
 
-**A computed value is rounded once, where it is stored or sent**, half-even to `s` decimals. In between it keeps every digit. A result too large for its column is a 422 and nothing is stored.
+**A computed value is rounded once, where it is stored or sent**, half-even to `s` decimals. In between it keeps every digit. A result too large for its size is a 422 (`problem.arithmetic-overflow`) and nothing is stored. The size is checked where the value is written, so it holds alike in a column, a document, an embedded part, a list, a value object, an event stream and a parked delivery. The same check holds for `money`; an `int` and a `long` are checked by the arithmetic itself.
+
+**A read answers no number outside its declared size.** A sum can outgrow the size of what it adds up, and a JSON number would lose its last digits there. So the read fails with an error that names the field, and a sum is declared with a larger size:
+
+```ddd
+projection EntrySum {
+  amount: decimal(20, 2)            // the entries are decimal(15, 2)
+  from Entry as e
+  select amount = sum(e.amount)
+}
+```
+
+```ts
+// node — an answer's encoder
+amount: sentExact(new Decimal(row.amount ?? 0), 20, 2, "amount"),
+```
+
+A query parameter of a size that is a number on the wire takes any JSON number, `1e-7` included.
 
 **Any two exact decimals mix.** Each is assignable to every other, `money` included, and `+ - * /` between them is exact — see [Arithmetic](05-expressions.md#arithmetic--widening). An `int`, a `long` or a bare `decimal` multiplies and divides one (`fx * qty`), and joins in otherwise through a conversion: `fx + money(loose)`. `fx + loose` and `fx: loose` are refused. A numeric literal takes the type of its place digit for digit. A literal past 2^53 is written with a point (`12345678901234567.0`), since a whole-number literal is an `int` or a `long`.
 

@@ -1820,8 +1820,8 @@ function coerceAggregate(sel: AggregateSelect, expr: string, usingMikro: boolean
   // `Decimal` (not `Number`) because money can exceed float64's exact range.
   if (c.isMoney) {
     return c.optional
-      ? `${expr} == null ? null : ${tsExact(sizeOf(sel.type), "projection-read", expr)}`
-      : tsExact(sizeOf(sel.type), "projection-read", `${expr} ?? 0`);
+      ? `${expr} == null ? null : ${tsExact(sizeOf(sel.type), "projection-read", expr, sel.field)}`
+      : tsExact(sizeOf(sel.type), "projection-read", `${expr} ?? 0`, sel.field);
   }
   return c.optional ? `${expr} == null ? null : Number(${expr})` : `Number(${expr} ?? 0)`;
 }

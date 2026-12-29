@@ -7,6 +7,7 @@ import { LogEvents } from "../../../../generator/_obs/log-events.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../../generator/typescript/emit/mikroorm.js";
 import { authModule, barrel } from "../../../../generator/typescript/layout.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
+import { serializeField } from "../../../../generator/typescript/repository-document-builder.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
@@ -24,6 +25,7 @@ import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
 import type { SystemTables } from "../../../../ir/plan/system-tables.js";
 import type { BoundedContextIR, ExprIR, SystemIR, TypeIR } from "../../../../ir/types/loom-ir.js";
+import { findValueObjectInScope } from "../../../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../../../ir/util/walk.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,
@@ -147,28 +149,54 @@ function outboxPurgeStep(del: string): string[] {
   ];
 }
 
-/** Whether a durable event can hold a number that is not finite: a `decimal` or a
- *  `money`, on its own or in a list or value object. */
-function durableEventsHoldFractions(
+/** Whether a value of `t` holds a `decimal` or a `money`, on its own or in a list or
+ *  value object. */
+function holdsFractions(
+  t: TypeIR,
+  ctx: BoundedContextIR,
+  entered: readonly string[] = [],
+): boolean {
+  if (t.kind === "optional") return holdsFractions(t.inner, ctx, entered);
+  if (t.kind === "array") return holdsFractions(t.element, ctx, entered);
+  if (t.kind === "primitive") return t.name === "decimal" || t.name === "money";
+  if (t.kind !== "valueobject" || entered.includes(t.name)) return false;
+  const object = findValueObjectInScope(ctx, t.name);
+  return !!object?.fields.some((f) => holdsFractions(f.type, ctx, [...entered, t.name]));
+}
+
+/** `storedEvent(event)`: the durable events whose numbers a row holds in their declared
+ *  size, as a column would.  Undefined when no durable event has one. */
+function storedEventFn(
   durable: ReadonlySet<string>,
   contexts: readonly BoundedContextIR[],
-): boolean {
-  const valueObjects = contexts.flatMap((c) => c.valueObjects);
-  const entered = new Set<string>();
-  const inside = (t: TypeIR): TypeIR => {
-    const held = "inner" in t ? t.inner : "element" in t ? t.element : undefined;
-    return held ? inside(held) : t;
-  };
-  const holds = (type: TypeIR): boolean => {
-    const t = inside(type);
-    if (t.kind === "primitive") return t.name === "decimal" || t.name === "money";
-    if (t.kind !== "valueobject" || entered.has(t.name)) return false;
-    entered.add(t.name);
-    return valueObjects.some((v) => v.name === t.name && v.fields.some((f) => holds(f.type)));
-  };
-  return contexts.some((c) =>
-    c.events.some((e) => durable.has(e.name) && e.fields.some((f) => holds(f.type))),
-  );
+): string[] | undefined {
+  const cases = new Map<string, string>();
+  for (const c of contexts)
+    for (const e of c.events) {
+      if (!durable.has(e.name) || cases.has(e.name)) continue;
+      const fields = e.fields
+        .filter((f) => holdsFractions(f.type, c))
+        .map((f) => {
+          const type: TypeIR = f.optional ? { kind: "optional", inner: f.type } : f.type;
+          return `${f.name}: ${serializeField(type, `event.${f.name}`, c)}`;
+        });
+      if (fields.length > 0)
+        cases.set(
+          e.name,
+          `    case ${JSON.stringify(e.name)}: return { ...event, ${fields.join(", ")} };`,
+        );
+    }
+  if (cases.size === 0) return undefined;
+  return [
+    `/** \`event\` as its row keeps it: a number is stored in its declared size, and one that`,
+    ` *  does not fit is refused while the write is open. */`,
+    `function storedEvent(event: ${TT.Events}.DomainEvent): object {`,
+    `  switch (event.type) {`,
+    ...[...cases.values()],
+    `    default: return event;`,
+    `  }`,
+    `}`,
+  ];
 }
 
 /** Transactional-outbox tier (docs/channels.md): events carried
@@ -216,9 +244,8 @@ export function emitOutboxMachinery(
     shared.length === 0
       ? raised
       : `(${JSON.stringify(shared)}.includes(event.type) ? ${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(${raised}) : ${raised})`;
-  // Checked while the write is open, so the caller of an event that cannot be
-  // stored is refused.
-  const event = durableEventsHoldFractions(durable, contexts) ? `${T.storable}(event)` : "event";
+  const stored = storedEventFn(durable, contexts);
+  const event = stored ? "storedEvent(event)" : "event";
   const captured = carriesOrigin
     ? `{ ...${event}, ${DELIVERY_ENVELOPE.originKey}: ${originOf} }`
     : event;
@@ -245,6 +272,7 @@ export function emitOutboxMachinery(
   // value objects come back as their wire form, so each durable event is
   // revived to its declared field types before a listener sees it.
   const declared = [...new Set(contexts.flatMap((c) => c.events.map((e) => e.name)))].sort();
+  if (stored) out.push(...stored);
   out.push(
     ...storedEventChecks([...new Set([...declared, ...durable])].sort()),
     `function reviveRelayed(type: string, payload: Record<string, unknown>): Record<string, unknown> {`,

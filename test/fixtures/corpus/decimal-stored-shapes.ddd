@@ -1,0 +1,144 @@
+// A number is stored in its declared size wherever it is stored (docs/language-reference/
+// 04-type-system.md → "Exact decimals"): in a column, a document, an embedded part, a
+// list, a value object, an event stream and a parked delivery.  A computed one is rounded
+// there, and one that does not fit is a 422 and stores nothing.  A read answers no number
+// outside its declared size.
+system DecimalStoredShapes {
+  subdomain Core {
+    context Work has handlers {
+      valueObject Size { width: decimal(5, 2)  price: money }
+      aggregate Sheet is optimisticallyConcurrent {
+        p: decimal(5, 2)
+        m: money = 1
+        i: int = 1
+        l: long = 1
+        size: Size?
+        sizes: decimal(5, 2)[]
+        contains pieces: Piece[]
+        entity Piece { q: decimal(5, 2) }
+        create(p: decimal(5, 2)) { p := p  sizes := [] }
+        operation scale(by: decimal(9, 4)) { p := p * by }
+        operation raise(by: money) { m := m * by * by }
+        operation count(by: int) { i := i * by }
+        operation total(by: long) { l := l * by }
+        operation measure(by: decimal(9, 4)) { size := Size { width: p * by, price: m } }
+        operation extend(by: decimal(9, 4)) { sizes += p * by }
+        operation cut(by: decimal(9, 4)) { pieces += Piece { q: p * by } }
+      }
+      aggregate Crate is optimisticallyConcurrent {
+        p: decimal(5, 2)
+        contains boards: Plank[]
+        entity Plank { q: decimal(5, 2) }
+        create(p: decimal(5, 2)) { p := p }
+        operation cut(by: decimal(9, 4)) { boards += Plank { q: p * by } }
+      }
+      aggregate Reel persistedAs: eventLog {
+        p: decimal(5, 2)
+        create(p: decimal(5, 2)) { emit Wound { reel: id, p: p } }
+        operation scale(by: decimal(9, 4)) { emit Scaled { reel: id, p: p * by } }
+        apply(e: Wound) { p := e.p }
+        apply(e: Scaled) { p := e.p }
+      }
+      event Wound { reel: Reel id  p: decimal(5, 2) }
+      event Scaled { reel: Reel id  p: decimal(5, 2) }
+
+      // Parked in the outbox until its listener has run.
+      aggregate Tally is optimisticallyConcurrent {
+        p: decimal(5, 2)
+        create(p: decimal(5, 2)) { p := p }
+        operation tell(by: decimal(9, 4)) { emit Told { tally: id, share: p * by } }
+      }
+      event Told { tally: Tally id  share: decimal(5, 2) }
+      channel Tales { carries: Told  delivery: queue  retention: work }
+      projection Heard key: tally {
+        tally: Tally id
+        share: decimal(5, 2)
+        on(e: Told) { share := e.share }
+      }
+
+      aggregate Entry is optimisticallyConcurrent {
+        amount: decimal(15, 2)
+        create(amount: decimal(15, 2)) { amount := amount }
+      }
+      // The sum outgrows the first size and not the second.
+      projection EntrySum {
+        amount: decimal(15, 2)
+        from Entry as e
+        select amount = sum(e.amount)
+      }
+      projection EntrySumWide {
+        amount: decimal(20, 2)
+        from Entry as e
+        select amount = sum(e.amount)
+      }
+      criterion Tiny(limit: decimal(10, 8)) of Entry = amount > limit
+      query EntriesOver { limit: decimal(10, 8) }
+      queryHandler EntriesOver(q: EntriesOver): int { return Entry.all(Tiny(q.limit)).count() }
+    }
+  }
+  api WorkApi has routes(of: Core) {
+    route GET "/entries-over" send Work.EntriesOver
+  }
+  storage primary { type: postgres }
+  resource state { for: Work, kind: state, use: primary, shape: { Sheet: document, Crate: embedded } }
+  resource log { for: Work, kind: eventLog, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Work]
+    dataSources: [state, log]
+    serves: WorkApi
+    port: 4000
+  }
+
+  test e2e "a document holds no number outside its size" against d {
+    let s = WorkApi.createSheet(p: 500)
+    expect(WorkApi.scaleSheet(id: s.id, by: 3)).toThrow(422)
+    expect(WorkApi.raiseSheet(id: s.id, by: "900000000.0")).toThrow(422)
+    WorkApi.totalSheet(id: s.id, by: 9000000000000000)
+    expect(WorkApi.totalSheet(id: s.id, by: 9000000000000000)).toThrow(422)
+    WorkApi.countSheet(id: s.id, by: 2000000000)
+    expect(WorkApi.countSheet(id: s.id, by: 2)).toThrow(422)
+    expect(WorkApi.measureSheet(id: s.id, by: 3)).toThrow(422)
+    expect(WorkApi.extendSheet(id: s.id, by: 3)).toThrow(422)
+    expect(WorkApi.cutSheet(id: s.id, by: 3)).toThrow(422)
+    expect(WorkApi.getSheetById(id: s.id).p).toBe(500)
+    WorkApi.scaleSheet(id: s.id, by: 0.0001)
+    WorkApi.extendSheet(id: s.id, by: 0.5)
+    WorkApi.cutSheet(id: s.id, by: 0.5)
+    WorkApi.measureSheet(id: s.id, by: 0.5)
+    expect(WorkApi.getSheetById(id: s.id).p).toBe(0.05)
+  }
+
+  test e2e "nor does an embedded part, a stream or a parked delivery" against d {
+    let c = WorkApi.createCrate(p: 500)
+    expect(WorkApi.cutCrate(id: c.id, by: 3)).toThrow(422)
+    WorkApi.cutCrate(id: c.id, by: 1.5)
+    expect(WorkApi.getCrateById(id: c.id).boards.count()).toBe(1)
+    let r = WorkApi.createReel(p: 500)
+    expect(WorkApi.scaleReel(id: r.id, by: 3)).toThrow(422)
+    WorkApi.scaleReel(id: r.id, by: 1.5)
+    expect(WorkApi.getReelById(id: r.id).p).toBe(750)
+    let t = WorkApi.createTally(p: 500)
+    expect(WorkApi.tellTally(id: t.id, by: 3)).toThrow(422)
+    WorkApi.tellTally(id: t.id, by: 0.3333)
+    settle
+    expect(WorkApi.getHeard(key: t.id).share).toBe(166.65)
+  }
+
+  test e2e "a read answers no number outside its declared size" against d {
+    WorkApi.createEntry(amount: 9999999999999.99)
+    expect(WorkApi.entriesOver(limit: 0.0000001)).toBe(1)
+    expect(WorkApi.getEntrySum().amount).toBe(9999999999999.99)
+    WorkApi.createEntry(amount: 9999999999999.99)
+    expect(WorkApi.getEntrySumWide().amount).toBe("19999999999999.98")
+    expect(WorkApi.getEntrySum()).toThrow(500)
+  }
+}
+
+language Domain {
+  term Sheet { plural: Sheets }
+  term Crate { plural: Crates }
+  term Reel { plural: Reels }
+  term Tally { plural: Tallies }
+  term Entry { plural: Entries }
+}

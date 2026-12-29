@@ -62,17 +62,22 @@ type ExactBoundary = "repo-read" | "find-param" | "dto-map" | "repo-write" | "pr
  *     becomes a `Decimal`; the driver reads `numeric` as a string, so nothing is
  *     lost on the way.
  *   - `dto-map`: the FIXED wire scale (RS-12), because decimal.js drops trailing
- *     zeros; a size a JSON number carries exactly crosses as one.
+ *     zeros; a size a JSON number carries exactly crosses as one.  A value outside the
+ *     declared size is an error of the read that names `field`: a JSON number would
+ *     lose its last digits.
  *   - `repo-write`: rounded half-even to the column's scale, and refused when the
  *     column cannot hold it (`renderStoredNumbers`).
  *   - `projection-read`: a raw driver value, wrapped first, then as `dto-map`, so an
  *     aggregate read spells an amount as the row read does. */
-export function tsExact(size: DecimalSize, boundary: ExactBoundary, e: string): string {
+export function tsExact(
+  size: DecimalSize,
+  boundary: ExactBoundary,
+  e: string,
+  field: string = fieldLabel(e),
+): string {
   const { precision, scale } = size;
   const wire = (d: string): string =>
-    isNumberSized(size)
-      ? `${d}.toDecimalPlaces(${scale}, ${T.Decimal}.ROUND_HALF_EVEN).toNumber()`
-      : `${d}.toFixed(${scale}, ${T.Decimal}.ROUND_HALF_EVEN)`;
+    `${isNumberSized(size) ? T.sentNumber : T.sentExact}(${d}, ${precision}, ${scale}, ${JSON.stringify(field)})`;
   switch (boundary) {
     case "repo-read":
     case "find-param":
@@ -86,6 +91,14 @@ export function tsExact(size: DecimalSize, boundary: ExactBoundary, e: string): 
         ? `${T.storedMoney}(${e})`
         : `${T.storedExact}(${e}, ${precision}, ${scale})`;
   }
+}
+
+/** How an error names the value the expression `e` reads: its path behind the root, inside
+ *  `within` where `e` is an element of that list. */
+export function fieldLabel(e: string, within?: string): string {
+  const path = /^\w+\.([\w.!]+)$/.exec(e)?.[1]?.replaceAll("!", "");
+  if (within === undefined) return path ?? (/^\w+$/.test(e) ? e : "value");
+  return path === undefined ? within : `${within}.${path}`;
 }
 
 /** The digits of a number or a `Decimal`, never in exponent form. */
@@ -177,20 +190,23 @@ export function renderStoredNumbers(used: ReadonlySet<string>): string {
       `  return rounded.toFixed(${MONEY_SIZE.scale});`,
       "}",
     ],
-    used.has("storable") && [
+    (used.has("sentExact") || used.has("sentNumber")) && [
       "",
-      "/** `event`, refused when a number in it is not finite: JSON would keep `null` for it. */",
-      "export function storable<E extends object>(event: E): E {",
-      "  const check = (value: unknown): void => {",
-      '    if (typeof value === "number") finite(value);',
-      '    else if (typeof value === "object" && value !== null) {',
-      '      if ("isFinite" in value) finite(value as { isFinite(): boolean });',
-      "      else for (const held of Object.values(value)) check(held);",
-      "    }",
-      "  };",
-      "  check(event);",
-      "  return event;",
+      "/** The text an answer gives `value` as: rounded half-even to `scale`.  A value outside its",
+      " *  declared size is an error of the read, and a larger size is what the field needs. */",
+      `export function sentExact(value: ${T.Decimal}, precision: number, scale: number, field: string): string {`,
+      `  const rounded = value.toDecimalPlaces(scale, ${T.Decimal}.ROUND_HALF_EVEN);`,
+      "  if (!rounded.isFinite() || rounded.abs().gte(`1e${precision - scale}`)) {",
+      "    throw new Error(`field '${field}': ${value.toString()} is outside its declared size (${precision} digits, ${scale} behind the point); declare a larger size`);",
+      "  }",
+      "  return rounded.toFixed(scale);",
       "}",
+    ],
+    used.has("sentNumber") && [
+      "",
+      "/** `sentExact` for a size a JSON number holds exactly. */",
+      `export const sentNumber = (value: ${T.Decimal}, precision: number, scale: number, field: string): number =>`,
+      "  Number(sentExact(value, precision, scale, field));",
     ],
     "",
   );
