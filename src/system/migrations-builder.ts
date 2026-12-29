@@ -169,7 +169,12 @@ import {
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
 import { fieldTableName } from "../util/storage-names.js";
 import { callerCopyRenames } from "./caller-copy-renames.js";
-import { type PendingRename, pendingRenames, renameKey } from "./declared-renames.js";
+import {
+  type PendingRename,
+  pendingRenames,
+  renamedColumn,
+  renameKey,
+} from "./declared-renames.js";
 import { systemForSchema } from "./deployable-view.js";
 import {
   enumJsonPlaces,
@@ -5135,11 +5140,6 @@ function resolveRenames(
     if (!ctx) continue; // aggregate's context is in another module
     const agg = ctx.aggregates.find((a) => a.name === ri.aggregate);
     if (!agg) continue;
-    // Either name is a field of the model: the new one, or, in a step a later one
-    // has undone, the old.  Of a field that is gone only its name is left.
-    const field = agg.fields.find((f) => f.name === ri.to || f.name === ri.from);
-    const column = (name: string) =>
-      field ? columnOf({ name, type: field.type }) : valueColumn(name);
     out.push({
       // A TPH concrete owns NO table of its own — its columns live on the TPH
       // root's shared table.  Route through `tableOwnerName` (as resolveBackfills
@@ -5149,8 +5149,8 @@ function resolveRenames(
       // declared rename would silently degrade to a drop+add (data loss).
       table: aggregateTableName(agg, ctx.aggregates),
       schema: schemaOf(agg, ctx),
-      from: column(ri.from),
-      to: column(ri.to),
+      from: renamedColumn(agg, ri, ri.from),
+      to: renamedColumn(agg, ri, ri.to),
       fromField: ri.from,
       toField: ri.to,
       ...(ri.kept ? { kept: true as const } : {}),
@@ -5161,8 +5161,8 @@ function resolveRenames(
       out.push({
         table: aggregateTableName(agg, ctx.aggregates),
         schema: schemaOf(agg, ctx),
-        from: `${snake(ri.from)}_provenance`,
-        to: `${snake(ri.to)}_provenance`,
+        from: `${valueColumn(ri.from)}_provenance`,
+        to: `${valueColumn(ri.to)}_provenance`,
         kept: true,
       });
     }

@@ -6,7 +6,7 @@ import type {
   TableRenameIntentIR,
 } from "../ir/types/loom-ir.js";
 import type { SchemaSnapshot, TableShape } from "../ir/types/migrations-ir.js";
-import { snake } from "../util/naming.js";
+import { columnOf, valueColumn } from "../ir/util/column-name.js";
 import type { RecordedColumnRename } from "./snapshot.js";
 
 // ---------------------------------------------------------------------------
@@ -54,6 +54,21 @@ export interface RenameEnv {
 export const renameKey = (r: RenameIntentIR, aggregate: string): string =>
   `${r.migration}#rename:${aggregate}.${r.from}->${r.to}`;
 
+/** The column a declared rename of `agg` moves under `name`, its old, new or a
+ *  passing name.  The value has one type on the way, that of the field it ends
+ *  in: a field declared again under the old name says nothing of it.  Only the
+ *  old name is a field where a later step has undone this one, and of a field
+ *  that is gone only its name is left. */
+export function renamedColumn(
+  agg: Pick<AggregateIR, "fields">,
+  r: Pick<RenameIntentIR, "from" | "to">,
+  name: string,
+): string {
+  const field =
+    agg.fields.find((f) => f.name === r.to) ?? agg.fields.find((f) => f.name === r.from);
+  return field ? columnOf({ name, type: field.type }) : valueColumn(name);
+}
+
 /** The declared renames still to be made, and the ledger keys of the ones that
  *  are settled once this generation is recorded. */
 export function pendingRenames(
@@ -74,10 +89,11 @@ export function pendingRenames(
     const was = env.before(place);
     const find = (s: SchemaSnapshot | null, at: typeof place): TableShape | undefined =>
       s?.tables.find((t) => t.name === at.name && t.schema === at.schema);
+    const column = (name: string): string => renamedColumn(agg, r, name);
     const live = (name: string): boolean =>
-      agg.fields.some((f) => f.name === name) || holdsColumn(find(env.next, place), name);
+      agg.fields.some((f) => f.name === name) || holdsColumn(find(env.next, place), column(name));
     const stored = (name: string): boolean =>
-      holdsColumn(find(env.baseline, was), name) ||
+      holdsColumn(find(env.baseline, was), column(name)) ||
       (env.baseline?.storedJson ?? []).some(
         (j) =>
           j.table === was.name &&
@@ -96,7 +112,10 @@ export function pendingRenames(
     const settled =
       formerNames(r, env.tableRenameIntents).some((name) => ledger.has(renameKey(r, name))) ||
       env.recorded.some(
-        (d) => d.table === was.name && d.schema === was.schema && recordedBy(d, r, intents, hops),
+        (d) =>
+          d.table === was.name &&
+          d.schema === was.schema &&
+          recordedBy(d, r, intents, hops, column),
       );
     if (settled || env.baseline === null || hops.some(live) || (stored(r.to) && !stored(r.from))) {
       settledKeys.push(renameKey(r, r.aggregate));
@@ -120,10 +139,9 @@ export function pendingRenames(
   return { pending, settled: settledKeys };
 }
 
-/** Whether `table` stores the field `name`: in its column, or — a value object
- *  — in one column per leaf. */
-function holdsColumn(table: TableShape | undefined, name: string): boolean {
-  const column = snake(name);
+/** Whether `table` stores the field of `column`: in that column, or — a value
+ *  object — in one column per leaf. */
+function holdsColumn(table: TableShape | undefined, column: string): boolean {
   return table?.columns.some((c) => c.name === column || c.voGroup === column) ?? false;
 }
 
@@ -134,6 +152,7 @@ function recordedBy(
   r: RenameIntentIR,
   intents: readonly RenameIntentIR[],
   hops: readonly string[],
+  column: (name: string) => string,
 ): boolean {
   // The names a value reaches `r.from` through, `r.from` first.
   const origins = [r.from];
@@ -149,7 +168,7 @@ function recordedBy(
     origins.push(earlier.from);
   }
   return origins.some((from) =>
-    hops.some((to) => from !== to && renames(d, snake(from), snake(to))),
+    hops.some((to) => from !== to && renames(d, column(from), column(to))),
   );
 }
 
@@ -181,7 +200,7 @@ function sharers(
   env: RenameEnv,
 ): string[] {
   const table = env.tableOf(agg, ctx).name;
-  const column = snake(r.from);
+  const column = renamedColumn(agg, r, r.from);
   const extendsStepOwner = (a: AggregateIR | undefined): boolean =>
     a?.extendsAggregate !== undefined &&
     (a.extendsAggregate === agg.name ||
@@ -192,7 +211,7 @@ function sharers(
         a.name !== agg.name &&
         env.tableOf(a, ctx).name === table &&
         !extendsStepOwner(a) &&
-        a.fields.some((f) => column === snake(f.name) || column.startsWith(`${snake(f.name)}_`)) &&
+        a.fields.some((f) => column === columnOf(f) || column.startsWith(`${columnOf(f)}_`)) &&
         !intents.some(
           (o) =>
             o.context === r.context && o.aggregate === a.name && o.from === r.from && o.to === r.to,

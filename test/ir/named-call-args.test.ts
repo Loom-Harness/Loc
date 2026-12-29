@@ -98,6 +98,8 @@ const CASES: readonly (readonly [Slot, string])[] = [
   ["op", "n := this.g(#)"],
   ["op", "n := coin.worth(#)"],
   ["op", "n := lines.sum(l => l.worth(#))"],
+  ["op", "for l in lines { n := l.worth(#) }"],
+  ["member", "operation one(line: Line id) { let l = lines.get(line)  n := l.worth(#) }"],
   ["op", "n := top(#)"],
   ["op", "let r = Svc.s(#)"],
   ["op", "Svc.s(#)"],
@@ -219,7 +221,10 @@ describe("a callee that takes its arguments by position refuses a name", () => {
     expect((await read(slot, text, "zz: ")).codes).toEqual(["loom.call-arg-unknown"]);
   });
 
-  it("admits `id:` on a read by id", async () => {
+  it("admits `id:` on a read by id, a part's too", async () => {
     expect((await read("handler", "let r = Order.get(id: c.order)", "")).errors).toEqual([]);
+    const part = (arg: string) => `operation one(line: Line id) { let l = lines.get(${arg}) }`;
+    expect((await read("member", part("id: line"), "")).errors).toEqual([]);
+    expect((await read("member", part("zz: line"), "")).codes).toEqual(["loom.call-arg-unknown"]);
   });
 });
