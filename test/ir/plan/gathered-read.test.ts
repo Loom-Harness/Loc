@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
+import { aggregateAt } from "../../../src/ir/plan/declaration-home.js";
 import {
   appliesProducerPolicy,
   gatheredRead,
@@ -15,7 +16,6 @@ import {
 } from "../../../src/ir/plan/gathered-read.js";
 import { readPorts } from "../../../src/ir/plan/read-port.js";
 import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
-import { declaringContext } from "../../../src/ir/util/projection-source.js";
 import { parseValid } from "../../_helpers/parse.js";
 import { theSystem } from "../../_helpers/system-view.js";
 
@@ -166,12 +166,14 @@ describe("gatheredRead", () => {
     expect(ported.map((s) => s.form)).toEqual(["sql", "readPort"]);
   });
 
-  it("finds the declaring context in the host first", async () => {
+  it("finds a declaration in the context its reference names", async () => {
     const { contexts } = await load();
     const orders = ctx(contexts, "Orders");
-    expect(declaringContext("Order", orders, contexts)?.name).toBe("Orders");
-    expect(declaringContext("Customer", orders, contexts)?.name).toBe("Customers");
-    expect(declaringContext("Nope", orders, contexts)).toBeUndefined();
+    expect(aggregateAt({ name: "Order" }, orders, contexts)?.home.name).toBe("Orders");
+    expect(
+      aggregateAt({ name: "Customer", context: "Customers" }, orders, contexts)?.home.name,
+    ).toBe("Customers");
+    expect(aggregateAt({ name: "Customer" }, orders, contexts)).toBeUndefined();
   });
 
   it("carries a sibling's gate and masks into the reader's contract, an own source's masks only", async () => {

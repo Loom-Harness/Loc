@@ -11,7 +11,7 @@
 //   home       — a "which context declares aggregate X" lookup
 //                (`c.aggregates.some((a) => a.name === …)`) in `src/ir/plan/`
 //                or a projection reader: the declaring context is
-//                `declaringContext` (`src/ir/util/projection-source.ts`) /
+//                `aggregateAt` (`src/ir/plan/declaration-home.ts`) /
 //                `gatheredRead`.
 //   policy     — a projection reader computing a read gate, row scope or mask
 //                itself (`byIdRouteFind`, `listReadGate`, `rowScope…`,
@@ -30,7 +30,7 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 const FACT = "src/ir/plan/gathered-read.ts";
-const HOME_FACT = "src/ir/util/projection-source.ts";
+const HOME_FACT = "src/ir/plan/declaration-home.ts";
 
 const COLOCATION = /\.storageName\s*[!=]==\s*[\w?.!()[\]]+\.storageName\b/;
 const HOME = /\.aggregates\.some\(\s*\(?(\w+)(?::[^)]*)?\)?\s*=>\s*\1\.name\s*===/;
@@ -60,7 +60,9 @@ describe("gathered-read census", () => {
     expectReach("source files", ALL.length, 1360);
     expectReach("plan modules", PLAN.length, 50);
     for (const f of PROJECTION_READERS) expect(fs.existsSync(path.join(ROOT, f)), f).toBe(true);
-    expect(fs.readFileSync(path.join(ROOT, HOME_FACT), "utf8")).toMatch(HOME);
+    expect(fs.readFileSync(path.join(ROOT, HOME_FACT), "utf8")).toMatch(
+      /export function aggregateAt\b/,
+    );
   });
 
   it("colocation: no file compares two contexts' storages", () => {

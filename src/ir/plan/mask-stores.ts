@@ -38,6 +38,7 @@ import { loweredProjectionOn } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
 import { realtimeEventTypes } from "../util/channels.js";
+import { eventKey, type HeardEvent, heardKey } from "../util/event-key.js";
 import { eventsNamed } from "../util/events-named.js";
 import { fieldMask } from "../util/mask-of.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
@@ -439,7 +440,7 @@ const STREAM = "stream:";
 
 const isStreamKey = (key: string): boolean => key.startsWith(STREAM);
 
-/** The events whose fields a route answers to a reader, each with what it
+/** The events, by key, whose fields a route answers to a reader, each with what it
  *  answers.  An event-sourced aggregate's stream (the events it folds) and the
  *  dead letters (those a durable channel carries, where a `policy` line opens
  *  `read DeadLetter`) answer a masked field to whom its mask admits: `all`.
@@ -450,11 +451,12 @@ function answeredEvents(
 ): ReadonlyMap<string, "all" | "clear"> {
   const out = new Map<string, "all" | "clear">();
   for (const ctx of contexts) {
-    for (const e of realtimeEventTypes(ctx)) if (!out.has(e)) out.set(e, "clear");
+    const own = (event: string): string => eventKey(ctx.name, event);
+    for (const e of [...realtimeEventTypes(ctx)].map(own)) if (!out.has(e)) out.set(e, "clear");
     for (const e of [
       ...ctx.aggregates
         .filter((a) => a.persistedAs === "eventLog")
-        .flatMap((a) => a.appliers.map((x) => x.event)),
+        .flatMap((a) => a.appliers.map((x) => own(x.event))),
       ...deadLetterEvents(ctx, contexts),
     ])
       out.set(e, "all");
@@ -466,7 +468,7 @@ function answeredEvents(
 interface Folded {
   name: string;
   projection?: true;
-  folds: readonly (Pick<ApplyIR, "param" | "statements"> & { event: string })[];
+  folds: readonly (Pick<ApplyIR, "param" | "statements"> & HeardEvent)[];
 }
 
 /** The event-sourced aggregates and folded projections of `ctx`.  A fold of an
@@ -480,7 +482,7 @@ function foldedHolders(ctx: BoundedContextIR, contexts: readonly BoundedContextI
     ...ctx.projections.map((p) => ({
       name: p.name,
       projection: true as const,
-      folds: p.handlers.map(loweredProjectionOn).filter((h) => answered.has(h.event)),
+      folds: p.handlers.map(loweredProjectionOn).filter((h) => answered.has(heardKey(h, ctx.name))),
     })),
   ].filter((h) => h.folds.length > 0);
 }
@@ -549,7 +551,8 @@ function foldsInto(
           .flatMap((e) => e.fields)
           .map((f) => {
             const read =
-              f.access !== "secret" && (answered.get(fold.event) === "all" || !fieldMask(f));
+              f.access !== "secret" &&
+              (answered.get(heardKey(fold, ctx.name)) === "all" || !fieldMask(f));
             const key = `${STREAM}${fold.event}.${f.name}`;
             return [f.name, new Map(read ? [[key, NOBODY]] : [])] as const;
           }),

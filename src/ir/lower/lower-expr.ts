@@ -4,10 +4,12 @@ import { builtinsUsedIn, contextMembers } from "../../language/builtin-libraries
 import { bindCallArgs } from "../../language/call-args.js";
 import { type BoundArg, boundArgs } from "../../language/callee-params.js";
 import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
+import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
   AggregateMember,
   BinaryChain,
+  BoundedContext,
   BuilderCall,
   CanExpr,
   Criterion,
@@ -23,6 +25,7 @@ import type {
   PostfixChain,
   PostfixSuffix,
   Property,
+  TypeRef,
   ValueObject,
   WithExpr,
 } from "../../language/generated/ast.js";
@@ -31,6 +34,7 @@ import {
   isAwaitExpr,
   isBinaryChain,
   isBoolLit,
+  isBoundedContext,
   isBuilderCall,
   isCallSuffix,
   isCanExpr,
@@ -178,6 +182,7 @@ import {
   findPayloadByName,
   findPortByName,
   findValueObjectByName,
+  homeEnv,
   inAggregate,
   inheritedFunction,
   isOkArm,
@@ -331,8 +336,8 @@ function lowerBinaryChain(chain: BinaryChain, env: Env): ExprIR {
     const op = chain.ops[i]! as BinOp;
     const rhsExpr = chain.rest[i]!;
     const fold = folds[i];
-    let accType = fold ? irType(fold.left) : passType(chain.head, env);
-    let rhsType = fold ? irType(fold.right) : passType(rhsExpr, env);
+    let accType = fold ? irType(fold.left, contextAround(chain, env)) : passType(chain.head, env);
+    let rhsType = fold ? irType(fold.right, contextAround(chain, env)) : passType(rhsExpr, env);
     let rhsIR = promoteLiteral(rhsExpr, lowerExpr(rhsExpr, env), typing);
     // Implicit `string + X` concat: wrap the non-string operand in a
     // `convert` IR so backends emit `String(x)` / `x.ToString()` /
@@ -377,7 +382,7 @@ function lowerBinaryChain(chain: BinaryChain, env: Env): ExprIR {
     acc = leftRetargeted;
     accType = enumTypeOfRef(acc) ?? accType;
     rhsType = enumTypeOfRef(rhsIR) ?? rhsType;
-    const resultType = fold ? irType(fold.result) : rhsType;
+    const resultType = fold ? irType(fold.result, contextAround(chain, env)) : rhsType;
     if (op === "+" && accType.kind === "array") {
       acc = {
         kind: "method-call",
@@ -414,14 +419,20 @@ function promoteLiteral(expr: Expression, ir: ExprIR, typing: TypingSession): Ex
 
 /** A node type from the single pass, in IR vocabulary — with the one
  *  REPRESENTATION rule the IR has always applied: a bare `null` (the pass's
- *  `never?`) carries the `string` placeholder, as every emitter expects. */
-function irType(t: Ty): TypeIR {
+ *  `never?`) carries the `string` placeholder, as every emitter expects.
+ *  `here` is the context whose code reads the type. */
+function irType(t: Ty, here: BoundedContext | undefined): TypeIR {
   if (t.kind === "optional" && t.inner.kind === "never")
     return { kind: "primitive", name: "string" };
   // …and the empty list literal (the pass's `never[]`) its `string[]`.
   if (t.kind === "array" && t.element.kind === "never")
     return { kind: "array", element: { kind: "primitive", name: "string" } };
-  return toTypeIR(t);
+  return toTypeIR(t, here);
+}
+
+/** The context whose code `node` is: the env's, else the one it is written in. */
+function contextAround(node: AstNode, env: Env | undefined): BoundedContext | undefined {
+  return env ? env.ctx : AstUtils.getContainerOfType(node, isBoundedContext);
 }
 
 /** The type an expression the typing pass could not resolve carries in the
@@ -489,7 +500,7 @@ export function passType(node: AstNode | undefined, env?: Env): TypeIR {
   if (t.kind === "unknown") {
     return t.cause === "not-a-value" ? UNRESOLVED_PLACEHOLDER : recordUnresolved(node, t.cause);
   }
-  return irType(t);
+  return irType(t, contextAround(node, env));
 }
 
 /** The pass's type for `node` when it resolved one, else `undefined` — never
@@ -498,7 +509,7 @@ export function passType(node: AstNode | undefined, env?: Env): TypeIR {
 function resolvedPassType(node: AstNode, env: Env): TypeIR | undefined {
   const t = passSynth(node, env);
   if (!t || t.kind === "unknown" || t.kind === "slot") return undefined;
-  return irType(t);
+  return irType(t, contextAround(node, env));
 }
 
 /** `passType` without recording an unresolved read: for an observer asking
@@ -532,7 +543,8 @@ function passSynth(node: AstNode, env: Env | undefined): Ty | undefined {
 /** An assignment / call target's receiver chain as the pass typed it:
  *  `this`'s type, then the type after each data segment. */
 export function passTargetSteps(lv: AstNode): TypeIR[] {
-  return (typingFor(lv).lvalueStepsAt(lv) ?? []).map(irType);
+  const here = contextAround(lv, undefined);
+  return (typingFor(lv).lvalueStepsAt(lv) ?? []).map((t) => irType(t, here));
 }
 
 /**
@@ -1036,13 +1048,14 @@ function applySuffixToRecv(
       // VO, everything else keeps the string placeholder.
       let declared: TypeIR | undefined;
       const fn = findFunctionInEnv(env, recv.name);
-      if (fn) declared = lowerType(fn.returnType);
+      if (fn) declared = lowerType(fn.returnType, undefined, env);
       else {
         const op = findOperationInEnv(env, recv.name);
         if (op?.returnType) declared = lowerType(op.returnType, env);
         else {
           const vo = findValueObjectByName(env, recv.name);
-          if (vo) declared = { kind: "valueobject", name: vo.name };
+          if (vo)
+            declared = { kind: "valueobject", name: vo.name, ...foreignContextOf(vo, env.ctx) };
         }
       }
       if (declared) callIR.resultType = declared;
@@ -1453,7 +1466,7 @@ function applySuffixToRecv(
       args.length === 1 &&
       recvType.kind === "valueobject" &&
       isValueObjectEqualsIntrinsic(
-        findValueObjectByName(env, recvType.name)?.members ?? [],
+        findValueObjectByName(homeEnv(env, recvType), recvType.name)?.members ?? [],
         ms.member,
       )
     ) {
@@ -1499,7 +1512,7 @@ function applySuffixToRecv(
         const fn = findFunctionInEnv(env, ms.member);
         const op = fn ? undefined : findOperationInEnv(env, ms.member);
         const declared: TypeIR | undefined = fn
-          ? lowerType(fn.returnType)
+          ? lowerType(fn.returnType, undefined, env)
           : op?.returnType
             ? lowerType(op.returnType, env)
             : undefined;
@@ -1991,14 +2004,17 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
     // local, so `s.field` lowers to an ordinary typed `member`); the enclosing
     // row stays `this`, so bare names keep resolving against the owner.
     const aggregate = expr.aggregate?.ref?.name ?? expr.aggregate?.$refText ?? "";
+    const from = foreignContextOf(expr.aggregate?.ref, env.ctx);
     const inner = withLocal(env, expr.binding, "row", {
       kind: "entity",
       name: aggregate,
       declKind: "aggregate",
+      ...from,
     });
     return {
       kind: "exists",
       aggregate,
+      ...from,
       binding: expr.binding,
       where: lowerExpr(expr.where, inner),
       ...(expr.forWrite ? { forWrite: true as const } : {}),
@@ -2270,7 +2286,7 @@ function lowerWithExpr(expr: WithExpr, env: Env): ExprIR {
   const start = barePath(lowerExpr(expr.value, env));
   let source = start;
   if (!value || !decl) return source; // refused by `loom.copy-not-a-value`
-  const receiverType = irType(value);
+  const receiverType = irType(value, contextAround(expr, env));
   if (!readsOnce(start))
     source = { kind: "ref", name: COPIED, refKind: "lambda", type: receiverType };
   const fields = (isValueObject(decl) ? decl.members.filter(isProperty) : decl.fields).map((f) => ({
@@ -2778,7 +2794,7 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
   }
   const receiverType = receiver.kind === "ref" ? receiver.type : undefined;
   if (receiverType?.kind !== "entity") return unresolved;
-  const agg = findEntityByName(env, receiverType.name);
+  const agg = findEntityByName(homeEnv(env, receiverType), receiverType.name);
   if (!agg || !isAggregate(agg)) return unresolved;
   const op = agg.members.find((m): m is Operation => isOperation(m) && m.name === expr.op);
   if (!op) return unresolved;
@@ -3011,16 +3027,16 @@ function enumValueRef(name: string, candidates: readonly string[]): ExprIR | und
  *  contextually retargeted operand. */
 function enumTypeOfRef(ir: ExprIR): TypeIR | undefined {
   if (ir.kind !== "ref" || ir.refKind !== "enum-value" || !ir.enumName) return undefined;
-  return { kind: "enum", name: ir.enumName };
+  return ir.type?.kind === "enum" ? ir.type : { kind: "enum", name: ir.enumName };
 }
 
 /** Unwrap a contextual type to the enum it ultimately expects: `Status`,
  *  `Status?`, `Status[]` and `Status[]?` all expect `Status` values. */
-function expectedEnumName(t: TypeIR | undefined): string | undefined {
+function expectedEnum(t: TypeIR | undefined): Extract<TypeIR, { kind: "enum" }> | undefined {
   if (!t) return undefined;
-  if (t.kind === "enum") return t.name;
-  if (t.kind === "optional") return expectedEnumName(t.inner);
-  if (t.kind === "array") return expectedEnumName(t.element);
+  if (t.kind === "enum") return t;
+  if (t.kind === "optional") return expectedEnum(t.inner);
+  if (t.kind === "array") return expectedEnum(t.element);
   return undefined;
 }
 
@@ -3038,7 +3054,7 @@ function expectedEnumName(t: TypeIR | undefined): string | undefined {
  * slot disambiguates element-wise.
  */
 export function retargetEnumValue(ir: ExprIR, expected: TypeIR | undefined): ExprIR {
-  const want = expectedEnumName(expected);
+  const want = expectedEnum(expected);
   if (!want) return ir;
   if (ir.kind === "list") {
     const element: TypeIR | undefined =
@@ -3059,10 +3075,12 @@ export function retargetEnumValue(ir: ExprIR, expected: TypeIR | undefined): Exp
     return inner !== ir.inner ? { ...ir, inner } : ir;
   }
   if (ir.kind !== "ref" || ir.refKind !== "enum-value") return ir;
-  if (!ir.enumCandidates) return ir;
-  if (!ir.enumCandidates.includes(want)) return ir;
+  // A bare value of one candidate still learns which context the enum is of.
+  if (!ir.enumCandidates)
+    return ir.enumName === want.name && want.context !== undefined ? { ...ir, type: want } : ir;
+  if (!ir.enumCandidates.includes(want.name)) return ir;
   const { enumCandidates: _dropped, ...rest } = ir;
-  return { ...rest, enumName: want, type: { kind: "enum", name: want } };
+  return { ...rest, enumName: want.name, type: want };
 }
 
 /** The callee's declared parameters, as `{ name, type }`, or `undefined` when
@@ -3135,7 +3153,7 @@ export function patchCallArgs(
 ): { args: ExprIR[]; fromRecord?: true } | undefined {
   const t = receiverType.kind === "optional" ? receiverType.inner : receiverType;
   if (t.kind !== "entity") return undefined;
-  const agg = findEntityByName(env, t.name);
+  const agg = findEntityByName(homeEnv(env, t), t.name);
   if (!agg || !isAggregate(agg)) return undefined;
   const op = agg.members.find((m) => m.$type === "Operation" && m.name === opName);
   if (!op || !isPatchOperation(op)) return undefined;
@@ -3161,7 +3179,7 @@ export function patchCallArgs(
     only.type.declKind !== "aggregate" &&
     only.type.declKind !== undefined
   ) {
-    const record = findPayloadByName(env, only.type.name);
+    const record = findPayloadByName(homeEnv(env, only.type), only.type.name);
     if (record) {
       const recordType = only.type;
       return {
@@ -3367,7 +3385,8 @@ export function ambientResourceKind(name: string, env: Env): DataSourceKind | un
   if (!kind || env.locals.has(name) || env.refAliases?.has(name)) return undefined;
   const owner = ownerOfEnv(env);
   const shadowed =
-    owner && ownerMembersOf(owner, env).some((m) => dataMemberRef(m, name, false) !== undefined);
+    owner &&
+    ownerMembersOf(owner, env).some((m) => dataMemberRef(m, name, false, env) !== undefined);
   return shadowed ? undefined : kind;
 }
 
@@ -3395,18 +3414,24 @@ function ownerMembersOf(owner: NonNullable<ReturnType<typeof ownerOfEnv>>, env: 
  * given its IR shape: the bare spelling (`total`) and the dotted spelling
  * (`this.total`) both come through here, so every backend sees a single node.
  */
-function dataMemberRef(m: AstNode, name: string, isVo: boolean): ExprIR | undefined {
+function dataMemberRef(m: AstNode, name: string, isVo: boolean, env: Env): ExprIR | undefined {
+  const typeOf = (t: TypeRef) => lowerType(t, undefined, env);
   if (isProperty(m) && m.name === name) {
     return {
       kind: "ref",
       name,
       refKind: isVo ? "this-vo-prop" : "this-prop",
-      type: m.unchecked ? markUnchecked(lowerType(m.type)) : lowerType(m.type),
+      type: m.unchecked ? markUnchecked(typeOf(m.type)) : typeOf(m.type),
     };
   }
   if (isContainment(m) && m.name === name) {
     const partName = m.partType?.ref?.name ?? "Unknown";
-    const part: TypeIR = { kind: "entity", name: partName, declKind: "part" };
+    const part: TypeIR = {
+      kind: "entity",
+      name: partName,
+      declKind: "part",
+      ...foreignContextOf(m.partType?.ref, env.ctx),
+    };
     const t: TypeIR = m.collection
       ? { kind: "array", element: part }
       : m.optional
@@ -3415,7 +3440,7 @@ function dataMemberRef(m: AstNode, name: string, isVo: boolean): ExprIR | undefi
     return { kind: "ref", name, refKind: "this-prop", type: t };
   }
   if (isDerivedProp(m) && m.name === name) {
-    return { kind: "ref", name, refKind: "this-derived", type: lowerType(m.type) };
+    return { kind: "ref", name, refKind: "this-derived", type: typeOf(m.type) };
   }
   return undefined;
 }
@@ -3427,7 +3452,7 @@ export function thisDataRef(name: string, env: Env): ExprIR | undefined {
   if (!owner) return undefined;
   const isVo = !!env.valueObject;
   for (const m of ownerMembersOf(owner, env)) {
-    const r = dataMemberRef(m, name, isVo);
+    const r = dataMemberRef(m, name, isVo, env);
     if (r) return r;
   }
   return undefined;
@@ -3526,7 +3551,7 @@ export function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   if (owner) {
     const isVo = !!env.valueObject;
     for (const m of ownerMembersOf(owner, env)) {
-      const dataRef = dataMemberRef(m, name, isVo);
+      const dataRef = dataMemberRef(m, name, isVo, env);
       if (dataRef) return dataRef;
       if (isFunctionDecl(m) && m.name === name) {
         // A workflow `function` is a per-workflow-scoped module helper, not a

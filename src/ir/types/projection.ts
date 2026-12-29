@@ -154,6 +154,8 @@ export function aggregateArg(agg: ProjectionAggregateIR | undefined): ExprIR | u
 export interface ProjectionJoinIR {
   /** The joined aggregate, by name. */
   aggregate: string;
+  /** The context declaring it, where that is not the projection's own. */
+  context?: string;
   /** The alias the loaded aggregate binds to (`select`/`where` read from it). */
   alias: string;
   /** The id-typed reference the join resolves on — types to `<aggregate> id`;
@@ -207,6 +209,9 @@ export function isShorthandProjection(p: ProjectionIR): boolean {
 export interface ProjectionOnIR {
   /** The foreign event type this handler folds, by name. */
   event: string;
+  /** The context the event is declared in, where that is not the subscriber's
+   *  own (`on(e: Sales.Moved)`). */
+  eventContext?: string;
   /** The parameter name the inbound event instance binds to in the body. */
   param: string;
   /** The `by <expr>` key-extraction expression, lowered in the event-binding

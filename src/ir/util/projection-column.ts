@@ -59,6 +59,7 @@ import type {
   ValueObjectIR,
 } from "../types/loom-ir.js";
 import { columnOf, valueColumn } from "./column-name.js";
+import { findValueObjectInScope } from "./reachable-types.js";
 
 /** A resolved physical column, as the chain of DECLARED field names from the
  *  source row down to the leaf.  Length 1 for a plain stored field
@@ -198,12 +199,7 @@ function descend(
 }
 
 function lookupValueObject(name: string, ctx: BoundedContextIR): ValueObjectIR | undefined {
-  return (
-    ctx.valueObjects.find((v) => v.name === name) ??
-    (ctx as { siblingValueObjects?: ValueObjectIR[] }).siblingValueObjects?.find(
-      (v) => v.name === name,
-    )
-  );
+  return findValueObjectInScope(ctx, name);
 }
 
 // --- refusal reasons -------------------------------------------------------

@@ -9,6 +9,7 @@
 
 import { PRINCIPAL_IS_SYSTEM, PRINCIPAL_ROLE } from "../../util/principal.js";
 import type { ExprIR, OperationIR, WorkflowIR, WorkflowStmtIR } from "../types/loom-ir.js";
+import type { HeardEvent } from "./event-key.js";
 import { workflowNeedsCurrentUser } from "./op-gates.js";
 
 /** Is this expression node `currentUser.isSystem`? */
@@ -47,13 +48,14 @@ export function reactorNeedsPrincipal(
  *  run under a request principal and are not reactors. */
 export function reactorBodies(
   wf: WorkflowIR,
-): { label: string; event: string; statements: readonly WorkflowStmtIR[] }[] {
-  const out: { label: string; event: string; statements: readonly WorkflowStmtIR[] }[] = [];
+): (HeardEvent & { label: string; statements: readonly WorkflowStmtIR[] })[] {
+  const out: (HeardEvent & { label: string; statements: readonly WorkflowStmtIR[] })[] = [];
   for (const c of wf.creates) {
     if (c.triggerKind !== "event" || !c.eventRef) continue;
     out.push({
       label: `${wf.name}.create(${c.eventBinding ?? "e"}: ${c.eventRef})`,
       event: c.eventRef,
+      ...(c.eventContext ? { eventContext: c.eventContext } : {}),
       statements: c.statements,
     });
   }
@@ -61,6 +63,7 @@ export function reactorBodies(
     out.push({
       label: `${wf.name}.on(${on.param}: ${on.event})`,
       event: on.event,
+      ...(on.eventContext ? { eventContext: on.eventContext } : {}),
       statements: on.statements,
     });
   }

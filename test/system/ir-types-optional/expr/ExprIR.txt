@@ -10,6 +10,7 @@
 [call].style
 [call].withCopy — only where the author wrote `x with { … }`, which a frozen target refuses
 [convert].optional — only where an implicit widening keeps an absent value absent
+[exists].context
 [exists].forWrite
 [exists].ignoring
 [exists].read

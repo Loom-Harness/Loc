@@ -29,6 +29,7 @@ import {
   declaredInstanceReadGates,
   declaredProjectionReadGates,
 } from "../ir/util/declared-read-gates.js";
+import { eventsByKey, heardKey } from "../ir/util/event-key.js";
 import { hasObservers } from "../ir/util/has-observers.js";
 import { fieldMask } from "../ir/util/mask-of.js";
 import { declaredRoleGrants } from "../ir/util/role-names.js";
@@ -311,7 +312,7 @@ export function sweepFacts(
     }
     for (const p of ctx.projections) {
       if (p.handlers.length === 0) continue;
-      tables.push(foldTable(sys, contexts, p));
+      tables.push(foldTable(sys, contexts, ctx, p));
       predicates.push(...declaredProjectionReadGates(p));
     }
     for (const h of [...ctx.commandHandlers, ...ctx.queryHandlers]) {
@@ -500,9 +501,12 @@ const EVERY_CALLER: ExprIR = { kind: "literal", lit: "bool", value: "true" };
 function workflowTable(sys: SystemIR, ctx: BoundedContextIR, wf: WorkflowIR): TableFacts {
   // A run belongs to the tenant that started it.  One a shared event may start
   // has no tenant, and only the header gate decides who reads it.
-  const events = wf.creates.flatMap((c) =>
-    c.triggerKind === "event" ? ctx.events.filter((e) => e.name === c.eventRef) : [],
-  );
+  const declared = eventsByKey(sys.subdomains.flatMap((s) => s.contexts));
+  const events = wf.creates.flatMap((c) => {
+    if (c.triggerKind !== "event" || !c.eventRef) return [];
+    const heard = { event: c.eventRef, eventContext: c.eventContext };
+    return declared.get(heardKey(heard, ctx.name)) ?? [];
+  });
   const owned = sys.tenancy !== undefined && events.every((e) => eventOrg(sys, e) === "org");
   return {
     owner: `workflow ${wf.name}`,
@@ -520,15 +524,16 @@ const columnsOf = (fields: readonly FieldIR[]): Record<string, string> =>
   Object.fromEntries(fields.map((f) => [f.name, columnOf(f)]));
 
 /** A folded projection's rows belong to the tenant whose events they fold.  An
- *  event no hosted context declares counts as a tenant's. */
+ *  event no context declares counts as a tenant's. */
 function foldTable(
   sys: SystemIR,
   contexts: readonly BoundedContextIR[],
+  ctx: BoundedContextIR,
   p: ProjectionIR,
 ): TableFacts {
-  const events = contexts.flatMap((c) => c.events);
+  const declared = eventsByKey(sys.subdomains.flatMap((s) => s.contexts));
   const orgless = p.handlers.every((h) => {
-    const e = events.find((x) => x.name === h.event);
+    const e = declared.get(heardKey(h, ctx.name));
     return e !== undefined && eventOrg(sys, e) === "none";
   });
   return {

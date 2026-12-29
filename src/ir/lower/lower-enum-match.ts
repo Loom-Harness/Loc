@@ -21,9 +21,9 @@ export interface EnumArm<A> {
 }
 
 /** The enum `t` is a value of, also when the value may be absent. */
-function enumNameOf(t: TypeIR | undefined): string | undefined {
+function enumTypeOf(t: TypeIR | undefined): Extract<TypeIR, { kind: "enum" }> | undefined {
   const inner = t?.kind === "optional" ? t.inner : t;
-  return inner?.kind === "enum" ? inner.name : undefined;
+  return inner?.kind === "enum" ? inner : undefined;
 }
 
 /** The arms of a `match` over a subject of type `subjectType` as tests in
@@ -36,13 +36,14 @@ export function enumArms<A extends VariantArm | VariantStmtArm>(
   arms: readonly A[],
   hasElse: boolean,
 ): EnumArm<A>[] | undefined {
-  const enumName = enumNameOf(subjectType);
-  if (!enumName || !subjectType) return undefined;
+  const enumType = enumTypeOf(subjectType);
+  const enumName = enumType?.name;
+  if (!enumType || !enumName || !subjectType) return undefined;
   return arms.map((arm, i) => {
     const written = arm.absent ? "null" : (enumArmName(arm) ?? "");
     const source = `${subjectText} == ${written}`;
     if (!hasElse && i === arms.length - 1) return { arm, cond: undefined, source };
-    const type: TypeIR = { kind: "enum", name: enumName };
+    const type: TypeIR = enumType;
     const right: ExprIR = arm.absent
       ? { kind: "literal", lit: "null", value: "null" }
       : {

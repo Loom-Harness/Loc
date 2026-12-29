@@ -22,8 +22,8 @@ import type {
   EventSubscriptionIR,
   SystemIR,
 } from "../types/loom-ir.js";
-import { consumedEventNames } from "../util/channel-consumption.js";
 import { backendClaimsReplicatedDeliveries, backendListenersDurable } from "../util/channels.js";
+import { carriedKeys, eventKey, listenedEvents } from "../util/event-key.js";
 import { type BrokerBinding, brokerChannelBindings, uniqueBindings } from "./channel-bindings.js";
 
 /** How an event this deployable RAISES leaves the raising transaction.
@@ -118,16 +118,26 @@ function durableCarries(channels: readonly ChannelIR[]): Set<string> {
   return out;
 }
 
-/** Events every carrying channel of which is `retention: ephemeral`: the
- *  model chose at-most-once for them, so their listeners, server-side ones
+/** Events every carrying channel of which is `retention: ephemeral`, by key
+ *  (`eventKey`): the model chose at-most-once for them, so their listeners, server-side ones
  *  included, are at-most-once too.  An event no channel carries is not one,
  *  and neither is an event some durable channel also carries — durable stays
  *  durable (docs/target-language.md section 5). */
-export function ephemeralOnlyEvents(channels: readonly ChannelIR[]): Set<string> {
-  const carried = new Set(channels.flatMap((ch) => ch.carries));
-  const durable = durableCarries(channels);
-  return new Set([...carried].filter((ev) => !durable.has(ev)));
+export function ephemeralOnlyEvents(contexts: readonly BoundedContextIR[]): Set<string> {
+  const durable = new Set(
+    contexts.flatMap((c) => [...carriedKeys(c, (ch) => ch.retention !== "ephemeral")]),
+  );
+  return new Set(
+    contexts.flatMap((c) => [...carriedKeys(c, () => true)]).filter((key) => !durable.has(key)),
+  );
 }
+
+/** The names, on this deployable, of the events its listeners hear.  One name is
+ *  one event there (`src/ir/util/event-key.ts`). */
+const listenedNames = (contexts: readonly BoundedContextIR[]): Set<string> =>
+  new Set(contexts.flatMap((c) => [...listenedEvents(c)]).map(nameOfKey));
+
+const nameOfKey = (key: string): string => key.slice(key.indexOf(".") + 1);
 
 /** The events delivered through the outbox for no reason but a listener: every
  *  event a hosted in-process listener consumes that no wired binding carries
@@ -147,14 +157,15 @@ export function listenerDurableEvents(
     return new Set();
   }
   const brokerEvents = new Set(
-    brokerChannelBindings(system.deployable, system.sys).flatMap((b) => b.events),
+    brokerChannelBindings(system.deployable, system.sys).flatMap((b) =>
+      b.events.map((e) => eventKey(b.contextName, e)),
+    ),
   );
-  const ephemeralOnly = ephemeralOnlyEvents(
-    system.sys.subdomains.flatMap((d) => d.contexts).flatMap((c) => c.channels ?? []),
+  const ephemeralOnly = ephemeralOnlyEvents(system.sys.subdomains.flatMap((d) => d.contexts));
+  const consumed = contexts.flatMap((c) => [...listenedEvents(c)]);
+  return new Set(
+    consumed.filter((key) => !brokerEvents.has(key) && !ephemeralOnly.has(key)).map(nameOfKey),
   );
-  const ctxByName = new Map(contexts.map((c) => [c.name, c] as const));
-  const consumed = consumedEventNames({ contextNames: [...ctxByName.keys()] }, ctxByName);
-  return new Set([...consumed].filter((ev) => !brokerEvents.has(ev) && !ephemeralOnly.has(ev)));
 }
 
 /** The channel plan of the deployable hosting `contexts`.  Without a system
@@ -197,8 +208,7 @@ export function channelPlan(
       .filter((ev) => hostedDurable.has(ev)),
   );
 
-  const ctxByName = new Map(contexts.map((c) => [c.name, c] as const));
-  const consumed = consumedEventNames({ contextNames: [...ctxByName.keys()] }, ctxByName);
+  const consumed = listenedNames(contexts);
   const brokerConsumedEvents = new Set([...consumed].filter((ev) => brokerEvents.has(ev)));
   const consumesFromBroker = brokerConsumedEvents.size > 0;
   const streamedFromBroker = new Set(

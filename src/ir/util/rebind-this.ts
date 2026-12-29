@@ -23,6 +23,9 @@ export function rebindThis(
       memberType: {
         kind: "id",
         targetName: receiverType.kind === "entity" ? receiverType.name : "",
+        ...(receiverType.kind === "entity" && receiverType.context
+          ? { context: receiverType.context }
+          : {}),
       },
     };
   }

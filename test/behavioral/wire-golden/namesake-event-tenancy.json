@@ -1,0 +1,351 @@
+{
+  "case": "namesake-event-tenancy",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/plans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/plans/{id}/note",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/projections/plan_notes/{id}",
+      "status": 200,
+      "body": {
+        "pay": 7,
+        "plan": "<uuid>",
+        "title": "raise"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/follow_ups",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "title": "raise"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/projections/plan_notes/{id}",
+      "status": 200,
+      "body": {
+        "pay": null,
+        "plan": "<uuid>",
+        "title": "raise"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/projections/plan_notes/{id}",
+      "status": 200,
+      "body": {
+        "pay": null,
+        "plan": "<uuid>",
+        "title": "raise"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/projections/plan_notes",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/projections/plan_notes/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "PlanNotes {id} not found",
+        "instance": "/api/projections/plan_notes/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/follow_ups",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/plans/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}",
+        "params": {
+          "type": "Plans.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/plans/{id}/note",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/note",
+        "params": {
+          "type": "Plans.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/posts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/posts/{id}/publish",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/projections/post_notes/{id}",
+      "status": 200,
+      "body": {
+        "post": "<uuid>",
+        "text": "open",
+        "title": "news"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/projections/post_notes/{id}",
+      "status": 200,
+      "body": {
+        "post": "<uuid>",
+        "text": "open",
+        "title": "news"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/projections/post_notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "post": "<uuid>",
+            "text": "open",
+            "title": "news"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "PATCH",
+      "path": "/api/plans",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/plans",
+        "instance": "/api/plans",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/plans",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/plans",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/projections/plan_notes/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "PlanNotes {id} not found",
+        "instance": "/api/projections/plan_notes/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/projections/post_notes/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "PostNotes {id} not found",
+        "instance": "/api/projections/post_notes/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/plans/{id}/note",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/note",
+        "params": {
+          "type": "Plans.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/plans/{id}/note",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/note",
+        "params": {
+          "type": "Plans.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/plans/{id}/note",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/note",
+        "params": {
+          "type": "Plans.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

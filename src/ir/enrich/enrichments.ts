@@ -122,6 +122,7 @@ import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
 import { applyExistsDerivations } from "./exists-reads.js";
 import { foldTenancyVerdict, sharedFoldEvents } from "./fold-tenancy.js";
+import { withForeignTypes } from "./foreign-types.js";
 import { inheritBaseCapabilities } from "./inherited-capabilities.js";
 import { type KeyLookupRead, synthesizeKeyLookupFinds } from "./key-lookup-finds.js";
 import { applyMaskReadGates, applyMaskWriteGates } from "./mask-gates.js";
@@ -188,7 +189,7 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
     systems: loom.systems.map((s) =>
       enrichDeclaredSystem(s, loom.language, enrichedRootVOs, rootEnums, rootPayloads),
     ),
-    contexts: attachSiblingValueObjects(
+    contexts: withForeignTypes(
       applyCalledOperationGates(
         applyMaskReadGates(
           loom.contexts.map((c) =>
@@ -376,33 +377,16 @@ function enrichSystem(
   // Then every operation a body calls has its gates judged (`called-gates.ts`).
   const gated = applyCalledOperationGates(applyMaskReadGates(ungated.flatMap((m) => m.contexts)));
   const subdomains = ungated.map((m) => ({ ...m, contexts: gated.splice(0, m.contexts.length) }));
-  // A `valueobject` declared in one context and referenced from another is
-  // legal (README Quick Example shape), but the DECLARATION stays where it
-  // was written — so hand every context the pool of its siblings' VOs.  See
-  // `BoundedContextIR.siblingValueObjects`.
-  const systemValueObjects = dedupeValueObjectsByName(
-    subdomains.flatMap((m) => m.contexts.flatMap((c) => c.valueObjects)),
+  // What each context reaches in the others, by reference (`foreign-types.ts`).
+  const linked = new Map(
+    withForeignTypes(subdomains.flatMap((m) => m.contexts)).map((c) => [c.name, c] as const),
   );
-  // The enum twin.  An enum declared in one context and referenced from
-  // another is legal exactly as a VO is, but only the VO half had a pool — so
-  // a cross-context enum resolved to nothing and the emitters that MATERIALISE
-  // one (the node route file's `const <E>Schema = z.enum([...])`, the migration
-  // `CHECK (<col> IN (...))`) silently emitted neither.
-  const systemEnums = dedupeEnumsByName(
-    subdomains.flatMap((m) => m.contexts.flatMap((c) => c.enums)),
-  );
-  const everyContext = subdomains.flatMap((m) => m.contexts);
-  const subdomainsWithSiblings: EnrichedSubdomainIR[] = subdomains.map((m) => ({
+  const subdomainsLinked: EnrichedSubdomainIR[] = subdomains.map((m) => ({
     ...m,
-    contexts: m.contexts.map((c) =>
-      withSiblingEvents(
-        withSiblingEnums(withSiblingValueObjects(c, systemValueObjects), systemEnums),
-        everyContext,
-      ),
-    ),
+    contexts: m.contexts.map((c) => linked.get(c.name) ?? c),
   }));
   // Derive the registry's self-scope filter from the tenancy.  See `applyRegistrySelfScope` below.
-  const subdomainsScopedInContext = subdomainsWithSiblings
+  const subdomainsScopedInContext = subdomainsLinked
     .map((m) => applyRegistrySelfScope(m, sys))
     .map((m) => applyFoldTenancy(m, sys))
     .map((m) => applyWorkflowTenancy(m, sys))
@@ -628,8 +612,8 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
     contexts: m.contexts.map((c) => ({
       ...c,
       projections: c.projections.map((p) =>
-        foldTenancyVerdict(p, sys) === "scoped"
-          ? { ...p, foldTenantClaim: tenancy.claimField, ...sharedFoldEvents(p, sys) }
+        foldTenancyVerdict(p, c.name, sys) === "scoped"
+          ? { ...p, foldTenantClaim: tenancy.claimField, ...sharedFoldEvents(p, c.name, sys) }
           : p,
       ),
     })),
@@ -901,87 +885,6 @@ function applyPolicyDenies(m: EnrichedSubdomainIR): EnrichedSubdomainIR {
       };
     }),
   };
-}
-
-/** `withSiblingValueObjects` over a flat list of peer contexts (the legacy
- *  top-level, no-`system` lowering shape). */
-function attachSiblingValueObjects(
-  contexts: EnrichedBoundedContextIR[],
-): EnrichedBoundedContextIR[] {
-  const pool = dedupeValueObjectsByName(contexts.flatMap((c) => c.valueObjects));
-  const enumPoolAll = dedupeEnumsByName(contexts.flatMap((c) => c.enums));
-  return contexts.map((c) =>
-    withSiblingEvents(withSiblingEnums(withSiblingValueObjects(c, pool), enumPoolAll), contexts),
-  );
-}
-
-/** First-declaration-wins de-dup of a VO list by name — the same rule the
- *  lowering-time ambient decl index uses for a cross-context name collision. */
-function dedupeValueObjectsByName(vos: EnrichedValueObjectIR[]): EnrichedValueObjectIR[] {
-  const seen = new Set<string>();
-  const out: EnrichedValueObjectIR[] = [];
-  for (const v of vos) {
-    if (seen.has(v.name)) continue;
-    seen.add(v.name);
-    out.push(v);
-  }
-  return out;
-}
-
-/** Attach the pool of value objects declared in the OTHER contexts of the same
- *  system, so an emitter that must MATERIALISE a referenced VO (a .NET DTO
- *  record, a frontend zod schema) can resolve a cross-context name.  Own names
- *  shadow.  Set to `undefined` (dropped) when there is nothing to add, so a
- *  single-context model's IR is unchanged and `enrich(enrich(m))` still
- *  deep-equals `enrich(m)`. */
-function withSiblingValueObjects(
-  ctx: EnrichedBoundedContextIR,
-  systemValueObjects: EnrichedValueObjectIR[],
-): EnrichedBoundedContextIR {
-  const own = new Set(ctx.valueObjects.map((v) => v.name));
-  const siblings = systemValueObjects.filter((v) => !own.has(v.name));
-  const { siblingValueObjects: _previous, ...rest } = ctx;
-  return siblings.length > 0 ? { ...rest, siblingValueObjects: siblings } : rest;
-}
-
-/** Attach the events of the other contexts of the same system.  All of them,
- *  same names included: a reader joins what each declaration says
- *  (`eventsNamed`). */
-function withSiblingEvents(
-  ctx: EnrichedBoundedContextIR,
-  contexts: readonly BoundedContextIR[],
-): EnrichedBoundedContextIR {
-  const siblings = contexts.filter((c) => c.name !== ctx.name).flatMap((c) => c.events);
-  const { siblingEvents: _previous, ...rest } = ctx;
-  return siblings.length > 0 ? { ...rest, siblingEvents: siblings } : rest;
-}
-
-/** First-declaration-wins de-dup of an enum list by name — the enum twin of
- *  `dedupeValueObjectsByName`, and the same rule the lowering-time ambient
- *  decl index uses for a cross-context name collision. */
-function dedupeEnumsByName(enums: EnumIR[]): EnumIR[] {
-  const seen = new Set<string>();
-  const out: EnumIR[] = [];
-  for (const e of enums) {
-    if (seen.has(e.name)) continue;
-    seen.add(e.name);
-    out.push(e);
-  }
-  return out;
-}
-
-/** Attach the pool of enums declared in the OTHER contexts of the same system —
- *  the enum twin of `withSiblingValueObjects`, with the same shadowing rule and
- *  the same `undefined`-when-empty discipline so a single-context model's IR is
- *  unchanged and `enrich(enrich(m))` still deep-equals `enrich(m)`. */
-function withSiblingEnums(
-  ctx: EnrichedBoundedContextIR,
-  systemEnums: EnumIR[],
-): EnrichedBoundedContextIR {
-  const own = new Set(ctx.enums.map((e) => e.name));
-  const siblings = systemEnums.filter((e) => !own.has(e.name));
-  const { siblingEnums: _previous, ...rest } = ctx;
-  return siblings.length > 0 ? { ...rest, siblingEnums: siblings } : rest;
 }
 
 export function enrichContext(
@@ -1909,6 +1812,7 @@ export function deriveEventSubscriptions(
     for (const on of proj.handlers) {
       subs.push({
         event: on.event,
+        ...(on.eventContext ? { eventContext: on.eventContext } : {}),
         channel: carrier(on.event),
         workflow: proj.name,
         trigger: "on",
@@ -1921,6 +1825,7 @@ export function deriveEventSubscriptions(
     for (const on of wf.subscriptions ?? []) {
       subs.push({
         event: on.event,
+        ...(on.eventContext ? { eventContext: on.eventContext } : {}),
         channel: carrier(on.event),
         workflow: wf.name,
         trigger: "on",
@@ -1931,6 +1836,7 @@ export function deriveEventSubscriptions(
       if (create.triggerKind !== "event" || !create.eventRef || !create.eventBinding) continue;
       subs.push({
         event: create.eventRef,
+        ...(create.eventContext ? { eventContext: create.eventContext } : {}),
         channel: carrier(create.eventRef),
         workflow: wf.name,
         trigger: "create",
@@ -2350,6 +2256,7 @@ function associationsForAggregate(agg: AggregateIR): AssociationIR[] {
       fieldName: f.name,
       ownerAgg: agg.name,
       targetAgg: target.targetName,
+      ...(target.context !== undefined ? { targetContext: target.context } : {}),
       joinTable: fieldTableName(agg.name, f.name),
       ownerFk,
       targetFk,

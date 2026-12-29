@@ -26,6 +26,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import {
   crossOrgEmits,
   type DomainEmit,
+  linkEvents,
   operationCrossOrgEmits,
   partnerLink,
 } from "../../plan/cross-org-emit.js";
@@ -59,6 +60,7 @@ interface Body {
 }
 
 export function validateWithOrg(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  checkLinkEventNames(sys, diags);
   for (const sub of sys.subdomains) {
     for (const ctx of sub.contexts) {
       const orgless = new Set(
@@ -78,6 +80,30 @@ export function validateWithOrg(sys: SystemIR, diags: LoomDiagnostic[]): void {
         },
       );
     }
+  }
+}
+
+/** The partnership's own events are raised across tenants without a partner row,
+ *  so no other context may give an event of its own their name. */
+function checkLinkEventNames(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const link = partnerLink(sys);
+  if (!link) return;
+  const exempt = linkEvents(sys);
+  for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
+    if (ctx.name === link.context.name) continue;
+    for (const event of ctx.events.filter((e) => exempt.has(e.name)))
+      diags.push({
+        severity: "error",
+        code: "loom.foreign-name-clash",
+        message: diagMessage("loom.foreign-name-clash#link-event", {
+          name: event.name,
+          here: ctx.name,
+          context: link.context.name,
+          aggregate: link.aggregate.name,
+        }),
+        source: `${ctx.name}/${event.name}`,
+        origin: event.origin,
+      });
   }
 }
 

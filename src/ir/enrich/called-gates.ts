@@ -445,14 +445,17 @@ const isPermissionQuery = (v: object): v is PermissionQuery =>
 
 /** `value`, bodies of a context, with every permission query in it answered by
  *  {@link canWithCalled}. */
-function withCalledCans<T>(value: T, aggregate: (name: string) => AggregateIR | undefined): T {
+function withCalledCans<T>(
+  value: T,
+  aggregate: (of: PermissionQuery) => AggregateIR | undefined,
+): T {
   if (Array.isArray(value)) {
     const out = value.map((v) => withCalledCans(v, aggregate));
     return out.every((v, i) => v === value[i]) ? value : (out as T);
   }
   if (typeof value !== "object" || value === null) return value;
   if (isPermissionQuery(value)) {
-    const agg = aggregate(value.can.aggName);
+    const agg = aggregate(value);
     return agg ? (canWithCalled(value, agg) as T) : value;
   }
   const entries = Object.entries(value).map(
@@ -471,12 +474,20 @@ export function applyCalledOperationGates<C extends BoundedContextIR>(contexts: 
     return aggregates.every((a, i) => a === ctx.aggregates[i]) ? ctx : { ...ctx, aggregates };
   });
   const all = placedIn.flatMap((c) => c.aggregates);
+  const inContext = (name: string | undefined, agg: string): AggregateIR | undefined =>
+    placedIn.find((c) => c.name === name)?.aggregates.find((a) => a.name === agg);
   const leads = (op: OperationIR): boolean =>
     operationGates(op).some((g) => g.calledOp !== undefined);
   if (!all.some((a) => a.operations.some(leads))) return placedIn;
   return placedIn.map((ctx) => {
-    const aggregate = (name: string) =>
-      ctx.aggregates.find((a) => a.name === name) ?? all.find((a) => a.name === name);
+    const aggregate = ({ can }: PermissionQuery) => {
+      const type = can.on.kind === "ref" ? can.on.type : undefined;
+      return (
+        inContext(type?.kind === "entity" ? type.context : undefined, can.aggName) ??
+        inContext(ctx.name, can.aggName) ??
+        all.find((a) => a.name === can.aggName)
+      );
+    };
     return {
       ...ctx,
       queryHandlers: withCalledCans(ctx.queryHandlers, aggregate),

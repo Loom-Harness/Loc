@@ -287,6 +287,8 @@ export type ExprIR =
     | {
         kind: "exists";
         aggregate: string;
+        /** The context declaring it, where that is not the body's own. */
+        context?: string;
         binding: string;
         where: ExprIR;
         forWrite?: true;

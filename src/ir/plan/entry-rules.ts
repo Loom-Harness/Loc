@@ -36,7 +36,6 @@ import { loweredAggregate } from "../types/lowered.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { bodyEffects, type EffectBodyIR } from "../util/effects.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
-import { declaringContext } from "../util/projection-source.js";
 import { tenancySlot } from "../util/row-scope.js";
 import {
   classifyTenantStance,
@@ -276,8 +275,7 @@ function writtenAggregates(
 ): { ctx: BoundedContextIR; agg: AggregateIR; writes: RowWrite[] }[] {
   const out = new Map<string, { ctx: BoundedContextIR; agg: AggregateIR; writes: RowWrite[] }>();
   const add = (ctxName: string | undefined, aggName: string, write: RowWrite): void => {
-    const named = contexts.find((c) => c.name === ctxName);
-    const ctx = named ? declaringContext(aggName, named, contexts) : undefined;
+    const ctx = contexts.find((c) => c.name === ctxName);
     const agg = ctx?.aggregates.find((a) => a.name === aggName);
     if (!ctx || !agg) return;
     const key = `${ctx.name}.${agg.name}`;

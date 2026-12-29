@@ -1,0 +1,50 @@
+{
+  "title": "a declaration named through its context is the one used, whatever another context declares under that name: id, enum, value object and event",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "the foreign-id check is rendered on node only",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#6860",
+        "expect": "fail",
+        "tests": {
+          "a namesake in another context never answers for the one named": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: a foreign id is stored unchecked, so the first refused save answers 201"
+      },
+      "dapper": {
+        "issue": "#6860",
+        "expect": "fail",
+        "tests": {
+          "a namesake in another context never answers for the one named": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: a foreign id is stored unchecked, so the first refused save answers 201"
+      },
+      "java": {
+        "issue": "#6860",
+        "expect": "fail",
+        "tests": {
+          "a namesake in another context never answers for the one named": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: a foreign id is stored unchecked, so the first refused save answers 201"
+      },
+      "python": {
+        "issue": "#6860",
+        "expect": "fail",
+        "tests": {
+          "a namesake in another context never answers for the one named": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: a foreign id is stored unchecked, so the first refused save answers 201"
+      },
+      "elixir": {
+        "issue": "#6288",
+        "expect": "error",
+        "match": "mix compile",
+        "reason": "frozen target: a fold over another context's event names the event's struct in the folding context, which does not compile"
+      }
+    }
+  }
+}

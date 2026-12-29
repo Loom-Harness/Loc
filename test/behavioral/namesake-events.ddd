@@ -1,0 +1,108 @@
+// Runtime fixture for namesake-events.mjs: `Alpha` and `Beta` each publish an
+// event `Shipped` on a channel of their own.  `Gamma` and `Delta` listen to
+// Alpha's, and read Beta's channel for its `Packed`, so Beta's `Shipped` reaches
+// them too.  `Gamma` has an outbox, which a consumed event is queued in; `Delta`
+// has none and runs its fold in the consumer.
+system NamesakeEvents {
+  roles { agent staff }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain First {
+    context Alpha has handlers {
+      aggregate Alph is optimisticallyConcurrent has crud {
+        code: string
+        operation ship() { emit Shipped { ref: id, code: code } }
+      }
+      published event Shipped { ref: Alph id, code: string }
+      channel AlphaOut { carries: Shipped  delivery: queue  retention: work }
+    }
+  }
+  subdomain Second {
+    context Beta has handlers {
+      aggregate Bet is optimisticallyConcurrent has crud {
+        code: string mask unless currentUser.role == agent
+        operation ship() {
+          emit Shipped { ref: id, code: exposed(code) }
+          emit Packed { ref: id }
+        }
+      }
+      published event Shipped { ref: Bet id, code: string mask unless currentUser.role == agent }
+      published event Packed { ref: Bet id }
+      channel BetaOut { carries: [Shipped, Packed]  delivery: queue  retention: work }
+    }
+  }
+  subdomain Reading {
+    context Gamma has handlers {
+      projection Codes key: ref {
+        ref: Alpha.Alph id
+        code: string
+        on(e: Alpha.Shipped) by e.ref { code := e.code }
+      }
+      projection Seen key: ref {
+        ref: Alpha.Alph id
+        times: int
+        on(e: Noted) by e.ref { times := times + 1 }
+      }
+      event Noted { ref: Alpha.Alph id }
+      workflow note {
+        ref: Alpha.Alph id
+        create(e: Alpha.Shipped) by e.ref { emit Noted { ref: e.ref } }
+      }
+    }
+    context Delta has handlers {
+      projection DeltaCodes key: ref {
+        ref: Alpha.Alph id
+        code: string
+        on(e: Alpha.Shipped) by e.ref { code := e.code }
+      }
+      projection PackedBets key: ref {
+        ref: Beta.Bet id
+        times: int
+        on(e: Beta.Packed) by e.ref { times := times + 1 }
+      }
+    }
+    context Epsilon has handlers {
+      projection GammaPacked key: ref {
+        ref: Beta.Bet id
+        times: int
+        on(e: Beta.Packed) by e.ref { times := times + 1 }
+      }
+    }
+  }
+  api AlphaApi has routes(of: First)
+  api BetaApi has routes(of: Second)
+  storage pg { type: postgres }
+  storage bus { type: rabbitmq }
+  resource alphaState { for: Alpha, kind: state, use: pg }
+  resource betaState { for: Beta, kind: state, use: pg }
+  resource gammaState { for: Gamma, kind: state, use: pg }
+  resource deltaState { for: Delta, kind: state, use: pg }
+  resource epsilonState { for: Epsilon, kind: state, use: pg }
+  channelSource alphaBus { for: AlphaOut, use: bus }
+  channelSource betaBus { for: BetaOut, use: bus }
+  deployable a {
+    platform: node  contexts: [Alpha]  dataSources: [alphaState]
+    channels: [alphaBus]  serves: AlphaApi  port: 4000  auth: required
+  }
+  deployable b {
+    platform: node  contexts: [Beta]  dataSources: [betaState]
+    channels: [betaBus]  serves: BetaApi  port: 4001  auth: required
+  }
+  deployable g {
+    platform: node  contexts: [Gamma, Epsilon]  dataSources: [gammaState, epsilonState]
+    channels: [alphaBus, betaBus]  serves: none  port: 4002  auth: required
+  }
+  deployable d {
+    platform: node  contexts: [Delta]  dataSources: [deltaState]
+    channels: [alphaBus, betaBus]  serves: none  port: 4003  auth: required
+  }
+}
+language Domain {
+  term Alph { plural: Alphs }
+  term Bet { plural: Bets }
+  term Codes { plural: Codes }
+  term Seen { plural: Seen }
+  term DeltaCodes { plural: DeltaCodes }
+  term PackedBets { plural: PackedBets }
+  term GammaPacked { plural: GammaPacked }
+}

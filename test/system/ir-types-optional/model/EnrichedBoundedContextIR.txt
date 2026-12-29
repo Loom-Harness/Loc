@@ -1,1 +1,1 @@
-siblingValueObjects
+foreignTypes
