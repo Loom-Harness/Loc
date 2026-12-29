@@ -1,9 +1,14 @@
 import type { DesignPackInspector } from "../../util/design-pack-defects.js";
 import { liveHostedContexts, withReadsBeforeWrites } from "../enrich/builtin-hosting.js";
-import { pathAsDeclared, spelledAsDeclared, withUniqueValues } from "../plan/shared-names.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
+import {
+  pathAsDeclared,
+  spelledAsDeclared,
+  withDeclaredValues,
+  withUniqueValues,
+} from "../util/renamed-declarations.js";
 import { refuseTenancyRead } from "../util/tenancy-view.js";
 import { validateAbsentStateWrites } from "./checks/absent-state-write-checks.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
@@ -414,7 +419,7 @@ function validateLoomModelIn(
     validateHostedTypeNames(sys, diags);
     validateSharedNames(sys, diags);
     validateContractNames(sys, diags);
-    validateModelTextOwners(sys, diags);
+    validateModelTextOwners(withDeclaredValues(sys), diags);
     validateReservedFieldNames(sys, diags);
     perTenancy(sys, diags, validateStampSupport);
     validateGuardPrincipalWithoutAuth(sys, diags);

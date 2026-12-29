@@ -5,8 +5,9 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { frozenUiTarget } from "../../../platform/frozen-ui.js";
 import { factsFor } from "../../../platform/metadata.js";
-import { type NamedDecl, sharedNames } from "../../plan/shared-names.js";
+import { sharedNames } from "../../plan/shared-names.js";
 import type { DeclaredSystemIR, DeployableIR, SystemIR } from "../../types/loom-ir.js";
+import type { NamedDecl } from "../../util/renamed-declarations.js";
 import { deployableView, tenanciesServedBy } from "../../util/tenancy-view.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import type { ConstructUse } from "./target-capability-checks.js";

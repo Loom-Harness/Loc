@@ -46,7 +46,6 @@ import {
   RATE_LIMIT_PRIMARY_KEY,
 } from "../ir/plan/rate-limit.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
-import { bareValueName, uniqueValueName, withUniqueValues } from "../ir/plan/shared-names.js";
 import {
   eventCompatibility,
   eventStreams,
@@ -135,6 +134,11 @@ import {
   MEMBERSHIP_REVOKING_STATUSES,
 } from "../ir/util/membership-aggregate.js";
 import { enumPool, valueObjectPool } from "../ir/util/reachable-types.js";
+import {
+  bareValueName,
+  uniqueValueName,
+  withUniqueValues,
+} from "../ir/util/renamed-declarations.js";
 import {
   effectiveSavingShape,
   resolveContextSchema,

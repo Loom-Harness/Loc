@@ -25,9 +25,9 @@ import type {
   StoredTypeShape,
 } from "../types/migrations-ir.js";
 import { enumPool, valueObjectPool } from "../util/reachable-types.js";
+import { bareValueName } from "../util/renamed-declarations.js";
 import { resolveTableStepTarget } from "../util/table-step-target.js";
 import { workflowStreamType } from "./event-log.js";
-import { bareValueName } from "./shared-names.js";
 
 /** The names of the events `ctx`'s log holds: the ones an event-sourced
  *  aggregate or workflow folds. */

@@ -8,7 +8,6 @@ import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
 import { fieldTableName } from "../../util/storage-names.js";
-import { bareValueName, withDeclaredValues, withUniqueValues } from "../plan/shared-names.js";
 import {
   forEachGenericInstance,
   genericInstanceName,
@@ -90,6 +89,11 @@ import { fieldMask } from "../util/mask-of.js";
 import { membershipActiveKey, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
+import {
+  bareValueName,
+  withDeclaredValues,
+  withUniqueValues,
+} from "../util/renamed-declarations.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
 import { refuseTenancyRead, tenancyOfContext, tenancyViews } from "../util/tenancy-view.js";
