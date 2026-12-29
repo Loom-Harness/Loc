@@ -890,7 +890,10 @@ await work.join(async (work) => { … });                    // no savepoint of 
   its store calls is a transaction of its own, so no connection waits for the service, and
   two of its reads may see different states.
 - A body whose failure is caught gets a savepoint.  Hand-written code may catch what a
-  generated function throws, so each one it calls has one too.
+  generated function throws, so each body it calls (a save, an operation, a sent command)
+  has one too.  A read of one statement has none: when the database refuses it, nothing of the
+  request is stored, and it may refuse but not answer that it is done, also when the code
+  catches the error.
 - The count of `rateLimited`, the sign-in and the tenant gate have ended before it opens.
 - An app that keeps state in several databases has one transaction per body instead: none
   spans two databases.
