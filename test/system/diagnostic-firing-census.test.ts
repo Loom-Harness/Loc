@@ -7777,7 +7777,8 @@ describe("the generic code `loom.unknown` reaches no user", () => {
 
 /** The fixtures a namesake in another context turns into another model. */
 const NAMESAKES_CHANGE: Readonly<Record<string, string>> = {
-  "loom.timer-tenant-read": "a timer names its event at system level, where two are ambiguous",
+  "loom.timer-tenant-read":
+    "a timer names its event at system level and takes the first of two (#9026)",
   "loom.ui-type-not-served": "a ui names the type bare, so two of it are `loom.ambiguous-ui-type`",
 };
 
