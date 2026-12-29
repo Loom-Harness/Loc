@@ -125,7 +125,8 @@ export interface WriteGates {
   /** Per field of the row, the ways of the operations that write it, a private one
    *  included: an operation that reaches the field by calling another has the other's
    *  way.  A gate over the row or an argument is left out: a body may change the row
-   *  before the call, and computes the argument.  A field an operation out of sight may write has no entry. */
+   *  before the call, and computes the argument.  A field an operation out of sight, or one run
+   *  for another principal, may write has no entry. */
   readonly fields: Readonly<Record<string, readonly (readonly ExprIR[])[]>>;
 }
 
@@ -199,6 +200,8 @@ export interface SweepFacts {
   readonly tenantField?: string;
   /** How a request names the tenant it operates in (`tenant:`). */
   readonly tenantSource?: TenantSourceIR;
+  /** The permissions each declared role grants a caller who has it. */
+  readonly grants: Readonly<Record<string, readonly string[]>>;
   /** `membership using M`: the table of members, and the permissions each
    *  declared role grants one.  A caller is admitted to a tenant by his row. */
   readonly membership?: {
@@ -243,6 +246,7 @@ export function sweepFacts(
   const predicates: ExprIR[] = [];
   for (const ctx of contexts) {
     const system = writtenByEvents(ctx, contexts);
+    const asOther = writtenAsOther(ctx, contexts);
     for (const agg of ctx.aggregates) {
       if (agg.isAbstract || agg.builtin) continue;
       const ownership = ownershipOf(sys, agg);
@@ -253,7 +257,8 @@ export function sweepFacts(
       const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
       const hidden = hiddenColumns(agg.fields, sys, ctx.valueObjects);
       const trail = trailOf(ctx, agg);
-      const writes = writeGates(ctx, agg);
+      const declared = writeGates(ctx, agg);
+      const writes = asOther.has(agg.name) ? { ...declared, fields: {} } : declared;
       const bySystem = system.has(agg.name);
       if (bySystem && gated(writes)) {
         notJudged.push(`${agg.name}: write gates, because an event-driven body writes it too`);
@@ -324,6 +329,7 @@ export function sweepFacts(
     deployable: deployable.name,
     signIn: deployable.auth?.required === true,
     user: (sys.user?.fields ?? []).map(userField),
+    grants: declaredRoleGrants(sys),
     ...(sys.tenancy
       ? {
           tenantField: sys.tenancy.claimField,
@@ -687,15 +693,42 @@ function writtenByEvents(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
 ): Set<string> {
+  return writtenFrom(ctx, contexts, (from) =>
+    from.workflows.flatMap((w) => [
+      ...w.subscriptions.map((s) => s.statements),
+      ...w.creates.filter((c) => c.triggerKind === "event").map((c) => c.statements),
+    ]),
+  );
+}
+
+/** The aggregates of `ctx` a `with currentUser = …` block of `contexts` names, in the same
+ *  way: there an operation judges the block's principal, not the caller. */
+function writtenAsOther(ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): Set<string> {
+  return writtenFrom(ctx, contexts, (from) => {
+    const blocks: (readonly WorkflowStmtIR[])[] = [];
+    for (const { statements } of [
+      ...from.commandHandlers,
+      ...from.queryHandlers,
+      ...from.workflows.flatMap((w) => [...w.creates, ...w.subscriptions]),
+    ])
+      for (const top of statements)
+        walkWorkflowStmtsDeep(top, (st) => {
+          if (st.kind === "with-user") blocks.push(st.body);
+        });
+    return blocks;
+  });
+}
+
+/** The aggregates of `ctx` the bodies `startOf` picks in each context name, or a handler of
+ *  what they send. */
+function writtenFrom(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+  startOf: (from: BoundedContextIR) => readonly (readonly WorkflowStmtIR[])[],
+): Set<string> {
   const written = new Set<string>();
   for (const from of contexts) {
-    const bodies: { host: BoundedContextIR; statements: readonly WorkflowStmtIR[] }[] =
-      from.workflows.flatMap((w) =>
-        [
-          ...w.subscriptions.map((s) => s.statements),
-          ...w.creates.filter((c) => c.triggerKind === "event").map((c) => c.statements),
-        ].map((statements) => ({ host: from, statements })),
-      );
+    const bodies = startOf(from).map((statements) => ({ host: from, statements }));
     const seen = new Set(bodies.map((b) => b.statements));
     // `bodies` grows while it is walked: a sent handler's own sends count too.
     for (const { host, statements } of bodies) {

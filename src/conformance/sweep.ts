@@ -1329,6 +1329,14 @@ class Sweep {
     return creator !== caller.claims?.id;
   }
 
+  /** The permissions a caller holds: those of his claim and those his role grants. */
+  private granted(claims: Json): Json {
+    const byRole = this.facts.grants[String(claims.role)] ?? [];
+    if (byRole.length === 0) return {};
+    const own = Array.isArray(claims.permissions) ? claims.permissions : [];
+    return { permissions: [...new Set([...own, ...byRole])] };
+  }
+
   /** The gate says no; a gate the evaluator cannot decide says nothing. */
   private refuses(
     gate: ExprIR,
@@ -1343,6 +1351,7 @@ class Sweep {
         isSystem: false,
         operatingTenant: caller.tenant ? this.tenants[caller.tenant] : this.elsewhere,
         ...caller.claims,
+        ...this.granted(caller.claims),
       },
       ...(fields ? { row: fields } : {}),
       ...(params ? { params } : {}),
