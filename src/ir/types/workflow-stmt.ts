@@ -51,6 +51,11 @@ export type WorkflowStmtIR = (
        *  It authorizes the READ only, so `validateDefaultDeny` does not count
        *  it as the handler's own exposure gate. */
       readGateOf?: string;
+      /** Set on the write gate enrichment prepends to a body whose calls together put
+       *  what the caller sent into a `mask unless` field (`withRequestGates`,
+       *  `src/ir/enrich/mask-gates.ts`): `<Entity>.<field>`.  It is no exposure gate
+       *  either, as on an operation. */
+      maskWriteOf?: string;
     }
   | {
       kind: "emit";

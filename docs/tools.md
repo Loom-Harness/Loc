@@ -246,6 +246,8 @@ decides.  The set lives in `src/diagnostics/advisory.ts`:
 | `loom.index-suggestion` | a query-filtered column with no covering leading-column index |
 | `loom.crud-hard-delete` | a `softDeletable` aggregate whose `crud` destroy is a hard `DELETE` |
 | `loom.aggregate-not-constructible` | an aggregate no code path can construct |
+| `loom.called-operation-gate-not-in-can` | an operation with a `can` query that calls another whose `requires` is judged at the call, or reads an argument: `can` does not answer it |
+| `loom.called-operation-gate-refuses` | a listener or a service-principal block runs an operation that may call one whose `requires` never admits it |
 | `loom.loop-gate-not-implied` | a loop over a list read calling a `when`-gated operation, or sending the command that runs one, whose gate the read's predicate does not carry |
 
 Every command that validates — `parse`, `generate system`, `verify`,
@@ -1162,6 +1164,11 @@ host; after `source /opt/loom-tc/env.sh`, `node run-java.mjs [case…]` works.
 is its own workflow, but two of them on one host produce spurious 404/401
 failures that look like wire divergences.  Override the port when running
 them concurrently.
+
+**A pool of one.** `LOOM_BH_MIKRO_POOL=1 node run-mikroorm.mjs` gives each booted app one
+connection: a request that waits for a second while it holds the first fails its case. The
+app then starts without the boot lock, which needs a second connection. The default node
+tier has that already, since PGlite is one connection.
 
 **The DATABASE collides too, and it fails differently.** `run-java.mjs` and
 `run-dotnet.mjs` both default to the **`app`** database, and each resets it

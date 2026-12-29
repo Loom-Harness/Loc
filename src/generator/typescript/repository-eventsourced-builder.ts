@@ -307,7 +307,7 @@ export function buildEventSourcedRepositoryFile(
           `  }`,
         ]),
     "",
-    removeMethod(agg, ctx),
+    removeMethod(agg, ctx, { stream: true }),
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),

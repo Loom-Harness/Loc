@@ -23,6 +23,8 @@ import { walkStmtsRunAsDeep } from "../../util/run-as.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import {
   gateAsWritten,
+  gatesInside,
+  hintRefusedInside,
   type ReactorReach,
   refusedReferences,
   sentGates,
@@ -128,18 +130,32 @@ export function validateServicePrincipalGates(
         });
       }
     };
+    const hint = (
+      statements: readonly WorkflowStmtIR[],
+      home: BoundedContextIR,
+      service: string,
+    ): void => {
+      const p = known.get(service);
+      if (!p) return;
+      const refuses = (gate: ExprIR): boolean => serviceRefuses(gate, p);
+      const as = { entry: entryName(b), principal: `'${service}'`, refuses };
+      hintRefusedInside(statements, home, as, seen, diags);
+    };
     const entry = b.kind === "query-handler" ? "query" : "command";
     for (const g of bodyRequires(b.stmts, ctx, door, entry))
       if (g.service !== undefined) judge(g, g.service, g.at);
     walkStmtsRunAsDeep(b.stmts, (s, service) => {
       if (service === undefined) return;
       judgeReferences(s, ctx, service, s);
+      for (const { gate, certain } of gatesInside(s, ctx)) if (certain) judge(gate, service, s);
+      hint([s], ctx, service);
       if (s.kind !== "send") return;
       const target = s.context === ctx.name ? ctx : reach.contextOf(s.context);
       if (!target) return;
       for (const g of sentGates(s.record, target)) judge(g, service, s);
-      for (const sent of sentStatements(s.record, target))
-        judgeReferences(sent, target, service, s);
+      const sent = sentStatements(s.record, target);
+      for (const inner of sent) judgeReferences(inner, target, service, s);
+      hint(sent, target, service);
     });
   });
 }

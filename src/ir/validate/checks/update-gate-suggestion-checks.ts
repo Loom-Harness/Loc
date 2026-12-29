@@ -1,5 +1,5 @@
 import { macroNameOf } from "../../types/origin.js";
-import { fromMask } from "../../util/op-gates.js";
+import { isDerivedGate } from "../../util/op-gates.js";
 // ---------------------------------------------------------------------------
 // Update-gate bypass lint (audit D3,
 // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/2026-09-10-claimshub-dev-experience.md; helpdesk eval H-01 for the `when` / `precondition` gates).
@@ -136,7 +136,7 @@ type Gate = "requires" | "when" | "precondition";
 
 /** Which gate on `op` guards the transition of `fName`, if any — see SCOPE. */
 function gateKind(op: OperationIR, fName: string): Gate | undefined {
-  if (op.statements.some((s) => s.kind === "requires" && !fromMask(s))) {
+  if (op.statements.some((s) => s.kind === "requires" && !isDerivedGate(s))) {
     return "requires";
   }
   if (op.when) return "when";

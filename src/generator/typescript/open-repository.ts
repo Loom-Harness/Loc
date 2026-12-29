@@ -82,7 +82,7 @@ export function inWork(
 ): string[] {
   const text = (ls: Lines): string[] => ls.filter((l): l is string => typeof l === "string");
   return [
-    `${pad}${head}await this.#work.transaction(async (work) => {`,
+    `${pad}${head}await this.#work.join(async (work) => {`,
     `${pad}  ${then.length > 0 ? "await" : "return"} work.run(async (handle) => {`,
     `${pad}    const tx = ${T.sqlOf}<${handle}>(handle);`,
     ...text(body),
@@ -94,6 +94,9 @@ export function inWork(
 
 /** The caller a repository's own reads are scoped for. */
 export const OWN_CALLER = "this.#work.caller";
+
+/** Whether the repository's `work` stands in a transaction that may write (`mayWrite`). */
+export const OWN_MAY_WRITE = `${ref(tsNamed(NODE_MODULES.work, "mayWrite"))}(this.#work)`;
 
 /** Raise `pending` on `work`, for the row `row` of `agg`. */
 export function raiseLine(

@@ -114,7 +114,7 @@ this._provTraces.push(lineage);     // history buffer, drained at save
 The buffer is emptied by `drainLineage()`, called inside the operation's save transaction so the history commits atomically:
 ```ts
 // <context>/dispatch.ts
-await work.transaction(async (work) => {
+await work.join(async (work) => {
   const orders = new OrderRepository(work);
   const order = await orders.getById(cmd.id);
   const changedOrder = await repriceOrder(work, order, cmd.qty, cmd.price);

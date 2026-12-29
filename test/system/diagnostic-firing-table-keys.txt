@@ -30,8 +30,8 @@ loom.assign-to-local
 loom.assign-type-mismatch
 loom.async-effect-subject-unsupported
 loom.audit-entry-position
-loom.auth-block-required
 loom.auth-audience-claim-invalid
+loom.auth-block-required
 loom.auth-provider-unsupported
 loom.auth-ui-missing
 loom.bare-statement-invalid
@@ -51,6 +51,9 @@ loom.cached-subject-invalid
 loom.call-arg-duplicate
 loom.call-arg-unknown
 loom.callable-modifier-not-allowed-here
+loom.called-operation-gate-invalid
+loom.called-operation-gate-not-in-can
+loom.called-operation-gate-refuses
 loom.can-args
 loom.can-operation
 loom.can-receiver
@@ -305,6 +308,7 @@ loom.observe-gate-unsatisfiable
 loom.observe-persisted-on-create
 loom.observe-persistence-unsupported
 loom.op-form-needs-route-id
+loom.operation-call-placement
 loom.operation-self-call
 loom.operator-non-bool-operands
 loom.operator-operand-mismatch
@@ -431,7 +435,6 @@ loom.requirement-type-invalid
 loom.requirement-value-invalid
 loom.requires-in-body
 loom.requires-not-bool
-loom.requires-private-operation
 loom.reserved-aggregate-verb
 loom.reserved-derived-on-vo
 loom.reserved-event-field

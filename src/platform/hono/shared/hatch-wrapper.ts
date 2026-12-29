@@ -36,8 +36,10 @@ import type { EntryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { gateActs } from "./body-acts.js";
 import {
+  closeTransaction,
   inTransaction,
   type OpenedAt,
+  openTransaction,
   raiseCollected,
   sentHandlerLevel,
   WORK,
@@ -154,7 +156,9 @@ export function renderHatchWrapper(
           // a sentinel the wrapper catches, so the body's writes roll back.
           out.push(`    const __rollback = new Error("expected failure");`);
           out.push(`    try {`);
+          // A savepoint of its own: the sentinel is caught below.
           out.push(
+            openTransaction("      ", "", "transaction"),
             ...inTransaction({
               pad: "      ",
               body: [
@@ -163,8 +167,10 @@ export function renderHatchWrapper(
                 ...recorded("        "),
                 ...raised("        "),
               ],
-              level,
-            }),
+              level: undefined,
+              how: "calling",
+            }).map((l) => (l === "" ? l : `  ${l}`)),
+            closeTransaction("      ", level),
           );
           out.push(`    } catch (err) {`);
           out.push(`      if (err !== __rollback) throw err;`);
@@ -175,7 +181,7 @@ export function renderHatchWrapper(
             ...recorded("      "),
             ...raised("      "),
           ];
-          out.push(...inTransaction({ pad: "    ", body, level }));
+          out.push(...inTransaction({ pad: "    ", body, level, how: "calling" }));
         } else {
           out.push(...callLines(hatch, ctx, env, "    "));
         }

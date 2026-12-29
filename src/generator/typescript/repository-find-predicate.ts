@@ -59,12 +59,10 @@ import { DOMAIN_NAMES, tsHeldTableConst, tsTableConst } from "../_symbols/plan.j
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import {
   castOperand,
+  columnOperand,
   columnTypeOf,
   filterListOperand,
-  filterOperand,
-  isTextOperandColumn,
   mayBeNull,
-  numberTypeOf,
   wideningCast,
 } from "./filter-operand.js";
 import { barrel } from "./layout.js";
@@ -715,12 +713,7 @@ export function lowerToDrizzle(
     if (colExpr.startsWith(T.sql)) return rendered;
     const type = columnTypeOf(column);
     if (!type) return rendered;
-    if (e.kind === "literal") {
-      const given = numberTypeOf(e);
-      if (given && isTextOperandColumn(type)) return JSON.stringify(e.value);
-      return given === "int" && numberTypeOf(column) === "long" ? jsLongLiteral(e.value) : rendered;
-    }
-    return filterOperand(type, rendered, nullable, numberTypeOf(e));
+    return columnOperand(type, e, rendered, nullable);
   }
 
   function renderValue(e: ExprIR): string | null {

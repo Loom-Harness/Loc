@@ -246,7 +246,7 @@ export function renderMikroEventSourcedRepository(
       ? [
           `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
           `    const stream = { streamType: "${streamType}", streamId: id as string };`,
-          "    await this.#work.transaction((work) =>",
+          "    await this.#work.join((work) =>",
           "      this.#query(async (em) => {",
           // Two statements: the delete reads afresh, so it also removes what an
           // append the lock waited for has added.
@@ -269,7 +269,7 @@ export function renderMikroEventSourcedRepository(
     `    return [...byStream.entries()].map(([id, evs]) => ${markLoaded(agg, ctx, `${domainClass(agg)}._fromEvents(${T.Ids}.${agg.name}Id(id), evs)`)});`,
     "  }",
     "",
-    removeMethod(agg, ctx),
+    removeMethod(agg, ctx, { stream: true }),
     ...findMethods.flatMap((m) => ["", m]),
     ...eventLogRunMethods(agg, ctx, () => "", WORK_USER).flatMap((m) => ["", m]),
     ...(readsStream ? ["", ...mikroEventStreamMethod(agg.name, eventRow, streamMasked)] : []),

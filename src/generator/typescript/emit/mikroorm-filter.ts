@@ -37,10 +37,9 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
 import {
   castOperand,
+  columnOperand,
   columnTypeOf,
   filterListOperand,
-  filterOperand,
-  isTextOperandColumn,
   mayBeNull,
   wideningCast,
 } from "../filter-operand.js";
@@ -445,12 +444,7 @@ function castEntry(
 function boundValue(value: ExprIR, rendered: string, column: ExprIR): string {
   if (value.kind === "paren") return boundValue(value.inner, rendered, column);
   const type = columnTypeOf(column);
-  if (!type || !isTextOperandColumn(type)) return rendered;
-  if (value.kind === "literal") {
-    // A `money` / `decimal` literal is spelled as a bare number.
-    return value.lit === "null" ? rendered : JSON.stringify(value.value);
-  }
-  return filterOperand(type, rendered, mayBeNull(value));
+  return type ? columnOperand(type, value, rendered, mayBeNull(value)) : rendered;
 }
 
 /** The list of a membership test, each value in the form the column takes. */

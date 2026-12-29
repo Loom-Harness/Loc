@@ -26,8 +26,6 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.requires-not-bool":
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
-  "loom.requires-private-operation":
-    "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
   "loom.requires-in-body":
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------

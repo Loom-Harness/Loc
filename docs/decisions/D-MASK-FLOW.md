@@ -53,6 +53,16 @@ stored, and a computation that fails.
 invariant aboveCost: price >= exposed(cost)   // without `exposed`: loom.mask-flow
 ```
 
+**One request is one body.** What a caller sent is followed through everything
+one request runs: a handler or a workflow is read like one body with the operations,
+domain services, `create` bodies, stamps and sent commands it reaches. A masked field
+they write it into takes the gate, on the operation where one alone writes it, else on
+the handler or workflow. A query in the request that filters or sorts by a field written
+earlier in it carries what was written. `exposed(…)` around what the caller sent, in the
+condition of a handler's or a workflow's `if`, accepts that the caller chooses between
+calls, and no value. What is stored in one request and copied in a later one is
+not followed ([what a mask does not promise](../auth.md#where-a-masked-value-flows--the-visibility-taint)).
+
 `exposed(expr)` accepts one value at the one place it is written. It warns on
 every build (`loom.mask-exposed`), renders as plain parentheses, and is refused
 where it accepts nothing (`loom.mask-exposed-nothing`). There is no field
@@ -106,4 +116,4 @@ them grows, so a body that calls itself is followed like any other.
   who may set `price` finds a masked `cost` through `invariant price >= cost` in a
   few calls. The author now writes that down, or gates the operation.
 
-**Enforced by:** `test/ir/mask-answers.test.ts`, `test/ir/mask-stores.test.ts`, `test/ir/mask-projections.test.ts`, `test/ir/mask-gates.test.ts`, `test/ir/mask-row-predicates.test.ts`, `test/ir/mask-refusals.test.ts`, `test/ir/mask-calls.test.ts`, `test/system/rule-flow.test.ts`, `test/system/mask-point-census.test.ts`
+**Enforced by:** `test/ir/mask-answers.test.ts`, `test/ir/mask-stores.test.ts`, `test/ir/mask-projections.test.ts`, `test/ir/mask-gates.test.ts`, `test/ir/mask-row-predicates.test.ts`, `test/ir/mask-refusals.test.ts`, `test/ir/mask-calls.test.ts`, `test/ir/mask-requests.test.ts`, `test/system/rule-flow.test.ts`, `test/system/mask-point-census.test.ts`

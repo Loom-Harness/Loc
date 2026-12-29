@@ -389,16 +389,13 @@ function renderTestResetRoute(
 /** The memberships as `membershipRoleMiddleware` asks them.  A lookup inside a
  *  body reads through the body's transaction. */
 function renderMembershipRoleLookup(
-  usingMikro: boolean,
   /** The membership's database, on a deployable with several. */
   database: string | undefined,
 ): string {
   const store = (name: string): string => ref(tsNamed(NODE_MODULES.membershipStore, name));
   return [
     "{",
-    usingMikro
-      ? `    roleOf: (userId, org) => ${store("activeRole")}(${connectionOf(database)}, userId, org),`
-      : `    roleOf: (userId, org, handle) => ${store("activeRole")}(${readingBeside(database)}, userId, org),`,
+    `    roleOf: (userId, org, handle) => ${store("activeRole")}(${readingBeside(database)}, userId, org),`,
     `    bind: (userId, email, name) => ${store("openMemberships")}(${connectionOf(database)}, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
     "  }",
   ].join("\n");
@@ -633,14 +630,14 @@ export function renderHttpIndex(
     : null;
   const membershipMount =
     authRequired && options.membershipRole
-      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(usingMikro, options.membershipDatabase)}));`
+      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipDatabase)}));`
       : null;
   const isPartner = ref(tsNamed(NODE_MODULES.partnerStore, "isPartner"));
   const partnerMount =
     authRequired && options.partnerLink
       ? [
           `  ${ref(tsNamed(authModule("middleware"), "bindPartnerRows"))}({`,
-          ...partnerRowsOn(options.partnerDatabase, isPartner, usingMikro).map((m) => `    ${m},`),
+          ...partnerRowsOn(options.partnerDatabase, isPartner).map((m) => `    ${m},`),
           "  });",
         ].join("\n")
       : null;
@@ -679,7 +676,7 @@ export function renderHttpIndex(
     ? [
         `  // File upload — multipart POST, stores raw bytes in the '${fileUpload.resource}' object store,`,
         `  // returns a FileRef { url, key, contentType, size, name } to persist on a File field.`,
-        `  app.post("${FILES_PATH}", async (c) => {`,
+        `  app.post("${FILES_PATH}", ${ref(tsNamed(NODE_MODULES.routeIsolation, "callsOutside"))}, async (c) => {`,
         `    const body = await c.req.parseBody();`,
         `    const file = body["file"];`,
         `    if (!(file instanceof File)) {`,
@@ -692,7 +689,7 @@ export function renderHttpIndex(
         `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(${T.requestWork}(c), bytes, contentType, file.name)), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
-        `  app.get("${FILES_PATH}/:key", async (c) => {`,
+        `  app.get("${FILES_PATH}/:key", ${ref(tsNamed(NODE_MODULES.routeIsolation, "callsOutside"))}, async (c) => {`,
         `    const key = c.req.param("key");`,
         `    const obj = await ${files!.download}(${T.requestWork}(c), key);`,
         // M-T6.39 — an absent object raises the app's ONE 404 producer instead of
@@ -947,10 +944,16 @@ export function renderHttpIndex(
             "  );",
           ]
         : []),
-      // Inside the request's `work`: the route then runs on that of the key's transaction.
-      options.idempotencyKeys
-        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
-        : null,
+      // Inside the request's `work`.  A request with a key runs in the transaction that
+      // stores its answer, every other one in a transaction of its own.
+      ...(options.opensWork
+        ? [
+            `  const inOneTransaction = ${ref(tsNamed(NODE_MODULES.requestTransaction, "oneTransaction"))}(${T.requestWork}, ${T.holdWork});`,
+            options.idempotencyKeys
+              ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db, inOneTransaction));`
+              : '  app.use("*", inOneTransaction);',
+          ]
+        : []),
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",
       '  // healthcheck use this to decide "is the process alive?".  A DB blip',
@@ -1138,7 +1141,8 @@ export function renderHttpIndex(
       "    }",
       "    const message = err instanceof Error ? err.message : String(err);",
       `    ${renderHonoBaseLogCall("internalError", `error: message, status: ${wireStatus("internal")}`)}`,
-      `    return frameworkProblem(c, ${wireStatus("internal")}, ${JSON.stringify(wireFixedDetail("internal"))});`,
+      // The body every router's ladder sends: a commit that fails ends here.
+      `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
       "  });",
       "  // OpenAPI 3.1 document assembled from every router's createRoute() calls.",
       ...(authRequired

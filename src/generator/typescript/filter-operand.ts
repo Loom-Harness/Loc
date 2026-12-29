@@ -14,6 +14,7 @@
 
 import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
+import { isLong, jsLongLiteral } from "../_expr/js-long.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 
 type Encode = (value: string) => string;
@@ -143,6 +144,20 @@ export function filterOperand(
   return renderAt("filterOperand", FILTER_OPERAND, column, { value, nullable, from });
 }
 
+/** `rendered`, the text of `value`, as a column of type `column` holds it,
+ *  literals included. */
+export function columnOperand(
+  column: TypeIR,
+  value: ExprIR,
+  rendered: string,
+  nullable: boolean,
+): string {
+  const given = numberTypeOf(value);
+  if (value.kind !== "literal") return filterOperand(column, rendered, nullable, given);
+  if (given && isTextOperandColumn(column)) return JSON.stringify(value.value);
+  return given === "int" && isLong(column) ? jsLongLiteral(value.value) : rendered;
+}
+
 /** `list`, each value as a column of type `column` holds it (an optional
  *  column holds the same values as a required one). */
 export function filterListOperand(column: TypeIR, list: string): string {
@@ -151,6 +166,6 @@ export function filterListOperand(column: TypeIR, list: string): string {
 }
 
 /** Whether a column of this type takes its operand as text. */
-export function isTextOperandColumn(column: TypeIR): boolean {
+function isTextOperandColumn(column: TypeIR): boolean {
   return filterOperand(column, "v", false) !== "v";
 }

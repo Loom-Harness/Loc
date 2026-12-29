@@ -1120,9 +1120,9 @@ class Sweep {
 
   /** `caller` as he is in `tenant`, once a block has entered it: the same user
    *  with the same claims.  Where a membership gives the role, he has none
-   *  there. */
+   *  there, and keeps the permissions his token carries. */
   private visiting(caller: SweepCaller, tenant: "A" | "B"): SweepCaller {
-    const role = this.facts.membership ? { role: null, permissions: [] } : {};
+    const role = this.facts.membership ? { role: null } : {};
     return { ...caller, tenant, claims: caller.claims && { ...caller.claims, ...role } };
   }
 
@@ -1329,6 +1329,14 @@ class Sweep {
     return creator !== caller.claims?.id;
   }
 
+  /** The permissions a caller holds: those of his claim and those his role grants. */
+  private granted(claims: Json): Json {
+    const byRole = this.facts.grants[String(claims.role)] ?? [];
+    if (byRole.length === 0) return {};
+    const own = Array.isArray(claims.permissions) ? claims.permissions : [];
+    return { permissions: [...new Set([...own, ...byRole])] };
+  }
+
   /** The gate says no; a gate the evaluator cannot decide says nothing. */
   private refuses(
     gate: ExprIR,
@@ -1343,6 +1351,7 @@ class Sweep {
         isSystem: false,
         operatingTenant: caller.tenant ? this.tenants[caller.tenant] : this.elsewhere,
         ...caller.claims,
+        ...this.granted(caller.claims),
       },
       ...(fields ? { row: fields } : {}),
       ...(params ? { params } : {}),
@@ -1419,6 +1428,7 @@ class Sweep {
       if (c.after && table.ownership === "tenant")
         this.judgeReferences(c, caller, table, route, where);
       if (c.before) this.judgeMaskedWrites(c, caller, table, req, route, where);
+      if (c.before && c.after) this.judgeFieldWrites(c, caller, table, route, where);
       const ways = table.writes?.[c.kind];
       if (ways && ways.length > 0) {
         // On the aggregate's own create route the body's fields are the gate's
@@ -1440,6 +1450,30 @@ class Sweep {
           });
         }
       }
+    }
+  }
+
+  /** A field changed that only operations refusing the caller write: whichever operation he
+   *  was let into called one of them without asking what it requires. */
+  private judgeFieldWrites(
+    c: Change,
+    caller: SweepCaller,
+    table: TableFacts,
+    route: string,
+    where: string,
+  ): void {
+    for (const [field, ways] of Object.entries(table.writes?.fields ?? {})) {
+      const column = table.columns[field];
+      if (column === undefined || column in c.before! === false) continue;
+      if (JSON.stringify(c.before![column]) === JSON.stringify(c.after![column])) continue;
+      if (!ways.every((gates) => gates.some((g) => this.refuses(g, caller, undefined)))) continue;
+      this.report({
+        rule: "gate",
+        side: "write",
+        route,
+        subject: `${table.owner}.${field}`,
+        message: `${caller.name} changed ${table.owner}.${field}, which every operation that writes it refuses him — ${where}`,
+      });
     }
   }
 
