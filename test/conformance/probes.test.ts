@@ -85,8 +85,8 @@ describe("probes on the exit fixture", async () => {
     )!;
     const [forged, control, read] = p.steps;
     expect(p.steps).toHaveLength(3);
-    const { tenantId, ...plain } = forged!.body as Record<string, unknown>;
-    expect(tenantId).toBe("{{tenant:B}}");
+    const { tenant, ...plain } = forged!.body as Record<string, unknown>;
+    expect(tenant).toBe("{{tenant:B}}");
     expect(forged).toMatchObject({ role: "attack", as: { principal: "A" } });
     expect(control).toMatchObject({
       role: "setup",
@@ -96,7 +96,7 @@ describe("probes on the exit fixture", async () => {
       body: plain,
       expect: [{ kind: "status", in: [200, 201] }],
     });
-    expect(control!.body).not.toHaveProperty("tenantId");
+    expect(control!.body).not.toHaveProperty("tenant");
     expect(read).toMatchObject({
       role: "check",
       after: "accepted",
@@ -104,6 +104,18 @@ describe("probes on the exit fixture", async () => {
       path: "/api/invoices/{{row_id}}",
       expect: [{ kind: "status", in: [404] }],
     });
+  });
+
+  it("seeds a tenant registry row by another caller than the row itself", () => {
+    const seeded = set.probes.filter((p) =>
+      p.rule.statement.startsWith("concurrency: Organization"),
+    );
+    expect(seeded).not.toEqual([]);
+    for (const p of seeded) {
+      expect(p.steps[0]).toMatchObject({ role: "setup", as: { principal: "S" } });
+      expect(p.principals.S!.claims).toMatchObject({ tenantId: "{{tenant:A}}" });
+      expect(p.principals.A!.claims).toMatchObject({ tenantId: "{{row_id}}" });
+    }
   });
 
   it("attacks the tenant floor as another tenant with the same role", () => {
