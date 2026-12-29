@@ -25,6 +25,7 @@ const NOT_TARGETS: Record<string, string> = {
   MacroCall: "a macro application",
   LoadSegment: "a path segment of a `load` clause",
   PrimitiveType: "a built-in type name",
+  DecimalSize: "the precision and scale of a `decimal(p, s)` type",
   SlotType: "the `slot` type keyword",
   ActionType: "the `action` type keyword",
   // An actor, not a capability: a requirement covers the operations a service

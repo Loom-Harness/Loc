@@ -33,18 +33,29 @@ import type {
   EnrichedDeclaredSystemIR,
   EnrichedSystemIR,
 } from "../ir/types/loom-ir.js";
-import { refuseTenancyRead } from "../ir/util/tenancy-view.js";
+import { deployableView, refuseTenancyRead } from "../ir/util/tenancy-view.js";
 import { mountedUis } from "../ir/validate/checks/ui-framework-checks.js";
 import { frozenUiTarget } from "../platform/frozen-ui.js";
 import { factsFor } from "../platform/metadata.js";
+import { frozenTenantContext, frozenTenantView } from "./frozen-tenant-view.js";
 
 const isFrozen = (d: Pick<DeployableIR, "platform">): boolean =>
   factsFor(d.platform)?.frozen === true;
 
+/** The system as `d`'s tenancy sees it, with the tenant as `d` stores it. */
+export function tenancyViewFor(sys: EnrichedDeclaredSystemIR, d: DeployableIR): EnrichedSystemIR {
+  const view = deployableView(sys, d);
+  return isFrozen(d) ? frozenTenantView(view) : view;
+}
+
 /** A tenancy's view of the system as `d` renders it: a live target reads the
  *  authorization predicates with the absent-claim rule written into them, and
  *  the implicit conversions between `int`, `long` and `decimal` written out. */
-export function viewForEmission(sys: EnrichedSystemIR, d: DeployableIR): EnrichedSystemIR {
+export function viewForEmission(
+  declared: EnrichedDeclaredSystemIR,
+  d: DeployableIR,
+): EnrichedSystemIR {
+  const sys = tenancyViewFor(declared, d);
   const frozen =
     isFrozen(d) || mountedUis(sys, d).some(({ fw }) => frozenUiTarget(fw, d) !== undefined);
   return frozen ? sys : withLongWidenings(claimAwareView(sys));
@@ -72,7 +83,7 @@ export function systemForSchema(sys: EnrichedDeclaredSystemIR): EnrichedDeclared
     subdomains: s.subdomains.map((sub) => ({
       ...sub,
       contexts: sub.contexts.map((c) =>
-        onlyFrozenHosted(sys, c.name) ? withChangeAuditAsAudited(c) : c,
+        onlyFrozenHosted(sys, c.name) ? frozenTenantContext(withChangeAuditAsAudited(c), sys) : c,
       ),
     })),
   });

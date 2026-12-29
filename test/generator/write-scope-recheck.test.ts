@@ -23,7 +23,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, policy = "deny write on Ledger") => `
 system F3 {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org

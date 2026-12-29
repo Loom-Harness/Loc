@@ -1040,11 +1040,6 @@
                 "after": "tia@x.test",
                 "before": null,
                 "field": "email"
-              },
-              {
-                "after": "<uuid>",
-                "before": null,
-                "field": "tenant"
               }
             ],
             "correlationId": "<volatile:key>",
@@ -1146,11 +1141,6 @@
                 "after": "tia@x.test",
                 "before": null,
                 "field": "email"
-              },
-              {
-                "after": "<uuid>",
-                "before": null,
-                "field": "tenant"
               }
             ],
             "correlationId": "<volatile:key>",
@@ -1647,7 +1637,6 @@
               "email": "ours@x.test",
               "name": "",
               "role": "clerk",
-              "tenant": "<uuid>",
               "user": null
             },
             "at": "<timestamp>",

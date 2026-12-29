@@ -986,7 +986,6 @@ function lowerSystem(
         storageName: apiTarget ? "" : (useRef?.name ?? ""),
         ...(apiTarget ? { apiName: apiTarget.name } : {}),
         ...(d.schema ? { schema: d.schema } : {}),
-        ...(d.tablePrefix ? { tablePrefix: d.tablePrefix } : {}),
         ...(d.keyPrefix ? { keyPrefix: d.keyPrefix } : {}),
         ...(d.ttl ? { ttl: Math.max(1, Math.round(parseDurationMs(d.ttl) / 1000)) } : {}),
         ...(menuValue(d, "isolationLevel")

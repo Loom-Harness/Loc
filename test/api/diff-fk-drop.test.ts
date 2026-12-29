@@ -19,7 +19,7 @@ describe("ddd diff on a dropped foreign key", () => {
     expect(unchecked).not.toBe(checked);
     const dropped = await diff(unchecked, checked);
     const notes = dropped.wireChanges.filter((c) => c.kind === "foreign-key-dropped");
-    expect(notes.map((c) => [c.class, c.field])).toEqual([["compatible", "product"]]);
+    expect(notes.map((c) => [c.class, c.field])).toEqual([["compatible", "product_id"]]);
     expect(notes[0].detail).toContain("no longer answers 409");
     expect(dropped.breakingForClients).toBe(false);
     const added = await diff(checked, unchecked);

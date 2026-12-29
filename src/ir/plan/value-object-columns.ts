@@ -6,15 +6,16 @@
 // persistence mapping that reads or writes such a field — an aggregate row, a
 // contained part, a folded projection row, a workflow's state row — derives the
 // same leaves here, so a mapping cannot drift away from the columns the
-// migrations create.  `test/system/value-object-columns-census.test.ts` checks
-// every leaf this returns against the `voGroup` columns of the shared schema.
+// migrations create.  A whole field's columns are `storedColumns`
+// (`stored-columns.ts`), and `test/system/stored-columns-census.test.ts` compares
+// what the node mappings declare with the shared schema.
 //
 // A value-object COLLECTION is not flattened here: it is a child table keyed by
 // `(parent_fk, ordinal)` (`valueCollectionsFor`, `ir/util/value-collections.ts`).
 
 import { nestedKey } from "../../util/naming.js";
 import type { TypeIR } from "../types/loom-ir.js";
-import { columnOf, leafColumn } from "../util/column-name.js";
+import { type ColumnField, leafColumn, valueColumn } from "../util/column-name.js";
 import {
   findValueObjectInScope,
   type ScopeEnum,
@@ -36,6 +37,9 @@ export interface VoLeaf {
   readonly path: readonly string[];
   /** The leaf's own domain type, with `optional` already unwrapped. */
   readonly type: TypeIR;
+  /** The context declaring the value object that holds the leaf, where that is
+   *  not the owner's: an id the leaf names bare is of that context. */
+  readonly home?: string;
   /** True when the leaf's COLUMN is nullable — its own `T?`, or an optional
    *  ancestor (the field itself included when it is optional). */
   readonly nullable: boolean;
@@ -58,6 +62,10 @@ export function isFlattenedValueObject(t: TypeIR, scope: ValueObjectScope): bool
   return inner.kind === "valueobject" && !!findValueObjectInScope(scope, inner.name);
 }
 
+/** A leaf before its column is named: the fields below the value-object field,
+ *  outermost first. */
+type NamelessLeaf = Omit<VoLeaf, "column"> & { readonly fields: readonly ColumnField[] };
+
 /** The leaf columns a value-object field flattens into, in declaration order.
  *  Empty when `t` is not a value object in scope, so a non-empty result is the
  *  "this field is flattened" test.  A nested value object whose declaration is
@@ -65,24 +73,33 @@ export function isFlattenedValueObject(t: TypeIR, scope: ValueObjectScope): bool
  *  columns of a value-object collection's child table, which carry no field
  *  prefix (`street`, `geo_lat`). */
 export function voLeaves(prop: string, t: TypeIR, scope: ValueObjectScope): VoLeaf[] {
-  return leavesOf(prop, prop ? columnOf({ name: prop, type: t }) : "", t, scope);
+  return leavesOf(prop, t, scope).map(({ fields, ...leaf }) => ({
+    ...leaf,
+    column: fields.reduce(leafColumn, prop && valueColumn(prop)),
+  }));
 }
 
-function leavesOf(prop: string, column: string, t: TypeIR, scope: ValueObjectScope): VoLeaf[] {
+function leavesOf(
+  prop: string,
+  t: TypeIR,
+  scope: ValueObjectScope,
+  outerHome?: string,
+): NamelessLeaf[] {
   const { inner, optional } = unwrap(t);
   if (inner.kind !== "valueobject") return [];
   const vo = findValueObjectInScope(scope, inner.name);
   if (!vo) return [];
-  return vo.fields.flatMap((f): VoLeaf[] => {
+  const home = inner.context ?? outerHome;
+  return vo.fields.flatMap((f): NamelessLeaf[] => {
     const { inner: fi, optional: fo } = unwrap(f.type);
     const selfOptional = fo || !!f.optional;
     const childProp = prop ? nestedKey(prop, f.name) : f.name;
-    const childColumn = leafColumn(column, f);
-    const nested = leavesOf(childProp, childColumn, fi, scope);
+    const nested = leavesOf(childProp, fi, scope, home);
     if (nested.length > 0) {
       return nested.map((l) => ({
         ...l,
         path: [f.name, ...l.path],
+        fields: [f, ...l.fields],
         nullable: l.nullable || optional || selfOptional,
         viaOptional: l.viaOptional || optional || selfOptional,
       }));
@@ -90,15 +107,22 @@ function leavesOf(prop: string, column: string, t: TypeIR, scope: ValueObjectSco
     return [
       {
         prop: childProp,
-        column: childColumn,
         path: [f.name],
+        fields: [f],
         type: fi,
+        ...(home !== undefined ? { home } : {}),
         nullable: optional || selfOptional,
         viaOptional: optional,
         optional: selfOptional,
       },
     ];
   });
+}
+
+/** Whether a PRESENT value object of type `t` always sets some leaf
+ *  ({@link requiredLeaves} is not empty). */
+export function requiresSomeLeaf(t: TypeIR, scope: ValueObjectScope): boolean {
+  return leavesOf("", unwrap(t).inner, scope).some((l) => !l.nullable);
 }
 
 // When an OPTIONAL value object stored as leaf columns reads back as absent.
@@ -119,7 +143,7 @@ function leavesOf(prop: string, column: string, t: TypeIR, scope: ValueObjectSco
 /** The leaves a PRESENT value object of type `t` (with or without its
  *  `optional`) requires: those whose column is NULL only when the value object
  *  is absent. */
-export function requiredLeaves(prop: string, t: TypeIR, scope: ValueObjectScope): VoLeaf[] {
+function requiredLeaves(prop: string, t: TypeIR, scope: ValueObjectScope): VoLeaf[] {
   // Leaves of the present value object: `nullable` is then the leaf's own
   // optionality (or an optional value object inside it).
   return voLeaves(prop, unwrap(t).inner, scope).filter((l) => !l.nullable);

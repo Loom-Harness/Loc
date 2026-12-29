@@ -16,7 +16,7 @@
 //     who is no member and one whose tenant is closed; `GetPart` answers neither.
 system PublicRoutes {
   roles { admin  clerk }
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth {
     enforcement: opt
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }
@@ -65,7 +65,7 @@ system PublicRoutes {
       query Part { part: string }
       queryHandler GetPart(q: Part): HelloAnswer { return HelloAnswer { text: `part {q.part}` } }
       policy {
-        write Org requires currentUser.tenantId != ""
+        write Org requires currentUser.tenantId != null
         allow on Org when currentUser.id == "sam"
         read AccessRecord requires currentUser.role == admin
         read Notice requires true
@@ -75,9 +75,9 @@ system PublicRoutes {
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1", isDeleted: false }
         Org { id: "a0000000-0000-4000-8000-000000000002", name: "A2", isDeleted: false }
-        Member { id: "00000000-0000-4000-8000-0000000000a1", tenantId: "a0000000-0000-4000-8000-000000000001", user: "ann", role: "admin", name: "Ann", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a2", tenantId: "a0000000-0000-4000-8000-000000000001", user: "carl", role: "clerk", name: "Carl", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a3", tenantId: "a0000000-0000-4000-8000-000000000002", user: "dora", role: "admin", name: "Dora", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a1", tenant: "a0000000-0000-4000-8000-000000000001", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a2", tenant: "a0000000-0000-4000-8000-000000000001", user: "carl", role: "clerk", name: "Carl", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a3", tenant: "a0000000-0000-4000-8000-000000000002", user: "dora", role: "admin", name: "Dora", status: "active" }
       }
     }
   }

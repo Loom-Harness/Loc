@@ -5,6 +5,7 @@
 // find methods splice into their emitted bodies.  Pure leaf — the find
 // method builders depend on these, never the other way around.
 
+import { sizeOf } from "../../ir/enrich/codec.js";
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type {
   BoundedContextIR,
@@ -27,7 +28,7 @@ import { numericEncode } from "../_numeric/target.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import { storedValueObject } from "./emit/value-objects.js";
 import { markLoaded } from "./marked-rows.js";
-import { TS_NUMERIC } from "./numeric-codec.js";
+import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
 import { domainClass, domainTypeRef, renderModuleType } from "./render-module-expr.js";
 import { T } from "./ts-symbols.js";
@@ -276,7 +277,7 @@ const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) 
       // A `numeric` column reads back as a string.  `decimal` hydrates lossy
       // through JS `number`; `money` does NOT, which is why it exists.
       decimal: (_t, cx) => numericEncode(TS_NUMERIC, "decimal", "repo-read", cx.col),
-      money: (_t, cx) => numericEncode(TS_NUMERIC, "money", "repo-read", cx.col),
+      money: (t, cx) => tsExact(sizeOf(t), "repo-read", cx.col),
       // A JSONB column, which drizzle types `unknown`.
       File: (t, cx) => `(${cx.col} as ${renderModuleType(t)})`,
       id: (t, cx) => `${T.Ids}.${t.targetName}Id(${cx.col})`,
@@ -296,7 +297,7 @@ const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) 
       guid: sameElement,
       json: sameElement,
       decimal: () => (v) => numericEncode(TS_NUMERIC, "decimal", "repo-read", v),
-      money: () => (v) => numericEncode(TS_NUMERIC, "money", "repo-read", v),
+      money: (t) => (v) => tsExact(sizeOf(t), "repo-read", v),
       // `jsonb().array()`: each item is `unknown`, as the plain column is.
       File: (t) => (v) => `${v} as ${renderModuleType(t)}`,
       // A list column of ids is `text().array()`: its items are plain strings.

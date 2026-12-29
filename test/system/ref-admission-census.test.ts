@@ -45,6 +45,7 @@ import { corpusFeature } from "../fixtures/corpus/manifest.js";
 /** The corpus fixtures whose model persists a reference to a tenantOwned
  *  target.  A fixture that gains one is caught by the completeness case. */
 const FIXTURES = [
+  "tenant-child-rows",
   "extern-write-rules",
   "foreign-id-check",
   "tenancy-owned",
@@ -176,6 +177,9 @@ const FOREIGN_FIXTURES = [
   "ref-in-process-held",
   "ref-in-process-target",
   "seed-cross-context-order",
+  "org-context",
+  "policy-row-rules",
+  "policy-row-rules-scaffolded",
   "tenancy-gated",
   "tenancy-owned",
   "tenant-links",
@@ -228,6 +232,7 @@ async function foreignCheckingAggregates(
 /** The corpus fixtures whose node deployable checks a reference of a workflow's
  *  state or of a folded row, and the store files that do. */
 const STATE_FIXTURES = [
+  "es-tenant-mixed-log",
   "listener-cause",
   "membership-second-database",
   "namesake-event-tenancy",
@@ -280,8 +285,12 @@ describe("reference admission census — a workflow's state and a folded row che
   for (const fixture of STATE_FIXTURES) {
     for (const persistence of [undefined, "mikroorm"]) {
       const source = corpusSourceFor(fixture, "node", persistence);
+      // MikroORM refuses each of these, a tenant's event-sourced aggregate last (#4686).
       const refused =
-        persistence === "mikroorm" && /^\s*observe |is changeAudited|\breadAudited\b/m.test(source);
+        persistence === "mikroorm" &&
+        /^\s*observe |is changeAudited|\breadAudited\b|aggregate \w+ .*persistedAs: eventLog/m.test(
+          source,
+        );
       it.skipIf(refused)(
         `${fixture} × ${persistence ? `node/${persistence}` : "node"}: each store calls its check`,
         async () => {

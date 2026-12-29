@@ -147,8 +147,8 @@ export async function runContextSplitGate(): Promise<number> {
           server,
           "split",
           `INSERT INTO a.custs (id, name, row_version) VALUES ('${id(1)}', 'Ann', 1), ('${id(2)}', 'Bob', 1);
-           INSERT INTO a.ords (id, cust, row_version) VALUES ('${id(3)}', '${id(1)}', 1);
-           INSERT INTO c.visits (id, cust, row_version) VALUES ('${id(4)}', '${id(2)}', 1);`,
+           INSERT INTO a.ords (id, cust_id, row_version) VALUES ('${id(3)}', '${id(1)}', 1);
+           INSERT INTO c.visits (id, cust_id, row_version) VALUES ('${id(4)}', '${id(2)}', 1);`,
         );
       }
       const custs = ["a.custs", "b.custs", "b.custs", "b.clients"][i]!;
@@ -156,8 +156,8 @@ export async function runContextSplitGate(): Promise<number> {
         server,
         "split",
         `SELECT string_agg(name, ',' ORDER BY name) FROM ${custs};
-         SELECT name FROM a.ords o JOIN ${custs} c ON c.id = o.cust;
-         SELECT name FROM c.visits v JOIN ${custs} c ON c.id = v.cust;`,
+         SELECT name FROM a.ords o JOIN ${custs} c ON c.id = o.cust_id;
+         SELECT name FROM c.visits v JOIN ${custs} c ON c.id = v.cust_id;`,
       );
       expect(rows.split("\n"), `${release.name}: the rows`).toEqual(["Ann,Bob", "Ann", "Bob"]);
       expect(

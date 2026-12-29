@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
+import { withColumnNaming } from "../../../src/ir/util/column-name.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../../src/platform/hono/v5/pins.js";
@@ -1136,7 +1137,9 @@ language Domain { term Customer { plural: Customers } }
       const sys = theSystem(loom);
       const dep = sys.deployables.find((d) => d.platform === "node")!;
       const contexts = sys.subdomains.flatMap((m) => m.contexts);
-      return generateTypeScriptForContexts(contexts, HONO_PINS, { deployable: dep, sys });
+      return withColumnNaming("reference-id", () =>
+        generateTypeScriptForContexts(contexts, HONO_PINS, { deployable: dep, sys }),
+      );
     }
 
     const SRC_AUTH_REQUIRED = `

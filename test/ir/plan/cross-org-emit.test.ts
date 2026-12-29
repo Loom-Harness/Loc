@@ -13,7 +13,7 @@ import { theSystem } from "../../_helpers/system-view.js";
 
 const model = (extra: string) => `
 system S {
-  user { id: string  tenantId: string  permissions: string[] }
+  user { id: string  tenantId: Org id  permissions: string[] }
   subdomain Ops {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }

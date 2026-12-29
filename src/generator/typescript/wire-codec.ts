@@ -1,7 +1,8 @@
+import { MONEY_SIZE } from "../../util/exact-decimal.js";
 import { FILE_REF_TS } from "../../util/file-ref.js";
 import type { WireDecodeTarget } from "../_channels/wire-codec.js";
 import { numericEncode } from "../_numeric/target.js";
-import { TS_NUMERIC } from "./numeric-codec.js";
+import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { domainTypeRef, renderModuleType } from "./render-module-expr.js";
 import { TT } from "./ts-symbols.js";
 
@@ -43,7 +44,7 @@ export const TS_WIRE_DECODE: WireDecodeTarget = {
     date: (e) => `${e} as string`,
     // money crosses as a fixed-scale decimal STRING on every backend
     // (RS-12) — never a JSON number, which could not carry the scale.
-    money: (e) => numericEncode(TS_NUMERIC, "money", "find-param", `${e} as string`),
+    money: (e) => tsExact(MONEY_SIZE, "find-param", `${e} as string`),
     // decimal is a JSON number on the JS/.NET encoders and a string on the
     // Elixir one (Decimal has no native JSON number form), so the narrow
     // admits both and the seam's own coercion settles it.

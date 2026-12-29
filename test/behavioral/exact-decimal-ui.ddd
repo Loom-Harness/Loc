@@ -1,0 +1,59 @@
+// What a page sends for a `money` and a `decimal(p, s)`, on the built app
+// (`exact-decimal-ui.mjs`, `textProbe: "exact-decimal"`): an amount the user typed
+// goes as typed and is refused when its type does not hold it, an amount the page
+// computed is rounded half-even.
+system ExactDecimalUi {
+  subdomain Trading {
+    context Rates has handlers {
+      aggregate Rate has crud {
+        fx: decimal(28, 10)
+        share: decimal(5, 2)
+        price: money
+        operation reprice(by: decimal(28, 10), part: decimal(5, 2), to: money) {
+          fx := by
+          share := part
+          price := to
+        }
+      }
+    }
+  }
+  api RatesApi has routes(of: Trading)
+  ui WebApp has pages(of: [RatesApi]), home {
+    framework: react
+    page Reprice(id: Rate id) {
+      route: "/reprice/:id"
+      title: "Reprice"
+      state { by: decimal(28, 10) = 0, part: decimal(5, 2) = 0, to: money = 0, sum: money = 0, said: string = "nothing" }
+      action send() {
+        match await RatesApi.repriceRate(id: id, by: by, part: part, to: to) {
+          Ok => { said := "sent" }
+          else => { said := "refused" }
+        }
+      }
+      action keep() { sum := to * 1.00005 }
+      action computed() {
+        match await RatesApi.repriceRate(id: id, by: by / 3, part: part / 3, to: sum) {
+          Ok => { said := "computed" }
+          else => { said := "refused" }
+        }
+      }
+      body: Stack {
+        NumberField { "By", bind: by, testid: "by" },
+        NumberField { "Part", bind: part, testid: "part" },
+        NumberField { "To", bind: to, testid: "to" },
+        Button { "Send", onClick: send, testid: "send" },
+        Button { "Keep", onClick: keep, testid: "keep" },
+        Button { "Computed", onClick: computed, testid: "computed" },
+        Text { said, testid: "said" }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource ratesState { for: Rates, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Rates], dataSources: [ratesState], serves: RatesApi, port: 3000 }
+  deployable web { platform: web, design: shadcn, targets: api, ui: WebApp { RatesApi: api }, port: 3001 }
+}
+
+language Domain {
+  term Rate { plural: Rates }
+}

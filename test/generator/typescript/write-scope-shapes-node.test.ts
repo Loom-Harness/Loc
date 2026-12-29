@@ -21,7 +21,7 @@ const MIKRO = "node { persistence: mikroorm }";
 /** All four saving shapes under `policy { deny write on … }`. */
 const denySystem = (platform: string) => `
   system WriteScopeShapesNode {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Org id }
     auth { provider: keycloak  enforcement: opt }
     subdomain S {
       tenancy using Org

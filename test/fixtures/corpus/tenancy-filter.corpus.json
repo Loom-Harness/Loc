@@ -13,7 +13,7 @@
     "seed": {
       "path": "/api/accounts",
       "body": {
-        "tenantId": "acme",
+        "tenantId": "00000000-0000-4000-8000-0000000000a1",
         "balance": 1
       }
     },
@@ -34,14 +34,14 @@
         "seed": {
           "path": "/api/accounts",
           "body": {
-            "tenantId": "acme",
+            "tenantId": "00000000-0000-4000-8000-0000000000a1",
             "balance": 2
           }
         },
         "method": "POST",
         "path": "/api/accounts/{id}/update",
         "body": {
-          "tenantId": "acme",
+          "tenantId": "00000000-0000-4000-8000-0000000000a1",
           "balance": 3
         },
         "arms": {
@@ -56,7 +56,7 @@
         "seed": {
           "path": "/api/accounts",
           "body": {
-            "tenantId": "acme",
+            "tenantId": "00000000-0000-4000-8000-0000000000a1",
             "balance": 4
           }
         },

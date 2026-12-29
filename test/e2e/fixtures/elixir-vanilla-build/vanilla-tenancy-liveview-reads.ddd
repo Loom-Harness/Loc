@@ -29,7 +29,7 @@ system TenancyShopLive {
         // A `test` block makes the OIDC app emit an ExUnit suite, so the build
         // gate runs `mix test` against an app whose JWKS strategy has no issuer.
         test "a fresh account keeps its balance" {
-          let a = Account.create(tenantId: "acme", balance: 5)
+          let a = Account.create(tenantId: "00000000-0000-4000-8000-0000000000a1", balance: 5)
           expect(a.balance).toBe(5)
         }
       }

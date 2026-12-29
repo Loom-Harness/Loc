@@ -17,7 +17,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, authBlock: string) => `
 system Billing {
-  user { id: string  orgId: string  role: string  permissions: string[] }
+  user { id: string  orgId: Org id  role: string  permissions: string[] }
   ${authBlock}
   subdomain Money {
     tenancy using Org
@@ -127,7 +127,7 @@ describe("the bundled Keycloak's demo tenant exists (#26)", () => {
 // are pinned here.
 const MEMBERSHIP = `
 system Desk {
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") } }
   roles { admin grants [membersManage]  clerk }
   subdomain Core {
@@ -189,7 +189,7 @@ describe("the dev realm under a role catalogue", () => {
 describe("a person who registers in the dev realm", () => {
   it("gets the claims the verifier requires from the default group", async () => {
     const files = await generateSystemFiles(
-      MEMBERSHIP.replace("tenantId: string  ", "tenantId: string  role: string  "),
+      MEMBERSHIP.replace("tenantId: Org id  ", "tenantId: Org id  role: string  "),
     );
     const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
       groups?: { name: string; attributes: Record<string, string[]> }[];

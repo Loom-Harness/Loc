@@ -88,10 +88,10 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
     expect(loweredAggregate(agg).contextFilters?.length).toBe(1);
   });
 
-  it("`is tenantOwned` splices the tenantId field + onCreate stamp + tenant filter", async () => {
+  it("`is tenantOwned` splices the tenant field + onCreate stamp + tenant filter", async () => {
     const ir = await buildHostedModel(`
       system D {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Org id }
         subdomain M { tenancy using Org context C {
           aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
           aggregate Org is optimisticallyConcurrent { name: string }
@@ -100,19 +100,19 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
     `);
     const agg = findAgg(ir, "Invoice");
     // Fields (internal access keeps it out of client create/update inputs):
-    const tenantId = agg.fields.find((f) => f.name === "tenantId")!;
-    expect(tenantId).toBeDefined();
-    expect(tenantId.access).toBe("internal");
+    const tenant = agg.fields.find((f) => f.name === "tenant")!;
+    expect(tenant.type).toMatchObject({ kind: "id", targetName: "Org" });
+    expect(tenant.access).toBe("internal");
     // The row is `internal`: a domain member, never an API-read row.
-    expect(responseRows(ir, agg).map((f) => f.name)).not.toContain("tenantId");
-    // Rows carry `tenantId` only — no materialized path.
+    expect(responseRows(ir, agg).map((f) => f.name)).not.toContain("tenant");
+    // Rows carry `tenant` only — no materialized path.
     expect(agg.fields.map((f) => f.name)).not.toContain("dataKey");
-    // Stamp: onCreate { tenantId := currentUser.tenantId }:
+    // Stamp: onCreate { tenant := currentTenant }:
     expect(agg.contextStamps?.length).toBe(1);
     const stamp = agg.contextStamps![0]!;
     expect(stamp.event).toBe("create");
-    expect(stamp.assignments.map((a) => a.field)).toEqual(["tenantId"]);
-    // Filter: this.tenantId == currentUser.tenantId:
+    expect(stamp.assignments.map((a) => a.field)).toEqual(["tenant"]);
+    // Filter: this.tenant == currentTenant:
     expect(loweredAggregate(agg).contextFilters?.length).toBe(1);
     // Capability provenance (drives the `ignoring tenantOwned` bypass surface):
     expect(loweredAggregate(agg).contextFilterOrigins).toEqual(["tenantOwned"]);

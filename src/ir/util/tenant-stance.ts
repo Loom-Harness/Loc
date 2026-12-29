@@ -17,11 +17,10 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { loweredEvent } from "../types/lowered.js";
+import { hasTenantOwned, TENANT_OWNED_CAPABILITY } from "./tenant-capability.js";
 import { tenantField } from "./tenant-field.js";
 
-/** The prelude capability that marks an aggregate as tenant-scoped
- *  (`is tenantOwned` — see `src/macros/prelude.ts`). */
-export const TENANT_OWNED_CAPABILITY = "tenantOwned";
+export { hasTenantOwned, TENANT_OWNED_CAPABILITY };
 
 /** The prelude marker capability that names the tenant registry
  *  (`is tenantRegistry`).  It provides no field: the registry is flat
@@ -41,25 +40,12 @@ const TENANT_REGISTRY_CAPABILITY = "tenantRegistry";
  *  filter — bypasses it). */
 export const TENANCY_SELF_SCOPE_ORIGIN = "tenancy";
 
-/** How the tenancy claim binds against the registry's id in the derived
- *  self-scope comparison (`this.id == currentUser.<claim>`):
- *
- *   - `"same"`   — a `guid` claim, the registry id's own scalar (every
- *                  identity is a guid); every backend compares directly.
- *   - `"guid-from-string"` — a `string` claim (the common JWT shape).  Each
- *                  backend PARSES the claim to a guid at the accessor site, yielding its null for a claim
- *                  that doesn't parse, so a malformed one reads empty rather
- *                  than 500-ing — see {@link guidFromStringSelfScope}.
- *   - `"mismatch"` — anything else (e.g. `tenantId: int`).
- *                  Enrichment derives NO filter and IR validation rejects it
- *                  (`loom.tenancy-claim-type-mismatch`). */
-export type TenancyClaimBinding = "same" | "guid-from-string" | "mismatch";
-
-export function tenancyClaimBinding(claimType: TypeIR | undefined): TenancyClaimBinding {
-  if (claimType?.kind !== "primitive") return "mismatch";
-  if (claimType.name === "guid") return "same";
-  if (claimType.name === "string") return "guid-from-string";
-  return "mismatch";
+/** Is a claim of `claimType` the id of `registry`?  The claim a tenancy reads names a
+ *  registry row, so it is declared `<Registry> id`; phase ⑦ refuses any other type
+ *  (`loom.tenancy-claim-type-mismatch`), and enrichment derives no filter from it. */
+export function claimNamesRegistry(claimType: TypeIR | undefined, registry: string): boolean {
+  const t = claimType?.kind === "optional" ? claimType.inner : claimType;
+  return t?.kind === "id" && t.targetName === registry;
 }
 
 /** Build the derived registry self-scope predicate `this.id ==
@@ -67,10 +53,7 @@ export function tenancyClaimBinding(claimType: TypeIR | undefined): TenancyClaim
  *  `tenantOwned` prelude filter lowers to (`member` over `this` /
  *  `current-user` ref against the `__User__` principal shape), so every
  *  backend's existing principal-capability-filter path renders it without
- *  re-resolving.  Types are truthful: the left side is the registry's id
- *  type, the right side the claim's DECLARED type — a `guid`-vs-`string`
- *  comparison is bound per backend at the accessor site (see
- *  {@link tenancyClaimBinding}). */
+ *  re-resolving.  Both sides are the registry's id. */
 export function buildRegistrySelfScopeFilter(
   registry: Pick<AggregateIR, "name">,
   claimField: string,
@@ -103,7 +86,7 @@ export function buildRegistrySelfScopeFilter(
 }
 
 /** The registry's system read: `currentUser.isSystem == true &&
- *  currentUser.<tenant> == ""` — the system principal in a frame with no tenant (a
+ *  currentUser.<tenant> == null` — the system principal in a frame with no tenant (a
  *  timer tick, a reaction to a shared event) reads every registry row, so a
  *  per-tenant job can iterate `Org.all()` (#7368 Q14).  Both halves read only the
  *  principal, so every renderer folds the term to a constant per request; a
@@ -135,9 +118,8 @@ export function buildRegistrySystemRead(orgMember: string, orgType: TypeIR): Exp
       kind: "binary",
       op: "==",
       left: claim(orgMember, orgType),
-      right: { kind: "literal", lit: "string", value: "" },
+      right: { kind: "literal", lit: "null", value: "null" },
       leftType: orgType,
-      rightType: { kind: "primitive", name: "string" },
       resultType: bool,
     },
     leftType: bool,
@@ -170,7 +152,7 @@ export function withoutRegistryMemberRead(floor: ExprIR): ExprIR {
  *  aggregate lacks the fields its plan reads. */
 export function buildRegistryMemberRead(
   registry: Pick<AggregateIR, "name">,
-  member: Pick<AggregateIR, "name" | "fields">,
+  member: Pick<AggregateIR, "name" | "fields" | "capabilities">,
   principalId: TypeIR,
   /** The membership's context, where it is not the registry's. */
   from: FromContext,
@@ -268,10 +250,10 @@ export function buildRegistryMemberRead(
   };
 }
 
-/** The claim member name when `e` is the `"guid-from-string"` registry
+/** The claim member name when `e` is the registry
  *  self-scope comparison — `this.id == currentUser.<claim>` where the id's
- *  value type is `guid` and the claim is declared `string` (see
- *  {@link tenancyClaimBinding}).  `undefined` for every other shape.
+ *  value type is `guid` and the claim is a `string`, as it is in the model a
+ *  frozen backend emits from.  `undefined` for every other shape.
  *
  *  This is the ONE comparison in the language whose principal side can FAIL TO
  *  PARSE at the accessor site: an authenticated token carrying `tenantId:
@@ -295,9 +277,8 @@ export function guidFromStringSelfScope(
   return claim === undefined ? undefined : { claim, idOnLeft };
 }
 
-/** The tenancy claim field name when the SYSTEM's binding is
- *  `"guid-from-string"` — a `guid`-id registry keyed by a `string` claim (see
- *  {@link tenancyClaimBinding}) — else `undefined`.  The system-level twin of
+/** The tenancy claim field name when the system reads its registry's `guid` id from
+ *  a `string` claim, as a frozen backend's does — else `undefined`.  The system-level twin of
  *  {@link guidFromStringSelfScope}: that one answers "does THIS comparison need
  *  the parse-to-null guard", this one answers "does this system need the
  *  accessor that performs it", which is what an auth-surface emitter asks
@@ -311,7 +292,7 @@ export function guidFromStringTenancyClaim(
   if (!registry) return undefined;
   const declared = sys.user?.fields.find((f) => f.name === claimField)?.type;
   const claimType = declared?.kind === "optional" ? declared.inner : declared;
-  return tenancyClaimBinding(claimType) === "guid-from-string" ? claimField : undefined;
+  return claimType?.kind === "primitive" && claimType.name === "string" ? claimField : undefined;
 }
 
 function findAggregate(sys: Pick<SystemIR, "subdomains">, name: string): AggregateIR | undefined {
@@ -405,13 +386,6 @@ export function tenancyPrincipalClaim(sys: Pick<SystemIR, "tenancy"> | undefined
 }
 
 export type TenantStance = "tenantOwned" | "crossTenant" | "registry" | "unscoped";
-
-/** True when the aggregate implements the `tenantOwned` prelude capability
- *  (via `with`/`implements`, aggregate- or context-scope — the lowered
- *  `capabilities` identity record; never re-derived from member shapes). */
-export function hasTenantOwned(agg: Pick<AggregateIR, "capabilities">): boolean {
-  return (agg.capabilities ?? []).includes(TENANT_OWNED_CAPABILITY);
-}
 
 /** True when the events a STATE-stored aggregate raises must carry its row's
  *  tenant: a `tenantOwned` row can be written by a principal of another tenant

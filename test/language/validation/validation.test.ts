@@ -1353,14 +1353,14 @@ language Domain { term A { plural: As } }
       ).toBe(true);
     });
 
-    it("rejects 'schema' / 'tablePrefix' on a kv storage", async () => {
+    it("rejects 'schema' on a kv storage", async () => {
       const { errors } = await parse(`
         system S {
           subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
           storage r { type: redis }
           resource cCache {
             for: C, kind: cache, use: r,
-            schema: "x", tablePrefix: "p_"
+            schema: "x"
           }
         }
       
@@ -1370,10 +1370,22 @@ language Domain { term A { plural: As } }
         errors.some((e) => /'schema' is only meaningful on a relational storage/.test(e)),
         errors.join("\n"),
       ).toBe(true);
-      expect(
-        errors.some((e) => /'tablePrefix' is only meaningful on a relational storage/.test(e)),
-        errors.join("\n"),
-      ).toBe(true);
+    });
+
+    it("rejects 'schema' on a context's event log: it follows the state resource", async () => {
+      const { errors } = await parse(`
+        system S {
+          subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
+          storage pg { type: postgres }
+          resource cState { for: C, kind: state, use: pg, schema: "x" }
+          resource cLog { for: C, kind: eventLog, use: pg, schema: "x" }
+        }
+      
+language Domain { term A { plural: As } }
+`);
+      expect(errors.filter((e) => /'schema' is set on the context's kind: state/.test(e))).toEqual([
+        expect.stringContaining("resource 'cLog'"),
+      ]);
     });
 
     it("rejects 'isolationLevel' on kind: cache", async () => {
@@ -2843,14 +2855,14 @@ language Domain { term A { plural: As } }
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
 
-  it("does NOT warn when only 'schema' / 'tablePrefix' are set (both are wired)", async () => {
+  it("does NOT warn when only 'schema' is set (it is wired)", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg,
-          schema: "custom", tablePrefix: "p_"
+          schema: "custom"
         }
         deployable api {
           platform: node, contexts: [C],

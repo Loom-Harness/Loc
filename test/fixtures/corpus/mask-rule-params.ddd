@@ -6,7 +6,7 @@
 // deployable platform is substituted per leg.
 system MaskRuleParams {
   roles { hr staff }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -51,17 +51,17 @@ system MaskRuleParams {
   }
 
   test e2e "a broken rule answers no value the caller's mask hides" against d {
-    as { id: "hanna", tenantId: "acme", role: "hr" }
+    as { id: "hanna", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr" }
     let p = ShopApi.createProduct(name: "Lamp", price: 900, cost: 412)
 
-    as { id: "sam", tenantId: "acme", role: "staff" }
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "staff" }
     expect(ShopApi.updateProduct(id: p.id, price: 1)).toThrow(422)
     expect(ShopApi.repriceProduct(id: p.id, to: 1)).toThrow(422)
     expect(ShopApi.discountProduct(id: p.id, by: 800)).toThrow(422)
     expect(ShopApi.getProductById(id: p.id).price).toBe(900)
     expect(ShopApi.listProducts().items.first().cost).toBe(null)
 
-    as { id: "hanna", tenantId: "acme", role: "hr" }
+    as { id: "hanna", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr" }
     expect(ShopApi.updateProduct(id: p.id, price: 1)).toThrow(422)
     expect(ShopApi.repriceProduct(id: p.id, to: 1)).toThrow(422)
     expect(ShopApi.discountProduct(id: p.id, by: 800)).toThrow(422)

@@ -29,7 +29,7 @@ const HEADER = "has pages(of: [SalesApi]), home";
 const system = (o: Opts = {}): string =>
   bindUiApis(`
 system PetShop {
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: ${o.tenancy ? "Org id" : "string"}  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   roles { admin grants [membersManage] }
   subdomain Sales {

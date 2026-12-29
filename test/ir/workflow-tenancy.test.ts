@@ -8,13 +8,16 @@
 // whose tenant prefix only two concurrent first appends would tell apart.
 
 import { describe, expect, it } from "vitest";
+import { renderPgStep } from "../../src/generator/sql-pg.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { workflowInstanceRowScope } from "../../src/ir/plan/route-scope.js";
 import type { TableShape } from "../../src/ir/types/migrations-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { diffSchema } from "../../src/system/migrations-builder.js";
+import { buildMigrations, diffSchema } from "../../src/system/migrations-builder.js";
+import { memorySnapshotStore } from "../../src/system/snapshot.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 
 interface Shape {
@@ -26,7 +29,7 @@ interface Shape {
 
 const sys = ({ gate, tenancy = true, platform = "node", grants }: Shape) => `system S {
   roles { admin${grants ? ` grants [${grants}]` : ""} }
-  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user { id: string  tenantId: Org id  role: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { ops  wide implies ops }
@@ -92,8 +95,12 @@ describe("workflow instance row scope", () => {
     ["no gate", undefined, false],
     ["a role", "currentUser.role == admin", false],
     ["a permission or a role", `${OPS} || currentUser.role == admin`, false],
-    ["the caller's org claim", `currentUser.tenantId == "acme"`, false],
-    ["the current tenant", `currentTenant == "acme"`, false],
+    [
+      "the caller's org claim",
+      `currentUser.tenantId == "00000000-0000-4000-8000-0000000000a1"`,
+      false,
+    ],
+    ["the current tenant", `currentTenant == "00000000-0000-4000-8000-0000000000a1"`, false],
     ["the absence of a permission", `!${OPS}`, false],
     ["a constant", "true", false],
   ])("admits tenant-less rows through %s: %s", async (_name, gate, readable) => {
@@ -118,43 +125,33 @@ describe("workflow instance row scope", () => {
 });
 
 describe("the instance table's key", () => {
-  const table = (columns: string[], primaryKey: string[], rekeyable?: boolean): TableShape => ({
-    name: "ws",
-    ownerModule: "M",
-    columns: columns.map((name) => ({ name, type: { kind: "text" }, nullable: false })),
-    primaryKey,
-    foreignKeys: [],
-    indexes: [],
-    ...(rekeyable ? { rekeyable } : {}),
-  });
-
-  it("is replaced on an existing table once the tenant column is added", () => {
-    const steps = diffSchema(
-      { schemaVersion: 1, tables: [table(["p"], ["p"])] },
-      { schemaVersion: 1, tables: [table(["p", "tenant_id"], ["tenant_id", "p"], true)] },
-    );
-    expect(steps.map((s) => (s.op === "sqlExec" ? s.sql : s.op))).toEqual([
-      "addColumn",
-      'ALTER TABLE "ws" DROP CONSTRAINT "ws_pkey";',
-      'ALTER TABLE "ws" ADD PRIMARY KEY ("tenant_id", "p");',
+  // `migration-evolution.test.ts` runs the generation over stored instances.
+  it("takes the tenant on an existing table, and refuses a stored instance", async () => {
+    const loom = await buildLoomModel(eventSourcedSource(""));
+    const { next } = buildMigrations(loom.systems[0]!, memorySnapshotStore()).find(
+      (m) => m.module === "C",
+    )!;
+    const now = next.tables.find((t) => t.name === "ws")!;
+    const before: TableShape = {
+      ...now,
+      columns: now.columns.filter((c) => c.name !== "tenant_id"),
+      primaryKey: ["p_id"],
+      indexes: [],
+    };
+    const steps = diffSchema({ ...next, tables: [before] }, { ...next, tables: [now] });
+    expect(steps.map(renderPgStep)).toEqual([
+      'ALTER TABLE "c"."ws" ADD COLUMN "tenant_id" UUID NULL;',
+      'ALTER TABLE "c"."ws" ADD CONSTRAINT "ws_tenant_id_known" CHECK ("tenant_id" IS NOT NULL);',
+      'ALTER TABLE "c"."ws" DROP CONSTRAINT "ws_tenant_id_known";',
+      'ALTER TABLE "c"."ws" DROP CONSTRAINT "ws_pkey";',
+      'CREATE UNIQUE INDEX "ws_key" ON "c"."ws" ("tenant_id", "p_id") NULLS NOT DISTINCT;',
     ]);
-  });
-
-  // The log fires only on a database upgraded with instances in flight, which
-  // no booted tier has.
-  it.each([
-    ["a state-based", ""],
-    ["an event-sourced", "persistedAs: eventLog "],
-  ])("logs an event that finds only a pre-migration instance of %s workflow", async (_n, es) => {
-    const files = await generateSystemFiles(eventSourcedSource(es));
-    const emitted = [...files.values()].find((f) => f.includes("workflow_instance_unresumed"))!;
-    expect(emitted).toContain('event: "workflow_instance_unresumed", workflow: "W"');
   });
 
   it("stores the event stream of one key under each tenant's own stream id", async () => {
     const source = eventSourcedSource("persistedAs: eventLog ");
     const files = await generateSystemFiles(source);
     const emitted = [...files.values()].find((f) => f.includes("function appendWEvents"))!;
-    expect(emitted).toContain('streamId: tenant + "\\u001f" + key');
+    expect(emitted).toContain('streamId: (tenant ?? "") + "\\u001f" + key');
   });
 });

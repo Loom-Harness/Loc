@@ -7,7 +7,7 @@
 //   - A caller with the `staff` claim reads every tenant, so may switch into any.
 system HistoryActorsBare {
   roles { admin }
-  user { id: string  tenantId: string  role: string  email: string?  staff: bool }
+  user { id: string  tenantId: Org id  role: string  email: string?  staff: bool }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -39,7 +39,7 @@ system HistoryActorsBare {
       }
 
       policy {
-        write Org requires currentUser.tenantId == "root"
+        write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
         allow on Org when currentUser.staff == true
         read AuditEntry requires currentUser.role == admin
         read AccessRecord requires currentUser.role == admin

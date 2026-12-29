@@ -24,7 +24,7 @@
 //
 // The deployable platform is substituted per leg.
 system TenantWith {
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   roles { admin auditor }
   user Janitor { role: admin }
@@ -152,7 +152,7 @@ system TenantWith {
         create(e: Pricing.PlanRepriced) by e.plan {
           let owing = Invoice.all(Owing) ignoring tenantOwned
           for o in owing {
-            with currentTenant = o.tenantId {
+            with currentTenant = o.tenant {
               send CreateReminder { invoice: o.number, note: "repriced" }
             }
           }
@@ -371,7 +371,7 @@ system TenantWith {
   }
 
   test e2e "a created row handed to a service after its save is stored once" against d {
-    as { id: "hank", tenantId: "pym", role: "clerk" }
+    as { id: "hank", tenantId: "00000000-0000-4000-8000-000000000e08", role: "clerk" }
     let first = CoreApi.createLink(label: "first")
     expect(CoreApi.getLinkById(id: first.id).label).toBe("first")
     expect(CoreApi.chainHandler(label: "second", over: "first")).toBe(1)
@@ -387,7 +387,7 @@ system TenantWith {
   }
 
   test e2e "arms and loop bodies may bind one name to different rows too" against d {
-    as { id: "olive", tenantId: "oscorp", role: "clerk" }
+    as { id: "olive", tenantId: "00000000-0000-4000-8000-000000000e07", role: "clerk" }
     let row = CoreApi.createReminder(invoice: "own", note: "earlier")
     CoreApi.remindEachHandler(subject: "r", earlier: row.id, fresh: true)
     // The branch's row, the loop's copy of it, and the match's.
@@ -405,7 +405,7 @@ system TenantWith {
     expect(CoreApi.settleReminder(id: row.id)).toThrow(404)
     expect(CoreApi.remindEachHandler(subject: "x", earlier: row.id, fresh: false)).toThrow(404)
     expect(CoreApi.remindInTurnHandler(first: "00000000-0000-4000-8000-0000000000b2", second: "00000000-0000-4000-8000-0000000000b2", earlier: row.id)).toThrow(404)
-    as { id: "olive", tenantId: "oscorp", role: "clerk" }
+    as { id: "olive", tenantId: "00000000-0000-4000-8000-000000000e07", role: "clerk" }
     // Settled already: the arm of the error creates its own row.
     CoreApi.remindEachHandler(subject: "r3", earlier: row.id, fresh: true)
     expect(CoreApi.listReminders().items.where(r => r.invoice == "r3 match" && r.note == "settled before").count).toBe(1)

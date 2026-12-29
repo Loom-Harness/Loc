@@ -12,7 +12,7 @@ const model = (body: string, opts: { routes?: string; tenancy?: boolean } = {}) 
   const { routes = "", tenancy = true } = opts;
   return `
 system Desks {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain S {
     ${tenancy ? "tenancy using Org" : ""}

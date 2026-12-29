@@ -45,7 +45,7 @@ describe("docs/datasources.md", () => {
     const md = renderDataSourcesMd(sys);
     expect(md).toMatch(/### api — `platform: node`/);
     expect(md).toMatch(
-      /\| Orders \| state \| ordersState \| pg \| postgres \| orders _\(default\)_ \| — \|/,
+      /\| Orders \| state \| ordersState \| pg \| postgres \| orders _\(default\)_ \|$/m,
     );
   });
 
@@ -97,7 +97,7 @@ describe("docs/datasources.md", () => {
     `);
     const md = renderDataSourcesMd(sys);
     // Cache row uses redis (non-relational) → schema column is n/a.
-    expect(md).toMatch(/\| C \| cache \| cCache \| r \| redis \| n\/a \| — \|/);
+    expect(md).toMatch(/\| C \| cache \| cCache \| r \| redis \| n\/a \|$/m);
   });
 
   it("renders a per-storage usage table listing every consumer", async () => {

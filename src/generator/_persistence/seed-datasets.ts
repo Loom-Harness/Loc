@@ -37,7 +37,7 @@ import { upperFirst } from "../../util/naming.js";
  *  renderer (`new Decimal("500.00")` / `Decimal("500.00")`) spells it, keeping
  *  the digits exact (RS-12).  Any other expression passes through. */
 export function asMoneySeedLiteral(value: ExprIR, type: TypeIR | undefined): ExprIR {
-  if (!type || scalarCodecOf(type)?.wire.form !== "fixed-scale-decimal") return value;
+  if (!type || scalarCodecOf(type)?.memory.holds !== "exact-decimal") return value;
   if (value.kind === "literal" && (value.lit === "decimal" || value.lit === "int"))
     return { ...value, lit: "money" };
   if (value.kind === "unary" && value.op === "-")

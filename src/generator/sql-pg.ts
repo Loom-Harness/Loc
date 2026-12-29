@@ -77,7 +77,7 @@ export function renderPgStep(step: MigrationStep): string {
         `DROP CONSTRAINT IF EXISTS ${ident(step.name)};`
       );
     case "addForeignKey":
-      return renderAddForeignKey(step.table, step.schema, step.fk, step.validate !== false);
+      return renderAddForeignKey(step);
     case "dropForeignKey":
       return renderDropForeignKey(step.table, step.schema, step.column);
     case "renameIndex":
@@ -290,7 +290,7 @@ function renderAddColumn(
     // FK targets live in the same schema as the referencing table.
     sql +=
       `\nALTER TABLE ${t} ADD CONSTRAINT ${ident(fk.refSchema ? fkConstraintName(table, column.name) : table + "_" + column.name + "_fk")} ` +
-      `FOREIGN KEY (${ident(column.name)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
+      `FOREIGN KEY (${fkColumns(fk, column.name).map(ident).join(", ")}) REFERENCES ${fkTarget(fk, schema)} ` +
       `ON DELETE ${fk.onDelete.toUpperCase()};`;
   }
   return sql;
@@ -336,6 +336,21 @@ function renderAddCheck(check: CheckShape, schema?: string): string {
   );
 }
 
+/** The columns of a foreign key, the tenant's first; `last` is the column that
+ *  names the key, or `id` on the table it points at. */
+function fkColumns(fk: FKShape, last: string): string[] {
+  return fk.tenantColumn === undefined ? [last] : [fk.tenantColumn, last];
+}
+
+/** The table a foreign key points at.  A key with a tenant names its columns: the
+ *  owner's primary key is `id` alone. */
+function fkTarget(fk: FKShape, schema: string | undefined): string {
+  const table = qualified(fk.refSchema ?? schema, fk.refTable);
+  return fk.tenantColumn === undefined
+    ? table
+    : `${table} (${fkColumns(fk, "id").map(ident).join(", ")})`;
+}
+
 /** The constraint name Postgres gives an inline foreign key. */
 function fkConstraintName(table: string, column: string): string {
   return `${table}_${column}_fkey`;
@@ -344,25 +359,23 @@ function fkConstraintName(table: string, column: string): string {
 /** `ADD CONSTRAINT … NOT VALID`, then `VALIDATE CONSTRAINT`: the stored rows are
  *  checked after the constraint already guards new writes, under a lock that
  *  lets them continue. */
-function renderAddForeignKey(
-  table: string,
-  schema: string | undefined,
-  fk: FKShape,
-  validate: boolean,
-): string {
+function renderAddForeignKey(step: Extract<MigrationStep, { op: "addForeignKey" }>): string {
+  const { table, schema, fk } = step;
   const t = qualified(schema, table);
-  const name = ident(fkConstraintName(table, fk.column));
+  const name = ident(fkConstraintName(table, fkColumns(fk, fk.column).join("_")));
   return (
+    // Outside a transaction a failed attempt can leave the key behind.
+    (step.outsideTransaction ? `ALTER TABLE ${t} DROP CONSTRAINT IF EXISTS ${name};\n` : "") +
     `ALTER TABLE ${t} ADD CONSTRAINT ${name} ` +
-    `FOREIGN KEY (${ident(fk.column)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
+    `FOREIGN KEY (${fkColumns(fk, fk.column).map(ident).join(", ")}) REFERENCES ${fkTarget(fk, schema)} ` +
     `ON DELETE ${fk.onDelete.toUpperCase()} NOT VALID;` +
-    (validate ? `\nALTER TABLE ${t} VALIDATE CONSTRAINT ${name};` : "")
+    (step.validate === false ? "" : `\nALTER TABLE ${t} VALIDATE CONSTRAINT ${name};`)
   );
 }
 
 /** Drops the foreign key of `column` whatever it is called: its name depends on
  *  how it was created, and keeps the table's and column's old names after a
- *  rename.  A table or key that is gone already leaves nothing to do, so another
+ *  rename.  Its last column is the one named here (`fkColumns`).  A table or key that is gone already leaves nothing to do, so another
  *  context's chain can drop the key whichever of the two applies first.  One
  *  line, so a statement splitter keeps the block whole. */
 export function renderDropForeignKey(
@@ -375,7 +388,7 @@ export function renderDropForeignKey(
   return (
     `DO $$ DECLARE fk name; BEGIN ` +
     `FOR fk IN SELECT c.conname FROM pg_constraint c JOIN pg_attribute a ` +
-    `ON a.attrelid = c.conrelid AND c.conkey = ARRAY[a.attnum] ` +
+    `ON a.attrelid = c.conrelid AND c.conkey[cardinality(c.conkey)] = a.attnum ` +
     `WHERE c.contype = 'f' AND c.conrelid = to_regclass(${t}) AND a.attname = ${literal(column)} ` +
     `LOOP EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', ${t}, fk); END LOOP; END $$;`
   );
@@ -383,7 +396,7 @@ export function renderDropForeignKey(
 
 function renderFkConstraint(fk: FKShape, schema?: string): string {
   return (
-    `FOREIGN KEY (${ident(fk.column)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
+    `FOREIGN KEY (${fkColumns(fk, fk.column).map(ident).join(", ")}) REFERENCES ${fkTarget(fk, schema)} ` +
     `ON DELETE ${fk.onDelete.toUpperCase()}`
   );
 }
@@ -418,7 +431,7 @@ function renderAddIndex(idx: IndexShape, schema?: string, concurrently = false):
   const cols = idx.columns.map((c) => ident(c) + (gin ? " jsonb_path_ops" : "")).join(", ");
   return (
     `CREATE ${unique}INDEX ${conc}${ident(idx.name)} ON ${qualified(schema, idx.table)} ` +
-    `${gin ? "USING gin " : ""}(${cols})${where};`
+    `${gin ? "USING gin " : ""}(${cols})${idx.nullsNotDistinct ? " NULLS NOT DISTINCT" : ""}${where};`
   );
 }
 

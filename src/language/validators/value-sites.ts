@@ -119,7 +119,6 @@ import { type Misfit, misfit } from "./branch-values.js";
 import { recordFieldTypes, resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
 import { checkPatchCall } from "./patch-calls.js";
-import { isCurrentTenantRead, isRegistryIdTy, isRowTenantId } from "./types.js";
 
 export function checkValueSites(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
@@ -306,12 +305,6 @@ function misfitting(
       canPromoteLiteralTo(e, expected) ||
       admit?.(e, expected) === true,
   );
-}
-
-/** The operating tenant, or a row's own `tenantId`, is a string that holds the
- *  registry's id, and stands where that id is expected. */
-function isTenantBridge(value: Expression, expected: Ty): boolean {
-  return (isCurrentTenantRead(value) || isRowTenantId(value)) && isRegistryIdTy(expected, value);
 }
 
 /** One named value (`field: value`) against the type `owner` declares. */
@@ -991,11 +984,8 @@ function checkProjectionSelects(p: Projection, accept: ValidationAcceptor): void
     const declared = types.get(s.field);
     // An aggregation (`sum(o.total)`) is `loom.projection-aggregate-type-mismatch`'s.
     if (!declared || isAggregateSelect(s)) continue;
-    const bad = misfitting(
-      s.expr,
-      declared,
-      envForNode(s.expr),
-      (e, column) => isTenantBridge(e, column) || isTextOnWire(typeOf(e, envForNode(e)), column),
+    const bad = misfitting(s.expr, declared, envForNode(s.expr), (e, column) =>
+      isTextOnWire(typeOf(e, envForNode(e)), column),
     );
     if (bad)
       accept(

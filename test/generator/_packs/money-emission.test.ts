@@ -20,6 +20,7 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
 } from "../../../src/ir/types/loom-ir.js";
+import { withColumnNaming } from "../../../src/ir/util/column-name.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
 
@@ -98,11 +99,13 @@ describe("money emission — Drizzle schema column", () => {
     const { systemTablesOf } = await import("../../../src/ir/plan/system-tables.js");
     const { ctx } = await billingFixture();
     const out = spellMarkers(
-      renderSchema(ctx, {
-        systemTables: systemTablesOf({ name: "api", platform: "node" }),
-        ownEnum: () => true,
-        enumModule: (name) => name,
-      }),
+      withColumnNaming("reference-id", () =>
+        renderSchema(ctx, {
+          systemTables: systemTablesOf({ name: "api", platform: "node" }),
+          ownEnum: () => true,
+          enumModule: (name) => name,
+        }),
+      ),
     );
     expect(out).toContain("numeric");
     expect(out).toContain("precision: 19");

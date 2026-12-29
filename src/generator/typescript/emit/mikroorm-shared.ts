@@ -22,7 +22,7 @@ import { T } from "../ts-symbols.js";
 export const rowRef = (cls: string): string => ref(tsNamed(barrel("entities"), cls));
 
 /** The aggregate whose Row a raw fragment reads. */
-export type RowOwner = Pick<AggregateIR, "name" | "builtin" | "fields">;
+export type RowOwner = Pick<AggregateIR, "name" | "builtin" | "fields" | "capabilities">;
 
 /** The table column behind property `field` of `owner`'s Row.  A `raw()`
  *  fragment is past MikroORM's mapping layer, so it names the column itself,

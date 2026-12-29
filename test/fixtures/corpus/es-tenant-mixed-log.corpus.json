@@ -1,0 +1,51 @@
+{
+  "title": "one event log holds a tenant-owned aggregate's stream and a workflow's, and each is read by its own tenant",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "The test settles its reactions, which no frozen backend offers.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow"
+    }
+  },
+  "authzGate": {
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/ledgers": "tenancyProvenByFixture",
+    "getById GET /api/ledgers/{id}": "tenancyProvenByFixture",
+    "operation POST /api/ledgers/{id}/note": "tenancyProvenByFixture",
+    "find GET /api/ledgers": "tenancyProvenByFixture",
+    "explicitHandler GET /api/ledgers/{id}": "tenancyProvenByFixture",
+    "explicitHandler POST /api/ledgers/{id}/note": "tenancyProvenByFixture",
+    "explicitHandler GET /api/ledgers": "tenancyProvenByFixture",
+    "explicitHandler GET /api/ledgers/{id}/events": "tenancyProvenByFixture"
+  },
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "issue": "#4686",
+        "expect": "error",
+        "match": "loom\\.target-unsupported",
+        "reason": "the MikroORM event store scopes no stream by tenant; `persistence: mikroorm` refuses a `tenantOwned` event-sourced aggregate at generate time"
+      }
+    }
+  }
+}

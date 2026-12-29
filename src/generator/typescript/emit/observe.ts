@@ -79,8 +79,8 @@ function heldByLines(agg: AggregateIR): string[] {
   const tenant = tenantFieldName(agg);
   return [
     "  /** @internal Its repository only: the tenant whose row this entry is about. */",
-    `  _heldBy(${tenant}: string): this {`,
-    `    this.${tsBackingSlot(tenant)} = ${tenant};`,
+    `  _heldBy(${tenant}: string | null): this {`,
+    `    this.${tsBackingSlot(tenant)} = ${tenant} as typeof this.${tsBackingSlot(tenant)};`,
     "    return this;",
     "  }",
     "",
@@ -91,7 +91,7 @@ function heldByLines(agg: AggregateIR): string[] {
  *  (`auditRowTenant`): the registry row itself, its tenant column, or — for a
  *  row outside tenancy — the tenant the request operates in. */
 function auditOwnerExpr(agg: AggregateIR): string {
-  const operating = `${ref(tsNamed(obsModule("command"), "auditFrame"))}().operatingTenant ?? ""`;
+  const operating = `${ref(tsNamed(obsModule("command"), "auditFrame"))}().operatingTenant ?? null`;
   const t = auditRowTenant(agg);
   if (t === undefined) return operating;
   return t.kind === "self" ? "String(this.id)" : `this.${t.field} || (${operating})`;
@@ -163,7 +163,7 @@ export function observerCall(
 function appendedRowType(targets: readonly string[], tenanted: boolean): string | undefined {
   if (targets.length === 0) return undefined;
   const types = targets.map((t) => {
-    const held = t === AUDIT_ENTRY_AGGREGATE && tenanted ? "; tenant: string" : "";
+    const held = t === AUDIT_ENTRY_AGGREGATE && tenanted ? "; tenant: string | null" : "";
     return `{ into: ${JSON.stringify(t)}; input: ${TT.CreateInput}<typeof ${refType(aggregateClass(t))}>${held} }`;
   });
   return types.length === 1 ? types[0] : `(${types.join(" | ")})`;

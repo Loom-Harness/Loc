@@ -19,7 +19,7 @@
 // The deployable platform is substituted per leg.
 system PrincipalCopy {
   roles { admin clerk }
-  user { id: string  tenantId: string  role: string  permissions: string[]  email: string?  nickname: string? }
+  user { id: string  tenantId: Org id  role: string  permissions: string[]  email: string?  nickname: string? }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

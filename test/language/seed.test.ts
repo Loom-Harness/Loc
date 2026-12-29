@@ -268,7 +268,7 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
 
 describe("seed — tenantOwned domain path (F2-SEED-TENANT-NULL)", () => {
   const sys = (seedBlock: string) => `system S {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Org id }
     subdomain M { tenancy using Org context C {
       aggregate Invoice is tenantOwned has crud { label: string  amount: int }
       aggregate Org has crud { name: string }
@@ -290,7 +290,7 @@ describe("seed — tenantOwned domain path (F2-SEED-TENANT-NULL)", () => {
   it("accepts the raw path, which can carry the tenant columns explicitly", async () => {
     const { errors } = await parseString(
       sys(`seed wired raw {
-        Invoice { id: "11111111-1111-1111-1111-111111111111", tenantId: "acme", dataKey: "acme", label: "Seeded", amount: 5 }
+        Invoice { id: "11111111-1111-1111-1111-111111111111", tenantId: "00000000-0000-4000-8000-0000000000a1", dataKey: "acme", label: "Seeded", amount: 5 }
       }`),
     );
     expect(errors).toEqual([]);

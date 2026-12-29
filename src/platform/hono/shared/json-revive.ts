@@ -2,12 +2,13 @@
 // saved inputs, an event a run raised, the result of a send to another database.
 
 import { numericEncode } from "../../../generator/_numeric/target.js";
-import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { TS_NUMERIC, tsExact } from "../../../generator/typescript/numeric-codec.js";
 import {
   domainTypeRef,
   renderModuleType,
 } from "../../../generator/typescript/render-module-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
+import { sizeOf } from "../../../ir/enrich/codec.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import type { BoundedContextIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
 
@@ -151,8 +152,7 @@ export function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedCont
   switch (t.kind) {
     case "primitive":
       if (t.name === "datetime") return `new Date(${json} as string)`;
-      if (t.name === "money")
-        return numericEncode(TS_NUMERIC, "money", "repo-read", `(${json} as string)`);
+      if (t.name === "money") return tsExact(sizeOf(t), "repo-read", `(${json} as string)`);
       if (t.name === "long")
         return numericEncode(TS_NUMERIC, "long", "repo-read", `(${json} as string)`);
       return `${json} as ${renderModuleType(t)}`;

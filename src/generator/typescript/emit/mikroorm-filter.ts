@@ -17,15 +17,10 @@ import type {
   ExprIR,
 } from "../../../ir/types/loom-ir.js";
 import { type OrientedComparison, orientComparison } from "../../../ir/util/comparison-operands.js";
-import {
-  idColumnVsOperatingTenant,
-  idColumnVsTenantColumn,
-} from "../../../ir/util/current-tenant.js";
 import { type ListMembership, listMembership } from "../../../ir/util/list-membership.js";
 import { isParamTerm } from "../../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
-import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
 import { nestedKey, snake } from "../../../util/naming.js";
 import { jsLongLiteral } from "../../_expr/js-long.js";
@@ -46,11 +41,7 @@ import {
 import { markAdmitted, storedRowType } from "../marked-rows.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
-import {
-  GUID_CLAIM_RE_LITERAL,
-  hostedAggregatesWith,
-  renderParamTerm,
-} from "../repository-find-predicate.js";
+import { hostedAggregatesWith, renderParamTerm } from "../repository-find-predicate.js";
 import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
 import { type RowOwner, rowColumnName } from "./mikroorm-shared.js";
@@ -582,12 +573,6 @@ function predicateEntry(
   aggs: readonly EnrichedAggregateIR[],
 ): string {
   const inner = e.kind === "paren" ? e.inner : e;
-  // Registry self-scope against a `string` tenancy claim (M-T3.7(c)) — the
-  // MikroORM twin of the drizzle guard.  Binding the raw claim to a `uuid`
-  // column makes Postgres reject the statement (`invalid input syntax for type
-  // uuid`), so a malformed claim answers an ordinary bad token with a 500.
-  // `{ id: null }` is MikroORM's `id IS NULL`, which no NOT NULL primary key
-  // matches — the same empty read a foreign-but-well-formed claim gives.
   // Authorization/tenancy filter sentinels (M-T9.9).  A DISCRIMINATED node, so
   // a missing arm here is a `tsc` error rather than a fall-through to the
   // `unsupported find predicate` throw at the bottom of this function — which
@@ -595,14 +580,6 @@ function predicateEntry(
   // the whole point of giving the sentinel its own `ExprIR.kind`.
   if (inner.kind === "authz-filter") return authzFilterEntry(inner);
   if (inner.kind === "exists") return existsEntry(inner, acc, aggs, root);
-  if (idColumnVsOperatingTenant(inner) || idColumnVsTenantColumn(inner)) {
-    return rawPredicateEntry(inner, acc, aggs, root);
-  }
-  const selfScope = guidFromStringSelfScope(inner);
-  if (selfScope) {
-    const claim = `${acc}.${selfScope.claim}`;
-    return `id: ${GUID_CLAIM_RE_LITERAL}.test(${claim}) ? ${claim} : null`;
-  }
   const boolCol = booleanColumnName(inner);
   if (boolCol) return `${boolCol}: true`;
   if (inner.kind === "unary" && inner.op === "!") {
@@ -842,21 +819,6 @@ function existsEntry(
   return `[${T.raw}((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
 }
 
-/** A predicate with no FilterQuery spelling, as one raw fragment over the
- *  root alias (see `existsEntry`). */
-function rawPredicateEntry(
-  e: ExprIR,
-  acc: string,
-  aggs: readonly EnrichedAggregateIR[],
-  root: FilterRoot | undefined,
-): string {
-  const scope: ExistsSqlScope = { outer: "${a}", root, rows: new Map(), acc, aggs, params: [] };
-  const sql = rawPredicateSql(e, scope);
-  if (sql === null) throw new Error(`mikroorm: unsupported '${e.kind}' predicate`);
-  const body = sql.replace(/`/g, "\\`");
-  return `[${T.raw}((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
-}
-
 function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): string | null {
   // The enclosing context's aggregate, else another hosted context's: MikroORM
   // maps every context's tables into one schema, so the table name is enough.
@@ -970,24 +932,6 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
           ne: (l, r) => `${l} !== ${r}`,
         });
         return test === null ? null : `\${(${test}) ? "1 = 1" : "1 = 0"}`;
-      }
-      // An id column against the operating tenant compares as text (see
-      // `idColumnVsOperatingTenant`).
-      const orgCmp = idColumnVsOperatingTenant(e);
-      if (orgCmp) {
-        const col = rawColumnSql(orgCmp.column, sc);
-        if (col === null) return null;
-        sc.params.push(filterValue(orgCmp.org, sc.acc));
-        return `cast(${col} as text) ${orgCmp.negated ? "<>" : "="} ?`;
-      }
-      // An id column against a row's `tenantId` compares as text too (see
-      // `idColumnVsTenantColumn`).
-      const tenantCmp = idColumnVsTenantColumn(e);
-      if (tenantCmp) {
-        const col = rawColumnSql(tenantCmp.column, sc);
-        const tenant = rawColumnSql(tenantCmp.tenant, sc);
-        if (col === null || tenant === null) return null;
-        return `cast(${col} as text) ${tenantCmp.negated ? "<>" : "="} ${tenant}`;
       }
       const op = RAW_COMPARE_OP[e.op];
       if (!op) return null;

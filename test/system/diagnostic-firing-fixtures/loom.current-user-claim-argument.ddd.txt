@@ -1,0 +1,11 @@
+system S {
+  user { id: string  desk: string? }
+  subdomain M {
+    context C has handlers {
+      aggregate Card { desk: string? }
+      criterion Desk(d: string?) of Card = this.desk == d
+      query Q { }
+      queryHandler Q(q: Q): int { return Card.all(Desk(currentUser.desk)).count() }
+    }
+  }
+}

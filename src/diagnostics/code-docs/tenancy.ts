@@ -7,6 +7,7 @@
 export const anchors: Readonly<Record<string, string>> = {
   "loom.tenant-owned-partial-hierarchy":
     "08-inheritance-and-polymorphism.md#backend-gating--validation",
+  "loom.tenant-field-collision": "../tenancy.md#surface",
   "loom.tenancy-crossing": "../tenancy.md#several-tenancies",
   "loom.tenancy-deployable-several": "../tenancy.md#several-tenancies",
   "loom.tenancy-owned-unjoined": "../tenancy.md#several-tenancies",
@@ -38,6 +39,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.tenancy-test-tenant-unknown": "17-auth.md#tenant-less-bodies",
   "loom.cross-tenant-rung-ungated": "17-auth.md#row-rules-when-and-own",
   "loom.cross-tenant-emit-unpartnered": "../tenancy.md#events-between-partner-tenants",
+  "loom.tenant-compare-unfollowed": "../tenancy.md#comparing-tenants",
   "loom.cross-tenant-write": "17-auth.md#tenant-less-bodies",
   "loom.tenancy-root-create-ungated": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-ref-unresolvable": "02-systems-and-topology.md#reference-admission",

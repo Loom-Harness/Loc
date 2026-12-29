@@ -191,9 +191,7 @@ describe("MikroORM query-time projections", () => {
     // mikro arm shares `coerceAggregate` with the drizzle one, so it gets the
     // same formatting rather than shipping the scale SQL happened to return.
     expect(wire).toContain('orders: intWire(row?.orders ?? 0, -2147483648, 2147483647, "orders"),');
-    expect(wire).toContain(
-      "revenue: new Decimal(row?.revenue ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN),",
-    );
+    expect(wire).toContain('revenue: sentExact(new Decimal(row?.revenue ?? 0), 19, 4, "revenue"),');
     expect(wire).toContain("avgLines: Number(row?.avg_lines ?? 0),");
   });
 

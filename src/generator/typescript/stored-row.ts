@@ -12,9 +12,6 @@ import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-
 import { T } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
-/** Where the root's scalars live: their own columns, or the `data` document. */
-type Shape = "columns" | "document";
-
 interface TenantField {
   readonly name: string;
   readonly optional: boolean;
@@ -52,18 +49,24 @@ export function drizzleStoredRow(
   ctx: BoundedContextIR,
   table: string,
   of: "aggregate" | "delete",
-  shape: Shape = "columns",
 ): string[] {
   const byId = `${T.eq}(${table}.id, ${of === "aggregate" ? "aggregate.id" : "id"})`;
+  return [byId, ...drizzleInTenant(agg, ctx, table, of)];
+}
+
+/** The conjunct that names the tenant, in the root's table or its event log.  Every
+ *  saving shape keeps it in a column. */
+export function drizzleInTenant(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  table: string,
+  of: "aggregate" | "delete",
+): string[] {
   const field = tenantField(agg, ctx);
-  if (field === undefined) return [byId];
+  if (field === undefined) return [];
   const tenant = of === "aggregate" ? LOADED : "tenant";
-  const column =
-    shape === "columns"
-      ? `${table}.${field.name}`
-      : `${T.sql}\`\${${table}.data}->>${`'${field.name}'`}\``;
+  const column = `${table}.${field.name}`;
   return [
-    byId,
     field.optional
       ? `${T.sql}\`\${${column}} is not distinct from \${${tenant}}\``
       : `${T.eq}(${column}, ${tenant})`,
@@ -79,13 +82,19 @@ export function mikroStoredRow(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   of: "aggregate" | "delete",
-  shape: Shape = "columns",
 ): string {
   const byId = `id: ${of === "aggregate" ? "aggregate.id" : "id"} as string`;
+  return [byId, ...mikroInTenant(agg, ctx, of)].join(", ");
+}
+
+/** The property that names the tenant (`drizzleInTenant`). */
+export function mikroInTenant(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  of: "aggregate" | "delete",
+): string[] {
   const field = tenantField(agg, ctx);
-  if (field === undefined) return byId;
-  const own = `${field.name}: ${of === "aggregate" ? LOADED : "tenant"}`;
-  return `${byId}, ${shape === "columns" ? own : `data: { ${own} }`}`;
+  return field === undefined ? [] : [`${field.name}: ${of === "aggregate" ? LOADED : "tenant"}`];
 }
 
 /** The refusal of a write that matched no row: another request deleted it or moved it to

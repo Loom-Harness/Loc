@@ -51,7 +51,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     edits: [
       {
         file: "work/read-scopes.ts",
-        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.drafts.tenantId, whose(use).operatingTenant)',
+        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.drafts.tenant, whose(use).operatingTenant)',
         replace: "undefined",
       },
     ],
@@ -90,12 +90,12 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     edits: [
       {
         file: "work/draft.repository.ts",
-        find: "eq(schema.drafts.tenantId, userOf(this.#work.caller).operatingTenant)",
+        find: "eq(schema.drafts.tenant, userOf(this.#work.caller).operatingTenant)",
         replace: "sql`true`",
       },
       {
         file: "work/read-scopes.ts",
-        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.drafts.tenantId, whose(use).operatingTenant)',
+        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.drafts.tenant, whose(use).operatingTenant)',
         replace: "undefined",
       },
       // The row's own check that its writer works in its tenant.
@@ -276,6 +276,46 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
         find: '(currentUser.permissions).includes("ops.manage")',
         replace: "true",
         everywhere: true,
+      },
+    ],
+  },
+  {
+    name: "a row of no tenant shown to a caller of no tenant",
+    model: "tenant-compare",
+    app: "d",
+    finding: "tenancy read Deed GET /api/deeds",
+    edits: [
+      {
+        file: "office/deed.repository.ts",
+        find: "(currentUser.operatingTenant !== null) && ",
+        replace: "",
+        everywhere: true,
+      },
+    ],
+  },
+  {
+    name: "parked deliveries without their tenant filter",
+    model: "erase-closed-tenant",
+    app: "d",
+    finding: "tenancy read DeadLetter GET /api/dead_letters/people",
+    edits: [
+      {
+        file: "people/read-scopes.ts",
+        find: "eq(schema.deadLettersOfPeople.tenant, whose(use).operatingTenant)",
+        replace: "undefined",
+      },
+    ],
+  },
+  {
+    name: "a tenant named by a text that is no id",
+    model: "tenant-source",
+    app: "d",
+    finding: "tenancy read tenant GET /api/orgs/search",
+    edits: [
+      {
+        file: "platform/auth/middleware.ts",
+        find: "const requested = readUuid(header);",
+        replace: "const requested: string | null = header;",
       },
     ],
   },

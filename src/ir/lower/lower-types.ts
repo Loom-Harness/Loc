@@ -57,6 +57,7 @@ import {
 } from "../../language/generated/ast.js";
 import { localDeclarations } from "../../language/local-decl.js";
 import { printExpr } from "../../language/print/index.js";
+import { exactDecimalType } from "../../util/exact-decimal.js";
 import { PRINCIPAL_REF_MARK, PRINCIPAL_TYPE_NAME } from "../../util/principal.js";
 import { canonicalUnion } from "../stdlib/unions.js";
 import type {
@@ -591,7 +592,7 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env, reader = env): TypeIR {
   if (isPrimitiveType(base))
     return base.name === "bytes" && base.max !== undefined
       ? { kind: "primitive", name: "bytes", max: base.max }
-      : { kind: "primitive", name: base.name };
+      : { kind: "primitive", ...exactDecimalType(base) };
   if (isSlotType(base)) return { kind: "slot" };
   if (isActionType(base)) {
     return base.arg

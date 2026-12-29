@@ -26,6 +26,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel, mergeLoomModels } from "../../../src/ir/lower/lower.js";
 import { isFlattenedValueObject, voLeaves } from "../../../src/ir/plan/value-object-columns.js";
+import { withColumnNaming } from "../../../src/ir/util/column-name.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
 
@@ -161,7 +162,8 @@ language Domain { term Order { plural: Orders } term Plain { plural: Plains } }
     const derived = new Set<string>();
     for (const f of board.stateFields) {
       if (!isFlattenedValueObject(f.type, ctx)) continue;
-      for (const l of voLeaves(f.name, f.type, ctx)) derived.add(l.prop);
+      for (const l of withColumnNaming("reference-id", () => voLeaves(f.name, f.type, ctx)))
+        derived.add(l.prop);
     }
     expect([...derived].sort()).toEqual([
       "auMadeAtTime",

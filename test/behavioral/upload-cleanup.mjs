@@ -403,7 +403,7 @@ async function runOn(persistence) {
     const shower = await thing();
     await must("POST", `/api/things/${shower}/show`, { file: { ...honest, contentType: "image/png", size: 1 } });
     await until("the overview takes the file", () => rowNaming(first, "work.overviews", honest));
-    const [overview] = (await first.query("select file from work.overviews where thing = $1", [shower])).rows;
+    const [overview] = (await first.query("select file from work.overviews where thing_id = $1", [shower])).rows;
     check("event: the type and size are the upload's, not the caller's", overview.file.contentType === honest.contentType && overview.file.size === 5, overview);
     const bobs = await upload("bob");
     const taken = await send("POST", `/api/things/${await thing()}/show`, { file: bobs });

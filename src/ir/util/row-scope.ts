@@ -358,6 +358,18 @@ export interface ClaimReading {
   present(claim: ExprIR): ExprIR;
 }
 
+/** How a condition's tenant compares read (`plan/tenant-compare.ts`): a reference to the
+ *  registry that is absent is unknown too, wherever it came from. */
+export interface ReferenceReading {
+  /** Whether `e` holds a tenant compare that two absent sides could decide. */
+  within(e: ExprIR): boolean;
+  /** `atom`, a compare or another test that holds one, so that it is true only where
+   *  every compare in it is known. */
+  definite(atom: ExprIR, held: ReadonlySet<string>): ExprIR;
+  /** The references that are there wherever `e` is true. */
+  shown(e: ExprIR): readonly string[];
+}
+
 /** The claims each local bound in scope was computed from. */
 export type ClaimLocals = ReadonlyMap<string, readonly ClaimRead[]>;
 
@@ -369,9 +381,11 @@ export function admitsOnlyOnTrue(
   e: ExprIR,
   reading: ClaimReading,
   locals: ClaimLocals = new Map(),
+  refs?: ReferenceReading,
 ): ExprIR {
   const guards = { count: 0 };
-  const out = known(e, true, { reading, locals, held: new Set(), guards });
+  const none: ReadonlySet<string> = new Set();
+  const out = known(e, true, { reading, locals, held: none, refs, heldRefs: none, guards });
   return guards.count === 0 ? e : out;
 }
 
@@ -486,22 +500,33 @@ interface Known {
   readonly locals: ClaimLocals;
   /** Claims a conjunct beside this term already shows to be there. */
   readonly held: ReadonlySet<string>;
+  readonly refs: ReferenceReading | undefined;
+  /** The references a conjunct beside this term already shows to be there. */
+  readonly heldRefs: ReadonlySet<string>;
   readonly guards: { count: number };
 }
+
+/** The list tests that hold more often the more elements pass. */
+const QUANTIFIERS: ReadonlySet<string> = new Set(["any", "all"]);
 
 /** `truth` for `admitsOnlyOnTrue`: definitely true (`want`) or definitely
  *  false (`!want`), through every form a condition can take. */
 function known(e: ExprIR, want: boolean, k: Known): ExprIR {
   const { reading, locals } = k;
-  if (absentableClaims(e, reading, locals).length === 0) return want ? e : negate(e);
+  const refs = k.refs?.within(e) ? k.refs : undefined;
+  if (!refs && absentableClaims(e, reading, locals).length === 0) return want ? e : negate(e);
   if (e.kind === "paren") return known(e.inner, want, k);
   if (e.kind === "unary" && e.op === "!") return known(e.operand, !want, k);
   if (e.kind === "binary" && (e.op === "&&" || e.op === "||")) {
     if ((e.op === "&&") !== want) return anyOf([known(e.left, want, k), known(e.right, want, k)]);
-    const beside = (other: ExprIR): Known => ({
-      ...k,
-      held: new Set([...k.held, ...shownPresent(want ? other : negate(other))]),
-    });
+    const beside = (other: ExprIR): Known => {
+      const shown = want ? other : negate(other);
+      return {
+        ...k,
+        held: new Set([...k.held, ...shownPresent(shown)]),
+        heldRefs: new Set([...k.heldRefs, ...(k.refs?.shown(shown) ?? [])]),
+      };
+    };
     return allOf([known(e.left, want, beside(e.right)), known(e.right, want, beside(e.left))]);
   }
   if (e.kind === "ternary") {
@@ -526,12 +551,36 @@ function known(e: ExprIR, want: boolean, k: Known): ExprIR {
     const quantified: ExprIR = { ...e, where };
     return want ? quantified : notExpr(quantified);
   }
-  const atom = want ? e : negate(e);
-  if (asksAboutAbsence(atom) || failsWhenAbsent(atom, k)) return atom;
-  const missing = absentableClaims(e, reading, locals).filter((c) => !k.held.has(c.member));
-  if (missing.length === 0) return atom;
-  k.guards.count++;
-  return allOf([...missing.map((c) => reading.present(c)), atom]);
+  const test = want ? e : negate(e);
+  if (asksAboutAbsence(test)) return test;
+  const missing = failsWhenAbsent(test, k)
+    ? []
+    : absentableClaims(e, reading, locals).filter((c) => !k.held.has(c.member));
+  const asked = missing.map((c) => reading.present(c));
+  if (missing.length > 0) k.guards.count++;
+  if (!refs) return missing.length === 0 ? test : allOf([...asked, test]);
+  const inner: Known = {
+    ...k,
+    held: new Set([...k.held, ...missing.map((c) => c.member)]),
+    heldRefs: new Set([...k.heldRefs, ...asked.flatMap((a) => refs.shown(a))]),
+  };
+  const atom = quantified(e, want, inner) ?? refs.definite(test, inner.heldRefs);
+  if (atom !== test) k.guards.count++;
+  return asked.length === 0 ? atom : allOf([...asked, atom]);
+}
+
+/** `known` of `list.any(x => …)` and `list.all(x => …)`, asked of each element. */
+function quantified(e: ExprIR, want: boolean, k: Known): ExprIR | undefined {
+  if (e.kind !== "method-call" || !e.isCollectionOp || !QUANTIFIERS.has(e.member)) return undefined;
+  const [each] = e.args;
+  if (each?.kind !== "lambda" || each.body === undefined) return undefined;
+  const { param, body } = each;
+  // The element shadows a name of the same spelling.
+  const outer = (key: string): boolean => key !== param && !key.startsWith(`${param}.`);
+  const inside: Known = { ...k, heldRefs: new Set([...k.heldRefs].filter(outer)) };
+  const of = want ? known(body, true, inside) : notExpr(known(body, false, inside));
+  const list: ExprIR = { ...e, args: [{ ...each, body: of }] };
+  return want ? list : notExpr(list);
 }
 
 /** `<claim> == <value that is never null>`: false for a caller without it. */
@@ -732,7 +781,7 @@ function allOfOrTrue(terms: readonly ExprIR[]): ExprIR {
   return terms.length === 0 ? TRUE : allOf(terms);
 }
 
-function allOf(terms: readonly ExprIR[]): ExprIR {
+export function allOf(terms: readonly ExprIR[]): ExprIR {
   return terms.length === 1 ? terms[0]! : join("&&", terms);
 }
 

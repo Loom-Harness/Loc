@@ -133,7 +133,7 @@ describe("filter-capability selectability validation", () => {
     const model = (policy: string, filter = "") => `
       system Demo {
         roles { clerk }
-        user { id: string  tenantId: string  permissions: string[] }
+        user { id: string  tenantId: Org id  permissions: string[] }
         subdomain M {
           permissions { support }
           tenancy using Org

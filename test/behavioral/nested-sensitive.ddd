@@ -4,7 +4,7 @@
 // every answer it gives and every event it pushes.
 system NestedSensitive {
   roles { admin  clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

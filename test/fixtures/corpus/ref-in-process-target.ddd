@@ -8,7 +8,7 @@
 // account and place have since closed can still be edited, and cannot be
 // pointed at another closed one.
 system RefInProcessTarget {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     tenancy using Org

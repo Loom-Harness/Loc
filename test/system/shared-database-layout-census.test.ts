@@ -14,7 +14,7 @@
 //   - Ecto writes its migrations in the Ecto DSL, not SQL, so it is held to the
 //     shared schema by the booted shared-database leg
 //     (`LOOM_BH_ELIXIR_SCHEMA=shared`): it boots on the schema the same model's
-//     node migrations create, and its own migrations must create the identical
+//     python migrations create, and its own migrations must create the identical
 //     catalog.
 //
 // What this asserts is wiring nothing boots: which DDL each emitter writes, and
@@ -83,9 +83,11 @@ function persistenceTargets(): { platform: Platform; adapter: string | undefined
   return out;
 }
 
-/** The shared DDL, one statement per entry, as `renderPgStep` writes it. */
-async function sharedStatements(): Promise<string[]> {
-  const loom = await buildLoomModel(model("node"));
+/** The shared DDL of the schema `platform` owns, one statement per entry, as
+ *  `renderPgStep` writes it.  Owners differ in one name, a reference's column
+ *  (`columnNamingOf`). */
+async function sharedStatements(platform: string): Promise<string[]> {
+  const loom = await buildLoomModel(model(platform));
   // The contexts' tables only: a deployable's runtime tables are its own,
   // placed per target (`SYSTEM_TABLE_PLACEMENT`), and are not shared.
   const steps = buildMigrations(loom.systems[0]!, memorySnapshotStore({}), {})
@@ -143,7 +145,7 @@ describe("shared-database layout census", () => {
       );
       // C# verbatim strings double each quote; collapse them to compare text.
       const emitted = [...files.values()].join("\n").replaceAll('""', '"');
-      const missing = (await sharedStatements()).filter((s) => !emitted.includes(s));
+      const missing = (await sharedStatements(platform)).filter((s) => !emitted.includes(s));
       expect(missing).toEqual([]);
     });
   }

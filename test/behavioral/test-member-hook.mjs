@@ -86,7 +86,7 @@ async function run(mod) {
             "content-type": "application/json",
             ...(sent === undefined ? {} : { "x-test-reset-token": sent }),
           },
-          body: J({ user: "eve", tenant: "acme", role: "admin", email: null }),
+          body: J({ user: "eve", tenant: "00000000-0000-4000-8000-0000000000a1", role: "admin", email: null }),
         }),
       );
       check(`${name}: ${status}`, res.status === status, { status: res.status, body: await res.text() });

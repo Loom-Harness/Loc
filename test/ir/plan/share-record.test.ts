@@ -10,13 +10,13 @@ import { validate } from "../../_helpers/versioned.js";
 const system = (members: string, policy: string) => `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org has crud { name: string  steward: string? }
-      aggregate Doc is tenantOwned has crud { title: string  reader: string }
+      aggregate Org has crud { name: string  steward: Org id? }
+      aggregate Doc is tenantOwned has crud { title: string  reader: Org id }
       ${members}
       policy { ${policy} }
       policy { write Org requires currentUser.role == admin }
@@ -28,15 +28,15 @@ system S {
 }`;
 
 const SHARE =
-  "aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string  write: bool }";
+  "aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: Org id  write: bool }";
 const GUARDED_SHARE = `aggregate DocShare is tenantOwned has crud(updateOnly: true) {
-  doc: Doc id  grantee: string  write: bool
-  create(doc: Doc id, grantee: string, write: bool) requires exists Doc for write as x where x.id == doc {
+  doc: Doc id  grantee: Org id  write: bool
+  create(doc: Doc id, grantee: Org id, write: bool) requires exists Doc for write as x where x.id == doc {
     doc := doc  grantee := grantee  write := write
   }
   destroy { }
 }`;
-const SHARED = "exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId";
+const SHARED = "exists DocShare as s where s.doc == d.id && s.tenant == d.tenant";
 
 async function errors(members: string, policy: string): Promise<string[]> {
   const r = await validate(system(members, policy));

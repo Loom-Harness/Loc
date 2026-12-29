@@ -5,7 +5,7 @@
 // tenant and the masks of the declaration it names.
 system NamesakeEvents {
   roles { hr clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Archive {

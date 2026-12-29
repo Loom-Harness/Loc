@@ -13,7 +13,7 @@ import { parseString } from "../_helpers/parse.js";
 
 const source = (slot: string): string => `
 system S {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Organization

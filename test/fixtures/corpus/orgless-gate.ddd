@@ -8,7 +8,7 @@
 // deployable platform is substituted per leg.
 system OrglessGate {
   roles { admin }
-  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user { id: string  tenantId: Org id  role: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Ops {
@@ -53,27 +53,27 @@ system OrglessGate {
   }
 
   test e2e "a gate on shared data reads permissions, not the role in a tenant" against d {
-    as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["ops.manage"] }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: ["ops.manage"] }
     let basic = CoreApi.createPlan(code: "basic")
 
     // An admin in their own tenant, without the permission: refused.
-    as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin", permissions: [] }
     expect(CoreApi.createPlan(code: "pro")).toThrow(403)
     expect(CoreApi.updatePlan(id: basic.id, code: "hijack")).toThrow(403)
     expect(CoreApi.destroyPlan(id: basic.id)).toThrow(403)
     expect(CoreApi.getPlanById(id: basic.id).code).toBe("basic")
 
     // A holder of `manage` in another tenant: admitted.
-    as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
+    as { id: "carol", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk", permissions: ["ops.manage"] }
     CoreApi.updatePlan(id: basic.id, code: "basic-2")
     expect(CoreApi.listPlans().total).toBe(1)
     CoreApi.retirePlan(id: basic.id)
     expect(CoreApi.listRetirementsInstances().items.count()).toBe(1)
     CoreApi.getRetirementsInstance(id: basic.id)
-    as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin", permissions: [] }
     expect(CoreApi.listRetirementsInstances()).toThrow(403)
     expect(CoreApi.retirePlan(id: basic.id)).toThrow(403)
-    as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
+    as { id: "carol", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk", permissions: ["ops.manage"] }
     CoreApi.destroyPlan(id: basic.id)
     expect(CoreApi.getPlanById(id: basic.id)).toThrow(404)
   }

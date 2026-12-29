@@ -110,7 +110,7 @@ import { loadPopulation } from "./authz-gate-census-population.js";
  *  and one that `ignoring`s the tenant floor (audit A1). */
 const LEAK_SHAPES = `system LeakShapes {
   roles { admin }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Organization id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Vault {
@@ -1243,12 +1243,7 @@ const PLANNED_REFUSALS: readonly (readonly [
     /find all/,
   ],
   ["the `requires` of a start an event triggers", "system-gate", /\.workflow\.ts$/, /Forbidden: /],
-  [
-    "whose row a tenant block writes",
-    "cross-tenant-write",
-    /desk\/dispatch\.ts$/,
-    /tenantId\) !== /,
-  ],
+  ["whose row a tenant block writes", "cross-tenant-write", /desk\/dispatch\.ts$/, /tenant\) !== /],
   [
     "whether an event's tenant is a partner",
     "tenant-links",

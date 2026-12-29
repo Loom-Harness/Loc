@@ -375,12 +375,13 @@ function authTs(input: SkeletonShellInput): string {
     const bare = s.field.type.kind === "optional" ? s.field.type.inner : s.field.type;
     const element = bare.kind === "array" ? bare.element : bare;
     const uuid = s.format === "uuid";
-    // A 64-bit integer is held as its decimal digits, the form the wire has.
-    const held = isLong(element) ? `String(${raw})` : raw;
+    // A 64-bit integer is held as its decimal digits, the form the wire has, and an id
+    // in lower case, the spelling the database answers.
+    const held = isLong(element) ? `String(${raw})` : uuid ? `${raw}.toLowerCase()` : raw;
     reads.push(`  const ${raw} = claimAt(p, ${JSON.stringify(s.path)});`);
     if (s.list) {
       reads.push(
-        `  const ${s.field.name} = Array.isArray(${raw}) ? ${raw}.filter((x: unknown) => ${claimCheck(element, uuid, "x")})${isLong(element) ? ".map(String)" : ""} : [];`,
+        `  const ${s.field.name} = Array.isArray(${raw}) ? ${raw}.filter((x: unknown) => ${claimCheck(element, uuid, "x")})${isLong(element) ? ".map(String)" : uuid ? ".map((x: string) => x.toLowerCase())" : ""} : [];`,
       );
     } else if (s.optional) {
       reads.push(`  const ${s.field.name} = ${claimCheck(element, uuid, raw)} ? ${held} : null;`);

@@ -51,7 +51,7 @@ export function voSchemaFields(
 ): { name: string; base: string }[] {
   return valueObjectSchemaMembers(vo.fields).map((f) => ({
     name: f.name,
-    base: isWriteOnly(f) ? mark(zodFor(f.type)) : zodFor(f.type),
+    base: isWriteOnly(f) ? mark(zodFor(f.type, "member")) : zodFor(f.type, "member"),
   }));
 }
 

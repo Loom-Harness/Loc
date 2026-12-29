@@ -5,6 +5,7 @@
 // judged as its first variant.
 
 import type { PrimitiveName } from "../../ir/types/loom-ir.js";
+import { exactDecimalText } from "../../util/exact-decimal.js";
 import { instanceRecordName } from "../../util/instance-record.js";
 import { type RecordShape, type Ty, tyKey } from "./ty.js";
 
@@ -22,7 +23,7 @@ export function typeToString(t: Ty): string {
   return ((): string => {
     switch (t.kind) {
       case "primitive":
-        return t.name;
+        return t.name === "money" ? exactDecimalText(t) : t.name;
       case "id":
         return `${t.name} id`;
       case "enum":

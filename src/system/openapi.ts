@@ -32,6 +32,7 @@ import {
   opGetById,
   SCHEMA_NAMES,
 } from "../generator/_symbols/plan.js";
+import { isNumberSized, sizeOf } from "../ir/enrich/codec.js";
 import { accessRecord, switchLeavesHomeTenant } from "../ir/plan/access-record.js";
 import { workflowStartOperation } from "../ir/plan/command-bus.js";
 import { contractComponents } from "../ir/plan/contract-components.js";
@@ -120,7 +121,6 @@ import {
   routeReplyPlan,
 } from "../ir/util/routed-handler.js";
 import { sortableFields } from "../ir/util/sortable-fields.js";
-import { deployableView } from "../ir/util/tenancy-view.js";
 import { reasonPhrase, successPhrase } from "../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
@@ -131,6 +131,7 @@ import {
 import { descriptorFor, factsFor } from "../platform/metadata.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { EVENT_STREAM_META_FIELDS } from "../util/event-stream.js";
+import { sizeDescription } from "../util/exact-decimal.js";
 import { inLanguageOf, snake, upperFirst } from "../util/naming.js";
 import {
   opHandler,
@@ -149,7 +150,7 @@ import {
 } from "../util/principal.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { routeSegmentFor } from "../util/storage-names.js";
-import { contextForEmission, systemForEmission } from "./deployable-view.js";
+import { contextForEmission, systemForEmission, tenancyViewFor } from "./deployable-view.js";
 import { operationRules } from "./openapi-rules.js";
 
 type Schema = Record<string, unknown>;
@@ -250,7 +251,7 @@ function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
   if (info.isCollection) return { type: "array", items: schemaFor(peelCollection(t), dir, used) };
   switch (info.refKind) {
     case "primitive":
-      return primitiveSchema(info.primitive as string, dir, used);
+      return exactSchema(t) ?? primitiveSchema(info.primitive as string, dir, used);
     case "id":
       return dir === "response" ? answeredId(used) : UUID;
     case "enum":
@@ -271,6 +272,16 @@ function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
         required: ["value"],
       };
   }
+}
+
+/** A `decimal(p, s)` with a size of its own: the wire form and its limits. */
+function exactSchema(t: TypeIR): Schema | undefined {
+  if (t.kind !== "primitive" || t.precision === undefined) return undefined;
+  const size = sizeOf(t);
+  return {
+    ...(isNumberSized(size) ? { type: "number" } : { type: "string", format: "decimal" }),
+    description: sizeDescription(size),
+  };
 }
 
 function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
@@ -1504,7 +1515,7 @@ function renderSystemOpenApiIn(sys: EnrichedDeclaredSystemIR): Map<string, strin
   for (const d of sys.deployables) {
     if (d.gathers !== undefined || !descriptorFor(d.platform).needsDb) continue;
     const want = new Set(d.contextNames);
-    const view = deployableView(sys, d);
+    const view = tenancyViewFor(sys, d);
     const hosted = view.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))

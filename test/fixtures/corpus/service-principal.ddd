@@ -16,7 +16,7 @@ system ServicePrincipal {
     clerk grants [ordersRead]
     janitor grants [ordersArchive]
   }
-  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user { id: string  tenantId: Org id  role: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   user Janitor { role: janitor }
 
@@ -83,7 +83,7 @@ system ServicePrincipal {
   }
 
   test e2e "a block run as the service principal holds its role's grants in the caller's tenant" against d {
-    as { id: "cleo", tenantId: "acme", role: "clerk", permissions: [] }
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
     let o = ShopApi.createOrder(title: "Desk")
     expect(ShopApi.archiveOrder(id: o.id)).toThrow(403)
     expect(ShopApi.sweepAsCaller(order: o.id)).toThrow(403)

@@ -8,6 +8,8 @@
 //   purged   every row of the closed tenant is gone, whatever way its table names
 //            the tenant (a column, a document, a part of a part, a join, a value
 //            list, rows referring to each other, the outbox), and its files
+//   blocked  another tenant's row that keeps a row of this one stops the purge, and the
+//            job names both; an entry of another tenant's list is deleted and counted
 //   kept     the registry row (the tenant stays closed), its audit entries and
 //            access records, shared data (even with a field called tenantId, and
 //            the file it holds), and every row and file of the other tenant,
@@ -247,9 +249,27 @@ async function runOn(persistence) {
       await sleep(50);
     }
 
+    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+
+    // Rows of the other tenant that name rows of this one, as a shared row lets them.  A
+    // key that keeps its target stops the purge, and the job says whose it is.
+    const [{ folder_id: ownFolder, id: page2 }] = (await client.query("select id, folder_id from people.pages where tenant_id = $1", [A2])).rows;
+    await client.query("update people.pages set folder_id = (select id from people.folders where tenant_id = $1 limit 1) where id = $2", [A1, page2]);
+    const stopped = await dump();
+    const asked = job("purge-tenant", [A1]);
+    const blockedBy = asked.events.find((e) => e.event === "tenant_purge_planned")?.blocked_by;
+    check("the plan names the rows that would stop the purge",
+      same(blockedBy, [{ key: "people.pages.folder_id -> people.folders", tenant: A2, rows: 1 }]), asked);
+    const blocked = job("purge-tenant", [A1, "--confirm"]);
+    check("a purge another tenant's row stops names the tables and the tenant, and changes nothing",
+      blocked.status === 1 && /cannot be purged/.test(blocked.stderr) && blocked.stderr.includes(`people.pages.folder_id -> people.folders: 1 row(s) of tenant ${A2}`) &&
+        !/violates foreign key/.test(blocked.stderr) && same(stopped, await dump()) && existsSync(stored(scan1)), blocked);
+    await client.query("update people.pages set folder_id = $1 where id = $2", [ownFolder, page2]);
+    // An entry of the other tenant's list goes with the page it names.
+    await client.query("insert into people.shelf_pinned (tenant_id, shelf_id, page_id) select s.tenant_id, s.id, p.id from people.shelves s, people.pages p where s.tenant_id = $1 and p.tenant_id = $2", [A2, A1]);
+
     // Planned.
     const before = await dump();
-    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
     const byTable = (rows) => Object.fromEntries((rows ?? []).map((p) => [p.table, p.rows]));
     const plan = job("purge-tenant", [A1.toUpperCase()]);
     const planned = plan.events.find((e) => e.event === "tenant_purge_planned");
@@ -286,6 +306,7 @@ async function runOn(persistence) {
       return left.length > 0 || foreign.length > 0 || gone.length !== (purged[t] ?? 0) ? [{ t, left, foreign, gone: gone.length }] : [];
     });
     check("every other row is untouched, the other tenant's included", wrong.length === 0, wrong);
+    check("an entry of the other tenant's list that goes with a page is in the counts", purged["people.shelf_pinned"] === 2, purged);
     const partRows = {};
     for (const t of parts) partRows[t] = await count(t);
     check("the other tenant keeps its parts",

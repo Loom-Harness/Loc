@@ -25,7 +25,7 @@ import { parseString } from "../_helpers/parse.js";
  *  facts every stdlib aggregate macro can expand under. */
 const probe = (macro: string): string => `
 system S {
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C {

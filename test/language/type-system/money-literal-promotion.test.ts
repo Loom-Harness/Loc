@@ -238,25 +238,12 @@ describe("money literal promotion — IR carries the elaborated money literal", 
 });
 
 // ---------------------------------------------------------------------------
-// Scaling (`*`, `/`) is money × SCALAR — the promotion must NOT apply there.
-//
-// The promotion above is what makes `subtotal + 0.50` ergonomic, and it was
-// applied at EVERY operator.  `moneyArithmetic` (type-system.ts) rejects
-// `money × money` and `money ÷ money` outright — money is closed under `±` and
-// the comparisons, not under scaling — so promoting the scalar literal to money
-// manufactured the exact combination the type-system refuses.  The result was a
-// diagnostic that contradicted itself:
-//
-//   derived half: money = price / 2
-//   -> Operator '/' has incompatible operand types: left is 'money', right is
-//      'money'.  Allowed for money: ... money / {int|long|decimal}.
-//
-// `price / decimal(2)` (an explicit conversion, not a literal) always worked,
-// but the message named no path to it.  `money` therefore anchors `+` / `-` and
-// the comparisons and nothing else; `long` / `decimal` anchor every operator as
-// before.  Both mirrors move together — `_shared.ts`'s `literalPromotionAnchor`
-// and `lower-expr.ts`'s — because the validator and the lowerer disagreeing
-// about the same expression is what turns a false rejection into a trap.
+// Under `*` and `/` a bare literal stays a scalar.  `price / 2` is a division by
+// a number, on every backend; promoted, it would be `money ÷ money`, a quotient
+// of two exact decimals, which only node renders.  `money` therefore anchors
+// `+` / `-` and the comparisons and nothing else; `long` / `decimal` anchor every
+// operator.  The validator's `literalPromotionAnchor` (`_shared.ts`) and
+// `lower-expr.ts`'s move together.
 // ---------------------------------------------------------------------------
 describe("money scaling by a literal — the scalar operand keeps its own type", () => {
   const scaling = (body: string) => `
@@ -294,20 +281,17 @@ describe("money scaling by a literal — the scalar operand keeps its own type",
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
-  it("money x money between two TYPED values is still rejected", async () => {
+  it("money x money between two typed values is a product of two exact decimals", async () => {
     const { errors } = await parseString(`
       context X {
         aggregate Foo {
           price: money
           fee: money
-          derived bad: money = price * fee
+          derived product: money = price * fee
         }
       }
     `);
-    expect(
-      errors.some((e) => /Operator '\*' has incompatible operand types/.test(e)),
-      errors.join("\n"),
-    ).toBe(true);
+    expect(errors, errors.join("\n")).toEqual([]);
   });
 
   it("the IR keeps the scalar literal scalar — money x int, not money x money", async () => {

@@ -1,7 +1,7 @@
 // advice: (manage: <permission>)` in the `tenancy using
 system S {
   roles { admin grants [manage] }
-  user { id: string  tenantId: string  email: string  emailVerified: bool  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string  emailVerified: bool  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org { membership using Member(manage: manage) }
@@ -10,7 +10,7 @@ system S {
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned { }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
   storage pg { type: postgres }

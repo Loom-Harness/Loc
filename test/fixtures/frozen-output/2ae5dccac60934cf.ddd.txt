@@ -36,7 +36,7 @@
 // issue that fixes it.  The cell still boots on every leg, and it fails the
 // leg the day it starts passing, so the fix deletes its own entry.
 system InheritanceReadRestrictions {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Fleet {
