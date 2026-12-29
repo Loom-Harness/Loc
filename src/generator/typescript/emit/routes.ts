@@ -1141,7 +1141,8 @@ export function renderHttpIndex(
       "    }",
       "    const message = err instanceof Error ? err.message : String(err);",
       `    ${renderHonoBaseLogCall("internalError", `error: message, status: ${wireStatus("internal")}`)}`,
-      `    return frameworkProblem(c, ${wireStatus("internal")}, ${JSON.stringify(wireFixedDetail("internal"))});`,
+      // The body every router's ladder sends: a commit that fails ends here.
+      `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
       "  });",
       "  // OpenAPI 3.1 document assembled from every router's createRoute() calls.",
       ...(authRequired

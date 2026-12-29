@@ -45,4 +45,4 @@ costs two round trips and protects nobody when no one catches the error.
 transaction*: `D-FAILURE-MODEL` leaves that to the caller.  *One transaction over two
 databases*: PostgreSQL has none without a coordinator.
 
-**Enforced by:** `test/kit/node-work.test.ts`, `test/kit/node-request-transaction.test.ts`, `test/system/node-transaction-census.test.ts`, `test/ir/plan/outside-calls.test.ts`, `test/system/node-outside-call-census.test.ts`, `test/behavioral/request-transaction.mjs`, `test/generator/typescript/by-id-cache-store.test.ts`
+**Enforced by:** `test/kit/node-work.test.ts`, `test/kit/node-request-transaction.test.ts`, `test/system/node-transaction-census.test.ts`, `test/ir/plan/outside-calls.test.ts`, `test/system/node-outside-call-census.test.ts`, `test/generator/typescript/by-id-cache-store.test.ts`
