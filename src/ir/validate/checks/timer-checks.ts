@@ -70,6 +70,25 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
     const eventDecl = ctx?.events.find((e) => e.name === ts.event);
 
     // ── loom.timer-event-shape ──────────────────────────────────────────────
+    // `for:` names the event by its bare name, which must mean one that runs.
+    const hosts = [...ctxByName.values()].filter(
+      (c) =>
+        c.events.some((e) => e.name === ts.event) &&
+        sys.deployables.some((d) => d.contextNames.includes(c.name)),
+    );
+    if (hosts.length > 1) {
+      diags.push({
+        severity: "error",
+        code: "loom.timer-event-shape",
+        message: diagMessage("loom.timer-event-shape#two-contexts", {
+          name: ts.name,
+          event: ts.event,
+          contexts: hosts.map((c) => `'${c.name}'`).join(" and "),
+        }),
+        source: sys.name,
+      });
+      continue;
+    }
     if (ctx && eventDecl) {
       const emitted = collectEmittedEvents(ctx);
       if (emitted.has(ts.event)) {

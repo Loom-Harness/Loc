@@ -12,6 +12,10 @@ system WorkflowStateReferences {
   user { id: string  tenantId: string  role: string }
   auth { provider: keycloak  enforcement: opt }
 
+  // No deployable hosts it: its `Traced` is not the one `Path` applies.
+  subdomain Archive {
+    context Old has handlers { published event Traced { text: string } }
+  }
   subdomain Desk {
     tenancy using Org
     context Accounts has handlers {
@@ -53,6 +57,13 @@ system WorkflowStateReferences {
         note: Note id
         other: Note id?
         create(e: Pinned) by e.note { emit Traced { note: e.note, other: e.other } }
+        apply(t: Traced) { other := t.other }
+      }
+      // The stream is started by the request, so its save answers it.
+      workflow Path persistedAs: eventLog {
+        note: Note id
+        other: Note id?
+        create(note: Note id, other: Note id) { emit Traced { note: note, other: other } }
         apply(t: Traced) { other := t.other }
       }
       workflow Drop {
@@ -127,6 +138,13 @@ system WorkflowStateReferences {
     DeskApi.pinNote(id: a.id, other: b.id)
     expect(DeskApi.getTrailInstance(id: a.id).other).toBe(b.id)
 
+    DeskApi.startPath(note: a.id, other: b.id)
+    expect(DeskApi.getPathInstance(id: a.id).other).toBe(b.id)
+    expect(DeskApi.startPath(note: b.id, other: far.id)).toThrow(422)
+    expect(DeskApi.startPath(note: b.id, other: "00000000-0000-4000-8000-000000000001")).toThrow(422)
+    expect(DeskApi.startPath(note: far.id, other: b.id)).toThrow(422)
+    expect(DeskApi.listPathInstances().total).toBe(1)
+
     // The row is gone when its event arrives.
     let c = DeskApi.createNote(text: "c")
     DeskApi.startDrop(gone: c.id)
@@ -141,5 +159,6 @@ language Domain {
   term Note { plural: Notes }
   term Review { plural: Reviews }
   term Trail { plural: Trails }
+  term Path { plural: Paths }
   term Cleanup { plural: Cleanups }
 }

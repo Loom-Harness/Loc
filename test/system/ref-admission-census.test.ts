@@ -237,7 +237,7 @@ async function stateChecks(fixture: string): Promise<string[]> {
             out.add(`${dep.name}/host/${file}: ${r.target}`);
         };
         for (const wf of ctx.workflows)
-          for (const h of workflowHolders(wf, ctxs)) of(h, "workflows.store.ts");
+          for (const h of workflowHolders(wf, ctx)) of(h, "workflows.store.ts");
         for (const p of ctx.projections.filter((x) => foldTenancyFor(x) !== undefined))
           of({ name: p.name, fields: p.stateFields }, "projections.store.ts");
       }

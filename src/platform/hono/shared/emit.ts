@@ -1843,7 +1843,7 @@ export function generateTypeScriptForContexts(
     streamContextOf: resolveStreamContext,
     databaseOf: (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
     refsOf: (wf) =>
-      workflowHolders(wf, sysContexts).map((h) => ({
+      workflowHolders(wf, merged).map((h) => ({
         record: h.name,
         probes: stateProbesFor(
           h,

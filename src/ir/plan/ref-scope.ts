@@ -395,7 +395,7 @@ export function unreachableStateReferences(
   contexts: readonly BoundedContextIR[],
   deployment: Parameters<typeof foreignReferences>[3],
 ): UnreachableStateReference[] {
-  return stateHolders(ctx, contexts).flatMap(({ owner, holder }) =>
+  return stateHolders(ctx).flatMap(({ owner, holder }) =>
     foreignReferences({ ...holder, parts: [], contains: [] }, ctx, contexts, deployment)
       .filter((r) => r.reach === "unreachable")
       .filter((r) => {
@@ -422,23 +422,20 @@ export function contextStateReferences(
   contexts: readonly BoundedContextIR[],
   deployment: Parameters<typeof foreignReferences>[3],
 ): StateReference[] {
-  return stateHolders(ctx, contexts).flatMap(({ holder }) =>
+  return stateHolders(ctx).flatMap(({ holder }) =>
     stateReferences(holder, ctx, contexts, deployment),
   );
 }
 
 /** Every record the workflows and folded projections of `ctx` save, with the
  *  declaration that saves it. */
-function stateHolders(
-  ctx: BoundedContextIR,
-  contexts: readonly BoundedContextIR[],
-): {
+function stateHolders(ctx: BoundedContextIR): {
   owner: UnreachableStateReference["owner"];
   holder: Pick<AggregateIR, "name" | "fields">;
 }[] {
   return [
     ...ctx.workflows.flatMap((wf) =>
-      workflowHolders(wf, contexts).map((holder) => ({
+      workflowHolders(wf, ctx).map((holder) => ({
         owner: { kind: "workflow" as const, name: wf.name },
         holder,
       })),
@@ -458,9 +455,11 @@ function stateHolders(
 export function startsCanRefuseReference(contexts: readonly BoundedContextIR[]): boolean {
   const targets = new Map(contexts.flatMap((c) => c.aggregates).map((a) => [a.name, a]));
   return contexts
-    .flatMap((c) => c.workflows)
-    .filter((wf) => (wf.creates ?? []).some((c) => c.triggerKind !== "event"))
-    .flatMap((wf) => workflowHolders(wf, contexts))
+    .flatMap((c) =>
+      c.workflows
+        .filter((wf) => (wf.creates ?? []).some((s) => s.triggerKind !== "event"))
+        .flatMap((wf) => workflowHolders(wf, c)),
+    )
     .flatMap((h) => h.fields)
     .some((f) => {
       const ref = referenceShape(f.type);
@@ -470,20 +469,19 @@ export function startsCanRefuseReference(contexts: readonly BoundedContextIR[]):
     });
 }
 
-/** The records workflow `wf` saves: its state row, or its key and the events its
- *  stream stores. */
+/** The records workflow `wf` of `ctx` saves: its state row, or its key and the
+ *  events its stream stores.  An `apply` names an event of its own context. */
 export function workflowHolders(
   wf: WorkflowIR,
-  contexts: readonly BoundedContextIR[],
+  ctx: Pick<BoundedContextIR, "events">,
 ): Pick<AggregateIR, "name" | "fields">[] {
   if (!wf.correlationField) return [];
   const fields = wf.stateFields ?? [];
   if (!wf.eventSourced) return [{ name: wf.name, fields }];
-  const events = contexts.flatMap((c) => c.events);
   return [
     { name: wf.name, fields: fields.filter((f) => f.name === wf.correlationField) },
     ...foldedEventNames(wf).flatMap((name) => {
-      const event = events.find((e) => e.name === name);
+      const event = ctx.events.find((e) => e.name === name);
       return event ? [{ name, fields: event.fields }] : [];
     }),
   ];
