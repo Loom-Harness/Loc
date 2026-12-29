@@ -117,6 +117,10 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by the system it renames, which nothing mutates; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
   },
+  "src/ir/util/renamed-declarations.ts:uniqueValueViews": {
+    discipline: "keyed-cache",
+    reason: "The same, for the enums and value objects alone.",
+  },
   "src/ir/util/renamed-declarations.ts:declaredViews": {
     discipline: "keyed-cache",
     reason: "The same, for the renaming taken back.",

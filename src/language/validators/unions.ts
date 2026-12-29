@@ -139,11 +139,14 @@ function checkVariants(variants: (TypeRef | TypeAtom)[], accept: ValidationAccep
     const is = declared(v);
     if (seen.has(tag)) {
       const first = seen.get(tag);
-      const message =
-        first !== undefined && is !== undefined && first !== is
+      const namesakes = first !== undefined && is !== undefined && first !== is;
+      accept(
+        "error",
+        namesakes
           ? diagMessage("loom.union-duplicate-variant#namesake", { first, second: is })
-          : diagMessage("loom.union-duplicate-variant");
-      accept("error", message, { node: v, code: "loom.union-duplicate-variant" });
+          : diagMessage("loom.union-duplicate-variant"),
+        { node: v, code: "loom.union-duplicate-variant" },
+      );
       continue;
     }
     seen.set(tag, is);

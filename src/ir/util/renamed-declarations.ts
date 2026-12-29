@@ -70,14 +70,6 @@ const uniqueValueViews = new WeakMap<object, object>();
 const uniqueViews = new WeakMap<object, object>();
 const declaredViews = new WeakMap<object, object>();
 
-const viewIn = <S extends object>(views: WeakMap<object, object>, sys: S, of: () => S): S => {
-  const known = views.get(sys);
-  if (known) return known as S;
-  const view = of();
-  views.set(sys, view);
-  return view;
-};
-
 /** The contexts that declare each name more than one of them does. */
 function shared(
   sys: Contexts,
@@ -94,42 +86,51 @@ function shared(
 /** `sys` with every enum and value object two contexts declare under one name
  *  told apart, for the schema, which looks a type up by its name alone.  An event
  *  keeps its name: a stream stores it, and holds its own context's only. */
-export const withUniqueValues = <S extends Contexts>(sys: S): S =>
-  viewIn(uniqueValueViews, sys, () => {
-    const values = new Map(
-      shared(sys, (c) => [...c.enums, ...c.valueObjects].filter((d) => !isRoot(d))).map(
-        (d) => [keyOf(d), `${d.context}${APART}${d.name}`] as const,
-      ),
-    );
-    return values.size === 0 ? sys : renamed(sys, { values, ids: NONE, events: NONE });
-  });
+export function withUniqueValues<S extends Contexts>(sys: S): S {
+  const known = uniqueValueViews.get(sys);
+  if (known) return known as S;
+  const values = new Map(
+    shared(sys, (c) => [...c.enums, ...c.valueObjects].filter((d) => !isRoot(d))).map(
+      (d) => [keyOf(d), `${d.context}${APART}${d.name}`] as const,
+    ),
+  );
+  const view = values.size === 0 ? sys : renamed(sys, { values, ids: NONE, events: NONE });
+  uniqueValueViews.set(sys, view);
+  return view;
+}
 
 /** The same with the events, for the other phases that look a declaration up by
  *  its name alone: enrichment and validation.  An event is `<Context>.<Event>`
  *  there.  {@link withDeclaredNames} takes both back. */
-export const withUniqueNames = <S extends Contexts>(sys: S): S =>
-  viewIn(uniqueViews, sys, () => {
-    const events = new Map(shared(sys, (c) => c.events).map((d) => [keyOf(d), keyOf(d)] as const));
-    const apart = withUniqueValues(sys);
-    return events.size === 0 ? apart : renamed(apart, { values: NONE, ids: NONE, events });
-  });
+export function withUniqueNames<S extends Contexts>(sys: S): S {
+  const known = uniqueViews.get(sys);
+  if (known) return known as S;
+  const events = new Map(shared(sys, (c) => c.events).map((d) => [keyOf(d), keyOf(d)] as const));
+  const apart = withUniqueValues(sys);
+  const view = events.size === 0 ? apart : renamed(apart, { values: NONE, ids: NONE, events });
+  uniqueViews.set(sys, view);
+  return view;
+}
 
 const NONE: ReadonlyMap<string, string> = new Map();
 
 /** `sys` with the names {@link withUniqueNames} gave taken back. */
-export const withDeclaredNames = <S extends Contexts>(sys: S): S =>
-  viewIn(declaredViews, sys, () => {
-    const values = new Map<string, string>();
-    const events = new Map<string, string>();
-    for (const c of sys.subdomains.flatMap((s) => s.contexts)) {
-      for (const d of [...c.enums, ...c.valueObjects])
-        if (d.name.includes(APART) && d.declaredAs)
-          values.set(keyOf({ context: c.name, name: d.name }), d.declaredAs);
-      for (const e of c.events)
-        if (declaredEvent(e.name) !== e.name) events.set(e.name, declaredEvent(e.name));
-    }
-    return values.size + events.size === 0 ? sys : renamed(sys, { values, ids: NONE, events });
-  });
+export function withDeclaredNames<S extends Contexts>(sys: S): S {
+  const known = declaredViews.get(sys);
+  if (known) return known as S;
+  const values = new Map<string, string>();
+  const events = new Map<string, string>();
+  for (const c of sys.subdomains.flatMap((s) => s.contexts)) {
+    for (const d of [...c.enums, ...c.valueObjects])
+      if (d.name.includes(APART) && d.declaredAs)
+        values.set(keyOf({ context: c.name, name: d.name }), d.declaredAs);
+    for (const e of c.events)
+      if (declaredEvent(e.name) !== e.name) events.set(e.name, declaredEvent(e.name));
+  }
+  const view = values.size + events.size === 0 ? sys : renamed(sys, { values, ids: NONE, events });
+  declaredViews.set(sys, view);
+  return view;
+}
 
 const APART_NAME = /\b(\w+)\$(\w+)\b/g;
 
