@@ -30,7 +30,7 @@ import type {
 } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import {
-  aggregatesByName,
+  aggregatesOf,
   forEachObserverExpr,
   validateAppendTarget,
   validateObserverBody,
@@ -78,13 +78,12 @@ function foreignRead(e: ExprIR): string | undefined {
 
 export function validateReadObservers(
   ctx: BoundedContextIR,
-  loom: LoomModel,
   sys: SystemIR | undefined,
   diags: LoomDiagnostic[],
 ): void {
   const declared = declaredReadObservers(ctx);
   if (declared.length === 0) return;
-  const aggregates = aggregatesByName(loom);
+  const aggregates = aggregatesOf(ctx);
   const names = new Set(aggregates.keys());
   for (const { observer, aggregate } of declared) {
     const owner = aggregate?.name ?? ctx.name;

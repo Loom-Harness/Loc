@@ -739,7 +739,7 @@ function applyMembershipActiveKey(m: EnrichedSubdomainIR, sys: SystemIR): Enrich
  *  sentinel it keeps. */
 function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const registry = sys.tenancy?.registryName;
-  const membership = membershipAggregateOf(sys)?.aggregate;
+  const membership = membershipAggregateOf(sys);
   if (!registry || !membership) return m;
   const principalId: TypeIR = sys.user?.fields.find((f) => f.name === "id")?.type ?? {
     kind: "primitive",
@@ -770,7 +770,12 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
           rightType: bool,
           resultType: bool,
         });
-        const member = membership && buildRegistryMemberRead(agg, membership, principalId);
+        const member = buildRegistryMemberRead(
+          agg,
+          membership.aggregate,
+          principalId,
+          membership.context.name === ctx.name ? {} : { context: membership.context.name },
+        );
         if (!member) return agg;
         const filters = [...loweredAggregate(agg).contextFilters];
         if (agg.tenancyFloor !== undefined) {
