@@ -48,6 +48,16 @@ describe("a call of another deployable's operation", () => {
       expect(found.map((d) => d.code)).toContain("loom.resource-api-args");
     });
   }
+
+  it("binds a named row by position, and refuses a name of another place", async () => {
+    const codes = async (args: string) =>
+      (
+        await errors(`if shipment.order != null { orders.confirmOrder(${args}, { sku: "a" }) }`)
+      ).map((d) => d.code);
+    expect(await codes("shipment.order")).toEqual([]);
+    expect(await codes("id: shipment.order")).toEqual([]);
+    expect(await codes("zz: shipment.order")).toEqual(["loom.call-arg-unknown"]);
+  });
 });
 
 it.each([

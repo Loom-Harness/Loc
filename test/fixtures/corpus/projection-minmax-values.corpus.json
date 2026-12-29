@@ -1,0 +1,20 @@
+{
+  "title": "`min()` / `max()` in a query-time projection over an instant, a text and an enum — whole-table and grouped, over a required and an optional column, over no rows, and read in a handler",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "Node only: a handler reading a projection is refused on the frozen backends.",
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the bare `null` in `s.last == null`: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
+}

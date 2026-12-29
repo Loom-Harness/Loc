@@ -1,6 +1,5 @@
 // What a page file imports for the names its design pack spells as plain text.
 
-import { mapMarkers } from "../../_imports/symbol.js";
 import type { ImportMap } from "../body-walker.js";
 
 /** Remove the `"react"` entry from a walked-body import map, returning its
@@ -18,24 +17,6 @@ export function takeReactSpecifiers(imports: ImportMap): string[] {
   if (!names) return [];
   imports.delete("react");
   return [...names];
-}
-
-/** `imports` without the names `code` never says.  A pack declares the imports of a
- *  primitive as a whole (every part of a `Card`), and one use may write only some of
- *  them.  A name that stands in a comment or a text counts as said, so an import a
- *  page needs is never dropped. */
-export function importsSaidIn(code: string, imports: ImportMap): ImportMap {
-  // A reference brings its own import.
-  const plain = mapMarkers(code, () => " ");
-  const said = (name: string): boolean => {
-    const local = name.replace(/^type /, "").replace(/^.* as /, "");
-    return new RegExp(`(?<![\\w$])${local.replace(/\$/g, "\\$")}(?![\\w$])`).test(plain);
-  };
-  return new Map(
-    [...imports]
-      .map(([from, names]) => [from, new Set([...names].filter(said))] as const)
-      .filter(([, names]) => names.size > 0),
-  );
 }
 
 /** Compute the relative-path prefix from a page's emit

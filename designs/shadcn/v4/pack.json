@@ -176,6 +176,10 @@
       {
         "from": "@/components/ui/label",
         "named": ["Label"]
+      },
+      {
+        "from": "../lib/money-draft",
+        "named": ["MoneyDraft"]
       }
     ],
     "primitive-password-field": [
@@ -230,6 +234,10 @@
       {
         "from": "@/components/ui/button",
         "named": ["Button"]
+      },
+      {
+        "from": "@tanstack/react-table",
+        "named": ["flexRender"]
       }
     ],
     "primitive-money": [
@@ -254,6 +262,10 @@
       {
         "from": "../lib/format",
         "named": ["IdValue"]
+      },
+      {
+        "from": "react-router",
+        "named": ["Link as RouterLink"]
       }
     ],
     "primitive-skeleton": [
@@ -281,73 +293,121 @@
       },
       {
         "from": "@/components/ui/form",
-        "named": ["Form", "FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
+        "named": ["Form"]
+      },
+      {
+        "from": "../lib/form-failure",
+        "named": ["FormFailure"]
       }
     ],
     "field-input-string": [
       {
         "from": "@/components/ui/input",
         "named": ["Input"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
     "field-input-int": [
       {
         "from": "@/components/ui/input",
         "named": ["Input"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
     "field-input-decimal": [
       {
         "from": "@/components/ui/input",
         "named": ["Input"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
     "field-input-money": [
       {
         "from": "@/components/ui/input",
         "named": ["Input"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
     "field-input-bool": [
       {
         "from": "@/components/ui/switch",
         "named": ["Switch"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel"]
       }
     ],
     "field-input-date": [
       {
         "from": "@/components/ui/input",
         "named": ["Input"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
     "field-input-json": [
       {
         "from": "@/components/ui/json-input",
         "named": ["JsonInput"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
     "field-input-datetime": [
       {
         "from": "@/components/ui/datetime-input",
         "named": ["DateTimeInput"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
     "field-input-id-text": [
       {
         "from": "@/components/ui/input",
         "named": ["Input"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
     "field-input-id-select": [
       {
         "from": "@/components/ui/select",
         "named": ["Select", "SelectContent", "SelectItem", "SelectTrigger", "SelectValue"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
     "field-input-enum-select": [
       {
         "from": "@/components/ui/select",
         "named": ["Select", "SelectContent", "SelectItem", "SelectTrigger", "SelectValue"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
     "field-input-array": [
@@ -365,32 +425,6 @@
       }
     ],
     "field-input-valueobject": [],
-    "primitive-modal": [
-      {
-        "from": "@/components/ui/button",
-        "named": ["Button"]
-      },
-      {
-        "from": "@/components/ui/form",
-        "named": ["Form", "FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
-      },
-      {
-        "from": "sonner",
-        "named": ["toast as sonnerToast"]
-      },
-      {
-        "from": "react",
-        "named": ["useState"]
-      },
-      {
-        "from": "@/components/ui/dialog",
-        "named": ["Dialog", "DialogContent", "DialogHeader", "DialogTitle", "DialogTrigger"]
-      },
-      {
-        "from": "../lib/apply-server-errors",
-        "named": ["applyServerErrors"]
-      }
-    ],
     "form-default-onsubmit": [
       {
         "from": "sonner",
@@ -471,6 +505,10 @@
       {
         "from": "../api/client",
         "named": ["api"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
     "primitive-file-upload": [
@@ -493,6 +531,84 @@
       {
         "from": "../api/client",
         "named": ["api"]
+      }
+    ],
+    "primitive-anchor": [
+      {
+        "from": "react-router",
+        "named": ["Link as RouterLink"]
+      }
+    ],
+    "form-of-decls": [
+      {
+        "from": "react-hook-form",
+        "named": ["useFieldArray", "useForm"]
+      },
+      {
+        "from": "../lib/zod-resolver",
+        "named": ["zodResolver"]
+      },
+      {
+        "from": "../lib/write",
+        "named": ["useFormWrite"]
+      }
+    ],
+    "form-runs-decls": [
+      {
+        "from": "react-hook-form",
+        "named": ["useFieldArray", "useForm"]
+      },
+      {
+        "from": "../lib/zod-resolver",
+        "named": ["zodResolver"]
+      },
+      {
+        "from": "../lib/write",
+        "named": ["useFormWrite"]
+      }
+    ],
+    "form-op-module": [
+      {
+        "from": "@/components/ui/button",
+        "named": ["Button"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["Form"]
+      },
+      {
+        "from": "sonner",
+        "named": ["toast as sonnerToast"]
+      },
+      {
+        "from": "react",
+        "named": ["useState"]
+      },
+      {
+        "from": "@/components/ui/dialog",
+        "named": ["Dialog", "DialogContent", "DialogHeader", "DialogTitle", "DialogTrigger"]
+      },
+      {
+        "from": "../lib/apply-server-errors",
+        "named": ["applyServerErrors"]
+      },
+      {
+        "from": "react-hook-form",
+        "named": ["useFieldArray", "useForm"]
+      },
+      {
+        "from": "../lib/zod-resolver",
+        "named": ["zodResolver"]
+      },
+      {
+        "from": "../lib/form-failure",
+        "named": ["FormFailure"]
+      }
+    ],
+    "primitive-query-view": [
+      {
+        "from": "../api/client",
+        "named": ["ApiError"]
       }
     ]
   },

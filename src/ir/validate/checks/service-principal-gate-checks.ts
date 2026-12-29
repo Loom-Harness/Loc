@@ -8,18 +8,25 @@
 //
 // The gates are the block's own `requires`, the read policy of what it reads, those of
 // the operations, creates and removes it calls, and those the handler of a command it
-// sends runs.
+// sends runs.  So is the read gate of another context that a save in the block, or in
+// such a handler, asks before it stores a reference to a row there: the save refuses the
+// reference, though the row exists.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { principalIdField } from "../../../util/principal.js";
 import { effectivePermissions } from "../../plan/effective-permissions.js";
 import { bodyRequires, type CallDoor } from "../../plan/gate-ladder.js";
-import type { BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { type Body, eachContextBody, entryName } from "../../util/bodies.js";
 import { type KnownPrincipal, serviceRefuses } from "../../util/row-scope.js";
 import { walkStmtsRunAsDeep } from "../../util/run-as.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { sentGates } from "./reactor-principal-checks.js";
+import {
+  type ReactorReach,
+  refusedReferences,
+  sentGates,
+  sentStatements,
+} from "./reactor-principal-checks.js";
 
 /** The door a body's calls run at, for a body whose statements can hold the block. */
 function doorOf(b: Body): CallDoor | undefined {
@@ -58,6 +65,7 @@ function knownPrincipals(sys: SystemIR): ReadonlyMap<string, KnownPrincipal> {
 export function validateServicePrincipalGates(
   ctx: BoundedContextIR,
   sys: SystemIR | undefined,
+  reach: ReactorReach,
   diags: LoomDiagnostic[],
 ): void {
   const known = sys ? knownPrincipals(sys) : new Map<string, KnownPrincipal>();
@@ -67,7 +75,7 @@ export function validateServicePrincipalGates(
     if (b.form !== "workflow" || door === undefined) return;
     const seen = new Set<string>();
     const judge = (
-      gate: { expr: Parameters<typeof serviceRefuses>[0]; source: string },
+      gate: { expr: ExprIR; source: string },
       service: string,
       at: { origin?: LoomDiagnostic["origin"] },
     ): void => {
@@ -89,12 +97,38 @@ export function validateServicePrincipalGates(
         origin: at.origin ?? ctx.origin,
       });
     };
+    const judgeReferences = (s: WorkflowStmtIR, service: string, at: WorkflowStmtIR): void => {
+      const p = known.get(service);
+      if (!p) return;
+      for (const r of refusedReferences(s, ctx, reach, (gate) => serviceRefuses(gate, p))) {
+        const key = `${service}/${r.field}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        diags.push({
+          severity: "error",
+          code: "loom.service-gate-unsatisfiable",
+          message: diagMessage("loom.service-gate-unsatisfiable#reference", {
+            entry: entryName(b),
+            principal: service,
+            role: p.role,
+            field: r.field,
+            target: r.target,
+            gate: r.gate,
+          }),
+          source: `${ctx.name}/${entryName(b)}`,
+          origin: at.origin ?? ctx.origin,
+        });
+      }
+    };
     const entry = b.kind === "query-handler" ? "query" : "command";
     for (const g of bodyRequires(b.stmts, ctx, door, entry))
       if (g.service !== undefined) judge(g, g.service, g.at);
     walkStmtsRunAsDeep(b.stmts, (s, service) => {
-      if (service === undefined || s.kind !== "send" || s.context !== ctx.name) return;
+      if (service === undefined) return;
+      judgeReferences(s, service, s);
+      if (s.kind !== "send" || s.context !== ctx.name) return;
       for (const g of sentGates(s.record, ctx)) judge(g, service, s);
+      for (const sent of sentStatements(s.record, ctx)) judgeReferences(sent, service, s);
     });
   });
 }

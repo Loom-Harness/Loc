@@ -23,7 +23,8 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import type { PackFormat } from "../../util/builtin-formats.js";
 import { humanize, lowerFirst, plural, snake, upperFirst } from "../../util/naming.js";
 import { chromeHelpers } from "./pack-chrome.js";
-import { describePackDefects, manifestDefects } from "./pack-defects.js";
+import { describePackDefects, isBuiltinFrozenPack, manifestDefects } from "./pack-defects.js";
+import { holdsReferences, referencedTemplate } from "./template-references.js";
 
 /** Output format the pack's templates produce.  `tsx` is the v0
  *  React/Mantine/shadcn case (Handlebars over .hbs files yielding
@@ -186,6 +187,10 @@ interface CompiledTemplate {
  *  indexed by its logical name. */
 export interface LoadedPack {
   manifest: PackManifest;
+  /** The templates name what they import by reference
+   *  (`template-references.ts`): a built-in React pack the freeze does not hold.
+   *  Any other pack's page imports the names its templates declare. */
+  references?: boolean;
   /** Path or identifier the pack was loaded from (informational). */
   rootDir: string;
   /** Logical template name → compiled template. */
@@ -394,7 +399,11 @@ export function compilePack(
    *  manifest feature (helpers, shellFiles, …) opt out of the
    *  required-primitives gate so they don't have to ship the full
    *  40+ primitive set just to assert one manifest field parses. */
-  options: { validateRequired?: boolean } = {},
+  options: {
+    validateRequired?: boolean;
+    /** The pack is one the toolchain ships, not a user's directory. */
+    builtin?: boolean;
+  } = {},
 ): LoadedPack {
   // One environment per pack: helpers and partials registered below are
   // visible ONLY to this pack's templates.  Registering into the module-global
@@ -431,6 +440,10 @@ export function compilePack(
     env.registerPartial(name, source);
   }
 
+  const references =
+    options.builtin === true &&
+    (manifest.format ?? "tsx") === "tsx" &&
+    !isBuiltinFrozenPack(manifest.name);
   const templates = new Map<string, CompiledTemplate>();
   for (const [logicalName, fileName] of Object.entries(manifest.emits)) {
     // Present for every emits key: `manifestDefects` reports a missing one.
@@ -439,10 +452,12 @@ export function compilePack(
     // silently rendering them as empty.  Forces preparer + template
     // to stay in sync; missing fields surface immediately during
     // tests instead of leaking blanks into generated output.
-    const fn = env.compile(source, {
-      strict: true,
-      noEscape: false,
-    });
+    const fn = env.compile(
+      references && holdsReferences(logicalName)
+        ? referencedTemplate(source, manifest.imports?.[logicalName] ?? [])
+        : source,
+      { strict: true, noEscape: false },
+    );
     templates.set(logicalName, { fn, filePath: pathFor(fileName) });
     // Register every template as a Handlebars partial under its
     // logical name.  This lets higher-level templates compose
@@ -486,8 +501,11 @@ export function compilePack(
   // `registerPackHelpers` must for its manifest tables) keeps them scoped to
   // this pack — and Handlebars threads run-time helpers through partials, so a
   // primitive reached via `{{> primitive-button}}` sees the same bindings.
-  let chromeI18n = false;
-  let helpers = chromeHelpers(manifest, chromeI18n);
+  const helpersFor = (i18n: boolean) => ({
+    file: chromeHelpers(manifest, i18n),
+    fragment: chromeHelpers(manifest, i18n, true),
+  });
+  let helpers = helpersFor(false);
 
   const render = (name: string, context: unknown): string => {
     const t = templates.get(name);
@@ -496,16 +514,16 @@ export function compilePack(
         `loader: pack ${manifest.name}: no template registered for "${name}".  Add it to pack.json's emits map (or place a shared default under one of vite/, api/, docker/) and create the .hbs file.`,
       );
     }
-    return t.fn(context, { helpers });
+    return t.fn(context, { helpers: holdsReferences(name) ? helpers.fragment : helpers.file });
   };
   return {
     manifest,
+    references,
     rootDir,
     templates,
     render,
     setChromeI18n(enabled: boolean) {
-      chromeI18n = enabled;
-      helpers = chromeHelpers(manifest, chromeI18n);
+      helpers = helpersFor(enabled);
     },
   };
 }

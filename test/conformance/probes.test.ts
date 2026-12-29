@@ -77,6 +77,35 @@ describe("probes on the exit fixture", async () => {
     ).toBeDefined();
   });
 
+  it("judges a forged tenant by the row where it is taken, by a control where it is refused", () => {
+    const p = has(
+      set,
+      `${TENANT_INVOICE}: the tenant is stamped from the principal, never the body`,
+      "POST /api/invoices",
+    )!;
+    const [forged, control, read] = p.steps;
+    expect(p.steps).toHaveLength(3);
+    const { tenantId, ...plain } = forged!.body as Record<string, unknown>;
+    expect(tenantId).toBe("{{tenant:B}}");
+    expect(forged).toMatchObject({ role: "attack", as: { principal: "A" } });
+    expect(control).toMatchObject({
+      role: "setup",
+      after: "refused",
+      as: { principal: "A" },
+      path: forged!.path,
+      body: plain,
+      expect: [{ kind: "status", in: [200, 201] }],
+    });
+    expect(control!.body).not.toHaveProperty("tenantId");
+    expect(read).toMatchObject({
+      role: "check",
+      after: "accepted",
+      as: { principal: "B" },
+      path: "/api/invoices/{{row_id}}",
+      expect: [{ kind: "status", in: [404] }],
+    });
+  });
+
   it("attacks the tenant floor as another tenant with the same role", () => {
     const p = has(set, TENANT_INVOICE, "POST /api/invoices/{id}/write_off")!;
     expect(p.principals.B!.claims).toMatchObject({ tenantId: "{{tenant:B}}", role: "agent" });

@@ -76,6 +76,8 @@ import type { PackFormat } from "../../util/builtin-formats.js";
 import { contentHash } from "../../util/content-hash.js";
 import { sourceText } from "../_i18n/source-text.js";
 import { WIRE_ERROR_MESSAGES, wireErrorMessage } from "../_i18n/wire-error-text.js";
+import { ref } from "../_imports/symbol.js";
+import { tsNamed } from "../_imports/ts.js";
 import { ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
 import { chromeKey, chromeMessage } from "../_walker/i18n-chrome.js";
 import {
@@ -88,13 +90,19 @@ import {
  *
  *  A fragment template (a form field, an op dialog) renders INTO a page file
  *  whose import block is owned by the walker, so the walker greps its rendered
- *  output for this marker and wires `t` itself — the same honest question the
- *  hoisted-`DataGrid`-child renderers ask with `CHROME_T_CALL`, and for the
- *  same reason: whether the chrome appears at all is the active pack's call.
+ *  output for this marker and wires `t` itself: whether the chrome appears at
+ *  all is the active pack's call.
  *
  *  Precise on purpose — a looser `"t("` test matches `format(`, `getContext(`
  *  and friends. */
-export const PACK_CHROME_T_CALL = 't("pack.';
+const PACK_CHROME_T_CALL = 't("pack.';
+
+/** The translation function in a React fragment template, whose page derives its
+ *  imports from the references it holds. */
+const T_REF = ref(tsNamed("~/src/i18n", "t"));
+
+/** Every spelling of a pack-chrome call's start. */
+export const PACK_CHROME_T_CALLS = [PACK_CHROME_T_CALL, `${T_REF}("pack.`] as const;
 
 /** The catalog key for one pack-declared chrome string: `pack.<family>.<role>.<hash>`. */
 export function packChromeKey(family: string, role: string, message: string): string {
@@ -165,13 +173,15 @@ interface ChromeSpelling {
  *  frontend's generated `i18n` shim exposes.  Identical to the call
  *  `i18n-emit.ts` builds for authored strings, deliberately: a chrome call and
  *  a page-string call must be indistinguishable to the runtime. */
-function jsCall(key: string, message: string, holes: ReadonlyArray<[string, string]>): string {
-  const args = [JSON.stringify(key), JSON.stringify(message)];
-  if (holes.length > 0) {
-    args.push(`{ ${holes.map(([n, v]) => `${n}: ${JSON.stringify(v)}`).join(", ")} }`);
-  }
-  return `t(${args.join(", ")})`;
-}
+const jsCall =
+  (t: string) =>
+  (key: string, message: string, holes: ReadonlyArray<[string, string]>): string => {
+    const args = [JSON.stringify(key), JSON.stringify(message)];
+    if (holes.length > 0) {
+      args.push(`{ ${holes.map(([n, v]) => `${n}: ${JSON.stringify(v)}`).join(", ")} }`);
+    }
+    return `${t}(${args.join(", ")})`;
+  };
 
 /** Elixir double-quoted literal.  A declared message cannot contain `"`, `\`,
  *  `<` or `>` (rejected at load), so only `#` — which would open an Elixir
@@ -183,7 +193,7 @@ function elixirLiteral(text: string): string {
 }
 
 const JSX_SPELLING: ChromeSpelling = {
-  call: jsCall,
+  call: jsCall("t"),
   literal: (text) => JSON.stringify(text),
   text: (expr) => `{${expr}}`,
   attr: (name, expr) => `${name}={${expr}}`,
@@ -196,7 +206,7 @@ const SPELLINGS: Record<PackFormat, ChromeSpelling> = {
   // `attr={expr}` binding as JSX.
   svelte: JSX_SPELLING,
   vue: {
-    call: jsCall,
+    call: jsCall("t"),
     literal: (text) => JSON.stringify(text),
     text: (expr) => `{{ ${expr} }}`,
     // Single-quoted: the expression carries double-quoted JS string literals
@@ -206,7 +216,7 @@ const SPELLINGS: Record<PackFormat, ChromeSpelling> = {
     importLine: (specifier) => `import { t } from ${JSON.stringify(specifier)};\n`,
   },
   angular: {
-    call: jsCall,
+    call: jsCall("t"),
     literal: (text) => JSON.stringify(text),
     text: (expr) => `{{ ${expr} }}`,
     // A plain HTML attribute needs `[attr.…]`; a component input takes the bare
@@ -354,10 +364,13 @@ function holesOf(options: Handlebars.HelperOptions): Array<[string, string]> {
 export function chromeHelpers(
   manifest: { name: string; chrome?: Record<string, string>; format?: PackFormat },
   i18n: boolean,
+  /** For the templates that render into a file the walker assembles. */
+  fragment = false,
 ): Record<string, Handlebars.HelperDelegate> {
   const family = manifest.name;
   const format = manifest.format ?? "tsx";
-  const spelling = SPELLINGS[format];
+  const spelling =
+    fragment && format === "tsx" ? { ...JSX_SPELLING, call: jsCall(T_REF) } : SPELLINGS[format];
 
   const declared = (role: unknown): string => {
     const message = manifest.chrome?.[String(role)];
@@ -427,7 +440,7 @@ export function chromeHelpers(
      *  (`format-helpers`, a shadcn `components/ui/*`).  A fragment template
      *  must NOT use this — its output lands in a page file whose import block
      *  the walker owns; that path is wired by grepping for
-     *  {@link PACK_CHROME_T_CALL}.
+     *  {@link PACK_CHROME_T_CALLS}.
      *
      *  The specifier is the PACK's to give: only the pack knows where its file
      *  lands relative to the generated `i18n` module, and that differs per

@@ -1,5 +1,5 @@
 {
-  "title": "a gate inside `with currentUser = Booker { … }` is judged for `Booker`, where the block runs: it closes no route and is never skipped",
+  "title": "a gate inside `with currentUser = Booker { … }` is judged for `Booker`, where the block runs: it closes no route and is never skipped, and a reference the block saves is read as `Booker` too",
   "doc": "auth",
   "backends": [
     "node"
@@ -89,16 +89,59 @@
         "label": "destroy",
         "method": "DELETE",
         "path": "/api/bookings/{id}"
+      },
+      {
+        "label": "create a room",
+        "method": "POST",
+        "path": "/api/rooms",
+        "body": {
+          "name": "Green"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "//": "The ladder's id names a booking: the gate refuses ahead of the load, and an admitted caller finds no such room.",
+        "label": "room by id",
+        "method": "GET",
+        "path": "/api/rooms/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "list rooms",
+        "method": "GET",
+        "path": "/api/rooms",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
       }
     ]
   },
   "authzGate": {
-    "//": "The public routes: what their blocks do is judged for the service principal, which the fixture's own `test e2e` shows refused and admitted.",
+    "//": "The public routes, and the ungated reads and writes of a stay: what a route's block does is judged for the service principal, which the fixture's own `test e2e` shows refused and admitted.",
     "explicitHandler POST /api/book": "admitsEveryCaller",
     "explicitHandler POST /api/book/confirm": "admitsEveryCaller",
     "explicitHandler POST /api/book/cancel": "admitsEveryCaller",
     "explicitHandler POST /api/book/void": "admitsEveryCaller",
     "explicitHandler POST /api/book/drop": "admitsEveryCaller",
-    "explicitHandler POST /api/book/spend": "admitsEveryCaller"
+    "explicitHandler POST /api/book/spend": "admitsEveryCaller",
+    "explicitHandler POST /api/hold": "admitsEveryCaller",
+    "explicitHandler POST /api/hold/audit": "admitsEveryCaller",
+    "explicitHandler POST /api/hold/swap": "admitsEveryCaller",
+    "create POST /api/stays": "admitsEveryCaller",
+    "getById GET /api/stays/{id}": "admitsEveryCaller",
+    "operation POST /api/stays/{id}/move": "admitsEveryCaller",
+    "find GET /api/stays": "admitsEveryCaller",
+    "explicitHandler GET /api/stays/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/stays": "admitsEveryCaller"
   }
 }

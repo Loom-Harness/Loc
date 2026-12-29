@@ -16,7 +16,6 @@ import type {
   EnrichedBoundedContextIR,
   ExprIR,
 } from "../../../ir/types/loom-ir.js";
-import { columnOf } from "../../../ir/util/column-name.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
 import {
   idColumnVsOperatingTenant,
@@ -53,6 +52,7 @@ import {
 } from "../repository-find-predicate.js";
 import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
+import { type RowOwner, rowColumnName } from "./mikroorm-shared.js";
 import { WORK_USER } from "./mikroorm-work.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -90,6 +90,12 @@ const FILTER_OP: Record<string, string> = {
   "!=": "$ne",
 };
 
+/** The aggregate a predicate's `this` names: its associations resolve a
+ *  `this.<refColl>.contains(x)` membership to the join table, the rest names
+ *  its columns inside a raw fragment (`rowColumnName`).  Absent for a read-model
+ *  Row (a projection over a workflow's state or a folded projection). */
+export type FilterRoot = RowOwner & Pick<EnrichedAggregateIR, "associations">;
+
 /** The FilterQuery property name for a `this`-rooted field access, or null.
  *  Accepts `this.<field>` (a `member` over `this` — the shape a repository
  *  `find ... where this.field` lowers to), a bare `this-prop` ref (`total` — the
@@ -105,11 +111,12 @@ function thisFieldColumn(e: ExprIR): string | null {
   return null;
 }
 
-/** The SQL column of what {@link thisFieldColumn} names, for a raw fragment. */
-function thisColumnSql(e: ExprIR): string | null {
+/** The SQL column of what {@link thisFieldColumn} names on `root`'s row, for a raw
+ *  fragment. */
+function thisColumnSql(e: ExprIR, root: FilterRoot | undefined): string | null {
   const name = thisFieldColumn(e);
   const type = e.kind === "member" ? e.memberType : e.kind === "ref" ? e.type : undefined;
-  return name !== null && type ? mikroIdent(columnOf({ name, type })) : null;
+  return name !== null && type ? mikroIdent(rowColumnName(root, { name, type })) : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -183,7 +190,7 @@ interface MikroRawFragment {
 /** Render a COLUMN-position expression to raw SQL, appending any bind params.
  *  Returns null for a shape that is not a column / intrinsic-over-a-column.
  *
- *  Column identifiers are inlined as DB column names (`snake`) rather than
+ *  Column identifiers are inlined as DB column names (`rowColumnName`) rather than
  *  bound: a FilterQuery key names entity PROPERTIES, but a raw fragment is SQL
  *  and is past the mapping layer.  Only VALUES bind — which is why a RESERVED
  *  name (`end`, `order`, `limit`, …) has to be quoted here, or the fragment is
@@ -192,22 +199,27 @@ interface MikroRawFragment {
  *  a TS string literal, so the `"` needs no further treatment (unlike Dapper's
  *  regular/verbatim split). */
 
-function mikroColumnSql(e: ExprIR, params: string[], acc: string): string | null {
+function mikroColumnSql(
+  e: ExprIR,
+  params: string[],
+  acc: string,
+  root: FilterRoot | undefined,
+): string | null {
   const inner = e.kind === "paren" ? e.inner : e;
-  const col = thisColumnSql(inner);
+  const col = thisColumnSql(inner, root);
   if (col !== null) return col;
   if (inner.kind === "method-call" && inner.receiverType.kind === "primitive") {
     const sig = intrinsicFor(inner.receiverType.name, inner.member);
     const render = MIKRO_INTRINSIC_SQL[intrinsicKey(inner.receiverType.name, inner.member)];
     if (!sig?.queryable || !render) return null;
-    const recv = mikroColumnSql(inner.receiver, params, acc);
+    const recv = mikroColumnSql(inner.receiver, params, acc, root);
     if (recv === null) return null;
     // An argument may itself be a column (`this.a.min(this.b)` → `least(a, b)`);
     // anything else binds as a `?`.  Evaluated left to right AFTER the receiver,
     // which is the order the `?`s appear, because every snippet is receiver-first.
     const args: string[] = [];
     for (const a of inner.args) {
-      const asColumn = mikroColumnSql(a, params, acc);
+      const asColumn = mikroColumnSql(a, params, acc, root);
       if (asColumn !== null) {
         args.push(asColumn);
         continue;
@@ -224,7 +236,11 @@ function mikroColumnSql(e: ExprIR, params: string[], acc: string): string | null
  *  (`filter this.path.startsWith(p)`) — its SQL is already a complete
  *  predicate, so the fragment takes the empty-array value form. */
 
-function boolIntrinsicFragment(e: ExprIR, acc: string): MikroRawFragment | null {
+function boolIntrinsicFragment(
+  e: ExprIR,
+  acc: string,
+  root: FilterRoot | undefined,
+): MikroRawFragment | null {
   const inner = e.kind === "paren" ? e.inner : e;
   if (
     inner.kind !== "method-call" ||
@@ -233,7 +249,7 @@ function boolIntrinsicFragment(e: ExprIR, acc: string): MikroRawFragment | null 
   )
     return null;
   const params: string[] = [];
-  const sql = mikroColumnSql(inner, params, acc);
+  const sql = mikroColumnSql(inner, params, acc, root);
   return sql === null ? null : { sql, params };
 }
 
@@ -255,14 +271,19 @@ const collated = (e: Extract<ExprIR, { kind: "binary" }>, sql: string): string =
 /** Render EITHER side of a comparison to raw SQL: a column (or an intrinsic
  *  over one) inlines, a temporal interval recurses, and anything else binds as
  *  a `?`.  Null for a shape with no raw spelling at all. */
-function mikroOperandSql(e: ExprIR, params: string[], acc: string): string | null {
-  const asColumn = mikroColumnSql(e, params, acc);
+function mikroOperandSql(
+  e: ExprIR,
+  params: string[],
+  acc: string,
+  root: FilterRoot | undefined,
+): string | null {
+  const asColumn = mikroColumnSql(e, params, acc, root);
   if (asColumn !== null) return asColumn;
   const interval = temporalInterval(e);
   if (interval) {
-    const side = mikroOperandSql(interval.operand, params, acc);
+    const side = mikroOperandSql(interval.operand, params, acc, root);
     if (side === null) return null;
-    const amount = mikroOperandSql(interval.duration.amount, params, acc);
+    const amount = mikroOperandSql(interval.duration.amount, params, acc, root);
     if (amount === null) return null;
     const arg = MAKE_INTERVAL_ARG[interval.duration.unit];
     // A BOUND datetime (`?`) carries no type, and Postgres resolves
@@ -308,15 +329,16 @@ function mikroOperandSql(e: ExprIR, params: string[], acc: string): string | nul
 function temporalComparisonEntry(
   e: Extract<ExprIR, { kind: "binary" }>,
   acc: string,
+  root: FilterRoot | undefined,
 ): string | null {
   if (!temporalInterval(e.left) && !temporalInterval(e.right)) return null;
   const op = RAW_COMPARE_OP[e.op];
   if (!op) return null;
   // Params bind in `?` order, so render left before right.
   const params: string[] = [];
-  const left = mikroOperandSql(e.left, params, acc);
+  const left = mikroOperandSql(e.left, params, acc, root);
   if (left === null) return null;
-  const right = mikroOperandSql(e.right, params, acc);
+  const right = mikroOperandSql(e.right, params, acc, root);
   if (right === null) return null;
   return rawEntry({ sql: `${left} ${op} ${right}`, params }, "[]");
 }
@@ -337,19 +359,23 @@ function rawEntry(frag: MikroRawFragment, value: string): string {
  *  left instead is what made that validator-accepted shape emit the
  *  `not yet supported` runtime-throwing stub. */
 
-function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): string {
+function comparisonEntry(
+  e: Extract<ExprIR, { kind: "binary" }>,
+  acc: string,
+  root: FilterRoot | undefined,
+): string {
   // A5 temporal first: `datetime ± duration` is arithmetic, which the
   // FilterQuery vocabulary cannot express on either side, so the whole
   // comparison lowers to one raw fragment.
-  const temporal = temporalComparisonEntry(e, acc);
+  const temporal = temporalComparisonEntry(e, acc, root);
   if (temporal !== null) return temporal;
   // Column vs column (`this.qty > this.cap`): a FilterQuery value is always a
   // bound value, never another column, so the whole comparison becomes one
   // `raw()` entry with both columns inlined, the shape the temporal arm uses.
   {
     const params: string[] = [];
-    const l = mikroColumnSql(e.left, params, acc);
-    const r = l === null ? null : mikroColumnSql(e.right, params, acc);
+    const l = mikroColumnSql(e.left, params, acc, root);
+    const r = l === null ? null : mikroColumnSql(e.right, params, acc, root);
     const rawOp = RAW_COMPARE_OP[e.op];
     if (l !== null && r !== null && rawOp)
       return rawEntry({ sql: `${collated(e, l)} ${rawOp} ${r}`, params }, "[]");
@@ -358,7 +384,7 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
   // columns — or, for an intrinsic over a column, a `raw()` SQL fragment.
   // Either spelling counts as a column position for orientation purposes.
   const isColumnSide = (operand: ExprIR): boolean =>
-    thisFieldColumn(operand) !== null || mikroColumnSql(operand, [], acc) !== null;
+    thisFieldColumn(operand) !== null || mikroColumnSql(operand, [], acc, root) !== null;
   const oriented = orientComparison(e.op, e.left, e.right, isColumnSide);
   if (oriented === null)
     throw new Error("mikroorm: unsupported find predicate (neither operand is this.<field>)");
@@ -368,7 +394,7 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
     // one, which have no FilterQuery spelling at all — it becomes a `raw()` KEY with the
     // comparison's value (or operator object) as the payload.
     const params: string[] = [];
-    const sql = mikroColumnSql(oriented.column, params, acc);
+    const sql = mikroColumnSql(oriented.column, params, acc, root);
     if (sql === null)
       throw new Error("mikroorm: unsupported find predicate (lhs not this.<field>)");
     const rhs = filterValue(oriented.value, acc);
@@ -529,8 +555,8 @@ function booleanColumnName(e: ExprIR): string | null {
 function predicateEntry(
   e: ExprIR,
   acc: string,
-  assocs: readonly AssociationIR[] = [],
-  aggs: readonly EnrichedAggregateIR[] = [],
+  root: FilterRoot | undefined,
+  aggs: readonly EnrichedAggregateIR[],
 ): string {
   const inner = e.kind === "paren" ? e.inner : e;
   // Registry self-scope against a `string` tenancy claim (M-T3.7(c)) — the
@@ -545,9 +571,9 @@ function predicateEntry(
   // is how the `deny` carve-out becomes unreachable on this adapter.  That is
   // the whole point of giving the sentinel its own `ExprIR.kind`.
   if (inner.kind === "authz-filter") return authzFilterEntry(inner);
-  if (inner.kind === "exists") return existsEntry(inner, acc, aggs, assocs);
+  if (inner.kind === "exists") return existsEntry(inner, acc, aggs, root);
   if (idColumnVsOperatingTenant(inner) || idColumnVsTenantColumn(inner)) {
-    return rawPredicateEntry(inner, acc, aggs);
+    return rawPredicateEntry(inner, acc, aggs, root);
   }
   const selfScope = guidFromStringSelfScope(inner);
   if (selfScope) {
@@ -559,7 +585,7 @@ function predicateEntry(
   if (inner.kind === "unary" && inner.op === "!") {
     const negCol = booleanColumnName(inner.operand);
     if (negCol) return `${negCol}: false`;
-    return `$not: ${whereToMikroFilter(inner.operand, acc, assocs, aggs)}`;
+    return `$not: ${whereToMikroFilter(inner.operand, acc, root, aggs)}`;
   }
   // `this.<refColl>.contains(x)` — membership over an `X id[]` reference
   // collection, which persists as a join TABLE rather than a column, so it is
@@ -572,7 +598,7 @@ function predicateEntry(
   // on `<table>.id` would fail with "missing FROM-clause entry", while a bare
   // `id` resolves in the outer scope exactly like every other unqualified
   // column this file emits.
-  const membership = containsMembershipFragment(inner, acc, assocs);
+  const membership = containsMembershipFragment(inner, acc, root?.associations ?? []);
   if (membership) return rawEntry(membership, "[]");
   // `ids.contains(this.<col>)` — the column is one of a bound list.
   const listed = listMembership(inner);
@@ -603,7 +629,7 @@ function predicateEntry(
   if (held)
     return `[${T.raw}(${renderPrincipalMembership(held, acc, (v) => filterValue(v, acc))} ? "1 = 1" : "1 = 0")]: []`;
   if (inner.kind === "binary" && (inner.op === "==" || FILTER_OP[inner.op] !== undefined)) {
-    return comparisonEntry(inner, acc);
+    return comparisonEntry(inner, acc, root);
   }
   // A bool-returning queryable intrinsic standing ALONE in a boolean position
   // (`find under(p) where this.path.startsWith(p)`, or the same shape reached
@@ -612,7 +638,7 @@ function predicateEntry(
   // Without this arm the shape fell through to the throw below — which the find
   // emitter turned into a runtime-throwing stub and the validator declared as a
   // `MIKROORM_SUBSET` narrowing.
-  const boolFrag = boolIntrinsicFragment(inner, acc);
+  const boolFrag = boolIntrinsicFragment(inner, acc, root);
   if (boolFrag) return rawEntry(boolFrag, "[]");
   throw new Error(`mikroorm: unsupported find predicate '${inner.kind}'`);
 }
@@ -692,7 +718,7 @@ function authzFilterEntry(e: Extract<ExprIR, { kind: "authz-filter" }>): string 
 export function mikroFilterOrRefuse(
   e: ExprIR,
   acc: string,
-  assocs: readonly AssociationIR[],
+  root: FilterRoot | undefined,
   aggs: readonly EnrichedAggregateIR[] = [],
 ): string {
   // The match-everything filter (`criterion All of T = true`): the empty
@@ -700,7 +726,7 @@ export function mikroFilterOrRefuse(
   const whole = e.kind === "paren" ? e.inner : e;
   if (whole.kind === "literal" && whole.lit === "bool" && whole.value === "true") return "{}";
   try {
-    return whereToMikroFilter(e, acc, assocs, aggs);
+    return whereToMikroFilter(e, acc, root, aggs);
   } catch (err) {
     if (err instanceof QueryEmissionRefusal) throw err;
     const why = err instanceof Error ? err.message : String(err);
@@ -721,11 +747,8 @@ function isBooleanCombination(e: ExprIR): boolean {
 /** `e` as a FilterQuery literal, each imported name a symbol. */
 export function whereToMikroFilter(
   e: ExprIR,
-  acc: string = `${T.requireCurrentUser}()`,
-  /** The owning aggregate's reference-collection associations — needed only to
-   *  resolve a `this.<refColl>.contains(x)` membership predicate to its join
-   *  table.  Omitted by callers whose subject owns none (byte-identical). */
-  assocs: readonly AssociationIR[] = [],
+  acc: string,
+  root: FilterRoot | undefined,
   /** The context's aggregates — needed only to resolve an `exists <Agg> …`
    *  quantifier to the quantified table and its read scope. */
   aggs: readonly EnrichedAggregateIR[] = [],
@@ -739,17 +762,17 @@ export function whereToMikroFilter(
     // a boolean combination (`(a || b) && …`), which has no single key.
     const entries = conjuncts.some(isBooleanCombination)
       ? undefined
-      : conjuncts.map((c) => predicateEntry(c, acc, assocs, aggs));
+      : conjuncts.map((c) => predicateEntry(c, acc, root, aggs));
     if (entries && new Set(entries.map(entryKey)).size === entries.length)
       return `{ ${entries.join(", ")} }`;
-    return `{ $and: [${conjuncts.map((c) => whereToMikroFilter(c, acc, assocs, aggs)).join(", ")}] }`;
+    return `{ $and: [${conjuncts.map((c) => whereToMikroFilter(c, acc, root, aggs)).join(", ")}] }`;
   }
   if (inner.kind === "binary" && inner.op === "||") {
     return `{ $or: [${orBranches(inner)
-      .map((b) => whereToMikroFilter(b, acc, assocs, aggs))
+      .map((b) => whereToMikroFilter(b, acc, root, aggs))
       .join(", ")}] }`;
   }
-  return `{ ${predicateEntry(inner, acc, assocs, aggs)} }`;
+  return `{ ${predicateEntry(inner, acc, root, aggs)} }`;
 }
 
 // ---------------------------------------------------------------------------
@@ -773,12 +796,12 @@ export function whereToMikroFilter(
 interface ExistsSqlScope {
   /** `this.<col>` → the outer row's alias expression (a JS template hole). */
   outer: string;
-  /** Each in-scope `exists … as <row>` binding → its table alias. */
-  rows: Map<string, string>;
+  /** The aggregate `this` names. */
+  root: FilterRoot | undefined;
+  /** Each in-scope `exists … as <row>` binding → its table alias and aggregate. */
+  rows: Map<string, { alias: string; agg: EnrichedAggregateIR }>;
   acc: string;
   aggs: readonly EnrichedAggregateIR[];
-  /** The reference-collection associations of the row `this` names. */
-  assocs: readonly AssociationIR[];
   params: string[];
 }
 
@@ -786,9 +809,9 @@ function existsEntry(
   e: Extract<ExprIR, { kind: "exists" }>,
   acc: string,
   aggs: readonly EnrichedAggregateIR[],
-  assocs: readonly AssociationIR[],
+  root: FilterRoot | undefined,
 ): string {
-  const scope: ExistsSqlScope = { outer: "${a}", rows: new Map(), acc, aggs, assocs, params: [] };
+  const scope: ExistsSqlScope = { outer: "${a}", root, rows: new Map(), acc, aggs, params: [] };
   const sql = existsSql(e, scope);
   if (sql === null) throw new Error(`mikroorm: unsupported 'exists ${e.aggregate}' predicate`);
   // A JS template literal: the outer alias is spliced in at query time.
@@ -798,15 +821,13 @@ function existsEntry(
 
 /** A predicate with no FilterQuery spelling, as one raw fragment over the
  *  root alias (see `existsEntry`). */
-function rawPredicateEntry(e: ExprIR, acc: string, aggs: readonly EnrichedAggregateIR[]): string {
-  const scope: ExistsSqlScope = {
-    outer: "${a}",
-    rows: new Map(),
-    acc,
-    aggs,
-    assocs: [],
-    params: [],
-  };
+function rawPredicateEntry(
+  e: ExprIR,
+  acc: string,
+  aggs: readonly EnrichedAggregateIR[],
+  root: FilterRoot | undefined,
+): string {
+  const scope: ExistsSqlScope = { outer: "${a}", root, rows: new Map(), acc, aggs, params: [] };
   const sql = rawPredicateSql(e, scope);
   if (sql === null) throw new Error(`mikroorm: unsupported '${e.kind}' predicate`);
   const body = sql.replace(/`/g, "\\`");
@@ -823,7 +844,7 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
   if (!inner) return null;
   const alias = `loom_${snake(e.binding)}`;
   const rows = new Map(sc.rows);
-  rows.set(e.binding, alias);
+  rows.set(e.binding, { alias, agg: inner });
   const sub: ExistsSqlScope = { ...sc, rows };
   const terms: string[] = [];
   const pred = rawPredicateSql(e.where, sub);
@@ -834,9 +855,9 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
   const own: ExistsSqlScope = {
     ...sc,
     outer: alias,
+    root: inner,
     rows,
     aggs: pool,
-    assocs: inner.associations ?? [],
   };
   for (const pred of existsScopePredicates(inner.name, pool, e.ignoring, { split: true })) {
     const t = rawPredicateSql(pred, own);
@@ -851,12 +872,12 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
  *  row, `<row>.<col>` / `<row>.<vo>.<sub>` on a quantified one. */
 function rawColumnSql(e: ExprIR, sc: ExistsSqlScope): string | null {
   const x = e.kind === "paren" ? e.inner : e;
-  const outerCol = thisColumnSql(x);
+  const outerCol = thisColumnSql(x, sc.root);
   if (outerCol !== null) return `${sc.outer}.${outerCol}`;
   if (x.kind === "member" && x.receiver.kind === "ref" && x.receiver.refKind === "row") {
-    const alias = sc.rows.get(x.receiver.name);
-    return alias
-      ? `${alias}.${mikroIdent(columnOf({ name: x.member, type: x.memberType }))}`
+    const row = sc.rows.get(x.receiver.name);
+    return row
+      ? `${row.alias}.${mikroIdent(rowColumnName(row.agg, { name: x.member, type: x.memberType }))}`
       : null;
   }
   if (
@@ -865,9 +886,9 @@ function rawColumnSql(e: ExprIR, sc: ExistsSqlScope): string | null {
     x.receiver.receiver.kind === "ref" &&
     x.receiver.receiver.refKind === "row"
   ) {
-    const alias = sc.rows.get(x.receiver.receiver.name);
-    return alias
-      ? `${alias}.${mikroIdent(columnOf({ name: `${x.receiver.member}_${x.member}`, type: x.memberType }))}`
+    const row = sc.rows.get(x.receiver.receiver.name);
+    return row
+      ? `${row.alias}.${mikroIdent(rowColumnName(row.agg, { name: nestedKey(x.receiver.member, x.member), type: x.memberType }))}`
       : null;
   }
   return null;
@@ -985,7 +1006,7 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
       // row's column.
       if (e.member !== "contains" || e.args.length !== 1) return null;
       const field = refCollectionFieldName(e.receiver);
-      const assoc = field ? sc.assocs.find((a) => a.fieldName === field) : undefined;
+      const assoc = field ? sc.root?.associations?.find((a) => a.fieldName === field) : undefined;
       if (!assoc) return null;
       const target = rawOperandSql(e.args[0]!, sc);
       return target === null
@@ -1090,7 +1111,7 @@ function mikroWriteScopeFilter(
 ): string | null {
   const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
-  return whereToMikroFilter(guard.predicate, WORK_USER, agg.associations, aggs);
+  return whereToMikroFilter(guard.predicate, WORK_USER, agg, aggs);
 }
 
 /** The `getById` body lines for a QUERYABLE-COLUMN shape (relational /

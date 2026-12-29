@@ -23,10 +23,11 @@
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
-import { upperFirst } from "../../util/naming.js";
+import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { routeRowsHookName } from "../_frontend/routes-module.js";
 import { type DetectedApiCall, tryDetectApiHook } from "./api-hook-detector.js";
 import { wholeListLocal } from "./js-target-helpers.js";
+import { nameFrom } from "./name-from.js";
 import { withinAction } from "./state-now.js";
 import type { DataBinding } from "./target.js";
 import type { WalkContext } from "./walker-core.js";
@@ -196,14 +197,16 @@ export function renderBoundMethodCall(
   return `${binding.varName}.${member}(${renderedArgs})`;
 }
 
-/** Register the error type an awaited call's error arms narrow on, for a
- *  target whose data access raises one. */
-export function noteAccessErrorType(
-  ctx: WalkContext,
-  addImport: (ctx: WalkContext, from: string, name: string) => void,
-): void {
+/** How emitter code that binds a write itself spells the binding function `name`
+ *  of `aggregate`; the shell places its import (`ActionMutationState`). */
+export const boundCallee = (ctx: WalkContext, aggregate: string, name: string): string =>
+  ctx.target.reference?.(`../api/${lowerFirst(aggregate)}`, name) ?? name;
+
+/** The error type an awaited call's error arms narrow on, for a target whose
+ *  data access raises one. */
+export function accessErrorType(ctx: WalkContext): string | undefined {
   const errorType = ctx.target.dataErrorType;
-  if (errorType) addImport(ctx, errorType.from, errorType.name);
+  return errorType && nameFrom(ctx, errorType.from, errorType.name);
 }
 
 /** Rewrite a user find's rendered args from positional to the object shape
@@ -339,10 +342,10 @@ export interface OpGateState {
 export function renderRouteLink(
   call: Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>,
   emit: (e: ExprIR) => string,
-  addImport: (from: string, name: string) => void,
+  nameOf: (from: string, name: string) => string,
 ): string {
   const op = call.pageApiOp;
-  addImport("../api/config", "API_BASE_URL");
+  const base = nameOf("../api/config", "API_BASE_URL");
   const names = call.argNames ?? [];
   const argOf = (name: string): string | undefined => {
     const i = names.indexOf(name);
@@ -364,8 +367,7 @@ export function renderRouteLink(
       return v === undefined ? [] : [`${JSON.stringify(p.wire)}: String(${v})`];
     });
   const search = query.length > 0 ? `?\${new URLSearchParams({ ${query.join(", ")} })}` : "";
-  const url = `\`\${API_BASE_URL}${path}${search}\``;
+  const url = `\`\${${base}}${path}${search}\``;
   if (!op.tenantLink) return url;
-  addImport("../lib/tenant", "tenantHref");
-  return `tenantHref(${url})`;
+  return `${nameOf("../lib/tenant", "tenantHref")}(${url})`;
 }

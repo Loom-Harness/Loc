@@ -65,14 +65,13 @@ import {
   decimalSlot,
   hookSlots,
   oneHopRef,
-  plainSlots,
   R,
   storeHookRef,
   zustandSlots,
 } from "./react-symbols.js";
 import { type StateTypes, stateType } from "./state-type.js";
 import { renderStoreWiring } from "./walker/page-shell.js";
-import { unshadowShell } from "./walker/shadowing.js";
+import { aliasImports, unshadowShell } from "./walker/shadowing.js";
 import { tsxTarget } from "./walker/tsx-target.js";
 
 export { storeHookName };
@@ -341,9 +340,7 @@ function storeHooks(
   return {
     imports: [
       ...hookSlots([
-        ...[...imports].flatMap(([from, names]) =>
-          [...names].map((name) => ({ from, name, plain: true })),
-        ),
+        ...[...imports].flatMap(([from, names]) => [...names].map((name) => ({ from, name }))),
         ...bound,
       ]),
       ...storeSlots,
@@ -569,10 +566,11 @@ export function renderZustandStoreModule(
     ...rest,
     ...hooks.flatMap((h, i) => (i === 0 ? [h] : ["", h])),
   ].join("\n");
-  return unshadowShell(finalizeFrontendModule(file, path), "", {
+  const model = {
     values: innerNames([], declared.actions),
     actions: new Set(declared.actions.map((a) => a.name)),
-  });
+  };
+  return unshadowShell(finalizeFrontendModule(aliasImports(file, model), path), "", model);
 }
 
 function renderStoreMembers(
@@ -608,10 +606,7 @@ function renderStoreMembers(
   const creator = actionEntries.some((a) => /\bget\(\)\./.test(a)) ? "(set, get)" : "(set)";
   const translates = i18nPrefix !== undefined && storeHoldsText(store);
   const recordImports =
-    [
-      ...(cells?.slots() ?? []),
-      ...(translates ? plainSlots(new Map([["../i18n", new Set(["t"])]])) : []),
-    ]
+    [...(cells?.slots() ?? []), ...(translates ? hookSlots([{ from: "../i18n", name: "t" }]) : [])]
       .filter(Boolean)
       .join("\n") || undefined;
 

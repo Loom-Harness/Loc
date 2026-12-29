@@ -221,6 +221,15 @@ export const messages = {
     `projection '${p.name}': 'select ${p.field} = …' is a grouping key that can be absent, but the ` +
     `row declares '${p.field}: ${p.type}' required, so the group of rows without a value has no ` +
     `answer. Declare '${p.field}: ${p.type}?'.`,
+  "loom.projection-select-optional#aggregate": (p: {
+    name: unknown;
+    field: unknown;
+    op: unknown;
+    type: unknown;
+    over: unknown;
+  }) =>
+    `projection '${p.name}': 'select ${p.field} = ${p.op}(…)' has no value over ${p.over}, and ` +
+    `'${p.type}' has no zero to answer instead. Declare '${p.field}: ${p.type}?' in the row.`,
   "loom.projection-select-optional#masked": (p: {
     reader: unknown;
     name: unknown;

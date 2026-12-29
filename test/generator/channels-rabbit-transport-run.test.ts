@@ -7,9 +7,10 @@
 
 import { AsyncLocalStorage, AsyncResource } from "node:async_hooks";
 import ts from "typescript";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RABBIT_CONFIRM_TIMEOUT_MS } from "../../src/generator/_channels/delivery-policy.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { databaseAway, kitDatabase } from "../_helpers/kit-database.js";
 
 const SOURCE = `
 system Acme {
@@ -131,8 +132,16 @@ async function transportOver(connect: unknown) {
     "baseLogger",
     "CHANNEL_MAX_ATTEMPTS",
     "AWAITED_QUEUES",
+    "awaitDatabase",
     `${code}\nreturn createRabbitTransport;`,
-  )({ connect }, AsyncLocalStorage, { info: () => {}, warn: () => {} }, 5, awaitedIn(source));
+  )(
+    { connect },
+    AsyncLocalStorage,
+    { info: () => {}, warn: () => {} },
+    5,
+    awaitedIn(source),
+    (await kitDatabase()).awaitDatabase,
+  );
   return create("amqp://broker");
 }
 
@@ -210,6 +219,61 @@ describe("rabbitmq transport: a message the broker has not confirmed", () => {
     broker.confirm = (done) => done(new Error("channel closed"));
     broker.deliver!(message);
     await expect.poll(() => broker.settled).toEqual(["back to the queue"]);
+  });
+});
+
+describe("rabbitmq transport: a consumer whose database is away", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  const message = { content: Buffer.from("{}"), properties: { headers: {} } };
+
+  it("keeps the message, however long that takes, and acknowledges it once it is applied", async () => {
+    const away = await databaseAway();
+    const { broker, connect } = fakeAmqp();
+    const transport = await transportOver(connect);
+    let up = false;
+    const ran: unknown[] = [];
+    await transport.subscribe(ADDRESS, QUEUE, async (_e: unknown, again: boolean) => {
+      ran.push(again);
+      if (!up) throw away;
+    });
+    broker.deliver!(message);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(broker.settled).toEqual([]);
+    // No copy with an attempt spent on it went to the retry route.
+    expect(broker.kept).toBe(0);
+    up = true;
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(broker.settled).toEqual(["ack"]);
+    expect(ran.slice(0, 2)).toEqual([false, true]);
+  });
+
+  it("still sends a message that fails for a reason of its own to the retry route", async () => {
+    const { broker, connect } = fakeAmqp();
+    const transport = await transportOver(connect);
+    await transport.subscribe(ADDRESS, QUEUE, async () => {
+      throw new Error("the listener failed");
+    });
+    broker.deliver!(message);
+    await vi.advanceTimersByTimeAsync(0);
+    expect([broker.kept, broker.settled]).toEqual([1, ["ack"]]);
+  });
+
+  it("lets the message go when its channel closes: the broker hands it out again", async () => {
+    const away = await databaseAway();
+    const { broker, connect } = fakeAmqp();
+    const transport = await transportOver(connect);
+    let ran = 0;
+    await transport.subscribe(ADDRESS, QUEUE, async () => {
+      ran++;
+      throw away;
+    });
+    broker.deliver!(message);
+    await vi.advanceTimersByTimeAsync(0);
+    broker.closeChannel();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ran).toBe(1);
+    expect(broker.settled).toEqual([]);
   });
 });
 
