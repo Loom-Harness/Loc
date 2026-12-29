@@ -19,7 +19,7 @@ import {
   type Operation,
 } from "./generated/ast.js";
 
-const PATCH_STMT_NAME = "patch";
+export const PATCH_STMT_NAME = "patch";
 
 export function isPatchStmt(node: unknown): node is AssignOrCallStmt {
   if (!isAssignOrCallStmt(node) || node.op) return false;

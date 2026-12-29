@@ -25,6 +25,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "",
         "note": "n2",
         "rowVersion": 2,
         "title": "one"
@@ -37,6 +38,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "",
         "note": "n2",
         "rowVersion": 2,
         "title": "one"
@@ -56,6 +58,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "",
         "note": null,
         "rowVersion": 3,
         "title": "one"
@@ -82,6 +85,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "",
         "note": null,
         "rowVersion": 3,
         "title": "one"
@@ -96,6 +100,7 @@
         "items": [
           {
             "id": "<volatile:key>",
+            "last": "",
             "note": null,
             "rowVersion": 3,
             "title": "one"
@@ -130,6 +135,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "",
         "note": "keep",
         "rowVersion": 2,
         "title": "renamed"
@@ -142,6 +148,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "",
         "note": "keep",
         "rowVersion": 2,
         "title": "renamed"
@@ -161,6 +168,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "",
         "note": null,
         "rowVersion": 3,
         "title": "renamed"
@@ -208,6 +216,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "",
         "note": null,
         "rowVersion": 3,
         "title": "renamed"
@@ -236,6 +245,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "",
         "note": "keep",
         "rowVersion": 2,
         "title": "locked"
@@ -248,6 +258,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "",
         "note": "keep",
         "rowVersion": 2,
         "title": "locked"
@@ -267,6 +278,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "",
         "note": null,
         "rowVersion": 3,
         "title": "locked"
@@ -279,6 +291,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "",
         "note": null,
         "rowVersion": 3,
         "title": "locked"
@@ -317,9 +330,9 @@
     {
       "seq": 27,
       "method": "POST",
-      "path": "/api/workflows/retitle",
-      "status": 204,
-      "body": ""
+      "path": "/api/rename/{id}",
+      "status": 200,
+      "body": "unchanged"
     },
     {
       "seq": 28,
@@ -328,9 +341,10 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "note": "keep",
+        "last": "",
+        "note": "new",
         "rowVersion": 2,
-        "title": "sent"
+        "title": "five"
       }
     },
     {
@@ -340,29 +354,31 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "note": "keep",
+        "last": "",
+        "note": "new",
         "rowVersion": 2,
-        "title": "sent"
+        "title": "five"
       }
     },
     {
       "seq": 30,
-      "method": "POST",
-      "path": "/api/workflows/annotate",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 31,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "note": "noted!",
-        "rowVersion": 4,
-        "title": "sent"
+        "last": "",
+        "note": "new",
+        "rowVersion": 2,
+        "title": "five"
       }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/rename/{id}",
+      "status": 200,
+      "body": "six"
     },
     {
       "seq": 32,
@@ -371,17 +387,24 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "note": "noted!",
-        "rowVersion": 4,
-        "title": "sent"
+        "last": "six",
+        "note": "new",
+        "rowVersion": 3,
+        "title": "six"
       }
     },
     {
       "seq": 33,
-      "method": "POST",
-      "path": "/api/workflows/unannotate",
-      "status": 204,
-      "body": ""
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "last": "six",
+        "note": "new",
+        "rowVersion": 3,
+        "title": "six"
+      }
     },
     {
       "seq": 34,
@@ -390,25 +413,142 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "note": null,
-        "rowVersion": 5,
-        "title": "bare"
+        "last": "six",
+        "note": "new",
+        "rowVersion": 3,
+        "title": "six"
       }
     },
     {
       "seq": 35,
+      "method": "POST",
+      "path": "/api/cards/{id}/renamed",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "last": "seven",
+        "note": "new",
+        "rowVersion": 4,
+        "title": "six"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/workflows/retitle",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "last": "",
+        "note": "keep",
+        "rowVersion": 2,
+        "title": "sent"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "last": "",
+        "note": "keep",
+        "rowVersion": 2,
+        "title": "sent"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/workflows/annotate",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "last": "",
+        "note": "noted!",
+        "rowVersion": 4,
+        "title": "sent"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "last": "",
+        "note": "noted!",
+        "rowVersion": 4,
+        "title": "sent"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/workflows/unannotate",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "last": "",
         "note": null,
         "rowVersion": 5,
         "title": "bare"
       }
     },
     {
-      "seq": 36,
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "last": "",
+        "note": null,
+        "rowVersion": 5,
+        "title": "bare"
+      }
+    },
+    {
+      "seq": 47,
       "method": "POST",
       "path": "/api/plains",
       "status": 201,
@@ -417,7 +557,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 48,
       "method": "POST",
       "path": "/api/plains/{id}/update",
       "status": 422,
@@ -438,7 +578,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 49,
       "method": "GET",
       "path": "/api/plains/{id}",
       "status": 200,
@@ -450,7 +590,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 50,
       "method": "GET",
       "path": "/api/plains",
       "status": 200,
@@ -470,7 +610,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 51,
       "method": "PATCH",
       "path": "/api/cards",
       "status": 405,
@@ -484,7 +624,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 52,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -498,7 +638,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 53,
       "method": "POST",
       "path": "/api/cards",
       "status": 400,
@@ -512,7 +652,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 54,
       "method": "POST",
       "path": "/api/cards/{id}/update",
       "status": 404,

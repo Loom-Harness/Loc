@@ -92,6 +92,7 @@ import {
   statementExprMarks,
   statementSubRegions,
   type TraceCtx,
+  tracedRule,
 } from "../render-stmt.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsAndOperand, tsBare, tsNot } from "../ts-syntax.js";
@@ -1098,13 +1099,12 @@ function renderEntity(
   }
   if (tracked) fieldDecls.push("  private _touched$ = false;");
 
-  // When `--trace` is on, each invariant binds its boolean to a temp so
-  // both pass and fail outcomes log before the conditional throw fires
-  // off the same temp.  A guarded invariant logs only when its guard
+  // When `--trace` is on, each invariant logs its result, passed or
+  // failed (`tracedRule`).  A guarded invariant logs only when its guard
   // applies (so an inapplicable invariant doesn't pollute the stream).
   // Op context comes from the implicit `__op` parameter on the trace-on
   // signature of `_assertInvariants`.
-  const invariants = e.invariants.map((inv, i) => {
+  const invariants = e.invariants.map((inv) => {
     // The rule's floor text (`floorRuleText`) is the domain-floor detail — never its
     // source expression.
     const text = JSON.stringify(floorRuleText(inv));
@@ -1122,22 +1122,14 @@ function renderEntity(
         : `if (${tsNot(renderModuleExpr(inv.expr))})`;
       return `    ${check} throw new ${T.DomainError}(${exprSrc});`;
     }
-    const ok = `__holds_${i}`;
-    const traceLine = `${T.requestLog}().trace({ event: "invariant_evaluated", aggregate: "${e.name}", op: __op, expr: ${JSON.stringify(inv.source)}, passed: ${ok} });`;
-    if (inv.guard) {
-      return [
-        `    if (${renderModuleExpr(inv.guard)}) {`,
-        `      const ${ok} = (${renderModuleExpr(inv.expr)});`,
-        `      ${traceLine}`,
-        `      if (!${ok}) throw new ${T.DomainError}(${exprSrc});`,
-        `    }`,
-      ].join("\n");
-    }
-    return [
-      `    const ${ok} = (${renderModuleExpr(inv.expr)});`,
-      `    ${traceLine}`,
-      `    if (!${ok}) throw new ${T.DomainError}(${exprSrc});`,
-    ].join("\n");
+    const check = tracedRule(
+      inv.guard ? "      " : "    ",
+      renderModuleExpr(inv.expr),
+      (passed) =>
+        `${T.requestLog}().trace({ event: "invariant_evaluated", aggregate: "${e.name}", op: __op, expr: ${JSON.stringify(inv.source)}, passed: ${passed} });`,
+      `throw new ${T.DomainError}(${exprSrc})`,
+    );
+    return inv.guard ? `    if (${renderModuleExpr(inv.guard)}) {\n${check}\n    }` : check;
   });
 
   // Create-factory input — the create-input contract (`createInputFields`,

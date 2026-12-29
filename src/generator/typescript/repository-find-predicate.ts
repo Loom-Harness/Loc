@@ -58,11 +58,12 @@ import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES, tsHeldTableConst, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import {
+  castOperand,
+  columnOperand,
   columnTypeOf,
   filterListOperand,
-  filterOperand,
-  integerOperand,
   mayBeNull,
+  wideningCast,
 } from "./filter-operand.js";
 import { barrel } from "./layout.js";
 import { WORK_USER } from "./open-repository.js";
@@ -689,8 +690,7 @@ export function lowerToDrizzle(
   }
 
   /** A value bound against a column, in the column's JS type
-   *  (`filter-operand.ts`).  A literal is already spelled for its column, a
-   *  `money` one quoted and a `decimal` one quoted here.  Against an `sql`
+   *  (`filter-operand.ts`), or cast where it is the wider number.  Against an `sql`
    *  fragment (a column under an intrinsic, `round(price, 2)`) drizzle takes
    *  any value, so it binds as rendered. */
   function boundValue(
@@ -701,17 +701,19 @@ export function lowerToDrizzle(
     /** The caller has already taken the null case (`isNull(col)`). */
     present = false,
   ): string {
-    if (colExpr.startsWith(T.sql)) return rendered;
     if (e.kind === "paren") return boundValue(e.inner, rendered, column, colExpr, present);
-    const columnType = columnTypeOf(column);
+    if (renderColumnRef(e) !== null) return rendered;
     const nullable = !present && mayBeNull(e);
-    const integer = columnType && integerOperand(columnType, e, rendered, nullable);
-    if (integer && renderColumnRef(e) === null) return integer;
-    if (e.kind === "literal") {
-      return e.lit === "decimal" && rendered === e.value ? JSON.stringify(e.value) : rendered;
+    const cast = wideningCast(column, e);
+    if (cast) {
+      const value =
+        e.kind === "literal" ? JSON.stringify(e.value) : castOperand(cast, rendered, nullable);
+      return `${T.sql}\`\${${value}}::${cast}\``;
     }
-    if (!columnType || renderColumnRef(e) !== null) return rendered;
-    return filterOperand(columnType, rendered, nullable);
+    if (colExpr.startsWith(T.sql)) return rendered;
+    const type = columnTypeOf(column);
+    if (!type) return rendered;
+    return columnOperand(type, e, rendered, nullable);
   }
 
   function renderValue(e: ExprIR): string | null {

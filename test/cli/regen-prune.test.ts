@@ -13,9 +13,13 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { asRoot } from "../_helpers/versioned.js";
+
+// A case starts the CLI several times, a whole toolchain each time, and a loaded runner takes
+// about twice as long for it as an idle one.
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");

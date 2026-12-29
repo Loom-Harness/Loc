@@ -98,6 +98,8 @@ export function typesEqual(a: Ty, b: Ty): boolean {
       const o = (b as typeof a).shape;
       if (a.shape.of === "fields" || o.of === "fields")
         return a.shape.of === o.of && recordFieldsName(a.shape) === recordFieldsName(o);
+      // A command with fields its request may leave out is not the whole command.
+      if ((unsentOf(a.shape) === undefined) !== (unsentOf(o) === undefined)) return false;
       return a.shape.of === o.of && a.shape.ref === o.ref;
     }
     case "array":
@@ -279,6 +281,10 @@ function nominallyFits(value: Ty, target: Ty): boolean {
   if (value.kind === "record" && target.kind === "record" && target.shape.of === "payload")
     return typesEqual(value, target) || isWireProjection(value, target);
   return isAssignable(value, target);
+}
+
+function unsentOf(shape: RecordShape): ReadonlySet<string> | undefined {
+  return shape.of === "payload" ? shape.unsent : undefined;
 }
 
 /** The wire name of a fixed-fields record (the runtime defines one per name). */
