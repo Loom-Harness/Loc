@@ -25,7 +25,7 @@
 // A predicate over claims every caller has is left as written.
 
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
-import type { DomainServiceOperationIR, ExprIR, SystemIR } from "../types/loom-ir.js";
+import type { DomainServiceOperationIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
 import { catalogueRoleNames } from "../util/role-names.js";
 import {
@@ -388,17 +388,62 @@ class Rewrite {
   /** A claim the caller can lack, still optional where it is handed over.  A tenant is
    *  not one: the compare it reaches asks for it. */
   private mayBeAbsentClaim(e: ExprIR, scope: Scope): boolean {
-    if (e.kind === "paren") return this.mayBeAbsentClaim(e.inner, scope);
-    if (e.kind === "ternary")
-      return this.mayBeAbsentClaim(e.then, scope) || this.mayBeAbsentClaim(e.otherwise, scope);
-    if (e.kind === "coalesce") return this.mayBeAbsentClaim(e.fallback, scope);
-    // What a call answers for an absent claim is not known here, so it may be absent too.
-    if (e.kind === "call" || e.kind === "method-call")
-      return (
-        (e.resultType === undefined || e.resultType.kind === "optional") &&
-        e.args.some((a) => this.mayBeAbsentClaim(a, scope))
-      );
-    const type = e.kind === "member" ? e.memberType : e.kind === "ref" ? e.type : undefined;
+    const mayBe = (x: ExprIR | undefined, where = scope): boolean =>
+      x !== undefined && this.mayBeAbsentClaim(x, where);
+    switch (e.kind) {
+      case "member":
+        return this.isAbsentable(e, e.memberType, scope);
+      case "ref":
+        return this.isAbsentable(e, e.type, scope);
+      case "paren":
+        return mayBe(e.inner);
+      case "convert":
+        return mayBe(e.value);
+      case "coalesce":
+        return mayBe(e.fallback) || (mayBe(e.left) && canBeNull(e.fallback));
+      case "ternary":
+        return (
+          mayBe(e.then, this.where(e.cond, true, scope)) ||
+          mayBe(e.otherwise, this.where(e.cond, false, scope))
+        );
+      case "match":
+        return (
+          e.arms.some((arm) => mayBe(arm.value, this.where(arm.cond, true, scope))) ||
+          e.variantArms.some((arm) => mayBe(arm.value)) ||
+          mayBe(e.otherwise)
+        );
+      // What a call answers for an absent claim is not known here, so it may be absent too.
+      case "call":
+      case "method-call":
+        return (
+          (e.resultType === undefined || e.resultType.kind === "optional") &&
+          e.args.some((a) => mayBe(a))
+        );
+      // A value of its own, which is there whatever it was made from.
+      case "literal":
+      case "this":
+      case "id":
+      case "action-ref":
+      case "lambda":
+      case "new":
+      case "object":
+      case "list":
+      case "authz-filter":
+      case "exists":
+      case "unary":
+      case "binary":
+      case "duration":
+      case "i18nFormat":
+      case "modelText":
+        return false;
+      default: {
+        const never: never = e;
+        return never;
+      }
+    }
+  }
+
+  private isAbsentable(e: ExprIR, type: TypeIR | undefined, scope: Scope): boolean {
     if (type?.kind !== "optional" || isHeld(e, scope.held)) return false;
     if (type.inner.kind === "id" && type.inner.targetName === this.compares?.registry) return false;
     return absentableClaims(e, this.reading, scope.claims).length > 0;
@@ -461,6 +506,14 @@ class Rewrite {
     if (carried) this.refuse("carried", carried);
     return admitsOnlyOnTrue(e, this.reading, scope.claims, this.references(scope));
   }
+}
+
+/** Whether the default `e` can itself be null: a null, or a value of an optional type. */
+function canBeNull(e: ExprIR): boolean {
+  if (e.kind === "paren") return canBeNull(e.inner);
+  if (e.kind === "literal") return e.lit === "null";
+  const type = e.kind === "member" ? e.memberType : e.kind === "ref" ? e.type : undefined;
+  return type?.kind === "optional";
 }
 
 /** How `heldKey` names a claim. */

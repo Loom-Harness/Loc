@@ -171,6 +171,7 @@ system DecimalStoredShapes {
     expect(WorkApi.startTill(crate: c.id, x: 600)).toThrow(422)
     WorkApi.startTill(crate: c.id, x: 400)
     expect(WorkApi.getTillInstance(id: c.id).sum).toBe(800)
+    expect(WorkApi.listTillInstances().items.count()).toBe(1)
   }
 
   test e2e "a read answers no number outside its declared size" against d {

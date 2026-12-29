@@ -26,7 +26,6 @@ import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
 import type { SystemTables } from "../../../../ir/plan/system-tables.js";
 import type { BoundedContextIR, ExprIR, SystemIR, TypeIR } from "../../../../ir/types/loom-ir.js";
-import { findValueObjectInScope } from "../../../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../../../ir/util/walk.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,

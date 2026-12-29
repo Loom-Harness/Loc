@@ -20,7 +20,7 @@ system S {
         operation named(a: string?): string { return a ?? "none" }
       }
       domainService Reads { operation many(a: string?): int { ${service} } }
-      query Q { }
+      query Q { flag: bool }
       queryHandler Q(q: Q): int ${body}
     }
   }
@@ -44,6 +44,11 @@ describe("loom.current-user-claim-argument", () => {
     ["a local", "{ let t = currentUser.desk  return Card.all(Desk(t)).count() }"],
     ["a service's answer", "{ return Card.all(Desk(Pick.of(currentUser.desk))).count() }"],
     ["a local of one", "{ let t = Pick.of(currentUser.desk)  return Card.all(Desk(t)).count() }"],
+    ["a branch", '{ return Card.all(Desk(q.flag ? currentUser.desk : "none")).count() }'],
+    [
+      "a `match`",
+      '{ return Card.all(Desk(match { q.flag => currentUser.desk  else => "none" })).count() }',
+    ],
     [
       "the other claim",
       "requires currentUser.team != null { return Card.all(Desk(currentUser.desk)).count() }",
@@ -75,6 +80,10 @@ describe("loom.current-user-claim-argument", () => {
     [
       "a `requires` over the local",
       "{ let t = currentUser.desk  requires t != null  return Card.all(Desk(t)).count() }",
+    ],
+    [
+      "a branch that asks for it",
+      '{ return Card.all(Desk(currentUser.desk != null ? currentUser.desk : "none")).count() }',
     ],
     ["a default", '{ return Card.all(Desk(currentUser.desk ?? "none")).count() }'],
     [
