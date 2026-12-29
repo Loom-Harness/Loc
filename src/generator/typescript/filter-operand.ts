@@ -5,17 +5,34 @@
 // `money` and `decimal`) is a string to drizzle and to MikroORM alike, while
 // the value compared with it may be a `number`, a `Decimal`, an `int`
 // parameter or a computed call.
+//
+// An integer column is the other way round when the value is the WIDER number:
+// `1.5` against a `bigint`, or a `long` past the range of an `integer`.  As a
+// plain parameter Postgres reads it at the column's type and refuses the query,
+// so such a comparison names the value's type (`wideningCast`).
 // ---------------------------------------------------------------------------
 
 import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
+import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 
 type Encode = (value: string) => string;
+
+/** The number types by the values their column holds. */
+const SQL_NUMBER = {
+  int: { rank: 0, cast: undefined },
+  long: { rank: 1, cast: "bigint" },
+  decimal: { rank: 2, cast: "numeric" },
+  money: { rank: 2, cast: "numeric" },
+} as const;
+type NumberType = keyof typeof SQL_NUMBER;
 
 /** A value to bind: its spelling, and whether it can be null here. */
 interface Operand {
   readonly value: string;
   readonly nullable: boolean;
+  /** The number type of the value, where it has one. */
+  readonly from?: NumberType;
 }
 
 const asIs = (_t: TypeIR, cx: Operand): string => cx.value;
@@ -25,12 +42,17 @@ const text = (value: string): string => `String(${value})`;
 const asTextValue = (_t: TypeIR, cx: Operand): string =>
   cx.nullable ? `${cx.value} == null ? null : ${text(cx.value)}` : text(cx.value);
 const asText = (): Encode => text;
+/** A `long` column holds a `bigint`; an `int` value is a `number`. */
+const asLongValue = (_t: TypeIR, cx: Operand): string => {
+  if (cx.from !== "int") return cx.value;
+  return cx.nullable ? `${cx.value} == null ? null : BigInt(${cx.value})` : `BigInt(${cx.value})`;
+};
 
 const FILTER_OPERAND: PositionTable<"filterOperand", Operand, string, Encode | null> = {
   value: {
     string: asIs,
     int: asIs,
-    long: asIs,
+    long: asLongValue,
     bool: asIs,
     date: asIs,
     datetime: asIs,
@@ -86,10 +108,39 @@ export function columnTypeOf(column: ExprIR): TypeIR | undefined {
   return column.kind === "member" ? column.memberType : undefined;
 }
 
+/** The number type of an operand, or undefined where it is no number. */
+export function numberTypeOf(e: ExprIR): NumberType | undefined {
+  const type = bodyTypeOf(e);
+  const held = type?.kind === "optional" ? type.inner : type;
+  const name = held?.kind === "primitive" ? held.name : undefined;
+  return name !== undefined && Object.hasOwn(SQL_NUMBER, name) ? (name as NumberType) : undefined;
+}
+
+/** The type Postgres has to read `value` at to compare it with `column`: the
+ *  value's own, where it is wider than the column's.  Undefined where the
+ *  column's type holds every such value, or either side is no number. */
+export function wideningCast(column: ExprIR, value: ExprIR): "bigint" | "numeric" | undefined {
+  const held = numberTypeOf(column);
+  const given = numberTypeOf(value);
+  if (!held || !given || SQL_NUMBER[held].rank >= SQL_NUMBER[given].rank) return undefined;
+  return SQL_NUMBER[given].cast;
+}
+
+/** `value` as a parameter that {@link wideningCast} casts. */
+export function castOperand(cast: "bigint" | "numeric", value: string, nullable: boolean): string {
+  if (cast === "bigint") return value;
+  return nullable ? `${value} == null ? null : ${text(value)}` : text(value);
+}
+
 /** `value` as a column of type `column` holds it.  `nullable` says the value
  *  can be null where it is spelled. */
-export function filterOperand(column: TypeIR, value: string, nullable: boolean): string {
-  return renderAt("filterOperand", FILTER_OPERAND, column, { value, nullable });
+export function filterOperand(
+  column: TypeIR,
+  value: string,
+  nullable: boolean,
+  from?: NumberType,
+): string {
+  return renderAt("filterOperand", FILTER_OPERAND, column, { value, nullable, from });
 }
 
 /** `list`, each value as a column of type `column` holds it (an optional

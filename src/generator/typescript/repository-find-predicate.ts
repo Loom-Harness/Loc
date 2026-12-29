@@ -57,7 +57,16 @@ import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES, tsHeldTableConst, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
-import { columnTypeOf, filterListOperand, filterOperand, mayBeNull } from "./filter-operand.js";
+import {
+  castOperand,
+  columnTypeOf,
+  filterListOperand,
+  filterOperand,
+  isTextOperandColumn,
+  mayBeNull,
+  numberTypeOf,
+  wideningCast,
+} from "./filter-operand.js";
 import { barrel } from "./layout.js";
 import { WORK_USER } from "./open-repository.js";
 import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
@@ -683,8 +692,7 @@ export function lowerToDrizzle(
   }
 
   /** A value bound against a column, in the column's JS type
-   *  (`filter-operand.ts`).  A literal is already spelled for its column, a
-   *  `money` one quoted and a `decimal` one quoted here.  Against an `sql`
+   *  (`filter-operand.ts`), or cast where it is the wider number.  Against an `sql`
    *  fragment (a column under an intrinsic, `round(price, 2)`) drizzle takes
    *  any value, so it binds as rendered. */
   function boundValue(
@@ -695,14 +703,24 @@ export function lowerToDrizzle(
     /** The caller has already taken the null case (`isNull(col)`). */
     present = false,
   ): string {
-    if (colExpr.startsWith(T.sql)) return rendered;
     if (e.kind === "paren") return boundValue(e.inner, rendered, column, colExpr, present);
-    if (e.kind === "literal") {
-      return e.lit === "decimal" && rendered === e.value ? JSON.stringify(e.value) : rendered;
+    if (renderColumnRef(e) !== null) return rendered;
+    const nullable = !present && mayBeNull(e);
+    const cast = wideningCast(column, e);
+    if (cast) {
+      const value =
+        e.kind === "literal" ? JSON.stringify(e.value) : castOperand(cast, rendered, nullable);
+      return `${T.sql}\`\${${value}}::${cast}\``;
     }
+    if (colExpr.startsWith(T.sql)) return rendered;
     const type = columnTypeOf(column);
-    if (!type || renderColumnRef(e) !== null) return rendered;
-    return filterOperand(type, rendered, !present && mayBeNull(e));
+    if (!type) return rendered;
+    if (e.kind === "literal") {
+      const given = numberTypeOf(e);
+      if (given && isTextOperandColumn(type)) return JSON.stringify(e.value);
+      return given === "int" && numberTypeOf(column) === "long" ? jsLongLiteral(e.value) : rendered;
+    }
+    return filterOperand(type, rendered, nullable, numberTypeOf(e));
   }
 
   function renderValue(e: ExprIR): string | null {

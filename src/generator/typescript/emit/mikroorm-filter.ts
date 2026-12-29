@@ -16,7 +16,7 @@ import type {
   EnrichedBoundedContextIR,
   ExprIR,
 } from "../../../ir/types/loom-ir.js";
-import { orientComparison } from "../../../ir/util/comparison-operands.js";
+import { type OrientedComparison, orientComparison } from "../../../ir/util/comparison-operands.js";
 import {
   idColumnVsOperatingTenant,
   idColumnVsTenantColumn,
@@ -36,11 +36,13 @@ import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
 import {
+  castOperand,
   columnTypeOf,
   filterListOperand,
   filterOperand,
   isTextOperandColumn,
   mayBeNull,
+  wideningCast,
 } from "../filter-operand.js";
 import { markAdmitted, storedRowType } from "../marked-rows.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
@@ -388,6 +390,8 @@ function comparisonEntry(
   const oriented = orientComparison(e.op, e.left, e.right, isColumnSide);
   if (oriented === null)
     throw new Error("mikroorm: unsupported find predicate (neither operand is this.<field>)");
+  const cast = castEntry(oriented, acc, root);
+  if (cast !== null) return cast;
   const col = thisFieldColumn(oriented.column);
   if (col === null || orderingCollatesByCodePoint(e)) {
     // …unless the column side is an intrinsic over a column, or a collated
@@ -408,6 +412,31 @@ function comparisonEntry(
   const op = FILTER_OP[oriented.op];
   if (!op) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
   return `${col}: { ${op}: ${rhs} }`;
+}
+
+/** `column <op> value` where the value is the wider number (`wideningCast`): a
+ *  raw entry, because a FilterQuery value has no place for the cast. */
+function castEntry(
+  { op, column, value }: OrientedComparison<ExprIR>,
+  acc: string,
+  root: FilterRoot | undefined,
+): string | null {
+  const cast = wideningCast(column, value);
+  const rawOp = RAW_COMPARE_OP[op];
+  const params: string[] = [];
+  const sql = cast && rawOp ? mikroColumnSql(column, params, acc, root) : null;
+  if (!cast || sql === null) return null;
+  const bare = filterValue(value, acc);
+  const given =
+    value.kind === "literal" ? JSON.stringify(value.value) : castOperand(cast, bare, false);
+  const entry = rawEntry({ sql: `${sql} ${rawOp} ?::${cast}`, params: [...params, given] }, "[]");
+  if (!mayBeNull(value)) return entry;
+  // A null value is `IS [NOT] NULL` under an equality; ordered against null no row matches.
+  const onNull = rawEntry(
+    { sql: op === "==" ? `${sql} is null` : op === "!=" ? `${sql} is not null` : "1 = 0", params },
+    "[]",
+  );
+  return `...(${bare} == null ? { ${onNull} } : { ${entry} })`;
 }
 
 /** A value compared with a column, in the form the row's property takes
@@ -894,16 +923,19 @@ function rawColumnSql(e: ExprIR, sc: ExistsSqlScope): string | null {
   return null;
 }
 
-/** A column or a bound value (`?`, its TS expression pushed onto `params`). */
-function rawOperandSql(e: ExprIR, sc: ExistsSqlScope): string | null {
+/** A column or a bound value (`?`, its TS expression pushed onto `params`), cast
+ *  where it is a wider number than the column it is compared with. */
+function rawOperandSql(e: ExprIR, sc: ExistsSqlScope, comparedWith?: ExprIR): string | null {
   const col = rawColumnSql(e, sc);
   if (col !== null) return col;
+  const cast = comparedWith && wideningCast(comparedWith, e);
   try {
-    sc.params.push(filterValue(e, sc.acc));
+    const value = filterValue(e, sc.acc);
+    sc.params.push(cast ? castOperand(cast, value, mayBeNull(e)) : value);
   } catch {
     return null;
   }
-  return "?";
+  return cast ? `?::${cast}` : "?";
 }
 
 function isBoolTyped(e: ExprIR): boolean {
@@ -971,9 +1003,9 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
         if (side === null || (e.op !== "==" && e.op !== "!=")) return null;
         return `${side} ${e.op === "==" ? "is null" : "is not null"}`;
       }
-      const l = rawOperandSql(e.left, sc);
+      const l = rawOperandSql(e.left, sc, e.right);
       if (l === null) return null;
-      const r = rawOperandSql(e.right, sc);
+      const r = rawOperandSql(e.right, sc, e.left);
       if (r === null) return null;
       return `${collated(e, l)} ${op} ${r}`;
     }
