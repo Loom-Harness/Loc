@@ -287,7 +287,7 @@ describe.skipIf(!ENABLED)(
         for (const change of [
           "UPDATE directory.access_records SET reason = 'x'",
           "UPDATE directory.access_records SET actor = 'x', count = 1",
-          "UPDATE directory.access_records SET tenant_id = 'x'",
+          "UPDATE directory.access_records SET tenant_id = gen_random_uuid()",
           "UPDATE directory.access_records SET first_seen = now()",
           "DELETE FROM directory.access_records",
         ]) {
