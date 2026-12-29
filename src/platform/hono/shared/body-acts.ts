@@ -169,7 +169,7 @@ export function bodyActs(env: ActEnv): BodyActs {
     const acts = at.writes.filter((w): w is Call => w.kind === "op-call");
     const last = acts.at(-1);
     if (last === undefined) continue;
-    const name = free(`changed${upperFirst(N.binding(last.target))}`);
+    const name = free(`changed${upperFirst(last.target)}`);
     if (at.lastRan) {
       results.set(last, name);
       continue;
@@ -189,11 +189,11 @@ export function bodyActs(env: ActEnv): BodyActs {
   for (const st of calls) {
     const create = createOf.get(st);
     if (create && !stored.has(create) && changesStored(st))
-      stored.set(create, free(`stored${upperFirst(N.binding(st.target))}`));
+      stored.set(create, free(`stored${upperFirst(st.target)}`));
   }
   for (const [st, create] of createOf) {
     if (st.kind === "repo-delete" && !stored.has(create))
-      stored.set(create, free(`stored${upperFirst(N.binding(create.name))}`));
+      stored.set(create, free(`stored${upperFirst(create.name)}`));
   }
   const rowOf = (st: Call): string => {
     const create = createOf.get(st);

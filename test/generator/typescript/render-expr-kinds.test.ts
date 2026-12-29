@@ -84,7 +84,7 @@ describe("ts renderModuleExpr — `this` / `id` receiver shapes", () => {
 describe("ts renderModuleExpr — refs", () => {
   it("renders param / let / lambda refs by bare name", () => {
     expect(renderModuleExpr(refParam("orderNumber"))).toBe("orderNumber");
-    expect(renderModuleExpr({ kind: "ref", name: "x", refKind: "let" })).toBe("x");
+    expect(renderModuleExpr({ kind: "ref", name: "total", refKind: "let" })).toBe("total");
     expect(renderModuleExpr({ kind: "ref", name: "i", refKind: "lambda" })).toBe("i");
   });
 
