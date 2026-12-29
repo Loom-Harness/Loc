@@ -172,8 +172,8 @@ type StoredEventReader =
   | "answers";
 
 /** Emitted code that reads a stored event: an event log's row (`rowToEvent`,
- *  `r.data`), an outbox row's `payload`, or a column of one. */
-const READS_STORED_EVENT = /\browToEvent\(|\brow\.payload\b|\beventPayloadMasks\(\{ events \}\)/;
+ *  written out or by the name of a context's own reader; `r.data`), an outbox row's `payload`, or a column of one. */
+const READS_STORED_EVENT = /\browToEvent\}?\(|\brow\.payload\b|\beventPayloadMasks\(\{ events \}\)/;
 
 /** Every live emitter that reads a stored event.  The list may only shrink,
  *  towards one shared reader that answers a caller, beside the folds and the
