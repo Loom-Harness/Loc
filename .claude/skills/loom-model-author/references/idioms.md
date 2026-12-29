@@ -19,6 +19,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | Hangfire / Quartz / `setInterval` | `timerSource name { for: TickEvent, cron: "*/5 * * * *" }` at system scope plus a workflow reacting to the tick (`examples/timers.ddd`). There is no `every:` |
 | `[PersonalData]`, a PII annotation | `notes: string sensitive(phi) of patient mask unless currentUser.role == medic`, with the tag in the subdomain's `sensitivity { phi }`. Say whose data it is: the reference that names the person, or `of this` when the row is the person. Ask the domain, don't default to `of this` |
 | Optimistic concurrency (`rowversion`, `@Version`) | `is optimisticallyConcurrent` on the aggregate: a write checks the version it read and a stale one answers 409. Without it the last write wins and nothing warns you, so decide it for every aggregate, also when the source system has no version column (SKILL.md, "Two writers at once") |
+| A service that sets the price from the catalog before saving the line | A `commandHandler` that sends a query to the other context and passes the answer to the operation; the operation gets no route (SKILL.md, "A value the caller must not choose") |
 
 ## Reading data
 
@@ -54,7 +55,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | `[Authorize(Roles = "Admin")]` | `permissions { ordersAdmin }` in the subdomain + `policy IsAdmin(): bool = currentUser.permissions.contains(permissions.ordersAdmin)` + `requires IsAdmin()` |
 | `crud(requires: currentUser.role == admin)` | Name it: `policy CatalogAdmin(): bool = …` then `has crud(requires: CatalogAdmin)` |
 | Reading the `Authorization` header | The deployable's `auth: required` and the system's `auth { oidc { … } }`. Header bindings for auth are not the model's job (#7445) |
-| An internal-only command a job calls | No system-only operation yet (#3844, #4053); gate it with a permission the job's principal holds and say so |
+| An internal-only command a job or reaction calls | `requires currentUser.isSystem`. The route still exists and answers 403 (#3844, #4053) |
 | A message broker between services | `channel` + `channelSource` (`docs/channels.md`) |
 | Calling an outside HTTP API, sending mail | `resource … kind: api` / `kind: email` (`docs/resources.md`) |
 | Code the language cannot say | `extern` operation or handler (`docs/extern.md`) — last resort; record which gap it stands in for |
