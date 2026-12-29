@@ -32,6 +32,7 @@ import { outboundReferenceFields } from "../../../ir/util/aggregate-flags.js";
 import { baseOf, ownFieldsOf, uniqueKeyIndex } from "../../../ir/util/inheritance.js";
 import { singleFieldConstraints } from "../../../ir/util/invariant-classify.js";
 import { aggregateHasMergePatchUpdate } from "../../../ir/util/merge-patch.js";
+import { foreignValueObjects } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ServerInitSeed } from "../../../ir/util/server-init-seed.js";
 import { aggregateTypeKey } from "../../../ir/util/wire-policy.js";
@@ -369,7 +370,7 @@ function renderChangeset(
       : `validate_required(${req})`;
   // Decimal leaves the ingress guard checks on create (top-level money/decimal
   // columns and value-object leaves).
-  const vosForIngress = [...ctx.valueObjects, ...(ctx.siblingValueObjects ?? [])];
+  const vosForIngress = [...ctx.valueObjects, ...foreignValueObjects(ctx)];
   const createDecimalPaths = decimalIngressPaths(allFields, vosForIngress);
   const createIngressLine =
     createDecimalPaths.length > 0 ? `\n    |> ${RT.decimalIngress}(attrs, @decimal_ingress)` : "";

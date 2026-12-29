@@ -80,13 +80,12 @@ function gatesOf(
  *  shared event) and parks what it sends. */
 function orglessDeadLetters(sys: SystemIR): boolean {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
-  const events = new Map(contexts.flatMap((c) => c.events.map((e) => [e.name, e] as const)));
   const carriesOrgless = contexts.some((c) =>
     (c.channels ?? []).some(
       (ch) =>
         ch.retention !== "ephemeral" &&
         ch.carries.some((n) => {
-          const ev = events.get(n);
+          const ev = c.events.find((e) => e.name === n);
           return ev !== undefined && eventOrg(sys, ev) === "none";
         }),
     ),

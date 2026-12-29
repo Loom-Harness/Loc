@@ -48,6 +48,7 @@ import {
   aggregateHasZero,
   type GroupKey,
   groupKeyOf,
+  hasExtremum,
   sameGroupKey,
 } from "../../util/projection-aggregate.js";
 import { isQueryStringType } from "../../util/query-string-type.js";
@@ -616,6 +617,21 @@ function validateQueryComprehension(
             field: s.field,
             op: s.aggregate.op,
             source: q.source,
+          }),
+          source: `${ctx.name}/${proj.name}`,
+          origin: proj.origin,
+        });
+        continue;
+      }
+      if ((s.aggregate.op === "min" || s.aggregate.op === "max") && !hasExtremum(s.type)) {
+        diags.push({
+          severity: "error",
+          code: "loom.projection-aggregate-unordered",
+          message: diagMessage("loom.projection-aggregate-unordered", {
+            name: proj.name,
+            field: s.field,
+            op: s.aggregate.op,
+            type: typeLabel(s.type.kind === "optional" ? s.type.inner : s.type),
           }),
           source: `${ctx.name}/${proj.name}`,
           origin: proj.origin,

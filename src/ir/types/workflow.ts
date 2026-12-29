@@ -214,6 +214,9 @@ export interface CreateIR extends Answering, Correlated {
   /** Event-triggered only: the bound event-param name and its event type. */
   eventBinding?: string;
   eventRef?: string;
+  /** The context the event is declared in, where that is not the subscriber's
+   *  own (`on(e: Sales.Moved)`). */
+  eventContext?: string;
   /** For a result that declares an expected failure (`T or E`): the declared
    *  variant each answered value produces, by tag — one entry when
    *  `returnValue` is a tail `return`, else one per arm of the value `match`
@@ -238,6 +241,9 @@ export interface OnIR extends Correlated {
   /** The event type this reactor subscribes to, by name (resolved to a
    *  context `EventDecl`). */
   event: string;
+  /** The context the event is declared in, where that is not the subscriber's
+   *  own (`on(e: Sales.Moved)`). */
+  eventContext?: string;
   /** The parameter name the inbound event instance binds to in the body
    *  (e.g. `paid` in `on(paid: PaymentReceived)`). */
   param: string;
