@@ -117,6 +117,8 @@ const MIKRO = ${usingMikro};
 const ACME = "00000000-0000-4000-8000-0000000000a1";
 const GLOBEX = "00000000-0000-4000-8000-0000000000b1";
 const INITECH = "00000000-0000-4000-8000-0000000000c1";
+const LOST = "00000000-0000-4000-8000-0000000000d1";
+const KEPT = "00000000-0000-4000-8000-0000000000e1";
 
 const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {} };
 // Each opener takes a handle and its caller here; every member then runs on a work of its own.
@@ -272,8 +274,8 @@ export async function run() {
     check("outbox: a prune drops what was delivered before the cutoff, never a parked message",
       (await stored("a")) === undefined && (await stored("b")) !== undefined && (await stored("f")) !== undefined);
 
-    const effect = (work, total) => Stores.openTabRun(work.as(reaction("effect"))).save({ billId: BILL, total: new Decimal(total), rate: 1 });
-    const effected = async () => (await W.openTabRun(db, reaction("effect")).load(BILL))?.total?.toString();
+    const effect = (work, total) => Stores.openTabRun(work.as(reaction(INITECH))).save({ billId: BILL, total: new Decimal(total), rate: 1 });
+    const effected = async () => (await W.openTabRun(db, reaction(INITECH)).load(BILL))?.total?.toString();
     await recordOutbox(db, [message("e")]);
     await pass(async (m, work) => { await effect(work, 1); throw new Error("no"); }, { limit: 1 });
     check("per key: a failed listener's effects go back", (await effected()) === undefined);
@@ -306,12 +308,12 @@ export async function run() {
     });
     const wrote = async (tenant) => (await W.openTabRun(db, reaction(tenant)).load(BILL)) !== undefined;
     await recordOutbox(db, [message("r1"), message("r2")]);
-    const lostFollow = await pass(raising("lost", true), { limit: 1 });
+    const lostFollow = await pass(raising(LOST, true), { limit: 1 });
     const spentFollow = await stored("r1");
-    await pass(raising("kept", false));
+    await pass(raising(KEPT, false));
     check("per key: what a listener raised is delivered with it, and fails it",
-      same(heard.slice(0, 2), ["body", "follow"]) && same(lostFollow.sent, ["r1"]) && !(await wrote("lost")) && spentFollow.attempts === 1 && spentFollow.dispatched_at === null &&
-        (await wrote("kept")) && (await stored("r1")).dispatched_at !== null, { heard, lostFollow, spentFollow });
+      same(heard.slice(0, 2), ["body", "follow"]) && same(lostFollow.sent, ["r1"]) && !(await wrote(LOST)) && spentFollow.attempts === 1 && spentFollow.dispatched_at === null &&
+        (await wrote(KEPT)) && (await stored("r1")).dispatched_at !== null, { heard, lostFollow, spentFollow });
 
     await recordOutbox(db, [message("s", "pinned")]);
     const levels = [];
