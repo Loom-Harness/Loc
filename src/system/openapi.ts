@@ -120,7 +120,6 @@ import {
   routeReplyPlan,
 } from "../ir/util/routed-handler.js";
 import { sortableFields } from "../ir/util/sortable-fields.js";
-import { deployableView } from "../ir/util/tenancy-view.js";
 import { reasonPhrase, successPhrase } from "../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,

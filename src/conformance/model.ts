@@ -4,7 +4,6 @@
 // deployables against the same documents.
 
 import type { EnrichedDeclaredSystemIR } from "../ir/types/loom-ir.js";
-import { deployableView } from "../ir/util/tenancy-view.js";
 import { viewForEmission } from "../system/deployable-view.js";
 import { renderSystemOpenApi } from "../system/openapi.js";
 import { inLanguageOf } from "../util/naming.js";

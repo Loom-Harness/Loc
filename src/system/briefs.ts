@@ -28,7 +28,6 @@ import type {
   EnrichedDeclaredSystemIR,
   SystemIR,
 } from "../ir/types/loom-ir.js";
-import { deployableView } from "../ir/util/tenancy-view.js";
 import { emissionSink } from "../util/emission-sink.js";
 import { inLanguageOf } from "../util/naming.js";
 import { serviceSlug } from "../util/service-slug.js";

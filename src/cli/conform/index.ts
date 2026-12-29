@@ -28,7 +28,6 @@ import { runSweep } from "../../conformance/sweep.js";
 import { sweepFacts } from "../../conformance/sweep-facts.js";
 import { httpSweepHost, mergedDocument, notSweepable } from "../../conformance/sweep-http.js";
 import type { EnrichedLoomModel } from "../../ir/types/loom-ir.js";
-import { deployableView } from "../../ir/util/tenancy-view.js";
 import { viewForEmission } from "../../system/deployable-view.js";
 import { AUDIENCE_CLAIM, accessTokenShape } from "../../util/auth-providers.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS, RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
