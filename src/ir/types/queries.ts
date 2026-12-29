@@ -485,8 +485,11 @@ function partUsesMoney(p: EntityPartIR): boolean {
   if (p.invariants.some((iv) => exprUsesMoney(iv.expr))) return true;
   if (p.functions.some((fn) => typeUsesMoney(fn.returnType) || functionBodyUsesMoney(fn.body)))
     return true;
-  return false;
+  return p.operations.some(operationUsesMoney);
 }
+
+const operationUsesMoney = (op: OperationIR): boolean =>
+  op.params.some((p) => typeUsesMoney(p.type)) || op.statements.some(stmtUsesMoney);
 
 /** True when the aggregate touches money anywhere — fields, derived,
  *  invariants, operations, functions, or nested parts. */
@@ -494,12 +497,7 @@ function aggregateUsesMoney(a: AggregateIR): boolean {
   if (a.fields.some((f) => typeUsesMoney(f.type))) return true;
   if (a.derived.some((d) => typeUsesMoney(d.type) || exprUsesMoney(d.expr))) return true;
   if (a.invariants.some((iv) => exprUsesMoney(iv.expr))) return true;
-  if (
-    a.operations.some(
-      (op) => op.params.some((p) => typeUsesMoney(p.type)) || op.statements.some(stmtUsesMoney),
-    )
-  )
-    return true;
+  if (a.operations.some(operationUsesMoney)) return true;
   if (a.functions.some((fn) => typeUsesMoney(fn.returnType) || functionBodyUsesMoney(fn.body)))
     return true;
   if (a.parts.some(partUsesMoney)) return true;

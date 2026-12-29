@@ -67,6 +67,7 @@ function scopeOf(contexts: readonly BoundedContextIR[]): Scope {
       for (const p of a.parts) {
         fields.set(p.name, fieldMap(p.fields));
         callables(p.name, p.functions);
+        callables(p.name, p.operations);
       }
     }
     for (const v of c.valueObjects) {

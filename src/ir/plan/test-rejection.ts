@@ -52,14 +52,16 @@ export function rejectionPlan(s: { expr: ExprIR; throwKind?: ThrowKindName }): R
  *  rejection. */
 function operationMayRejectBeforeInvariants(
   op: OperationIR | undefined,
-  agg: Pick<AggregateIR, "operations">,
-  seen: Set<string> = new Set(),
+  agg: Pick<AggregateIR, "operations" | "parts">,
+  seen: Set<OperationIR> = new Set(),
 ): boolean {
-  if (!op || seen.has(op.name)) return false;
-  seen.add(op.name);
+  if (!op || seen.has(op)) return false;
+  seen.add(op);
   if (op.when !== undefined) return true;
-  const callee = (name: string): boolean => {
-    const target = agg.operations.find((o) => o.name === name);
+  const callee = (name: string, part?: string): boolean => {
+    const declared =
+      part === undefined ? agg.operations : agg.parts.find((p) => p.name === part)?.operations;
+    const target = declared?.find((o) => o.name === name);
     return !target || operationMayRejectBeforeInvariants(target, agg, seen);
   };
   let found = false;
@@ -69,6 +71,7 @@ function operationMayRejectBeforeInvariants(
       if (s.kind === "call" && s.target === "private-operation" && callee(s.name)) found = true;
       walkStmtExprsDeep(s, (e) => {
         if (e.kind === "call" && e.callKind === "private-operation" && callee(e.name)) found = true;
+        if (e.kind === "call" && e.callKind === "part-operation") found ||= callee(e.name, e.part);
       });
     });
   }
@@ -81,7 +84,7 @@ function operationMayRejectBeforeInvariants(
 export function rejectionNeedsInvariant(
   plan: RejectionPlan,
   op: OperationIR | undefined,
-  agg: Pick<AggregateIR, "operations">,
+  agg: Pick<AggregateIR, "operations" | "parts">,
 ): boolean {
   if (plan.accepts === "rung") return plan.rung === "invariant";
   return !operationMayRejectBeforeInvariants(op, agg);
@@ -100,6 +103,9 @@ export function returnedErrorArms(op: Pick<OperationIR, "returnType">): string[]
  *  throws — no `when` gate, no `precondition`, no `requires`.  A value-returning
  *  operation checks no invariant floor on any backend, so an invariant is not a
  *  path to a throw here. */
-export function throwOnlyReturns(op: OperationIR, agg: Pick<AggregateIR, "operations">): boolean {
+export function throwOnlyReturns(
+  op: OperationIR,
+  agg: Pick<AggregateIR, "operations" | "parts">,
+): boolean {
   return returnedErrorArms(op).length > 0 && !operationMayRejectBeforeInvariants(op, agg);
 }

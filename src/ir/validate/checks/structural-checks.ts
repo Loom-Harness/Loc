@@ -881,6 +881,8 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
     };
     for (const agg of ctx.aggregates) {
       for (const op of agg.operations) stmtBody(`${agg.name}.${op.name}`, op.statements);
+      for (const p of agg.parts)
+        for (const op of p.operations) stmtBody(`${agg.name}.${p.name}.${op.name}`, op.statements);
       for (const c of agg.creates ?? []) stmtBody(`${agg.name}.${c.name}`, c.statements);
       for (const d of agg.destroys ?? []) stmtBody(`${agg.name}.${d.name}`, d.statements);
     }

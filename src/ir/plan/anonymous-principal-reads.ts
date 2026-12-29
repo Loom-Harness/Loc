@@ -94,6 +94,11 @@ class RouteReads {
     walkStmtExprsDeep(s, (e) => {
       if (e.kind === "ref" && e.refKind === "current-user") this.note(site);
       if (e.kind === "call" && e.callKind === "private-operation") this.operationNamed(agg, e.name);
+      if (e.kind === "call" && e.callKind === "part-operation") {
+        const part = agg?.parts.find((p) => p.name === e.part);
+        const op = part?.operations.find((o) => o.name === e.name);
+        if (agg && part && op) this.operation(agg, op, `${part.name}.${op.name}`);
+      }
     });
     walkStmtsDeep(s, (inner) => {
       if (inner.kind === "call" && inner.target === "private-operation") {
@@ -107,9 +112,9 @@ class RouteReads {
     if (agg && op) this.operation(agg, op);
   }
 
-  operation(agg: AggregateIR, op: OperationIR): void {
+  operation(agg: AggregateIR, op: OperationIR, name = op.name): void {
     if (!this.once(op)) return;
-    const site = `operation '${agg.name}.${op.name}'`;
+    const site = `operation '${agg.name}.${name}'`;
     if (readsUser(op.when) || readsUser(op.rateLimit?.key)) this.note(site);
     for (const s of op.statements) this.statement(site, s, agg);
     this.observers(agg, "update");

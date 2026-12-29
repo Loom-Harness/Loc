@@ -21,7 +21,7 @@
 //       a gate judged at the call, or one that reads an argument, is not part of what `can` answers
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { operationCallsIn } from "../../plan/called-operations.js";
+import { calledKey, operationCallsIn } from "../../plan/called-operations.js";
 import type { BoundedContextIR, ExprIR } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { readsRepository } from "../../util/in-app-exists.js";
@@ -40,6 +40,16 @@ function calledIn(e: ExprIR | undefined): string | undefined {
       name ??= n.name;
   });
   return name;
+}
+
+/** Whether `e` holds an `exists`.  Only the gates a handler evaluates have its read
+ *  attached (`readsRepository`), and one that is called alone has no handler. */
+function asksForRow(e: ExprIR | undefined): boolean {
+  let asks = false;
+  walkExprDeep(e, (n) => {
+    asks ||= n.kind === "exists";
+  });
+  return asks;
 }
 
 /** An operation called from a place that is no body of one. */
@@ -85,16 +95,26 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
   for (const agg of ctx.aggregates) {
     const source = `${ctx.name}/${agg.name}`;
     const eventSourced = agg.persistedAs === "eventLog";
-    for (const caller of [...agg.operations, ...(agg.creates ?? [])]) {
-      const where = `${agg.name}.${caller.name}`;
+    const callers = [
+      ...[...agg.operations, ...(agg.creates ?? [])].map((op) => [op.name, op] as const),
+      ...agg.parts.flatMap((p) =>
+        p.operations.map((op) => [calledKey({ part: p.name, name: op.name }), op] as const),
+      ),
+    ];
+    for (const [callerName, caller] of callers) {
+      const where = `${agg.name}.${callerName}`;
       const told = new Set<string>();
-      for (const { name, called } of operationCallsIn(caller.statements)) {
-        const callee = agg.operations.find((o) => o.name === name);
+      for (const call of operationCallsIn(caller.statements)) {
+        const { called, part } = call;
+        const name = calledKey(call);
+        const declared =
+          part === undefined ? agg.operations : agg.parts.find((p) => p.name === part)?.operations;
+        const callee = declared?.find((o) => o.name === call.name);
         if (!callee || told.has(name)) continue;
         const judged = called?.judged === true;
         const looksUp =
-          readsRepository(callee.when) ||
-          (judged && operationGates(callee).some((g) => readsRepository(g.expr)));
+          asksForRow(callee.when) ||
+          (judged && operationGates(callee).some((g) => asksForRow(g.expr)));
         const at = { where, called: `${agg.name}.${name}` };
         const untold = eventSourced && caller.kind === "create" && called?.readsCaller === true;
         if (looksUp || untold) {

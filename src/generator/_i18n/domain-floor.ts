@@ -52,7 +52,9 @@ export function hasDomainFloorMessages(ctx: DomainFloorHost): boolean {
       (a) =>
         named(a.invariants) ||
         a.parts.some((p) => named(p.invariants)) ||
-        a.operations.some((o) => o.statements.some(hasNamedPrecondition)),
+        [...a.operations, ...a.parts.flatMap((p) => p.operations)].some((o) =>
+          o.statements.some(hasNamedPrecondition),
+        ),
     ) || workflowPreconditionMessages(ctx).length > 0
   );
 }

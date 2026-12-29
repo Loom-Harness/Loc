@@ -168,7 +168,15 @@ export function validateMemberRepositoryAccess(
       flag(where, source, op.when);
     }
     flagSharedMembers("aggregate", agg.name, agg);
-    for (const part of agg.parts) flagSharedMembers("entity", part.name, part);
+    for (const part of agg.parts) {
+      flagSharedMembers("entity", part.name, part);
+      for (const op of part.operations) {
+        const where = `operation '${op.name}' on entity '${part.name}'`;
+        const source = `${ctx.name}/${agg.name}.${part.name}.${op.name}`;
+        flagStmts(where, source, op.statements);
+        flag(where, source, op.when);
+      }
+    }
   }
   for (const vo of ctx.valueObjects) flagSharedMembers("valueobject", vo.name, vo);
 }

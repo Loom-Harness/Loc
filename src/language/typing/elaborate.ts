@@ -200,6 +200,7 @@ import {
   isWithStmt,
   isWorkflow,
   isWorkflowCreateDecl,
+  type LetStmt,
   type PayloadDecl,
   type SendRhs,
 } from "../generated/ast.js";
@@ -3284,14 +3285,32 @@ function storageKey(path: string): string {
   return path.startsWith("this.") ? path.slice(5) : path;
 }
 
-/** Is `key` aggregate state — `this.…`, or a bare name the enclosing
- *  aggregate / part declares as a property? */
+/** Is `key` aggregate state — `this.…`, a bare name the enclosing aggregate / part
+ *  declares as a property, or a read through a reference to a part? */
 function isStatePath(key: string, at: AstNode): boolean {
   if (key.startsWith("this.")) return true;
   const head = key.split(".")[0]!;
   for (let c: AstNode | undefined = at; c; c = c.$container) {
     if (isAggregate(c) || isEntityPart(c))
-      return c.members.some((m) => (isProperty(m) || isContainment(m)) && m.name === head);
+      return (
+        c.members.some((m) => (isProperty(m) || isContainment(m)) && m.name === head) ||
+        namesPart(head, at)
+      );
+  }
+  return false;
+}
+
+/** Whether `name` is a local of an aggregate's body that refers to one of its parts
+ *  (`let l = lines.get(id)`, `for l in lines`): the row an operation changes holds it. */
+function namesPart(name: string, at: AstNode): boolean {
+  for (let c: AstNode | undefined = at; c && !isAggregate(c); c = c.$container) {
+    if (isForStmt(c) && c.var === name) return true;
+    for (const v of Object.values(c)) {
+      if (!Array.isArray(v)) continue;
+      const bound = v.find((s): s is LetStmt => isLetStmt(s) && s.name === name);
+      const last = isPostfixChain(bound?.expr) ? bound.expr.suffixes.at(-1) : undefined;
+      if (isMemberSuffix(last) && last.call && last.member === PART_GET) return true;
+    }
   }
   return false;
 }

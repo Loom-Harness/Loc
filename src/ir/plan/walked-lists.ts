@@ -117,7 +117,8 @@ function writerOf(
     walkStmtsDeep(top, (s) => {
       if (isWrite(s) && writtenPlace(s.target) === key) how ??= { kind: "writes" };
       for (const fold of foldsOf(agg, s))
-        if (writes(agg, fold.statements, key, undefined)) how ??= { kind: "emits", name: fold.event };
+        if (writes(agg, fold.statements, key, undefined))
+          how ??= { kind: "emits", name: fold.event };
     });
     for (const call of operationCallsIn([top]))
       if (writes(agg, bodyOf(agg, call), key, onOf(call)))
