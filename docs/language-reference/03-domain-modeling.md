@@ -113,7 +113,7 @@ CREATE TABLE "orders"."docs" (
 | `filter`, `stamp` (and `is Cap` in the header) | [Capabilities](11-capabilities-filters-stamps.md) |
 | `test "…" { }` (or `test "…" for Order` beside the aggregate) | [Testing](18-testing.md) |
 
-An `entity` part holds only properties, `contains`, `derived`, `invariant` and `function`; `operation`, `create`, `destroy`, `apply`, `unique` and `test` belong to the root and do not parse inside a part. A `valueObject` holds properties, `derived`, `invariant`, `function` and `test`. `operation`, `create` and `destroy` declared directly in a `context` are a parse error too: they belong inside an aggregate.
+An `entity` part holds only properties, `contains`, `derived`, `invariant`, `function` and `operation`; `create`, `destroy`, `apply`, `unique` and `test` belong to the root and do not parse inside a part. A part's `operation` is called by its aggregate alone ([operations of a part](06-behavior-and-statements.md#operations-of-a-part)). A `valueObject` holds properties, `derived`, `invariant`, `function` and `test`. `operation`, `create` and `destroy` declared directly in a `context` are a parse error too: they belong inside an aggregate.
 
 ## `valueObject`
 

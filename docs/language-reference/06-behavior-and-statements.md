@@ -408,6 +408,8 @@ public maybe(to: number, currentUser: User): void {
 }
 ```
 
+An operation [of a part](#operations-of-a-part) is called the same way, on the part, and its checks are judged the same.
+
 No other place calls an operation: a `when`, a `requires`, a `function` or a `stamp` that does is `loom.operation-call-placement`, since it would change the row while it reads.
 
 Which of the two it is, and what `can` answers, is in [auth.md → An operation that calls another](../auth.md#an-operation-that-calls-another).
@@ -712,6 +714,72 @@ An operation refuses both on any other type (`loom.collection-mutation-non-colle
 ### Collections of parts and references
 
 `+=` / `-=` on a `contains` collection append/remove an entity part; on an `X id[]` reference collection they attach/detach a target id (the join-table row is written on save).
+
+### Operations of a part
+
+An `entity` part declares operations too. One runs on the part: its bare names and `this` are the part's own members. Only a body of the aggregate that may change the part calls it, on the reference or the path a direct write takes: an operation or a `create`, another operation of the same part (`bump()`), or one of a part around it.
+
+```ddd
+aggregate Order {
+  open: bool
+  contains lines: Line[]
+  contains bill: Bill
+  entity Bill { city: string  operation move(to: string) { city := to } }
+  entity Line {
+    qty: int
+    shipped: bool
+    invariant qtyPositive: qty > 0
+    operation change(q: int) requires currentUser.role == clerk when !shipped {
+      precondition small: q < 100
+      qty := q
+    }
+  }
+  operation changeQty(line: Line id, q: int) when open {
+    let l = lines.get(line)          // an unknown id answers 404
+    l.change(q)
+  }
+  operation moveBill(to: string) { bill.move(to) }
+}
+```
+
+::: tabs backend
+== node
+```ts
+// order.ts — `change$` is a symbol only this file holds
+export class Line {
+  [change$](q: number): void {
+    if (!(!this._shipped)) throw new DisallowedError("operation 'change' is not allowed in the current state of Line.");
+    if (!(q < 100)) throw new DomainError("Not met: small", "precondition", "C.Order.Line.change.rule.small", "/q", { q });
+    this[assign$]({ qty: q });
+  }
+}
+export class Order {
+  public changeQty(line: Ids.LineId, q: number): void {
+    if (!this._open) throw new DisallowedError("operation 'changeQty' is not allowed in the current state of Order.");
+    const l = partOf(this._lines, "Line", line);
+    l[change$](q);
+    assertKept("Order.changeQty", () => this._assertInvariants());
+  }
+}
+```
+::: end
+
+It gets no route, no form and no `can` query: the aggregate's operation has them. The rest follows from the two things it is:
+
+- **As a called operation:** its `requires` (403), `when` (409, on the part as the body has left it) and `precondition`s (422) are judged, and nothing is stored when one refuses ([a called operation's gates](#a-called-operations-gates)). It may take parameters, a part among them, which it reads and does not write. It may answer a result or a declared error, which the caller handles (`let r = l.take(n)  match r { … }`).
+- **As a write into a part:** the part keeps its id, and the rules hold once, at the end of the aggregate's body: those of every part it changed, then the aggregate's. So a value may be out of range between two calls. A call after the part was taken out is `loom.part-write-lost`, and one that changes the list a loop walks is `loom.for-changes-list`.
+
+Refused:
+
+| Case | Diagnostic |
+|---|---|
+| A call from a handler, a workflow, a `function`, a `destroy`, a test, or a body of another aggregate | `loom.part-operation-call` |
+| A call on a part picked out of a list (`lines.where(…).first`, `lines.get(id).change(q)` in one expression) or on a parameter | `loom.part-operation-call` |
+| A call of the aggregate's own operations or functions, or of another part's, from a part operation | `loom.part-operation-call` |
+| `emit`: the aggregate's operation raises the event and names both (`emit LineClosed { order: id, line: l.id }`) | `loom.part-operation-emit` |
+| `private`, `extern`, `rateLimited` | `loom.callable-modifier-not-allowed-here` |
+| On an event-sourced aggregate, whose parts change in `apply` | `loom.part-operation-event-sourced` |
+| On a frozen target | `loom.target-frozen-unsupported` |
 
 ## Call statements
 
@@ -1766,6 +1834,7 @@ A named body of statements runs in `operation`, `create`, `destroy`, `apply`, `f
 | site | `private` | `extern` | `requires` | `when` | `rateLimited` |
 |---|---|---|---|---|---|
 | aggregate `operation` | yes | yes | yes | yes | yes |
+| `operation` of an `entity` part | — | — | yes | yes | — |
 | `create` / `destroy` | — | — | yes | — | — |
 | `commandHandler` / `queryHandler` | — | yes | yes | — | yes |
 | workflow `create` | — | — | yes | — | yes |
