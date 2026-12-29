@@ -399,7 +399,7 @@ function rebindThis(p: ExprIR, x: ExistsIR): ExprIR {
     memberType: { kind: "id", targetName: x.aggregate, ...from },
   };
   const go = (written: ExprIR): ExprIR => {
-    const e = written.kind === "exists" ? { ...from, ...written } : written;
+    const e: ExprIR = written.kind === "exists" ? { ...from, ...written } : written;
     // `deny write`: no row is writable.  Spelled as a test of the row (its
     // never-null key) because a query predicate must test a column — a bare
     // `false` is not one.

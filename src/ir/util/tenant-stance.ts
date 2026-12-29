@@ -173,7 +173,7 @@ export function buildRegistryMemberRead(
   member: Pick<AggregateIR, "name" | "fields">,
   principalId: TypeIR,
   /** The membership's context, where it is not the registry's. */
-  from: FromContext = {},
+  from: FromContext,
 ): ExprIR | undefined {
   const field = (name: string): TypeIR | undefined => {
     const f = member.fields.find((x) => x.name === name);
