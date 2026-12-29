@@ -378,6 +378,13 @@ delivery row at a time, above):
   failed pass (broker or database unreachable) the next one waits
   500 ms × 2^n, capped at 30 s, and a clean pass resets it. An outage of any
   length delays rows and dead-letters none of them.
+- **Consumer database outage.** On `platform: node` a broker message whose
+  delivery finds the consumer's own database away spends no attempt. RabbitMQ
+  keeps it unacknowledged and Kafka's offset stays; the delivery runs again after
+  500 ms × 2^n, capped at 15 s, until the database answers. Redis keeps no
+  message, so the consumer holds up to 1000 of them in memory and loses the
+  ones past that. Each failed try logs `channel_consume_failed`. A message whose
+  delivery loses its open connection five times counts as failed.
 - **Dead letters.** A failed delivery increments `attempts`. On the 5th
   failure the relay sets `dead_at = now()`. The row then leaves the poll and is
   never retried or purged. Each row going dead logs one `event_dead_lettered`

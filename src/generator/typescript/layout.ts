@@ -126,6 +126,7 @@ export const NODE_FILES = {
   uploadStore: "platform/uploads.store.ts",
   uploadCleanup: "host/upload-cleanup.ts",
   outboxStore: "platform/outbox.store.ts",
+  awaitDatabase: "platform/await-database.ts",
   sendOnce: "platform/send-once.ts",
   effectKeys: "platform/effect-keys.ts",
   sendResultPurge: "platform/send-results-purge.ts",

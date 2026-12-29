@@ -65,6 +65,11 @@ export const CHANNEL_CONSUMER = {
   maxAttempts: 5,
 } as const;
 
+/** The messages a `platform: node` redis subscriber holds while the consumer's own
+ *  database is away.  Redis keeps none of them, so past this many they are lost, as
+ *  they are to a consumer that is itself away; RabbitMQ and Kafka keep theirs. */
+export const REDIS_HELD_MESSAGES = 1000;
+
 /** How long the node publisher waits for RabbitMQ to confirm that it holds a message.
  *  One that is not confirmed in time counts as unpublished: it is sent again, and the
  *  consumer's inbox drops the copy. */
