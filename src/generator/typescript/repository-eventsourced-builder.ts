@@ -442,7 +442,11 @@ export function eventToDataFn(events: EventIR[], ctx: EnrichedBoundedContextIR):
   );
 }
 
-export function rowToEventFn(events: EventIR[], ctx: EnrichedBoundedContextIR): string {
+export function rowToEventFn(
+  events: EventIR[],
+  ctx: EnrichedBoundedContextIR,
+  name = "rowToEvent",
+): string {
   const arms = events.flatMap((e) => {
     const entries = [
       `type: ${JSON.stringify(e.name)}`,
@@ -463,7 +467,7 @@ export function rowToEventFn(events: EventIR[], ctx: EnrichedBoundedContextIR): 
     ];
   });
   return lines(
-    `function rowToEvent(row: { type: string; data: unknown }): ${TT.Events}.DomainEvent {`,
+    `function ${name}(row: { type: string; data: unknown }): ${TT.Events}.DomainEvent {`,
     `  const data = row.data;`,
     `  switch (row.type) {`,
     ...arms,

@@ -418,12 +418,10 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
   const orgRead =
     claim === "" ? "user?.operatingTenant" : `user?.operatingTenant ?? user?.${claim}`;
   const tenantList = tenantTypes.map((t) => JSON.stringify(t)).join(", ");
-  // Event names are grammar `ID`s (valid JS identifiers), so bare object keys
-  // — Biome's recommended `useLiteralKeys` rejects needless quoting.
   const idFieldEntries = tenantTypes
     .map((t) => {
       const fields = plan.eventIdFields.get(t) ?? [];
-      return `  ${t}: [${fields.map((f) => JSON.stringify(f)).join(", ")}],`;
+      return `  ${eventAsKey(t)}: [${fields.map((f) => JSON.stringify(f)).join(", ")}],`;
     })
     .join("\n");
   return `// Auto-generated.  Do not edit by hand.

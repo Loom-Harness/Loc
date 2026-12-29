@@ -39,6 +39,13 @@ system SharedNames {
       }
       published event Opened { bill: Order id }
       channel BillBus { carries: Placed  delivery: queue  retention: work }
+      event Counted { bill: Order id, cents: int }
+      workflow Collect persistedAs: eventLog {
+        bill: Order id
+        cents: int
+        create(e: Opened) by e.bill { emit Counted { bill: e.bill, cents: 7 } }
+        apply(e: Counted) { cents := e.cents }
+      }
       criterion OfKind(k: Kind) of Order = this.kind == k
       criterion Paid of Order = this.kind == paid
       query OrdersOfKind { kind: Kind }
@@ -116,6 +123,13 @@ system SharedNames {
         deal: Deal id
         create(e: Placed) by e.deal { send Note { deal: e.deal, times: e.total.net } }
       }
+      event Counted { deal: Deal id, net: int }
+      workflow Close persistedAs: eventLog {
+        deal: Deal id
+        net: int
+        create(e: Placed) by e.deal { emit Counted { deal: e.deal, net: e.total.net } }
+        apply(e: Counted) { net := e.net }
+      }
       policy {
         read DeadLetter requires currentUser.role == clerk
         write DeadLetter requires currentUser.role == clerk
@@ -129,11 +143,12 @@ system SharedNames {
   storage pg { type: postgres }
   resource billing { for: Billing, kind: state, use: pg }
   resource sales { for: Sales, kind: state, use: pg }
+  resource billingLog { for: Billing, kind: eventLog, use: pg }
   resource salesLog { for: Sales, kind: eventLog, use: pg }
   deployable d {
     platform: __PLATFORM__
     contexts: [Billing, Sales]
-    dataSources: [billing, sales, salesLog]
+    dataSources: [billing, sales, billingLog, salesLog]
     serves: TradeApi
     port: 3000
     auth: required
@@ -176,6 +191,8 @@ system SharedNames {
     expect(TradeApi.getDealById(id: deal.id).heard).toBe(4)
     expect(TradeApi.listOnDealInstances().items.length).toBe(1)
     expect(TradeApi.getOnDealInstance(id: deal.id).deal).toBe(deal.id)
+    expect(TradeApi.getCollectInstance(id: bill.id).cents).toBe(7)
+    expect(TradeApi.getCloseInstance(id: deal.id).net).toBe(4)
     expect(TradeApi.ordersOfKind(kind: paid).length).toBe(1)
     expect(TradeApi.paidOrders().length).toBe(1)
   }
